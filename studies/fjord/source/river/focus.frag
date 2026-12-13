@@ -11,8 +11,10 @@ void main() {
         float plane = windowAt(gl_FragCoord.xy).y - horizon;
         float best = lens * (eye.z + uTravel.z) / max(1., uWaterFocus.x);
         float offset = abs(plane / best - 1.);
-        float blur = mix(.269, 1., smoothstep(.014, .548, offset));
-        radius *= mix(1., blur, uWaterFocus.y);
+        float shore = smoothstep(.015, .126, plane);
+        float blur = mix(.151, 1., smoothstep(.01, .485, offset));
+        float rise = mix(1., 2.61, shore);
+        radius *= mix(1., mix(rise, blur, uWaterFocus.z), uWaterFocus.y);
     }
     float falloff = log2(max(1., radius * .306));
     vec3 colour = textureLod(uHaze, at, falloff).rgb;

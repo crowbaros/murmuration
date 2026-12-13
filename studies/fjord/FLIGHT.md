@@ -116,7 +116,7 @@ The formation check measures the space around the flock during each reveal. It f
 
 The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures the apparent width of the outer primaries as their leading edges lift over the channel. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
-The Crosswind check follows the moving wing vertices in both directions of flight. It measures how far the feather enters the water and how closely the spray follows it. It compares frames with and without the wake and checks the position of the eye and cyan feather at panel joins in both camera views.
+The Crosswind check follows the moving wing vertices in both directions of flight. It measures how far the feather enters the water and how closely the spray follows it. It measures changes over the water during the descent, compares frames with and without the wake and checks the position of the eye and cyan feather at panel joins in both camera views.
 
 The Divide check follows the camera and near birds over the elevation map, measures space around the wings and bezel clearance at the bank and compares the moving and stationary views. It samples the cloud drift across texture wraps, the climb through the mist and the return to the coast after a change of terrain.
 

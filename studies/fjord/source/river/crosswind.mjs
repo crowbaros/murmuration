@@ -130,9 +130,9 @@ function onWater(site, t) {
 }
 
 function focusWater(site, travel) {
-  if (!site || abs(site.time) > 18) return [0, 0]
-  const range = line(site)(site.time)[1] - travel[1]
-  return [range, hill(site.time, -18, -5, 5, 18)]
+  if (!site || abs(site.time) > 18) return [0, 0, 0]
+  const [, depth, altitude] = line(site)(site.time)
+  return [depth - travel[1], hill(site.time, -18, -5, 5, 18), 1 - ease(0.416, 0.796, altitude)]
 }
 
 function brush(site) {
@@ -269,11 +269,22 @@ function crossFrame(site, frame, ratio) {
   const wished = z + ((target - 0.786) * range) / 2.85
   const delta = wished - 0.75
   const floor = 0.75 + (delta + sqrt(delta * delta + 12)) * 0.5
-  const height = mix(8.21 + 1.36 * drift, mix(wished, floor, ease(3.6, 8.3, abs(q))), arc)
+  const lookout = mix(8.21 + 1.36 * drift, mix(wished, floor, ease(3.6, 8.3, abs(q))), arc)
+  const still = (side > 0 ? 0.394 : 0.442) + ((0.07 - 0.032 * stack) * span) / 2.85 + site.clearance
+  const water = still + (0.102 * q * q) / (1 + 0.012 * q * q)
+  const lock = (1 - high) * hill(q, -13, -3.4, 3.4, 13)
+  const height = mix(lookout, water, (0.81 - 0.097 * ease(0.97, 4.31, abs(q))) * lock)
   travel[2] = height - 5.3
   const house = 0.507 + 0.061 * sin(0.144 * q + point)
-  const aimY = 0.786 + ((height - z) * 2.85) / range
-  const cy = mix(house, aimY + (0.035 - 0.044 * high) * skim + (0.106 * stack) / scale, w)
+  const arcY = 0.856 - 0.032 * stack - 0.135 * (1 - Math.exp((-q * q) / 11.6))
+  const aimY = mix(0.786 + ((height - z) * 2.85) / range, arcY, 0.79 * lock)
+  const cy = mix(
+    house,
+    aimY +
+      (0.035 - 0.044 * high - 0.008 * ease(1.7, 3.64, abs(q))) * skim +
+      (0.106 * stack) / scale,
+    w
+  )
   return {
     x: mix(frame.x, cx, lead),
     y: mix(frame.y, cy, lead),

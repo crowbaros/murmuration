@@ -30,7 +30,7 @@ uniform sampler2D uCape;
 uniform sampler2D uSpur;
 uniform vec4 uTravel;
 uniform vec4 uBrush;
-uniform vec2 uWaterFocus;
+uniform vec3 uWaterFocus;
 uniform vec4 uSummit;
 uniform vec4 uMountain;
 uniform vec4 uThermal;

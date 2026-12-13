@@ -1,3 +1,4 @@
+import cv2 as cv
 import moderngl as gl
 import numpy as np
 from air_check import ASPECTS, margin
@@ -109,9 +110,28 @@ def wake(source):
                 assert count > 24 and difference.max() > 25
 
 
+def water_motion(source):
+    def water(t):
+        source.paint(picture(source, t))
+        frame = cv.resize(source.read(), (384, 216), interpolation=cv.INTER_AREA)
+        return cv.cvtColor(frame[145:], cv.COLOR_BGR2GRAY)
+
+    changes = [
+        cv.absdiff(water(t), water(t + 1 / 60)).mean()
+        for t in np.arange(-7, 7.01, 0.275)
+    ]
+    print(
+        "Water during the bank",
+        np.percentile(changes, [50, 95, 100]).round(3),
+        flush=True,
+    )
+    assert max(changes) < 9.2
+
+
 def main():
     source = Scope(1280, 720)
     try:
+        water_motion(source)
         wake(source)
         test = Silhouette(source.ctx)
         contact(source, test)

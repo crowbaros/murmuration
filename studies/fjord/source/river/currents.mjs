@@ -730,7 +730,7 @@ function score(t, width, height, options = {}) {
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const riding = !fixed && passes.find((p) => p.glide)
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
-  const depth = pursuit && !fixed ? 0.0029 * hill(pursuit.time, -16, -5, 5, 16) : 0
+  const depth = pursuit && !fixed ? 0.0047 * hill(pursuit.time, -16, -5, 5, 16) : 0
   const slip =
     upland && !upland.fixed && upland.catchUp != null && !reduced
       ? 0.00367 * hill(upland.time - upland.catchUp, -4.83, -1.368, 1.26, 4.614)
