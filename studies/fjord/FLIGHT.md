@@ -58,11 +58,24 @@ node --test source/river/*.test.mjs
 python source/river/air_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
+python source/river/test_record.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
 
 The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
+
+## Record a take
+
+With FFmpeg and ffprobe on PATH and libx264 available, choose a new filename. The recorder samples the same world clock in the EGL viewer and writes a silent SDR movie. Without a view it follows the undirected schedule from the chosen moment. The number of seconds multiplied by the frame rate must give a whole number of frames.
+
+```sh
+python source/river/record.py review/bank.mp4 --view alongside --moment 1150 --seconds 24 --samples 7
+python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --seconds 24 --samples 7 --locked
+python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
+```
+
+The default is one sample per frame at 1920 × 1080 and 60 fps. Use `--width` and `--height` to choose an even-sized frame. Extra samples integrate light over the shutter interval, centred on each frame. The default shutter angle is 168 degrees. This is an offline option. The browser displays a single instant per frame. A rendered movie cannot demonstrate the performance of the live view.
 
 ## Credits
 

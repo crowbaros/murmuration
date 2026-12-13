@@ -107,7 +107,8 @@ class Scope:
             ctx.depth_renderbuffer(self.size, samples=self.samples),
         )
 
-        self.resolved = ctx.framebuffer([ctx.renderbuffer(self.size, 4)])
+        self.frame = ctx.texture(self.size, 4)
+        self.resolved = ctx.framebuffer([self.frame])
 
     def flight_target(self, size):
         ctx = self.ctx
@@ -388,6 +389,7 @@ class Scope:
 
     def close(self):
         self.bridge.stdin.close()
+        self.bridge.stdout.close()
         assert self.bridge.wait(timeout=10) == 0
         assert self.ctx.error == "GL_NO_ERROR"
         self.ctx.release()
