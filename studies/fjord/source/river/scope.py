@@ -212,6 +212,51 @@ class Scope:
                 triangles,
             )
 
+        self.canopy = ctx.program(
+            vertex_shader=shader("canopy.vert"), fragment_shader=shader("canopy.frag")
+        )
+        texture = cv.imread(str(DRAFTS / "fronds.webp"), cv.IMREAD_GRAYSCALE)
+        self.foliage = ctx.texture((texture.shape[1], texture.shape[0]), 1, texture)
+        self.foliage.build_mipmaps()
+        self.foliage.repeat_x = self.foliage.repeat_y = False
+        self.foliage.filter = gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR
+        self.foliage.use(13)
+        self.canopy["uFronds"] = 13
+        self.trees = []
+        source = (DRAFTS / "spruce.bin").read_bytes()
+        offset = 0
+        while offset < len(source):
+            sizes = np.frombuffer(source, "<u4", 2, offset)
+            offset += 8
+            parts = []
+            for n in sizes:
+                size = int(n) * 16
+                starts = ctx.buffer(source[offset : offset + size])
+                mesh = ctx.vertex_array(
+                    self.canopy, [(starts, "4i2 4i2 /i", "aBase", "aEnd")]
+                )
+                parts.append((mesh, int(n)))
+                offset += size
+            self.trees.append(parts)
+        assert offset == len(source)
+
+    def draw_trees(self, common, trees):
+        ctx = self.ctx
+        ctx.enable(gl.DEPTH_TEST | gl.BLEND)
+        ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+        ctx.depth_func = "<="
+        self.tune(self.canopy, common)
+        for i, vertices in enumerate((12, 10)):
+            self.back.depth_mask = i == 0
+            self.back.use()
+            for tree in trees:
+                self.tune(self.canopy, tree)
+                mesh, count = self.trees[tree["type"]][i]
+                mesh.render(gl.TRIANGLE_STRIP, vertices=vertices, instances=count)
+        self.back.depth_mask = True
+        self.back.use()
+        ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+
     def tune(self, program, batch):
         for slot, ident in enumerate(self.pictures):
             if ident in program:
@@ -377,6 +422,8 @@ class Scope:
             if picture["vigil"].get("uDeparture", [0, 0, 0, 0])[3] < 0.5:
                 self.cast["roost"].render(gl.TRIANGLES)
             ctx.disable(gl.DEPTH_TEST)
+        if picture.get("trees"):
+            self.draw_trees(common, picture["trees"])
         ctx.copy_framebuffer(self.resolved, self.back)
 
     def read(self):

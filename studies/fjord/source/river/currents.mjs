@@ -13,6 +13,7 @@ import {
 } from './weather.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
+import { approach, excursion, grove, treetops } from './treeline.mjs'
 
 const spacing = 207.71
 function horizonTime(i) {
@@ -131,6 +132,10 @@ function procession(i) {
       arrive: scout() < 0.54,
     }
   }
+  if (!events[0].watch && visitor == null) {
+    const site = excursion(at, gap, seed, ledge)
+    if (site) events[0].grove = site
+  }
   if (archive.size > 24) archive.clear()
   archive.set(i, events)
   return events
@@ -170,6 +175,22 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'treeline') {
+    const site = grove(time, seed >>> 0)
+    const at = time + 30 * site.stride
+    return {
+      motif: 'free',
+      at,
+      seed: site.seed,
+      visitor: null,
+      anchor: true,
+      cue: true,
+      grove: { ...site, at },
+      scale: 0.417,
+      shore: site.side,
+      habit: 3,
+    }
+  }
   if (name === 'roost' || name === 'landing') {
     const arrive = name === 'landing'
     const at = time + (arrive ? 27.4 : 18.4)
@@ -448,7 +469,16 @@ function score(t, width, height, options = {}) {
         : directed
   }
   const groups = families(air, events, cue, reduced)
-  const { world, travel } = compose(t, span, rise, { ...options, aspect }, sky, events, groups)
+  const site = approach(events, t, cue, fixed)
+  const { world, travel } = compose(
+    t,
+    span,
+    rise,
+    { ...options, aspect, site },
+    sky,
+    events,
+    groups
+  )
   if (hold)
     hold.frame = compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
   const scale = clamp(world[2] * 0.701, 0.23, 1)
@@ -493,7 +523,18 @@ function score(t, width, height, options = {}) {
     uGrain: film.slice(0, 2).map(Math.round),
     ...illumination(air, reduced, options.dim, sky, eclipse, umbra),
   }
-  return { common, flocks, passes, events, visit, gate, hold, groups }
+  return {
+    common,
+    flocks,
+    passes,
+    events,
+    visit,
+    gate,
+    hold,
+    groups,
+    trees: treetops(site, common),
+    ascent: site && !reduced ? { site, time: t } : null,
+  }
 }
 
 export { horizonTime, procession, screening, score, motifs, names }

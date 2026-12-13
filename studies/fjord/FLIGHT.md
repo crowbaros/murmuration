@@ -20,11 +20,14 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | 0 | Rejoin the current world clock |
 | W or R | Meet the Witness on the wing or on the rock |
 | A | Fly alongside the Witness at sunset |
+| S | Follow a few crows above the treeline |
 | L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
 
 On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
+
+The view sometimes drops among the spruce crowns. The trees share the branching pattern of the Blender coast. Each has tapered limbs and pairs of intersecting sprays that bend in the wind. A few birds climb through the gap before the camera rises clear of the trees. Use `#treeline&seed=9801` to start the descent or add `&locked` to stay in the clearing. Automatic playback keeps the stationary observer at the shore. A directed gentle visit to the trees omits the nearby climb.
 
 On another visit the bird curves towards the stone and fans its tail to brake. Its toes reach out before the wings close. The feet stay on the rock while the bird settles and draws its bill along the wing. A directed landing starts at sunset with `#landing&seed=9801`. For the continuous watch from shore add `&locked`. Once the bird has left, the same stone stays in the foreground and the Witness can return. In gentle mode a directed visit keeps the crow perched.
 
@@ -50,7 +53,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`.
+The script renders the poster and five coast and sky views, grows the spruce crowns, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`.
 
 ## Check the shot
 
@@ -83,6 +86,7 @@ With FFmpeg and ffprobe on PATH and libx264 available, choose a new filename. Th
 python source/river/record.py review/bank.mp4 --view alongside --moment 1150 --seconds 24 --samples 7
 python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --seconds 24 --samples 7 --locked
 python source/river/record.py review/landing.mp4 --view landing --moment 1275 --seconds 38 --samples 7
+python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```
 

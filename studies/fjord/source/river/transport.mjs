@@ -5,6 +5,7 @@ const epoch = 1767225600
 const cues = {
   1: 'encounter',
   a: 'alongside',
+  s: 'treeline',
   w: 'witness',
   r: 'roost',
   l: 'landing',
@@ -15,7 +16,14 @@ const cues = {
   t: 'still',
   i: 'inversion',
 }
-const light = { encounter: 691, eclipse: 7632, alongside: 1150, roost: 691, landing: 1275 }
+const light = {
+  treeline: 1186,
+  encounter: 691,
+  eclipse: 7632,
+  alongside: 1150,
+  roost: 691,
+  landing: 1275,
+}
 
 function rectangle(params) {
   const wide = [3840, 2160]
@@ -64,7 +72,7 @@ function transport(params, preference, stamp) {
     options.cue = screening(name, base, id)
     if (
       !fromLink &&
-      !['roost', 'landing', 'witness', 'alongside'].includes(name) &&
+      !['roost', 'landing', 'witness', 'alongside', 'treeline'].includes(name) &&
       !options.reduced
     )
       options.natural = false

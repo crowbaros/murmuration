@@ -41,7 +41,7 @@ class Shutter:
         self.program = ctx.program(
             vertex_shader=shader("screen.vert"), fragment_shader=EXPOSURE
         )
-        self.program["source"] = 13
+        self.program["source"] = 15
         self.va = ctx.vertex_array(self.program, [])
 
     def begin(self):
@@ -53,13 +53,13 @@ class Shutter:
         ctx.enable(gl.BLEND)
         ctx.blend_func = gl.ONE, gl.ONE
         self.program["factor"] = 0
-        self.scope.frame.use(13)
+        self.scope.frame.use(15)
         self.va.render(gl.TRIANGLES, vertices=3)
         ctx.disable(gl.BLEND)
 
     def finish(self, samples):
         self.scope.resolved.use()
-        self.light.use(13)
+        self.light.use(15)
         self.program["factor"] = 1 / samples
         self.va.render(gl.TRIANGLES, vertices=3)
 

@@ -28,6 +28,7 @@ const atlasNames = [
   'moon',
   'cape',
   'spur',
+  'fronds',
 ]
 const surfaceNames = [
   'uTerrain',
@@ -43,6 +44,7 @@ const surfaceNames = [
   'uCape',
   'uSpur',
   'uMirrors',
+  'uFronds',
 ]
 const shaderSources = __SHADERS__
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -106,7 +108,7 @@ async function bitmaps(limit) {
   return entries
 }
 async function decode(limit) {
-  const [images, weather, tracks, school, scouts, roster, unfold] = await Promise.all([
+  const [images, weather, tracks, school, scouts, roster, unfold, spruce] = await Promise.all([
     bitmaps(limit),
     inflate('clouds'),
     inflate('tracks'),
@@ -121,10 +123,11 @@ async function decode(limit) {
       })
     ),
     inflate('unfold'),
+    inflate('spruce'),
   ])
   if (unfold.byteLength * 24 !== roster[3].geometry.target.byteLength * 10)
     throw Error('Incomplete wing data')
-  return { images, weather, tracks, school, scouts, roster, unfold }
+  return { images, weather, tracks, school, scouts, roster, unfold, spruce }
 }
 
 function shader(gl, type, name, variant = '') {
@@ -201,6 +204,19 @@ function schoolArray(gl, stream, geometry) {
   gl.bindVertexArray(null)
   return { array, count }
 }
+function crowns(gl, models) {
+  return models.map((model) =>
+    model.map((vertices) => {
+      const array = gl.createVertexArray()
+      gl.bindVertexArray(array)
+      gpuBuffer(gl, vertices)
+      input(gl, 0, 4, gl.SHORT, 16, 0, 1)
+      input(gl, 1, 4, gl.SHORT, 16, 8, 1)
+      gl.bindVertexArray(null)
+      return { array, count: vertices.length / 8 }
+    })
+  )
+}
 function modelArray(gl, mesh, ao, spread) {
   const array = gl.createVertexArray()
   gl.bindVertexArray(array)
@@ -251,6 +267,8 @@ function artist(gl, data, limit) {
   const land = pipeline(gl, 'screen.vert', 'coast.frag')
   const crowd = pipeline(gl, 'birds.vert', 'birds.frag')
   const small = pipeline(gl, 'birds.vert', 'scouts.frag', '#define SMALL_GROUP')
+  const canopy = pipeline(gl, 'canopy.vert', 'canopy.frag')
+  const trees = crowns(gl, data.spruce)
   const witness = pipeline(gl, 'witness.vert', 'witness.frag')
   const settled = pipeline(gl, 'roost.vert', 'witness.frag', '#define ROOST')
   const focus = pipeline(gl, 'screen.vert', 'focus.frag')
@@ -261,7 +279,7 @@ function artist(gl, data, limit) {
     modelArray(gl, geometry, ao, i === 3 ? data.unfold : null)
   )
   const frame = gl.createFramebuffer()
-  data.images.forEach((image, i) => texture(gl, i >= 6 ? i + 3 : i === 5 ? 7 : i, image))
+  data.images.forEach((image, i) => texture(gl, [0, 1, 2, 3, 4, 7, 9, 10, 11, 13][i], image))
   atmos(gl, data.weather)
   const gathered = texture(gl, 6)
   const lookingGlass = gl.createFramebuffer()
@@ -438,6 +456,21 @@ function artist(gl, data, limit) {
         gl.bindVertexArray(mesh[i].array)
         gl.drawElements(gl.TRIANGLES, mesh[i].count, gl.UNSIGNED_INT, 0)
       }
+    }
+    if (shot.trees.length) {
+      canopy.select(common)
+      gl.enable(gl.BLEND)
+      for (let layer = 0; layer < 2; layer++) {
+        gl.depthMask(layer === 0)
+        for (const tree of shot.trees) {
+          const part = trees[tree.type][layer]
+          gl.bindVertexArray(part.array)
+          canopy.apply(tree)
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, layer === 0 ? 12 : 10, part.count)
+        }
+      }
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
     }
     gl.disable(gl.DEPTH_TEST)
     gl.bindVertexArray(null)

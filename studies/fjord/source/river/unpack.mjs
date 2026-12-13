@@ -23,6 +23,23 @@ function decodeMesh(data) {
   return { target, sequence }
 }
 
+function decodeCrowns(source) {
+  const trees = []
+  let offset = 0
+  while (offset < source.byteLength) {
+    const sizes = new Uint32Array(source, offset, 2)
+    offset += 8
+    trees.push(
+      Array.from(sizes, (count) => {
+        const vertices = new Int16Array(source, offset, 8 * count)
+        offset += 16 * count
+        return vertices
+      })
+    )
+  }
+  return trees
+}
+
 function unpackField(name, data) {
   const source = new Uint8Array(data)
   if (name === 'clouds') return unweave(source, 2, true)
@@ -30,6 +47,7 @@ function unpackField(name, data) {
   if (name === 'school') return new Int16Array(unweave(source, 24).buffer)
   if (name.endsWith('-ao')) return unweave(source, 2)
   if (name === 'tracks') return new Float32Array(data)
+  if (name === 'spruce') return decodeCrowns(data)
   if (name === 'scouts') return data
   return decodeMesh(data)
 }

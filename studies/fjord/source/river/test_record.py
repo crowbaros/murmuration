@@ -55,6 +55,24 @@ class Recording(unittest.TestCase):
             scope.close()
         self.assertTrue(scope.bridge.stdout.closed)
 
+    def test_identical_exposures_preserve_the_needles_at_the_treeline(self):
+        scope = Scope(768, 432)
+        try:
+            shot = scope.fetch(28.67, 1186, "treeline", 9801)
+            self.assertTrue(shot["trees"])
+            scope.paint(shot)
+            target = scope.read()
+            shutter = Shutter(scope)
+            for _ in range(2):
+                shutter.begin()
+                for _ in range(3):
+                    scope.paint(shot)
+                    shutter.add()
+                shutter.finish(3)
+                np.testing.assert_allclose(scope.read(), target, atol=1)
+        finally:
+            scope.close()
+
     def test_a_take_is_a_silent_stream_of_the_requested_length(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "example.mp4"

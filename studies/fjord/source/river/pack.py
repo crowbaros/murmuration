@@ -42,6 +42,7 @@ def assemble():
         "weather",
         "alongside",
         "kin",
+        "treeline",
         "director",
         "currents",
         "flight",
@@ -90,7 +91,7 @@ def credits(checksums):
     provenance = {
         "title": "The Fjord · A continuous study",
         "author": "Murmuration contributors, CrowbarOS",
-        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, bird animation, photography and choreography in WebGL 2.",
+        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, spruce canopy, bird animation, photography and choreography in WebGL 2.",
         "artwork": rights.strip().splitlines(),
         "landscape": json.loads((sources / "files.json").read_text()),
         "moon": json.loads((sources / "lunar.json").read_text()),
@@ -124,6 +125,7 @@ def document(frames, template="inlet.html", code=None):
         "moon",
         "cape",
         "spur",
+        "fronds",
     ]:
         parts.append(asset(key, (DATA / (key + ".webp")).read_bytes()))
     for stem in [
@@ -131,6 +133,7 @@ def document(frames, template="inlet.html", code=None):
         "tracks",
         "school",
         "scouts",
+        "spruce",
         "witness",
         "outlier",
         "witness-ao",

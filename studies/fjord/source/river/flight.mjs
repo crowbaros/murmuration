@@ -2,6 +2,7 @@ import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 
 import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
+import { ascent } from './treeline.mjs'
 
 const { cos, sin, tan, atan2, max, min, exp, abs, tanh, PI } = Math
 const add = (a, b) => a.map((v, i) => v + b[i])
@@ -692,6 +693,21 @@ function flight(data, shot) {
   if (shot.gate) escort(shot.gate, shot.common, result)
   if (shot.hold) suspendedFlock(shot.hold, shot.common, result)
   for (const g of shot.groups) riverBirds(g, shot.common, result)
+  if (shot.ascent) {
+    const { site, time } = shot.ascent
+    const common = shot.common
+    for (const bird of ascent(site, time)) {
+      const { path, q, phase, span } = bird
+      const centre = path(q).map((v, i) => v - common.uTravel[i])
+      if (!visible(centre, span, common.uView)) continue
+      const weight = ease(2.71, 3.92, centre[1]) * (1 - ease(18, 31.74, q))
+      const m = companion(path, q, phase, span, weight, 0.54 * common.uSun[2], common, {
+        ...bird,
+        centre,
+      })
+      if (m) result.push({ ...m, quality: true })
+    }
+  }
   return result
 }
 

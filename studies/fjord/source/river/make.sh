@@ -7,6 +7,6 @@ fi
 scene=(blender -b --factory-startup --disable-autoexec --python-exit-code 1 'The Fjord.blend')
 "${scene[@]}" --python source/render.py -- frames/first-turn.png --at 12.5 --camera 1 --width 7680 --height 2160 --samples 144 --depth 16 --no-blur "$@"
 "${scene[@]}" --python source/river/plates.py -- "$@"
-for step in shores feathers schools traces roost visibility lunar pack; do
+for step in shores feathers schools traces roost visibility lunar sprigs pack; do
     python "source/river/$step.py"
 done
