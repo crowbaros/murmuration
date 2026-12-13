@@ -36,7 +36,7 @@ void main() {
                                  size * .055));
     level = max(level, traceLine(spine.xy, .32 * spine.xy, size * .118, size * .078));
     if (level < .004) discard;
-    vec2 p = windowAt(gl_FragCoord.xy / uPixels);
+    vec2 p = windowAt(gl_FragCoord.xy);
     float clear = inFront(p, joint.z);
     if (uFlow.w > .5 && p.y > horizon) {
         vec3 sound = textureLod(uShelter, coast(p), pitch()).rgb;

@@ -453,7 +453,12 @@ function score(t, width, height, options = {}) {
     Math.sqrt(26600000 / (span * rise))
   )
   const buffer = [Math.max(1, Math.round(span * factor)), Math.max(1, Math.round(rise * factor))]
-  const grain = [Math.round(left * factor), Math.round((rise - top - h) * factor)]
+  const film = [
+    (width * left) / w,
+    (height * (rise - top - h)) / h,
+    (width * span) / w,
+    (height * rise) / h,
+  ]
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const riding = !fixed && passes.find((p) => p.glide)
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
@@ -464,11 +469,12 @@ function score(t, width, height, options = {}) {
     uStill: quiet,
     uShaft: shaft,
     uInversion: inversion,
+    uFilm: film,
     uView: view,
     uPixels: [width, height],
     uWorld: world,
     uBuffer: buffer,
-    uGrain: grain,
+    uGrain: film.slice(0, 2).map(Math.round),
     ...illumination(air, reduced, options.dim, sky, eclipse, umbra),
   }
   return { common, flocks, passes, events, visit, gate, hold, groups }

@@ -58,10 +58,13 @@ node --test source/river/*.test.mjs
 python source/river/air_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
+python source/river/panel_check.py
 python source/river/test_record.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
+
+The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 
 The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 

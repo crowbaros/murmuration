@@ -1,0 +1,110 @@
+import argparse
+
+import numpy as np
+from scope import Scope
+
+SHOTS = [
+    ("encounter", 691, [4, 18.8, 33.92, 34.3, 34.57, 35.12, 77.2, 79.4]),
+    ("roost", 691, [8.1, 17.341, 18.42, 18.69, 19.27]),
+    ("alongside", 1150, [9.4, 11.24, 12.07, 13.81, 16.62]),
+    ("still", 691, [9.42, 9.66]),
+    ("passage", 691, [8.7, 10.7]),
+    ("eclipse", 7632, [9.47, 12.57]),
+    ("inversion", 1150, [9.84]),
+    (None, 4700, [16.57, 197.6, 247.1]),
+]
+
+
+FULL_SHOTS = [
+    ("roost", 691, [8.1, 19.27]),
+    ("alongside", 1150, [12.17]),
+    ("encounter", 691, [18.8, 34.3, 77.2]),
+    ("still", 691, [9.6]),
+    ("passage", 691, [8.7]),
+]
+
+
+def sample(camera, shots, wall=None):
+    for view, time, times in shots:
+        for t in times:
+            shot = camera.fetch(t, time, view, 9801, wall=wall)
+            camera.paint(shot)
+            yield (view, t), camera.read()
+
+
+def compare(size, areas, shots=SHOTS):
+    board = Scope(*size)
+    try:
+        baseline = dict(sample(board, shots))
+    finally:
+        board.close()
+    errors = []
+    for w, h, regions in areas:
+        panel = Scope(w, h)
+        try:
+            for x, y in regions:
+                for key, image in sample(panel, shots, [x, y, w, h, *size]):
+                    base = baseline[key][y : y + h, x : x + w]
+                    delta = np.max(np.abs(np.int16(image) - base), axis=2)
+                    edge = max(
+                        delta[:8].max() if y > 0 else 0,
+                        delta[-8:].max() if y + h < size[1] else 0,
+                        delta[:, :8].max() if x > 0 else 0,
+                        delta[:, -8:].max() if x + w < size[0] else 0,
+                    )
+                    errors.append(
+                        (
+                            int(delta.max()),
+                            float(delta.mean()),
+                            int(edge),
+                            int(np.count_nonzero(delta > 4)),
+                            str(key),
+                            x,
+                            y,
+                        )
+                    )
+        finally:
+            panel.close()
+    print(
+        size,
+        "views",
+        len(errors),
+        "peak",
+        max(r[0] for r in errors),
+        "join",
+        max(r[2] for r in errors),
+        "worst mean",
+        round(max(r[1] for r in errors), 5),
+        flush=True,
+    )
+    return errors
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--full-size", action="store_true")
+    args = parser.parse_args()
+    layouts = [
+        ((1536, 432), [(768, 432, [(0, 0), (768, 0)])]),
+        ((2304, 432), [(768, 432, [(0, 0), (768, 0), (1536, 0)])]),
+        ((768, 864), [(768, 432, [(0, 0), (0, 432)])]),
+        ((1069, 512), [(768, 432, [(0, 40)]), (288, 512, [(781, 0)])]),
+    ]
+    if args.full_size:
+        layouts = [
+            ((7680, 2160), [(3840, 2160, [(0, 0), (3840, 0)])]),
+            ((11520, 2160), [(3840, 2160, [(0, 0), (3840, 0), (7680, 0)])]),
+            ((3840, 4320), [(3840, 2160, [(0, 0), (0, 2160)])]),
+            ((5344, 2560), [(3840, 2160, [(0, 200)]), (1440, 2560, [(3904, 0)])]),
+        ]
+    errors = []
+    for size, areas in layouts:
+        errors.extend(compare(size, areas, FULL_SHOTS if args.full_size else SHOTS))
+    failures = [
+        row for row in errors if row[1] >= 0.035 or row[2] >= 16 or row[3] >= 64
+    ]
+    assert not failures, failures
+
+
+if __name__ == "__main__":
+    main()

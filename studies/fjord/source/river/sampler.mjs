@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import { optics } from './director.mjs'
 import { score, screening } from './currents.mjs'
 import { readFileSync } from 'node:fs'
 import { flight } from './flight.mjs'
@@ -12,5 +13,6 @@ for await (const line of readout) {
   const picture = score(moment + time, width, height, options)
   picture.cast = flight(tracks, picture)
   picture.vigil = discover(moment + time, picture, options)
+  picture.lens = optics(picture.common, options.limit)
   process.stdout.write(JSON.stringify(picture) + '\n')
 }

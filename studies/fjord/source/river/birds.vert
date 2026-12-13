@@ -537,7 +537,7 @@ void main() {
         point.z -= .054 * driving * sin(beat);
     point.z -= .037 * driving * sin(beat - .2);
     vec3 world = p + body * point * frameSize;
-    vec2 xy = cameraAt(project(world)) * 2. - 1.;
+    vec2 xy = raster(project(world)) * 2. - 1.;
     natural = vec4(colour * (.864 + .493 * aFeather.y), world.y);
     translucence = strength;
     gl_Position = vec4(xy * world.y, world.y * .997 - 4., world.y);

@@ -7,7 +7,6 @@ uniform sampler3D uWeather;
 uniform sampler2D uFlock;
 uniform sampler2D uMirrors;
 uniform vec4 uSkim;
-in vec2 uv;
 out vec4 result;
 
 vec2 riverAt(vec2 p) {
@@ -530,7 +529,7 @@ vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
 }
 
 void main() {
-    vec2 p = windowAt(uv);
+    vec2 p = windowAt(gl_FragCoord.xy);
     vec2 st = coast(p);
     vec3 data = textureLod(uShelter, st, pitch()).rgb;
     float shadow = weather(vec3(vec2(p.x, p.y - .54) * vec2(.112, .055) + uAir.xy, uAir.z)).x;

@@ -237,15 +237,10 @@ class Scope:
         print(json.dumps(p), file=self.bridge.stdin, flush=True)
         return json.loads(self.bridge.stdout.readline())
 
-    def places(self, common):
-        focus = common.get("uFocus", [0.0, 0.0])[0]
-        if focus <= 0:
+    def places(self, common, lens):
+        if not lens:
             return common
-        width, height = common["uPixels"]
-        x, y, w, h = common["uView"]
-        gx, gy = common["uGrain"]
-        margin = 8 * int(np.ceil(0.017 * height / (h * 8)))
-        size = (width + 2 * margin, height + 2 * margin)
+        size = tuple(lens["uPixels"])
         if self.haze is None or self.haze.size != size:
             if self.haze is not None:
                 self.haze.release()
@@ -254,13 +249,7 @@ class Scope:
             self.haze.repeat_x = self.haze.repeat_y = False
             self.haze.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
             self.target = self.ctx.framebuffer([self.haze])
-        return dict(
-            common,
-            uBorder=[margin, margin],
-            uPixels=size,
-            uView=[x, y, w * size[0] / width, h * size[1] / height],
-            uGrain=[gx - margin, gy - margin],
-        )
+        return dict(common, **lens)
 
     def reflect(self, common, birds):
         ctx = self.ctx
@@ -279,7 +268,12 @@ class Scope:
             self.lake = ctx.framebuffer([self.mirrors])
         self.lake.use()
         self.lake.clear()
-        self.tune(self.witness, dict(common, uView=region, uPixels=size))
+        self.tune(
+            self.witness,
+            dict(
+                common, uWorld=region, uView=region, uPixels=size, uFilm=[0, 0, *size]
+            ),
+        )
         for crow in birds:
             self.tune(self.witness, crow)
             self.cast[False].render(gl.TRIANGLES)
@@ -302,7 +296,12 @@ class Scope:
             ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
             self.tune(
                 self.group,
-                dict(common, uView=common["uWorld"], uPixels=common["uBuffer"]),
+                dict(
+                    common,
+                    uView=common["uWorld"],
+                    uPixels=common["uBuffer"],
+                    uFilm=[0, 0, *common["uBuffer"]],
+                ),
             )
             for batch in picture["flocks"]:
                 if batch["number"] <= 500 or batch["uFlow"][3] >= 2:
@@ -321,7 +320,7 @@ class Scope:
         )
         if reflections:
             self.reflect(common, reflections)
-        background = self.places(common)
+        background = self.places(common, picture.get("lens"))
         if not reflections:
             background = dict(background, uSkim=(0, 0, 0, 0))
         blur = "uBorder" in background

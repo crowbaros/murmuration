@@ -4,6 +4,7 @@ precision highp int;
 precision highp sampler3D;
 uniform vec4 uView;
 uniform vec4 uWorld;
+uniform vec4 uFilm;
 uniform vec2 uPixels;
 uniform vec2 uFocus;
 uniform vec4 uLight;
@@ -46,11 +47,19 @@ float rand(vec2 p) {
     a += dot(a, a.yzx + 33.33);
     return fract((a.x + a.y) * a.z);
 }
-vec2 windowAt(vec2 uv) {
-    return uView.xy + (uv - .5) * uView.zw * vec2(1., -1.);
+vec2 windowAt(vec2 pixel) {
+    vec2 st = (pixel + uFilm.xy) / uFilm.zw;
+    return uWorld.xy + (st - .5) * uWorld.zw * vec2(1., -1.);
+}
+vec2 pixelAt(vec2 p) {
+    return (.5 + (p - uWorld.xy) / uWorld.zw * vec2(1., -1.)) * uFilm.zw;
 }
 vec2 cameraAt(vec2 p) {
-    return .5 + (p - uView.xy) / uView.zw * vec2(1., -1.);
+    return (pixelAt(p) - uFilm.xy) / uPixels;
+}
+vec2 raster(vec2 p) {
+    vec2 globalPixel = roundEven(pixelAt(p) * 256.) / 256.;
+    return (globalPixel - uFilm.xy) / uPixels;
 }
 vec2 project(vec3 a) {
     return vec2(a.x, eye.z - a.z) * (lens / max(.005, a.y)) + vec2(0., horizon);

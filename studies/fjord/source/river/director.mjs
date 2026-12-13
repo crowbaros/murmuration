@@ -179,4 +179,29 @@ function compose(t, width, height, options, sky, events, groups = []) {
   return { world, travel }
 }
 
-export { compose }
+function optics(common, limit = 16384) {
+  if (!common.uFocus[0]) return null
+  const [width, height] = common.uPixels
+  const [x, y, w, h] = common.uView
+  const [gx, gy] = common.uGrain
+  const step = 2 ** Math.max(3, Math.ceil(Math.log2((0.004 * height) / h)))
+  const padding = Math.ceil((0.017 * height) / (h * step)) * step
+  const fit = (size, offset) => {
+    const edge = padding + (offset % step)
+    const extent = Math.min(limit, Math.ceil((size + edge + padding) / step) * step)
+    const before =
+      extent < size + edge + padding ? Math.max(0, Math.floor((extent - size) / 2)) : edge
+    return [extent, before, (extent - size) * 0.5 - before]
+  }
+  const [fw, left, dx] = fit(width, gx)
+  const [fh, bottom, dy] = fit(height, gy)
+  return {
+    uBorder: [left, bottom],
+    uFilm: [common.uFilm[0] - left, common.uFilm[1] - bottom, ...common.uFilm.slice(2)],
+    uPixels: [fw, fh],
+    uView: [x + (w * dx) / width, y - (h * dy) / height, (w * fw) / width, (h * fh) / height],
+    uGrain: [gx - left, gy - bottom],
+  }
+}
+
+export { compose, optics }

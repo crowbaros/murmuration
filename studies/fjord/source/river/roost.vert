@@ -138,6 +138,6 @@ void main() {
     signal = aBarb / 16384.;
     vane = vec3(aBend.w, aSpread.w, aNormal.w) / 127.;
     localPosition = original;
-    vec2 xy = cameraAt(project(world)) * 2. - 1.;
+    vec2 xy = raster(project(world)) * 2. - 1.;
     gl_Position = vec4(xy * world.y, world.y * .997 - .44, world.y);
 }

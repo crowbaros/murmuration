@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { optics } from './director.mjs'
 import { test } from 'node:test'
 import { score, screening, procession } from './currents.mjs'
 
@@ -12,6 +13,25 @@ const shapes = [
 ]
 const exposure = (t, options = {}, [width, height] = [1920, 1080]) =>
   score(t, width, height, options).common
+
+test('a scaled flock buffer does not displace the grain or the focus plane on the panels', () => {
+  const cue = screening('alongside', 1150, 9801)
+  const wall = [5377, 19, 5120, 2880, 19017, 2948]
+  const panel = exposure(cue.visitor, { wall, cue }, [5120, 2880])
+  assert.ok(panel.uBuffer[0] < wall[4])
+  assert.deepEqual(panel.uFilm, [5377, 49, 19017, 2948])
+  assert.deepEqual(panel.uGrain, [5377, 49])
+  const lens = optics(panel)
+  assert.ok(lens.uGrain.every((v) => v % 16 === 0))
+  for (const [i, span] of panel.uPixels.entries()) {
+    assert.equal(lens.uFilm[i] + lens.uBorder[i], panel.uFilm[i])
+    assert.equal(lens.uFilm[i + 2], panel.uFilm[i + 2])
+    assert.ok(lens.uPixels[i] >= span + 2)
+    assert.ok(Math.abs(lens.uView[i + 2] / lens.uPixels[i] - panel.uView[i + 2] / span) < 1e-12)
+  }
+  assert.ok(optics(panel, 5120).uPixels.every((x) => x <= 5120))
+  assert.equal(optics(exposure(cue.visitor, { cue, locked: true })), null)
+})
 
 test('the shore reveals other channels over a quiet twenty minutes', () => {
   for (const [width, height] of shapes) {

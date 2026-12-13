@@ -161,7 +161,7 @@ void main() {
     if (facing < 0.) n = -n;
 #ifdef ROOST
     if (kind == 26) {
-        vec2 plane = windowAt(gl_FragCoord.xy / uPixels);
+        vec2 plane = windowAt(gl_FragCoord.xy);
         result = vec4(finish(gneiss(n, v), plane), 1.);
         return;
     }
@@ -276,7 +276,7 @@ void main() {
 #endif
     if (kind == 21) c *= .85 + .16 * smoothstep(.5, .91, vane.x);
     float distance = uCentre.y;
-    vec2 p = windowAt(gl_FragCoord.xy / uPixels);
+    vec2 p = windowAt(gl_FragCoord.xy);
     float cover = 1. - inFront(p, distance);
     float fog = smoothstep(23., 913., distance) * (.176 + .195 * uLight.w);
     float weight = .981 - .152 * uLight.z + .061 * uLight.x;

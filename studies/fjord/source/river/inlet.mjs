@@ -1,3 +1,4 @@
+import { optics } from './director.mjs'
 import { score } from './currents.mjs'
 import { transport, cues } from './transport.mjs'
 import { flight } from './flight.mjs'
@@ -291,7 +292,13 @@ function artist(gl, data, limit) {
     }
     gl.viewport(0, 0, width, height)
     gl.clear(gl.COLOR_BUFFER_BIT)
-    witness.select({ ...common, uPixels: [width, height], uView: common.uSkim })
+    witness.select({
+      ...common,
+      uPixels: [width, height],
+      uView: common.uSkim,
+      uWorld: common.uSkim,
+      uFilm: [0, 0, width, height],
+    })
     gl.bindVertexArray(mesh[0].array)
     for (const crow of birds) {
       witness.apply(crow)
@@ -317,14 +324,8 @@ function artist(gl, data, limit) {
       }
       return common
     }
-    const [width, height] = common.uPixels,
-      [x, y, w, h] = common.uView
-    const [gx, gy] = common.uGrain
-    const padding = Math.ceil((0.017 * height) / (h * 8)) * 8
-    const px = Math.max(0, Math.min(padding, Math.floor((limit - width) / 2)))
-    const py = Math.max(0, Math.min(padding, Math.floor((limit - height) / 2)))
-    const fw = width + 2 * px,
-      fh = height + 2 * py
+    const lens = optics(common, limit)
+    const [fw, fh] = lens.uPixels
     if (!haze) haze = texture(gl, 8)
     gl.activeTexture(gl.TEXTURE8)
     gl.bindTexture(gl.TEXTURE_2D, haze)
@@ -337,13 +338,7 @@ function artist(gl, data, limit) {
       farWidth = fw
       farHeight = fh
     }
-    return {
-      ...common,
-      uBorder: [px, py],
-      uPixels: [fw, fh],
-      uView: [x, y, (w * fw) / width, (h * fh) / height],
-      uGrain: [gx - px, gy - py],
-    }
+    return { ...common, ...lens }
   }
   gl.clearColor(0, 0, 0, 0)
   gl.clearDepth(1)
@@ -373,7 +368,12 @@ function artist(gl, data, limit) {
     gl.disable(gl.DEPTH_TEST)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.BLEND)
-    crowd.select({ ...common, uView: common.uWorld, uPixels: common.uBuffer })
+    crowd.select({
+      ...common,
+      uView: common.uWorld,
+      uPixels: common.uBuffer,
+      uFilm: [0, 0, ...common.uBuffer],
+    })
     gl.bindVertexArray(flock.array)
     for (const band of shot.flocks) {
       if (band.number <= 500 || band.uFlow[3] >= 2) continue

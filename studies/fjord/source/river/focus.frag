@@ -1,12 +1,11 @@
 uniform sampler2D uHaze;
 uniform vec2 uBorder;
 uniform vec2 uGrain;
-in vec2 uv;
 out vec4 result;
 
 void main() {
-    vec2 extent = uPixels + 2. * uBorder;
-    vec2 at = (uv * uPixels + uBorder) / extent;
+    vec2 extent = vec2(textureSize(uHaze, 0));
+    vec2 at = (gl_FragCoord.xy + uBorder) / extent;
     float radius = uFocus.x * uPixels.y / uView.w;
     float falloff = log2(max(1., radius * .306));
     vec3 colour = textureLod(uHaze, at, falloff).rgb;
