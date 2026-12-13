@@ -45,6 +45,7 @@ With ImageMagick 7, FFmpeg and ffprobe available, make the stills and views belo
 | `python source/check_frames.py` | Checks matching panel views, the waterfall, flybys and visible feather in the stills |
 | `python source/gallery.py` | A local gallery of the stills |
 | `bash source/portrait.sh` | A separate packed scene and a 3000 × 4290 flight portrait |
+| `blender -b --factory-startup --disable-autoexec --python-exit-code 1 'The Fjord.blend' --python source/orbit.py -- --check` | Checks that the camera stays centred on the head across 121 angles. Omit `-- --check` to render them. |
 | `bash source/takes.sh close-pass` | Eye tracking, bank and locked shore clips, 132 frames each |
 | `bash source/downsized.sh` | HD review copies of the two tracking shots |
 | `bash source/takes.sh wings` | An oblique take through the formation |
