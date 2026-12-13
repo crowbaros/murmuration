@@ -1,0 +1,56 @@
+# Architecture
+
+This is a design contract for the first prototype. Engine, graphics API, programming language, file encoding and desktop transport remain open. The [engine trial](ROADMAP.md#ii--prove) comes before production.
+
+## Ownership
+
+| Owner | Responsibility |
+| --- | --- |
+| Murmuration engine | World time, weather, flight, choreography, sound, cameras, rendering and quality adaptation |
+| Murmuration Studio | Standalone playback, direction, scene sharing, clean capture and Exhibition |
+| CrowbarOS | Installation, idle policy, accessibility settings, power, Agent consent, authentication and the return to the desktop |
+| Other Wayland desktops | Their own activation, idle and lock policy. Standalone playback works independently of a desktop adapter. |
+
+Murmuration runs as an ordinary client. The simulation must have a useful standalone entry point and a repeatable benchmark without a running CrowbarOS session. Keep desktop policy outside the engine. Keep graphics libraries out of Fulcrum.
+
+## When a person walks away
+
+1. The desktop honours idle inhibitors, power policy and the person's settings. If eligible, it starts local playback. A short fade can reveal the inlet through a passing bird. Reduced motion uses a direct cut or a gentle dissolve.
+2. A small, versioned interface supplies display geometry and changes, preferences, playback state and, only with consent, a coarse activity bit. Agree on capabilities. Unknown optional features stay off. An incompatible session falls back to normal desktop behaviour.
+3. While uncovered and awake, render only for visible outputs. Stop work when none remain. Never inhibit the desktop’s own idle timer. Lock, blank and suspend deadlines take priority over a shot, download or fade.
+4. On user activity, yield immediately. The desktop handles the waking input and the lock state. A renderer must never receive unlock input, capture the desktop or have authority to unlock it.
+
+[Further reading on Fulcrum](https://github.com/crowbaros/crowbaros/blob/main/compositor/README.md) describes a lock where only the shell's lock surface is visible. The initial integration stops playback at lock. A lock background would need a separate design reviewed in CrowbarOS. A hung or missing renderer, a disconnected monitor and a failed startup must all leave the ordinary lock and display sleep paths intact.
+
+Base should pin a tested release and the matching Fjord pack by version and digest. Stage updates, verify them and keep a working pair available for rollback. Ship integration tests with the adapter in CrowbarOS. A compatible renderer upgrade should require only a pin change. No checkout nesting or implicit fetch of the latest branch.
+
+## One world, several views
+
+Use a fixed simulation step with a monotonic clock. At each step, sample weather and wind, update the spatial index, steer the flock and advance the current formation. Publish a consistent pair of time samples. Each display interpolates for its own presentation time. Moving a view or changing its refresh rate must leave the world’s speed unchanged.
+
+For a panorama, map each panel onto the same view of the world. Treat logical layout, buffer pixels and physical dimensions separately. Use a calibrated viewing position, panel size, orientation, curve, angle and bezel gaps where available. Use layout-based estimates when those data are missing. Exact physical continuity then depends on calibration. Separate off-axis views or tiles avoid a single enormous render target and extreme edge distortion.
+
+Render independent worlds with separate state and a shared resource budget. A hotplug changes the view set without resetting the flock. Keep the subject off a gap. On a mirrored pair, present the same composition. Keep an intentionally dark display idle.
+
+## Birds and air
+
+- Give each bird position, velocity, orientation, wing phase and a persistent identity. The Witness keeps its model, feather and behaviour across distances.
+- Search local cells for neighbours. Combine separation, alignment, cohesion, wind, terrain clearance and bounded steering. Measure dense cells during a spectacle. A naive all-pairs pass at 100,000 birds is impractical.
+- Bank into a turn and blend stroke, glide and tail poses from the motion. Use articulated geometry near the camera, simpler animated meshes farther out and filtered small silhouettes at the limit of visibility. Crossfade representations without moving the bird.
+- A spectacle supplies a changing volume and a field of desired motion. Test sampled geometry and signed distance fields. Spread destinations across the volume and keep neighbour avoidance active. A low-density version should reduce detail in the figure before sacrificing its gesture.
+
+Start the renderer with a scene-linear lighting model. Render terrain, atmosphere, cloud, fog, water and flock with a common sun and sky. Make reflection, exposure and temporal filtering agree across seams. Map the result separately to each output. See [display and power tests](PERFORMANCE.md).
+
+## Time, sound and replay
+
+Distinguish simulation time from calendar time. Save compact checkpoints of seed, world and content versions, weather state, recent events and clock anchors. Integrate long absences in bounded work. Treat a wall-clock jump as a change to the sky, never a giant physics step. Let the clock pause in Studio. A suspended machine does no rendering.
+
+Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
+
+A shareable scene records the world and asset versions, seed, starting state, relative timeline, camera, preferences relevant to the shot and any directed events. Replay the composition and beats within documented tolerances. Exact pixels across GPU families are a separate question. Offer a still or video when exact appearance matters. Capture only Murmuration's own render targets in Studio. Omit private coordinates, machine identifiers, personal paths, desktop imagery and Agent state.
+
+## Artist contributions
+
+Design a versioned, declarative pack for environments, species, formations, weather, music and exhibition sequences. Each pack needs an identifier, version, required capabilities, dependencies, licence and attribution records, file sizes and digests. Validate compatibility, path containment, decoded sizes and memory bounds before activation. Reject executable extensions, external references, path escapes and unbounded expansions. Keep the last usable scene when validation fails.
+
+Bundle the complete first world for offline play. Larger texture sets and other worlds are optional downloads. Keep source scenes, recordings and large binaries in versioned asset storage. Keep the manifests, rights records and small review images with the project. A public release needs a reproducible path from the approved assets to the shipped pack.
