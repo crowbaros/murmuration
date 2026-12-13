@@ -203,10 +203,10 @@ vec3 lake(vec2 p, vec3 base) {
             }
             vec2 site = reefAt(xy);
             if (all(lessThan(abs(site - .5), vec2(.5)))) {
-                vec3 reef = textureLod(uSkerries, site, 2.8).rgb;
-                vec3 broad = textureLod(uSkerries, site, 4.9).rgb;
+                vec3 reef = textureLod(uShelf, site, 2.8).rgb;
+                vec3 broad = textureLod(uShelf, site, 4.9).rgb;
                 shelter = sat(1. - .41 * reef.b - .59 * broad.b + 1.85 * broad.r);
-                vec3 edge = textureLod(uSkerries, site, 1.6).rgb;
+                vec3 edge = textureLod(uShelf, site, 1.6).rgb;
                 float contact = relief(edge) - waterline(xy);
                 waterEdge =
                     smoothstep(-.187, -.04, contact) *

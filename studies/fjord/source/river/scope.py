@@ -78,7 +78,7 @@ class Scope:
         self.bed.repeat_x = self.bed.repeat_y = False
         self.bed.build_mipmaps()
         self.bed.use(14)
-        self.reef["uSkerries"] = self.land["uSkerries"] = 14
+        self.reef["uShelf"] = self.land["uShelf"] = 14
         self.mirrors = ctx.texture((1, 1), 1, bytes(1))
         self.mirrors.use(12)
         self.lake_depth = None
@@ -281,21 +281,90 @@ class Scope:
         assert offset == len(source)
 
         self.init_narrows()
+        self.summit = ctx.program(
+            vertex_shader=shader("divide.vert"), fragment_shader=shader("divide.frag")
+        )
+        self.summit["uRock"] = 7
+        self.ranges = self.ridge(self.summit, "divide")
+        self.stratus = ctx.program(
+            vertex_shader=shader("screen.vert"), fragment_shader=shader("stratus.frag")
+        )
+        self.draw_stratus = ctx.vertex_array(self.stratus, [])
+        m = cv.imread(str(DRAFTS / "relief.webp"), cv.IMREAD_GRAYSCALE)
+        self.relief = ctx.texture((m.shape[1], m.shape[0]), 1, m)
+        self.relief.build_mipmaps()
+        self.relief.repeat_x = self.relief.repeat_y = False
+        self.relief.filter = gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR
+        self.stratus["uRelief"] = self.summit["uRelief"] = 8
+        self.alpine = None
+        for program in (
+            self.stratus,
+            self.land,
+            self.group,
+            self.scouts,
+            self.witness,
+            self.rest,
+        ):
+            if "uPeaks" in program:
+                program["uPeaks"] = 13
+            if "uShelf" in program:
+                program["uShelf"] = 14
+
+    def ridge(self, program, stem):
+        ctx = self.ctx
+        raw = (DRAFTS / (stem + ".bin")).read_bytes()
+        count, indices = np.frombuffer(raw, "<u4", 2)
+        cut = int(count) * 16 + 8
+        assert len(raw) == cut + 4 * int(indices)
+        return ctx.vertex_array(
+            program,
+            [(ctx.buffer(raw[8:cut]), "4i2 4i1 4u1", "aPlace", "aNormal", "aSky")],
+            ctx.buffer(raw[cut:]),
+        )
+
+    def high_country(self, sky):
+        ctx = self.ctx
+        size = tuple(sky["uPixels"])
+        visible = sky["uSummit"][3] > 0
+        if self.alpine is not None and (not visible or size != self.peaks.size):
+            self.foliage.use(13)
+            self.bed.use(14)
+            for item in (self.alpine, self.valley, self.peaks, self.depth, self.shelf):
+                item.release()
+            self.alpine = None
+        if not visible:
+            return
+        if self.alpine is None:
+            stride = max(1, (size[1] + 384) // 768)
+            cloud_size = tuple((n + stride - 1) // stride for n in size)
+            self.peaks = ctx.texture(size, 4)
+            self.depth = ctx.depth_renderbuffer(size)
+            self.alpine = ctx.framebuffer([self.peaks], self.depth)
+            self.shelf = ctx.texture(cloud_size, 4)
+            self.valley = ctx.framebuffer([self.shelf])
+            for target in (self.peaks, self.shelf):
+                target.repeat_x = target.repeat_y = False
+                target.filter = (gl.LINEAR, gl.LINEAR)
+        self.relief.use(8)
+        self.alpine.use()
+        self.alpine.clear()
+        ctx.enable(gl.DEPTH_TEST)
+        ctx.depth_func = "<="
+        self.tune(self.summit, sky)
+        self.ranges.render(gl.TRIANGLES)
+        ctx.disable(gl.DEPTH_TEST)
+        self.peaks.use(13)
+        self.valley.use()
+        self.tune(self.stratus, dict(sky, uPixels=self.shelf.size))
+        self.draw_stratus.render(gl.TRIANGLES, vertices=3)
+        self.shelf.use(14)
 
     def init_narrows(self):
         ctx = self.ctx
         vert, frag = (shader(f"narrows.{ext}") for ext in ("vert", "frag"))
         self.bank = ctx.program(vertex_shader=vert, fragment_shader=frag)
         self.bank["uRock"] = 7
-        raw = (DRAFTS / "narrows.bin").read_bytes()
-        count, indices = np.frombuffer(raw, "<u4", 2)
-        cut = int(count) * 16 + 8
-        assert len(raw) == cut + 4 * int(indices)
-        self.slate = ctx.vertex_array(
-            self.bank,
-            [(ctx.buffer(raw[8:cut]), "4i2 4i1 4u1", "aPlace", "aNormal", "aSky")],
-            ctx.buffer(raw[cut:]),
-        )
+        self.slate = self.ridge(self.bank, "narrows")
         self.pines = ctx.program(
             vertex_shader=vert.replace("#version 430", "#version 430\n#define SPRUCE"),
             fragment_shader=frag.replace(
@@ -504,6 +573,7 @@ class Scope:
             uPixels=common["uBuffer"],
             uFilm=[0, 0, *common["uBuffer"]],
         )
+        self.high_country(sky)
         for target, surface, unit, program, stream, blend, cutoff in [
             (
                 self.flight,

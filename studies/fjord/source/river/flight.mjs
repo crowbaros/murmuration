@@ -3,6 +3,7 @@ import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 import { skimmers } from './cove.mjs'
+import { highFlight } from './divide.mjs'
 import { upriver } from './narrows.mjs'
 import { ascent } from './treeline.mjs'
 
@@ -675,7 +676,8 @@ function overWater(bird, common, result, warm, low) {
   if (!weight) return
   const image = [centre[0], centre[1], -z - up]
   const seen = visible(centre, span, common.uView)
-  const mirror = z < (low ? 12 : 17) && visible(image, span * 2.1, common.uWorld)
+  const mirror =
+    common.uSummit[3] < 1 && z < (low ? 12 : 17) && visible(image, span * 2.1, common.uWorld)
   if (!seen && !mirror) return
   const m = companion(path, q, phase, span, weight, warm, common, { ...bird, centre })
   if (seen) {
@@ -723,6 +725,15 @@ function flight(data, shot) {
     const camera = site.fixed ? { ...common, uTravel: common.uStrait } : common
     for (const bird of upriver(site, time)) {
       overWater(bird, camera, result, 0.147 + 0.522 * common.uSun[2], true)
+    }
+  }
+  if (shot.crossing) {
+    const { common } = shot
+    const [east, north, z] = common.uSummit
+    const camera = { ...common, uTravel: [east, north, z - 5.3, 0] }
+    const aspect = common.uWorld[2] / common.uWorld[3]
+    for (const bird of highFlight(shot.crossing, aspect)) {
+      overWater(bird, camera, result, 0.093 + 0.421 * common.uSun[2], true)
     }
   }
   if (shot.ascent) {

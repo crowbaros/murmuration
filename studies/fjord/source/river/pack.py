@@ -56,6 +56,7 @@ def assemble():
         "treeline",
         "cove",
         "narrows",
+        "divide",
         "last",
         "director",
         "currents",
@@ -105,7 +106,7 @@ def credits(checksums):
     provenance = {
         "title": "The Fjord · A continuous study",
         "author": "Murmuration contributors, CrowbarOS",
-        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, coastal rock, wooded headlands, spruce canopy, bird animation, photography and choreography in WebGL 2.",
+        "treatment": "Layered views of the Blender coast with eight inland ranges from the same scene, procedural atmosphere, water, rock, wooded headlands, spruce canopy, bird animation, photography and choreography in WebGL 2.",
         "artwork": rights.strip().splitlines(),
         "landscape": json.loads((sources / "files.json").read_text()),
         "moon": json.loads((sources / "lunar.json").read_text()),
@@ -141,6 +142,7 @@ def document(frames, template="inlet.html", code=None):
         "spur",
         "fronds",
         "skerries",
+        "relief",
     ]:
         parts.append(asset(key, (DATA / (key + ".webp")).read_bytes()))
     for stem in [
@@ -150,6 +152,7 @@ def document(frames, template="inlet.html", code=None):
         "scouts",
         "spruce",
         "narrows",
+        "divide",
         "stands",
         "tide",
         "witness",
@@ -166,7 +169,7 @@ def document(frames, template="inlet.html", code=None):
         blob = (DATA / name).read_bytes()
         if stem in ("witness", "outlier", "roost", "ledge"):
             blob = vertex_blob(blob)
-        elif stem == "narrows":
+        elif stem in ("narrows", "divide"):
             blob = vertex_blob(blob, 16)
         elif stem == "tide":
             blob = (

@@ -29,6 +29,11 @@ uniform sampler2D uShelter;
 uniform sampler2D uCape;
 uniform sampler2D uSpur;
 uniform vec4 uTravel;
+uniform vec4 uSummit;
+uniform vec4 uMountain;
+uniform vec4 uThermal;
+uniform sampler2D uPeaks;
+uniform sampler2D uShelf;
 uniform vec4 uStrait;
 uniform vec4 uReachMist;
 const float pi = 3.14159265359;
@@ -106,6 +111,15 @@ vec4 lowerRidges(vec2 p, float mirrored, float lod) {
     if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
     return textureLod(uSpur, st, max(0., lod - .624));
 }
+float summitDepth(float depth) {
+    return sat(1. - log2(1. + depth / 96.) / 7.5);
+}
+float valleyDepth(float value) {
+    return 96. * (exp2((1. - value) * 7.5) - 1.);
+}
+vec2 peaksAt(vec2 p) {
+    return .5 + (p - uWorld.xy) / uWorld.zw * vec2(1., -1.);
+}
 float inFront(vec2 p, float distance) {
     float lod = pitch();
     vec3 mask = textureLod(uShelter, coast(p), lod).rgb;
@@ -117,6 +131,18 @@ float inFront(vec2 p, float distance) {
     float near = capeDepth - uTravel.y;
     if (distance > near - 5.)
         clear *= 1. - headland(p, .0, lod).a * smoothstep(near - 5., near + 5., distance);
+    if (uSummit.w > .0) {
+        vec2 uv = peaksAt(p);
+        float range = valleyDepth(textureLod(uPeaks, uv, 0.).a);
+        float fog = textureLod(uShelf, uv, 0.).a;
+        float gap = uSummit.z - uMountain.x;
+        float clouded = smoothstep(uThermal.w - 51., uThermal.w + 16., uSummit.z) *
+                        (1. - smoothstep(-53., 31., gap));
+        float ahead = (1. - exp(-.0061 * max(.0, distance - 13.))) * clouded;
+        float ascent = mix(clear, 1. - smoothstep(range - 24., range + 12., distance), uThermal.z);
+        float mist = sat(fog * (.19 * smoothstep(38., 507., distance) + .948 * ahead));
+        clear = mix(clear, ascent * (1. - mist), uSummit.w);
+    }
     return clear;
 }
 const vec4 screens = vec4(153., 308., 476., 697.);
@@ -143,7 +169,6 @@ vec2 surface(vec2 xy, float footprint) {
     return vec2(.37 * a.y + .41 * b.x - .26 * c.y, 1.07 * a.x + .84 * b.y + .61 * c.z) * .091;
 }
 
-uniform sampler2D uSkerries;
 uniform vec4 uShallows;
 const float grid = .0225;
 vec2 reefAt(vec2 p) {

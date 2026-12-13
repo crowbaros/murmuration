@@ -2,7 +2,7 @@
 
 Open **The Fjord.html** locally in a current browser with WebGL 2, WebP and gzip decompression streams. Give the still a moment to give way to the live inlet. The file contains the meshes, textures, shaders and flight data. It can play offline. There is no soundtrack.
 
-This is an experiment in directing a shot that can continue for hours. The ridges are several overlapping Cycles views, each projected at its own distance. The route stays within the coverage of those views. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. A small opening in the flock briefly reveals an eye. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
+This is an experiment in directing a shot that can continue for hours. Over the lower inlet several Cycles views overlap, each projected at its own distance. In the high country eight ranges from the same Blender scene are drawn as three-dimensional terrain. Mist covers the transition between them. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. A small opening in the flock briefly reveals an eye. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
 
 ## Watch
 
@@ -25,6 +25,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | J | Descend to the water and follow the Witness through The Cove |
 | S | Follow a few crows above the treeline |
 | Y | Follow the flock over the headlands and into The Narrows |
+| U | Climb through the clouds and cross The Divide |
 | L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
@@ -48,6 +49,10 @@ In *The Cove*, low rocks come into view as the camera slips down to the water. T
 In *The Narrows*, follow the first few birds upwards. As the ridge falls away beneath them, the view opens onto a wooded channel. The camera drops down between two walls of wet slate. As the Witness leans into the turn, the light, mist and wingbeats slow together. Follow the departing group back out to open water. The crossing needs a long stretch of free air between encounters. The wind, weather, height of the climb and line through the trees vary.
 
 Try `#from=22004` to see a crossing arrive on its own, or `#narrows&seed=9801` to start one in the last light. Add `&locked` to stay on the near side of the channel and watch the birds pass. The shore remains in view indefinitely. A directed gentle visit keeps the shore and leaves out the near birds. A fixed camera in ordinary playback stays by the main inlet.
+
+In *The Divide*, a small group climbs into cloud. Through the gaps, look for the first bit of mountain above the mist. The route can follow several flocks over the next few minutes. Some visits bring a rising column of birds or a close bank by the Witness. Others leave the cloud shadows to carry the shot. The return takes a different line through the valley. The weather and the ordinary flight continue across both changes of altitude.
+
+Use `#from=824` for a crossing in ordinary flight, or `#from=5640` for a climb that shares the sky with The Great Crow. Use `#divide&seed=9801` to begin a climb towards the last sunlight. Add `&locked` to watch the same light from a lookout above the clouds. A group of birds can wheel up in front of the lookout and the Witness can sweep past it. The lookout stays in place after they leave. A directed gentle visit leaves out the close birds. Undirected fixed and gentle views stay at the inlet.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -73,7 +78,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces.
+The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel, the eight inland ranges and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces. Run `python source/river/divide.py` for changes to the inland ranges or the elevation map used to cast mountain shadows.
 
 ## Check the shot
 
@@ -86,6 +91,7 @@ python source/river/landing_check.py
 python source/river/last_check.py
 python source/river/cove_check.py
 python source/river/narrows_check.py
+python source/river/divide_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
@@ -103,6 +109,8 @@ The panel check compares independent views with crops from a single drawing of t
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
 
 The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures the apparent width of the outer primaries as their leading edges lift over the channel. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
+
+The Divide check follows the camera and near birds over the elevation map, measures space around the wings and bezel clearance at the bank and compares the moving and stationary views. It samples the cloud drift across texture wraps, the climb through the mist and the return to the coast after a change of terrain.
 
 The Narrows check measures clearance from the channel banks, the crowns of the trees and the water. It checks the space around the Witness and the marked feather at the height of the turn. It samples both sides of the focus change and measures the change in detail on the distant slopes.
 
@@ -125,6 +133,8 @@ python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 -
 python source/river/record.py review/cove.mp4 --view cove --moment 28940 --seconds 88 --samples 7
 python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --seconds 184 --samples 7
 python source/river/record.py review/headlands.mp4 --view narrows --moment 1040 --seconds 184 --samples 7 --locked
+python source/river/record.py review/divide.mp4 --view divide --moment 990 --seconds 342 --samples 7
+python source/river/record.py review/lookout.mp4 --view divide --moment 990 --seconds 342 --samples 7 --locked
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```

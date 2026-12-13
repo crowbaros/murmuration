@@ -1,0 +1,154 @@
+#include "alpine.glsl"
+uniform sampler3D uWeather;
+out vec4 result;
+
+vec3 drift(vec3 v) {
+    return v * vec3(.000213, .000174, .000427) + vec3(uThermal.xy, uAnvil.z);
+}
+
+float billow(vec3 p, float z) {
+    vec2 a = textureLod(uWeather, p, .0).rg - .5;
+    vec2 b = textureLod(uWeather, p * 3. + vec3(.146, .417, .22) + .099 * a.x, .0).rg - .5;
+    vec2 c = textureLod(uWeather, p * 7. + vec3(.074 * b, .63), .0).rg - .5;
+    float deck = uMountain.x - z;
+    float contour = dot(a, vec2(184., 62.)) + dot(b, vec2(94., 29.)) + dot(c, vec2(43., 17.));
+    return deck + contour + 31. * (uMountain.w - .5);
+}
+
+float wick(vec3 p, float z) {
+    vec2 a = textureLod(uWeather, p, .0).rg - .5;
+    vec2 b = textureLod(uWeather, p * 3. + vec3(.146, .417, .22) + .099 * a.x, .0).rg - .5;
+    return uMountain.x - z + dot(a, vec2(186., 66.)) + dot(b, vec2(97., 28.)) +
+           31. * (uMountain.w - .5);
+}
+float liquid(vec3 p, float z, out float curlLight) {
+    float d = billow(p, z);
+    if (d < -53.) return .0;
+    vec2 noise = textureLod(uWeather, p * 13. + vec3(.18, .44, .0) + uAnvil.zxy, .0).rg - .5;
+    vec2 curl = textureLod(uWeather, p * 31. + vec3(.031 * noise, .47) + uAnvil.xzy, .0).rg - .5;
+    vec2 veil = textureLod(uWeather, p * 4. + vec3(.061 * noise, .387), .0).rg - .5;
+    float core =
+        dot(veil, vec2(.697, .321)) + dot(noise, vec2(.372, .224)) + dot(curl, vec2(.266, .179));
+    curlLight = smoothstep(-.28, .26, core);
+    float bulk = .263 + .952 * curlLight;
+    return bulk * smoothstep(-23., 43., d + dot(noise, vec2(26., 13.)) + dot(curl, vec2(11., 4.)));
+}
+float sunlit(vec3 p, vec3 beam, float z) {
+    vec3 d = beam * vec3(.000213, .000174, .000427);
+    float a = wick(p + d * 28., z + beam.z * 28.);
+    float b = wick(p + d * 93., z + beam.z * 93.);
+    float c = wick(p + d * 282., z + beam.z * 282.);
+    float load = .61 * smoothstep(-27., 22., a) + 1.03 * smoothstep(-27., 30., b) +
+                 1.64 * smoothstep(-39., 40., c);
+    return exp(-load);
+}
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / uPixels;
+    vec2 screen = uWorld.xy + (uv - .5) * uWorld.zw * vec2(1., -1.);
+    float depth = valleyDepth(textureLod(uPeaks, uv, 0.).a);
+    vec3 ray = vec3(screen.x / lens, 1., (horizon - screen.y) / lens);
+    vec3 start = uSummit.xyz;
+    float top = uMountain.x + 164.;
+    float cap = min(depth, 10420.);
+    float vertical = abs(ray.z) < .00001 ? .00001 : ray.z;
+    float a = (top - start.z) / vertical;
+    float b = (uThermal.w - 41. - start.z) / vertical;
+    float near = max(.0, min(a, b));
+    float far = min(cap, max(a, b));
+    if (far <= near) {
+        result = vec4(.0);
+        return;
+    }
+    vec3 beam = mountainSun();
+    float looking = max(.0, dot(normalize(ray), beam));
+    float glare = pow(looking, 26.);
+    float rim = ellipse((screen - vec2(uSun.x, .616)) / vec2(.364, .276));
+    float rain = uLight.z;
+    float night = uLight.y;
+    float fire = uSun.z;
+    vec3 cool = mix(vec3(.205, .286, .415), vec3(.103, .177, .302), rain);
+    vec3 warm = mix(vec3(.726, .811, .927), vec3(1., .754, .61), fire);
+    vec3 wash = mix(vec3(.69, .762, .869), vec3(.934, .676, .487), fire);
+    vec3 sky = mix(cool, wash, .256 + .319 * glare);
+    vec3 secondary = mix(vec3(.976, .917, .754), vec3(1., .659, .371), fire);
+    vec3 bounce = mix(cool, vec3(.459, .41, .53), .45 * fire);
+    vec3 moon = vec3(.254, .359, .551) * (.466 + .58 * uMoon.z);
+    float weight = sat(.413 + uBeam.z * .526 + .093 * fire - .292 * rain);
+    float thickness = .0068 + .0046 * uMountain.w;
+    float lengthRay = length(ray);
+    float span = min(6810., 419. / max(.02, abs(vertical)));
+    vec2 pixel = gl_FragCoord.xy;
+    vec2 index = mod(floor(pixel), 2.);
+    float layer = 2. * mod(index.x + index.y, 2.) + index.y;
+    float jitter = .25 * (layer + rand(pixel));
+    float remaining = 1.;
+    vec3 colour = vec3(0.);
+    float centre = 0.;
+    const int layers = 72;
+    for (int i = 0; i < layers; i++) {
+        float inv = 1. / float(layers);
+        float q = float(i) * inv;
+        float begin = near + q * (.067 + .933 * q) * span;
+        if (begin >= far) break;
+        float stepSize = min(far - begin, (.067 + .933 * (2. * q + inv)) * span * inv);
+        float seed = fract(jitter + float(i) * .618033989);
+        float y = begin + stepSize * mix(.197, .803, seed);
+        vec3 world = start + ray * y;
+        vec3 p = drift(world);
+        float base =
+            uThermal.w + 64. * (textureLod(uWeather, p * 2. + vec3(.16, .44, .0), .0).x - .5);
+        float spiral = .0;
+        float amount = liquid(p, world.z, spiral) * smoothstep(base - 26., base + 31., world.z);
+        if (amount < .001) continue;
+        float light = sunlit(p, beam, world.z);
+        float high = smoothstep(uMountain.x - 125., top - 37., world.z);
+        float fringe = 1. - sat(amount);
+        float scatter = light * (.62 + .38 * glare) + .32 * fringe * fringe;
+        vec3 cloud = mix(bounce, sky, .16 + .76 * high);
+        cloud *= .57 + .545 * high + .21 * light;
+        cloud += warm * (.114 + .132 * high + .244 * light) * weight;
+        cloud += secondary * scatter * weight * (.175 + .437 * rim + .219 * fire);
+        float halo = .054 * glare * weight + rim * .113 * fire;
+        cloud += secondary * halo;
+        float scatterLight = 1. - spiral;
+        float wind = .126 + .37 * high + .274 * light;
+        cloud *= .714 + .36 * scatterLight + .143 * light;
+        cloud += warm * (.086 + .217 * wind) * scatterLight * scatterLight;
+        cloud += warm * .069 * high * weight;
+        cloud = mix(cloud, moon * cloud * (.717 + .613 * glare), night);
+        vec3 distant = mix(wash, moon * .51, night);
+        cloud = mix(cloud, distant, .71 * (1. - exp(-.000117 * y)));
+        float opacity = 1. - exp(-amount * stepSize * lengthRay * thickness);
+        colour += cloud * (opacity * remaining);
+        centre += y * (opacity * remaining);
+        remaining *= 1. - opacity;
+        if (remaining < .003) break;
+    }
+    if (remaining < .999) {
+        vec3 crest = start + ray * (centre / (1. - remaining));
+        float lit = openSky(crest, beam, 67.);
+        float shade = (1. - lit) * (.57 + .431 * weight);
+        vec3 dark = vec3(.457, .588, .826);
+        colour *= mix(vec3(1.), dark, shade);
+    }
+    float entering = smoothstep(uThermal.w - 58., uThermal.w + 23., start.z) *
+                     (1. - smoothstep(-67., 32., start.z - uMountain.x));
+    if (entering > .001) {
+        vec3 roll = drift(start + ray * 168.);
+        vec2 a = textureLod(uWeather, roll * 7. + vec3(.28, .14, .22), .0).rg - .5;
+        vec2 b = textureLod(uWeather, roll * 16. + vec3(.054 * a, .29), .0).rg - .5;
+        vec2 c = textureLod(uWeather, roll * 33. + vec3(.037 * b, .12), .0).rg - .5;
+        vec2 d = textureLod(uWeather, roll * 72. + vec3(.043 * c, .34), .0).rg - .5;
+        float gust = dot(a, vec2(.51, .31)) + dot(b, vec2(.301, .179)) + dot(c, vec2(.179, .106)) +
+                     dot(d, vec2(.093, .057));
+        float opening = smoothstep(-.241, .266, gust);
+        vec3 air = mix(cool, warm, .27 + .27 * glare);
+        air += secondary * .227 * pow(looking, 99.) * weight;
+        air = mix(air, moon * air, night);
+        float turn = entering * (1. - remaining);
+        colour += turn * air * (.31 * gust + .141 * opening);
+        colour *= 1. + .204 * turn * gust;
+    }
+    result = vec4(shoulder(colour), 1. - remaining);
+}

@@ -2,6 +2,7 @@ import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
+import { divideFrame, highCountry } from './divide.mjs'
 import { channelFrame } from './narrows.mjs'
 import { atWater } from './cove.mjs'
 import { throughTrees } from './treeline.mjs'
@@ -204,10 +205,20 @@ function compose(t, width, height, options, sky, events, groups = []) {
     zoom = route.zoom
     travel = route.travel
   }
+  if (options.divide) {
+    const route = divideFrame(options.divide, { x, y, zoom, travel }, ratio, events, sky)
+    x = route.x
+    y = route.y
+    zoom = route.zoom
+    travel = route.travel
+  }
   const h = Math.min(1, 5.41 / ratio) / zoom
   const w = ratio * h
   x = settle(x, -2.825 + w * 0.5, 2.825 - w * 0.5, 0.061)
-  y = settle(y, -0.06 + h * 0.5, 1.06 - h * 0.5, 0.037)
+  const low = settle(y, -0.06 + h * 0.5, 1.06 - h * 0.5, 0.037)
+  const flight = options.divide
+  const inland = flight && !flight.fixed ? highCountry(flight, 12) : 0
+  y = mix(low, y, inland)
   const world = [x, y, w, h]
   if (!lock)
     for (const e of events)

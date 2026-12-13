@@ -4,13 +4,13 @@ out vec4 stone;
 out vec3 sight;
 
 float levelAt(ivec2 p) {
-    return relief(texelFetch(uSkerries, p, 0).rgb);
+    return relief(texelFetch(uShelf, p, 0).rgb);
 }
 
 void main() {
     int i = gl_VertexID;
     ivec2 pixel = ivec2(i % 1664, i / 1664);
-    vec3 land = texelFetch(uSkerries, pixel, 0).rgb;
+    vec3 land = texelFetch(uShelf, pixel, 0).rgb;
     vec2 m = vec2(pixel - ivec2(832, 0)) * grid * vec2(uShallows.z, 1.) + vec2(.0, 6.);
     float height = relief(land);
     vec3 place = vec3(m, height);

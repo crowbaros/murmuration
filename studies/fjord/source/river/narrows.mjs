@@ -340,5 +340,6 @@ export {
   straitAt,
   channelFrame,
   channelEye,
+  coastAlong,
   reachAt,
 }

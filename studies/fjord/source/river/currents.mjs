@@ -11,6 +11,7 @@ import {
   illumination,
   suspended,
 } from './weather.mjs'
+import { divide, divideAt, thermalAt } from './divide.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 import { lastBird, alone, tide } from './last.mjs'
@@ -214,6 +215,24 @@ function scenes(t, cue) {
         !(event.watch?.last && Math.abs(t - event.watch.at) < reach)
       )
         continue
+      if (cue?.divide) {
+        const { at, duration } = cue.divide
+        if (event.at > at - 261 && event.at < at + duration + 89) {
+          if (event.at < at - 38 || event.at > at + 74)
+            list.push({
+              at: event.at,
+              seed: event.seed,
+              scale: event.scale,
+              anchor: event.anchor,
+              shore: event.shore,
+              habit: event.habit,
+              climb: event.climb,
+              visitor: null,
+              motif: 'free',
+            })
+          continue
+        }
+      }
       if (cue && event.at > begin && event.at < focus + release) continue
       if (event.watch && cue && Math.abs(event.watch.at - focus) < (event.watch.last ? 149 : 111))
         list.push({ ...event, watch: undefined })
@@ -242,6 +261,22 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'divide') {
+    const site = divide(time, seed >>> 0)
+    return {
+      at: time + 24.6,
+      seed: site.seed,
+      visitor: null,
+      motif: 'free',
+      cue: true,
+      anchor: true,
+      scale: 0.438,
+      climb: 0.926,
+      shore: site.side,
+      habit: 4,
+      divide: site,
+    }
+  }
   if (name === 'last') {
     const at = time + 30.8
     return {
@@ -512,11 +547,12 @@ function score(t, width, height, options = {}) {
   const cue = options.cue
   const reduced = !!options.reduced
   const natural = reduced || !!options.natural
+  const fixed = options.locked || reduced
+  const upland = divideAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
   const events = scenes(t, cue).map((e) => {
-    const motif = natural ? 'free' : e.motif
+    const motif = natural || (upland?.fixed && e.motif === 'inversion') ? 'free' : e.motif
     return { ...e, motif, visitor: reduced ? null : e.visitor }
   })
-  const fixed = options.locked || reduced
   const strait = straitAt(events, t, cue, fixed)
   t = followTurn(strait, t)
   if (strait) strait.time = (t - strait.at) / strait.stride
@@ -626,7 +662,7 @@ function score(t, width, height, options = {}) {
     t,
     span,
     rise,
-    { ...options, aspect, site, finale, cove, strait },
+    { ...options, aspect, site, finale, cove, strait, divide: upland },
     sky,
     events,
     groups
@@ -661,6 +697,10 @@ function score(t, width, height, options = {}) {
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const riding = !fixed && passes.find((p) => p.glide)
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
+  const slip =
+    upland && !upland.fixed && upland.catchUp != null && !reduced
+      ? 0.00367 * hill(upland.time - upland.catchUp, -4.83, -1.368, 1.26, 4.614)
+      : 0
   const bank =
     strait && !fixed
       ? hill(t - diveTime(strait), -1.91, 1.41, 2.38, 5.56) *
@@ -679,11 +719,12 @@ function score(t, width, height, options = {}) {
       : [skim[2] / world[2], skim[3] / world[3]]
   const common = {
     ...inlet,
+    ...thermalAt(upland, t, sky),
     uSkim: skim,
     uMirrorPixels: mirror.map((v, i) => Math.ceil(v * buffer[i])),
     uTravel: travel,
     uShallows: shallows,
-    uFocus: [Math.max(quiet * 0.0054, focus, bank) * world[3], bank > 0 ? 1 : 0],
+    uFocus: [Math.max(quiet * 0.0054, focus, bank, slip) * world[3], bank > 0 ? 1 : 0],
     uStill: quiet,
     uSilence: silence,
     uShaft: shaft,
@@ -706,6 +747,7 @@ function score(t, width, height, options = {}) {
     gate,
     hold,
     groups,
+    crossing: upland && !reduced ? upland : null,
     reach: strait && !reduced ? { site: strait, time: t } : null,
     skimming: cove && !reduced ? { site: cove, time: t } : null,
     trees: treetops(site, common),

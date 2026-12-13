@@ -42,11 +42,12 @@ test('the shore reveals other channels over a quiet twenty minutes', () => {
     assert.ok(range(views.map((a) => a.uTravel[0])) > 32)
     assert.ok(range(views.map((a) => a.uWorld[0])) > Math.min(0.246, (0.27 * width) / height))
     assert.ok(range(views.map((a) => a.uWorld[3])) > 0.189)
-    for (const { uTravel, uWorld, uShallows } of views) {
+    for (const { uTravel, uWorld, uShallows, uSummit, uThermal } of views) {
       const [x, y, w, h] = uWorld
       assert.ok(5.3 + uTravel[2] > (uShallows[0] ? 0.445 : 1.4))
       assert.ok(Math.abs(x) + w / 2 < 2.837)
-      assert.ok(y - h / 2 > -0.067 && y + h / 2 < 1.067)
+      if (uSummit[3] * uThermal[2] < 1) assert.ok(y - h / 2 > -0.067 && y + h / 2 < 1.067)
+      else assert.ok(y - h / 2 > -0.234 && y + h / 2 < 1.438)
     }
   }
 })

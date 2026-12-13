@@ -31,6 +31,7 @@ const atlasNames = [
   'spur',
   'fronds',
   'skerries',
+  'relief',
 ]
 const surfaceNames = [
   'uTerrain',
@@ -47,7 +48,7 @@ const surfaceNames = [
   'uSpur',
   'uMirrors',
   'uFronds',
-  'uSkerries',
+  'uShelf',
   'uPenumbra',
 ]
 const shaderSources = __SHADERS__
@@ -112,30 +113,56 @@ async function bitmaps(limit) {
   return entries
 }
 async function decode(limit) {
-  const [images, weather, tracks, school, scouts, roster, unfold, spruce, tide, cliffs, stands] =
-    await Promise.all([
-      bitmaps(limit),
-      inflate('clouds'),
-      inflate('tracks'),
-      inflate('school'),
-      inflate('scouts'),
-      Promise.all(
-        ['outlier', 'witness', 'ledge', 'roost'].map(async (stem) => {
-          const [geometry, ao] = await Promise.all([inflate(stem), inflate(stem + '-ao')])
-          if (ao.byteLength * 12 !== geometry.target.byteLength)
-            throw Error('Incomplete shading for ' + stem)
-          return { geometry, ao }
-        })
-      ),
-      inflate('unfold'),
-      inflate('spruce'),
-      inflate('tide'),
-      inflate('narrows'),
-      inflate('stands'),
-    ])
+  const [
+    images,
+    weather,
+    tracks,
+    school,
+    scouts,
+    roster,
+    unfold,
+    spruce,
+    tide,
+    cliffs,
+    stands,
+    ranges,
+  ] = await Promise.all([
+    bitmaps(limit),
+    inflate('clouds'),
+    inflate('tracks'),
+    inflate('school'),
+    inflate('scouts'),
+    Promise.all(
+      ['outlier', 'witness', 'ledge', 'roost'].map(async (stem) => {
+        const [geometry, ao] = await Promise.all([inflate(stem), inflate(stem + '-ao')])
+        if (ao.byteLength * 12 !== geometry.target.byteLength)
+          throw Error('Incomplete shading for ' + stem)
+        return { geometry, ao }
+      })
+    ),
+    inflate('unfold'),
+    inflate('spruce'),
+    inflate('tide'),
+    inflate('narrows'),
+    inflate('stands'),
+    inflate('divide'),
+  ])
   if (unfold.byteLength * 24 !== roster[3].geometry.target.byteLength * 10)
     throw Error('Incomplete wing data')
-  return { images, weather, tracks, school, scouts, roster, unfold, spruce, tide, cliffs, stands }
+  return {
+    images,
+    weather,
+    tracks,
+    school,
+    scouts,
+    roster,
+    unfold,
+    spruce,
+    tide,
+    cliffs,
+    stands,
+    ranges,
+  }
 }
 
 function shader(gl, type, name, variant = '') {
@@ -162,7 +189,8 @@ function pipeline(gl, vs, fs, variant = '') {
     const desc = gl.getActiveUniform(obj, i)
     const name = desc.name.split('[')[0]
     const slot = gl.getUniformLocation(obj, desc.name)
-    if (name === 'uDeck') gl.uniform1i(slot, 8)
+    if (name === 'uDeck' || name === 'uRelief') gl.uniform1i(slot, 8)
+    else if (name === 'uPeaks') gl.uniform1i(slot, 13)
     else if (surfaceNames.includes(name)) gl.uniform1i(slot, surfaceNames.indexOf(name))
     else uniforms.push([slot, name, desc.type])
   }
@@ -289,6 +317,78 @@ function atmos(gl, field) {
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
 }
 
+function highRenderer(gl, ranges, plates) {
+  const summit = pipeline(gl, 'divide.vert', 'divide.frag')
+  const deck = pipeline(gl, 'screen.vert', 'stratus.frag')
+  const peaks = straitArray(gl, ranges)
+  let terrain = null,
+    shelf = null
+  function bind(slot, image) {
+    gl.activeTexture(gl.TEXTURE0 + slot)
+    gl.bindTexture(gl.TEXTURE_2D, image)
+  }
+  function target(slot, w, h, solid) {
+    const frame = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+    const image = texture(gl, slot)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0)
+    const depth = solid ? gl.createRenderbuffer() : null
+    if (depth) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+    }
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw Error('Unable to draw inland ranges')
+    return {
+      w,
+      h,
+      frame,
+      image,
+      close() {
+        if (depth) gl.deleteRenderbuffer(depth)
+        gl.deleteTexture(image)
+        gl.deleteFramebuffer(frame)
+      },
+    }
+  }
+  return (common) => {
+    const [w, h] = common.uBuffer
+    const active = common.uSummit[3] > 0
+    if (terrain && (!active || w !== terrain.w || h !== terrain.h)) {
+      terrain.close()
+      shelf.close()
+      terrain = shelf = null
+      bind(13, plates.fronds)
+      bind(14, plates.skerries)
+    }
+    if (!active) return
+    if (!terrain) {
+      const stride = Math.max(1, Math.round(h / 768))
+      terrain = target(13, w, h, true)
+      shelf = target(14, Math.ceil(w / stride), Math.ceil(h / stride), false)
+    }
+    bind(8, plates.relief)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, terrain.frame)
+    gl.viewport(0, 0, w, h)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    gl.enable(gl.DEPTH_TEST)
+    summit.select({ ...common, uPixels: common.uBuffer })
+    gl.bindVertexArray(peaks.array)
+    gl.drawElements(gl.TRIANGLES, peaks.count, gl.UNSIGNED_INT, 0)
+    gl.bindVertexArray(null)
+    gl.disable(gl.DEPTH_TEST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shelf.frame)
+    gl.viewport(0, 0, shelf.w, shelf.h)
+    deck.select({ ...common, uPixels: [shelf.w, shelf.h] })
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+}
+
 function artist(gl, data, limit) {
   const sizes = [0, 0]
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -339,7 +439,12 @@ function artist(gl, data, limit) {
     modelArray(gl, geometry, ao, i === 3 ? data.unfold : null)
   )
   const frame = gl.createFramebuffer()
-  data.images.forEach((image, i) => texture(gl, [0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 14][i], image))
+  const plates = {}
+  data.images.forEach((image, i) => {
+    const slot = [0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 14, 8][i]
+    plates[atlasNames[i]] = texture(gl, slot, image)
+  })
+  const highCountry = highRenderer(gl, data.ranges, plates)
   atmos(gl, data.weather)
   const gathered = texture(gl, 6)
   const sunView = gl.createFramebuffer()
@@ -552,6 +657,7 @@ function artist(gl, data, limit) {
     const vigil = discover(t, shot, options)
     const cast = flight(data.tracks, shot)
     const [w, h] = common.uBuffer
+    highCountry(common)
     gl.activeTexture(gl.TEXTURE6)
     gl.bindTexture(gl.TEXTURE_2D, gathered)
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)

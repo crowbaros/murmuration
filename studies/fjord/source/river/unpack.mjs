@@ -65,7 +65,7 @@ function unpackField(name, data) {
   if (name.endsWith('-ao')) return unweave(source, 2)
   if (name === 'tracks') return new Float32Array(data)
   if (name === 'spruce') return decodeCrowns(data)
-  if (name === 'narrows') return decodeMesh(data, 16)
+  if (name === 'narrows' || name === 'divide') return decodeMesh(data, 16)
   if (name === 'stands') return decodeStands(data)
   if (name === 'tide') {
     const indices = new Uint32Array(data)

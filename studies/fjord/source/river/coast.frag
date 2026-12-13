@@ -108,15 +108,39 @@ vec3 outcrop(vec3 colour, vec3 average, vec2 uv, float near, float elevation) {
     return max(c, colour * .37);
 }
 
-void main() {
-    vec2 p = windowAt(gl_FragCoord.xy);
+vec3 highCountry(vec2 p, vec3 coastView) {
+    vec2 uv = peaksAt(p);
+    vec4 land = textureLod(uPeaks, uv, .0);
+    vec2 px = .5 / vec2(textureSize(uShelf, 0));
+    vec4 clouds = .25 * (textureLod(uShelf, uv + px, .0) + textureLod(uShelf, uv - px, .0) +
+                         textureLod(uShelf, uv + px * vec2(1., -1.), .0) +
+                         textureLod(uShelf, uv + px * vec2(-1., 1.), .0));
+    float distance = valleyDepth(land.a);
+    float h = uSummit.z + distance * (horizon - p.y) / lens;
+    float height = smoothstep(uMountain.x - 173., uMountain.x + 497., h);
+    float air = .000102 + .000149 * uLight.z + .000047 * uLight.w;
+    float amount = 1. - exp(-air * distance * mix(1.842, .721, height));
+    float beam = ellipse((p - uSun.xy) / vec2(.593, .273));
+    float colour = uSun.z;
+    vec3 far = mix(vec3(.426, .56, .737), vec3(1., .661, .461), colour * (.163 + .864 * beam));
+    far = mix(far, vec3(.141, .217, .351) * (.713 + .387 * uMoon.z), uLight.y);
+    far *= .886 + .236 * beam;
+    vec3 sky = skyAt(p);
+    vec3 base = mix(land.rgb, far, amount);
+    base = mix(base, sky, (.079 + .337 * beam) * amount);
+    if (land.a < .001) base = mix(sky, far, .86 * smoothstep(.531, .947, p.y));
+    vec3 result = mix(coastView, base, uThermal.z) * (1. - clouds.a) + clouds.rgb;
+    return result;
+}
+
+vec3 fjord(vec2 p, out float fogDepth) {
     vec2 st = coast(p);
     vec3 data = textureLod(uShelter, st, pitch()).rgb;
     float shadow = weather(vec3(vec2(p.x, p.y - .54) * vec2(.112, .055) + uAir.xy, uAir.z)).x;
     float diffuse = .858 + .292 * shadow;
     vec3 c = vec3(0.);
     float carry = 1.;
-    float fogDepth = 0.;
+    fogDepth = 0.;
     for (int i = 0; i < 2; i++) {
         vec4 rock = i == 0 ? headland(p, .0, pitch()) : lowerRidges(p, .0, pitch());
         if (rock.a > .001) {
@@ -161,6 +185,15 @@ void main() {
         float range = (eye.z + uStrait.z) * lens / max(.001, p.y - horizon);
         c = straitAir(c, p, range);
     }
+    return c;
+}
+
+void main() {
+    vec2 p = windowAt(gl_FragCoord.xy);
+    float fogDepth = 0.;
+    vec3 c = vec3(0.);
+    if (uSummit.w * uThermal.z < 1.) c = fjord(p, fogDepth);
+    if (uSummit.w > .0) c = mix(c, highCountry(p, c), uSummit.w);
     vec4 birds = textureLod(uFlock, riverAt(p), 0.);
     if (uStill > .0) {
         float distanceHaze = mix(.29, .862, fogDepth);

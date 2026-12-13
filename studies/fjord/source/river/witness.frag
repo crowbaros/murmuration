@@ -418,6 +418,18 @@ void main() {
         vec3 wash = mix(vec3(.097, .153, .192), vec3(.186, .137, .096), uSun.z);
         c += wash * (.087 + .362 * wet + .303 * rim) * shine * (1. - uLight.y * .72);
     }
+    if (uSummit.w > .0) {
+        float mist = textureLod(uShelf, peaksAt(p), 0.).a;
+        float gap = uSummit.z - uMountain.x;
+        float deep = smoothstep(uThermal.w - 52., uThermal.w + 19., uSummit.z) *
+                     (1. - smoothstep(-63., 28., gap));
+        float density = mist * deep * (1. - exp(-.0127 * max(.0, distance - 2.)));
+        vec3 fogColour = textureLod(uShelf, peaksAt(p), 0.).rgb;
+        vec3 light = mix(vec3(.568, .684, .827), vec3(1., .76, .56), uSun.z);
+        float edge = pow(rim, 2.34) * (.41 + .59 * sat(.31 + n.y));
+        c += light * edge * (.139 + .221 * open) * (.314 + .63 * uSun.z) * uSummit.w;
+        c = mix(c, fogColour / max(.3, mist), uSummit.w * density);
+    }
     if (uShallows.x > .0) {
         float near = 1. - smoothstep(16., 67., distance);
         float toward = sat(-v.y);

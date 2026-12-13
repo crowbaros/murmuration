@@ -300,6 +300,12 @@ void main(){
 
 
 def shelter(p, n, f, roots, parameters, passes=176, size=4096):
+    points, faces = forest_shadow(roots, parameters)
+    centre = np.float32([0.0, -104.0, 16.0])
+    return skylight(p - centre, n, f, points - centre, faces, passes, size)
+
+
+def skylight(location, n, f, shade, faces, passes, size):
     from visibility import FRAGMENT, VERTEX
 
     ctx = gl.create_standalone_context(backend="egl", require=430)
@@ -309,16 +315,13 @@ def shelter(p, n, f, roots, parameters, passes=176, size=4096):
     target = ctx.framebuffer(depth_attachment=depth)
     program = ctx.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
     measure = ctx.compute_shader(LIGHT)
-    points, faces = forest_shadow(roots, parameters)
-    centre = np.float32([0.0, -104.0, 16.0])
-    location = p - centre
-    record = np.zeros((len(p), 16), "f")
+    record = np.zeros((len(location), 16), "f")
     record[:, :3] = location
     record[:, 4:7] = n
     data = ctx.buffer(record)
     data.bind_to_storage_buffer(0)
-    mesh = ctx.buffer(np.vstack([location, points - centre]))
-    joints = ctx.buffer(np.vstack([f, faces + np.uint32(len(p))]))
+    mesh = ctx.buffer(np.vstack([location, shade]))
+    joints = ctx.buffer(np.vstack([f, faces + np.uint32(len(location))]))
     surface = ctx.vertex_array(program, [(mesh, "3f", "position")], joints)
     target.use()
     depth.use(0)
@@ -342,7 +345,7 @@ def shelter(p, n, f, roots, parameters, passes=176, size=4096):
         target.clear(depth=1.0)
         surface.render(gl.TRIANGLES)
         measure["beam"] = tuple(beam)
-        measure.run(group_x=(len(p) + 255) // 256)
+        measure.run(group_x=(len(location) + 255) // 256)
         ctx.memory_barrier()
         if i % 8 == 7:
             ctx.finish()
