@@ -27,44 +27,59 @@ float flexAt(int id) {
 vec3 shift(vec4 r, vec4 d) {
     return 2. * (r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz));
 }
+vec3 baseOf(int flight, float side) {
+    if (flight < 10) {
+        float f = float(flight) / 9.;
+        return vec3(.032 + .096 * f, side * (.455 + .061 * f), .022 + .007 * f);
+    }
+    float f = float(flight - 10) / 12.;
+    return vec3(.055 + .021 * f, side * (.034 + .389 * f), .011);
+}
+void wing(int region, vec3 p, out vec4 real, out vec4 dual) {
+    int i = region == 3 ? 6 : 14;
+    float trail = smoothstep(.02, .32, -p.x);
+    vec4 lo = mix(vec4(.026, .175, .387, .635), vec4(-.02, .025, .152, .451), trail);
+    vec4 hi = mix(vec4(.136, .349, .571, .899), vec4(.157, .48, .943, 1.104), trail);
+    vec4 reach = smoothstep(lo, hi, vec4(abs(p.y)));
+    vec4 weights = reach - vec4(reach.yzw, 0.);
+    real = (1. - reach.x) * uJoints[0] +
+           mat4(uJoints[i], uJoints[i + 2], uJoints[i + 4], uJoints[i + 6]) * weights;
+    dual = mat4(uJoints[i + 1], uJoints[i + 3], uJoints[i + 5], uJoints[i + 7]) * weights;
+}
+vec3 deform(inout vec4 real, vec4 dual, vec3 p) {
+    float factor = inversesqrt(dot(real, real));
+    real *= factor;
+    dual *= factor;
+    dual -= dot(real, dual) * real;
+    return shift(real, dual) + spin(real, p);
+}
+
 void main() {
     int tag = int(aLocation.w);
     int region = tag / 1024;
     int flight = (tag / 32) % 32 - 1;
     kind = tag % 32;
     vec3 p = aLocation.xyz / 28000.;
-    int from = 0, to = 0;
-    float weight = 0.;
+    vec4 real, dual;
     if (region < 2) {
-        to = 1;
-        weight = region == 1 ? 1. : smoothstep(.158, .255, p.x);
+        float weight = region == 1 ? 1. : smoothstep(.158, .255, p.x);
+        real = mix(uJoints[0], uJoints[2], weight);
+        dual = mix(uJoints[1], uJoints[3], weight);
     } else if (region == 2) {
-        from = 2;
-        to = 2;
+        real = uJoints[4];
+        dual = uJoints[5];
         p += (aBend.xyz * flexAt(0) + aSpread.xyz * flexAt(1)) * .001;
     } else {
-        int start = region == 3 ? 3 : 7;
         int channel = region == 3 ? 2 : 14;
-        float u = abs(p.y);
-        if (u < .175) {
-            to = start;
-            weight = smoothstep(.026, .136, u);
-        } else if (u < .387) {
-            from = start;
-            to = start + 1;
-            weight = smoothstep(.175, .349, u);
-        } else if (u < .635) {
-            from = start + 1;
-            to = start + 2;
-            weight = smoothstep(.387, .571, u);
-        } else {
-            from = start + 2;
-            to = start + 3;
-            weight = smoothstep(.635, .899, u);
-        }
+        wing(region, p, real, dual);
         if (flight >= 0) {
-            float curl = flight < 10 ? flexAt(channel + 2 + flight) : flexAt(channel + 1);
-            p += (aBend.xyz * curl + aSpread.xyz * flexAt(channel)) * .001;
+            float spread = flight < 10 ? smoothstep(-.5, 3.9, float(flight)) : 0.;
+            float curl = flexAt(channel + 1);
+            if (flight < 10) {
+                curl = mix(curl, flexAt(channel + 2 + flight), spread);
+                curl *= 1. - .52 * smoothstep(6., 9., float(flight));
+            }
+            p += (aBend.xyz * curl + aSpread.xyz * spread * flexAt(channel)) * .001;
             if (flight >= 10) {
                 float row = float(flight - 10);
                 float vaneAngle = .103 + .026 * smoothstep(4., 7., row);
@@ -74,20 +89,24 @@ void main() {
             } else {
                 float tip = smoothstep(.182, 1., aBend.w / 127.);
                 float seam = 1. - smoothstep(.0, 3.6, float(flight));
-                p.y += sign(p.y) * .061 * seam * tip;
-                p.z -= .034 * seam * tip;
+                p.y += sign(p.y) * .012 * seam * tip;
+                float overlap = .105 * sign(p.y) * aBarb.y / 16384.;
+                p.z += (overlap + .010 * seam) * smoothstep(.19, .59, aBend.w / 127.);
             }
         }
     }
-    vec4 a = uJoints[2 * from], b = uJoints[2 * to];
-    float orientation = dot(a, b) < 0. ? -1. : 1.;
-    vec4 real = mix(a, b * orientation, weight);
-    vec4 dual = mix(uJoints[2 * from + 1], orientation * uJoints[2 * to + 1], weight);
-    float factor = inversesqrt(dot(real, real));
-    real *= factor;
-    dual *= factor;
-    dual -= dot(real, dual) * real;
-    vec3 position = shift(real, dual) + spin(real, p);
+    vec3 position = deform(real, dual, p);
+    if (region >= 3 && flight >= 0) {
+        vec3 pin = baseOf(flight, sign(p.y));
+        vec4 spinAtPin, offset;
+        wing(region, pin, spinAtPin, offset);
+        vec3 root = deform(spinAtPin, offset, pin);
+        vec3 chord = position - root;
+        float radius = length(aLocation.xyz / 28000. - pin);
+        radius *= 1. - .25 * (1. - abs(dot(spinAtPin, real)));
+        float tension = .905 * smoothstep(.046, .209, radius);
+        position += tension * (radius / max(.001, length(chord)) - 1.) * chord;
+    }
     vec3 world = uCentre.xyz + spin(uBody, position) * uCentre.w;
     if (uPassing.x > 3.5) world.z = -world.z - 2. * uTravel.z;
     plumeNormal = spin(uBody, spin(real, aNormal.xyz / 127.));

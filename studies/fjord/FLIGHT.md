@@ -66,6 +66,7 @@ python source/river/landing_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
+python source/river/wing_check.py
 python source/river/panel_check.py
 python source/river/test_record.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
@@ -75,6 +76,8 @@ python source/river/scope.py review/still --view encounter --moment 691 --at 0 1
 The weather check samples the wrap points of the moving textures in five different skies. It also compares near and far flock motion with the expected parallax for a sideways camera move.
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
+
+The wing check follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
 The landing check tests the position of the toes against the triangles of the ledge, measures wing and tail clearance, and follows the tip of the bill near the wing coverts. The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 
