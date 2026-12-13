@@ -17,7 +17,11 @@ function approach(events, t, cue, lock) {
   if (lock) return cue?.grove ? { ...cue.grove, time: 0, fixed: true } : null
   for (const event of events) {
     const site = event.grove
-    if (!site || (cue && !event.cue && Math.abs(site.at - cue.at) < 114)) continue
+    if (
+      !site ||
+      (cue && !event.cue && Math.abs(site.at - (cue.cove?.at ?? cue.at)) < (cue.cove ? 155 : 114))
+    )
+      continue
     const time = (t - site.at) / site.stride
     if (time > -62 && time < 62) return { ...site, time, fixed: false }
   }

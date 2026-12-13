@@ -2,6 +2,7 @@ import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
+import { atWater } from './cove.mjs'
 import { throughTrees } from './treeline.mjs'
 import { watchWater } from './last.mjs'
 
@@ -188,6 +189,13 @@ function compose(t, width, height, options, sky, events, groups = []) {
       y = mix(y, 0.346, weight)
       zoom = mix(zoom, 1.31 + 0.367 * compact, weight)
     }
+  if (options.cove) {
+    const route = atWater(options.cove, { x, y, zoom, travel }, ratio)
+    x = route.x
+    y = route.y
+    zoom = route.zoom
+    travel = route.travel
+  }
   const h = Math.min(1, 5.41 / ratio) / zoom
   const w = ratio * h
   x = settle(x, -2.825 + w * 0.5, 2.825 - w * 0.5, 0.061)

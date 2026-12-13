@@ -70,6 +70,12 @@ class Scope:
         self.moon.build_mipmaps()
         self.moon.repeat_x = self.moon.repeat_y = False
         self.moon.use(9)
+        bed = cv.cvtColor(cv.imread(str(DRAFTS / "skerries.webp")), cv.COLOR_BGR2RGB)
+        self.bed = ctx.texture((bed.shape[1], bed.shape[0]), 3, bed)
+        self.bed.repeat_x = self.bed.repeat_y = False
+        self.bed.build_mipmaps()
+        self.bed.use(14)
+        self.reef["uSkerries"] = self.land["uSkerries"] = 14
         self.mirrors = ctx.texture((1, 1), 1, bytes(1))
         self.mirrors.use(12)
         self.lake = ctx.framebuffer([self.mirrors])
@@ -176,6 +182,14 @@ class Scope:
             ),
         )
         self.rest["uRock"] = 7
+        self.reef = ctx.program(
+            vertex_shader=shader("skerries.vert"),
+            fragment_shader=shader("skerries.frag"),
+        )
+        self.reef["uRock"] = 7
+        self.rocks = ctx.vertex_array(
+            self.reef, [], ctx.buffer((DRAFTS / "tide.bin").read_bytes())
+        )
         self.cast = {}
         for key, stem in [
             (False, "outlier"),
@@ -305,28 +319,28 @@ class Scope:
         ctx = self.ctx
         region = common["uSkim"]
         size = tuple(
-            min(ctx.info["GL_MAX_TEXTURE_SIZE"], int(np.ceil(v * r / w)))
-            for v, r, w in zip(
-                common["uBuffer"], region[2:], common["uWorld"][2:], strict=True
-            )
+            min(ctx.info["GL_MAX_TEXTURE_SIZE"], n) for n in common["uMirrorPixels"]
         )
-        if self.mirrors.size != size:
+        shallow = common["uShallows"][0] > 0
+        channels = 4 if shallow else 1
+        if self.mirrors.size != size or self.mirrors.components != channels:
             self.lake.release()
             self.mirrors.release()
-            self.mirrors = ctx.texture(size, 1)
+            self.mirrors = ctx.texture(size, channels)
             self.mirrors.repeat_x = self.mirrors.repeat_y = False
             self.lake = ctx.framebuffer([self.mirrors])
         self.lake.use()
         self.lake.clear()
-        self.tune(
-            self.witness,
-            dict(
-                common, uWorld=region, uView=region, uPixels=size, uFilm=[0, 0, *size]
-            ),
+        frame = dict(
+            common, uWorld=region, uView=region, uPixels=size, uFilm=[0, 0, *size]
         )
+        self.tune(self.witness, frame)
         for crow in birds:
             self.tune(self.witness, crow)
             self.cast[False].render(gl.TRIANGLES)
+        if shallow:
+            self.tune(self.reef, dict(frame, uBelow=1.0))
+            self.rocks.render(gl.TRIANGLES)
         self.mirrors.build_mipmaps()
         self.mirrors.use(12)
 
@@ -368,10 +382,11 @@ class Scope:
             if mode in ("all", "alone")
             else []
         )
-        if reflections:
+        shallow = common["uShallows"][0] > 0
+        if reflections or shallow:
             self.reflect(common, reflections)
         background = self.places(common, picture.get("lens"))
-        if not reflections:
+        if not (reflections or shallow):
             background = dict(background, uSkim=(0, 0, 0, 0))
         blur = "uBorder" in background
         if blur:
@@ -426,6 +441,12 @@ class Scope:
             self.cast["ledge"].render(gl.TRIANGLES)
             if picture["vigil"].get("uDeparture", [0, 0, 0, 0])[3] < 0.5:
                 self.cast["roost"].render(gl.TRIANGLES)
+            ctx.disable(gl.DEPTH_TEST)
+        if shallow:
+            ctx.enable(gl.DEPTH_TEST)
+            ctx.depth_func = "<="
+            self.tune(self.reef, dict(common, uBelow=0.0))
+            self.rocks.render(gl.TRIANGLES)
             ctx.disable(gl.DEPTH_TEST)
         if picture.get("trees"):
             self.draw_trees(common, picture["trees"])

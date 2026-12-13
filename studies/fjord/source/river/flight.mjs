@@ -2,6 +2,7 @@ import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 
 import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
+import { skimmers } from './cove.mjs'
 import { ascent } from './treeline.mjs'
 
 const { cos, sin, tan, atan2, max, min, exp, abs, tanh, PI } = Math
@@ -661,26 +662,38 @@ function suspendedFlock(hold, common, cast) {
   }
 }
 
+function overWater(bird, common, result, warm, low) {
+  const { path, q, phase, span, opacity, witness } = bird
+  const [east, north, up] = common.uTravel
+  const [x, y, z] = path(q)
+  const centre = [x - east, y - north, z - up]
+  const weight = low ? opacity * ease(2.71, 3.91, centre[1]) : opacity
+  if (!weight) return
+  const image = [centre[0], centre[1], -z - up]
+  const seen = visible(centre, span, common.uView)
+  const mirror = z < (low ? 12 : 17) && visible(image, span * 2.1, common.uWorld)
+  if (!seen && !mirror) return
+  const m = companion(path, q, phase, span, weight, warm, common, { ...bird, centre })
+  if (seen) {
+    if (witness) {
+      m.quality = true
+      m.uPassing[0] = 0
+    }
+    result.push(m)
+  }
+  if (mirror) {
+    const fade = low ? ease(6, 12, z) : ease(8, 17, z)
+    result.push({ ...m, uPassing: [4, weight * (1 - fade), warm, q] })
+  }
+}
+
 function riverBirds(g, common, result) {
   const { q } = g
   const opacity = hill(q, -38.8, -28, 29.1, 38.81)
   if (!opacity) return
-  const [east, north, up] = common.uTravel
+  const warm = 0.31 * g.clearing + 0.09 * common.uSun[2]
   for (let i = 0; i < g.count; i++) {
-    const bird = crossing(g, i)
-    const { path, phase, span } = bird
-    const [x, y, z] = path(q)
-    const centre = [x - east, y - north, z - up]
-    const image = [x - east, y - north, -z - up]
-    const seen = visible(centre, span, common.uView)
-    const reflection = z < 17 && visible(image, span * 2.1, common.uWorld)
-    if (!seen && !reflection) continue
-    const warm = 0.31 * g.clearing + 0.09 * common.uSun[2]
-    const model = companion(path, q, phase, span, opacity, warm, common, { ...bird, centre })
-    if (!model) continue
-    if (seen) result.push(model)
-    if (reflection)
-      result.push({ ...model, uPassing: [4, opacity * (1 - ease(8, 17, z)), warm, q] })
+    overWater({ ...crossing(g, i), q, opacity }, common, result, warm, false)
   }
 }
 
@@ -693,6 +706,13 @@ function flight(data, shot) {
   if (shot.gate) escort(shot.gate, shot.common, result)
   if (shot.hold) suspendedFlock(shot.hold, shot.common, result)
   for (const g of shot.groups) riverBirds(g, shot.common, result)
+  if (shot.skimming) {
+    const { site, time } = shot.skimming
+    const { common } = shot
+    for (const bird of skimmers(site, time)) {
+      overWater(bird, common, result, common.uSun[2] * 0.51, true)
+    }
+  }
   if (shot.ascent) {
     const { site, time } = shot.ascent
     const common = shot.common

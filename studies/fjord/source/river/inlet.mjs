@@ -29,6 +29,7 @@ const atlasNames = [
   'cape',
   'spur',
   'fronds',
+  'skerries',
 ]
 const surfaceNames = [
   'uTerrain',
@@ -45,6 +46,7 @@ const surfaceNames = [
   'uSpur',
   'uMirrors',
   'uFronds',
+  'uSkerries',
 ]
 const shaderSources = __SHADERS__
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -108,26 +110,29 @@ async function bitmaps(limit) {
   return entries
 }
 async function decode(limit) {
-  const [images, weather, tracks, school, scouts, roster, unfold, spruce] = await Promise.all([
-    bitmaps(limit),
-    inflate('clouds'),
-    inflate('tracks'),
-    inflate('school'),
-    inflate('scouts'),
-    Promise.all(
-      ['outlier', 'witness', 'ledge', 'roost'].map(async (stem) => {
-        const [geometry, ao] = await Promise.all([inflate(stem), inflate(stem + '-ao')])
-        if (ao.byteLength * 12 !== geometry.target.byteLength)
-          throw Error('Incomplete shading for ' + stem)
-        return { geometry, ao }
-      })
-    ),
-    inflate('unfold'),
-    inflate('spruce'),
-  ])
+  const [images, weather, tracks, school, scouts, roster, unfold, spruce, tide] = await Promise.all(
+    [
+      bitmaps(limit),
+      inflate('clouds'),
+      inflate('tracks'),
+      inflate('school'),
+      inflate('scouts'),
+      Promise.all(
+        ['outlier', 'witness', 'ledge', 'roost'].map(async (stem) => {
+          const [geometry, ao] = await Promise.all([inflate(stem), inflate(stem + '-ao')])
+          if (ao.byteLength * 12 !== geometry.target.byteLength)
+            throw Error('Incomplete shading for ' + stem)
+          return { geometry, ao }
+        })
+      ),
+      inflate('unfold'),
+      inflate('spruce'),
+      inflate('tide'),
+    ]
+  )
   if (unfold.byteLength * 24 !== roster[3].geometry.target.byteLength * 10)
     throw Error('Incomplete wing data')
-  return { images, weather, tracks, school, scouts, roster, unfold, spruce }
+  return { images, weather, tracks, school, scouts, roster, unfold, spruce, tide }
 }
 
 function shader(gl, type, name, variant = '') {
@@ -270,6 +275,17 @@ function artist(gl, data, limit) {
   const small = pipeline(gl, 'birds.vert', 'scouts.frag', '#define SMALL_GROUP')
   const canopy = pipeline(gl, 'canopy.vert', 'canopy.frag')
   const trees = crowns(gl, data.spruce)
+  const reefs = pipeline(gl, 'skerries.vert', 'skerries.frag')
+  const rocks = gl.createVertexArray()
+  gl.bindVertexArray(rocks)
+  gpuBuffer(gl, data.tide, gl.ELEMENT_ARRAY_BUFFER)
+  gl.bindVertexArray(null)
+  function terrain(common, below) {
+    reefs.select({ ...common, uBelow: below })
+    gl.bindVertexArray(rocks)
+    gl.drawElements(gl.TRIANGLES, data.tide.length, gl.UNSIGNED_INT, 0)
+    gl.bindVertexArray(null)
+  }
   const witness = pipeline(gl, 'witness.vert', 'witness.frag')
   const settled = pipeline(gl, 'roost.vert', 'witness.frag', '#define ROOST')
   const focus = pipeline(gl, 'screen.vert', 'focus.frag')
@@ -280,29 +296,36 @@ function artist(gl, data, limit) {
     modelArray(gl, geometry, ao, i === 3 ? data.unfold : null)
   )
   const frame = gl.createFramebuffer()
-  data.images.forEach((image, i) => texture(gl, [0, 1, 2, 3, 4, 7, 9, 10, 11, 13][i], image))
+  data.images.forEach((image, i) => texture(gl, [0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 14][i], image))
   atmos(gl, data.weather)
   const gathered = texture(gl, 6)
   const lookingGlass = gl.createFramebuffer()
   const shadows = texture(gl, 12)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, null)
   let reflectionWidth = 1,
-    reflectionHeight = 1
+    reflectionHeight = 1,
+    reflectionFormat = gl.R8
   function reflect(common, birds) {
-    if (!birds.length) return
-    const width = Math.min(
-      limit,
-      Math.ceil((common.uBuffer[0] * common.uSkim[2]) / common.uWorld[2])
-    )
-    const height = Math.min(
-      limit,
-      Math.ceil((common.uBuffer[1] * common.uSkim[3]) / common.uWorld[3])
-    )
+    const shallow = common.uShallows[0] > 0
+    if (!birds.length && !shallow) return
+    const format = shallow ? gl.RGBA8 : gl.R8
+    const [width, height] = common.uMirrorPixels.map((n) => Math.min(limit, n))
     gl.bindFramebuffer(gl.FRAMEBUFFER, lookingGlass)
     gl.activeTexture(gl.TEXTURE12)
     gl.bindTexture(gl.TEXTURE_2D, shadows)
-    if (width !== reflectionWidth || height !== reflectionHeight) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, null)
+    if (width !== reflectionWidth || height !== reflectionHeight || format !== reflectionFormat) {
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        format,
+        width,
+        height,
+        0,
+        shallow ? gl.RGBA : gl.RED,
+        gl.UNSIGNED_BYTE,
+        null
+      )
+      reflectionFormat = format
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadows, 0)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
         throw Error('Unable to project reflections')
@@ -311,18 +334,20 @@ function artist(gl, data, limit) {
     }
     gl.viewport(0, 0, width, height)
     gl.clear(gl.COLOR_BUFFER_BIT)
-    witness.select({
+    const mirror = {
       ...common,
       uPixels: [width, height],
       uView: common.uSkim,
       uWorld: common.uSkim,
       uFilm: [0, 0, width, height],
-    })
+    }
+    witness.select(mirror)
     gl.bindVertexArray(mesh[0].array)
     for (const crow of birds) {
       witness.apply(crow)
       gl.drawElements(gl.TRIANGLES, mesh[0].count, gl.UNSIGNED_INT, 0)
     }
+    if (shallow) terrain(mirror, 1)
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.generateMipmap(gl.TEXTURE_2D)
@@ -408,7 +433,9 @@ function artist(gl, data, limit) {
     reflect(common, reflections)
     const plate = backdrop(common)
     gl.viewport(0, 0, ...plate.uPixels)
-    land.select(reflections.length ? plate : { ...plate, uSkim: [0, 0, 0, 0] })
+    land.select(
+      reflections.length || common.uShallows[0] ? plate : { ...plate, uSkim: [0, 0, 0, 0] }
+    )
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
@@ -458,6 +485,7 @@ function artist(gl, data, limit) {
         gl.drawElements(gl.TRIANGLES, mesh[i].count, gl.UNSIGNED_INT, 0)
       }
     }
+    if (common.uShallows[0]) terrain(common, 0)
     if (shot.trees.length) {
       canopy.select(common)
       gl.enable(gl.BLEND)

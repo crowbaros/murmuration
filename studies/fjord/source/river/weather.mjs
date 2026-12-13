@@ -117,6 +117,12 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
       fract(low / 44.37),
       fract(low / 57.1),
     ],
+    uDrizzle: [
+      fract(t / 3.31),
+      Math.floor(t / 3.31) % 4096,
+      fract(t / 2.71),
+      Math.floor(t / 2.71) % 4096,
+    ],
     uComfort: [dim ? 0.61 : 1, reduced ? 0.5 : 1, fract(t / 101.3), fract(t / 1137)],
   }
 }

@@ -43,6 +43,7 @@ def assemble():
         "alongside",
         "kin",
         "treeline",
+        "cove",
         "last",
         "director",
         "currents",
@@ -92,7 +93,7 @@ def credits(checksums):
     provenance = {
         "title": "The Fjord · A continuous study",
         "author": "Murmuration contributors, CrowbarOS",
-        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, spruce canopy, bird animation, photography and choreography in WebGL 2.",
+        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, coastal rock, spruce canopy, bird animation, photography and choreography in WebGL 2.",
         "artwork": rights.strip().splitlines(),
         "landscape": json.loads((sources / "files.json").read_text()),
         "moon": json.loads((sources / "lunar.json").read_text()),
@@ -127,6 +128,7 @@ def document(frames, template="inlet.html", code=None):
         "cape",
         "spur",
         "fronds",
+        "skerries",
     ]:
         parts.append(asset(key, (DATA / (key + ".webp")).read_bytes()))
     for stem in [
@@ -135,6 +137,7 @@ def document(frames, template="inlet.html", code=None):
         "school",
         "scouts",
         "spruce",
+        "tide",
         "witness",
         "outlier",
         "witness-ao",
@@ -149,6 +152,12 @@ def document(frames, template="inlet.html", code=None):
         blob = (DATA / name).read_bytes()
         if stem in ("witness", "outlier", "roost", "ledge"):
             blob = vertex_blob(blob)
+        elif stem == "tide":
+            blob = (
+                np.diff(np.frombuffer(blob, "<u4"), prepend=np.uint32(0))
+                .astype("<u4")
+                .tobytes()
+            )
         elif stem in ("unfold", "clouds"):
             stride = 10 if stem == "unfold" else 2
             blob = delta_columns(np.frombuffer(blob, dtype="u1").reshape(-1, stride))

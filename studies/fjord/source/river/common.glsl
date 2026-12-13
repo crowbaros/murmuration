@@ -131,3 +131,24 @@ vec2 surface(vec2 xy, float footprint) {
     vec3 c = textureLod(uGust, xy / 9. + uShortSwell.xy, lod + 1.94).rgb - .5;
     return vec2(.37 * a.y + .41 * b.x - .26 * c.y, 1.07 * a.x + .84 * b.y + .61 * c.z) * .091;
 }
+
+uniform sampler2D uSkerries;
+uniform vec4 uShallows;
+const float grid = .0225;
+vec2 reefAt(vec2 p) {
+    return (vec2(p.x * uShallows.z, p.y - 6.) / grid + vec2(832.5, .5)) / vec2(1664., 896.);
+}
+float relief(vec3 data) {
+    return dot(data.rg, vec2(256., 1.) * 255. / 24576.) - .1875;
+}
+vec3 tideAt(vec2 m) {
+    const vec3 x = vec3(.878, -1.79, .596);
+    const vec3 y = vec3(3.121, 2.43, 8.871);
+    vec3 wave = m.x * x + m.y * y + uShallows.y * vec3(106., 82., 144.);
+    vec3 energy = vec3(.0063, .0047, .00152) * (.617 + .916 * uAir.w);
+    vec3 d = energy * cos(wave);
+    return vec3(-dot(x, d), -dot(y, d), dot(energy, sin(wave)));
+}
+float waterline(vec2 m) {
+    return uShallows.w + tideAt(m).z;
+}

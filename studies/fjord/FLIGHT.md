@@ -22,6 +22,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | A | Fly alongside the Witness at sunset |
 | B | Watch The Last Bird leave and wait for the first to return |
 | K | Watch The Leviathan rise through a bank of cloud |
+| J | Descend to the water and follow the Witness through The Cove |
 | S | Follow a few crows above the treeline |
 | L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
@@ -36,6 +37,8 @@ On another visit the bird curves towards the stone and fans its tail to brake. I
 In *The Last Bird*, a flock slips behind the near headland. The Witness turns one eye towards the observer and leaves. Stay with the empty water. The return begins with a single speck over the cape. Use `#last&seed=9801` to follow the gaze, or add `&locked` to keep the stone in view. This can happen during ordinary flight on the moving route when there is enough daylight and a break in the weather. The length of the wait, the wind, the glance and the size and timing of the returning groups vary.
 
 In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
+
+In *The Cove*, low rocks come into view as the camera slips down to the water. The Witness banks through a channel, coasts on spread wings and climbs away from its reflection. Each visit has its own approach, wind and tide. A clearing after rain makes a visit more likely. Try `#cove&seed=9801` for the descent or add `&locked` for a fixed view from the rocks. A directed gentle visit keeps the low view and leaves out the close pass.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -59,7 +62,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. If the shape of the Great Crow, the whale or their packed data changes, run `python source/river/schools.py` first.
+The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. If the shape of the Great Crow, the whale or their packed data changes, run `python source/river/schools.py` first. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast.
 
 ## Check the shot
 
@@ -70,6 +73,7 @@ node --test source/river/*.test.mjs
 python source/river/air_check.py
 python source/river/landing_check.py
 python source/river/last_check.py
+python source/river/cove_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
@@ -88,6 +92,8 @@ The formation check measures the space around the flock during each reveal. It f
 
 The wing check follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
+The cove check follows the tips of the wings and tail above the waves and rocks. It tests the eye and marked feather at panel joins during the low bank, clearance around the bird and the position of the shore as it enters and leaves the frame. It checks for jumps at the wrap points of the rain and waves.
+
 The Last Bird check measures how far the roots of throat feathers move relative to the skin as the head turns. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
 
 The landing check tests the position of the toes against the triangles of the ledge, measures wing and tail clearance, and follows the tip of the bill near the wing coverts. The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
@@ -102,6 +108,7 @@ python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --
 python source/river/record.py review/landing.mp4 --view landing --moment 1275 --seconds 38 --samples 7
 python source/river/record.py review/last.mp4 --view last --moment 1091 --seconds 102 --samples 7
 python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7
+python source/river/record.py review/cove.mp4 --view cove --moment 28940 --seconds 88 --samples 7
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```

@@ -14,6 +14,7 @@ import {
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 import { lastBird, alone, tide } from './last.mjs'
+import { channel, inletVisit, coveAt, shoals } from './cove.mjs'
 import { approach, excursion, grove, treetops } from './treeline.mjs'
 
 const spacing = 207.71
@@ -182,6 +183,10 @@ function procession(i) {
     else {
       const site = excursion(at, gap, seed, ledge)
       if (site) events[0].grove = site
+      else {
+        const c = inletVisit(i, at, gap, seed, ledge)
+        if (c) events[0].cove = c
+      }
     }
   }
   if (archive.size > 24) archive.clear()
@@ -193,6 +198,8 @@ const reach = 238
 
 function scenes(t, cue) {
   const k = Math.floor(t / spacing)
+  const focus = cue?.cove?.at ?? cue?.at
+  const release = cue?.watch?.last ? 112 : cue?.cove ? 103 : 69
   const list = []
   for (let j = k - 3; j <= k + 3; j++) {
     for (const event of procession(j)) {
@@ -201,9 +208,8 @@ function scenes(t, cue) {
         !(event.watch?.last && Math.abs(t - event.watch.at) < reach)
       )
         continue
-      if (cue && event.at > cue.at - 124 && event.at < cue.at + (cue.watch?.last ? 112 : 69))
-        continue
-      if (event.watch && cue && Math.abs(event.watch.at - cue.at) < (event.watch.last ? 149 : 111))
+      if (cue && event.at > cue.at - 124 && event.at < focus + release) continue
+      if (event.watch && cue && Math.abs(event.watch.at - focus) < (event.watch.last ? 149 : 111))
         list.push({ ...event, watch: undefined })
       else list.push(event)
     }
@@ -241,6 +247,23 @@ function screening(name, time, seed) {
       cue: true,
       anchor: true,
       watch: lastBird(at, seed >>> 0),
+    }
+  }
+  if (name === 'cove') {
+    const c = channel(time, seed >>> 0)
+    const at = time + 42 * c.stride
+    return {
+      at: time + 19 * c.stride,
+      seed: c.seed,
+      visitor: null,
+      motif: 'free',
+      cue: true,
+      anchor: true,
+      scale: 0.168,
+      climb: -0.68,
+      shore: c.side,
+      habit: 2,
+      cove: { ...c, at },
     }
   }
   if (name === 'treeline') {
@@ -572,12 +595,13 @@ function score(t, width, height, options = {}) {
         : directed
   }
   const groups = families(air, events, cue, reduced)
+  const cove = coveAt(events, t, cue, fixed)
   const site = approach(events, t, cue, fixed)
   const { world, travel } = compose(
     t,
     span,
     rise,
-    { ...options, aspect, site, finale },
+    { ...options, aspect, site, finale, cove },
     sky,
     events,
     groups
@@ -612,9 +636,16 @@ function score(t, width, height, options = {}) {
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const riding = !fixed && passes.find((p) => p.glide)
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
+  const shallows = shoals(cove, air)
+  const skim = [world[0], 0.927, world[2] + 0.084, 0.326]
+  const mirror = shallows[0]
+    ? [1 + 0.181 / Math.max(0.5, aspect), 0.68]
+    : [skim[2] / world[2], skim[3] / world[3]]
   const common = {
-    uSkim: [world[0], 0.927, world[2] + 0.084, 0.326],
+    uSkim: skim,
+    uMirrorPixels: mirror.map((v, i) => Math.ceil(v * buffer[i])),
     uTravel: travel,
+    uShallows: shallows,
     uFocus: [Math.max(quiet * 0.0054, focus) * world[3], 0],
     uStill: quiet,
     uSilence: silence,
@@ -638,6 +669,7 @@ function score(t, width, height, options = {}) {
     gate,
     hold,
     groups,
+    skimming: cove && !reduced ? { site: cove, time: t } : null,
     trees: treetops(site, common),
     ascent: site && !reduced ? { site, time: t } : null,
   }

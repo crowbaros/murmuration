@@ -158,7 +158,7 @@ vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
 void main() {
 #ifndef ROOST
     if (uPassing.x > 3.5) {
-        result = vec4(uPassing.y);
+        result = vec4(uPassing.y, .0, .0, .0);
         return;
     }
 #endif
@@ -318,6 +318,19 @@ void main() {
         float shine = .24 + .76 * sat(.44 - n.z);
         vec3 wash = mix(vec3(.097, .153, .192), vec3(.186, .137, .096), uSun.z);
         c += wash * (.087 + .362 * wet + .303 * rim) * shine * (1. - uLight.y * .72);
+    }
+    if (uShallows.x > .0) {
+        float near = 1. - smoothstep(16., 67., distance);
+        float toward = sat(-v.y);
+        float glow = uSun.z * (.135 + .73 * sheenLight);
+        vec3 copper = vec3(.249, .146, .083) * glow;
+        vec3 dusk = vec3(.036, .05, .069);
+        vec3 shade = c / (1. + c * vec3(3.94, 3.38, 2.91)) * .691;
+        if (kind == 21 && uPassing.x < .5)
+            shade = mix(shade, c, smoothstep(.08, .37, dorsal) * .82);
+        shade += dusk * (.21 + .61 * open) * (.54 + .46 * n.z);
+        shade += copper * pow(rim, 2.83) * (.133 + .68 * open) * (.07 + .41 * sat(n.z));
+        c = mix(c, shade, near * uShallows.x * (.483 + .491 * toward));
     }
     if (uStill > .0) {
         vec3 dew = vec3(.102, .131, .198) * (.41 + .59 * sat(.5 + n.z));
