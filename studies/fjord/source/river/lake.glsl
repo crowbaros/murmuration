@@ -173,6 +173,7 @@ vec3 lake(vec2 p, vec3 base) {
     vec3 c = base;
     float dark = 0.;
     vec3 stone = vec3(.0);
+    vec4 channel = vec4(0.);
     float shelter = 0.;
     float shoal = uShallows.x;
     vec3 drops = vec3(.0);
@@ -184,7 +185,7 @@ vec3 lake(vec2 p, vec3 base) {
         vec2 rayXY = vec2(p.x, lens) / h;
         vec2 xy = rayXY * (seaLevel - uShallows.w * shoal);
         float footprint = xy.y * (uView.w / uPixels.y) / h;
-        xy += uTravel.xy * mix(vec2(.243, .196), vec2(1.), shoal);
+        xy += mix(uTravel.xy * mix(vec2(.243, .196), vec2(1.), shoal), uStrait.xy, uReachMist.y);
         float reach = shoal * smoothstep(.035, .168, h);
         if (shoal > .0) {
             vec2 start = xy;
@@ -254,7 +255,11 @@ vec3 lake(vec2 p, vec3 base) {
                 slope += capillary + .049 * drops.xy + reach * flicks(xy + d, footprint);
             }
             normal += slope / 7.;
-            if (uSkim.w > .0) {
+            if (uStrait.w != .0) {
+                vec2 ripple = slope * vec2(.42, 2.43);
+                vec2 uv = .5 + (p + ripple - uSkim.xy) / uSkim.zw * vec2(1., -1.);
+                channel += textureLod(uMirrors, uv, 1.46 + pitch() * .61) / 7.;
+            } else if (uSkim.w > .0) {
                 vec2 delta = slope * vec2(.147, .429) * (.81 + .26 * uAir.w);
                 vec2 at = .5 + (p + delta - uSkim.xy) / uSkim.zw * vec2(1., -1.);
                 vec4 image = textureLod(uMirrors, at, .58 + pitch() * .21);
@@ -296,5 +301,6 @@ vec3 lake(vec2 p, vec3 base) {
         vec3 glimmer = mix(vec3(.372, .459, .532), vec3(.731, .552, .343), uSun.z);
         lakeLight += glimmer * (waterEdge * .17 + .273 * drops.z) * (1. - .64 * uLight.y) * shoal;
     }
+    lakeLight = lakeLight * (1. - .92 * channel.a) + channel.rgb * .73;
     return mix(lakeLight, vec3(.009, .019, .027), dark * (.092 - .027 * uLight.z));
 }

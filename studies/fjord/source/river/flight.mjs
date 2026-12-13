@@ -3,6 +3,7 @@ import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 import { skimmers } from './cove.mjs'
+import { upriver } from './narrows.mjs'
 import { ascent } from './treeline.mjs'
 
 const { cos, sin, tan, atan2, max, min, exp, abs, tanh, PI } = Math
@@ -714,6 +715,14 @@ function flight(data, shot) {
     const { common } = shot
     for (const bird of skimmers(site, time)) {
       overWater(bird, common, result, common.uSun[2] * 0.51, true)
+    }
+  }
+  if (shot.reach) {
+    const { site, time } = shot.reach
+    const { common } = shot
+    const camera = site.fixed ? { ...common, uTravel: common.uStrait } : common
+    for (const bird of upriver(site, time)) {
+      overWater(bird, camera, result, 0.147 + 0.522 * common.uSun[2], true)
     }
   }
   if (shot.ascent) {

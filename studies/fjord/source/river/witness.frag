@@ -238,7 +238,8 @@ vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
 void main() {
 #ifndef ROOST
     if (uPassing.x > 3.5) {
-        result = vec4(uPassing.y, .0, .0, .0);
+        result =
+            uStrait.w != .0 ? vec4(.01, .019, .027, 1.) * uPassing.y : vec4(uPassing.y, .0, .0, .0);
         return;
     }
 #endif

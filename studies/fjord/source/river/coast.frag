@@ -11,6 +11,7 @@ uniform sampler2D uPenumbra;
 uniform sampler2D uDeck;
 uniform sampler2D uMirrors;
 uniform vec4 uSkim;
+#include "strait.glsl"
 out vec4 result;
 
 vec2 riverAt(vec2 p) {
@@ -155,6 +156,10 @@ void main() {
         }
         c += aerial(valley, p, distance, alpha, water) * carry;
         fogDepth += carry * smoothstep(57., 1782., distance) * (1. - water);
+    }
+    if (uStrait.w != .0) {
+        float range = (eye.z + uStrait.z) * lens / max(.001, p.y - horizon);
+        c = straitAir(c, p, range);
     }
     vec4 birds = textureLod(uFlock, riverAt(p), 0.);
     if (uStill > .0) {

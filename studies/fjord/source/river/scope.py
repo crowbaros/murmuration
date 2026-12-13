@@ -59,6 +59,7 @@ class Scope:
             texture.use(i)
         self.ctx.finish()
         self.haze = None
+        self.lens = None
         self.stone = ctx.texture(
             (2048, 2048),
             3,
@@ -80,6 +81,7 @@ class Scope:
         self.reef["uSkerries"] = self.land["uSkerries"] = 14
         self.mirrors = ctx.texture((1, 1), 1, bytes(1))
         self.mirrors.use(12)
+        self.lake_depth = None
         self.lake = ctx.framebuffer([self.mirrors])
         self.land["uMirrors"] = 12
         self.land["uMoonMap"] = 9
@@ -278,6 +280,63 @@ class Scope:
             self.trees.append(parts)
         assert offset == len(source)
 
+        self.init_narrows()
+
+    def init_narrows(self):
+        ctx = self.ctx
+        vert, frag = (shader(f"narrows.{ext}") for ext in ("vert", "frag"))
+        self.bank = ctx.program(vertex_shader=vert, fragment_shader=frag)
+        self.bank["uRock"] = 7
+        raw = (DRAFTS / "narrows.bin").read_bytes()
+        count, indices = np.frombuffer(raw, "<u4", 2)
+        cut = int(count) * 16 + 8
+        assert len(raw) == cut + 4 * int(indices)
+        self.slate = ctx.vertex_array(
+            self.bank,
+            [(ctx.buffer(raw[8:cut]), "4i2 4i1 4u1", "aPlace", "aNormal", "aSky")],
+            ctx.buffer(raw[cut:]),
+        )
+        self.pines = ctx.program(
+            vertex_shader=vert.replace("#version 430", "#version 430\n#define SPRUCE"),
+            fragment_shader=frag.replace(
+                "#version 430", "#version 430\n#define SPRUCE"
+            ),
+        )
+        self.pines["uFronds"] = 13
+        self.stands = []
+        data = (DRAFTS / "stands.bin").read_bytes()
+        at = 0
+        while at < len(data):
+            v, n, i = map(int, np.frombuffer(data, "<u4", 3, at))
+            start = at + 12
+            middle = start + v * 16
+            end = middle + n * 16
+            at = end + i * 2
+            mesh = ctx.vertex_array(
+                self.pines,
+                [
+                    (ctx.buffer(data[start:middle]), "4i2 4i2", "aPlace", "aNormal"),
+                    (ctx.buffer(data[middle:end]), "4i2 4i2 /i", "aRoot", "aSpin"),
+                ],
+                ctx.buffer(data[end:at]),
+                index_element_size=2,
+            )
+            self.stands.append((mesh, n))
+        assert at == len(data)
+
+    def draw_narrows(self, common, below):
+        ctx = self.ctx
+        ctx.enable(gl.DEPTH_TEST | gl.BLEND)
+        ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+        ctx.depth_func = "<="
+        frame = dict(common, uBelow=float(below))
+        self.tune(self.bank, frame)
+        self.slate.render(gl.TRIANGLES)
+        self.tune(self.pines, frame)
+        for mesh, count in self.stands:
+            mesh.render(gl.TRIANGLES, instances=count)
+        ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+
     def draw_trees(self, common, trees):
         ctx = self.ctx
         ctx.enable(gl.DEPTH_TEST | gl.BLEND)
@@ -324,14 +383,27 @@ class Scope:
         if not lens:
             return common
         size = tuple(lens["uPixels"])
-        if self.haze is None or self.haze.size != size:
+        focus = bool(common["uFocus"][1])
+        if (
+            self.haze is None
+            or self.haze.size != size
+            or focus != (self.lens is not None)
+        ):
             if self.haze is not None:
                 self.haze.release()
                 self.target.release()
+            if self.lens is not None:
+                self.lens.release()
+                self.lens = None
             self.haze = self.ctx.texture(size, 4)
             self.haze.repeat_x = self.haze.repeat_y = False
             self.haze.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
             self.target = self.ctx.framebuffer([self.haze])
+            if focus:
+                self.lens = self.ctx.framebuffer(
+                    [self.ctx.renderbuffer(size, 4, samples=self.samples)],
+                    self.ctx.depth_renderbuffer(size, samples=self.samples),
+                )
         return dict(common, **lens)
 
     def reflect(self, common, birds):
@@ -341,25 +413,38 @@ class Scope:
             min(ctx.info["GL_MAX_TEXTURE_SIZE"], n) for n in common["uMirrorPixels"]
         )
         shallow = common["uShallows"][0] > 0
-        channels = 4 if shallow else 1
-        if self.mirrors.size != size or self.mirrors.components != channels:
+        strait = common["uStrait"][3] != 0
+        channels = 4 if shallow or strait else 1
+        if (
+            self.mirrors.size != size
+            or self.mirrors.components != channels
+            or strait != (self.lake_depth is not None)
+        ):
             self.lake.release()
             self.mirrors.release()
             self.mirrors = ctx.texture(size, channels)
             self.mirrors.repeat_x = self.mirrors.repeat_y = False
-            self.lake = ctx.framebuffer([self.mirrors])
+            if self.lake_depth is not None:
+                self.lake_depth.release()
+            self.lake_depth = ctx.depth_renderbuffer(size) if strait else None
+            self.lake = ctx.framebuffer([self.mirrors], self.lake_depth)
         self.lake.use()
         self.lake.clear()
         frame = dict(
             common, uWorld=region, uView=region, uPixels=size, uFilm=[0, 0, *size]
         )
         self.tune(self.witness, frame)
+        if strait:
+            ctx.enable(gl.DEPTH_TEST)
+            ctx.depth_func = "<="
         for crow in birds:
             self.tune(self.witness, crow)
             self.cast[False].render(gl.TRIANGLES)
         if shallow:
             self.tune(self.reef, dict(frame, uBelow=1.0))
             self.rocks.render(gl.TRIANGLES)
+        if strait:
+            self.draw_narrows(frame, True)
         self.mirrors.build_mipmaps()
         self.mirrors.use(12)
 
@@ -382,6 +467,27 @@ class Scope:
         self.draw_nimbus.render(gl.TRIANGLES, vertices=3)
         self.clouds.use(8)
         return frame
+
+    def draw_cast(self, target, frame, actors):
+        ctx = self.ctx
+        if actors:
+            ctx.enable(gl.DEPTH_TEST | gl.BLEND)
+            ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+            ctx.depth_func = "<="
+            self.tune(self.witness, frame)
+            for crow in sorted(actors, key=lambda c: -c["uCentre"][1]):
+                if crow["uPassing"][0] == 4:
+                    continue
+                self.tune(self.witness, crow)
+                mesh = self.cast[crow["quality"]]
+                if crow["uPassing"][1] < 0.997:
+                    target.color_mask = (False, False, False, False)
+                    target.use()
+                    mesh.render(gl.TRIANGLES)
+                    target.color_mask = (True, True, True, True)
+                    target.use()
+                mesh.render(gl.TRIANGLES)
+            ctx.disable(gl.DEPTH_TEST | gl.BLEND)
 
     def paint(self, picture, mode="all"):
         ctx = self.ctx
@@ -441,15 +547,19 @@ class Scope:
             else []
         )
         shallow = common["uShallows"][0] > 0
-        if reflections or shallow:
+        strait = common["uStrait"][3] != 0
+        if reflections or shallow or strait:
             self.reflect(common, reflections)
         background = self.places(common, picture.get("lens"))
-        if not (reflections or shallow):
+        if not (reflections or shallow or strait):
             background = dict(background, uSkim=(0, 0, 0, 0))
         background = self.clouds_above(background)
         blur = "uBorder" in background
+        focus = bool(common["uFocus"][1])
         if blur:
-            self.target.use()
+            (self.lens if focus else self.target).use()
+            if focus:
+                self.lens.clear()
         else:
             self.back.use()
             self.back.clear()
@@ -467,6 +577,14 @@ class Scope:
                 self.tune(self.scouts, batch)
                 self.ordinary.render(gl.TRIANGLES, instances=batch["number"])
             ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+        actors = picture["cast"] if mode in ("all", "alone") else []
+        if focus:
+            self.draw_cast(
+                self.lens, background, [c for c in actors if c["uPassing"][0] != 0]
+            )
+            self.draw_narrows(background, False)
+            ctx.copy_framebuffer(self.target, self.lens)
+            actors = [c for c in actors if c["uPassing"][0] == 0]
         if blur:
             self.back.use()
             self.back.clear()
@@ -474,24 +592,7 @@ class Scope:
             self.haze.use(8)
             self.tune(self.defocus, dict(common, uBorder=background["uBorder"]))
             self.readout.render(gl.TRIANGLES, vertices=3)
-        if mode in ("all", "alone") and picture["cast"]:
-            ctx.enable(gl.DEPTH_TEST | gl.BLEND)
-            ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
-            ctx.depth_func = "<="
-            self.tune(self.witness, picture["common"])
-            for crow in sorted(picture["cast"], key=lambda c: -c["uCentre"][1]):
-                if crow["uPassing"][0] == 4:
-                    continue
-                self.tune(self.witness, crow)
-                mesh = self.cast[crow["quality"]]
-                if crow["uPassing"][1] < 0.997:
-                    self.back.color_mask = (False, False, False, False)
-                    self.back.use()
-                    mesh.render(gl.TRIANGLES)
-                    self.back.color_mask = (True, True, True, True)
-                    self.back.use()
-                mesh.render(gl.TRIANGLES)
-            ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+        self.draw_cast(self.back, common, actors)
         if mode == "all" and picture.get("vigil"):
             ctx.enable(gl.DEPTH_TEST)
             ctx.depth_func = "<="
@@ -509,6 +610,8 @@ class Scope:
             ctx.disable(gl.DEPTH_TEST)
         if picture.get("trees"):
             self.draw_trees(common, picture["trees"])
+        if strait and not focus:
+            self.draw_narrows(common, False)
         ctx.copy_framebuffer(self.resolved, self.back)
 
     def read(self):

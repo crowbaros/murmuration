@@ -29,6 +29,8 @@ uniform sampler2D uShelter;
 uniform sampler2D uCape;
 uniform sampler2D uSpur;
 uniform vec4 uTravel;
+uniform vec4 uStrait;
+uniform vec4 uReachMist;
 const float pi = 3.14159265359;
 const float turn = 6.28318530718;
 const float horizon = .786;

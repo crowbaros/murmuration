@@ -24,6 +24,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | K | Watch The Leviathan rise through a bank of cloud |
 | J | Descend to the water and follow the Witness through The Cove |
 | S | Follow a few crows above the treeline |
+| Y | Follow the flock over the headlands and into The Narrows |
 | L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
@@ -43,6 +44,10 @@ In *The Last Bird*, a flock slips behind the near headland. The Witness turns on
 In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
 
 In *The Cove*, low rocks come into view as the camera slips down to the water. The Witness banks through a channel, coasts on spread wings and climbs away from its reflection. Each visit has its own approach, wind and tide. A clearing after rain makes a visit more likely. Try `#cove&seed=9801` for the descent or add `&locked` for a fixed view from the rocks. A directed gentle visit keeps the low view and leaves out the close pass.
+
+In *The Narrows*, follow the first few birds upwards. As the ridge falls away beneath them, the view opens onto a wooded channel. The camera drops down between two walls of wet slate. As the Witness leans into the turn, the light, mist and wingbeats slow together. Follow the departing group back out to open water. The crossing needs a long stretch of free air between encounters. The wind, weather, height of the climb and line through the trees vary.
+
+Try `#from=22004` to see a crossing arrive on its own, or `#narrows&seed=9801` to start one in the last light. Add `&locked` to stay on the near side of the channel and watch the birds pass. The shore remains in view indefinitely. A directed gentle visit keeps the shore and leaves out the near birds. A fixed camera in ordinary playback stays by the main inlet.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -68,7 +73,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast.
+The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces.
 
 ## Check the shot
 
@@ -80,6 +85,7 @@ python source/river/air_check.py
 python source/river/landing_check.py
 python source/river/last_check.py
 python source/river/cove_check.py
+python source/river/narrows_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
@@ -98,6 +104,8 @@ The formation check measures the space around the flock during each reveal. It f
 
 The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
+The Narrows check measures clearance from the channel banks, the crowns of the trees and the water. It checks the space around the Witness and the marked feather at the height of the turn. It samples both sides of the focus change and measures the change in detail on the distant slopes.
+
 The cove check follows the tips of the wings and tail above the waves and rocks. It tests the eye and marked feather at panel joins during the low bank, clearance around the bird and the position of the shore as it enters and leaves the frame. It checks for jumps at the wrap points of the rain and waves.
 
 The Last Bird check follows the profile under the jaw and measures how far the roots of throat feathers move relative to the skin as the head turns. It compares three exposures of the same eye to check that the inner eyelid sweeps back from the bill. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
@@ -115,6 +123,8 @@ python source/river/record.py review/landing.mp4 --view landing --moment 1275 --
 python source/river/record.py review/last.mp4 --view last --moment 1091 --seconds 102 --samples 7
 python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7
 python source/river/record.py review/cove.mp4 --view cove --moment 28940 --seconds 88 --samples 7
+python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --seconds 184 --samples 7
+python source/river/record.py review/headlands.mp4 --view narrows --moment 1040 --seconds 184 --samples 7 --locked
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```
@@ -123,6 +133,6 @@ The default is one sample per frame at 1920 × 1080 and 60 fps. Use `--width` an
 
 ## Credits
 
-*The Fjord · A continuous study*, Murmuration contributors, CrowbarOS. Original work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Code and documentation under [MIT](../../LICENSE). Geometry and landscape views adapted from [One Beat](README.md#credits), with original animation, shader development and scene direction assisted by OpenAI GPT-6.3-astra in Codex. See the [concept references](../../art/PROVENANCE.md) and the [Poly Haven files](inputs/files.json).
+*The Fjord · A continuous study*, Murmuration contributors, CrowbarOS. Original work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Code and documentation under [MIT](../../LICENSE). Geometry and landscape views adapted from [One Beat](README.md#credits), with original terrain, forest planting, animation, shader development and scene direction assisted by OpenAI GPT-6.3-astra in Codex. See the [concept references](../../art/PROVENANCE.md) and the [Poly Haven files](inputs/files.json).
 
 The Moon uses the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) by Ernie Wright at NASA’s Scientific Visualization Studio. The LROC WAC Color Mosaic is from Arizona State University. Lunar Orbiter Laser Altimeter elevation data are from NASA Goddard Space Flight Center. The visible hemisphere was reprojected and graded for this study. See the [data manifest](inputs/lunar.json) and [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No endorsement is implied. The offline file includes credit, licence and asset digest information in the `credits` JSON element.

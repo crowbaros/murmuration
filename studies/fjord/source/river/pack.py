@@ -19,10 +19,12 @@ def delta_columns(data):
     return rows.T.tobytes()
 
 
-def vertex_blob(raw):
+def vertex_blob(raw, stride=24):
     count, indices = map(int, np.frombuffer(raw, dtype="<u4", count=2))
-    limit = 8 + 24 * count
-    data = np.frombuffer(raw, dtype="u1", offset=8, count=count * 24).reshape(count, 24)
+    limit = 8 + stride * count
+    data = np.frombuffer(raw, dtype="u1", offset=8, count=count * stride).reshape(
+        count, stride
+    )
     faces = np.frombuffer(raw, dtype="<u4", offset=limit)
     difference = np.diff(faces, prepend=np.uint32(0)).astype("<u4")
     assert len(faces) == indices
@@ -53,6 +55,7 @@ def assemble():
         "kin",
         "treeline",
         "cove",
+        "narrows",
         "last",
         "director",
         "currents",
@@ -102,7 +105,7 @@ def credits(checksums):
     provenance = {
         "title": "The Fjord · A continuous study",
         "author": "Murmuration contributors, CrowbarOS",
-        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, coastal rock, spruce canopy, bird animation, photography and choreography in WebGL 2.",
+        "treatment": "Layered views of the Blender coast with procedural atmosphere, water, coastal rock, wooded headlands, spruce canopy, bird animation, photography and choreography in WebGL 2.",
         "artwork": rights.strip().splitlines(),
         "landscape": json.loads((sources / "files.json").read_text()),
         "moon": json.loads((sources / "lunar.json").read_text()),
@@ -146,6 +149,8 @@ def document(frames, template="inlet.html", code=None):
         "school",
         "scouts",
         "spruce",
+        "narrows",
+        "stands",
         "tide",
         "witness",
         "outlier",
@@ -161,6 +166,8 @@ def document(frames, template="inlet.html", code=None):
         blob = (DATA / name).read_bytes()
         if stem in ("witness", "outlier", "roost", "ledge"):
             blob = vertex_blob(blob)
+        elif stem == "narrows":
+            blob = vertex_blob(blob, 16)
         elif stem == "tide":
             blob = (
                 np.diff(np.frombuffer(blob, "<u4"), prepend=np.uint32(0))

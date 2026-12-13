@@ -112,8 +112,8 @@ async function bitmaps(limit) {
   return entries
 }
 async function decode(limit) {
-  const [images, weather, tracks, school, scouts, roster, unfold, spruce, tide] = await Promise.all(
-    [
+  const [images, weather, tracks, school, scouts, roster, unfold, spruce, tide, cliffs, stands] =
+    await Promise.all([
       bitmaps(limit),
       inflate('clouds'),
       inflate('tracks'),
@@ -130,11 +130,12 @@ async function decode(limit) {
       inflate('unfold'),
       inflate('spruce'),
       inflate('tide'),
-    ]
-  )
+      inflate('narrows'),
+      inflate('stands'),
+    ])
   if (unfold.byteLength * 24 !== roster[3].geometry.target.byteLength * 10)
     throw Error('Incomplete wing data')
-  return { images, weather, tracks, school, scouts, roster, unfold, spruce, tide }
+  return { images, weather, tracks, school, scouts, roster, unfold, spruce, tide, cliffs, stands }
 }
 
 function shader(gl, type, name, variant = '') {
@@ -226,6 +227,25 @@ function crowns(gl, models) {
     })
   )
 }
+function straitArray(gl, mesh) {
+  const array = gl.createVertexArray()
+  gl.bindVertexArray(array)
+  gpuBuffer(gl, mesh.target)
+  input(gl, 0, 4, gl.SHORT, 16, 0)
+  if (mesh.trees) {
+    input(gl, 1, 4, gl.SHORT, 16, 8)
+    gpuBuffer(gl, mesh.trees)
+    input(gl, 3, 4, gl.SHORT, 16, 0, 1)
+    input(gl, 4, 4, gl.SHORT, 16, 8, 1)
+  } else {
+    input(gl, 1, 4, gl.BYTE, 16, 8)
+    input(gl, 2, 4, gl.UNSIGNED_BYTE, 16, 12)
+  }
+  gpuBuffer(gl, mesh.sequence, gl.ELEMENT_ARRAY_BUFFER)
+  gl.bindVertexArray(null)
+  return { array, count: mesh.sequence.length, instances: mesh.trees ? mesh.trees.length / 8 : 1 }
+}
+
 function modelArray(gl, mesh, ao, spread) {
   const array = gl.createVertexArray()
   gl.bindVertexArray(array)
@@ -280,6 +300,24 @@ function artist(gl, data, limit) {
   const small = pipeline(gl, 'birds.vert', 'scouts.frag', '#define SMALL_GROUP')
   const canopy = pipeline(gl, 'canopy.vert', 'canopy.frag')
   const trees = crowns(gl, data.spruce)
+  const bank = pipeline(gl, 'narrows.vert', 'narrows.frag')
+  const pines = pipeline(gl, 'narrows.vert', 'narrows.frag', '#define SPRUCE')
+  const slate = straitArray(gl, data.cliffs)
+  const stands = data.stands.map((model) => straitArray(gl, model))
+  function narrowsPass(common, below) {
+    const shot = { ...common, uBelow: below }
+    bank.select(shot)
+    gl.bindVertexArray(slate.array)
+    gl.drawElements(gl.TRIANGLES, slate.count, gl.UNSIGNED_INT, 0)
+    pines.select(shot)
+    gl.enable(gl.BLEND)
+    for (const { array, count, instances } of stands) {
+      gl.bindVertexArray(array)
+      gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, instances)
+    }
+    gl.disable(gl.BLEND)
+    gl.bindVertexArray(null)
+  }
   const reefs = pipeline(gl, 'skerries.vert', 'skerries.frag')
   const rocks = gl.createVertexArray()
   gl.bindVertexArray(rocks)
@@ -337,7 +375,8 @@ function artist(gl, data, limit) {
     gl.viewport(0, 0, w, height)
     nimbus.select(frame)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, plate.uBorder ? distant : null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lens ?? (plate.uBorder ? distant : null))
+    if (lens) gl.clear(gl.DEPTH_BUFFER_BIT)
     return frame
   }
   const lookingGlass = gl.createFramebuffer()
@@ -345,16 +384,23 @@ function artist(gl, data, limit) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, null)
   let reflectionWidth = 1,
     reflectionHeight = 1,
-    reflectionFormat = gl.R8
+    reflectionFormat = gl.R8,
+    reflectionDepth = null
   function reflect(common, birds) {
     const shallow = common.uShallows[0] > 0
-    if (!birds.length && !shallow) return
-    const format = shallow ? gl.RGBA8 : gl.R8
+    const strait = common.uStrait[3] !== 0
+    if (!birds.length && !shallow && !strait) return
+    const format = shallow || strait ? gl.RGBA8 : gl.R8
     const [width, height] = common.uMirrorPixels.map((n) => Math.min(limit, n))
     gl.bindFramebuffer(gl.FRAMEBUFFER, lookingGlass)
     gl.activeTexture(gl.TEXTURE12)
     gl.bindTexture(gl.TEXTURE_2D, shadows)
-    if (width !== reflectionWidth || height !== reflectionHeight || format !== reflectionFormat) {
+    if (
+      width !== reflectionWidth ||
+      height !== reflectionHeight ||
+      format !== reflectionFormat ||
+      Boolean(reflectionDepth) !== strait
+    ) {
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
@@ -362,9 +408,24 @@ function artist(gl, data, limit) {
         width,
         height,
         0,
-        shallow ? gl.RGBA : gl.RED,
+        format === gl.RGBA8 ? gl.RGBA : gl.RED,
         gl.UNSIGNED_BYTE,
         null
+      )
+      if (strait) {
+        reflectionDepth ??= gl.createRenderbuffer()
+        gl.bindRenderbuffer(gl.RENDERBUFFER, reflectionDepth)
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height)
+        gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+      } else if (reflectionDepth) {
+        gl.deleteRenderbuffer(reflectionDepth)
+        reflectionDepth = null
+      }
+      gl.framebufferRenderbuffer(
+        gl.FRAMEBUFFER,
+        gl.DEPTH_ATTACHMENT,
+        gl.RENDERBUFFER,
+        reflectionDepth
       )
       reflectionFormat = format
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadows, 0)
@@ -374,7 +435,8 @@ function artist(gl, data, limit) {
       reflectionHeight = height
     }
     gl.viewport(0, 0, width, height)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    if (strait) gl.enable(gl.DEPTH_TEST)
+    gl.clear(gl.COLOR_BUFFER_BIT | (strait ? gl.DEPTH_BUFFER_BIT : 0))
     const mirror = {
       ...common,
       uPixels: [width, height],
@@ -389,41 +451,74 @@ function artist(gl, data, limit) {
       gl.drawElements(gl.TRIANGLES, mesh[0].count, gl.UNSIGNED_INT, 0)
     }
     if (shallow) terrain(mirror, 1)
+    if (strait) {
+      narrowsPass(mirror, 1)
+      gl.disable(gl.DEPTH_TEST)
+    }
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.generateMipmap(gl.TEXTURE_2D)
   }
   const distant = gl.createFramebuffer()
+  const samples = Math.min(4, gl.getParameter(gl.SAMPLES))
+  const surfaces = []
   let haze = null,
+    lens = null,
     farWidth = 0,
     farHeight = 0
-  function backdrop(common) {
-    if (!common.uFocus[0]) {
-      if (haze) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, distant)
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0)
-        gl.deleteTexture(haze)
-        haze = null
-        farWidth = farHeight = 0
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      }
-      return common
-    }
-    const lens = optics(common, limit)
-    const [fw, fh] = lens.uPixels
-    if (!haze) haze = texture(gl, 8)
-    gl.activeTexture(gl.TEXTURE8)
-    gl.bindTexture(gl.TEXTURE_2D, haze)
+  function prepareLens(fw, fh, depth) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, distant)
-    if (fw !== farWidth || fh !== farHeight) {
+    if (lens) {
+      gl.deleteFramebuffer(lens)
+      for (const surface of surfaces) gl.deleteRenderbuffer(surface)
+      surfaces.length = 0
+      lens = null
+    }
+    if (!fw) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0)
+      gl.deleteTexture(haze)
+      haze = null
+    } else {
+      haze ??= texture(gl, 8)
+      gl.activeTexture(gl.TEXTURE8)
+      gl.bindTexture(gl.TEXTURE_2D, haze)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, haze, 0)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
         throw Error('Lens view too large')
-      farWidth = fw
-      farHeight = fh
+      if (depth) {
+        lens = gl.createFramebuffer()
+        gl.bindFramebuffer(gl.FRAMEBUFFER, lens)
+        for (const [target, format] of [
+          [gl.COLOR_ATTACHMENT0, gl.RGBA8],
+          [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+        ]) {
+          const surface = gl.createRenderbuffer()
+          gl.bindRenderbuffer(gl.RENDERBUFFER, surface)
+          gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, fw, fh)
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, target, gl.RENDERBUFFER, surface)
+          gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+          surfaces.push(surface)
+        }
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw Error('Unable to focus on the bird')
+      }
     }
-    return { ...common, ...lens }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    farWidth = fw
+    farHeight = fh
+  }
+  function backdrop(common) {
+    if (!common.uFocus[0]) {
+      if (haze) prepareLens(0, 0, false)
+      return common
+    }
+    const plate = optics(common, limit)
+    const [fw, fh] = plate.uPixels
+    const separate = Boolean(common.uFocus[1])
+    if (fw !== farWidth || fh !== farHeight || separate !== Boolean(lens))
+      prepareLens(fw, fh, separate)
+    return { ...common, ...plate }
   }
   gl.clearColor(0, 0, 0, 0)
   gl.clearDepth(1)
@@ -431,6 +526,25 @@ function artist(gl, data, limit) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.disable(gl.DITHER)
   if (gl.getError() !== gl.NO_ERROR) throw Error('Unable to prepare the landscape')
+  function drawCast(common, cast) {
+    if (cast.length) {
+      witness.select(common)
+      gl.enable(gl.BLEND)
+      for (const crow of cast.sort((a, b) => b.uCentre[1] - a.uCentre[1])) {
+        if (crow.uPassing[1] === 0 || crow.uPassing[0] === 4) continue
+        const model = mesh[Number(crow.quality)]
+        gl.bindVertexArray(model.array)
+        witness.apply(crow)
+        if (crow.uPassing[1] < 0.997) {
+          gl.colorMask(false, false, false, false)
+          gl.drawElements(gl.TRIANGLES, model.count, gl.UNSIGNED_INT, 0)
+          gl.colorMask(true, true, true, true)
+        }
+        gl.drawElements(gl.TRIANGLES, model.count, gl.UNSIGNED_INT, 0)
+      }
+      gl.disable(gl.BLEND)
+    }
+  }
   function paint(t, width, height) {
     options.limit = limit
     const shot = score(t, width, height, options)
@@ -487,7 +601,9 @@ function artist(gl, data, limit) {
     const plate = weatherPass(backdrop(common))
     gl.viewport(0, 0, ...plate.uPixels)
     land.select(
-      reflections.length || common.uShallows[0] ? plate : { ...plate, uSkim: [0, 0, 0, 0] }
+      reflections.length || common.uShallows[0] || common.uStrait[3]
+        ? plate
+        : { ...plate, uSkim: [0, 0, 0, 0] }
     )
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.DEPTH_TEST)
@@ -500,6 +616,27 @@ function artist(gl, data, limit) {
       gl.drawElementsInstanced(gl.TRIANGLES, scouts.count, gl.UNSIGNED_SHORT, 0, band.number)
     }
     gl.disable(gl.BLEND)
+    const bankFocus = common.uFocus[1] > 0
+    if (bankFocus) {
+      drawCast(
+        plate,
+        cast.filter((c) => c.uPassing[0] !== 0)
+      )
+      narrowsPass(plate, 0)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, distant)
+      gl.blitFramebuffer(
+        0,
+        0,
+        farWidth,
+        farHeight,
+        0,
+        0,
+        farWidth,
+        farHeight,
+        gl.COLOR_BUFFER_BIT,
+        gl.NEAREST
+      )
+    }
     if (plate.uBorder) {
       gl.disable(gl.DEPTH_TEST)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -512,23 +649,7 @@ function artist(gl, data, limit) {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.enable(gl.DEPTH_TEST)
     }
-    if (cast.length) {
-      witness.select(common)
-      gl.enable(gl.BLEND)
-      for (const crow of cast.sort((a, b) => b.uCentre[1] - a.uCentre[1])) {
-        if (crow.uPassing[1] === 0 || crow.uPassing[0] === 4) continue
-        const model = mesh[Number(crow.quality)]
-        gl.bindVertexArray(model.array)
-        witness.apply(crow)
-        if (crow.uPassing[1] < 0.997) {
-          gl.colorMask(false, false, false, false)
-          gl.drawElements(gl.TRIANGLES, model.count, gl.UNSIGNED_INT, 0)
-          gl.colorMask(true, true, true, true)
-        }
-        gl.drawElements(gl.TRIANGLES, model.count, gl.UNSIGNED_INT, 0)
-      }
-      gl.disable(gl.BLEND)
-    }
+    drawCast(common, bankFocus ? cast.filter((c) => c.uPassing[0] === 0) : cast)
     if (vigil) {
       settled.select(common)
       settled.apply(vigil)
@@ -539,6 +660,7 @@ function artist(gl, data, limit) {
       }
     }
     if (common.uShallows[0]) terrain(common, 0)
+    if (common.uStrait[3] && !bankFocus) narrowsPass(common, 0)
     if (shot.trees.length) {
       canopy.select(common)
       gl.enable(gl.BLEND)
@@ -664,6 +786,7 @@ async function initialize() {
     if (!gpu) throw Error('WebGL 2 is unavailable')
     const limit = Math.min(
       gpu.getParameter(gpu.MAX_TEXTURE_SIZE),
+      gpu.getParameter(gpu.MAX_RENDERBUFFER_SIZE),
       ...gpu.getParameter(gpu.MAX_VIEWPORT_DIMS)
     )
     if (!cache) cache = await decode(limit)
