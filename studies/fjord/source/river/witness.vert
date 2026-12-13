@@ -8,6 +8,7 @@ uniform vec4 uJoints[22];
 out vec2 exposure;
 uniform vec4 uFlex[7];
 uniform vec4 uCentre;
+uniform vec4 uPassing;
 uniform vec4 uBody;
 out vec3 plumeNormal;
 out vec3 toLens;
@@ -88,6 +89,7 @@ void main() {
     dual -= dot(real, dual) * real;
     vec3 position = shift(real, dual) + spin(real, p);
     vec3 world = uCentre.xyz + spin(uBody, position) * uCentre.w;
+    if (uPassing.x > 3.5) world.z = -world.z - 2. * uTravel.z;
     plumeNormal = spin(uBody, spin(real, aNormal.xyz / 127.));
     toLens = eye - world;
     dorsal = dot(normalize(toLens), spin(uBody, spin(real, vec3(0., 0., 1.))));

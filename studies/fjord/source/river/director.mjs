@@ -1,5 +1,7 @@
 import { clamp, mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
+import { follow } from './kin.mjs'
+
 const mean = 106.279
 const stops = [
   [0.057, 0.489, 1.018, 5, -11, 0.68],
@@ -37,7 +39,7 @@ function stop(i) {
   ]
 }
 
-function trip(t, events, ratio) {
+function trip(t, events, ratio, groups) {
   let i = Math.floor(t / mean)
   while (t < timeFor(i)) i--
   while (t >= timeFor(i + 1)) i++
@@ -87,10 +89,10 @@ function trip(t, events, ratio) {
   zoom = mix(zoom, 1 + 0.116 * weatherLine(t, 69, 287), shore)
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
-  return { x, y, zoom: Math.max(1, zoom), travel }
+  return follow(groups, x, y, Math.max(1, zoom), travel)
 }
 
-function compose(t, width, height, options, sky, events) {
+function compose(t, width, height, options, sky, events, groups = []) {
   const ratio = options.aspect ?? width / height
   let x = 0,
     y = 0.5,
@@ -98,7 +100,7 @@ function compose(t, width, height, options, sky, events) {
     travel = [0, 0, 0, 0]
   const lock = options.locked || options.reduced
   if (!lock) {
-    const route = trip(t, events, ratio)
+    const route = trip(t, events, ratio, groups)
     x = route.x
     y = route.y
     zoom = route.zoom

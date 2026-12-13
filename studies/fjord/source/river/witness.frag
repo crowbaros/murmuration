@@ -149,6 +149,12 @@ vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
     return color;
 }
 void main() {
+#ifndef ROOST
+    if (uPassing.x > 3.5) {
+        result = vec4(uPassing.y);
+        return;
+    }
+#endif
     vec3 v = normalize(toLens);
     vec3 n = normalize(plumeNormal);
     float facing = dot(v, n);
@@ -259,6 +265,12 @@ void main() {
          sat(.48 + rim + .42 * n.z);
     c = mix(c, vec3(.486, .594, .718) * (.54 - .26 * uLight.y), fog);
 #ifndef ROOST
+    if (uPassing.x > 2.5) {
+        float wet = 1. - smoothstep(.9, 7., uCentre.z + uTravel.z);
+        float shine = .24 + .76 * sat(.44 - n.z);
+        vec3 wash = mix(vec3(.097, .153, .192), vec3(.186, .137, .096), uSun.z);
+        c += wash * (.087 + .362 * wet + .303 * rim) * shine * (1. - uLight.y * .72);
+    }
     if (uStill > .0) {
         vec3 dew = vec3(.102, .131, .198) * (.41 + .59 * sat(.5 + n.z));
         if (uPassing.x > .5) {

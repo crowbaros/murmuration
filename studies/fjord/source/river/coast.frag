@@ -3,11 +3,10 @@ uniform sampler2D uTerrain;
 uniform sampler2D uVault;
 uniform sampler2D uWater;
 uniform sampler2D uMoonMap;
-uniform sampler2D uGust;
 uniform sampler3D uWeather;
 uniform sampler2D uFlock;
-uniform vec4 uLightSwell;
-uniform vec4 uShortSwell;
+uniform sampler2D uMirrors;
+uniform vec4 uSkim;
 in vec2 uv;
 out vec4 result;
 
@@ -277,13 +276,6 @@ vec3 shower(vec2 p, vec3 colour, float altitude, float distance, float opacity) 
     float amount = clamp(opacity * .86 + .28, 0., 1.) * (.43 + .68 * smoothstep(.1, .68, altitude));
     return mix(colour, c, sat(amount * water * (.64 + .151 * drops) * rain));
 }
-vec2 surface(vec2 xy, float footprint) {
-    float lod = max(0., log2(max(1., footprint * 1.1)));
-    vec3 a = textureLod(uGust, xy / 48. + uLightSwell.xy, lod).rgb - .5;
-    vec3 b = textureLod(uGust, xy / 24. + uLightSwell.zw, lod + .85).rgb - .5;
-    vec3 c = textureLod(uGust, xy / 9. + uShortSwell.xy, lod + 1.94).rgb - .5;
-    return vec2(.37 * a.y + .41 * b.x - .26 * c.y, 1.07 * a.x + .84 * b.y + .61 * c.z) * .091;
-}
 vec3 glint(vec2 p, vec2 slope, float rough) {
     float h = p.y - horizon;
     vec3 n = normalize(vec3(slope, 1.));
@@ -457,6 +449,7 @@ vec3 lake(vec2 p, vec3 base) {
     float influence = smoothstep(.009, .09, h);
     vec2 normal = vec2(0.);
     vec3 c = base;
+    float dark = 0.;
     if (h > .008) {
         float seaLevel = max(.96, eye.z + uTravel.z);
         vec2 xy = vec2(p.x, lens) * seaLevel / h;
@@ -475,6 +468,11 @@ vec3 lake(vec2 p, vec3 base) {
             vec2 d = vec2(p.x / lens, 1.) * s * min(3.25, footprint) * 1.18;
             vec2 slope = surface(xy + d, footprint) * lift + roll;
             normal += slope / 7.;
+            if (uSkim.w > .0) {
+                vec2 delta = slope * vec2(.147, .429) * (.81 + .26 * uAir.w);
+                vec2 at = .5 + (p + delta - uSkim.xy) / uSkim.zw * vec2(1., -1.);
+                dark += textureLod(uMirrors, at, .58 + pitch() * .21).r;
+            }
             vec3 ray = glint(p, slope, rough);
             total += ray * ray;
         }
@@ -499,7 +497,8 @@ vec3 lake(vec2 p, vec3 base) {
     vec3 fog = mix(vec3(.165, .215, .294), vec3(.533, .616, .7), dawn);
     c = mix(c, fog, blur);
     c += vec3(.164, .093, .053) * wetting * bell((p.x - uSun.x) / .397) * uSun.z;
-    return reflection(p, c, normal, h);
+    vec3 lakeLight = reflection(p, c, normal, h);
+    return mix(lakeLight, vec3(.009, .019, .027), dark * (.092 - .027 * uLight.z));
 }
 
 vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {

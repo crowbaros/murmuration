@@ -1,5 +1,7 @@
 import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 
+import { crossing } from './kin.mjs'
+
 const { cos, sin, tan, atan2, max, min, exp, abs, tanh, PI } = Math
 const add = (a, b) => a.map((v, i) => v + b[i])
 const scaled = (a, k) => a.map((v) => v * k)
@@ -58,7 +60,7 @@ function joints(rotations) {
   return bones
 }
 
-function pose(q, bank, rate, head, role, offset) {
+function pose(q, bank, rate, head, role, offset, effort) {
   const impulse = (when, width) => exp(-(((q - when) / width) ** 2))
   const pulse = (a, b, c, d) => hill(q, a, b, c, d)
   let phase, coast, power, correction
@@ -96,6 +98,10 @@ function pose(q, bank, rate, head, role, offset) {
       0.071 * impulse(0.32, 0.198) -
       0.132 * impulse(0.71, 0.143) +
       0.025 * sin(2.36 * q)
+  }
+  if (effort != null) {
+    power = 0.82 * effort
+    coast = 1 - effort
   }
   phase += offset + 0.113 * cos(phase + 0.13) - 0.041 * sin(2 * phase)
   const trim = tanh(0.28 * rate)
@@ -424,10 +430,10 @@ function visible(centre, span, view) {
   )
 }
 
-function companion(path, time, phase, span, weight, warm, common) {
+function companion(path, time, phase, span, weight, warm, common, partner) {
   const dt = 0.021
   const centre = path(time)
-  if (!weight || !visible(centre, span, common.uView)) return null
+  if (!weight || (!partner && !visible(centre, span, common.uView))) return null
   const before = path(time - dt),
     after = path(time + dt)
   const velocity = after.map((v, i) => (v - before[i]) / (2 * dt))
@@ -442,16 +448,24 @@ function companion(path, time, phase, span, weight, warm, common) {
     -0.383 * pitch + 0.043 * cos(phase + time * 1.76),
     -0.12 * bank + 0.082 * sin(phase + 0.716 * time),
   ]
-  const gesture = pose(time + phase, bank, trim, head, 1, phase)
+  const gesture = pose(
+    time * (partner?.tempo ?? 1) + phase,
+    bank,
+    trim,
+    head,
+    1,
+    phase,
+    partner?.power
+  )
   const body = xyz(bank, pitch, yaw)
-  const translation = add(centre, rotate(body, [0, 0, gesture.lift]))
+  const translation = add(partner?.centre ?? centre, rotate(body, [0, 0, gesture.lift]))
   return {
     quality: false,
     uCentre: [...translation, span],
     uBody: body,
     uJoints: gesture.bones,
     uFlex: gesture.flex,
-    uPassing: [1, weight, warm, time],
+    uPassing: [partner ? 3 : 1, weight, warm, time],
   }
 }
 
@@ -628,6 +642,29 @@ function suspendedFlock(hold, common, cast) {
   }
 }
 
+function riverBirds(g, common, result) {
+  const { q } = g
+  const opacity = hill(q, -38.8, -28, 29.1, 38.81)
+  if (!opacity) return
+  const [east, north, up] = common.uTravel
+  for (let i = 0; i < g.count; i++) {
+    const bird = crossing(g, i)
+    const { path, phase, span } = bird
+    const [x, y, z] = path(q)
+    const centre = [x - east, y - north, z - up]
+    const image = [x - east, y - north, -z - up]
+    const seen = visible(centre, span, common.uView)
+    const reflection = z < 17 && visible(image, span * 2.1, common.uWorld)
+    if (!seen && !reflection) continue
+    const warm = 0.31 * g.clearing + 0.09 * common.uSun[2]
+    const model = companion(path, q, phase, span, opacity, warm, common, { ...bird, centre })
+    if (!model) continue
+    if (seen) result.push(model)
+    if (reflection)
+      result.push({ ...model, uPassing: [4, opacity * (1 - ease(8, 17, z)), warm, q] })
+  }
+}
+
 function flight(data, shot) {
   const result = shot.passes
     .map((entry) =>
@@ -636,6 +673,7 @@ function flight(data, shot) {
     .filter(Boolean)
   if (shot.gate) escort(shot.gate, shot.common, result)
   if (shot.hold) suspendedFlock(shot.hold, shot.common, result)
+  for (const g of shot.groups) riverBirds(g, shot.common, result)
   return result
 }
 

@@ -1,0 +1,78 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { score, screening } from './currents.mjs'
+import { flight } from './flight.mjs'
+import { families, crossing } from './kin.mjs'
+import { readFileSync } from 'node:fs'
+
+const bytes = readFileSync(new URL('../../drafts/river/tracks.bin', import.meta.url))
+const tracks = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+const blue = 691
+const cameo = screening('encounter', blue, 9801)
+
+test('a low flight crosses the bay after the close encounter with no second Witness', () => {
+  const board = []
+  for (let i = 0; i < 112; i++) {
+    const t = blue + 46 + i
+    const shot = score(t, 1920, 1080, { cue: cameo })
+    const crows = flight(tracks, shot)
+    assert.ok(crows.every((c) => c.uPassing[0] > 0))
+    const low = crows.filter((c) => c.uPassing[0] === 3)
+    if (low.length >= 2) board.push({ t, low, mirrors: crows.filter((c) => c.uPassing[0] === 4) })
+  }
+  assert.ok(board.length > 3, 'nothing to follow across the inlet')
+  const crossing = board.find((item) => item.mirrors.length > 0)
+  assert.ok(crossing, 'the water is empty under the group')
+  assert.ok(new Set(crossing.low.map((c) => c.uJoints.join())).size > 1)
+  for (const m of crossing.mirrors) {
+    const bird = crossing.low.find(
+      (c) => c.uCentre[1] === m.uCentre[1] && c.uCentre[0] === m.uCentre[0]
+    )
+    if (bird) assert.deepEqual(bird.uJoints, m.uJoints)
+  }
+})
+
+test('a visitor cannot disappear at a panel edge between two instants', () => {
+  const pairs = [
+    [0, 0, 3840, 2160, 7680, 2160],
+    [3840, 0, 3840, 2160, 7680, 2160],
+  ]
+  for (let i = 0; i < 151; i++) {
+    const t = blue + 44 + i * 0.77
+    const all = flight(tracks, score(t, 7680, 2160, { cue: cameo }))
+    const parts = pairs.flatMap((wall) =>
+      flight(tracks, score(t, 3840, 2160, { wall, cue: cameo }))
+    )
+    const ids = (birds) => new Set(birds.map((b) => JSON.stringify(b)))
+    assert.deepEqual(ids(parts), ids(all))
+  }
+})
+
+test('neighbours keep wing clearance through a turn, dive or climb', () => {
+  const sampled = new Set()
+  const plans = new Set()
+  for (let i = -40; i <= 86400; i += 33) {
+    for (const group of families(i, [], null, false)) {
+      if (sampled.has(group.seed)) continue
+      sampled.add(group.seed)
+      plans.add(group.course)
+      const paths = Array.from({ length: group.count }, (_, i) => crossing(group, i).path)
+      for (let j = -48; j <= 48; j++) {
+        const previous = []
+        for (const f of paths) {
+          const q = j * 0.61
+          const [x, y, z] = f(q)
+          assert.ok(z > 0.78 && y > 62, group.course + ' altitude ' + z + ' range ' + y)
+          for (const [a, b, c] of previous)
+            assert.ok(
+              Math.hypot(x - a, y - b, z - c) > 1.23,
+              group.course + ' on ' + group.seed + ' near ' + q
+            )
+          previous.push([x, y, z])
+        }
+      }
+    }
+  }
+  assert.ok(sampled.size > 2100)
+  assert.deepEqual(plans, new Set(['wheel', 'skim', 'climb', 'pair']))
+})

@@ -70,6 +70,10 @@ class Scope:
         self.moon.build_mipmaps()
         self.moon.repeat_x = self.moon.repeat_y = False
         self.moon.use(9)
+        self.mirrors = ctx.texture((1, 1), 1, bytes(1))
+        self.mirrors.use(12)
+        self.lake = ctx.framebuffer([self.mirrors])
+        self.land["uMirrors"] = 12
         self.land["uMoonMap"] = 9
         self.shores = []
         for index, name in enumerate(("cape", "spur"), 10):
@@ -257,6 +261,30 @@ class Scope:
             uGrain=[gx - margin, gy - margin],
         )
 
+    def reflect(self, common, birds):
+        ctx = self.ctx
+        region = common["uSkim"]
+        size = tuple(
+            min(ctx.info["GL_MAX_TEXTURE_SIZE"], int(np.ceil(v * r / w)))
+            for v, r, w in zip(
+                common["uBuffer"], region[2:], common["uWorld"][2:], strict=True
+            )
+        )
+        if self.mirrors.size != size:
+            self.lake.release()
+            self.mirrors.release()
+            self.mirrors = ctx.texture(size, 1)
+            self.mirrors.repeat_x = self.mirrors.repeat_y = False
+            self.lake = ctx.framebuffer([self.mirrors])
+        self.lake.use()
+        self.lake.clear()
+        self.tune(self.witness, dict(common, uView=region, uPixels=size))
+        for crow in birds:
+            self.tune(self.witness, crow)
+            self.cast[False].render(gl.TRIANGLES)
+        self.mirrors.build_mipmaps()
+        self.mirrors.use(12)
+
     def paint(self, picture, mode="all"):
         ctx = self.ctx
         ctx.disable(gl.DEPTH_TEST | gl.BLEND | gl.CULL_FACE)
@@ -285,7 +313,16 @@ class Scope:
             ctx.disable(gl.BLEND)
         self.pictures["uFlock"].build_mipmaps()
         self.pictures["uFlock"].use(6)
+        reflections = (
+            [crow for crow in picture["cast"] if crow["uPassing"][0] == 4]
+            if mode in ("all", "alone")
+            else []
+        )
+        if reflections:
+            self.reflect(common, reflections)
         background = self.places(common)
+        if not reflections:
+            background = dict(background, uSkim=(0, 0, 0, 0))
         blur = "uBorder" in background
         if blur:
             self.target.use()
@@ -319,6 +356,8 @@ class Scope:
             ctx.depth_func = "<="
             self.tune(self.witness, picture["common"])
             for crow in sorted(picture["cast"], key=lambda c: -c["uCentre"][1]):
+                if crow["uPassing"][0] == 4:
+                    continue
                 self.tune(self.witness, crow)
                 mesh = self.cast[crow["quality"]]
                 if crow["uPassing"][1] < 0.997:

@@ -41,6 +41,7 @@ const surfaceNames = [
   'uMoonMap',
   'uCape',
   'uSpur',
+  'uMirrors',
 ]
 const shaderSources = __SHADERS__
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -262,6 +263,44 @@ function artist(gl, data, limit) {
   data.images.forEach((image, i) => texture(gl, i >= 6 ? i + 3 : i === 5 ? 7 : i, image))
   atmos(gl, data.weather)
   const gathered = texture(gl, 6)
+  const lookingGlass = gl.createFramebuffer()
+  const shadows = texture(gl, 12)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, null)
+  let reflectionWidth = 1,
+    reflectionHeight = 1
+  function reflect(common, birds) {
+    if (!birds.length) return
+    const width = Math.min(
+      limit,
+      Math.ceil((common.uBuffer[0] * common.uSkim[2]) / common.uWorld[2])
+    )
+    const height = Math.min(
+      limit,
+      Math.ceil((common.uBuffer[1] * common.uSkim[3]) / common.uWorld[3])
+    )
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lookingGlass)
+    gl.activeTexture(gl.TEXTURE12)
+    gl.bindTexture(gl.TEXTURE_2D, shadows)
+    if (width !== reflectionWidth || height !== reflectionHeight) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, null)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadows, 0)
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw Error('Unable to project reflections')
+      reflectionWidth = width
+      reflectionHeight = height
+    }
+    gl.viewport(0, 0, width, height)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    witness.select({ ...common, uPixels: [width, height], uView: common.uSkim })
+    gl.bindVertexArray(mesh[0].array)
+    for (const crow of birds) {
+      witness.apply(crow)
+      gl.drawElements(gl.TRIANGLES, mesh[0].count, gl.UNSIGNED_INT, 0)
+    }
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.generateMipmap(gl.TEXTURE_2D)
+  }
   const distant = gl.createFramebuffer()
   let haze = null,
     farWidth = 0,
@@ -346,9 +385,11 @@ function artist(gl, data, limit) {
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.bindVertexArray(null)
     gl.clear(gl.DEPTH_BUFFER_BIT)
+    const reflections = cast.filter((c) => c.uPassing[0] === 4)
+    reflect(common, reflections)
     const plate = backdrop(common)
     gl.viewport(0, 0, ...plate.uPixels)
-    land.select(plate)
+    land.select(reflections.length ? plate : { ...plate, uSkim: [0, 0, 0, 0] })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
@@ -376,7 +417,7 @@ function artist(gl, data, limit) {
       witness.select(common)
       gl.enable(gl.BLEND)
       for (const crow of cast.sort((a, b) => b.uCentre[1] - a.uCentre[1])) {
-        if (crow.uPassing[1] === 0) continue
+        if (crow.uPassing[1] === 0 || crow.uPassing[0] === 4) continue
         const model = mesh[Number(crow.quality)]
         gl.bindVertexArray(model.array)
         witness.apply(crow)

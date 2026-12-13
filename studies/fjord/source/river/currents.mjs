@@ -11,6 +11,7 @@ import {
   illumination,
   suspended,
 } from './weather.mjs'
+import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 
 const spacing = 207.71
@@ -127,7 +128,7 @@ function procession(i) {
   return events
 }
 
-const reach = 198
+const reach = 238
 
 function scenes(t, cue) {
   const k = Math.floor(t / spacing)
@@ -414,7 +415,8 @@ function score(t, width, height, options = {}) {
             const { at, wait, approach } = e.watch
             return t >= at - wait - approach && t < at + approach + 4
           })?.watch ?? null)
-  const { world, travel } = compose(t, span, rise, { ...options, aspect }, sky, events)
+  const groups = families(air, events, cue, reduced)
+  const { world, travel } = compose(t, span, rise, { ...options, aspect }, sky, events, groups)
   if (hold)
     hold.frame = compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
   const scale = clamp(world[2] * 0.784, 0.23, 1)
@@ -438,6 +440,7 @@ function score(t, width, height, options = {}) {
   const grain = [Math.round(left * factor), Math.round((rise - top - h) * factor)]
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const common = {
+    uSkim: [world[0], 0.927, world[2] + 0.084, 0.326],
     uTravel: travel,
     uFocus: [quiet * 0.0054 * world[3], 0],
     uStill: quiet,
@@ -450,7 +453,7 @@ function score(t, width, height, options = {}) {
     uGrain: grain,
     ...illumination(air, reduced, options.dim, sky, eclipse, umbra),
   }
-  return { common, flocks, passes, events, visit, gate, hold }
+  return { common, flocks, passes, events, visit, gate, hold, groups }
 }
 
 export { horizonTime, procession, screening, score, motifs, names }

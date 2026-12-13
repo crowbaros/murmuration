@@ -109,3 +109,13 @@ vec3 finish(vec3 rgb, vec2 p) {
     float lensEdge = 1. - .104 * square(p.x / 2.87) - .027 * square((p.y - .44) * 1.72);
     return clamp(rgb * lensEdge, vec3(.0), vec3(1.)) * uComfort.x;
 }
+uniform sampler2D uGust;
+uniform vec4 uLightSwell;
+uniform vec4 uShortSwell;
+vec2 surface(vec2 xy, float footprint) {
+    float lod = max(0., log2(max(1., footprint * 1.1)));
+    vec3 a = textureLod(uGust, xy / 48. + uLightSwell.xy, lod).rgb - .5;
+    vec3 b = textureLod(uGust, xy / 24. + uLightSwell.zw, lod + .85).rgb - .5;
+    vec3 c = textureLod(uGust, xy / 9. + uShortSwell.xy, lod + 1.94).rgb - .5;
+    return vec2(.37 * a.y + .41 * b.x - .26 * c.y, 1.07 * a.x + .84 * b.y + .61 * c.z) * .091;
+}
