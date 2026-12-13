@@ -1,0 +1,54 @@
+# Display and power targets
+
+These are **targets for the engine trial**. No hardware results are implied. Report the actual resolution, internal render scale, bird count and sustained frame pacing together.
+
+## Views to exercise
+
+| Layout | Output pixels | What to inspect |
+| --- | --- | --- |
+| Full HD | 1920 × 1080 | Distant flock reads as birds on the baseline tier |
+| QHD | 2560 × 1440 | Stable fine branches, snow and wing edges |
+| Ultrawide | 3440 × 1440 | Extra coastline enters both sides of the scene |
+| 4K UHD | 3840 × 2160 | Close feathers and ripples hold detail |
+| 5K | 5120 × 2880 | Fractional scaling preserves native output detail |
+| Super ultrawide | 5120 × 1440 | Long banks cross the frame without edge stretch |
+| Dual UHD | 7680 × 2160 | A single wide panel and a pair with a gap both compose well |
+| 8K UHD | 7680 × 4320 | Memory stays bounded, individual views can be tiled |
+| Triple 4K | 11520 × 2160 combined | One flock, three views, no lost subject at the joins |
+| Mixed | Landscape 4K plus portrait 1440 × 2560 | Changing scale, physical size, rotation and refresh |
+| Stacked | Two 4K displays, one above the other | Reflection and horizon line up across a horizontal gap |
+
+Test curved and angled layouts with and without bezel compensation. Follow one bird across the boundary at a common timestamp. With calibrated panels its physical size, bearing and speed should be continuous. At different refresh rates allow for the measured presentation-time difference. Check for duplicated birds, missing strips, clipped wings and a jump in exposure. Photograph the joins as well as capturing each rendered view.
+
+During the shot, remove and reconnect an output, rotate one, change scale, switch from panorama to independent worlds, mirror and disable an output. Repeat while locking. No old desktop frame may appear. Test host policy with the renderer unavailable.
+
+## Quality profiles
+
+| Profile | Aim |
+| --- | --- |
+| Eco | Low energy, fewer birds, simpler reflections and steady 30 fps where feasible |
+| Balanced | Default. Adapt to measured load, battery and thermals with a 60 fps goal on capable hardware |
+| Cinematic | Richer cloud, fog, water and detail at a chosen sustainable cadence |
+| Ultra | Largest stable real-time flock and highest useful scene detail |
+| Exhibition | Prioritize consistent fidelity through the authored performance and preflight the demanding shots |
+
+Always present at the native output size. Internal resolution may vary. Keep the nearest bird and the silhouette of the formation readable. Budget for all active views together. Reduce expensive reflections, volumetric resolution and distant detail first. Change quality gradually with separate thresholds for decreasing and increasing it. On sustained overload, reduce the population outside the frame, select a cheaper choreography or step down the cadence.
+
+Offer lower caps and high refresh including 120 Hz and above. Frame budgets are 33.33 ms at 30 fps, 16.67 ms at 60 fps and 8.33 ms at 120 fps. A 60 Hz panel must never dictate the simulation speed of a 144 Hz neighbour.
+
+## Power and comfort
+
+- Measure the static-desktop baseline and the incremental power of each profile on the same display settings. Report average watts and energy over the run, the measurement method and whether the panel is included. Mark unavailable sensors explicitly.
+- Compare AC and battery, cold start and sustained use. Set per-device power ceilings from measurements in Phase II. Prefer Eco on battery and back off before sustained throttling. Honour the desktop’s request to blank even mid-event.
+- With every output asleep, require zero frame submissions and zero simulation ticks. Stop sound. Confirm that a locked or crashed session still follows the normal sleep schedule.
+- Use HDR only when the full presentation path supports it. Check mixed HDR and SDR with a common exposure and output-specific mapping. Check SDR shadow separation, banding and highlights on their own merits.
+- For OLED, limit persistent bright regions, vary composition gently and offer a lower luminance ceiling. With a fixed camera, vary the light or select a dimmer scene. Honour reduced motion, brightness limits, speed controls, disabled flashes and individual effect exclusions in all modes.
+
+## Repeatable run
+
+1. Record build, content hashes, seed, scene time, graphics API, GPU class, driver, mode, scale, colour path, frame cap, quality and power policy. Keep personal device names, serials and locations out of public evidence.
+2. Use the same opening, a dense bank, an intimate pass and the three Fjord events in each candidate. Measure cold load separately. Warm for one minute and record three five-minute runs plus a twenty-minute thermal run on finalists.
+3. Begin at 1080p on integrated graphics and 4K on discrete graphics. Test a 100,000-bird simulation on capable hardware. Log the simulated count separately from the visible count. Repeat on wide and mixed outputs. Mark untested combinations.
+4. Report median, p95 and p99 presentation intervals per panel, missed deadlines, CPU and GPU time, peak memory, power and any quality changes. Averages alone hide stutters. Separate an uncapped performance run from the actual capped viewing run.
+5. As an initial trial threshold, aim for 99% of intervals within 1.25 times the selected budget after warmup. Report severe hitches individually. Compare a locked-off capture and a moving sequence for shimmer, clipping, popping, seam errors and silhouette loss. Reject a smooth result that loses the flock.
+6. Publish the measured trade-offs and select supported quality levels only after review. Retain the reference captures and raw timing records with their build identifiers.
