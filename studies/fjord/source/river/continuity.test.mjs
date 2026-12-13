@@ -1,0 +1,146 @@
+import { weatherAt } from './weather.mjs'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { score, screening, procession, horizonTime } from './currents.mjs'
+
+const day = 86400
+const live = (t, options = {}) => score(t, 1920, 1080, options)
+const events = []
+for (let i = -1; horizonTime(i) < day + 300; i++) {
+  for (const event of procession(i)) {
+    if (event.at >= 0 && event.at < day) events.push(event)
+  }
+}
+const anchors = events.filter((e) => e.anchor)
+const legends = anchors.filter((e) => ['great', 'passage', 'eclipse'].includes(e.motif))
+const visits = anchors.filter((e) => e.visitor != null)
+const delta = (entries) => entries.slice(1).map((e, k) => e.at - entries[k].at)
+
+test('a day of flight has quiet intervals, independent reveals and distinct entrances', () => {
+  assert.ok(legends.length >= 42 && legends.length < 120)
+  assert.ok(delta(legends).every((d) => d > 515))
+  assert.ok(delta(anchors).every((d) => d > 95))
+  const quarters = new Set(legends.map((e) => Math.floor((e.at % 900) / 60)))
+  assert.ok(quarters.size >= 13, 'the big reveals keep arriving near the quarter hour')
+  const visitors = new Set(
+    visits
+      .filter((e) => e.motif !== 'still')
+      .map((e) =>
+        live(e.visitor)
+          .passes.filter((v) => v.role !== 0)
+          .map((v) => v.role)
+          .sort()
+          .join()
+      )
+  )
+  assert.ok(visitors.size >= 4, 'the same two birds always give away the approach')
+  assert.ok(delta(visits.map((e) => ({ at: e.visitor }))).every((d) => d > 110))
+  assert.ok(visits.length > 30 && visits.length < 185)
+  assert.ok(new Set(events.map((e) => e.seed)).size === events.length)
+})
+
+test('calm water, rain and moonlight influence what is possible', () => {
+  const reflected = anchors.filter((e) => e.motif === 'inversion')
+  assert.ok(reflected.length >= 4)
+  for (const event of anchors) {
+    const weather = weatherAt(event.at)
+    if (event.motif === 'eclipse') assert.ok(weather.moon > 0.53)
+    if (event.motif === 'inversion') assert.ok(weather.gust < 0.68 && weather.squall < 0.4)
+    if (weather.squall > 0.84) assert.equal(event.motif, 'free')
+  }
+  const easing = Array.from({ length: 1440 }, (_, i) => weatherAt(i * 60))
+  assert.ok(easing.some((w) => w.squall < 0.23 && w.runoff > 0.35))
+  assert.ok(easing.some((w) => w.squall < 0.23 && w.runoff < 0.08))
+})
+
+test('clock changes, sleep and random seeks do not replay or lose an event', () => {
+  const checkpoints = [0, 34.3, 38.4, 899.9, 12345.6, -502.19, 365 * day, 30 * 365 * day]
+  const first = checkpoints.map((t) => live(t))
+  for (let i = -100; i < 150; i++) live(17.7 + i * 591.9)
+  for (const [i, t] of checkpoints.entries()) assert.deepEqual(live(t), first[i])
+  for (const event of anchors) {
+    const matches = live(event.at).events.filter((e) => e.seed === event.seed)
+    assert.equal(matches.length, 1)
+    assert.equal(matches[0].motif, event.motif)
+  }
+  const cue = screening('encounter', 691, 9801)
+  for (const t of [0, 18.8, 34.3, 38.4, 56, 78, 121, 145]) {
+    const a = live(691 + t - 0.001, { cue })
+    const b = live(691 + t + 0.001, { cue })
+    assert.ok(a.common.uWorld.every((v, i) => Math.abs(v - b.common.uWorld[i]) < 0.001))
+  }
+  for (const t of [1037, 1099, 2461, 123456]) assert.deepEqual(live(t, { cue }), live(t))
+})
+
+test('reduced motion and ordinary flight exclude choreography', () => {
+  for (const e of anchors) {
+    const plain = live(e.at, { natural: true })
+    assert.ok(plain.events.every((e) => e.motif === 'free'))
+    assert.ok(plain.flocks.every((f) => f.uWind[1] === 0))
+    const gentle = live(e.visitor ?? e.at, { reduced: true })
+    assert.deepEqual(gentle.passes, [])
+    assert.ok(gentle.flocks.every((f) => f.uWind[1] === 0))
+    assert.deepEqual(gentle.common.uWorld, [0, 0.5, 16 / 9, 1])
+    assert.deepEqual(live(e.at, { locked: true }).common.uWorld, [0, 0.5, 16 / 9, 1])
+  }
+})
+
+test('the same instant gives adjacent panels the same world, with a gap if requested', () => {
+  for (const [width, height, layout] of [
+    [
+      7680,
+      2160,
+      [
+        [0, 0, 3840, 2160],
+        [3840, 0, 3840, 2160],
+      ],
+    ],
+    [11520, 2160, [0, 3840, 7680].map((x) => [x, 0, 3840, 2160])],
+    [
+      5344,
+      2560,
+      [
+        [0, 200, 3840, 2160],
+        [3904, 0, 1440, 2560],
+      ],
+    ],
+    [
+      3840,
+      4320,
+      [
+        [0, 0, 3840, 2160],
+        [0, 2160, 3840, 2160],
+      ],
+    ],
+  ]) {
+    for (const t of [38.4, 1717, ...legends.slice(0, 5).map((e) => e.at)]) {
+      const reference = score(t, width, height)
+      const [x, y, w, h] = reference.common.uWorld
+      for (const [a, b, m, n] of layout) {
+        const panel = score(t, m, n, { wall: [a, b, m, n, width, height] })
+        assert.deepEqual(panel.flocks, reference.flocks)
+        assert.deepEqual(panel.passes, reference.passes)
+        for (const key of ['uWorld', 'uBuffer', 'uLight', 'uAir', 'uMoon']) {
+          assert.deepEqual(panel.common[key], reference.common[key])
+        }
+        const [cx, cy, cw, ch] = panel.common.uView
+        assert.ok(Math.abs(((cx - cw / 2 - (x - w / 2)) * width) / w - a) < 1e-7)
+        assert.ok(Math.abs(((cy - ch / 2 - (y - h / 2)) * height) / h - b) < 1e-7)
+      }
+    }
+  }
+})
+
+test('the Moon and crossing stay together in a tall, stationary view', () => {
+  for (const locked of [false, true]) {
+    for (const start of [0, 691, 7652, 10525]) {
+      const cue = screening('eclipse', start, 791)
+      const mid = score(cue.at, 1080, 1920, { cue, locked })
+      const [x, y, w, h] = mid.common.uWorld,
+        [mx, my, , r] = mid.common.uMoon
+      assert.ok(Math.abs(mx - x) + r * 1.24 < w / 2)
+      assert.ok(Math.abs(my - y) + r * 1.24 < h / 2)
+      assert.ok(mid.flocks.some((b) => b.uWind[1] === 5))
+    }
+  }
+})

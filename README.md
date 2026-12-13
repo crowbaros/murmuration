@@ -8,7 +8,9 @@ A dark ribbon lifts off the far shore. It folds in on itself, turns silver at th
 
 Murmuration is a generative screensaver and standalone experience in development for Linux and Wayland. The first world is a northern fjord. It should be beautiful on a quiet evening when nothing impossible happens.
 
-**Phase I · Visual review.** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction. There is no playable build yet. The next milestone is a Blender reference scene and an engine trial.
+**Phase I · Visual review.** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction.
+
+**Experiments for review.** Build the [Blender reference](studies/fjord/README.md) or the [continuous flight study](studies/fjord/FLIGHT.md). The latter runs as a self-contained WebGL 2 file. The native engine trial and CrowbarOS integration are still ahead.
 
 ## Where to start
 

@@ -8,6 +8,7 @@ __pycache__/
 /review/
 /inputs/*
 !/inputs/files.json
+!/inputs/lunar.json
 /*.blend*
 /*.mp4
 /*.html

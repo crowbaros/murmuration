@@ -2,7 +2,7 @@
 
 A reference take for [Murmuration](../../README.md). The camera looks across a northern inlet from 5.3 metres above the water. Two groups meet in the gap between ridges. Watch the bill resolve, the wings turn at different depths, and three identifiable birds leave the flock. At 34.3 seconds the Witness banks into a headwind. One secondary catches the light on its right wing.
 
-This is a 38.4-second Blender study. The running world has its own clock. Keep the shot for visual comparisons, including the still-camera version.
+This is a 38.4-second Blender study. The [continuous flight study](FLIGHT.md) has its own clock. Keep the shot for visual comparisons, including the still-camera version.
 
 ## Rebuild the scene
 

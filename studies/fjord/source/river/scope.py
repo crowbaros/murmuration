@@ -1,0 +1,399 @@
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+import cv2 as cv
+import moderngl as gl
+import numpy as np
+
+SOURCE = Path(__file__).resolve().parent
+ROOT = SOURCE.parents[1]
+DRAFTS = ROOT / "drafts/river"
+
+
+def shader(name):
+    body = (SOURCE / "common.glsl").read_text() + (SOURCE / name).read_text()
+    return "\n".join(
+        line
+        for line in body.replace("#version 300 es", "#version 430").splitlines()
+        if not line.startswith("precision ")
+    )
+
+
+class Scope:
+    def __init__(self, width, height, samples=4):
+        self.samples = samples
+        self.size = (width, height)
+        self.bridge = subprocess.Popen(
+            ["node", str(SOURCE / "sampler.mjs")],
+            text=True,
+            bufsize=1,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+        self.ctx = ctx = gl.create_standalone_context(backend="egl", require=430)
+        self.pictures = {}
+        for ident, title in (
+            ("uTerrain", "stone"),
+            ("uShelter", "soundings"),
+            ("uVault", "weather"),
+            ("uWater", "reflection"),
+            ("uGust", "wind"),
+        ):
+            im = cv.imread(str(DRAFTS / (title + ".webp")), cv.IMREAD_COLOR)
+            texture = ctx.texture(
+                (im.shape[1], im.shape[0]), 3, cv.cvtColor(im, cv.COLOR_BGR2RGB)
+            )
+            texture.build_mipmaps()
+            texture.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
+            texture.repeat_x = texture.repeat_y = title == "wind"
+            self.pictures[ident] = texture
+        field = ctx.texture3d((96, 96, 96), 2, (DRAFTS / "clouds.bin").read_bytes())
+        field.filter = (gl.LINEAR, gl.LINEAR)
+        self.pictures["uWeather"] = field
+        self.init_targets()
+        self.init_programs()
+        for i, texture in enumerate(self.pictures.values()):
+            texture.use(i)
+        self.ctx.finish()
+        self.haze = None
+        self.stone = ctx.texture(
+            (2048, 2048),
+            3,
+            cv.cvtColor(cv.imread(str(DRAFTS / "rock.webp")), cv.COLOR_BGR2RGB),
+        )
+        self.stone.build_mipmaps()
+        self.stone.use(7)
+        lunar = cv.cvtColor(cv.imread(str(DRAFTS / "moon.webp")), cv.COLOR_BGR2RGB)
+        self.moon = ctx.texture((lunar.shape[1], lunar.shape[0]), 3, lunar)
+        self.moon.build_mipmaps()
+        self.moon.repeat_x = self.moon.repeat_y = False
+        self.moon.use(9)
+        self.land["uMoonMap"] = 9
+        self.shores = []
+        for index, name in enumerate(("cape", "spur"), 10):
+            input_data = cv.imread(str(DRAFTS / (name + ".webp")), cv.IMREAD_UNCHANGED)
+            map_data = cv.cvtColor(input_data, cv.COLOR_BGRA2RGBA)
+            map_data[:, :, :3] = np.uint8(
+                (np.uint16(map_data[:, :, :3]) * map_data[:, :, 3:4] + 127) // 255
+            )
+            plate = ctx.texture((map_data.shape[1], map_data.shape[0]), 4, map_data)
+            plate.build_mipmaps()
+            plate.repeat_x = plate.repeat_y = False
+            plate.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
+            plate.use(index)
+            for program in (
+                self.land,
+                self.group,
+                self.scouts,
+                self.witness,
+                self.rest,
+            ):
+                location = "u" + name.capitalize()
+                if location in program:
+                    program[location] = index
+            self.shores.append(plate)
+
+    def init_targets(self):
+        ctx = self.ctx
+        self.flight_target(self.size)
+        self.back = ctx.framebuffer(
+            [ctx.renderbuffer(self.size, 4, samples=self.samples)],
+            ctx.depth_renderbuffer(self.size, samples=self.samples),
+        )
+
+        self.resolved = ctx.framebuffer([ctx.renderbuffer(self.size, 4)])
+
+    def flight_target(self, size):
+        ctx = self.ctx
+        target = ctx.texture(size, 4)
+        target.repeat_x = target.repeat_y = False
+        target.build_mipmaps()
+        self.pictures["uFlock"] = target
+        self.flight = ctx.framebuffer([target])
+
+    def init_programs(self):
+        ctx = self.ctx
+        self.land = ctx.program(
+            vertex_shader=shader("screen.vert"), fragment_shader=shader("coast.frag")
+        )
+        self.triangle = ctx.vertex_array(self.land, [])
+        self.defocus = ctx.program(
+            vertex_shader=shader("screen.vert"), fragment_shader=shader("focus.frag")
+        )
+        self.defocus["uHaze"] = 8
+        self.readout = ctx.vertex_array(self.defocus, [])
+        self.group = ctx.program(
+            vertex_shader=shader("birds.vert"), fragment_shader=shader("birds.frag")
+        )
+        self.instances = ctx.buffer(
+            np.fromfile(DRAFTS / "school.bin", dtype="<i2").astype("f").tobytes()
+        )
+        self.school = ctx.vertex_array(
+            self.group,
+            [(self.instances, "4f 4f 4f /i", "aSculpture", "aFirst", "aLast")],
+        )
+
+        self.scouts = ctx.program(
+            vertex_shader=shader("birds.vert").replace(
+                "#version 430", "#version 430\n#define SMALL_GROUP"
+            ),
+            fragment_shader=shader("scouts.frag"),
+        )
+        bodies = (DRAFTS / "scouts.bin").read_bytes()
+        nf, ni = np.frombuffer(bodies, "<u4", 2)
+        split = 8 + int(nf) * 20
+        assert len(bodies) - split == int(ni) * 2
+        models = ctx.buffer(bodies[8:split])
+        index = ctx.buffer(bodies[split:])
+        self.ordinary = ctx.vertex_array(
+            self.scouts,
+            [
+                (self.instances, "4f 4f 4f /i", "aSculpture", "aFirst", "aLast"),
+                (models, "3f 2f", "aVertex", "aFeather"),
+            ],
+            index,
+            index_element_size=2,
+        )
+        self.witness = ctx.program(
+            vertex_shader=shader("witness.vert"), fragment_shader=shader("witness.frag")
+        )
+        self.rest = ctx.program(
+            vertex_shader=shader("roost.vert"),
+            fragment_shader=shader("witness.frag").replace(
+                "#version 430", "#version 430\n#define ROOST"
+            ),
+        )
+        self.rest["uRock"] = 7
+        self.cast = {}
+        for key, stem in [
+            (False, "outlier"),
+            (True, "witness"),
+            ("roost", "roost"),
+            ("ledge", "ledge"),
+        ]:
+            raw = (DRAFTS / (stem + ".bin")).read_bytes()
+            count, n = np.frombuffer(raw, "<u4", 2)
+            cut = int(count) * 24 + 8
+            assert len(raw) - cut == int(n) * 4
+            vertices = ctx.buffer(raw[8:cut])
+            triangles = ctx.buffer(raw[cut:])
+            ao = ctx.buffer((DRAFTS / (stem + ".ao")).read_bytes())
+            extension = []
+            if isinstance(key, str):
+                expanded = (
+                    (DRAFTS / "unfold.bin").read_bytes()
+                    if key == "roost"
+                    else bytes(int(count) * 10)
+                )
+                assert len(expanded) == int(count) * 10
+                extension.append((ctx.buffer(expanded), "3i2 4i1", "aLift", "aPlane"))
+            self.cast[key] = ctx.vertex_array(
+                self.rest if isinstance(key, str) else self.witness,
+                [
+                    (
+                        vertices,
+                        "4i2 4i1 2i2 4i1 4i1",
+                        "aLocation",
+                        "aNormal",
+                        "aBarb",
+                        "aBend",
+                        "aSpread",
+                    ),
+                    (ao, "2u1", "aLight"),
+                    *extension,
+                ],
+                triangles,
+            )
+
+    def tune(self, program, batch):
+        for slot, ident in enumerate(self.pictures):
+            if ident in program:
+                program[ident] = slot
+        for k, v in batch.items():
+            if k in program:
+                if isinstance(v, list) and len(v) > 4:
+                    program[k].write(np.float32(v).tobytes())
+                else:
+                    program[k].value = v
+
+    def fetch(self, time=0, moment=95.0, view=None, seed=9801, **options):
+        width, height = self.size
+        p = {
+            "width": width,
+            "height": height,
+            "moment": moment,
+            "time": time,
+            "options": options,
+            "view": view,
+            "seed": seed,
+        }
+        print(json.dumps(p), file=self.bridge.stdin, flush=True)
+        return json.loads(self.bridge.stdout.readline())
+
+    def places(self, common):
+        focus = common.get("uFocus", [0.0, 0.0])[0]
+        if focus <= 0:
+            return common
+        width, height = common["uPixels"]
+        x, y, w, h = common["uView"]
+        gx, gy = common["uGrain"]
+        margin = 8 * int(np.ceil(0.017 * height / (h * 8)))
+        size = (width + 2 * margin, height + 2 * margin)
+        if self.haze is None or self.haze.size != size:
+            if self.haze is not None:
+                self.haze.release()
+                self.target.release()
+            self.haze = self.ctx.texture(size, 4)
+            self.haze.repeat_x = self.haze.repeat_y = False
+            self.haze.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
+            self.target = self.ctx.framebuffer([self.haze])
+        return dict(
+            common,
+            uBorder=[margin, margin],
+            uPixels=size,
+            uView=[x, y, w * size[0] / width, h * size[1] / height],
+            uGrain=[gx - margin, gy - margin],
+        )
+
+    def paint(self, picture, mode="all"):
+        ctx = self.ctx
+        ctx.disable(gl.DEPTH_TEST | gl.BLEND | gl.CULL_FACE)
+        common = picture["common"]
+        size = tuple(common["uBuffer"])
+        if self.flight.size != size:
+            self.flight.release()
+            self.pictures["uFlock"].release()
+            self.flight_target(size)
+        self.flight.use()
+        self.flight.clear()
+        if mode not in ("quiet", "alone"):
+            ctx.enable(gl.BLEND)
+            ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+            self.tune(
+                self.group,
+                dict(common, uView=common["uWorld"], uPixels=common["uBuffer"]),
+            )
+            for batch in picture["flocks"]:
+                if batch["number"] <= 500 or batch["uFlow"][3] >= 2:
+                    continue
+                self.tune(self.group, batch)
+                self.school.render(
+                    gl.TRIANGLE_STRIP, vertices=4, instances=batch["number"]
+                )
+            ctx.disable(gl.BLEND)
+        self.pictures["uFlock"].build_mipmaps()
+        self.pictures["uFlock"].use(6)
+        background = self.places(common)
+        blur = "uBorder" in background
+        if blur:
+            self.target.use()
+        else:
+            self.back.use()
+            self.back.clear()
+        self.tune(self.land, background)
+        self.triangle.render(gl.TRIANGLES, vertices=3)
+
+        if mode not in ("quiet", "alone"):
+            ctx.enable(gl.DEPTH_TEST)
+            ctx.depth_func = "<="
+            ctx.enable(gl.BLEND)
+            self.tune(self.scouts, background)
+            for batch in picture["flocks"]:
+                if batch["number"] > 500 and batch["uFlow"][3] < 2:
+                    continue
+                self.tune(self.scouts, batch)
+                self.ordinary.render(gl.TRIANGLES, instances=batch["number"])
+            ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+        if blur:
+            self.back.use()
+            self.back.clear()
+            self.haze.build_mipmaps()
+            self.haze.use(8)
+            self.tune(self.defocus, dict(common, uBorder=background["uBorder"]))
+            self.readout.render(gl.TRIANGLES, vertices=3)
+        if mode in ("all", "alone") and picture["cast"]:
+            ctx.enable(gl.DEPTH_TEST | gl.BLEND)
+            ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+            ctx.depth_func = "<="
+            self.tune(self.witness, picture["common"])
+            for crow in sorted(picture["cast"], key=lambda c: -c["uCentre"][1]):
+                self.tune(self.witness, crow)
+                mesh = self.cast[crow["quality"]]
+                if crow["uPassing"][1] < 0.997:
+                    self.back.color_mask = (False, False, False, False)
+                    self.back.use()
+                    mesh.render(gl.TRIANGLES)
+                    self.back.color_mask = (True, True, True, True)
+                    self.back.use()
+                mesh.render(gl.TRIANGLES)
+            ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+        if mode == "all" and picture.get("vigil"):
+            ctx.enable(gl.DEPTH_TEST)
+            ctx.depth_func = "<="
+            self.tune(self.rest, common)
+            self.tune(self.rest, picture["vigil"])
+            self.cast["ledge"].render(gl.TRIANGLES)
+            if picture["vigil"].get("uDeparture", [0, 0, 0, 0])[3] < 0.5:
+                self.cast["roost"].render(gl.TRIANGLES)
+            ctx.disable(gl.DEPTH_TEST)
+        ctx.copy_framebuffer(self.resolved, self.back)
+
+    def read(self):
+        w, h = self.size
+        data = np.frombuffer(
+            self.resolved.read(components=3, alignment=1), dtype="u1"
+        ).reshape(h, w, 3)
+        return np.ascontiguousarray(data[::-1, :, ::-1])
+
+    def close(self):
+        self.bridge.stdin.close()
+        assert self.bridge.wait(timeout=10) == 0
+        assert self.ctx.error == "GL_NO_ERROR"
+        self.ctx.release()
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("destination", type=Path)
+    p.add_argument("--width", type=int, default=1920)
+    p.add_argument("--height", type=int, default=1080)
+    p.add_argument("--moment", type=float, default=95)
+    p.add_argument("--view", type=str)
+    p.add_argument("--seed", type=int, default=9801)
+    p.add_argument("--at", type=float, nargs="+", default=[0.0])
+    p.add_argument("--locked", action="store_true")
+    p.add_argument("--dim", action="store_true")
+    p.add_argument("--reduced", action="store_true")
+    p.add_argument("--mode", default="all")
+    a = p.parse_args()
+    a.destination.mkdir(exist_ok=True, parents=True)
+    canvas = Scope(a.width, a.height)
+    try:
+        for v in a.at:
+            shot = canvas.fetch(
+                v,
+                a.moment,
+                a.view,
+                a.seed,
+                locked=a.locked,
+                dim=a.dim,
+                reduced=a.reduced,
+            )
+            canvas.paint(shot, a.mode)
+            image = canvas.read()
+            file = a.destination / f"{v:08.2f}.png"
+            assert cv.imwrite(str(file), image, [cv.IMWRITE_PNG_COMPRESSION, 2])
+            print(
+                file.name,
+                np.mean(image, axis=(0, 1)).round(2),
+                np.round(shot["common"]["uLight"], 2),
+                flush=True,
+            )
+    finally:
+        canvas.close()
+
+
+if __name__ == "__main__":
+    main()

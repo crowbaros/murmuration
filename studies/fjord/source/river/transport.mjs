@@ -1,0 +1,95 @@
+import { hash } from './weather.mjs'
+import { screening } from './currents.mjs'
+
+const epoch = 1767225600
+const cues = {
+  1: 'encounter',
+  w: 'witness',
+  r: 'roost',
+  g: 'great',
+  p: 'passage',
+  e: 'eclipse',
+  v: 'plume',
+  t: 'still',
+  i: 'inversion',
+}
+const light = { encounter: 691, eclipse: 7632, roost: 691 }
+
+function rectangle(params) {
+  const wide = [3840, 2160]
+  if (params.has('left')) return [0, 0, ...wide, 7680, 2160]
+  if (params.has('right')) return [3840, 0, ...wide, 7680, 2160]
+  if (params.has('third')) {
+    const i = Number(params.get('third')) - 1
+    if (Number.isInteger(i) && i >= 0 && i < 3) return [3840 * i, 0, ...wide, 11520, 2160]
+  }
+  if (!params.has('wall')) return undefined
+  const layout = params.get('wall').split(',').map(Number)
+  if (layout.length !== 6 || !layout.every(Number.isSafeInteger)) return undefined
+  const [x, y, w, h, W, H] = layout
+  if (x < 0 || y < 0 || w < 1 || h < 1 || W > 65536 || H > 65536 || x + w > W || y + h > H)
+    return undefined
+  return layout
+}
+
+function transport(params, preference, stamp) {
+  const options = {
+    wall: rectangle(params),
+    locked: params.has('locked'),
+    dim: params.has('dim'),
+    natural: params.has('natural'),
+    reduced: params.has('gentle') || preference,
+  }
+  let offset = 0,
+    paused = false,
+    frozen = 0
+  const rate = () => (options.reduced ? 0.48 : 1)
+  function current(time) {
+    return paused ? frozen : (time - epoch) * rate() + offset
+  }
+  function select(name, time, seed, fromLink = false) {
+    if (!name) {
+      paused = false
+      offset = 0
+      options.cue = null
+      return
+    }
+    const origin = current(time)
+    const base = light[name] ?? origin
+    const id = seed ?? (name === 'encounter' ? 9801 : hash(Math.floor(origin * 137), 21))
+    paused = false
+    offset = base - (time - epoch) * rate()
+    options.cue = screening(name, base, id)
+    if (!fromLink && name !== 'roost' && name !== 'witness' && !options.reduced)
+      options.natural = false
+  }
+  function freeze(time) {
+    if (paused) offset = frozen - (time - epoch) * rate()
+    else frozen = current(time)
+    paused = !paused
+  }
+  function gentle(reduced, time) {
+    if (reduced === options.reduced) return
+    const t = current(time)
+    options.reduced = reduced
+    offset = t - (time - epoch) * rate()
+  }
+  const name = Object.values(cues).find((k) => params.has(k))
+  const shared = Number(params.get('sync'))
+  const hasEpoch = Number.isFinite(shared) && shared > 0 && shared < 1e11
+  const seed = Number(params.get('seed'))
+  const validSeed = params.has('seed') && Number.isSafeInteger(seed)
+  if (name) select(name, hasEpoch ? shared : stamp, validSeed ? seed : 9801, true)
+  return {
+    options,
+    current,
+    select,
+    freeze,
+    gentle,
+    get paused() {
+      return paused
+    },
+  }
+}
+
+export { epoch, cues, rectangle, transport }

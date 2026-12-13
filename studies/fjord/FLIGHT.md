@@ -1,0 +1,66 @@
+# The Fjord · A continuous study
+
+Open **The Fjord.html** locally in a current browser with WebGL 2, WebP and gzip decompression streams. Give the still a moment to give way to the live inlet. The file contains the meshes, textures, shaders and flight data. It can play offline. There is no soundtrack.
+
+This is an experiment in directing a shot that can continue for hours. The ridges are several overlapping Cycles views, each projected at its own distance. The route stays within the coverage of those views. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. The outer ranks follow individually varied paths towards moving formations. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
+
+## Watch
+
+Enter at any point. The moving view opens on the current world clock. Returning after an absence takes you straight to the new weather and flight. Press **1** for a blue hour encounter. After the last passing bird, stay for the quieter flight. A cue changes what happens locally in time. Playback can continue indefinitely.
+
+| Key | Action |
+| --- | --- |
+| H or ? | Show or dismiss the guide |
+| F or double-click | Toggle fullscreen |
+| Space | Hold or release time |
+| C | Lock the camera or let it move |
+| N | Keep only ordinary flight or allow spectacles |
+| M | Slow the clock, fix the camera and suppress spectacles and close flybys |
+| D | Lower the brightness |
+| 0 | Rejoin the current world clock |
+| W or R | Meet the Witness on the wing or on the rock |
+| G, P or E | The Great Crow, The Passage or The Eclipse |
+| V, T or I | The Feather, The Stillness or The Inversion |
+
+The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
+
+## A shared horizon
+
+A single wide window frames the whole inlet. Several windows can share one world. Add a fragment to each local file URL and use a separate visible window per panel.
+
+- Use `#left` and `#right` for two equal 16∶9 panels. Use `#third=1`, `#third=2` and `#third=3` for three.
+- For a custom layout, `#wall=x,y,w,h,W,H` gives the upper-left corner and size of a panel in a common rectangle of width W and height H. Count a bezel as a gap. For example, `#wall=0,200,3840,2160,5344,2560` and `#wall=3904,0,1440,2560,5344,2560` leave a gap of 64 units.
+- Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&encounter&seed=9801&sync=T` with the same Unix time in seconds in place of T to align a directed review. A cue without a time starts when the file opens. Keyboard controls affect one window.
+- `#native` disables adaptive downscaling. The graphics device limits and a drawing buffer ceiling of 26.6 million pixels still apply. The renderer does not control window placement, panel calibration or presentation timing.
+
+The clock is fictional. Light, weather, gusts and lunar phase evolve on different timescales. Rain upstream affects runoff and low fog after the sky clears. The same moment determines all panels, even if they open separately. This study cannot lock or dismiss a desktop. It has no connection to the CrowbarOS session.
+
+## Build
+
+First [prepare the Blender scene](README.md#rebuild-the-scene) in a working copy with its `drafts` directory intact. Copy the repository’s [LICENSE](../../LICENSE) to the root of that copy. Keep the two additional [lunar inputs](inputs/lunar.json) under `inputs/` with their original names. With the virtual environment active, run the following steps from the working copy.
+
+```sh
+uv pip install -r source/river/requirements.txt
+bash source/river/make.sh
+```
+
+The script renders the poster and five coast and sky views, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`.
+
+## Check the shot
+
+Node.js with the built-in test runner is needed for the motion checks and for the EGL reference viewer. Run these commands after baking. The viewer uses the same JavaScript clock and poses and compiles the shader bodies for desktop OpenGL.
+
+```sh
+node --test source/river/*.test.mjs
+python source/river/air_check.py
+python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
+python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
+```
+
+Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
+
+## Credits
+
+*The Fjord · A continuous study*, Murmuration contributors, CrowbarOS. Original work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Code and documentation under [MIT](../../LICENSE). Geometry and landscape views adapted from [One Beat](README.md#credits), with original animation, shader development and scene direction assisted by OpenAI GPT-6.3-astra in Codex. See the [concept references](../../art/PROVENANCE.md) and the [Poly Haven files](inputs/files.json).
+
+The Moon uses the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) by Ernie Wright at NASA’s Scientific Visualization Studio. The LROC WAC Color Mosaic is from Arizona State University. Lunar Orbiter Laser Altimeter elevation data are from NASA Goddard Space Flight Center. The visible hemisphere was reprojected and graded for this study. See the [data manifest](inputs/lunar.json) and [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No endorsement is implied. The offline file includes credit, licence and asset digest information in the `credits` JSON element.

@@ -1,0 +1,111 @@
+#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+uniform vec4 uView;
+uniform vec4 uWorld;
+uniform vec2 uPixels;
+uniform vec2 uFocus;
+uniform vec4 uLight;
+uniform vec4 uMoon;
+uniform vec4 uOrbit;
+uniform vec4 uAir;
+uniform vec4 uVeil;
+uniform vec4 uDrift;
+uniform vec4 uComfort;
+uniform vec4 uCoast;
+uniform vec4 uSun;
+uniform vec4 uBank;
+uniform vec4 uFront;
+uniform vec4 uInversion;
+uniform vec4 uShaft;
+uniform float uStill;
+uniform sampler2D uShelter;
+uniform sampler2D uCape;
+uniform sampler2D uSpur;
+uniform vec4 uTravel;
+const float pi = 3.14159265359;
+const float turn = 6.28318530718;
+const float horizon = .786;
+const float lens = 2.85;
+const vec3 eye = vec3(0., 0., 5.3);
+float sat(float x) {
+    return clamp(x, 0., 1.);
+}
+float square(float x) {
+    return x * x;
+}
+float bell(float x) {
+    return exp(-x * x);
+}
+float ellipse(vec2 p) {
+    return exp(-dot(p, p));
+}
+float rand(vec2 p) {
+    vec3 a = fract(vec3(p.xyx) * vec3(.1031, .103, .0973));
+    a += dot(a, a.yzx + 33.33);
+    return fract((a.x + a.y) * a.z);
+}
+vec2 windowAt(vec2 uv) {
+    return uView.xy + (uv - .5) * uView.zw * vec2(1., -1.);
+}
+vec2 cameraAt(vec2 p) {
+    return .5 + (p - uView.xy) / uView.zw * vec2(1., -1.);
+}
+vec2 project(vec3 a) {
+    return vec2(a.x, eye.z - a.z) * (lens / max(.005, a.y)) + vec2(0., horizon);
+}
+vec2 coast(vec2 p) {
+    vec2 at = vec2(p.x * 2160. + 6144., (p.y - .5) * 2160. + 1224.);
+    if (at.x >= 6144.) at += vec2(-6144., 2512.);
+    return (at + 32.) / vec2(6208., 5024.);
+}
+float pitch() {
+    return log2(max(1., 2160. * (uView.w / uPixels.y)));
+}
+float depthAt(float mark) {
+    return 64. * exp2(mark * 8.);
+}
+const float capeDepth = 277.;
+float spurDepth(vec2 p) {
+    return mix(1640., 1100., smoothstep(1.06, 1.32, p.x));
+}
+vec2 plane(vec2 p, float depth, float mirrored) {
+    vec3 offset = uTravel.xyz * (1. - depth / 2890.);
+    vec2 centre = vec2(.0, horizon);
+    float z = mix(-offset.z, 2. * eye.z + offset.z, mirrored);
+    return p + ((p - centre) * (-offset.y) + vec2(offset.x, z) * lens) / depth;
+}
+vec4 headland(vec2 p, float mirrored, float lod) {
+    vec2 q = plane(p, capeDepth, mirrored);
+    vec2 st = vec2(1., .5) + (q - vec2(.0, .36)) * 2160. / vec2(4608., 2592.);
+    if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
+    return textureLod(uCape, st, lod);
+}
+vec4 lowerRidges(vec2 p, float mirrored, float lod) {
+    vec2 q = plane(p, spurDepth(p), mirrored);
+    vec2 st = .5 + (q - vec2(.0, .54)) * 1392. / vec2(8064., 1008.);
+    if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
+    return textureLod(uSpur, st, max(0., lod - .624));
+}
+float inFront(vec2 p, float distance) {
+    float lod = pitch();
+    vec3 mask = textureLod(uShelter, coast(p), lod).rgb;
+    float range = depthAt(mask.b);
+    float clear = 1. - mask.r * smoothstep(range - 5., range + 5., distance);
+    float middle = spurDepth(p) - uTravel.y;
+    if (distance > middle - 5.)
+        clear *= 1. - lowerRidges(p, .0, lod).a * smoothstep(middle - 5., middle + 5., distance);
+    float near = capeDepth - uTravel.y;
+    if (distance > near - 5.)
+        clear *= 1. - headland(p, .0, lod).a * smoothstep(near - 5., near + 5., distance);
+    return clear;
+}
+vec3 shoulder(vec3 c) {
+    vec3 clip = max(vec3(.0), c - .842);
+    return c - clip + .155 * (1. - exp(-clip / .155));
+}
+vec3 finish(vec3 rgb, vec2 p) {
+    float lensEdge = 1. - .104 * square(p.x / 2.87) - .027 * square((p.y - .44) * 1.72);
+    return clamp(rgb * lensEdge, vec3(.0), vec3(1.)) * uComfort.x;
+}

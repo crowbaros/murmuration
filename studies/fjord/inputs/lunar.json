@@ -1,0 +1,21 @@
+{
+  "title": "CGI Moon Kit",
+  "source": "https://svs.gsfc.nasa.gov/4720/",
+  "creator": "NASA's Scientific Visualization Studio, Ernie Wright",
+  "terms": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "treatment": "Albedo and elevation sampled on the visible hemisphere for a computer graphics study of the Moon. Relief and contrast adjusted for the apparent distance. NASA does not endorse this project.",
+  "files": {
+    "lroc_color_2k.jpg": {
+      "data": "LROC WAC Color Mosaic, Arizona State University",
+      "url": "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg",
+      "size": 457942,
+      "sha256": "f7130a1822681fa7512d7dcfd40db8c10b9ba4f06777910348698260ed7a2170"
+    },
+    "ldem_4_uint.tif": {
+      "data": "Lunar Orbiter Laser Altimeter (LOLA), NASA Goddard Space Flight Center",
+      "url": "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_4_uint.tif",
+      "size": 2076866,
+      "sha256": "e6668bec27fc9b8fbb02d198c7ddfb08eedeeb790167b494f95e6b34201da05e"
+    }
+  }
+}

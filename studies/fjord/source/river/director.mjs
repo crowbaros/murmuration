@@ -1,0 +1,168 @@
+import { clamp, mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
+
+const mean = 106.279
+const stops = [
+  [0.057, 0.489, 1.018, 5, -11, 0.68],
+  [0.501, 0.611, 1.559, 32, 23, 2.36],
+  [-0.449, 0.535, 1.246, 46, 27, 4.77],
+  [-0.034, 0.682, 1.479, 18, 17, -2.44],
+  [0.238, 0.354, 1.428, 23, 39, 6.61],
+  [-0.113, 0.486, 1.079, 73, -63, 16.91],
+  [-0.183, 0.578, 1.286, -11, -63, 3.46],
+  [-0.132, 0.613, 1.774, 29, 48, 2.21],
+  [0.728, 0.486, 1.224, 52, -23, 8.52],
+]
+
+const timeFor = (i) => i * mean + 82 * (weatherLine(i, 8.319, 23) - 0.5) + random(i, 1907)(-22, 22)
+function stop(i) {
+  const sky = weatherAt(timeFor(i))
+  const r = random(i, 1711)
+  const a = r(),
+    previous = random(i - 1, 1711)()
+  let index = Math.floor(a * stops.length)
+  if (index === Math.floor(previous * stops.length)) index = (index + 4) % stops.length
+  if (sky.clearing > 0.67 && a < 0.432) index = 1
+  if (sky.night > 0.61 && sky.squall < 0.37 && a > 0.597) index = 4
+  if (sky.runoff > 0.65 && sky.squall > 0.52 && a < 0.268) index = 6
+  let [x, y, z, east, north, rise] = stops[index]
+  if (index === 4 && sky.moon > 0.6) x = sky.x - 0.114
+  if (index === 3 && sky.clearing > 0.29) x = -0.11
+  return [
+    x + r(-0.07, 0.07),
+    y + r(-0.042, 0.044),
+    z * r(0.979, 1.072),
+    east + r(-8, 7),
+    north + r(-15, 17),
+    rise + r(-0.83, 1.57),
+  ]
+}
+
+function trip(t, events, ratio) {
+  let i = Math.floor(t / mean)
+  while (t < timeFor(i)) i--
+  while (t >= timeFor(i + 1)) i++
+  const p = (t - timeFor(i)) / (timeFor(i + 1) - timeFor(i))
+  const a = stop(i),
+    b = stop(i + 1)
+  const r = random(i + 241, 1881)
+  const ramp = ease(r(0.012, 0.148), r(0.863, 0.992), p)
+  const move = 0.58 * ramp + 0.42 * p * p * (3 - 2 * p)
+  const arc = 16 * p * p * (1 - p) * (1 - p)
+  const path = a.map((v, k) => mix(v, b[k], move))
+  let [x, y, zoom, east, north, rise] = path
+  x += r(-0.051, 0.095) * arc + 0.024 * (2 * weatherLine(t, 56, 576) - 1)
+  y += r(-0.027, 0.022) * arc + 0.006 * Math.sin(t / 26.87)
+  zoom += r(-0.036, 0.043) * arc
+  east += r(-8, 8) * arc
+  north += r(-34, 26) * arc
+  rise += r(-0.71, 1.14) * arc
+  const tall = 1 - ease(0.73, 1.69, ratio)
+  if (tall) {
+    x = mix(x, clamp(x, -0.239, 0.524), tall)
+    zoom = 1 + (zoom - 1) * (1 + 0.37 * tall)
+  }
+  let shore = 0
+  for (const e of events) {
+    const q = t - e.at
+    if (e.motif === 'free' && !e.first) {
+      const interest = e.scale * (e.anchor ? 0.51 : 0.392) * hill(q, -37, -8, 12, 41)
+      const lead = (e.shore ?? 1) * (0.085 + 0.316 * Math.tanh(q * 0.074))
+      x = mix(x, lead, interest)
+      const height = 0.481 - 0.09 * (e.climb ?? 0)
+      y = mix(y, height, interest)
+    } else {
+      shore = Math.max(shore, hill(q, -49, -17, 13, 56))
+    }
+    if (e.visitor != null) shore = Math.max(shore, hill(t - e.visitor, -39, -12, 6, 47))
+    if (e.watch) {
+      const { at, wait, approach } = e.watch
+      shore = Math.max(
+        shore,
+        hill(t - at, -wait - approach - 27, -wait - approach + 1, approach + 5, approach + 34)
+      )
+    }
+  }
+  x = mix(x, (0.5 - weatherLine(t, 56, 576)) * 0.181 + 0.021 * Math.sin(t / 43.71), shore)
+  y = mix(y, 0.49 + 0.015 * Math.sin(t / 78.36) - 0.014 * Math.sin(t / 40.87), shore)
+  zoom = mix(zoom, 1 + 0.116 * weatherLine(t, 69, 287), shore)
+  const scale = 1 - shore
+  const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
+  return { x, y, zoom: Math.max(1, zoom), travel }
+}
+
+function compose(t, width, height, options, sky, events) {
+  const ratio = options.aspect ?? width / height
+  let x = 0,
+    y = 0.5,
+    zoom = 1,
+    travel = [0, 0, 0, 0]
+  const lock = options.locked || options.reduced
+  if (!lock) {
+    const route = trip(t, events, ratio)
+    x = route.x
+    y = route.y
+    zoom = route.zoom
+    travel = route.travel
+    for (const e of events) {
+      const u = t - e.at
+      if (e.motif !== 'free') {
+        const weight = hill(u, -23, -3, 4, 22)
+        const aim = e.motif === 'eclipse' ? sky.x * 0.68 : e.motif === 'passage' ? -0.083 : 0
+        x = mix(x, aim, weight)
+        y = mix(y, e.motif === 'inversion' ? 0.543 : e.motif === 'passage' ? 0.534 : 0.495, weight)
+        const lane = e.motif === 'passage' ? hill(u, -9, 2.63, 3.79, 17.5) : 0
+        zoom = mix(zoom, 1.008 + 0.262 * lane, weight)
+      }
+      if (e.visitor != null) {
+        const q = t - e.visitor
+        const weight = hill(q, -8.8, -1.78, 0.99, 12.9)
+        const heading = !e.first && random(e.seed, 123)() > 0.795 ? -1 : 1
+        x = mix(x, heading * (0.031 + 0.011 * q), weight)
+        y = mix(y, 0.501, weight)
+        zoom = mix(zoom, 1.11, weight)
+      }
+    }
+  }
+  const tall = 1 - ease(0.62, 1.48, ratio)
+  const compact = Math.min(1, ratio / 1.12)
+  x *= mix(0.96, 0.5, tall)
+  if (tall) {
+    let centre = -0.11
+    for (const event of events) {
+      const u = t - event.at
+      if (event.motif !== 'free' && !lock) {
+        const pick = event.motif === 'eclipse' ? sky.x * 0.62 : -0.06
+        centre = mix(centre, pick, hill(u, -20, -1, 4, 19))
+      }
+      if (event.visitor != null && !lock) {
+        const heading = !event.first && random(event.seed, 123)() > 0.795 ? -1 : 1
+        centre = mix(centre, 0.068 * heading, hill(t - event.visitor, -10.7, -2.5, 1.6, 9.1))
+      }
+    }
+    x += tall * centre
+  }
+  zoom = 1 + (zoom - 1) * compact
+  if (!lock)
+    for (const event of events) {
+      if (event.motif === 'eclipse') {
+        const q = t - event.at
+        const weight = hill(q, -16.73, -1.82, 3.1, 23.87)
+        x = mix(x, sky.x - 0.195 * compact, weight)
+        y = mix(y, sky.y + 0.185, weight)
+        zoom = mix(zoom, 1.188 + 0.288 * compact, weight)
+      }
+      if (event.motif !== 'still') continue
+      const q = t - event.at
+      const weight = hill(q, -12.2, -2.29, 2.96, 15.57)
+      x = mix(x, -0.052 - 0.048 * tall, weight)
+      y = mix(y, 0.346, weight)
+      zoom = mix(zoom, 1.31 + 0.367 * compact, weight)
+    }
+  const h = Math.min(1, 5.41 / ratio) / zoom
+  const w = ratio * h
+  x = clamp(x, -2.825 + w * 0.5, 2.825 - w * 0.5)
+  y = clamp(y, -0.06 + h * 0.5, 1.06 - h * 0.5)
+  return { world: [x, y, w, h], travel }
+}
+
+export { compose }

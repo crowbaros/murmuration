@@ -1,0 +1,583 @@
+import { score } from './currents.mjs'
+import { transport, cues } from './transport.mjs'
+import { flight } from './flight.mjs'
+import { unpackField } from './unpack.mjs'
+import { discover } from './vigil.mjs'
+
+const stage = document.querySelector('#stage')
+const canvas = document.querySelector('canvas')
+const poster = document.querySelector('#still')
+const help = document.querySelector('#help')
+const message = document.querySelector('#message')
+let origin = performance.timeOrigin
+function instant(stamp = performance.now()) {
+  const present = performance.now(),
+    wall = Date.now()
+  if (Math.abs(wall - present - origin) > 250) origin = wall - present
+  return (origin + stamp) / 1000
+}
+const parameters = () => new URLSearchParams(location.hash.slice(1))
+const atlasNames = [
+  'stone',
+  'soundings',
+  'weather',
+  'reflection',
+  'wind',
+  'rock',
+  'moon',
+  'cape',
+  'spur',
+]
+const surfaceNames = [
+  'uTerrain',
+  'uShelter',
+  'uVault',
+  'uWater',
+  'uGust',
+  'uWeather',
+  'uFlock',
+  'uRock',
+  'uHaze',
+  'uMoonMap',
+  'uCape',
+  'uSpur',
+]
+const shaderSources = __SHADERS__
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let options = {},
+  clock = null,
+  running = false,
+  waiting = 0
+let program = null,
+  bbox = null,
+  lastFrame = 0,
+  setup = 0,
+  refresh = 0,
+  policy = 0
+let fullSize = false,
+  frameCount = 0,
+  slowFrames = 0,
+  tries = 0
+let gpu = null,
+  cache = null
+
+function loadScene() {
+  const params = parameters()
+  clock = transport(params, reducedMotion.matches, instant())
+  options = clock.options
+  policy = 1
+  fullSize = params.has('native')
+}
+
+function getBytes(key) {
+  const encoded = document.getElementById('asset-' + key).textContent
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded)
+  const characters = atob(encoded)
+  const bytes = new Uint8Array(characters.length)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = characters.charCodeAt(i)
+  return bytes
+}
+async function inflate(key) {
+  const buffer = getBytes(key)
+  const input = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return unpackField(key, await new Response(input).arrayBuffer())
+}
+async function bitmaps(limit) {
+  const entries = []
+  for (const source of atlasNames) {
+    const blob = new Blob([getBytes(source)], { type: 'image/webp' })
+    const premultiplyAlpha = source === 'cape' || source === 'spur' ? 'premultiply' : 'none'
+    let image = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha })
+    if (Math.max(image.width, image.height) > limit) {
+      const scale = Math.min(limit / image.width, limit / image.height)
+      const smaller = await createImageBitmap(image, {
+        premultiplyAlpha,
+        resizeWidth: Math.floor(image.width * scale),
+        resizeHeight: Math.floor(image.height * scale),
+        resizeQuality: 'high',
+      })
+      image.close()
+      image = smaller
+    }
+    entries.push(image)
+  }
+  return entries
+}
+async function decode(limit) {
+  const [images, weather, tracks, school, scouts, roster, unfold] = await Promise.all([
+    bitmaps(limit),
+    inflate('clouds'),
+    inflate('tracks'),
+    inflate('school'),
+    inflate('scouts'),
+    Promise.all(
+      ['outlier', 'witness', 'ledge', 'roost'].map(async (stem) => {
+        const [geometry, ao] = await Promise.all([inflate(stem), inflate(stem + '-ao')])
+        if (ao.byteLength * 12 !== geometry.target.byteLength)
+          throw Error('Incomplete shading for ' + stem)
+        return { geometry, ao }
+      })
+    ),
+    inflate('unfold'),
+  ])
+  if (unfold.byteLength * 24 !== roster[3].geometry.target.byteLength * 10)
+    throw Error('Incomplete wing data')
+  return { images, weather, tracks, school, scouts, roster, unfold }
+}
+
+function shader(gl, type, name, variant = '') {
+  const pass = gl.createShader(type)
+  gl.shaderSource(pass, shaderSources.header + '\n' + variant + '\n' + shaderSources[name])
+  gl.compileShader(pass)
+  if (!gl.getShaderParameter(pass, gl.COMPILE_STATUS))
+    throw Error(name + ' ' + gl.getShaderInfoLog(pass))
+  return pass
+}
+function pipeline(gl, vs, fs, variant = '') {
+  const obj = gl.createProgram()
+  const inputs = [
+    shader(gl, gl.VERTEX_SHADER, vs, variant),
+    shader(gl, gl.FRAGMENT_SHADER, fs, variant),
+  ]
+  for (const part of inputs) gl.attachShader(obj, part)
+  gl.linkProgram(obj)
+  for (const part of inputs) gl.deleteShader(part)
+  if (!gl.getProgramParameter(obj, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(obj))
+  gl.useProgram(obj)
+  const uniforms = []
+  for (let i = 0; i < gl.getProgramParameter(obj, gl.ACTIVE_UNIFORMS); i++) {
+    const desc = gl.getActiveUniform(obj, i)
+    const name = desc.name.split('[')[0]
+    const slot = gl.getUniformLocation(obj, desc.name)
+    if (surfaceNames.includes(name)) gl.uniform1i(slot, surfaceNames.indexOf(name))
+    else uniforms.push([slot, name, desc.type])
+  }
+  function apply(data) {
+    for (const [slot, name, type] of uniforms) {
+      const value = data[name]
+      if (value === undefined) continue
+      if (type === gl.FLOAT_VEC2) gl.uniform2fv(slot, value)
+      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(slot, value)
+      else if (type === gl.FLOAT_VEC4) gl.uniform4fv(slot, value)
+      else if (type === gl.FLOAT) gl.uniform1f(slot, value)
+      else throw Error('Unexpected uniform ' + name)
+    }
+  }
+  return {
+    select(data) {
+      gl.useProgram(obj)
+      apply(data)
+    },
+    apply,
+  }
+}
+function gpuBuffer(gl, values, target = gl.ARRAY_BUFFER) {
+  const entry = gl.createBuffer()
+  gl.bindBuffer(target, entry)
+  gl.bufferData(target, values, gl.STATIC_DRAW)
+  return entry
+}
+function input(gl, location, size, type, stride, offset, step = 0) {
+  gl.enableVertexAttribArray(location)
+  gl.vertexAttribPointer(location, size, type, false, stride, offset)
+  if (step) gl.vertexAttribDivisor(location, step)
+}
+function schoolArray(gl, stream, geometry) {
+  const array = gl.createVertexArray()
+  gl.bindVertexArray(array)
+  gl.bindBuffer(gl.ARRAY_BUFFER, stream)
+  for (let i = 0; i < 3; i++) input(gl, i, 4, gl.SHORT, 24, 8 * i, 1)
+  let count = 0
+  if (geometry) {
+    const [n, k] = new Uint32Array(geometry, 0, 2)
+    count = k
+    gpuBuffer(gl, new Float32Array(geometry, 8, n * 5))
+    input(gl, 3, 3, gl.FLOAT, 20, 0)
+    input(gl, 4, 2, gl.FLOAT, 20, 12)
+    gpuBuffer(gl, new Uint16Array(geometry, 8 + n * 20, k), gl.ELEMENT_ARRAY_BUFFER)
+  }
+  gl.bindVertexArray(null)
+  return { array, count }
+}
+function modelArray(gl, mesh, ao, spread) {
+  const array = gl.createVertexArray()
+  gl.bindVertexArray(array)
+  gpuBuffer(gl, mesh.target)
+  input(gl, 0, 4, gl.SHORT, 24, 0)
+  input(gl, 1, 4, gl.BYTE, 24, 8)
+  input(gl, 2, 2, gl.SHORT, 24, 12)
+  input(gl, 3, 4, gl.BYTE, 24, 16)
+  input(gl, 4, 4, gl.BYTE, 24, 20)
+  gpuBuffer(gl, ao)
+  input(gl, 5, 2, gl.UNSIGNED_BYTE, 2, 0)
+  if (spread) {
+    gpuBuffer(gl, spread)
+    input(gl, 6, 3, gl.SHORT, 10, 0)
+    input(gl, 7, 4, gl.BYTE, 10, 6)
+  }
+  gpuBuffer(gl, mesh.sequence, gl.ELEMENT_ARRAY_BUFFER)
+  gl.bindVertexArray(null)
+  return { array, count: mesh.sequence.length }
+}
+function texture(gl, unit, image) {
+  const data = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + unit)
+  gl.bindTexture(gl.TEXTURE_2D, data)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+  for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, axis, unit === 4 || unit === 7 ? gl.REPEAT : gl.CLAMP_TO_EDGE)
+  if (image) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+    gl.generateMipmap(gl.TEXTURE_2D)
+  }
+  return data
+}
+function atmos(gl, field) {
+  const volume = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE5)
+  gl.bindTexture(gl.TEXTURE_3D, volume)
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, 96, 96, 96, 0, gl.RG, gl.UNSIGNED_BYTE, field)
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+}
+
+function artist(gl, data, limit) {
+  const sizes = [0, 0]
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+  const land = pipeline(gl, 'screen.vert', 'coast.frag')
+  const crowd = pipeline(gl, 'birds.vert', 'birds.frag')
+  const small = pipeline(gl, 'birds.vert', 'scouts.frag', '#define SMALL_GROUP')
+  const witness = pipeline(gl, 'witness.vert', 'witness.frag')
+  const settled = pipeline(gl, 'roost.vert', 'witness.frag', '#define ROOST')
+  const focus = pipeline(gl, 'screen.vert', 'focus.frag')
+  const birds = gpuBuffer(gl, data.school)
+  const flock = schoolArray(gl, birds)
+  const scouts = schoolArray(gl, birds, data.scouts)
+  const mesh = data.roster.map(({ geometry, ao }, i) =>
+    modelArray(gl, geometry, ao, i === 3 ? data.unfold : null)
+  )
+  const frame = gl.createFramebuffer()
+  data.images.forEach((image, i) => texture(gl, i >= 6 ? i + 3 : i === 5 ? 7 : i, image))
+  atmos(gl, data.weather)
+  const gathered = texture(gl, 6)
+  const distant = gl.createFramebuffer()
+  let haze = null,
+    farWidth = 0,
+    farHeight = 0
+  function backdrop(common) {
+    if (!common.uFocus[0]) {
+      if (haze) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, distant)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0)
+        gl.deleteTexture(haze)
+        haze = null
+        farWidth = farHeight = 0
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      }
+      return common
+    }
+    const [width, height] = common.uPixels,
+      [x, y, w, h] = common.uView
+    const [gx, gy] = common.uGrain
+    const padding = Math.ceil((0.017 * height) / (h * 8)) * 8
+    const px = Math.max(0, Math.min(padding, Math.floor((limit - width) / 2)))
+    const py = Math.max(0, Math.min(padding, Math.floor((limit - height) / 2)))
+    const fw = width + 2 * px,
+      fh = height + 2 * py
+    if (!haze) haze = texture(gl, 8)
+    gl.activeTexture(gl.TEXTURE8)
+    gl.bindTexture(gl.TEXTURE_2D, haze)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, distant)
+    if (fw !== farWidth || fh !== farHeight) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, fw, fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, haze, 0)
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw Error('Lens view too large')
+      farWidth = fw
+      farHeight = fh
+    }
+    return {
+      ...common,
+      uBorder: [px, py],
+      uPixels: [fw, fh],
+      uView: [x, y, (w * fw) / width, (h * fh) / height],
+      uGrain: [gx - px, gy - py],
+    }
+  }
+  gl.clearColor(0, 0, 0, 0)
+  gl.clearDepth(1)
+  gl.depthFunc(gl.LEQUAL)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  gl.disable(gl.DITHER)
+  if (gl.getError() !== gl.NO_ERROR) throw Error('Unable to prepare the landscape')
+  function paint(t, width, height) {
+    options.limit = limit
+    const shot = score(t, width, height, options)
+    const common = shot.common
+    const vigil = discover(t, shot, options)
+    const cast = flight(data.tracks, shot)
+    const [w, h] = common.uBuffer
+    gl.activeTexture(gl.TEXTURE6)
+    gl.bindTexture(gl.TEXTURE_2D, gathered)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+    if (sizes[0] !== w || sizes[1] !== h) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gathered, 0)
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw Error('Flock view too large')
+      sizes[0] = w
+      sizes[1] = h
+    }
+    gl.viewport(0, 0, w, h)
+    gl.disable(gl.DEPTH_TEST)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.enable(gl.BLEND)
+    crowd.select({ ...common, uView: common.uWorld, uPixels: common.uBuffer })
+    gl.bindVertexArray(flock.array)
+    for (const band of shot.flocks) {
+      if (band.number <= 500 || band.uFlow[3] >= 2) continue
+      crowd.apply(band)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, band.number)
+    }
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.bindVertexArray(null)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    const plate = backdrop(common)
+    gl.viewport(0, 0, ...plate.uPixels)
+    land.select(plate)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.enable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND)
+    small.select(plate)
+    gl.bindVertexArray(scouts.array)
+    for (const band of shot.flocks) {
+      if (band.number > 500 && band.uFlow[3] < 2) continue
+      small.apply(band)
+      gl.drawElementsInstanced(gl.TRIANGLES, scouts.count, gl.UNSIGNED_SHORT, 0, band.number)
+    }
+    gl.disable(gl.BLEND)
+    if (plate.uBorder) {
+      gl.disable(gl.DEPTH_TEST)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.activeTexture(gl.TEXTURE8)
+      gl.bindTexture(gl.TEXTURE_2D, haze)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.viewport(0, 0, width, height)
+      gl.bindVertexArray(null)
+      focus.select({ ...common, uBorder: plate.uBorder })
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.enable(gl.DEPTH_TEST)
+    }
+    if (cast.length) {
+      witness.select(common)
+      gl.enable(gl.BLEND)
+      for (const crow of cast.sort((a, b) => b.uCentre[1] - a.uCentre[1])) {
+        if (crow.uPassing[1] === 0) continue
+        const model = mesh[Number(crow.quality)]
+        gl.bindVertexArray(model.array)
+        witness.apply(crow)
+        if (crow.uPassing[1] < 0.997) {
+          gl.colorMask(false, false, false, false)
+          gl.drawElements(gl.TRIANGLES, model.count, gl.UNSIGNED_INT, 0)
+          gl.colorMask(true, true, true, true)
+        }
+        gl.drawElements(gl.TRIANGLES, model.count, gl.UNSIGNED_INT, 0)
+      }
+      gl.disable(gl.BLEND)
+    }
+    if (vigil) {
+      settled.select(common)
+      settled.apply(vigil)
+      for (let i = 2; i < 4; i++) {
+        if (i === 3 && vigil.uDeparture[3] > 0.5) break
+        gl.bindVertexArray(mesh[i].array)
+        gl.drawElements(gl.TRIANGLES, mesh[i].count, gl.UNSIGNED_INT, 0)
+      }
+    }
+    gl.disable(gl.DEPTH_TEST)
+    gl.bindVertexArray(null)
+  }
+  return paint
+}
+function fit() {
+  if (!gpu) return
+  const bounds = stage.getBoundingClientRect()
+  const max = gpu.getParameter(gpu.MAX_VIEWPORT_DIMS)
+  const cap = Math.min(
+    gpu.getParameter(gpu.MAX_TEXTURE_SIZE),
+    gpu.getParameter(gpu.MAX_RENDERBUFFER_SIZE)
+  )
+  let w = Math.max(2, bounds.width),
+    h = Math.max(2, bounds.height)
+  if (options.wall) {
+    const ratio = options.wall[2] / options.wall[3]
+    w = Math.min(w, h * ratio)
+    h = w / ratio
+  }
+  const scale = Math.min(
+    devicePixelRatio * policy,
+    cap / w,
+    cap / h,
+    max[0] / w,
+    max[1] / h,
+    Math.sqrt(26600000 / (w * h))
+  )
+  const width = Math.max(2, Math.round(w * scale))
+  const height = Math.max(2, Math.round(h * scale))
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+    frameCount = 0
+    slowFrames = 0
+  }
+  canvas.style.width = w + 'px'
+  canvas.style.height = h + 'px'
+  bbox = [gpu.drawingBufferWidth, gpu.drawingBufferHeight]
+}
+function stop() {
+  if (waiting) cancelAnimationFrame(waiting)
+  waiting = 0
+}
+function wake() {
+  if (!waiting && !document.hidden && running) waiting = requestAnimationFrame(frame)
+}
+function fail(error) {
+  running = false
+  stop()
+  poster.hidden = false
+  message.hidden = false
+  canvas.hidden = true
+  console.error('The Fjord', error)
+}
+function frame(stamp) {
+  waiting = 0
+  if (!running || document.hidden) return
+  try {
+    const step = options.reduced ? 1000 / 30 : 1000 / 60
+    if (!clock.paused && stamp + 1 < refresh) {
+      wake()
+      return
+    }
+    const next = Math.max(stamp, refresh)
+    refresh = next + step
+    if (refresh - stamp > step + 2) refresh = stamp + step
+    if (!bbox) fit()
+    program(clock.current(instant(stamp)), ...bbox)
+    if (frameCount === 0) {
+      const code = gpu.getError()
+      if (code !== gpu.NO_ERROR) throw Error('Frame rejected ' + code)
+      message.hidden = poster.hidden = true
+      canvas.hidden = false
+    }
+    if (!fullSize && !options.wall && !clock.paused && frameCount >= 24) {
+      if (stamp - lastFrame > Math.max(step * 2.6, 52)) slowFrames++
+      else slowFrames = Math.max(0, slowFrames - 2)
+      if (slowFrames > 49 && policy > 0.64) {
+        policy = Math.max(0.64, policy * 0.83)
+        bbox = null
+      }
+    }
+    lastFrame = stamp
+    frameCount++
+    if (!clock.paused) wake()
+  } catch (error) {
+    fail(error)
+  }
+}
+function ready() {
+  refresh = 0
+  lastFrame = 0
+  bbox = null
+  wake()
+}
+async function initialize() {
+  const ticket = ++setup
+  try {
+    gpu = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: true,
+      depth: true,
+      stencil: false,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: false,
+    })
+    if (!gpu) throw Error('WebGL 2 is unavailable')
+    const limit = Math.min(
+      gpu.getParameter(gpu.MAX_TEXTURE_SIZE),
+      ...gpu.getParameter(gpu.MAX_VIEWPORT_DIMS)
+    )
+    if (!cache) cache = await decode(limit)
+    if (ticket !== setup || gpu.isContextLost()) return
+    program = artist(gpu, cache, limit)
+    tries = 0
+    frameCount = 0
+    running = true
+    if (!clock) loadScene()
+    ready()
+  } catch (error) {
+    if (ticket === setup) fail(error)
+  }
+}
+
+async function expand() {
+  if (document.fullscreenElement) await document.exitFullscreen()
+  else if (stage.requestFullscreen) await stage.requestFullscreen()
+}
+function guide(show) {
+  help.hidden = !show
+  stage.classList.toggle('reading', show)
+}
+function key(event) {
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+  const k = event.key.toLowerCase()
+  if (!clock) return
+  if (k === '?' || k === 'h') guide(help.hidden)
+  else if (k === 'escape' && !help.hidden) guide(false)
+  else if (k === 'f') expand().catch(() => {})
+  else if (k === ' ') clock.freeze(instant())
+  else if (k === 'n') options.natural = !options.natural
+  else if (k === 'c') options.locked = !options.locked
+  else if (k === 'd') options.dim = !options.dim
+  else if (k === 'm') clock.gentle(!options.reduced, instant())
+  else if (k === '0') clock.select(null, instant())
+  else if (cues[k]) clock.select(cues[k], instant())
+  else return
+  if (cues[k] || k === '0') guide(false)
+  event.preventDefault()
+  ready()
+}
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault()
+  running = false
+  stop()
+  poster.hidden = false
+  canvas.hidden = true
+  setup++
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  if (++tries < 4) initialize()
+  else fail(Error('Graphics context did not recover'))
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stop()
+  else ready()
+})
+window.addEventListener('pagehide', stop)
+window.addEventListener('pageshow', ready)
+window.addEventListener('resize', ready)
+window.addEventListener('hashchange', () => {
+  loadScene()
+  ready()
+})
+window.addEventListener('keydown', key)
+reducedMotion.addEventListener('change', () => {
+  if (clock) clock.gentle(reducedMotion.matches || parameters().has('gentle'), instant())
+  ready()
+})
+stage.addEventListener('dblclick', () => expand().catch(() => {}))
+help.addEventListener('click', () => guide(false))
+initialize()
