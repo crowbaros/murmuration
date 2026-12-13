@@ -6,13 +6,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from birds import far
 from path import enter, leave
-from shape import C, N, start
+from shape import N
+from silhouette import landmark
 
 out = Path(__file__).resolve().parents[2] / "drafts/river"
 out.mkdir(exist_ok=True)
 rng = np.random.default_rng(841814)
 order = rng.permutation(N)
-body = np.column_stack([C, (np.arange(N) >= start).astype(float)])
+body = landmark()
 a = np.column_stack([body, enter, leave])[order]
 scale = np.array([28672] * 4 + [5500] * 8)
 assert abs(a * scale).max() < 32766

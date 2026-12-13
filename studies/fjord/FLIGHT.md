@@ -2,7 +2,7 @@
 
 Open **The Fjord.html** locally in a current browser with WebGL 2, WebP and gzip decompression streams. Give the still a moment to give way to the live inlet. The file contains the meshes, textures, shaders and flight data. It can play offline. There is no soundtrack.
 
-This is an experiment in directing a shot that can continue for hours. The ridges are several overlapping Cycles views, each projected at its own distance. The route stays within the coverage of those views. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. The outer ranks follow individually varied paths towards moving formations. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
+This is an experiment in directing a shot that can continue for hours. The ridges are several overlapping Cycles views, each projected at its own distance. The route stays within the coverage of those views. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. A small opening in the flock briefly reveals an eye. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
 
 ## Watch
 
@@ -53,6 +53,7 @@ Node.js with the built-in test runner is needed for the motion checks and for th
 ```sh
 node --test source/river/*.test.mjs
 python source/river/air_check.py
+python source/river/formation_check.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```

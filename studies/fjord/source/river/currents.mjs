@@ -419,7 +419,7 @@ function score(t, width, height, options = {}) {
   const { world, travel } = compose(t, span, rise, { ...options, aspect }, sky, events, groups)
   if (hold)
     hold.frame = compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
-  const scale = clamp(world[2] * 0.784, 0.23, 1)
+  const scale = clamp(world[2] * 0.701, 0.23, 1)
   for (const band of flocks) {
     const kind = band.uWind[1]
     if (kind === 1 || kind === 2) band.number = Math.round(band.number * Math.pow(scale, 0.51))

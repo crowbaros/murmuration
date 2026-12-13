@@ -31,29 +31,63 @@ vec2 rotate2(vec2 q, float a) {
 vec3 unison(float t, vec4 shape) {
     vec3 p = shape.xyz;
     float depth = uBand.y;
-    float span = abs(p.z);
+    float scale = .251 + .008 * uWind.z;
+    float sweep = .278 + .066 * sin(.56 * t + uWind.z);
+    float attitude = .093 + .02 * cos(.637 * t);
+    float offset = .009 * sin(.84 * t + .91);
     float side = sign(p.z);
-    float wave = t + 1.23 - 1.4 * span;
+    float span = abs(p.z);
     if (shape.w > .5) {
-        float angle = .389 * cos(wave * .632) + .026 + .014 * side;
-        p.y += sin(angle) * span + .017 * sin(2.25 * pi * span - .35) + .026 * sin(pi * span);
-        p.y +=
-            .009 * span * side + (.05 * side - .03) * span * span + .44 * (p.x + .2 * span) * span;
-        p.z *= cos(angle);
-        p.x += .057 * span * sin(wave * .7) - .115 * span - .092 * side * span -
-               .055 * side * span * span;
+        float wave = t * .695 + .307 + uWind.z * .17;
+        float bend = .119 * side;
+        float shoulder = .355 * cos(wave) + bend + .117;
+        float elbow = .356 * cos(wave - .327) + bend + .136;
+        float tip = .385 * cos(wave - .744) + bend - .053;
+        float lengthA = min(.348, span);
+        float lengthB = clamp(span - .348, 0., .319);
+        float lengthC = max(0., span - .667);
+        float reach = lengthA * cos(shoulder) + lengthB * cos(elbow) + lengthC * cos(tip);
+        float lift = lengthA * sin(shoulder) + lengthB * sin(elbow) + lengthC * sin(tip);
+        float drive = sin(wave - .113);
+        float feather = (shape.w - .791) / .027;
+        if (shape.w > .74) {
+            float flex = smoothstep(.487, 1.04, span);
+            float split = (feather - 4.8) * .008 * flex;
+            p.x *= 1. - .075 * flex;
+            p.x -= .035 * flex * span;
+            p.x += split;
+            p.y += .047 * drive * flex + .016 * flex * sin(.427 * feather + t * .79);
+        }
+        p.x += (-.062 + .059 * drive - .061 * side) * span - .038 * span * span;
+        p.z = side * reach;
+        p.y += lift + (.267 - .093 * drive) * span * (p.x + .173 * span);
+    } else if (shape.w > .19) {
+        float spread = .607 + .113 * cos(.79 * t + .6);
+        p.y += p.z * spread;
+        p.z *= 1.071;
+        p.x *= 1.097;
     }
-    float sweep = .284 + .051 * sin(.51 * t + uWind.z);
+    float head = .021 * smoothstep(.102, .265, p.x);
+    float bill = smoothstep(.334, .497, p.x);
+    p.y += head - .019 * bill * bill;
+    p.x *= 1.069;
+    p.x += .013 * bill;
+    p.xy = rotate2(p.xy, attitude);
     p.xz = rotate2(p.xz, -sweep);
-    p.y += p.x * .053 + .014 * sin(.84 * t + .95);
-    vec2 pupil = vec2(.335, .127);
-    vec2 d = (p.xy - pupil) / vec2(.038, .031);
-    p.xy += d * .013 * exp(-.48 * dot(d, d)) * inversesqrt(.08 + dot(d, d));
-    float scale = depth * (.267 + .028 * uWind.z);
-    p = scale * vec3(p.x, p.z, p.y);
-    p += vec3(1.83 * sin(p.x * .07 + .092 * p.y + .895 * t),
-              2.6 * sin(.07 * p.x + .11 * p.y - 1.34 * t),
-              1.71 * cos(.086 * p.z + .062 * p.y + 1.23 * t));
+    p.y += offset;
+    vec3 mark = vec3(.274 * 1.069, .0689 + .021, 0.);
+    mark.xy = rotate2(mark.xy, attitude);
+    mark.xz = rotate2(mark.xz, -sweep);
+    mark.y += offset;
+    vec2 d = p.xy - mark.xy * (1. + p.z * scale) / (1. + mark.z * scale);
+    float radius = length(d);
+    float gap = .0192 * envelope(t, -3.2, -1.46, 1.07, 2.83);
+    p.xy +=
+        d / max(radius, .0001) * (sqrt(radius * radius + gap * gap) - radius) * bell(radius / .062);
+    p = depth * scale * vec3(p.x, p.z, p.y);
+    p += vec3(1.071 * sin(p.x * .071 + p.y * .09 + .895 * t),
+              2.38 * sin(.07 * p.x + .11 * p.y - 1.34 * t),
+              1.003 * cos(.086 * p.z + .062 * p.y + 1.23 * t));
     return p;
 }
 vec3 feather(float t, vec4 seed, vec3 h) {
@@ -328,7 +362,7 @@ vec3 course(float seconds, vec3 h) {
     vec3 goal = vec3(0.);
     if (kind == 1) {
         goal = unison(t, aSculpture / 28672.);
-        height = mix(height, .367, smoothstep(-14., -3., t) * (1. - smoothstep(3., 14., t)));
+        height = mix(height, .336, smoothstep(-14., -3., t) * (1. - smoothstep(3., 14., t)));
         pan = depth * .021;
     } else if (kind == 2) {
         goal = feather(t, first, h);
@@ -341,16 +375,16 @@ vec3 course(float seconds, vec3 h) {
     p.y += depth + 19. * eddy * (1. - .64 * f);
     p.x = glide * (pan + p.x + lateral);
     if (kind == 1 || kind == 2) {
-        float span = clamp(uView.z * .784, .23, 1.);
+        float span = clamp(uView.z * .701, .23, 1.);
         float enter = envelope(t, -17.3, -5.7, 5.8, 17.6);
         float portrait = 1. - smoothstep(.64, 1.56, uView.z);
         float depthScale = mix(1., 1. / span, enter);
         p.y *= depthScale;
-        p.x += enter * portrait * uView.x * p.y / lens;
         if (kind == 2) {
             p.xz = rotate2(p.xz, .58 * portrait * enter);
             height = mix(height, .347, portrait * enter);
         }
+        p.x += enter * portrait * uView.x * p.y / lens;
     }
     p.z += eye.z + height * p.y / lens;
     p += vec3(.82, .91, .677) * sin(t * vec3(1.66, 1.91, 2.083) + h * turn * 2.5);
@@ -403,6 +437,7 @@ void main() {
     axis.xz -= axis.y * viewDirection;
     fwd.xz -= fwd.y * viewDirection;
     float frameSize = .554 * (.89 + .242 * h.x) * uSeed.w;
+    if (int(uWind.y) == 1) frameSize = .621 * (.881 + .242 * h.x) * (.937 + .067 * uSeed.w);
     float size = frameSize * lens * uPixels.y / (uView.w * p.y);
     float beat =
         turn * (phaseTime * (2.73 + 1.21 * h.y) + h.x) + .58 * sin(2.71 * phaseTime + turn * h.z);
@@ -428,7 +463,7 @@ void main() {
     float sheen = .5 + .5 * sin(.54 * p.x + .061 * p.z + .71 * p.y + phaseTime * .54);
     float scaleDepth =
         (int(uWind.y) == 1 || int(uWind.y) == 2)
-            ? mix(1., clamp(uView.z * .784, .23, 1.), envelope(t, -17.3, -5.7, 5.8, 17.6))
+            ? mix(1., clamp(uView.z * .701, .23, 1.), envelope(t, -17.3, -5.7, 5.8, 17.6))
             : 1.;
     float fog = smoothstep(182., 1780., p.y * scaleDepth) * (.4 + uLight.w * .47);
     vec3 colour = mix(vec3(.022, .032, .054) + vec3(.013, .019, .022) * (sheen + ventral),
