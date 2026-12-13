@@ -7,7 +7,9 @@ import cv2 as cv
 import numpy as np
 from extension import coverts, flight_arm, folded_target, save_deployment, shape_sheet
 from feathers import DRAFTS, OUT, POINT, batches, detail, ramp, unit
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import PchipInterpolator, RegularGridInterpolator
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
+from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from anatomy import shape, skin
@@ -577,22 +579,23 @@ class Bird(Skin):
                 127 * ramp(start[j, 0, 0], 0.099, 0.243)
             )
 
-    def leg(self, side):
-        far = side > 0
-        y = side * 32.0
-        x = 453.0 + (-18 if far else 13)
-        z = rock_at(x, y)
-        t = np.linspace(0.0, 1.0, 89)
+    def leg(self, side, ground):
+        x = 435.0 if side > 0 else 466.0
+        y = side * 34.0
+        z = float(ground((x, y))) - 5.87
+        t = np.linspace(0.0, 1.0, 121)
         path = remap(
-            x - 66 * (1 - t) + 4 * np.sin(t * np.pi),
-            y + side * 3 * t,
-            z - 123 * (1 - t),
+            x - 65 * (1.0 - t) + 5.5 * np.sin(t * np.pi),
+            y + side * 2.1 * np.sin(np.pi * t),
+            z - 118.0 * (1.0 - t),
         )
-        radius = (
-            7.03
-            - 2.32 * np.sin(t * np.pi)
-            + 0.63 * np.exp(-(((t - 0.912) / 0.035) ** 2))
-        ) * (0.97 + 0.056 * np.sin(61 * t * np.pi))
+        radius = PchipInterpolator(
+            [0.0, 0.22, 0.54, 0.76, 0.86, 0.91, 0.96, 0.99, 1.0],
+            [9.12, 6.21, 4.54, 4.78, 5.05, 5.7, 6.05, 6.77, 5.86],
+        )(t)
+        radius *= 1.0 + 0.016 * np.cos(
+            2.0 * np.pi * (t * 20.06 + 0.395 * np.sin(7.2 * t))
+        )
         ankle = np.array([-0.099, side * 0.048, -0.068])
         heel = np.array([-0.168, side * 0.036, -0.057])
         extended = ankle + t[:, None] * (heel - ankle)
@@ -601,40 +604,56 @@ class Bird(Skin):
             radius,
             TARSUS,
             4,
-            15,
-            ramp(1.0 - t, 0.045, 0.92)[:, None],
+            18,
+            ramp(1.0 - t, 0.051, 0.921)[:, None],
             airborne=extended,
         )
-        for i in [-1, 0, 1, 2]:
-            s = np.linspace(0.0, 1.0, 63)
-            length = [62, 48, -61, 51][i]
-            dx = length * s
-            dy = (i if i != 2 else 0.2) * s * 29
-            px = x + dx
-            py = y + dy - 5 * np.sin(s * np.pi)
-            h = rock_at(px, py) - 3.86 - (11.9 if i == 2 else 4.36) * np.sin(s * np.pi)
-            thickness = (
-                4.12
-                - 0.96 * s
-                + 0.48 * np.cos(28 * np.pi * s)
-                + 1.92 * np.exp(-(((s - 0.89) / 0.075) ** 2))
+        for digit, (reach, splay, joints) in enumerate(
+            [
+                (48.0, -26.0, (0.41, 0.853)),
+                (58.0, 1.0, (0.302, 0.574, 0.876)),
+                (44.0, 25.0, (0.221, 0.463, 0.653, 0.861)),
+                (-44.0, -7.0, (0.777,)),
+            ]
+        ):
+            back = digit == 3
+            s = np.linspace(0.0, 1.0, 81)
+            curve = np.sin(s * np.pi)
+            px = x + reach * s + (-2.3 if back else 2.17) * curve
+            py = y + side * (splay * s + (2.3 + digit) * curve - 0.077 * reach * s)
+            knuckles = sum(np.exp(-(((s - j) / 0.071) ** 2)) for j in joints)
+            radius = (4.01 if back else 3.57) - 0.82 * s + 0.956 * knuckles
+            radius += 1.91 * (1.0 - ramp(s, 0.0, 0.173)) + 0.74 * ramp(s, 0.754, 0.846)
+            radius *= 1.0 + 0.029 * np.cos(
+                2 * np.pi * (s * (10 + len(joints)) + 0.41 * knuckles)
             )
-            tip = np.array([-0.051 if i != 2 else -0.026, 0.011 * i, 0.008])
-            toe_air = heel + s[:, None] * tip
-            toe_air[:, 2] -= 0.003 * np.sin(np.pi * s)
-            self.cord(remap(px, py, h), thickness, ANKLE, 4, 10, 0.0, airborne=toe_air)
-            x0, y0, z0 = px[-1], py[-1], h[-1]
-            q = s**0.74
-            toe = remap(
-                x0 + np.sign(length) * 17 * np.sin(q * np.pi * 0.53),
-                y0 + 5 * i * q,
-                z0 - 5.01 * np.sin(np.pi * q) + 14.45 * q * q,
+            skin = ground((px, py))
+            bed = gaussian_filter1d(skin, 3, mode="nearest")
+            height = 5.3 - 1.73 * s + 0.41 * knuckles + 1.72 * ramp(s, 0.741, 0.974)
+            height += (4.62 if back else 1.21) * np.sin(np.pi * s) ** 1.664
+            height -= 0.69 * ramp(s, 0.582, 0.796)
+            h = bed - height
+            h += (z - h[0]) * (1.0 - ramp(s, 0.0, 0.13))
+            coiled = np.array(
+                [-0.026 if back else -0.048, side * (splay * 0.00041), 0.008]
             )
-            hook = toe_air[-1] + np.array([-0.012, 0.001 * i, 0.014]) * s[:, None]
+            toe_air = heel + s[:, None] * coiled
+            toe_air[:, 2] -= 0.004 * np.sin(np.pi * s)
+            self.cord(remap(px, py, h), radius, ANKLE, 4, 14, 0.0, airborne=toe_air)
+            nail = (20.1 if back else 17.4) / np.hypot(reach, splay)
+            bend = np.sin(0.53 * np.pi * s)
+            u = px[-1] + nail * reach * bend
+            v = py[-1] + side * nail * splay * (0.33 * s + 0.67 * bend)
+            touch = ground((u[-1], v[-1])) + 0.16
+            depth = h[-1] - 0.74
+            drop = depth + (touch - depth) * s**2 - (6.38 if back else 4.33) * curve
+            hook = (
+                toe_air[-1]
+                + np.array([-0.012, side * splay * 0.00012, 0.014]) * s[:, None]
+            )
             hook[:, 2] -= 0.004 * np.sin(np.pi * s)
-            self.cord(
-                toe, 0.087 + 3.16 * (1.0 - q) ** 0.75, CLAW, 4, 10, 0.0, airborne=hook
-            )
+            thickness = 0.098 + (3.41 if back else 2.99) * (1.0 - s) ** 0.727
+            self.cord(remap(u, v, drop), thickness, CLAW, 4, 12, 0.0, airborne=hook)
 
 
 def rock_at(x, y):
@@ -680,13 +699,38 @@ def basalt():
     right = ramp(x + 0.29 * ridge, 782.0, 951.0)
     z += left * (127 + 201 * left) + 281 * right * right
     z = 1218.0 - np.logaddexp((1218.0 - z) * 0.016, 0.0) / 0.016
+    z = gaussian_filter(z, 0.783, mode="nearest")
     p = remap(x, y, z)
     uv = np.stack([a, b], axis=2) / 2048.0
     s.sheet(p, ROCK, 5, uv, 0.5 + 0.179 * height)
-    return s
+    return s, RegularGridInterpolator((x[:, 0], y[0]), z)
+
+
+def shadows(bird, rock):
+    p = rock.verts[0]["where"] / 28000.0
+    feet = np.concatenate(
+        [layer["where"] for layer in bird.verts if layer["type"][0] // 1024 == 4]
+    )
+    tree = cKDTree(feet / 28000.0)
+    visibility = np.ones((len(p), 2))
+    near = np.hypot(p[:, 0], p[:, 1]) < 0.273
+    floor = p[near]
+    gap = tree.query(floor, distance_upper_bound=0.048)[0]
+    shade = 0.72 * np.exp(-((gap / 0.0078) ** 1.44)) + 0.28 * np.exp(
+        -((gap / 0.019) ** 1.42)
+    )
+    visibility[near, 0] = 1.0 - shade
+    beam = np.array([-0.197, 0.808, 1.0])
+    access = np.ones(len(floor))
+    for offset in np.geomspace(0.00141, 0.11, 23):
+        d = tree.query(floor + beam * offset, distance_upper_bound=0.029)[0]
+        access = np.minimum(access, ramp(d, 0.0008, 0.0039 + 0.211 * offset))
+    visibility[near, 1] = access
+    np.rint(63 * visibility).astype("u1").tofile(OUT / "ledge.ao")
 
 
 def build():
+    rock, ground = basalt()
     bird = Bird()
     bird.append(*upper())
     bird.hackles()
@@ -694,11 +738,10 @@ def build():
     bird.fan()
     for side in (1, -1):
         bird.fold(side)
-        bird.leg(side)
+        bird.leg(side, ground)
     bird.save("roost")
-    rock = basalt()
     rock.save("ledge")
-    np.full((rock.n, 2), 63, np.uint8).tofile(OUT / "ledge.ao")
+    shadows(bird, rock)
     im = cv.imread(str(ROOT / "inputs" / "rock_face_04_diff_2k.jpg"))
     assert im.shape == (2048, 2048, 3)
     assert cv.imwrite(str(OUT / "rock.webp"), im, [cv.IMWRITE_WEBP_QUALITY, 86])

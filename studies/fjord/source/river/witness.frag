@@ -45,15 +45,14 @@ vec3 gneiss(vec3 n, vec3 v) {
     float wet = spec(n, v, vec3(.18, .56, .38), 19.) * (.27 + sat(.64 - strata));
     stone *= (.615 + light) * (1. - water * .31);
     stone += vec3(.331, .42, .54) * wet * (.62 + .78 * water) * (.53 + 1.32 * strata);
-    vec2 at = localPosition.xy;
-    vec2 near = (at - vec2(.038, -.05)) / vec2(.128, .034);
-    vec2 far = (at - vec2(.003, .051)) / vec2(.109, .031);
-    float cover = .576 * ellipse(near) + .52 * ellipse(far) +
-                  .32 * ellipse((at - vec2(-.093, -.016)) / vec2(.35, .207));
-    float contact =
-        1. - max(uDeparture.w, max(uReach.z, smoothstep(.012, .383, length(uDeparture.xyz))));
-    stone *= 1. - cover * contact;
-    float gold = uSun.z * (1. - .51 * contact * cover);
+    float belly = ellipse((localPosition.xy - vec2(-.093, -.016)) / vec2(.357, .211));
+    float contact = 1. - max(uDeparture.w, smoothstep(.014, .38, length(uDeparture.xyz)));
+    float landed = 1. - max(uDeparture.w, uReach.w);
+    float shade = landed * (1. - exposure.x);
+    float shadeSun = landed * (1. - exposure.y);
+    float access = (1. - .737 * shade) * (1. - .371 * belly * contact);
+    stone *= access;
+    float gold = uSun.z * (1. - .938 * shadeSun) * (1. - .377 * contact * belly);
     float glint =
         spec(n, v, vec3(-.092, .85, .38), 29.) * sat(.24 + 1.71 * strata) * (.63 + water * .57);
     stone *= mix(vec3(1.), vec3(1.127, 1.019, .934), gold);
@@ -446,17 +445,48 @@ void main() {
 #endif
 #ifdef ROOST
     if (kind >= 27) {
-        float ridge = .69 + .32 * spec(n, v, vec3(.49, .34, .8), 21.);
-        float foot = kind == 28 ? 14. : 30.5;
-        float joint = .5 + .5 * cos(turn * (signal.x * foot + .061 * sin(signal.y * turn * 2.)));
-        float edge = .5 + .5 * sin(turn * (signal.y + .2 * signal.x) * 9.);
-        float fleck = textureLod(uWeather, localPosition * 8.11, .0).g;
-        c = vec3(.087, .113, .14) * ridge *
-            (.65 + .276 * joint * joint + .47 * fleck + .127 * edge);
-        c += vec3(.21, .257, .294) * spec(n, v, vec3(.06, -.54, .8), 18.) * (.37 + .75 * joint);
-        if (kind == 27) c *= .67;
-        c *= 1.36 - .32 * sat(localPosition.z * 6.);
-        c *= (.64 + .36 * open) * (1. - .59 * uLight.y);
+        float s = signal.x;
+        float a = signal.y * turn;
+        float rough = textureLod(uWeather, localPosition * 9.74, .0).g - .5;
+        float sky = sat(.481 + .647 * n.z);
+        float back = spec(n, v, vec3(-.29, .61, .64), 21.);
+        float band = spec(n, v, vec3(.032, -.52, .87), 12.);
+        if (kind == 27) {
+            float curl = signal.y + .0127 * sin(4.21 * s + a);
+            float hairs = striations(curl, 29.) + .37 * striations(curl, 62.);
+            float scratch = .317 * hairs + .58 * rough;
+            float polish = spec(n, v, vec3(-.094, -.26, .95), 49.);
+            c = mix(vec3(.037, .041, .052), vec3(.101, .123, .155), sky);
+            c *= .78 + .22 * smoothstep(.0, .3, s) + scratch;
+            c += vec3(.231, .268, .303) * (1.18 * polish + .617 * band + .57 * back + .27 * rim) *
+                 (1. + scratch);
+            c += vec3(.079, .061, .046) * smoothstep(.63, .97, s);
+        } else {
+            float ankle = kind == 29 ? 1. : .0;
+            float turnIn = mix(.0, .143, ankle);
+            float face = .5 + .5 * cos(a + turnIn);
+            float front = smoothstep(.21, .59, face);
+            float cells = 11.71 + 8.83 * ankle;
+            float stripe = s * cells + .247 * sin(10.7 * s) + .112 * sin(23.31 * s + 4.7 * ankle);
+            float crease =
+                stripe + .19 * sin(a - .56) + .041 * cos(a * 4. + s * 16.) + .137 * rough;
+            float web =
+                5. * signal.y + .117 * sin(7.93 * s) + .278 * sin(3.1 * stripe + .724 * cos(a));
+            float side = (1. - front) * (1. - smoothstep(.131, .691, fwidth(web)));
+            float walls = bell((fract(web) - .5) / .109) * side;
+            float u = crease + .117 * side * cos(turn * web);
+            float sharp = 1. - smoothstep(.146, .686, fwidth(u));
+            float ridge = bell((fract(u) - .712) / .166);
+            float cut = bell((fract(u) - .875) / .142);
+            float scute = .077 * striations(u, 1.) + .156 * striations(u, 2.57) + .47 * rough;
+            float lip = (ridge * .213 - .383 * cut) * sharp;
+            float tone = max(.257, .898 + scute + lip - .316 * walls);
+            c = mix(vec3(.068, .066, .073), vec3(.13, .157, .192), sky) * tone;
+            c += vec3(.166, .187, .218) * (.19 * rim + .37 * back + .51 * band) *
+                 max(.0, .6 + lip + .72 * sharp * ridge + scute - .36 * walls);
+            c += vec3(.022, .025, .029) * (.74 + .237 * front) * tone;
+        }
+        c *= (.741 + .399 * open) * (1. - .61 * uLight.y);
     }
     if (kind > 17 && kind <= 25 && kind != 21 && kind != 22) {
         float stretch = abs(signal.y);

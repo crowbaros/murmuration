@@ -33,6 +33,40 @@ class Surface:
         return np.where((u >= 0) & (v >= 0) & (u <= 1) & (v <= 1), z - level, np.inf)
 
 
+def shadows(rock):
+    visibility = (
+        np.fromfile(OUT / "ledge.ao", dtype=np.uint8).reshape(*rock.z.shape, 2) / 63
+    )
+    assert visibility.min() >= 0 and visibility.max() <= 1
+    x, y = np.meshgrid(rock.x, rock.y, indexing="ij")
+    for side in [-1, 1]:
+        ground = (abs(x) < 0.103) & (abs(y - side * 0.052) < 0.015)
+        assert np.all(visibility[ground].min(0) < 0.21)
+    assert visibility[np.hypot(x, y) > 0.28].min() == 1
+
+
+def grip(rock):
+    src = (OUT / "roost.bin").read_bytes()
+    count, _ = struct.unpack_from("<II", src)
+    data = np.frombuffer(src, POINT, count=count, offset=8)
+    for kind, parts in [(27, 8), (28, 8), (29, 2)]:
+        selected = data[data["type"] == 4096 + kind]
+        starts = np.flatnonzero(
+            np.diff(np.r_[255, selected["along"].astype(int)]) < -50
+        )
+        assert len(starts) == parts
+        for group in np.split(selected, starts[1:]):
+            h = rock.distance(group["where"].astype(float) / 28000)
+            assert -0.0031 < h.min() < 0.0021, (kind, h.min())
+            if kind == 27:
+                tip = h[group["along"] == 127]
+                assert -0.0016 < tip.min() < 0.00071, tip.min()
+                assert h[group["along"] < 102].min() > -0.00028
+            if kind == 28:
+                pads = h[(group["along"] > 84) & (group["along"] <= 119)]
+                assert -0.0024 < pads.min() < 0.0019, pads.min()
+
+
 def relative(to_lens, shot):
     root = shot["vigil"]
     s, c = root["uBody"][2:]
@@ -123,7 +157,7 @@ def contact(source, test, rock, seeds):
             if t >= 9.6 and t <= 27.4:
                 for side in [-1, 1]:
                     toes = at[test.toes & (side * at[:, 1] > 0)]
-                    assert -0.009 < rock.distance(toes).min() < 0.004
+                    assert -0.0025 < rock.distance(toes).min() < 0.001
             example = np.where(values < low, seed, example)
             when = np.where(values < low, t, when)
             low = np.minimum(low, values)
@@ -150,10 +184,12 @@ def main():
     try:
         test = Screen(source.ctx)
         rock = Surface()
+        grip(rock)
+        shadows(rock)
         low, seeds, times = contact(source, test, rock, SEEDS)
         print("clearance", low, seeds, times, flush=True)
         assert np.isfinite(low).all()
-        assert low[0] > 0.002 and low[1] > 0.004 and -0.031 < low[2] < 0
+        assert low[0] > 0.002 and low[1] > 0.004 and -0.0035 < low[2] < 0
         preen(source, test)
         for size in ASPECTS:
             source.size = size
