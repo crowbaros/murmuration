@@ -60,8 +60,7 @@ def channel_test(camera, body, starts):
                 continue
             [bird] = cast
             view, _, _, _ = body.measure(camera, shot, bird)
-            y = np.frombuffer(body.buffer.read(), "f").reshape(-1, 5)[:, 3]
-            gap = clearance(shot["common"], ground, view, y)
+            gap = clearance(shot["common"], ground, view, body.depth)
             if min(gap) < min(nearest):
                 last = q
             nearest = np.minimum(nearest, gap)

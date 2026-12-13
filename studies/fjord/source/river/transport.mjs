@@ -11,6 +11,7 @@ const cues = {
   j: 'cove',
   y: 'narrows',
   u: 'divide',
+  x: 'crosswind',
   w: 'witness',
   r: 'roost',
   l: 'landing',
@@ -28,6 +29,7 @@ const light = {
   cove: 28940,
   narrows: 1040,
   divide: 990,
+  crosswind: 1200,
   encounter: 691,
   eclipse: 7632,
   alongside: 1150,
@@ -95,6 +97,7 @@ function transport(params, preference, stamp) {
         'cove',
         'narrows',
         'divide',
+        'crosswind',
       ].includes(name) &&
       !options.reduced
     )

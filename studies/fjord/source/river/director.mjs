@@ -2,6 +2,7 @@ import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
+import { crossFrame } from './crosswind.mjs'
 import { divideFrame, highCountry } from './divide.mjs'
 import { channelFrame } from './narrows.mjs'
 import { atWater } from './cove.mjs'
@@ -207,6 +208,13 @@ function compose(t, width, height, options, sky, events, groups = []) {
   }
   if (options.divide) {
     const route = divideFrame(options.divide, { x, y, zoom, travel }, ratio, events, sky)
+    x = route.x
+    y = route.y
+    zoom = route.zoom
+    travel = route.travel
+  }
+  if (options.pursuit) {
+    const route = crossFrame(options.pursuit, { x, y, zoom, travel }, ratio)
     x = route.x
     y = route.y
     zoom = route.zoom

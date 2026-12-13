@@ -57,6 +57,7 @@ def assemble():
         "cove",
         "narrows",
         "divide",
+        "crosswind",
         "last",
         "director",
         "currents",

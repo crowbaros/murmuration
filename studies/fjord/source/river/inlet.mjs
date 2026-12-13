@@ -429,6 +429,7 @@ function artist(gl, data, limit) {
     gl.drawElements(gl.TRIANGLES, data.tide.length, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(null)
   }
+  const spray = pipeline(gl, 'spray.vert', 'spray.frag')
   const witness = pipeline(gl, 'witness.vert', 'witness.frag')
   const settled = pipeline(gl, 'roost.vert', 'witness.frag', '#define ROOST')
   const focus = pipeline(gl, 'screen.vert', 'focus.frag')
@@ -756,6 +757,13 @@ function artist(gl, data, limit) {
       gl.enable(gl.DEPTH_TEST)
     }
     drawCast(common, bankFocus ? cast.filter((c) => c.uPassing[0] === 0) : cast)
+    if (common.uBrush[1] && common.uBrush[0] < 0.52) {
+      spray.select(common)
+      gl.bindVertexArray(null)
+      gl.enable(gl.BLEND)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 157)
+      gl.disable(gl.BLEND)
+    }
     if (vigil) {
       settled.select(common)
       settled.apply(vigil)

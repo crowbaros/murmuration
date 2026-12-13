@@ -7,6 +7,13 @@ void main() {
     vec2 extent = vec2(textureSize(uHaze, 0));
     vec2 at = (gl_FragCoord.xy + uBorder) / extent;
     float radius = uFocus.x * uPixels.y / uView.w;
+    if (uWaterFocus.y > 0.) {
+        float plane = windowAt(gl_FragCoord.xy).y - horizon;
+        float best = lens * (eye.z + uTravel.z) / max(1., uWaterFocus.x);
+        float offset = abs(plane / best - 1.);
+        float blur = mix(.269, 1., smoothstep(.014, .548, offset));
+        radius *= mix(1., blur, uWaterFocus.y);
+    }
     float falloff = log2(max(1., radius * .306));
     vec3 colour = textureLod(uHaze, at, falloff).rgb;
     vec3 energy = colour * colour;

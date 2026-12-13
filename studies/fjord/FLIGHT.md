@@ -24,6 +24,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | K | Watch The Leviathan rise through a bank of cloud |
 | J | Descend to the water and follow the Witness through The Cove |
 | S | Follow a few crows above the treeline |
+| X | Follow a small group into a low bank over the water |
 | Y | Follow the flock over the headlands and into The Narrows |
 | U | Climb through the clouds and cross The Divide |
 | L | Follow a landing, a pause on wet stone and a departure |
@@ -45,6 +46,10 @@ In *The Last Bird*, a flock slips behind the near headland. The Witness turns on
 In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
 
 In *The Cove*, low rocks come into view as the camera slips down to the water. The Witness banks through a channel, coasts on spread wings and climbs away from its reflection. Each visit has its own approach, wind and tide. A clearing after rain makes a visit more likely. Try `#cove&seed=9801` for the descent or add `&locked` for a fixed view from the rocks. A directed gentle visit keeps the low view and leaves out the close pass.
+
+In *Crosswind*, the camera picks out a few birds against the peaks and follows them down the valley. Some stay high enough to cross the sky. Others peel off just above the water. On a calm stretch a flight feather can brush the surface. A few beads of water hang in the light and the ripples stay behind.
+
+Try `#from=17060` to watch the Witness lead a crossing in ordinary flight. Other birds can lead too. Try `#from=3512` for a high bank at night. Use `#crosswind&seed=9801` to follow a low approach at sunset. Add `&locked` for a long lens from shore. That view stays at the water’s edge after the birds leave. Gentle mode and undirected fixed views stay at the main inlet.
 
 In *The Narrows*, follow the first few birds upwards. As the ridge falls away beneath them, the view opens onto a wooded channel. The camera drops down between two walls of wet slate. As the Witness leans into the turn, the light, mist and wingbeats slow together. Follow the departing group back out to open water. The crossing needs a long stretch of free air between encounters. The wind, weather, height of the climb and line through the trees vary.
 
@@ -92,6 +97,7 @@ python source/river/last_check.py
 python source/river/cove_check.py
 python source/river/narrows_check.py
 python source/river/divide_check.py
+python source/river/crosswind_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
@@ -109,6 +115,8 @@ The panel check compares independent views with crops from a single drawing of t
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
 
 The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures the apparent width of the outer primaries as their leading edges lift over the channel. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
+
+The Crosswind check follows the moving wing vertices in both directions of flight. It measures how far the feather enters the water and how closely the spray follows it. It compares frames with and without the wake and checks the position of the eye and cyan feather at panel joins in both camera views.
 
 The Divide check follows the camera and near birds over the elevation map, measures space around the wings and bezel clearance at the bank and compares the moving and stationary views. It samples the cloud drift across texture wraps, the climb through the mist and the return to the coast after a change of terrain.
 
@@ -135,6 +143,8 @@ python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --
 python source/river/record.py review/headlands.mp4 --view narrows --moment 1040 --seconds 184 --samples 7 --locked
 python source/river/record.py review/divide.mp4 --view divide --moment 990 --seconds 342 --samples 7
 python source/river/record.py review/lookout.mp4 --view divide --moment 990 --seconds 342 --samples 7 --locked
+python source/river/record.py review/crosswind.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7
+python source/river/record.py review/waterline.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7 --locked
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```

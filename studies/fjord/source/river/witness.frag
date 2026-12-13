@@ -237,6 +237,10 @@ vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
 }
 void main() {
 #ifndef ROOST
+    if (uBrush.y != .0) {
+        float height = eye.z + uTravel.z - toLens.z;
+        if ((uPassing.x < 3.5 && height < .0) || (uPassing.x > 3.5 && height > .0)) discard;
+    }
     if (uPassing.x > 3.5) {
         result =
             uStrait.w != .0 ? vec4(.01, .019, .027, 1.) * uPassing.y : vec4(uPassing.y, .0, .0, .0);
@@ -429,6 +433,19 @@ void main() {
         float edge = pow(rim, 2.34) * (.41 + .59 * sat(.31 + n.y));
         c += light * edge * (.139 + .221 * open) * (.314 + .63 * uSun.z) * uSummit.w;
         c = mix(c, fogColour / max(.3, mist), uSummit.w * density);
+    }
+    if (uWaterFocus.y > 0.) {
+        float near = 1. - smoothstep(24., 84., distance);
+        float line = bell((p.x - uSun.x) / .34);
+        vec3 sunRay = normalize(vec3(uSun.x, lens, horizon - uSun.y));
+        float tip = pow(rim, 2.72) * sat(.43 + .79 * n.z - .34 * n.x);
+        float silver = spec(n, v, sunRay, 29.);
+        float bounce = spec(n, v, sunRay * vec3(1., 1., -1.), 8.) * .68 + .43 * sat(-n.z);
+        float warmth = .218 * tip + .231 * silver + .117 * line * bounce;
+        vec3 flash = vec3(.927, .579, .345) * warmth * uSun.z;
+        vec3 fill = vec3(.049, .092, .152) * (.27 + tip) * (.24 + .86 * uLight.x);
+        float sheen = kind == 5 || kind == 6 ? .36 : 1.;
+        c += (flash + fill) * uWaterFocus.y * near * sheen * (.32 + .68 * open);
     }
     if (uShallows.x > .0) {
         float near = 1. - smoothstep(16., 67., distance);

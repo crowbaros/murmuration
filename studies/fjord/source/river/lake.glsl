@@ -165,6 +165,37 @@ vec2 flicks(vec2 xy, float footprint) {
     return vec2(a.x - .81 * b.y, a.y + .68 * b.x) * vec2(.024, .048);
 }
 
+vec4 furrow(vec2 xy, float footprint) {
+    if (uBrush.y == 0. || any(greaterThan(abs(xy - uBrush.zw), vec2(3.1, 2.7)))) return vec4(.0);
+    vec4 relief = vec4(.0);
+    for (int i = 0; i < 13; i++) {
+        float f = (float(i) + .5) / 13.;
+        float t = strokeAt(f);
+        float age = uBrush.x - t;
+        if (age <= .0 || age > 2.67) continue;
+        vec2 diff = xy - pointOfContact(t);
+        float r = length(diff);
+        float radius = .019 + .621 * age;
+        if (r > radius + .12 + footprint) continue;
+        float press = sin(f * pi);
+        vec2 normal = diff / max(.002, r);
+        float band = .018 + .012 * age;
+        float width = sqrt(band * band + square(.511 * footprint * normal.y));
+        float k = (r - radius) / width;
+        float crest = bell(k);
+        float trough = bell(k + 1.96);
+        float ripple = crest - .73 * trough + .41 * bell(k + 3.88);
+        float wake =
+            smoothstep(.0, .025, age) * exp(-1.32 * age) * (.2 + .8 * press) * (band / width);
+        wake *= 1. - smoothstep(1.55, 2.65, age);
+        relief.xy += normal * ripple * wake;
+        relief.z += wake * (crest + .26 * trough);
+        relief.w += ellipse(diff / vec2(.082, .101)) * press * bell((age - .061) / .145) *
+                    smoothstep(.0, .016, age);
+    }
+    return relief;
+}
+
 vec3 lake(vec2 p, vec3 base) {
     float h = max(.003, p.y - horizon);
     float near = smoothstep(.013, .137, h);
@@ -177,6 +208,7 @@ vec3 lake(vec2 p, vec3 base) {
     float shelter = 0.;
     float shoal = uShallows.x;
     vec3 drops = vec3(.0);
+    vec4 trace = vec4(0.);
     vec2 capillary = vec2(.0);
     float waterEdge = 0.;
     float coastShadow = rocksFromHere(p, near);
@@ -185,6 +217,7 @@ vec3 lake(vec2 p, vec3 base) {
         vec2 rayXY = vec2(p.x, lens) / h;
         vec2 xy = rayXY * (seaLevel - uShallows.w * shoal);
         float footprint = xy.y * (uView.w / uPixels.y) / h;
+        if (uBrush.y != 0.) trace = furrow(rayXY * seaLevel + uTravel.xy, footprint);
         xy += mix(uTravel.xy * mix(vec2(.243, .196), vec2(1.), shoal), uStrait.xy, uReachMist.y);
         float reach = shoal * smoothstep(.035, .168, h);
         if (shoal > .0) {
@@ -254,6 +287,7 @@ vec3 lake(vec2 p, vec3 base) {
             if (shoal > .0) {
                 slope += capillary + .049 * drops.xy + reach * flicks(xy + d, footprint);
             }
+            slope += trace.xy * .073;
             normal += slope / 7.;
             if (uStrait.w != .0) {
                 vec2 ripple = slope * vec2(.42, 2.43);
@@ -302,5 +336,12 @@ vec3 lake(vec2 p, vec3 base) {
         lakeLight += glimmer * (waterEdge * .17 + .273 * drops.z) * (1. - .64 * uLight.y) * shoal;
     }
     lakeLight = lakeLight * (1. - .92 * channel.a) + channel.rgb * .73;
-    return mix(lakeLight, vec3(.009, .019, .027), dark * (.092 - .027 * uLight.z));
+    lakeLight = mix(lakeLight, vec3(.009, .019, .027), dark * (.092 - .027 * uLight.z));
+    if (uBrush.y != 0.) {
+        vec3 pearl = mix(vec3(.62, .769, .86), vec3(.993, .768, .549), uSun.z);
+        float shine = .19 + .81 * uLight.x + .21 * uMoon.z;
+        lakeLight *= 1. - .46 * sat(trace.w);
+        lakeLight += pearl * shine * (.34 * sat(trace.z) + .15 * sat(trace.w));
+    }
+    return lakeLight;
 }

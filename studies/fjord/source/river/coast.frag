@@ -28,6 +28,7 @@ float cloud(vec3 p) {
 
 #include "sky.glsl"
 #include "mist.glsl"
+#include "quill.glsl"
 #include "lake.glsl"
 
 vec3 cascade(vec3 land, vec2 p, float spray) {

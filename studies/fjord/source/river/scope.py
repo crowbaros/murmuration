@@ -193,6 +193,10 @@ class Scope:
             index,
             index_element_size=2,
         )
+        self.spray = ctx.program(
+            vertex_shader=shader("spray.vert"), fragment_shader=shader("spray.frag")
+        )
+        self.beads = ctx.vertex_array(self.spray, [])
         self.witness = ctx.program(
             vertex_shader=shader("witness.vert"), fragment_shader=shader("witness.frag")
         )
@@ -663,6 +667,17 @@ class Scope:
             self.tune(self.defocus, dict(common, uBorder=background["uBorder"]))
             self.readout.render(gl.TRIANGLES, vertices=3)
         self.draw_cast(self.back, common, actors)
+        if (
+            mode in ("all", "alone")
+            and common["uBrush"][1]
+            and common["uBrush"][0] < 0.52
+        ):
+            ctx.enable(gl.DEPTH_TEST | gl.BLEND)
+            ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
+            ctx.depth_func = "<="
+            self.tune(self.spray, common)
+            self.beads.render(gl.TRIANGLE_STRIP, vertices=4, instances=157)
+            ctx.disable(gl.DEPTH_TEST | gl.BLEND)
         if mode == "all" and picture.get("vigil"):
             ctx.enable(gl.DEPTH_TEST)
             ctx.depth_func = "<="

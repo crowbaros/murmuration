@@ -3,6 +3,7 @@ import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 import { skimmers } from './cove.mjs'
+import { chase } from './crosswind.mjs'
 import { highFlight } from './divide.mjs'
 import { upriver } from './narrows.mjs'
 import { ascent } from './treeline.mjs'
@@ -681,6 +682,10 @@ function overWater(bird, common, result, warm, low) {
   if (!seen && !mirror) return
   const m = companion(path, q, phase, span, weight, warm, common, { ...bird, centre })
   if (seen) {
+    if (bird.detail) {
+      const pixels = (2.18 * 2.85 * span * common.uFilm[3]) / (centre[1] * common.uWorld[3])
+      m.quality = pixels > 48
+    }
     if (witness) {
       m.quality = true
       m.uPassing[0] = 0
@@ -725,6 +730,11 @@ function flight(data, shot) {
     const camera = site.fixed ? { ...common, uTravel: common.uStrait } : common
     for (const bird of upriver(site, time)) {
       overWater(bird, camera, result, 0.147 + 0.522 * common.uSun[2], true)
+    }
+  }
+  if (shot.pursuit) {
+    for (const bird of chase(shot.pursuit)) {
+      overWater(bird, shot.common, result, 0.219 + 0.6 * shot.common.uSun[2], true)
     }
   }
   if (shot.crossing) {

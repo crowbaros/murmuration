@@ -10,7 +10,8 @@ from scope import Scope, shader
 class Silhouette:
     def __init__(self, ctx):
         self.program = ctx.program(
-            vertex_shader=shader("witness.vert"), varyings=["gl_Position", "dorsal"]
+            vertex_shader=shader("witness.vert"),
+            varyings=["gl_Position", "dorsal", "toLens"],
         )
         src = (OUT / "witness.bin").read_bytes()
         n = struct.unpack_from("<I", src)[0]
@@ -22,6 +23,7 @@ class Silhouette:
         visible |= (kind == 23) & (np.arange(n) % 13 == 0)
         self.eye = (kind[visible] == 5) & (attrs["where"][visible, 1] < 0)
         self.ice = kind[visible] == 21
+        self.parts = attrs["type"][visible]
         self.count = np.count_nonzero(visible)
         self.va = ctx.vertex_array(
             self.program,
@@ -36,7 +38,7 @@ class Silhouette:
                 )
             ],
         )
-        self.buffer = ctx.buffer(reserve=self.count * 20)
+        self.buffer = ctx.buffer(reserve=self.count * 32)
         self.fb = ctx.empty_framebuffer((8, 8))
         self.fb.use()
 
@@ -44,9 +46,13 @@ class Silhouette:
         source.tune(self.program, frame["common"])
         source.tune(self.program, bird)
         self.va.transform(self.buffer, mode=gl.POINTS, vertices=self.count)
-        a = np.frombuffer(self.buffer.read(), "f").reshape(-1, 5)
+        a = np.frombuffer(self.buffer.read(), "f").reshape(-1, 8)
         assert np.isfinite(a).all()
-        assert a[:, 3].min() > 2.1
+        self.depth = a[:, 3]
+        assert self.depth.min() > 2.1
+        self.positions = (
+            np.array([0.0, 0.0, 5.3]) + frame["common"]["uTravel"][:3] - a[:, 5:8]
+        )
         uv = a[:, :2] / a[:, 3:4] * [0.5, -0.5] + 0.5
         return (
             uv,

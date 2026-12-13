@@ -11,6 +11,7 @@ import {
   illumination,
   suspended,
 } from './weather.mjs'
+import { focusWater, brush, crosswind, encounter, onWater } from './crosswind.mjs'
 import { divide, divideAt, thermalAt } from './divide.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
@@ -215,6 +216,14 @@ function scenes(t, cue) {
         !(event.watch?.last && Math.abs(t - event.watch.at) < reach)
       )
         continue
+      if (cue?.crosswind) {
+        const dt = event.at - cue.crosswind.at
+        if (!event.anchor && dt >= 18) {
+          list.push(event)
+          continue
+        }
+        if (dt > -302 && dt < 112) continue
+      }
       if (cue?.divide) {
         const { at, duration } = cue.divide
         if (event.at > at - 261 && event.at < at + duration + 89) {
@@ -261,6 +270,22 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'crosswind') {
+    const site = crosswind(time + 58, seed >>> 0)
+    return {
+      at: time + 15,
+      seed: site.seed,
+      visitor: null,
+      motif: 'free',
+      cue: true,
+      anchor: true,
+      scale: 0.364,
+      climb: -0.932,
+      shore: site.side,
+      habit: 1,
+      crosswind: site,
+    }
+  }
   if (name === 'divide') {
     const site = divide(time, seed >>> 0)
     return {
@@ -548,10 +573,16 @@ function score(t, width, height, options = {}) {
   const reduced = !!options.reduced
   const natural = reduced || !!options.natural
   const fixed = options.locked || reduced
+  const pursuit = reduced
+    ? null
+    : encounter(t, cue, fixed, Math.floor(t / spacing), procession, horizonTime)
+  t = onWater(pursuit, t)
+  if (pursuit) pursuit.time = t - pursuit.at
   const upland = divideAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
   const events = scenes(t, cue).map((e) => {
-    const motif = natural || (upland?.fixed && e.motif === 'inversion') ? 'free' : e.motif
-    return { ...e, motif, visitor: reduced ? null : e.visitor }
+    const motif =
+      natural || pursuit?.fixed || (upland?.fixed && e.motif === 'inversion') ? 'free' : e.motif
+    return { ...e, motif, visitor: reduced || pursuit?.fixed ? null : e.visitor }
   })
   const strait = straitAt(events, t, cue, fixed)
   t = followTurn(strait, t)
@@ -655,14 +686,16 @@ function score(t, width, height, options = {}) {
         ? { ...current, site: directed.seed, arrive: true, depart: true }
         : directed
   }
-  const groups = families(air, events, cue, reduced)
+  const groups = families(air, events, cue, reduced).filter(
+    (g) => !pursuit || Math.abs(g.at - pursuit.at) >= 18
+  )
   const cove = coveAt(events, t, cue, fixed)
   const site = approach(events, t, cue, fixed)
   const { world, travel } = compose(
     t,
     span,
     rise,
-    { ...options, aspect, site, finale, cove, strait, divide: upland },
+    { ...options, aspect, site, finale, cove, strait, divide: upland, pursuit },
     sky,
     events,
     groups
@@ -697,6 +730,7 @@ function score(t, width, height, options = {}) {
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const riding = !fixed && passes.find((p) => p.glide)
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
+  const depth = pursuit && !fixed ? 0.0029 * hill(pursuit.time, -16, -5, 5, 16) : 0
   const slip =
     upland && !upland.fixed && upland.catchUp != null && !reduced
       ? 0.00367 * hill(upland.time - upland.catchUp, -4.83, -1.368, 1.26, 4.614)
@@ -719,12 +753,14 @@ function score(t, width, height, options = {}) {
       : [skim[2] / world[2], skim[3] / world[3]]
   const common = {
     ...inlet,
+    ...brush(pursuit),
+    uWaterFocus: focusWater(pursuit, travel),
     ...thermalAt(upland, t, sky),
     uSkim: skim,
     uMirrorPixels: mirror.map((v, i) => Math.ceil(v * buffer[i])),
     uTravel: travel,
     uShallows: shallows,
-    uFocus: [Math.max(quiet * 0.0054, focus, bank, slip) * world[3], bank > 0 ? 1 : 0],
+    uFocus: [Math.max(quiet * 0.0054, focus, bank, slip, depth) * world[3], bank > 0 ? 1 : 0],
     uStill: quiet,
     uSilence: silence,
     uShaft: shaft,
@@ -747,6 +783,7 @@ function score(t, width, height, options = {}) {
     gate,
     hold,
     groups,
+    pursuit,
     crossing: upland && !reduced ? upland : null,
     reach: strait && !reduced ? { site: strait, time: t } : null,
     skimming: cove && !reduced ? { site: cove, time: t } : null,
