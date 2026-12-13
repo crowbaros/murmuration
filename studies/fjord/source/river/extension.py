@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 import numpy as np
-from feathers import DRAFTS, unit
+from feathers import DRAFTS, fingers, unit
 from scipy.interpolate import RegularGridInterpolator
 
 ATLAS = {-1: "Right wing", 0: "Rectrices", 1: "Left wing"}
@@ -22,6 +22,12 @@ def folded_target(side, number, t, q):
     length = 73 if not side else 118 if j < 10 else 80
     vane = points[start : start + length * 11].reshape(length, 11, 3)
     grid = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, length))
+    if side and j < 10:
+        vane = fingers(vane[None].copy(), np.array([j]), side)[0]
+    elif not side:
+        vane = vane.copy()
+        vane[:, :, 0] -= 0.049 * grid[:, None]
+        vane[:, :, 1] *= 1 + 0.042 * grid[:, None]
     surface = RegularGridInterpolator((grid, WIDTHS), vane)
     breadth = (-side if side else 1) * q
     return surface((t, breadth))
@@ -33,30 +39,46 @@ def shape_sheet(surface):
 
 
 def coverts(side, group, f, t, q, width):
+    sign = 1
     if not side:
         root = np.array([-0.062, 0.027 * f, 0.004])
         tip = np.array([-0.326 + 0.051 * f * f, 0.119 * f, 0.01])
     else:
         u = np.clip(f, 0, 1)
-        z = 0.043 + min(group, 4) * 0.005
+        sign = -1 if group in {0, 2, 4, 6, 8} else 1
+        arm = flight_arm(side)
+        y = 0.038 + u * 0.472
+        stations = np.abs(arm[:, 0, 1])
+        front = np.interp(y, stations, arm[:, 0, 0])
+        ridge = np.interp(y, stations, arm[:, 0, 2])
+        phase = np.sin(41 * f + group * 3.07 + side)
         if group < 4:
-            w = group / 3
-            y = 0.039 + u * (0.503 - 0.094 * w)
-            root = [0.057 + 0.053 * w, y * side, z - 0.012]
+            row = group // 2
+            y += 0.009 * row
+            root = [front - 0.079 + row * 0.034, y * side, ridge + 0.013 * sign]
             tip = [
-                -0.121 - 0.15 * np.sin(np.pi * u * 0.82) + 0.131 * w,
-                (0.071 + u * (0.528 - 0.061 * w)) * side,
-                z,
+                -0.156 - 0.089 * np.sin(np.pi * u * 0.91) + row * 0.074 + 0.012 * phase,
+                (0.061 + 0.544 * u + 0.027 * np.sin(2.84 * u)) * side,
+                ridge + sign * (0.03 + 0.006 * row + 0.002 * phase),
             ]
+            width *= 1.17
+        elif group < 8:
+            row = (group - 4) // 2
+            root = [front - 0.043 + row * 0.023, y * side, ridge + 0.019 * sign]
+            tip = [
+                front - 0.19 + 0.063 * row + 0.009 * phase,
+                (y + 0.013 + 0.071 * u) * side,
+                ridge + sign * (0.033 + 0.004 * row + 0.002 * phase),
+            ]
+            width *= 1.15
         else:
-            w = min(1.0, (group - 4) / 4.0)
-            y = 0.064 + u * 0.419
-            root = [0.128, y * side, z - 0.018]
+            root = [front - 0.008, (y - 0.005) * side, ridge + 0.007 * sign]
             tip = [
-                -0.063 + 0.102 * w - 0.037 * u,
-                (y + 0.027 + 0.04 * u) * side,
-                z + 0.007 * np.sin(3.0 * u),
+                front - 0.074 - 0.012 * phase,
+                (y + 0.046 + 0.01 * phase) * side,
+                ridge + sign * (0.037 + 0.0027 * phase),
             ]
+            width *= 1.16
         root, tip = map(np.array, (root, tip))
     sweep = tip - root
     cross = unit(np.cross([0.0, 0.0, 1.0], sweep))
@@ -66,7 +88,7 @@ def coverts(side, group, f, t, q, width):
         root
         + t[..., None] * sweep
         + face[..., None] * cross
-        + camber[..., None] * np.array([0.0, 0.0, 1.0])
+        + camber[..., None] * np.array([0.0, 0.0, sign])
     )
 
 

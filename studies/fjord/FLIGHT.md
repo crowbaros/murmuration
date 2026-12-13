@@ -20,10 +20,13 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | 0 | Rejoin the current world clock |
 | W or R | Meet the Witness on the wing or on the rock |
 | A | Fly alongside the Witness at sunset |
+| L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
 
 On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
+
+On another visit the bird curves towards the stone and fans its tail to brake. Its toes reach out before the wings close. The feet stay on the rock while the bird settles and draws its bill along the wing. A directed landing starts at sunset with `#landing&seed=9801`. For the continuous watch from shore add `&locked`. Once the bird has left, the same stone stays in the foreground and the Witness can return. In gentle mode a directed visit keeps the crow perched.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -56,6 +59,7 @@ Node.js with the built-in test runner is needed for the motion checks and for th
 ```sh
 node --test source/river/*.test.mjs
 python source/river/air_check.py
+python source/river/landing_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
@@ -69,7 +73,7 @@ The weather check samples the wrap points of the moving textures in five differe
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 
-The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
+The landing check tests the position of the toes against the triangles of the ledge, measures wing and tail clearance, and follows the tip of the bill near the wing coverts. The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 
 ## Record a take
 
@@ -78,6 +82,7 @@ With FFmpeg and ffprobe on PATH and libx264 available, choose a new filename. Th
 ```sh
 python source/river/record.py review/bank.mp4 --view alongside --moment 1150 --seconds 24 --samples 7
 python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --seconds 24 --samples 7 --locked
+python source/river/record.py review/landing.mp4 --view landing --moment 1275 --seconds 38 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```
 

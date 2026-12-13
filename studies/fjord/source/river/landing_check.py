@@ -1,0 +1,178 @@
+import struct
+
+import numpy as np
+from air_check import ASPECTS, Screen, margin
+from feathers import OUT, POINT
+from scipy.spatial import cKDTree
+from scope import Scope
+
+
+class Surface:
+    def __init__(self):
+        src = (OUT / "ledge.bin").read_bytes()
+        count, _ = struct.unpack_from("<II", src)
+        rock = np.frombuffer(src, POINT, count=count, offset=8)["where"] / 28000
+        nx = len(np.unique(rock[:, 0]))
+        x, y, self.z = rock.reshape(nx, -1, 3).transpose(2, 0, 1)
+        self.x = x[:, 0]
+        self.y = y[0]
+
+    def distance(self, p):
+        x, y, z = p.T
+        i = np.searchsorted(self.x, x).clip(1, len(self.x) - 1)
+        j = np.searchsorted(self.y, y).clip(1, len(self.y) - 1)
+        u = (x - self.x[i - 1]) / (self.x[i] - self.x[i - 1])
+        v = (y - self.y[j - 1]) / (self.y[j] - self.y[j - 1])
+        a = self.z[i - 1, j - 1]
+        b = self.z[i, j - 1]
+        c = self.z[i - 1, j]
+        d = self.z[i, j]
+        level = (
+            a + u * (b - a) + v * (c - a) + np.maximum(0, u + v - 1) * (d - b - c + a)
+        )
+        return np.where((u >= 0) & (v >= 0) & (u <= 1) & (v <= 1), z - level, np.inf)
+
+
+def relative(to_lens, shot):
+    root = shot["vigil"]
+    s, c = root["uBody"][2:]
+    a = 1 - 2 * s * s
+    b = 2 * s * c
+    offset = np.array([0, 0, 5.3]) - to_lens - root["uCentre"][:3]
+    return (offset / root["uCentre"][3]) @ np.array([[a, -b, 0], [b, a, 0], [0, 0, 1]])
+
+
+SEEDS = [9801, 1, 3, 5, 7, 11, 19, 345, 7431, 86, 921, 723]
+ARRIVAL = np.unique(
+    np.r_[
+        0.71,
+        np.arange(6.2, 9.36, 0.061),
+        np.arange(9.4, 10.36, 0.042),
+        9.6,
+        10.84,
+        11.031,
+        12.56,
+        13.97,
+        16.27,
+        17.33,
+        17.78,
+        18.5,
+        19.26,
+        23.4,
+        25.26,
+        26.72,
+    ]
+)
+
+
+def framing(source, test, locked, seeds):
+    margins = np.ones(4)
+    seam = 1
+    eye_margin = 1
+    offset = 0.0
+    for seed in seeds:
+        fixed = None
+        for t in ARRIVAL:
+            shot = source.fetch(t, 691, "landing", seed, locked=locked)
+            xy, xyz = test.project(shot)
+            m = margin(xy)
+            if t == 0.71:
+                assert m[0] > 1
+                continue
+            if t > 7.493:
+                margins = np.minimum(margins, m)
+                eye = xy[test.eye].mean(axis=0)
+                eye_margin = min(eye_margin, margin(eye[None]).min())
+                if source.size == (7680, 2160):
+                    seam = min(seam, abs(eye[0] - 0.5))
+                if source.size == (11520, 2160):
+                    seam = min(seam, abs(eye[0] - 1 / 3), abs(eye[0] - 2 / 3))
+            else:
+                margins[2:] = np.minimum(margins[2:], m[2:])
+            if t >= 9.6:
+                toes = xyz[test.ground] + shot["vigil"]["uCentre"][:3]
+                if fixed is None:
+                    fixed = toes
+                offset = max(offset, np.abs(toes - fixed).max())
+    return margins, eye_margin, seam, offset
+
+
+def contact(source, test, rock, seeds):
+    low = np.full(3, np.inf)
+    when = np.zeros(3)
+    example = np.zeros(3, dtype=int)
+    for seed in seeds:
+        for t in np.unique(
+            np.r_[
+                9.6,
+                27.4,
+                np.arange(7.76, 10.922, 0.019),
+                np.arange(11.1, 26, 0.51),
+                np.arange(26.1, 28.48, 0.026),
+            ]
+        ):
+            shot = source.fetch(t, 691, "landing", seed)
+            _, xyz = test.project(shot)
+            at = relative(xyz, shot)
+            values = np.array(
+                [
+                    rock.distance(at[mask]).min()
+                    for mask in (test.wings, test.tail, test.ground)
+                ]
+            )
+            if t >= 9.6 and t <= 27.4:
+                for side in [-1, 1]:
+                    toes = at[test.toes & (side * at[:, 1] > 0)]
+                    assert -0.009 < rock.distance(toes).min() < 0.004
+            example = np.where(values < low, seed, example)
+            when = np.where(values < low, t, when)
+            low = np.minimum(low, values)
+    return low, example, when
+
+
+def preen(source, test):
+    nearest = []
+    for t in np.arange(16.9, 19.6, 0.041):
+        shot = source.fetch(t, 691, "landing", 9801)
+        _, _, brush, _ = shot["vigil"]["uGroom"]
+        if brush < 0.99:
+            continue
+        _, xyz = test.project(shot)
+        tree = cKDTree(xyz[test.wings])
+        d, _ = tree.query(xyz[test.tip])
+        nearest.append(d.min())
+    assert len(nearest) > 8 and min(nearest) < 0.004 and max(nearest) < 0.012
+    print("Bill to coverts in metres", round(max(nearest), 5), flush=True)
+
+
+def main():
+    source = Scope(320, 180)
+    try:
+        test = Screen(source.ctx)
+        rock = Surface()
+        low, seeds, times = contact(source, test, rock, SEEDS)
+        print("clearance", low, seeds, times, flush=True)
+        assert np.isfinite(low).all()
+        assert low[0] > 0.002 and low[1] > 0.004 and -0.031 < low[2] < 0
+        preen(source, test)
+        for size in ASPECTS:
+            source.size = size
+            for fixed in (False, True):
+                m, eye, seam, delta = framing(source, test, fixed, SEEDS)
+                print(
+                    size,
+                    "shore" if fixed else "moving",
+                    m.round(4),
+                    round(eye, 3),
+                    round(seam, 3),
+                    round(delta, 7),
+                    flush=True,
+                )
+                assert m.min() > 0.019 and eye > 0.08 and seam > 0.057
+                assert delta < 0.00001
+    finally:
+        source.close()
+
+
+if __name__ == "__main__":
+    main()

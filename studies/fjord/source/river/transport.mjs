@@ -7,6 +7,7 @@ const cues = {
   a: 'alongside',
   w: 'witness',
   r: 'roost',
+  l: 'landing',
   g: 'great',
   p: 'passage',
   e: 'eclipse',
@@ -14,7 +15,7 @@ const cues = {
   t: 'still',
   i: 'inversion',
 }
-const light = { encounter: 691, eclipse: 7632, alongside: 1150, roost: 691 }
+const light = { encounter: 691, eclipse: 7632, alongside: 1150, roost: 691, landing: 1275 }
 
 function rectangle(params) {
   const wide = [3840, 2160]
@@ -61,7 +62,11 @@ function transport(params, preference, stamp) {
     paused = false
     offset = base - (time - epoch) * rate()
     options.cue = screening(name, base, id)
-    if (!fromLink && !['roost', 'witness', 'alongside'].includes(name) && !options.reduced)
+    if (
+      !fromLink &&
+      !['roost', 'landing', 'witness', 'alongside'].includes(name) &&
+      !options.reduced
+    )
       options.natural = false
   }
   function freeze(time) {

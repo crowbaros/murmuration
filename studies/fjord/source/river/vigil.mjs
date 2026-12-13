@@ -44,6 +44,176 @@ function held(t, seed) {
   return { head: xyz(ax + detail, ay + detail, az - 0.76 * detail), lift, eye }
 }
 
+function patient(t, seed) {
+  const i = Math.floor(t / 3.04)
+  const glance = (j) => {
+    const r = random(seed ^ Math.imul(j, 98721), 871)
+    return [
+      r(-0.115, 0.109),
+      r(-0.171, 0.265),
+      r(-0.827, 0.622),
+      r(-0.014, 0.02),
+      r(0.06, 2.29),
+      r(0.154, 0.374),
+      r(),
+    ]
+  }
+  const pose = glance(i)
+  const before = glance(i - 1)
+  const q = t - i * 3.04 - pose[4]
+  const turn = ease(0, pose[5], q)
+  const at = (k) => mix(before[k], pose[k], turn)
+  const eye = pose[6] < 0.65 ? hill(q, -0.042, 0.035, 0.059, 0.193) : 0
+  const detail = 0.0052 * sin(t * 2.19) + 0.0037 * cos(t * 4.32)
+  return { head: xyz(at(0) + detail, at(1) + detail, at(2) - detail), lift: at(3), eye }
+}
+
+function landingTime(q) {
+  const a = q < 0 ? 0.57 : 0.38
+  const b = q < 0 ? 3.14 : 1.87
+  const t = Math.abs(q)
+  const x = clamp((t - a) / (b - a))
+  return 0.363 * q + Math.sign(q) * 0.637 * ((b - a) * x * x * x * (1 - 0.5 * x) + max(0, t - b))
+}
+
+function approachPath(s, seed, yaw) {
+  const r = random(seed, 3461)
+  const pace = r(8.63, 10.81)
+  const turn = r(1.713, 1.805)
+  const far = r(2.91, 3.27)
+  const bank = r(0.94, 1.07)
+  const lead = r(0.361, 0.58)
+  function course(t) {
+    const entry = ease(0, 0.746, t / bank)
+    const bearing =
+      mix(yaw * 0.34, -turn, entry) -
+      0.328 * ease(0.84, 1.91, t) -
+      (far - turn - 0.328) * ease(1.61, 4.57, t)
+    const speed = 0.491 + 2.939 * (1 - exp(-1.93 * t)) + (pace - 3.43) * ease(0.22, 2.723, t)
+    return [bearing, speed]
+  }
+  let x = 0,
+    y = 0
+  const steps = 64
+  for (let i = 0; i <= steps; i++) {
+    const [angle, speed] = course((s * i) / steps)
+    const length = (s * speed * (i === 0 || i === steps ? 1 : i % 2 ? 4 : 2)) / (3 * steps)
+    x -= length * cos(angle)
+    y -= length * sin(angle)
+  }
+  const [bearing, speed] = course(s)
+  const rollSpeed = (course(s - 0.002)[0] - course(s + 0.002)[0]) / 0.004
+  const z = (t) =>
+    (0.219 + 0.18 * exp(-3.73 * t) + 0.096 * cos(0.691 * t)) * t +
+    lead * (1 - exp(-1.126 * t * t)) +
+    0.38 * ease(1.44, 4.87, t)
+  const grade = (z(s + 0.002) - z(s - 0.002)) / 0.004
+  return {
+    x,
+    y,
+    z: z(s),
+    bearing,
+    roll: -Math.atan2(rollSpeed * speed, 10.37),
+    pitch: Math.atan2(grade, speed),
+  }
+}
+
+function alight(q, seed, yaw) {
+  const t = landingTime(q)
+  const s = max(0, -t)
+  const r = random(seed, 2401)
+  const tempo = r(3.54, 4.02)
+  const brake = hill(t, -0.764, -0.163, 0.016, 0.274)
+  const wing = 1 - ease(0.029, 0.497, t)
+  const body = 1 - ease(-0.202, 0.157, t)
+  const retract = 1 - ease(-0.474, -0.147, t)
+  const airborne = 1 - ease(-0.089, 0, t)
+  const reach = hill(t, -0.417, -0.157, -0.144, -0.037)
+  const spread = hill(t, -0.923, -0.253, 0.073, 0.347)
+  const hit = hill(t, -0.068, 0.103, 0.133, 0.451)
+  const path = approachPath(s, seed, yaw)
+  const frequency = tempo * t + 0.064 * sin(2.71 * t) + 0.134 * ease(-0.46, 0.0, t)
+  const beat = sun * frequency + 0.36
+  const lift = 0.558 + (0.073 - 0.21 * ease(0.28, 1.71, s)) * cos(2.14 * s)
+  const working = hill(t, -0.989, -0.512, -0.235, -0.037)
+  const glide = hill(s, 0.647, 1.04, 2.16, 2.87) + hill(s, 3.45, 4.126, 5.72, 6.47)
+  const power =
+    (0.63 * working + lift * (1 - working)) * (1 - 0.91 * glide) * (1 - ease(-0.192, 0.034, t))
+  const open =
+    0.119 + 0.039 * sin(3.65 * s) + 0.084 * glide + 0.293 * hill(t, -0.92, -0.573, -0.229, -0.171)
+  const settle = ease(-0.202, 0.018, t)
+  const elevated = 1.043 - 0.512 * ease(0.03, 0.349, t)
+  const shoulder = mix(open + power * cos(beat), elevated, settle)
+  const wrist = mix(open - 0.033 + power * cos(beat - 0.575), elevated + 0.089, settle)
+  const bend = mix(
+    -0.12 + 0.448 * power * sin(beat - 0.29),
+    0.092 - 0.176 * ease(0.013, 0.27, t),
+    settle
+  )
+  const sweep = mix(
+    0.112 + 0.47 * power * max(0, -sin(beat - 0.12)),
+    0.031 + 0.371 * ease(0.032, 0.335, t),
+    settle
+  )
+  const pitch =
+    mix(path.pitch - 0.058, -0.391, ease(-0.646, -0.126, t)) * (1 - ease(-0.146, 0.118, t))
+  const tilt = path.roll + 0.021 * sin(4.08 * s) * ease(0.17, 0.71, s)
+  const turn = (path.bearing - yaw) * (1 - ease(-0.186, 0.016, t))
+  const heave = 0.016 * power * cos(beat - 0.246) * ease(0.08, 0.25, s)
+  const touch = 0.032 * hill(t, -0.511, -0.057, 0.01, 0.158)
+  const dx = path.x * cos(yaw) + path.y * sin(yaw) - touch
+  const dy = -path.x * sin(yaw) + path.y * cos(yaw)
+  const head = xyz(-0.69 * tilt, -0.531 * pitch + 0.065 + 0.177 * brake, 0.123 * tilt)
+  return {
+    uReach: [wing, body, retract, airborne],
+    uHeading: xyz(tilt, pitch, turn),
+    uDeparture: [dx / 0.545, dy / 0.545, (path.z + heave) / 0.545, 0],
+    uDrive: [shoulder, wrist, bend, sweep],
+    body,
+    push: hit,
+    head,
+    spread,
+    reach,
+    brake,
+  }
+}
+
+function turnTo(start, target, weight) {
+  const dot = start.reduce((sum, v, i) => sum + v * target[i], 0)
+  const angle = Math.acos(clamp(dot, -1, 1))
+  if (angle < 0.00001) return start
+  const a = sin(angle * (1 - weight)) / sin(angle)
+  const b = sin(angle * weight) / sin(angle)
+  return start.map((v, i) => a * v + b * target[i])
+}
+
+function smoothWing(q, watch, scan) {
+  const { wait, seed } = watch
+  if (wait < 14.53) return [0, 0, 0, 0]
+  const r = random(seed, 2357)
+  if (!watch.arrive && r() < 0.43) return [0, 0, 0, 0]
+  const t = (q + wait * 0.524 + r(-0.43, 0.43)) * r(0.87, 1.16)
+  const reach = hill(t, -1.92, -1.16, 0.696, 1.32)
+  const stroke = hill(t, -1.038, -0.467, -0.34, 0.053) + hill(t, 0.074, 0.585, 0.797, 1.28)
+  const lift = hill(t, -1.24, -0.953, -0.504, -0.261) + hill(t, -0.122, 0.064, 0.52, 0.729)
+  const spread = hill(t, -1.911, -0.823, 0.48, 1.36)
+  const shake = hill(t, 1.172, 1.453, 1.67, 2.31)
+  const pitch = 0.364 + 0.255 * lift - 0.031 * stroke
+  const yaw = -1.938 - 0.36 * stroke
+  const roll = 0.138 - 0.19 * stroke
+  const turn = xyz(roll, pitch, yaw)
+  if (reach > 0) {
+    scan.head = turnTo(scan.head, turn, reach)
+    scan.lift = mix(scan.lift, 0.061 - 0.017 * lift, reach)
+    scan.eye = max(
+      scan.eye * (1 - reach),
+      hill(t, -1.621, -1.54, -1.483, -1.342),
+      hill(t, 0.873, 0.935, 0.98, 1.093)
+    )
+  }
+  return [reach, spread, lift, shake * sin(20.71 * t)]
+}
+
 function launchTime(q) {
   const a = 0.176,
     b = 1.81
@@ -101,40 +271,59 @@ function discover(t, shot, options = {}) {
   if (!event) return null
   const { at, seed, wait, approach } = event
   const q = t - at
-  const r = random(seed, 701)
+  const r = random(event.site ?? seed, 701)
+  const touch = q + wait
+  const flyIn = event.arrive && !options.reduced
   const fixed = options.locked || options.reduced
   const away = !options.reduced && event.depart
   const [cx, cy, w, h] = shot.common.uWorld
   const ratio = w / h
   const narrow = 1 - ease(1.29, 1.846, ratio)
   const pair = ease(2.52, 3.21, ratio) * (1 - ease(3.89, 4.8, ratio))
-  const arrival = fixed ? 1 : ease(-wait - approach, -wait, q)
+  const arrival = fixed ? 1 : ease(-approach, flyIn ? -7.1 : 0, touch)
   const leave = fixed ? 0 : ease(3.2, 3.2 + approach, q)
   const enter = arrival * (1 - leave)
   if (!fixed && enter <= 0) return null
-  const reach = r(1.57, 1.83)
-  const portrait = 1.985 / w
+  const reach = r(1.638, 1.846)
+  const portrait = 2.333 / w
   const closest = max(reach / h, portrait)
-  const hold = fixed ? 0 : ease(-wait - 1.82, -1.4, q)
-  const pull = away ? (fixed ? 1 : ease(-5.27, 1.56, q)) : 0
-  const jump = max(closest, 4.06 / h, 3.24 / w)
+  const hold = fixed ? 0 : ease(-wait + (flyIn ? 1.01 : -1.82), -1.4, q)
+  const widen = flyIn && !fixed ? 1 - ease(-1.58, 6.35, touch) : 0
+  const pull = away ? (fixed ? 1 : max(widen, ease(-5.27, 1.56, q))) : widen
+  const jump = fixed ? max(closest, 4.51 / h, 6.671 / w) : max(closest, 4.06 / h, 3.24 / w)
+  const follow = flyIn && !fixed ? 1 - ease(-1.38, 4.67, touch) : 0
   const distance =
-    mix(closest * (1 + 0.283 * (1 - arrival) - 0.043 * hold), jump, pull) * (1 + 0.09 * leave)
-  const privateBay = mix(r(-0.196, -0.112), 0.044, narrow)
+    mix(
+      closest * (1 + 0.283 * (1 - arrival) - 0.043 * hold),
+      mix(jump, max(4.37 / h, 6.21 / w), follow),
+      pull
+    ) *
+    (1 + 0.09 * leave)
+  const privateBay = mix(r(-0.14, -0.096), 0.044, narrow)
   const home = mix(privateBay * h, -w * 0.207, pair)
   const sweep = (1 - arrival) * (w * 0.672 + h * 1.96) + leave * (w * 0.633 + h * 1.91)
-  const spot =
-    mix(home + 0.038 * hold * h, mix(-min(0.28 * h, 0.15 * w), -w * 0.214, pair), pull) - sweep
+  const left = mix(-min(0.28 * h, 0.15 * w), -w * 0.214, pair)
+  const aim = mix(min(0.228 * h, 0.117 * w), -0.159 * w, pair)
+  const viewPoint = fixed
+    ? mix(min(0.164 * h, 0.094 * w), -0.152 * w, pair)
+    : mix(left, aim, follow)
+  const spot = mix(home + 0.038 * hold * h, viewPoint, pull) - sweep
   const stacked = ease(0.77, 0.85, ratio) * (1 - ease(0.938, 1.02, ratio))
   const y =
-    cy + h * mix(mix(0.162, 0.296, ease(0.646, 1.368, ratio)), 0.239 + 0.044 * stacked, pull)
+    cy +
+    h *
+      mix(
+        mix(0.162, 0.296, ease(0.646, 1.368, ratio)),
+        0.239 + 0.044 * stacked + 0.048 * follow,
+        pull
+      )
   const x = cx + spot
   const yaw = r(0.137, 0.321)
   const focus = r(0.0062, 0.0106) * min(1, 1.91 / closest)
   const opening = hill(
     q,
-    -wait - 0.63 * approach,
-    -wait + 0.287,
+    -wait - (flyIn ? 4.18 : 0.63 * approach),
+    -wait + (flyIn ? -0.87 : 0.287),
     away ? 0.48 : 1.68,
     away ? 3.41 : 6.71
   )
@@ -143,9 +332,17 @@ function discover(t, shot, options = {}) {
   const rhythm = r(0.362, 0.517)
   const breath =
     sin(t * rhythm * sun + angle + 0.197 * sin(t * 0.97)) * 0.75 + 0.14 * sin(t * 5.2 + angle)
-  const scan = held(q, seed)
-  const f = liftOff(away ? min(q, 14) : -8, seed)
-  if (away && q >= 14) f.uDeparture[3] = 1
+  const scan = options.reduced ? patient(t, seed) : held(q, seed)
+  const grooming = options.reduced ? [0, 0, 0, 0] : smoothWing(q, event, scan)
+  const landing = flyIn && touch < 1.48
+  const f = landing ? alight(max(-10, touch), seed, yaw) : liftOff(away ? min(q, 14) : -8, seed)
+  if (landing) {
+    const transition = ease(0.29, 1.47, touch)
+    scan.head = turnTo(f.head, scan.head, transition)
+    scan.eye = mix(hill(touch, 0.326, 0.414, 0.457, 0.562), scan.eye, transition)
+    scan.lift *= transition
+  }
+  if ((away && q >= 14) || (landing && touch < -8.89)) f.uDeparture[3] = 1
   const still = 1 - f.body
   const load = f.push
   const eyes = scan.eye * still
@@ -155,7 +352,12 @@ function discover(t, shot, options = {}) {
   const cloak = still * (0.0039 * wind.gust + 0.00043)
   const tuck = 0.035 * lean - 0.019 * trim
   shot.common.uFocus = [
-    focus * min(1, closest / distance) * (fixed ? 1 - (away ? ease(0.48, 3.41, q) : 0) : opening),
+    max(
+      shot.common.uFocus[0],
+      focus *
+        min(1, closest / distance) *
+        (fixed && !flyIn ? 1 - (away ? ease(0.48, 3.41, q) : 0) : opening)
+    ),
     0,
   ]
   return {
@@ -174,7 +376,8 @@ function discover(t, shot, options = {}) {
       0.024 * still * sin(0.697 * t),
       scan.lift * still,
     ],
-    uVigil: [eyes, 0, 0, 0],
+    uGroom: grooming,
+    uVigil: [eyes, f.spread ?? 0, f.reach ?? 0, f.brake ?? 0],
     uPassing: [0, 1, wind.clearing * 0.62, 0],
     uReach: f.uReach,
     uHeading: f.uHeading,

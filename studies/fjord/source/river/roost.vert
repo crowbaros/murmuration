@@ -14,6 +14,8 @@ uniform vec4 uBreath;
 uniform vec4 uPoise;
 uniform vec4 uReach;
 uniform vec4 uHeading;
+uniform vec4 uVigil;
+uniform vec4 uGroom;
 uniform vec4 uDrive;
 uniform vec4 uDeparture;
 out vec3 plumeNormal;
@@ -42,22 +44,39 @@ void main() {
     float head = aBend.x / 127.;
     vec3 articulation = vec3(.107, .0, .47);
     if (region == 0) {
+        if (kind == 3) {
+            float tuck =
+                uGroom.x * head * smoothstep(.327, .515, p.z) * smoothstep(-.04, .064, -p.y);
+            p.xy -= tuck * vec2(.296, .58) * (p.xy - vec2(.129, 0.));
+        }
         vec4 neck = normalize(mix(vec4(.0, .0, .0, 1.), uHead, head));
         n = spin(neck, n);
         p = articulation + spin(neck, p - articulation);
         p.z += uPoise.w * head;
+        p.y -= .018 * uGroom.x * head;
+        p.x -= .021 * uGroom.x * head;
         float barb = sat(aBend.w / 127.);
         float flutter = sin(48. * p.z + 17. * p.x + uBreath.z) * smoothstep(.09, .33, p.z);
         float pulse = uBreath.x * (1. - head) * weight;
+        p += (.003 + .0032 * barb) * uGroom.w * (1. - head) * normalize(vec3(p.xy, p.z - .302));
         float ripple = kind <= 4 ? uBreath.y * barb * barb * flutter * (1. - head) : .0;
         p += (ripple + .0021 * pulse) * normalize(vec3(1., sign(p.y), -.24));
     } else if (region == 2) {
         vec2 root = vec2(-.111, .169);
-        p.xz = tilt(p.xz - root, uPoise.y) + root;
-        n.xz = tilt(n.xz, uPoise.y);
+        float rudder = uPoise.y - .372;
+        p.xz = tilt(p.xz - root, rudder) + root;
+        n.xz = tilt(n.xz, rudder);
         p.y += (root.x - p.x) * uPoise.z;
     } else if (region == 3) {
         float span = sign(p.y);
+        float handover = smoothstep(.015, .129, abs(p.y));
+        float lift = (span < 0. ? uGroom.y : .0) * handover;
+        float press = (span < 0. ? uGroom.z : .0) * handover;
+        float freeEdge = uGroom.w * handover;
+        p.y += span * (lift * .017 + .009 * freeEdge);
+        float raise = .037 * lift + .011 * freeEdge - .017 * press;
+        p.xz = tilt(p.xz - vec2(.086, .387), -raise) + vec2(.086, .387);
+        n.xz = tilt(n.xz, -raise);
         p.y += span * (.0012 * uBreath.x + .0021 * uPoise.y);
         p.z += uPoise.y * (p.x - .127) * -.39;
     }
@@ -111,15 +130,21 @@ void main() {
             n = mix(n, normal * (dot(normal, n) < 0. ? -1. : 1.), open);
         } else {
             float align = region == 4 ? retract : stretch;
+            if (region == 0 && uVigil.y > 0.) {
+                vec4 turn = normalize(mix(vec4(.0, .0, .0, 1.), uHead, head * uVigil.y));
+                vec3 at = vec3(.169, 0., .069);
+                dest = at + spin(turn, dest - at);
+                normal = spin(turn, normal);
+            }
             if (region == 2) {
-                float rudder = uPoise.y * (1. - stretch) + .121 * stretch;
+                float rudder = uPoise.y * (1. - stretch) + .121 * stretch - .052 * uVigil.y;
                 dest.xz = tilt(dest.xz - vec2(-.13, 0.), rudder) + vec2(-.13, 0.);
                 normal.xz = tilt(normal.xz, rudder);
-                dest.y *= 1. + .167 * stretch;
+                dest.y *= 1. + .167 * stretch + .472 * uVigil.y;
             }
             vec3 v = p - centre;
             if (region == 4) {
-                v.x += .073 * retract * (1. - weight);
+                v.x += (.073 * retract + .051 * uVigil.z) * (1. - weight);
                 v.z -= .092 * sin(pi * retract) * (1. - weight);
             }
             p = mix(v, dest, align);

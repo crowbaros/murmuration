@@ -30,8 +30,11 @@ class Screen:
         self.ground = (region[chosen] == 4) & (attrs["flex"][chosen, 1] == 0)
         self.eye = kind[chosen] == 5
         self.ice = kind[chosen] == 21
+        self.toes = kind[chosen] == 28
+        self.tip = (kind[chosen] == 11) & (attrs["where"][chosen, 0] > 10225)
         self.fingers = kind[chosen] == 18
         self.wings = region[chosen] == 3
+        self.tail = region[chosen] == 2
         self.count = np.count_nonzero(chosen)
         points = ctx.buffer(attrs[chosen].copy())
         target = ctx.buffer(shape[chosen].copy())

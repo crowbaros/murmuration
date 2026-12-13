@@ -487,7 +487,7 @@ class Bird(Skin):
                 24,
                 r(-8.0, 2.0),
                 0.65,
-                covert=(8, f),
+                covert=(9, f),
             )
         stretched = flight_arm(side)
         span = abs(stretched[:, :, 1])

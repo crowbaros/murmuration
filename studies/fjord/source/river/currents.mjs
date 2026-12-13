@@ -122,7 +122,14 @@ function procession(i) {
   if (gap > 169 && ledge.squall < 0.443 && ledge.night < 0.827 && scout() < likelyRest) {
     const wait = scout(8.8, 21.63),
       approach = scout(12.3, 19.67)
-    events[0].watch = { at: lift, seed: hash(seed, 407), wait, approach, depart: scout() > 0.173 }
+    events[0].watch = {
+      at: lift,
+      seed: hash(seed, 407),
+      wait,
+      approach,
+      depart: scout() > 0.173,
+      arrive: scout() < 0.54,
+    }
   }
   if (archive.size > 24) archive.clear()
   archive.set(i, events)
@@ -163,9 +170,17 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
-  if (name === 'roost') {
-    const at = time + 18.4
-    const watch = { at, seed: seed >>> 0, wait: 10.5, approach: 10.6, depart: true }
+  if (name === 'roost' || name === 'landing') {
+    const arrive = name === 'landing'
+    const at = time + (arrive ? 27.4 : 18.4)
+    const watch = {
+      at,
+      seed: seed >>> 0,
+      wait: arrive ? 17.8 : 10.5,
+      approach: arrive ? 17.8 : 10.6,
+      depart: true,
+      arrive,
+    }
     return {
       motif: 'free',
       at,
@@ -420,17 +435,18 @@ function score(t, width, height, options = {}) {
   }
   const fixed = options.locked || reduced
   const directed = cue?.watch
-  const visit =
-    directed && (fixed || t <= directed.at + directed.approach + 4)
-      ? directed
-      : fixed
-        ? null
-        : (events.find((e) => {
-            if (!e.watch || (cue && e.watch.at < cue.at + 97 && e.watch.at > cue.at - 111))
-              return false
-            const { at, wait, approach } = e.watch
-            return t >= at - wait - approach && t < at + approach + 4
-          })?.watch ?? null)
+  const current = events.find((e) => {
+    if (!e.watch || (cue && e.watch.at < cue.at + 97 && e.watch.at > cue.at - 111)) return false
+    const { at, wait, approach } = e.watch
+    return t >= at - wait - approach && t < at + approach + 4
+  })?.watch
+  let visit = fixed ? null : (current ?? null)
+  if (directed && (fixed || t <= directed.at + directed.approach + 4)) {
+    visit =
+      fixed && !reduced && current && t > directed.at + 24
+        ? { ...current, site: directed.seed, arrive: true, depart: true }
+        : directed
+  }
   const groups = families(air, events, cue, reduced)
   const { world, travel } = compose(t, span, rise, { ...options, aspect }, sky, events, groups)
   if (hold)

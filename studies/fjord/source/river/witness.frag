@@ -50,7 +50,14 @@ vec3 gneiss(vec3 n, vec3 v) {
     vec2 far = (at - vec2(.003, .051)) / vec2(.109, .031);
     float cover = .576 * ellipse(near) + .52 * ellipse(far) +
                   .32 * ellipse((at - vec2(-.093, -.016)) / vec2(.35, .207));
-    stone *= 1. - cover * (1. - max(uDeparture.w, uReach.z));
+    float contact =
+        1. - max(uDeparture.w, max(uReach.z, smoothstep(.012, .383, length(uDeparture.xyz))));
+    stone *= 1. - cover * contact;
+    float gold = uSun.z * (1. - .51 * contact * cover);
+    float glint =
+        spec(n, v, vec3(-.092, .85, .38), 29.) * sat(.24 + 1.71 * strata) * (.63 + water * .57);
+    stone *= mix(vec3(1.), vec3(1.127, 1.019, .934), gold);
+    stone += vec3(.381, .212, .099) * gold * glint * (.76 + fleck);
     stone *= 1. - .731 * uLight.y - .31 * uLight.z;
     return stone;
 }
@@ -393,6 +400,20 @@ void main() {
         c += vec3(.03, .116, .162) * smoothstep(.73, .991, vane.x) *
              (.63 + .37 * spec(n, v, vec3(-.44, .28, .81), 8.));
     }
+    float glow = uSun.z;
+    float silk = (kind > 0 && kind < 5) || (kind > 15 && kind < 26) ? .51 + .49 * sqrt(open) : .39;
+    float leading = sat(.476 - .246 * n.x + .52 * n.z);
+    float backlit = pow(rim, 1.52) * leading * (.453 + .71 * open);
+    float scatter = glow * (.76 + .24 * field.r) * silk;
+    if (kind < 5) backlit *= .42 + .33 * smoothstep(.27, .58, localPosition.z);
+    if (kind == 3) backlit *= .62;
+    float warm = spec(n, v, vec3(-.43, .91, .73), 7.2);
+    if (kind != 21 && kind != 22) {
+        c *= mix(vec3(1.), vec3(1.137, 1.032, .927), glow * (.39 + .61 * leading));
+        c += vec3(.402, .224, .109) * scatter * (backlit + .143 * warm);
+    }
+    c +=
+        vec3(.113, .141, .201) * pow(rim, 1.37) * sat(.34 + n.x * .43 + .29 * n.z) * uMoon.z * silk;
     if (kind == 5 || kind == 6) {
         float shade = smoothstep(-.156, .08, signal.y - (1.45 - 2.73 * uVigil.x));
         c = mix(c, vec3(.079, .107, .143) * (.78 + .252 * grain), shade);
