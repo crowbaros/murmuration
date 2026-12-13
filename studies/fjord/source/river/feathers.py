@@ -174,6 +174,32 @@ def outlying(name, material, h, w):
     return 0, 0, 0.0
 
 
+def fingers(blades, rows, side):
+    _, length, width, _ = blades.shape
+    t = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, length))
+    index = rows[:, None, None]
+    along = t[None, :, None]
+    rim = blades - blades[:, :, width // 2 : width // 2 + 1]
+    finger = ramp(index, 1.9, 4.2) * (1 - ramp(index, 8.1, 9.9))
+    notch = ramp(along, 0.46 + 0.05 * np.sin(index * 2.6), 0.72)
+    emargination = 0.239 + 0.121 * (rim[:, :, :, 0] > 0)
+    emargination -= 0.194 * ramp(along, 0.816, 0.996)
+    blades -= rim * (notch * finger * emargination)[:, :, :, None]
+    reach = np.array(
+        [0.0, 0.003, 0.011, 0.034, 0.051, 0.058, 0.046, 0.039, 0.018, 0.004]
+    )[index]
+    blades[:, :, :, 1] += side * reach * along**1.61
+    blades[:, :, :, 0] -= (
+        finger * (0.031 + 0.012 * np.cos(index * 3.7)) * along**2.27
+        + finger * 0.029 * along**8.41
+    )
+    blades[:, :, :, 1] -= side * 0.013 * finger * along**12.2
+    blades[:, :, :, 2] += (
+        finger * (0.023 + 0.012 * np.sin(1.7 * index + side)) * along**3
+    )
+    return blades
+
+
 def batches(name, rng, res):
     src = np.load(DRAFTS / (name + ".npz"))
     verts = src["P"]
@@ -216,6 +242,16 @@ def batches(name, rng, res):
             + np.arange(w)[None, None, :]
         )
         v = verts[grid]
+        if title == "Flight feather":
+            order = np.searchsorted(src["vanes"][:, 1], start[chosen]).astype(int)
+            assert np.array_equal(src["vanes"][order, 1], start[chosen])
+            v = fingers(v, order, -1 if name == "Right wing" else 1)
+            verts[grid] = v
+        if title == "Tail":
+            along = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, h))
+            v[:, :, :, 0] -= 0.049 * along[None, :, None]
+            v[:, :, :, 1] *= 1 + 0.042 * along[None, :, None]
+            verts[grid] = v
         if title == "Lesser covert" and h == 7:
             mid = v[:, :, w // 2 : w // 2 + 1, :]
             rachis = mid.copy()

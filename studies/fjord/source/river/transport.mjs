@@ -4,6 +4,7 @@ import { screening } from './currents.mjs'
 const epoch = 1767225600
 const cues = {
   1: 'encounter',
+  a: 'alongside',
   w: 'witness',
   r: 'roost',
   g: 'great',
@@ -13,7 +14,7 @@ const cues = {
   t: 'still',
   i: 'inversion',
 }
-const light = { encounter: 691, eclipse: 7632, roost: 691 }
+const light = { encounter: 691, eclipse: 7632, alongside: 1150, roost: 691 }
 
 function rectangle(params) {
   const wide = [3840, 2160]
@@ -60,7 +61,7 @@ function transport(params, preference, stamp) {
     paused = false
     offset = base - (time - epoch) * rate()
     options.cue = screening(name, base, id)
-    if (!fromLink && name !== 'roost' && name !== 'witness' && !options.reduced)
+    if (!fromLink && !['roost', 'witness', 'alongside'].includes(name) && !options.reduced)
       options.natural = false
   }
   function freeze(time) {

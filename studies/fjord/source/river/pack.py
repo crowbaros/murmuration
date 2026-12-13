@@ -40,6 +40,7 @@ def assemble():
     modules = []
     for k in [
         "weather",
+        "alongside",
         "kin",
         "director",
         "currents",

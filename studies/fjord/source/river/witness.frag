@@ -77,7 +77,7 @@ vec3 iris(vec3 n, vec3 v) {
         float reflected = pow(1. - sat(dot(n, v)), 2.);
         vec2 centre = vec2(.162, .283);
         vec2 diff = (signal - centre) * vec2(1., 1.33);
-        float catchLight = exp(-dot(diff, diff) * 49.);
+        float catchLight = exp(-dot(diff, diff) * 43.);
         catchLight += .433 * ellipse((diff - vec2(.154, .028)) / .052);
         return wet * .62 + vec3(.064, .093, .151) * smoothstep(.03, .66, n.z) + shine * .289 +
                catchLight * vec3(.81, .914, .974) + reflected * .11;
@@ -215,6 +215,13 @@ void main() {
             float ripple = furrows(path, 42. + vane.z * 24.);
             float wear =
                 textureLod(uWeather, vec3(path * 3.66, signal.y * 2.31, vane.z), 0.).y - .5;
+            float strip = path + .01 * micro + .0039 * cos(41. * path + 23.7 * vane.z);
+            float fit = 1. - smoothstep(.34, 1.7, fwidth(strip) * 155.);
+            vec2 filaments =
+                textureLod(uWeather, vec3(strip * 2.15, signal.y * .96, vane.z), .0).rg - .5;
+            float fine = fit * (.45 * filaments.g + .261 * filaments.r);
+            float breaks = furrows(strip, 29.81 + 7.61 * vane.z);
+            float ribs = furrows(strip, 52.05 + 3.71 * vane.z);
             float vaneShade = .72 + .239 * root + .075 * seam + .107 * softness;
             float crease = exp(-seam * 6.42) - exp(-seam * 24.);
             float edgeWidth = max(fwidth(signal.y), .00001);
@@ -223,12 +230,19 @@ void main() {
             shaft *= min(1., pen * 2.24 / edgeWidth) * (1. - smoothstep(.79, .996, vane.x));
             c *= vaneShade *
                  (1. - .116 * crease + .261 * ridge + .138 * ripple + .137 * wear + .097 * micro);
-            c += vec3(.152, .191, .24) * shaft * (.58 + .42 * leading + .61 * arc);
+            c += vec3(.152, .191, .24) * shaft * (.35 + .31 * leading + .57 * arc);
             c -= vec3(.017, .022, .025) * bell((abs(signal.y) - .0019) / .00165) *
                  (.37 + .63 * root);
             c += vec3(.037, .053, .09) * (.014 + .149 * leading + .36 * gloss + .137 * arc) *
                  (.29 + .557 * softness + .18 * seam);
-            c *= 1. - .116 * layer * (.45 + .55 * softness);
+            c *= 1. - .146 * layer * (.45 + .55 * softness);
+            c *= .887 + fine + .132 * breaks + .098 * ribs + .106 * softness + .036 * sheen;
+            c *= .834 + .166 * smoothstep(.389, .761, vane.x);
+            float fray = smoothstep(.863, 1., seam + .27 * filaments.g * fit);
+            float tips = smoothstep(.81, 1., vane.x);
+            vec3 shine = vec3(.173, .226, .284) * (.58 + .234 * leading + .54 * arc + .53 * gloss);
+            c += shine * (.13 * fray + .09 * tips) * (.67 + .37 * root + fine);
+            c += vec3(.088, .1, .125) * (.21 + .046 * breaks) * sheen * softness;
             float edge = exp(-33. * abs(root - .941)) * layer;
             c -= vec3(.016, .018, .023) * edge;
         } else if (kind == 24 || kind == 23) {
@@ -236,8 +250,22 @@ void main() {
             float facing = sat(.52 + .47 * tilt);
             float mantle = 1. - smoothstep(.18, .774, abs(localPosition.y));
             vec3 blue = vec3(.132, .176, .232) * (.61 + .417 * leading);
-            c = mix(c, blue, .39 * mantle);
-            c *= .959 + .095 * sheet + .086 * micro + .056 * facing;
+            c = mix(c, blue, .203 * mantle);
+            float dist = signal.x - 1.13 * abs(signal.y) + .00237 * micro;
+            float downy =
+                textureLod(uWeather, vec3(dist * 4.14, signal.y * 1.92, vane.z), 0.).g - .5;
+            float barb = (.5 * furrows(dist, 118.) + .5 * furrows(dist, 62.)) *
+                         (1. - smoothstep(.35, 1.65, 228. * fwidth(dist)));
+            float ends = smoothstep(.716, 1., vane.x + .291 * downy);
+            float edge = smoothstep(.51, .97, seam);
+            float rachis = exp(-seam * 19.);
+            c *= .736 + .113 * sheet + .123 * micro + .068 * facing + .24 * downy + .121 * barb +
+                 .093 * rachis + .138 * ends;
+            c *= .76 + .24 * sqrt(open);
+            c += vec3(.045, .067, .091) * (.14 * edge + .187 * ends) *
+                 (.65 + .43 * gloss + .34 * leading);
+            c += vec3(.054, .071, .097) * gloss * (.07 + .31 * root + .232 * edge);
+            c *= .867 + .127 * smoothstep(.074, .369, abs(localPosition.y));
             c += vec3(.01, .023, .036) * rim * leading * softness;
         }
     } else if (kind < 5) {
@@ -265,6 +293,19 @@ void main() {
          sat(.48 + rim + .42 * n.z);
     c = mix(c, vec3(.486, .594, .718) * (.54 - .26 * uLight.y), fog);
 #ifndef ROOST
+    if (kind == 21 && uPassing.x < .5) {
+        float cyan = smoothstep(.08, .57, dorsal) * smoothstep(.503, .883, vane.x);
+        c += vec3(.005, .136, .211) * cyan * (.291 + .56 * sat(n.z + .19) + .182 * rim) *
+             (1. - .36 * uLight.y);
+    }
+    if (kind >= 18 && kind <= 25) {
+        float hue = sat(.53 + .58 * n.z - .22 * n.x);
+        float sunward = sat(.45 + .82 * n.y - .178 * n.x);
+        float boundary = pow(rim, 1.71) * (.146 + .784 * sunward + .21 * hue);
+        float red = uSun.z * .91 + .31 * uLight.x;
+        c *= mix(vec3(.918, .943, .965), vec3(1.061, 1.044, 1.01), hue);
+        c += vec3(.253, .134, .046) * boundary * red * (.6 + .4 * sqrt(open));
+    }
     if (uPassing.x > 2.5) {
         float wet = 1. - smoothstep(.9, 7., uCentre.z + uTravel.z);
         float shine = .24 + .76 * sat(.44 - n.z);

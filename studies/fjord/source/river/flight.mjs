@@ -1,5 +1,6 @@
 import { random, clamp, ease, hill, mix, suspended, sun } from './weather.mjs'
 
+import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 
 const { cos, sin, tan, atan2, max, min, exp, abs, tanh, PI } = Math
@@ -387,7 +388,28 @@ function stagePass(data, entry, world) {
   return route
 }
 
+function companionFlight(entry, common) {
+  const { q, seed } = entry
+  const route = glidePath(seed)
+  const centre = route.centreAt(q).map((v, i) => v - common.uTravel[i])
+  if (!visible(centre, 0.535, common.uView)) return null
+  const { roll, rate, pitch, yaw, head, phase, power, beat } = route.action(q)
+  const gesture = pose(beat, roll, rate, head, 0, phase, power)
+  const body = xyz(roll, pitch, yaw)
+  const translation = add(centre, rotate(body, [0, 0, gesture.lift]))
+  const warm = (0.18 + 0.62 * common.uSun[2]) * hill(q, -5.11, -2.18, 1.93, 5.71)
+  return {
+    quality: true,
+    uCentre: [...translation, 0.535],
+    uBody: body,
+    uJoints: gesture.bones,
+    uFlex: gesture.flex,
+    uPassing: [0, 1, warm, q],
+  }
+}
+
 function cast(data, entry, common) {
+  if (entry.glide) return companionFlight(entry, common)
   const { role, q, seed, exact } = entry
   const scene = stagePass(data, entry, common.uWorld)
   const [x, y, z, roll, pitch, yaw, ...head] = scene

@@ -52,11 +52,11 @@ function framing(width, height, locked) {
       }
       for (const v of [
         tip,
-        front(apply(part, 6, [-0.076, -1.09, 0.05])),
-        front(apply(part, 10, [-0.076, 1.09, 0.05])),
+        front(apply(part, 6, [-0.13, -1.14, 0.047])),
+        front(apply(part, 10, [-0.135, 1.139, 0.03])),
         front(apply(part, 6, [0.13, -1, 0.0])),
         front(apply(part, 10, [0.13, 1, 0.0])),
-        front(apply(part, 2, [-0.56, 0, -0.04])),
+        front(apply(part, 2, [-0.604, 0, -0.029])),
       ]) {
         const margins = [v[0], 1 - v[0], v[1], 1 - v[1]]
         margins.forEach((m, i) => {

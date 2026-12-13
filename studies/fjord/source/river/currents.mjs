@@ -92,6 +92,7 @@ function procession(i) {
   const climb = sky.squall > 0.46 ? -0.92 : opening ? 0.95 : r(-0.8, 0.9)
   const habit = Math.floor(r(0, 6))
   const events = [{ at, seed, motif, visitor, scale: 1, anchor: true, shore, climb, habit }]
+  if (motif === 'free' && visitor != null && random(seed, 5099)() < 0.61) events[0].glide = true
   const rest = r() < 0.24 + sky.squall * 0.3
   const count = Math.max(0, Math.round(gap / r(54, 99)) - (rest ? 2 : 1))
   const answer = r() < 0.48 + 0.21 * Math.abs(sky.wind)
@@ -146,7 +147,7 @@ function scenes(t, cue) {
 
 function visitors(event) {
   if (event.visitor == null) return []
-  if (event.motif === 'still') return [[0, 0]]
+  if (event.motif === 'still' || event.glide) return [[0, 0]]
   if (event.first)
     return [
       [0, 0],
@@ -176,6 +177,17 @@ function screening(name, time, seed) {
       watch,
     }
   }
+  if (name === 'alongside')
+    return {
+      motif: 'free',
+      at: time - 11,
+      visitor: time + 12,
+      seed: seed >>> 0,
+      scale: 0.3,
+      anchor: true,
+      cue: true,
+      glide: true,
+    }
   const witness = name === 'witness'
   const first = name === 'encounter'
   const motif = first ? 'great' : witness ? 'free' : name
@@ -397,6 +409,10 @@ function score(t, width, height, options = {}) {
     if (visitor != null) {
       for (const [role, lead] of visitors(event)) {
         const q = t - visitor + lead
+        if (event.glide) {
+          if (Math.abs(q) < 15) passes.push({ q, seed, role, glide: true })
+          continue
+        }
         if (q > (role ? -24 : -26) && q < (role ? 11 : 8))
           passes.push({ q, seed, role, exact: !!event.first, still: motif === 'still' })
       }
@@ -439,10 +455,12 @@ function score(t, width, height, options = {}) {
   const buffer = [Math.max(1, Math.round(span * factor)), Math.max(1, Math.round(rise * factor))]
   const grain = [Math.round(left * factor), Math.round((rise - top - h) * factor)]
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
+  const riding = !fixed && passes.find((p) => p.glide)
+  const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
   const common = {
     uSkim: [world[0], 0.927, world[2] + 0.084, 0.326],
     uTravel: travel,
-    uFocus: [quiet * 0.0054 * world[3], 0],
+    uFocus: [Math.max(quiet * 0.0054, focus) * world[3], 0],
     uStill: quiet,
     uShaft: shaft,
     uInversion: inversion,

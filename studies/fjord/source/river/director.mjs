@@ -1,5 +1,6 @@
 import { clamp, mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
+import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
 
 const mean = 106.279
@@ -117,6 +118,13 @@ function compose(t, width, height, options, sky, events, groups = []) {
       }
       if (e.visitor != null) {
         const q = t - e.visitor
+        if (e.glide) {
+          const weight = hill(q, -21, -3.7, 3.17, 23)
+          x = mix(x, 0.058 * Math.tanh(q * 0.21), weight)
+          y = mix(y, 0.495 + 0.038 * Math.cos(q * 0.349), weight)
+          zoom = mix(zoom, 1.217 + 0.116 * Math.cos(q * 0.36), weight)
+          continue
+        }
         const weight = hill(q, -8.8, -1.78, 0.99, 12.9)
         const heading = !e.first && random(e.seed, 123)() > 0.795 ? -1 : 1
         x = mix(x, heading * (0.031 + 0.011 * q), weight)
@@ -136,7 +144,7 @@ function compose(t, width, height, options, sky, events, groups = []) {
         const pick = event.motif === 'eclipse' ? sky.x * 0.62 : -0.06
         centre = mix(centre, pick, hill(u, -20, -1, 4, 19))
       }
-      if (event.visitor != null && !lock) {
+      if (event.visitor != null && !event.glide && !lock) {
         const heading = !event.first && random(event.seed, 123)() > 0.795 ? -1 : 1
         centre = mix(centre, 0.068 * heading, hill(t - event.visitor, -10.7, -2.5, 1.6, 9.1))
       }
@@ -164,7 +172,11 @@ function compose(t, width, height, options, sky, events, groups = []) {
   const w = ratio * h
   x = clamp(x, -2.825 + w * 0.5, 2.825 - w * 0.5)
   y = clamp(y, -0.06 + h * 0.5, 1.06 - h * 0.5)
-  return { world: [x, y, w, h], travel }
+  const world = [x, y, w, h]
+  if (!lock)
+    for (const e of events)
+      if (e.glide && e.visitor != null) travel = paceBird(t - e.visitor, e.seed, world, travel)
+  return { world, travel }
 }
 
 export { compose }

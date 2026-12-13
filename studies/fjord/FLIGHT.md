@@ -19,8 +19,11 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | D | Lower the brightness |
 | 0 | Rejoin the current world clock |
 | W or R | Meet the Witness on the wing or on the rock |
+| A | Fly alongside the Witness at sunset |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
+
+On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -54,11 +57,12 @@ Node.js with the built-in test runner is needed for the motion checks and for th
 node --test source/river/*.test.mjs
 python source/river/air_check.py
 python source/river/formation_check.py
+python source/river/glide_check.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
 
-Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
+The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 
 ## Credits
 
