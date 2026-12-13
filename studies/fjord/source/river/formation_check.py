@@ -83,24 +83,50 @@ def main():
     margins = []
     try:
         check = Flight(camera)
-        atlas = (
-            np.fromfile(DRAFTS / "school.bin", "<i2").reshape(-1, 16)[:, 12:] / 28672
-        )
+        baked = np.fromfile(DRAFTS / "school.bin", "<i2").reshape(-1, 16)
+        atlas = baked[:, 12:] / 28672
+        crow = baked[:, :4] / 28000
+        face = (crow[:, 0] > 0.225) & (crow[:, 3] < 0.17)
+        crow_seam = 1.0
         roll(check, atlas)
         seam = 1.0
-        for size in ASPECTS:
+        for size in [*ASPECTS, (1024, 1024)]:
             camera.size = size
             for name in ("encounter", "great", "plume", "leviathan"):
                 frame = np.array([1.0, 1.0, 1.0, 1.0])
                 for seed in (
                     [9801]
                     if name == "encounter"
-                    else [1, 3, 12, 34, 69, 82, 2234, 7621, 9801, 99491]
+                    else [
+                        1,
+                        3,
+                        12,
+                        34,
+                        69,
+                        82,
+                        146,
+                        150,
+                        187,
+                        243,
+                        2234,
+                        7621,
+                        9801,
+                        99491,
+                    ]
                 ):
                     for locked in (False, True):
-                        for q in [-0.95, -0.48, 0, 0.48, 0.95]:
+                        reach = 1.09 if name in ("great", "encounter") else 0.95
+                        for q in [-reach, -0.48, 0, 0.48, reach]:
                             p, _, _ = check.flock(name, seed, q, locked)
                             extent = np.concatenate([p.min(0), 1.0 - p.max(0)])
+                            if name in ("great", "encounter") and size[0] in (
+                                7680,
+                                11520,
+                            ):
+                                for x in range(3840, size[0], 3840):
+                                    crow_seam = min(
+                                        crow_seam, abs(p[face, 0] - x / size[0]).min()
+                                    )
                             if name == "leviathan":
                                 extent = np.quantile(np.c_[p, 1 - p], 0.004, axis=0)
                                 if size[0] in (7680, 11520):
@@ -114,6 +140,10 @@ def main():
                 margins.append(frame)
                 print(size, name, np.round(frame, 3), flush=True)
         print("Whale head clearance at panel edges", round(seam, 3), flush=True)
+        print(
+            "Great Crow head clearance at panel edges", round(crow_seam, 3), flush=True
+        )
+        assert crow_seam > 0.025
         assert seam > 0.025
         assert np.min(margins) > 0.035, np.min(margins)
     finally:

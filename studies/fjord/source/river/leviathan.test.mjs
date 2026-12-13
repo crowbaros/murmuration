@@ -18,7 +18,12 @@ test('the same flock has both volumes and two routes', () => {
   const atlas = unpackField('school', packed.buffer)
   assert.deepEqual(Buffer.from(atlas.buffer), bytes)
   const parts = new Map()
+  const tips = [0, 0]
   for (let i = 0; i < atlas.length; i += 16) {
+    const span = atlas[i + 2] / 28000
+    const index = span < 0 ? 0 : 1
+    tips[index] = Math.max(tips[index], Math.abs(span))
+    assert.ok(atlas[i + 3] / 28000 < 1.035)
     const x = atlas[i + 12] / 28672,
       side = Math.sign(atlas[i + 14]),
       tag = atlas[i + 15] / 28672
@@ -30,6 +35,7 @@ test('the same flock has both volumes and two routes', () => {
     if (key.startsWith('fluke')) assert.ok(x < -0.309)
     if (key === 'dorsal') assert.ok(atlas[i + 13] > 0)
   }
+  for (const tip of tips) assert.ok(tip > 1.14 && tip < 1.15, tip)
   assert.ok(parts.get('dorsal') > 400)
   assert.ok(parts.get('body') > 20000)
   for (const key of ['fin', 'fluke']) {

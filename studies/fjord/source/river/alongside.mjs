@@ -76,7 +76,9 @@ function journey(seed) {
     const roll = bank(q),
       rate = (bank(q + step) - bank(q - step)) / (2 * step)
     const yaw = heading(q)
-    const pitch = -atan2((altitude(q + step) - altitude(q - step)) / (2 * step), pace(q))
+    const pitch =
+      -atan2((altitude(q + step) - altitude(q - step)) / (2 * step), pace(q)) -
+      0.081 * ease(0.41, 0.91, abs(roll))
     const glance = hill(q, -1.98, -1.48, -1.18, -0.767)
     const attention = hill(q, 0.29, 0.49, 0.71, 1.15)
     const head = [

@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from extension import folded_target, span
+from extension import flight_arm, folded_target
 from scipy.interpolate import RegularGridInterpolator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -49,8 +49,7 @@ def fan(rng, n):
 
 
 def arm(rng, side, n):
-    points, _ = span(side)
-    shape = points[:1200].reshape(30, 40, 3)
+    shape = flight_arm(side)
     loft = RegularGridInterpolator(
         (np.linspace(0, 1, 30), np.linspace(0, 1, 40)), shape
     )

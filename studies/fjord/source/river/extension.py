@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 import numpy as np
-from feathers import DRAFTS, fingers, unit
+from feathers import DRAFTS, fingers, secondaries, unit, wrist
 from scipy.interpolate import RegularGridInterpolator
 
 ATLAS = {-1: "Right wing", 0: "Rectrices", 1: "Left wing"}
@@ -24,7 +24,9 @@ def folded_target(side, number, t, q):
     grid = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, length))
     if side and j < 10:
         vane = fingers(vane[None].copy(), np.array([j]), side)[0]
-    elif not side:
+    elif side:
+        vane = secondaries(vane[None], side)[0]
+    else:
         vane = vane.copy()
         vane[:, :, 0] -= 0.049 * grid[:, None]
         vane[:, :, 1] *= 1 + 0.042 * grid[:, None]
@@ -94,7 +96,7 @@ def coverts(side, group, f, t, q, width):
 
 def flight_arm(side):
     points, _ = span(side)
-    return points[:1200].reshape(30, 40, 3)
+    return wrist(points[:1200].reshape(30, 40, 3))
 
 
 def save_deployment(target, poses, metadata):

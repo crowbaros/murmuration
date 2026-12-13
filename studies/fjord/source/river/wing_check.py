@@ -61,7 +61,19 @@ def measure(p, rest):
     return np.array([gaps.max() * 1000, turn.max() * 1000, drift.max() * 100])
 
 
+def wrists():
+    f = (OUT / "witness.bin").read_bytes()
+    n = struct.unpack_from("<I", f)[0]
+    data = np.frombuffer(f, POINT, count=n, offset=8)
+    for wing in (3, 4):
+        elbow = data[data["type"] == wing * 1024]["where"].astype(float) / 28000.0
+        section = elbow[np.abs(elbow[:, 1]) == np.abs(elbow[:, 1]).max()]
+        assert np.all(np.ptp(section, axis=0) < 0.0001)
+        assert np.abs(section[:, 1]).max() < 0.635
+
+
 def main():
+    wrists()
     camera = Scope(384, 216)
     try:
         test = Remiges(camera.ctx)

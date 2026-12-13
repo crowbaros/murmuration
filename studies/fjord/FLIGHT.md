@@ -28,7 +28,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
 
-On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
+On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. A row of feathers covers the bases of the long flight feathers on each face of the wing. Narrow shafts catch the light in the turn. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
 
 The view sometimes drops among the spruce crowns. The trees share the branching pattern of the Blender coast. Each has tapered limbs and pairs of intersecting sprays that bend in the wind. A few birds climb through the gap before the camera rises clear of the trees. Use `#treeline&seed=9801` to start the descent or add `&locked` to stay in the clearing. Automatic playback keeps the stationary observer at the shore. A directed gentle visit to the trees omits the nearby climb.
 
@@ -62,7 +62,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. If the shape of the Great Crow, the whale or their packed data changes, run `python source/river/schools.py` first. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast.
+The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast.
 
 ## Check the shot
 
@@ -90,11 +90,11 @@ The panel check compares independent views with crops from a single drawing of t
 
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
 
-The wing check follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
+The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
 The cove check follows the tips of the wings and tail above the waves and rocks. It tests the eye and marked feather at panel joins during the low bank, clearance around the bird and the position of the shore as it enters and leaves the frame. It checks for jumps at the wrap points of the rain and waves.
 
-The Last Bird check measures how far the roots of throat feathers move relative to the skin as the head turns. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
+The Last Bird check follows the profile under the jaw and measures how far the roots of throat feathers move relative to the skin as the head turns. It compares three exposures of the same eye to check that the inner eyelid sweeps back from the bill. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
 
 The landing check tests the position of the toes against the triangles of the ledge, measures wing and tail clearance, and follows the tip of the bill near the wing coverts. The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 

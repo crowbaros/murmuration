@@ -114,7 +114,52 @@ def behind(camera):
     print("Cape entries and exits hidden at the boundary")
 
 
+def blink():
+    camera = Scope(3072, 1728)
+    try:
+        shot = camera.fetch(8.4, 691, "roost", 9801)
+
+        def sample(lid):
+            shot["vigil"]["uVigil"][0] = lid
+            camera.paint(shot)
+            return camera.read().astype("i2")
+
+        open_eye = sample(0)
+
+        def covered(lid):
+            diff = np.abs(sample(lid) - open_eye).max(axis=2)
+            return np.nonzero(diff > 5)
+
+        whole_y, whole_x = covered(1)
+        half_y, half_x = covered(0.5)
+        assert len(whole_x) > 220
+        assert 0.31 < len(half_x) / len(whole_x) < 0.76
+        lead = (half_x.mean() - whole_x.mean()) / np.ptp(whole_x)
+        print("Blink advance towards bill", round(lead, 3))
+        assert lead > 0.109, lead
+        assert abs(half_y.mean() - whole_y.mean()) < 0.14 * np.ptp(whole_y)
+    finally:
+        camera.close()
+
+
+def throat():
+    from roost import adapt, skin
+
+    length, angle = np.meshgrid(
+        np.linspace(0.163, 0.268, 133),
+        np.pi + np.linspace(-1.14, 1.14, 67),
+        indexing="ij",
+    )
+    front = skin(length, angle)
+    chest = adapt(front.reshape(-1, 3)).reshape(front.shape)
+    slope = np.gradient(chest[:, :, 2], length[:, 0], axis=0)
+    print("Shallowest throat slope", round(slope.min(), 3))
+    assert slope.min() > 0.006
+
+
 def main():
+    throat()
+    blink()
     camera = Scope(3072, 576)
     try:
         turn(camera)

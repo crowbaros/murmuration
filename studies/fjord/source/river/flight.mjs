@@ -124,7 +124,8 @@ function pose(q, bank, rate, head, role, offset, effort) {
     -0.82,
     0.88
   )
-  const flex = [fan, tanh(bank * 0.64 - trim * 0.86)]
+  const carve = coast * tanh(1.53 * bank) * ease(0.26, 0.89, abs(bank))
+  const flex = [clamp(fan + 0.438 * abs(carve), -0.82, 0.96), tanh(bank * 0.64 - trim * 0.86)]
   const rotations = [identity, xyz(...head), tail]
   for (const sign of [-1, 1]) {
     const beat = phase + sign * (0.055 * correction + 0.021 * trim + 0.012 * sin(q * 1.17))
@@ -144,17 +145,18 @@ function pose(q, bank, rate, head, role, offset, effort) {
       xyz(
         sign * (rest + stroke),
         -0.029 + 0.116 * force + wash,
-        sign * (0.432 * up - 0.036 + sweep)
+        sign * (0.432 * up - 0.036 + sweep) + carve * 0.127
       ),
       xyz(
         sign * elbow,
         0.016 + 0.184 * force + wash,
-        sign * (-0.29 * up - 0.141 * stroke - 0.019 - sweep * 0.91)
+        sign * (-0.29 * up - 0.141 * stroke - 0.019 - sweep * 0.91) + carve * 0.214
       ),
       xyz(
         sign * wrist,
         0.024 + 0.334 * force + wash,
-        sign * (0.576 * folded - 0.042 - 0.049 * stroke + sweep + 0.178 * impulse(-0.31, 0.17))
+        sign * (0.576 * folded - 0.042 - 0.049 * stroke + sweep + 0.178 * impulse(-0.31, 0.17)) +
+          carve * (0.272 + sign * 0.036)
       ),
       xyz(
         sign * tip,
@@ -165,13 +167,14 @@ function pose(q, bank, rate, head, role, offset, effort) {
             0.067 +
             0.061 * sign +
             sweep * 1.72 +
-            0.129 * impulse(-0.303, 0.166))
+            0.129 * impulse(-0.303, 0.166)) +
+          carve * (0.245 + sign * 0.041)
       )
     )
     flex.push(
       clamp(
         0.135 +
-          0.419 * (load - 1) -
+          0.142 * (load - 1) -
           0.845 * folded +
           0.258 * force +
           sign * trim * 0.062 +

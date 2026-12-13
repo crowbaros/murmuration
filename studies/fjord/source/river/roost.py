@@ -10,7 +10,7 @@ from feathers import DRAFTS, OUT, POINT, batches, detail, ramp, unit
 from scipy.interpolate import PchipInterpolator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from anatomy import shape
+from anatomy import shape, skin
 from sections import eye_x, eye_z
 
 ROOT = DRAFTS.parent
@@ -70,6 +70,7 @@ def adapt(points):
     top, bottom, width = shape(low)
     bx, bz, fx, fz, radius = neck(low).T
     v = (top - c) / (top - bottom)
+    throat = ramp(v, 0.204, 0.671)
     back = bx + (fx - bx) * v
     chest = bz + (fz - bz) * v
     side = b * (radius / width)
@@ -82,10 +83,43 @@ def adapt(points):
     v -= ramp(c, 0.072, 0.122) * (1.0 - ramp(a, 0.226, 0.311)) * 9.8
     chest -= ramp(a, 0.078, 0.233) * 14.0
     v -= 14.0
+    pad, drop = PchipInterpolator(
+        [
+            0.145,
+            0.16,
+            0.179,
+            0.191,
+            0.203,
+            0.214,
+            0.221,
+            0.228,
+            0.237,
+            0.247,
+            0.257,
+            0.266,
+            0.28,
+        ],
+        [
+            [0.0, 0.0],
+            [0.0, 0.0005],
+            [0.0, 0.003],
+            [-0.001, 0.0063],
+            [-0.001, 0.0126],
+            [0.0035, 0.0176],
+            [0.0085, 0.0167],
+            [0.012, 0.0122],
+            [0.0129, 0.0062],
+            [0.0073, 0.0025],
+            [0.002, 0.0007],
+            [0.0, 0.0],
+            [0.0, 0.0],
+        ],
+        axis=0,
+    )(np.clip(a, 0.145, 0.28)).T
     return remap(
-        back + (u - back) * tilt,
+        back + (u - back) * tilt + PX * pad * throat,
         side + (scale * b - side) * tilt,
-        chest + (v - chest) * tilt,
+        chest + (v - chest) * tilt + PX * drop * throat,
     )
 
 
@@ -497,40 +531,43 @@ class Bird(Skin):
         uv = np.stack([span, stretched[:, :, 0]], axis=2)
         self.sheet(remap(x, y, z), 0, 3, uv, 0.43, target=stretched)
 
-    def hackles(self):
-        from anatomy import skin
-
-        r = self.rng.uniform
+    def hackles(self, bib=False):
+        r = np.random.default_rng(38171).uniform if bib else self.rng.uniform
         t, h = np.meshgrid(
             np.array([0.0, 0.357, 0.645, 0.812, 0.96, 1.0]),
             [-1.0, -0.48, 0.0, 0.49, 1.0],
             indexing="ij",
         )
-        n = 3983
-        start = r(-0.196, 0.241, (n, 1, 1))
-        azimuth = r(-1.276, 1.276, (n, 1, 1))
+        if bib:
+            n = 1063
+            start = r(0.181, 0.268, (n, 1, 1))
+            azimuth = r(-1.125, 1.125, (n, 1, 1))
+        else:
+            n = 3983
+            start = r(-0.196, 0.241, (n, 1, 1))
+            azimuth = r(-1.276, 1.276, (n, 1, 1))
         throat = ramp(start, 0.116, 0.209)
-        length = r(0.017, 0.052, (n, 1, 1)) * (1.0 - 0.21 * throat)
-        width = r(0.003, 0.039, (n, 1, 1)) * (1.0 - 0.42 * throat)
-        angle = (
-            np.pi
-            + azimuth
-            + width * h * np.sin(np.pi * t) ** 0.71
-            + r(-0.071, 0.074, (n, 1, 1)) * t
-        )
-        x = start - length * t + 0.00058 * np.cos(1.6 * h + start * 513 + 5 * t)
+        length = r(0.014, 0.039, (n, 1, 1)) * (1.0 - 0.28 * throat)
+        width = r(0.008, 0.041, (n, 1, 1)) * (1.0 - 0.36 * throat)
+        if bib:
+            width *= 1.47
+            length *= 1.18
+        taper = np.sin(np.pi * t) ** 0.76
+        angle = np.pi + azimuth + width * h * taper + r(-0.047, 0.052, (n, 1, 1)) * t
+        x = start - length * t + 0.00046 * taper * np.cos(1.6 * h + start * 513 + 5 * t)
         down = skin(x, angle)
         pos = adapt(down.reshape(-1, 3)).reshape(down.shape)
-        drift = t**1.51 * (1.0 - 0.086 * h * h)
-        bend = r(0.002, 0.017, (n, 1, 1)) * (1.0 + 0.51 * throat) * drift
-        front = (1.0 + 0.31 * np.sin(start * 191)) * (0.67 + 0.43 * throat)
+        drift = t**1.62 * (1.0 - 0.087 * h * h * taper)
+        bend = r(0.0015, 0.0075, (n, 1, 1)) * (1.0 + 0.41 * throat) * drift
+        front = (1.0 + 0.22 * np.sin(start * 191)) * (0.71 + 0.29 * throat)
+        if bib:
+            bend *= 1.21
         pos[:, :, :, 0] += (
-            front * np.cos(azimuth) * bend
-            - 0.0024
-            + throat * 0.0042 * np.sin(t * np.pi)
+            front * np.cos(azimuth) * bend - 0.0013 + throat * 0.0028 * taper
         )
         pos[:, :, :, 1] -= np.sin(azimuth) * bend
-        pos[:, :, :, 2] -= r(0.003, 0.025, (n, 1, 1)) * drift + 0.001 * t
+        drag = r(0.0015, 0.013, (n, 1, 1)) * drift + 0.0008 * t
+        pos[:, :, :, 2] -= drag * (0.42 if bib else 1.0)
         for j in range(n):
             uv = np.stack([t * length[j], width[j] * 0.073 * h], axis=-1)
             self.sheet(
@@ -653,6 +690,7 @@ def build():
     bird = Bird()
     bird.append(*upper())
     bird.hackles()
+    bird.hackles(bib=True)
     bird.fan()
     for side in (1, -1):
         bird.fold(side)

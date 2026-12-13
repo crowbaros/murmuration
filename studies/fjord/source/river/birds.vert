@@ -30,6 +30,9 @@ vec2 rotate2(vec2 q, float a) {
     float c = cos(a), s = sin(a);
     return mat2(c, s, -s, c) * q;
 }
+float figureScale(int kind) {
+    return clamp(uView.z * (kind == 1 ? .628 : .701), .18, 1.);
+}
 vec3 unison(float t, vec4 shape) {
     vec3 p = shape.xyz;
     float depth = uBand.y;
@@ -494,7 +497,7 @@ vec3 course(float seconds, vec3 h) {
     float pan = 0.;
     vec3 goal = vec3(0.);
     if (kind == 1) {
-        goal = unison(t, aSculpture / 28672.);
+        goal = unison(t, aSculpture / 28000.);
         height = mix(height, .336, smoothstep(-14., -3., t) * (1. - smoothstep(3., 14., t)));
         pan = depth * .021;
     } else if (kind == 2) {
@@ -508,7 +511,7 @@ vec3 course(float seconds, vec3 h) {
     p.y += depth + 19. * eddy * (1. - .64 * f);
     p.x = glide * (pan + p.x + lateral);
     if (kind == 1 || kind == 2) {
-        float span = clamp(uView.z * .701, .23, 1.);
+        float span = figureScale(kind);
         float enter = envelope(t, -17.3, -5.7, 5.8, 17.6);
         float portrait = 1. - smoothstep(.64, 1.56, uView.z);
         float depthScale = mix(1., 1. / span, enter);
@@ -595,10 +598,9 @@ void main() {
 #endif
     float ventral = abs(dot(axis, vec3(0., 1., .159)));
     float sheen = .5 + .5 * sin(.54 * p.x + .061 * p.z + .71 * p.y + phaseTime * .54);
-    float scaleDepth =
-        (int(uWind.y) == 1 || int(uWind.y) == 2)
-            ? mix(1., clamp(uView.z * .701, .23, 1.), envelope(t, -17.3, -5.7, 5.8, 17.6))
-            : 1.;
+    float scaleDepth = (int(uWind.y) == 1 || int(uWind.y) == 2)
+                           ? mix(1., figureScale(int(uWind.y)), envelope(t, -17.3, -5.7, 5.8, 17.6))
+                           : 1.;
     float fog = smoothstep(182., 1780., p.y * scaleDepth) * (.4 + uLight.w * .47);
     vec3 colour = mix(vec3(.022, .032, .054) + vec3(.013, .019, .022) * (sheen + ventral),
                       vec3(.181, .237, .312), fog);

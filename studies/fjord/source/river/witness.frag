@@ -79,32 +79,113 @@ float furrows(float path, float rate) {
 vec3 iris(vec3 n, vec3 v) {
     float r = length(signal);
     float shine = spec(n, v, vec3(.86, -.65, .87), 112.);
-    vec3 wet = vec3(.022, .034, .052);
-    if (kind == 5) {
-        float reflected = pow(1. - sat(dot(n, v)), 2.);
-        vec2 centre = vec2(.162, .283);
-        vec2 diff = (signal - centre) * vec2(1., 1.33);
-        float catchLight = exp(-dot(diff, diff) * 43.);
-        catchLight += .433 * ellipse((diff - vec2(.154, .028)) / .052);
-        return wet * .62 + vec3(.064, .093, .151) * smoothstep(.03, .66, n.z) + shine * .289 +
-               catchLight * vec3(.81, .914, .974) + reflected * .11;
+    float edge = pow(1. - sat(dot(n, v)), 2.);
+    float lower = .5 - .5 * signal.y;
+    vec3 water = vec3(.194, .261, .348);
+    vec3 base = vec3(.02, .025, .037);
+    if (kind == 5 || kind == 6) {
+        float irisBand = smoothstep(.554, .739, r) * (1. - smoothstep(.817, .996, r));
+        float depth = pow(sat(1. - r), 1.8);
+        float angle = atan(signal.x, signal.y);
+        float radial = .913 + .034 * sin(28. * angle) + .052 * cos(51. * angle);
+        vec3 brown = vec3(.13, .087, .049) * radial * (.264 + .657 * lower);
+        vec3 globe = base * (1.27 - .66 * depth) + brown * irisBand;
+        vec2 centre = vec2(.142 + .094 * v.x + .081 * uSun.x, .264 + .128 * v.z);
+        vec2 diff = signal - centre;
+        float sky = .164 + dot(n, vec3(.107, .0, .584));
+        float horizonLine = signal.y + .113 * v.z - .116 + .37 * signal.x * signal.x;
+        float slope = smoothstep(-.081, .116, horizonLine);
+        float reflection = .21 * sky + slope * (.537 - .291 * r);
+        float window = ellipse(diff / vec2(.142, .096));
+        float rim = ellipse((diff - vec2(-.32, -.085)) / vec2(.072, .04));
+        float light = ellipse((diff - vec2(.155, -.014)) / vec2(.067, .052));
+        float lowerRim = bell((r - .861) / .127) * smoothstep(.2, .86, -signal.y);
+        globe += water * (reflection * (.78 + .31 * uMoon.z) + .253 * lowerRim + .29 * edge);
+        globe += vec3(.91, .951, .998) * (window * .841 + rim * .36 + light * .516);
+        return globe + shine * .238;
     }
-    if (kind == 6) return wet + vec3(.066, .038, .025) * smoothstep(.67, .934, r) + shine * .23;
-    if (kind == 7 || kind == 10) return vec3(.094, .123, .155) + shine * .36;
-    return vec3(.062, .089, .125) + shine * .186;
+    if (kind == 7 || kind == 10)
+        return base + water * (.211 + .329 * lower + shine * .937 + .137 * edge);
+    return vec3(.047, .057, .078) + water * (.067 + shine * .493 + .116 * edge);
 }
+
 vec3 beak(vec3 n, vec3 v, float roughness, float rim) {
     float blaze = spec(n, v, vec3(.52, -.16, 1.14), 16.);
     float polish = spec(n, v, vec3(.04, -.92, .25), 41.);
     float ridge = spec(n, v, vec3(-.26, .4, .84), 14.);
-    float sheen = roughness * (.65 + .248 * rim);
-    vec3 c = vec3(.041, .054, .073) + vec3(.116, .128, .16) * sat(.23 + .78 * n.z);
-    c += vec3(.168, .195, .25) * (blaze + .27 * polish + .73 * ridge) * sheen;
-    if (kind == 12) c *= .38;
-    if (kind == 13) c *= .883;
-    if (kind == 15) c += vec3(.159, .198, .226) * (.51 + .72 * rim);
+    vec3 axis = localPosition * vec3(1.66, 7.3, 6.9);
+    float grain = textureLod(uWeather, axis, .0).g - .5;
+    float pits = textureLod(uWeather, localPosition * 14.66, .0).g - .5;
+    float textureWeight = 1. - smoothstep(.0019, .0078, length(fwidth(localPosition)));
+    float contour = smoothstep(.38, .95, n.z);
+    float pith = .29 + .71 * smoothstep(.0, .73, dot(n, v));
+    float edge = spec(n, v, vec3(-.584, .878, .379), 49.);
+    float keratin = (.64 + .189 * rim + .13 * contour) * roughness;
+    keratin += (.19 * grain + .23 * pits) * textureWeight;
+    vec3 c = vec3(.034, .041, .056) + vec3(.099, .127, .155) * sat(.233 + .467 * n.z);
+    c += vec3(.139, .168, .202) * (blaze + .37 * polish + .762 * ridge) * keratin;
+    c += vec3(.063, .081, .114) * contour * (.442 + .23 * pith + grain * .37);
+    c += vec3(.245, .31, .371) * (.87 * edge + .347 * rim) * contour;
+    c *= 1. + textureWeight * (.391 * grain + .284 * pits);
+    if (kind == 12) c *= .317;
+    if (kind == 13) c *= .858;
+    if (kind == 14) c *= .749;
+    if (kind == 15) c += vec3(.189, .216, .275) * (.61 + .45 * rim);
     return c;
 }
+
+float striations(float path, float rate) {
+    float u = path * rate;
+    float slope = fwidth(u);
+    float k = floor(u);
+    float seed = floor(vane.z * 127. + .5) + rate * .367;
+    vec2 streaks = vec2(rand(vec2(k, seed)), rand(vec2(k + 1., seed)));
+    float f = smoothstep(.02, .98, fract(u));
+    return (mix(streaks.x, streaks.y, f) - .5) * (1. - smoothstep(.471, 1.47, slope));
+}
+
+vec3 contourFeathers(vec3 c, vec3 n, vec3 v, float open) {
+    float t = vane.x;
+    float q = abs(vane.y);
+    bool covert = kind == 23 || kind == 24;
+    float angle = .617 + 1.075 * t + .41 * vane.z;
+    float barbs = signal.x - angle * abs(signal.y);
+    barbs +=
+        .077 * signal.y * sin(5.75 * t + 7.8 * vane.z) + .00087 * sin(4.94 * t + .514 * vane.y);
+    float age = 1. - smoothstep(.002, .009, fwidth(barbs));
+    float filament = 1. - smoothstep(.00069, .0061, fwidth(signal.y));
+    float comb =
+        textureLod(uWeather, vec3(barbs * 9.73, signal.y * 3.147, vane.z * 3.39), .0).g - .5;
+    float ripple =
+        textureLod(uWeather, vec3(barbs * 2.13, signal.y * 23.1, vane.z * 2.17), .0).g - .5;
+    float variation = textureLod(uWeather, localPosition * vec3(1.47, 4.13, 4.54), .0).g - .5;
+    float textureWeight =
+        (.659 * age * comb + .476 * filament * ripple) * (covert ? .737 : .988) + .293 * variation;
+    float split = furrows(barbs, 268.7 + 74.12 * vane.z);
+    float fillet = bell(signal.y / .00082) * (1. - smoothstep(.65, .96, t)) * filament;
+    textureWeight += .165 * split + .211 * fillet;
+    textureWeight +=
+        .176 * striations(barbs, 477.) + .211 * striations(barbs - .31 * signal.y, 864.);
+    float crease = exp(-q * 7.74);
+    float ridge = smoothstep(.227, .964, t);
+    float fringe = smoothstep(.67, .988, q);
+    float turn = sat(.5 + .53 * n.z);
+    float side = sat(dot(n, v));
+    float sheen = spec(n, v, vec3(-.24, .51, .775), 15.);
+    float back = spec(n, v, vec3(-.19, -.71, .867), 17.);
+    float warm = smoothstep(.45, .95, vane.z);
+    float air = (.48 + .52 * turn) * (.42 + .58 * open);
+    vec3 blue = mix(vec3(.039, .077, .067), vec3(.067, .034, .086),
+                    .5 + .5 * sin(5.57 * side + 1.41 * warm));
+    float layer = kind == 1 ? .641 : kind == 24 ? .698 : kind == 23 ? .752 : .897;
+    float value = .783 + .139 * ridge + .177 * crease - .066 * fringe + textureWeight;
+    c *= layer * max(.25, value);
+    c += blue * (.105 + .436 * back + .23 * sheen) * air;
+    c += vec3(.071, .089, .118) * air * (.11 + .67 * back + .44 * sheen) *
+         sat(.36 + .89 * textureWeight + .161 * ridge);
+    return c;
+}
+
 vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
     bool outer = kind >= 18;
     bool wing = kind == 18 || kind == 20 || kind == 21 || kind == 25;
@@ -149,7 +230,7 @@ vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
         float light = smoothstep(.044, .47, dorsal);
         vec3 ice =
             vec3(.144, .504, .612) * (.657 + .448 * surface) * (.96 + .063 * fibre + .029 * ridges);
-        ice += vec3(.344, .147, .14) * fringe;
+        ice += vec3(.139, .147, .165) * fringe * (.21 + .61 * sky);
         if (kind == 22) ice *= .73;
         color = mix(color, ice * grain, light);
     }
@@ -218,40 +299,56 @@ void main() {
         if (kind == 18 || kind == 20 || kind == 25 || kind == 21) {
             float path =
                 signal.x - abs(signal.y) * (.962 + .57 * root + .128 * vane.z + .094 * micro);
-            float ridge = furrows(path, 74. + vane.z * 26.);
-            float ripple = furrows(path, 42. + vane.z * 24.);
-            float wear =
-                textureLod(uWeather, vec3(path * 3.66, signal.y * 2.31, vane.z), 0.).y - .5;
-            float strip = path + .01 * micro + .0039 * cos(41. * path + 23.7 * vane.z);
-            float fit = 1. - smoothstep(.34, 1.7, fwidth(strip) * 155.);
-            vec2 filaments =
-                textureLod(uWeather, vec3(strip * 2.15, signal.y * .96, vane.z), .0).rg - .5;
-            float fine = fit * (.45 * filaments.g + .261 * filaments.r);
-            float breaks = furrows(strip, 29.81 + 7.61 * vane.z);
-            float ribs = furrows(strip, 52.05 + 3.71 * vane.z);
-            float vaneShade = .72 + .239 * root + .075 * seam + .107 * softness;
-            float crease = exp(-seam * 6.42) - exp(-seam * 24.);
-            float edgeWidth = max(fwidth(signal.y), .00001);
-            float pen = .00138 * (1. - .618 * root);
-            float shaft = 1. - smoothstep(.0, pen + edgeWidth, abs(signal.y));
-            shaft *= min(1., pen * 2.24 / edgeWidth) * (1. - smoothstep(.79, .996, vane.x));
-            c *= vaneShade *
-                 (1. - .116 * crease + .261 * ridge + .138 * ripple + .137 * wear + .097 * micro);
-            c += vec3(.152, .191, .24) * shaft * (.35 + .31 * leading + .57 * arc);
-            c -= vec3(.017, .022, .025) * bell((abs(signal.y) - .0019) / .00165) *
-                 (.37 + .63 * root);
-            c += vec3(.037, .053, .09) * (.014 + .149 * leading + .36 * gloss + .137 * arc) *
-                 (.29 + .557 * softness + .18 * seam);
-            c *= 1. - .146 * layer * (.45 + .55 * softness);
-            c *= .887 + fine + .132 * breaks + .098 * ribs + .106 * softness + .036 * sheen;
-            c *= .834 + .166 * smoothstep(.389, .761, vane.x);
-            float fray = smoothstep(.863, 1., seam + .27 * filaments.g * fit);
-            float tips = smoothstep(.81, 1., vane.x);
-            vec3 shine = vec3(.173, .226, .284) * (.58 + .234 * leading + .54 * arc + .53 * gloss);
-            c += shine * (.13 * fray + .09 * tips) * (.67 + .37 * root + fine);
-            c += vec3(.088, .1, .125) * (.21 + .046 * breaks) * sheen * softness;
-            float edge = exp(-33. * abs(root - .941)) * layer;
-            c -= vec3(.016, .018, .023) * edge;
+            float strip = path + .0037 * micro + .00141 * cos(37. * path + 22.4 * vane.z);
+            float footprint = fwidth(strip);
+            float detail = 1. - smoothstep(.0015, .0078, footprint);
+            vec3 atlas = vec3(strip * 5.87, signal.y * 1.73, vane.z * 3.467);
+            vec2 filaments = textureLod(uWeather, atlas, 0.).rg - .5;
+            vec2 coarse = textureLod(uWeather, atlas * vec3(.359, .7, .67), 0.).rg - .5;
+            float wear = furrows(strip, 42. + vane.z * 13.);
+            float grain = furrows(strip, 114.6 + 27.9 * vane.z);
+            float splits = furrows(strip, 63.8 + 5.2 * vane.z);
+            float fine = detail * (.57 * filaments.g + .25 * filaments.r) + .238 * coarse.g;
+            float iris = sat(.552 + .356 * n.z + .69 * arc + .53 * gloss);
+            float distance = signal.y;
+            float pen = .00181 * (1. - .729 * root);
+            float pixel = max(.000024, fwidth(distance));
+            float thickness = pen + .496 * pixel;
+            float taper = 1. - smoothstep(.817, .976, vane.x);
+            float shaft = bell((distance - .148 * pen) / thickness) * (pen / thickness) * taper;
+            float spine =
+                bell((distance + 1.42 * pen) / (pen + pixel)) * taper * min(1., .006 / pixel);
+            float recess =
+                bell((abs(distance) - .0039) / (.0033 + pixel)) * taper * min(1., .011 / pixel);
+            float trench = exp(-seam * 3.74);
+            float curling = sat(.93 - seam * (.161 - .136 * leading));
+            float grainStrength = .65 + .35 * softness;
+            float line = striations(strip, 157.);
+            float grooves = striations(path, 343.);
+            float threads = striations(strip + .013 * distance, 679.);
+            float ripple = .228 * line + .315 * grooves + .278 * threads;
+            float streaks = fine * .526 + .13 * splits + .116 * grain + .067 * wear + ripple;
+            float worn = sat(.539 + filaments.y * detail + coarse.y);
+            float chips =
+                smoothstep(.798, 1.017, seam + .193 * coarse.y + .166 * filaments.g * detail);
+            float tip = smoothstep(.87, 1., vane.x + .068 * coarse.g);
+            float edge = max(chips, tip);
+            float side = sat(.5 + distance * 133.);
+            float sweep =
+                (1. - .259 * trench - .123 * recess - .201 * spine) * (.876 + .131 * side);
+            c *= curling * sweep * (.901 + .148 * root + .091 * softness);
+            c *= max(.374, .94 + grainStrength * streaks + .092 * micro);
+            vec3 steel = vec3(.127, .168, .211) * (.372 + .603 * iris + .347 * arc);
+            c += steel * (.098 + .052 * seam + .049 * softness) * (1. + .54 * streaks);
+            c += vec3(.048, .057, .073) * (.265 + .474 * iris) * (.461 + .67 * wear + .19 * grain) *
+                 edge;
+            c *= 1. - .237 * layer * (.45 + .55 * softness) - .139 * edge * (1. - worn);
+            c +=
+                vec3(.218, .254, .319) * shaft * (.39 + .58 * iris + .178 * gloss + .18 * coarse.y);
+            c += vec3(.046, .057, .074) * edge * sat(.41 + .917 * worn + .302 * wear);
+            c += tint * sheen * (.231 + .579 * softness) * (.87 + coarse.x);
+            float fissure = smoothstep(.293, .473, line) * smoothstep(.627, .997, seam);
+            c *= 1. - fissure * .397;
         } else if (kind == 24 || kind == 23) {
             float sheet = furrows(signal.x - .968 * abs(signal.y), 228.);
             float facing = sat(.52 + .47 * tilt);
@@ -281,6 +378,8 @@ void main() {
         c += vec3(.027, .047, .072) * (crest + .284 * rim) * contour;
     }
 #endif
+    if (kind == 1 || kind == 2 || kind == 3 || kind == 4 || kind == 23 || kind == 24)
+        c = contourFeathers(c, n, v, open);
     if (kind == 21) c *= .85 + .16 * smoothstep(.5, .91, vane.x);
     float distance = uCentre.y;
     vec2 p = windowAt(gl_FragCoord.xy);
@@ -302,7 +401,7 @@ void main() {
 #ifndef ROOST
     if (kind == 21 && uPassing.x < .5) {
         float cyan = smoothstep(.08, .57, dorsal) * smoothstep(.503, .883, vane.x);
-        c += vec3(.005, .136, .211) * cyan * (.291 + .56 * sat(n.z + .19) + .182 * rim) *
+        c += vec3(.005, .142, .204) * cyan * (.291 + .56 * sat(n.z + .19) + .182 * rim) *
              (1. - .36 * uLight.y);
     }
     if (kind >= 18 && kind <= 25) {
@@ -379,7 +478,7 @@ void main() {
         float dust = abs(blade * .12 + chip * .18);
         c *= .925 + .123 * striae + .061 * blade + .113 * vein + .26 * flutter + .141 * chip +
              .266 * fine - .132 * fringe + .114 * shaft - .187 * cut;
-        c *= 1. - dust * .191;
+        c *= 1. - dust * .191 + .102 * striations(place, 367.) + .198 * striations(place, 871.);
         c -= vec3(.012, .014, .017) * (1. - smoothstep(.0, .08, abs(vane.x - .93))) * fringe;
         float polish = spec(n, v, vec3(-.26, -.58, .59), 11.);
         vec3 hue = mix(vec3(.061, .012, .058), vec3(.0, .046, .056),
@@ -409,7 +508,8 @@ void main() {
     if (kind == 21 && dorsal > .04) {
         float barb = signal.x - (1.15 + .5 * vane.x) * abs(signal.y);
         float ribs = textureLod(uWeather, vec3(barb * 5.1, signal.y * 1.34, .73), 0.).y - .5;
-        c *= 1. + .17 * furrows(barb, 127.) + .071 * furrows(barb, 51.) + .297 * ribs;
+        c *= 1. + .17 * furrows(barb, 127.) + .071 * furrows(barb, 51.) + .197 * ribs +
+             .199 * striations(barb, 636.);
         c += vec3(.03, .116, .162) * smoothstep(.73, .991, vane.x) *
              (.63 + .37 * spec(n, v, vec3(-.44, .28, .81), 8.));
     }
@@ -428,8 +528,15 @@ void main() {
     c +=
         vec3(.113, .141, .201) * pow(rim, 1.37) * sat(.34 + n.x * .43 + .29 * n.z) * uMoon.z * silk;
     if (kind == 5 || kind == 6) {
-        float shade = smoothstep(-.156, .08, signal.y - (1.45 - 2.73 * uVigil.x));
-        c = mix(c, vec3(.079, .107, .143) * (.78 + .252 * grain), shade);
+        float travel = signal.x + .128 * signal.y - .211 * signal.y * signal.y;
+        float front = travel - (1.284 - 2.626 * uVigil.x);
+        float width = max(.075, .65 * fwidth(front));
+        float closed = smoothstep(-width, width, front);
+        float lid = bell(front / (.072 + width));
+        float light = sat(.44 + .46 * signal.y + .184 * spec(n, v, vec3(.1, -.4, 1.), 11.));
+        vec3 membrane = mix(vec3(.057, .072, .091), vec3(.168, .204, .242), light);
+        membrane += vec3(.051, .062, .085) * lid;
+        c = mix(c, membrane * grain, .864 * closed);
     }
 #endif
     float alpha = uPassing.y * (1. - cover);

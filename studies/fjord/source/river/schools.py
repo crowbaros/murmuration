@@ -18,7 +18,7 @@ body = landmark()
 whale, guide = shoal()
 whale = whale[build_order(C, guide)]
 a = np.column_stack([body, enter, leave, whale])[order]
-scale = np.array([28672] * 4 + [5500] * 8 + [28672] * 4)
+scale = np.array([28000] * 4 + [5500] * 8 + [28672] * 4)
 assert abs(a * scale).max() < 32766
 birds = np.rint(a * scale).astype("<i2")
 assert birds.shape == (38170, 16)

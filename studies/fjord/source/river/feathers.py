@@ -180,24 +180,75 @@ def fingers(blades, rows, side):
     index = rows[:, None, None]
     along = t[None, :, None]
     rim = blades - blades[:, :, width // 2 : width // 2 + 1]
-    finger = ramp(index, 1.9, 4.2) * (1 - ramp(index, 8.1, 9.9))
-    notch = ramp(along, 0.46 + 0.05 * np.sin(index * 2.6), 0.72)
-    emargination = 0.239 + 0.121 * (rim[:, :, :, 0] > 0)
-    emargination -= 0.194 * ramp(along, 0.816, 0.996)
+    finger = ramp(index, 1.6, 3.95) * (1 - ramp(index, 8.1, 9.98))
+    notch = ramp(along, 0.323 + 0.048 * np.sin(index * 2.6), 0.606)
+    emargination = 0.427 + 0.157 * (rim[:, :, :, 0] > 0)
+    emargination -= 0.355 * ramp(along, 0.656, 0.968)
     blades -= rim * (notch * finger * emargination)[:, :, :, None]
     reach = np.array(
         [0.0, 0.003, 0.011, 0.034, 0.051, 0.058, 0.046, 0.039, 0.018, 0.004]
     )[index]
     blades[:, :, :, 1] += side * reach * along**1.61
     blades[:, :, :, 0] -= (
-        finger * (0.031 + 0.012 * np.cos(index * 3.7)) * along**2.27
-        + finger * 0.029 * along**8.41
+        finger * (0.033 + 0.008 * np.cos(index * 3.7)) * along**2.11
+        + finger * 0.009 * along**6.18
     )
-    blades[:, :, :, 1] -= side * 0.013 * finger * along**12.2
+    blades[:, :, :, 1] -= side * 0.005 * finger * along**9.2
     blades[:, :, :, 2] += (
         finger * (0.023 + 0.012 * np.sin(1.7 * index + side)) * along**3
     )
     return blades
+
+
+def secondaries(blades, side):
+    _, rows, cols, _ = blades.shape
+    along = 0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, rows))[None, :, None]
+    spine = blades[:, :, cols // 2 : cols // 2 + 1]
+    span = blades - spine
+    outer = side * span[:, :, :, 1] > 0
+    taper = 0.168 + 0.211 * (1.0 - ramp(along, 0.613, 0.903))
+    span[:, :, :, :2] *= (1.0 - np.where(outer, taper, 0.052))[:, :, :, None]
+    span[:, :, :, 2] *= np.where(outer, 0.887, 1.0)
+    return spine + span
+
+
+def wrist(points):
+    arm = points.copy()
+    span = np.abs(arm[..., 1])
+    tip = ramp(span, 0.444, 0.739)
+    reach = arm[..., 1] * (1.0 - 0.193 * tip)
+    for dim, target in [(0, 0.049), (2, 0.031)]:
+        arm[..., dim] += tip * (target - arm[..., dim])
+    arm[..., 1] = reach
+    return arm
+
+
+def grid_faces(count, h, w, reverse=False, offset=0):
+    i = (
+        np.arange(count * h * w, dtype=np.uint32)
+        .reshape(count, h, w)[:, :-1, :-1]
+        .ravel()
+        + offset
+    )
+    tris = np.stack([i, i + 1, i + w + 1, i, i + w + 1, i + w], axis=-1).reshape(-1, 3)
+    return tris[:, ::-1] if reverse else tris
+
+
+def split_edges(vanes, rows, seed):
+    rng = np.random.default_rng(4933 + seed)
+    for blade in vanes:
+        for edge, inside in ((0, 1), (-1, -2)):
+            for i in (rng.integers(22, 28), rng.integers(30, 34), rng.integers(36, 40)):
+                if rng.random() < 0.485:
+                    continue
+                a, b, c = rows[i - 1 : i + 2]
+                lip = blade[b, edge].copy()
+                cut = rng.uniform(0.42, 0.93)
+                blade[b, edge] += (blade[b, inside] - lip) * cut
+                blade[b, edge, 2] -= rng.uniform(-0.0003, 0.00095)
+                blade[b, inside] += (blade[b, inside] - lip) * max(0.0, cut - 0.72)
+                blade[a, edge] += rng.uniform(0.52, 0.79) * (lip - blade[a, edge])
+                blade[c, edge] += rng.uniform(0.596, 0.844) * (lip - blade[c, edge])
 
 
 def batches(name, rng, res):
@@ -242,22 +293,31 @@ def batches(name, rng, res):
             + np.arange(w)[None, None, :]
         )
         v = verts[grid]
+        if title == "Down" and name.endswith("wing"):
+            v = wrist(v)
+            verts[grid] = v
         if title == "Flight feather":
             order = np.searchsorted(src["vanes"][:, 1], start[chosen]).astype(int)
             assert np.array_equal(src["vanes"][order, 1], start[chosen])
             v = fingers(v, order, -1 if name == "Right wing" else 1)
+            verts[grid] = v
+        if title in ("Secondary", "Ice"):
+            v = secondaries(v, -1 if name == "Right wing" else 1)
             verts[grid] = v
         if title == "Tail":
             along = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, h))
             v[:, :, :, 0] -= 0.049 * along[None, :, None]
             v[:, :, :, 1] *= 1 + 0.042 * along[None, :, None]
             verts[grid] = v
+        if title in {"Flight feather", "Secondary", "Tail", "Ice"} and n == 42:
+            split_edges(v, row, int(idx) * 43 + int(name == "Left wing"))
+            verts[grid] = v
         if title == "Lesser covert" and h == 7:
             mid = v[:, :, w // 2 : w // 2 + 1, :]
             rachis = mid.copy()
             tip = np.linspace(0.0, 1.0, h)[None, :, None, None]
             span = v - mid
-            fan = 1.34 + 0.97 * tip**3
+            fan = 1.18 + 0.643 * tip**3
             v = rachis + span * fan
             v[:, 1:-1, :, 2] -= 0.00069 * (span[:, 1:-1, :, 1] / 0.007) ** 2
             v[:, :, 0, 2] -= 0.00032
@@ -276,16 +336,7 @@ def batches(name, rng, res):
         codes.append(np.full(len(point), FINISH.index(title), np.int16))
         u, v = np.meshgrid(row / (h - 1), col / (w - 1), indexing="ij")
         uv.append(np.tile(np.column_stack([u.ravel(), v.ravel()]), [len(chosen), 1]))
-        root = (
-            np.arange(len(point), dtype="i")
-            .reshape(len(chosen), n, m)[:, :-1, :-1]
-            .ravel()
-            + count
-        )
-        triangles = np.stack(
-            [root, root + 1, root + m + 1, root, root + m + 1, root + m], axis=1
-        ).reshape(-1, 3)
-        index.append(triangles[:, ::-1] if reverse else triangles)
+        index.append(grid_faces(len(chosen), n, m, reverse, count))
         count += len(point)
     ids = np.concatenate(positions)
     uv = np.concatenate(uv)
@@ -302,6 +353,157 @@ def batches(name, rng, res):
     return a, np.concatenate(index).astype("<u4")
 
 
+def upper_back(x, y):
+    centre = np.interp(
+        x,
+        [-0.331, -0.27, -0.19, -0.11, -0.059, 0.01, 0.087, 0.153, 0.222],
+        [-0.009, 0.036, 0.062, 0.085, 0.103, 0.111, 0.118, 0.122, 0.1185],
+    )
+    shoulder = 0.108 - 0.031 * ramp(y, 0.054, 0.264) - 0.024 * ramp(-x, 0.041, 0.176)
+    body = centre - (1.0 - ramp(-x, 0.125, 0.233)) * 0.277 * y * y
+    edge = 0.041 * ramp(x, 0.1, 0.19) + 0.026 * ramp(-x, 0.116, 0.208)
+    join = ramp(y, 0.008, 0.135)
+    return body + (shoulder - body - edge) * join
+
+
+def scapulars(side):
+    layers = []
+    rng = np.random.default_rng(33825 + side)
+    for row in range(26):
+        extent = 0.085 + 0.076 * np.sin(np.pi * (row + 0.37) / 26) ** 0.831
+        for j in range(20):
+            t = (j + rng.uniform(-0.34, 0.34) + 0.555) / 20
+            y = t * extent
+            u = (row + rng.uniform(-0.31, 0.33) + 0.49) / 26
+            x = (
+                0.201
+                - 0.069 * ramp(y, 0.053, 0.155)
+                - u * (0.386 - 0.109 * ramp(y, 0.02, 0.153))
+            )
+            direction = (0.29 + 0.067 * u) * ramp(y, 0.002, 0.135) + rng.uniform(
+                -0.091, 0.124
+            )
+            size = rng.uniform(0.043, 0.091) * (0.951 + 0.279 * u)
+            width = rng.uniform(0.0039, 0.00847)
+            if row < 6:
+                size *= 0.755
+                width *= 0.749
+            layers.append(
+                [
+                    x,
+                    y,
+                    size,
+                    width,
+                    direction,
+                    rng.uniform(-1, 1),
+                    rng.uniform(0.22, 0.77),
+                ]
+            )
+    x, y, size, width, bend, draft, tone = np.array(layers).T[:, :, None, None]
+    t = np.array([0.0, 0.26, 0.47, 0.661, 0.81, 0.939, 1.0])[None, :, None]
+    q = np.array([-1.0, -0.517, 0.0, 0.517, 1.0])[None, None, :]
+    arc = width * q * (0.012 + 0.988 * np.sin(np.pi * t**1.34) ** 0.59)
+    a = x - t * size + bend * arc
+    b = y + t * size * (bend + 0.058 * t * draft) + arc
+    bridge = ramp(b, 0.009, 0.096)
+    z = upper_back(a, np.abs(b)) - 0.0071 * (1.0 - t) ** 2
+    z += 0.0031 * t**1.26 + 0.00174 * draft + 0.00063 * (1.0 - q * q)
+    z += 0.00021 * np.sin(9.0 * t + 2.2 * q + draft * 12.1)
+    z -= 0.0057 * ramp(-a, 0.122, 0.23) * (1.0 - bridge) + 0.014 * ramp(b, 0.147, 0.232)
+    points = np.stack([a, side * b, z], axis=-1)
+    return feather_grid(side, points, t, q, t * size, arc, tone, "Contour", side)
+
+
+def feather_grid(side, points, t, q, length, arc, tone, material, sign):
+    du, dv = np.gradient(points, axis=(1, 2))
+    normal = unit(np.cross(dv, du)) * sign
+    uv = np.stack(np.broadcast_arrays(length, arc), axis=-1)
+    n, h, w, _ = points.shape
+    data = np.zeros((n, h, w), dtype=POINT)
+    data["type"] = 1024 * (3 if side < 0 else 4) + FINISH.index(material)
+    data["where"] = np.rint(points * 28000)
+    data["normal"] = np.rint(normal * 127)
+    data["tone"] = np.rint(tone * 127)
+    data["attribute"] = np.rint(uv * 16384)
+    data["along"] = np.rint(t * 127)
+    data["across"] = np.rint(q * 127)
+    return data.ravel(), grid_faces(n, h, w, sign < 0)
+
+
+def greater_coverts(side, face):
+    rng = np.random.default_rng(2501 + 2 * side + face)
+    path = DRAFTS / ("Right wing.npz" if side < 0 else "Left wing.npz")
+    with np.load(path) as lib:
+        atlas = lib["vanes"]
+    j = atlas[:, 0]
+    outer = j < 10
+    u = np.clip(j / 9.0, 0.0, 1.0)
+    s = np.clip((j - 10) / 12.0, 0.0, 1.0)
+    base = atlas[:, 3:5].copy()
+    blade = atlas[:, 6:8] - base
+    primary = 0.434 - 0.091 * np.sin(np.pi * u) - 0.167 * ramp(u, 0.64, 0.972)
+    secondary = 0.659 - 0.087 * ramp(s, 0.15, 0.85)
+    ratio = np.where(outer, primary, secondary) + rng.uniform(-0.017, 0.018, len(j))
+    root = base.copy()
+    root[:, 0] += np.where(outer, 0.0, 0.035)
+    root[:, 1] -= side * np.where(outer, 0.072, 0.013)
+    end = base + blade * ratio[:, None]
+    end[:, 0] += np.where(outer, 0.011 * np.sin(u * np.pi), -0.004)
+    end[:, 1] += np.where(outer, 0.016 * side, 0)
+    vector = end - root
+    length = np.linalg.norm(vector, axis=-1)
+    axis = unit(vector)
+    cross = np.stack([axis[:, 1], -axis[:, 0]], axis=1) * side
+    t = (0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, 19)))[None, :, None]
+    q = np.array([-1.0, -0.802, -0.463, -0.124, 0.0, 0.124, 0.463, 0.802, 1.0])[
+        None, None, :
+    ]
+    width = np.where(
+        outer,
+        0.033 + 0.007 * np.sin(np.pi * u) - 0.009 * ramp(u, 0.667, 0.98),
+        0.033 - 0.004 * s,
+    )
+    envelope = 0.012 + 0.988 * np.sin(np.pi * t**1.356) ** 0.311
+    shift = rng.uniform(-0.0039, 0.0047, (len(j), 1, 1))
+    color = rng.uniform(0.36, 0.91, (len(j), 1, 1))
+    face_width = width[:, None, None] * q * envelope * (1.0 + 0.144 * q)
+    face_width *= 1.0 + 0.021 * np.sin(t * 73.0 + 2.0 * q + color * 51.0) * q * q
+    bend = face_width + shift * np.sin(np.pi * t)
+    xy = (
+        root[:, None, None]
+        + vector[:, None, None] * t[..., None]
+        + cross[:, None, None] * bend[..., None]
+    )
+    height = np.where(outer, 0.0295, 0.023 + 0.004 * s)[:, None, None]
+    ripple = 0.00167 * np.sin(t * 6.61 + q * 1.38 + color * 7.6)
+    camber = (0.015 + 0.004 * np.sin(np.pi * t) - 0.0037 * q * q) * envelope
+    camber = (
+        camber + 0.00148 * np.exp(-16.0 * abs(q)) + 0.008 + 0.007 * (1.0 - t) + ripple
+    )
+    camber += 0.003 * outer[:, None, None] * (1.0 - t)
+    if face < 0:
+        camber += 0.0085 + 0.004 * (1.0 - t)
+    z = (
+        height
+        + face * camber
+        - 0.006
+        * ramp(np.abs(xy[..., 1]), 0.427, 0.687)
+        * ramp(xy[..., 0], 0.065, 0.151)
+    )
+    points = np.concatenate([xy, z[..., None]], axis=-1)
+    return feather_grid(
+        side,
+        points,
+        t,
+        q,
+        t * length[:, None, None],
+        face_width,
+        color,
+        "Covert",
+        side * face,
+    )
+
+
 def build(stem, res):
     rng = np.random.default_rng(74182)
     buffers = []
@@ -313,6 +515,16 @@ def build(stem, res):
         buffers.append(a)
         triangles.append(f + n)
         n += len(a)
+    if res is detail:
+        for side in (-1, 1):
+            for patch, faces in (
+                scapulars(side),
+                greater_coverts(side, 1),
+                greater_coverts(side, -1),
+            ):
+                buffers.append(patch)
+                triangles.append(faces + n)
+                n += len(patch)
     a = np.concatenate(buffers)
     f = np.concatenate(triangles)
     assert POINT.itemsize == 24 and f.max() == n - 1 and len(a) == n
