@@ -1,6 +1,7 @@
 layout(location = 0) in vec4 aSculpture;
 layout(location = 1) in vec4 aFirst;
 layout(location = 2) in vec4 aLast;
+layout(location = 5) in vec4 aWhale;
 #ifdef SMALL_GROUP
 layout(location = 3) in vec3 aVertex;
 layout(location = 4) in vec2 aFeather;
@@ -355,6 +356,105 @@ vec3 overCape(float t, vec4 seed, vec3 h) {
     return vec3(x, depth, eye.z + height * depth / lens);
 }
 
+vec3 breach(float t, vec3 h) {
+    vec4 whale = aWhale / 28672.;
+    vec3 p = whale.xyz;
+    float phase = uWind.z - .5;
+    float q = t * (.627 + .083 * phase);
+    float twist = .556 * sin(q * .43 - .41 + phase * .41);
+    float lift = .191 - .214 * sin(q * .414 + phase * .22);
+    float side = sign(p.z);
+    float trailing = smoothstep(.036, .326, -whale.x);
+    float thrust =
+        -.103 - .133 * sin(q * .511 + .487 + 2.83 * (max(-.321, whale.x) + .32) + phase * .44);
+    float reach = smoothstep(.317, .377, -whale.x);
+    bool paddle = whale.w > .56;
+    if (paddle) {
+        float spread = .658 + .191 * cos(q * .5 + side * .72);
+        float trim = .187 * sin(.648 * q + side * .43);
+        vec3 base = vec3(.16, -.028, .063 * side);
+        p -= base;
+        p.xz = rotate2(p.xz, trim * side);
+        p.yz = rotate2(p.yz, spread * side + .13);
+        p += base;
+    }
+    float flukes = .426 + .784 * smoothstep(-4.86, 1.24, q) + phase * .25;
+    p.yz = rotate2(p.yz, twist * (1. - reach) + reach * flukes);
+    p.xy = rotate2(p.xy + vec2(.117, 0.), trailing * thrust) - vec2(.117, 0.);
+    p.y += .017 * trailing * sin(.412 * q + .32);
+    float yaw = .185 * sin(.303 * q - .076 + phase * .43);
+    p.xz = rotate2(p.xz, yaw);
+    float portrait = 1. - smoothstep(.64, 1.48, uView.z);
+    p.xy = rotate2(p.xy, lift + .65 * portrait);
+    float swing = 1.012 + .047 * phase;
+    float factor = min(1., uView.z / (1.47 - .309 * portrait));
+    float lengthA = swing * factor;
+    vec3 opening = vec3(.229, -.012, -.041);
+    opening.yz = rotate2(opening.yz, twist);
+    opening.xz = rotate2(opening.xz, yaw);
+    opening.xy = rotate2(opening.xy, lift + .65 * portrait);
+    float k = lengthA / lens;
+    vec2 d = p.xy - opening.xy * (1. + p.z * k) / (1. + opening.z * k);
+    float hole = .0128 * envelope(q, -1.87, -.44, .51, 1.82);
+    float radius = length(d);
+    p.xy += d / sqrt(.000031 + radius * radius) * (sqrt(radius * radius + hole * hole) - radius) *
+            bell(radius / .043);
+    float depth = uBand.y;
+    float time = q - .402 * sin(5.01 * whale.x + phase * 5.87);
+    float delay = -2.94 * whale.x + .92 * (h.z - .5);
+    float form = smoothstep(-13.2, -2.06, time - .77 * delay);
+    float surface = .5 + .5 * sin(43.21 * whale.x + .71 * cos(5.72 * whale.x) + .62 * phase);
+    float belly = 1. - smoothstep(-.095, .079, whale.y);
+    float split = 4.04 - 4.12 * belly + 1.463 * surface + 1.45 * (h.x - .5);
+    if (whale.w > .19) split += .82;
+    float drop = time - split;
+    float gate = form * (1. - smoothstep(2.46, 10.08, drop));
+    float lag = .86 * smoothstep(.993, 1., h.z);
+    gate *= 1. - lag;
+    float cascade = smoothstep(-.26, 6.43, drop);
+    float height = .287 + .149 * envelope(q, -9.61, -1.31, .47, 8.45);
+    float stream = whale.x + .022 * sin(23.1 * whale.x + 6.7 * phase) + .011 * whale.z;
+    float seam = floor(stream * 16.6 + .5) / 16.6;
+    float vein = sin(73.1 * seam + uShape.y);
+    float slip = (.237 + .062 * sin(17. * seam) + .115 * h.y) * cascade;
+    float rib = smoothstep(.013, 3.04, drop);
+    p.y -= slip;
+    p.x += rib * (.64 + .237 * vein) * (seam - stream);
+    p.x += slip * (-.39 + .246 * sin(.62 * q + 8.7 * seam + phase * .62) + .145 * vein +
+                   .097 * (h.z - .5));
+    p.x += rib * (.022 * cos(.36 * q + 12.45 * seam + 2.67 * slip) +
+                  .028 * sin(2.27 * q - 4. * slip + vein) * slip);
+    p.z += .068 * cascade * sin(31.1 * seam + q * .56);
+    vec4 key = aFirst / 5500.;
+    float along = .82 * whale.x + .216 * key.x + .036 * (h.z - .5);
+    float turnA = along * 5.86 + .152 * t + uShape.y;
+    float bend = 2.41 * along - .187 * t + phase + .167 * key.z;
+    vec2 coil = rotate2(key.yz, .148 * t + 2.9 * along + uSeed.z);
+    float splitAir = smoothstep(3.68, 11.54, q);
+    float branch = .088 * splitAir * tanh(2.36 * key.w);
+    float up = .297 + .075 * sin(turnA) + .042 * cos(bend) + .029 * coil.y + .02 * key.w + branch;
+    vec3 drift =
+        vec3(along + .043 * sin(1.51 * turnA) + .036 * key.y,
+             .143 * sin(bend) + .104 * cos(turnA) + .089 * coil.x + .018 * key.w - branch, up);
+    drift.xz = rotate2(drift.xz - vec2(.0, .3), .109 * sin(.132 * t + phase) + .127) + vec2(.0, .3);
+    vec3 goal = p.xzy * lengthA;
+    goal.z += height * (1. + goal.y / lens);
+    vec3 cloud = mix(drift, goal, gate);
+    float pace = t - (1. - .565 * factor) * 12.52 * atan(t / 12.52);
+    float pan = (.052 - .021 * portrait) * factor + pace * uBand.z * lens / depth;
+    cloud.x = uBand.w * (cloud.x + pan) + .073 * factor * smoothstep(1.09, 1.739, uView.z);
+    cloud.x += portrait * uView.x * (1. + cloud.y / lens);
+    cloud *= depth / lens;
+    cloud.y += depth;
+    cloud.z += eye.z;
+    cloud += vec3(.816, .953, .725) * sin(t * vec3(1.166, 1.93, 1.407) + h * turn * 1.87);
+    cloud += vec3(.864, 1.054, .746) * sin(17.3 * whale.xyz + vec3(.51, .79, .76) * t + uSeed.z);
+    float clear = cloud.z - 9.;
+    cloud.z = 7.54 + .5 * (clear + sqrt(clear * clear + 142.));
+    cloud.z += 1.472 * sin(3.21 * h.x + .941 * t);
+    return cloud;
+}
+
 vec3 course(float seconds, vec3 h) {
     int kind = int(uWind.y);
     float depth = uBand.y;
@@ -364,6 +464,7 @@ vec3 course(float seconds, vec3 h) {
     float t = q * uWind.w;
     vec4 first = aFirst / 5500., last = aLast / 5500.;
     if (int(uShape.x) == 7) return overCape(t, first, h);
+    if (kind == 7) return breach(t, h);
     if (uFlow.w > 3.5) return transit(t, first, h);
     if (uFlow.w > 2.5) return driftPast(t, first, h);
     if (uFlow.w > 1.5) return corridor(t, first, h);
@@ -506,6 +607,21 @@ void main() {
         colour += vec3(.024, .261, .367) * spark * (.11 + .89 * h.y);
     }
     colour *= 1. - .65 * uLight.y;
+    if (int(uWind.y) == 7) {
+        vec4 whale = aWhale / 28672.;
+        float show = envelope(t, -8.97, -2.43, 2.73, 8.7);
+        float farSide = smoothstep(-.06, .14, whale.z);
+        float below = 1. - smoothstep(-.106, .04, whale.y);
+        float pleat =
+            sin(270. * whale.y + 31. * whale.x + 1.96 * cos(whale.x * 11.) + .18 * whale.z);
+        float silver = .37 * farSide + .12 * below;
+        if (whale.w > .5) silver += .18 + .12 * farSide;
+        if (whale.w > .087 && whale.w < .19) silver += .139 + .104 * pleat;
+        float gleam = bell((t - .23 + 5.73 * whale.x - .7 * whale.z) / 1.77);
+        vec3 hue = mix(vec3(.367, .446, .556), vec3(.51, .361, .212), uLight.x * .87);
+        colour += hue * silver * show * (.641 + .377 * gleam) * (.54 + .71 * sheen) *
+                  (1. - .64 * uLight.y);
+    }
     float strength = 1. - uSilence;
     if (int(uShape.x) == 7) {
         float age = t * uBand.w - uShape.z * pow(h.x, .67);

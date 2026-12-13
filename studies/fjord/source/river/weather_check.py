@@ -11,7 +11,7 @@ def crosswind(camera):
     )
     array = ctx.vertex_array(
         object_shader,
-        [(camera.instances, "4f 4f 4f /i", "aSculpture", "aFirst", "aLast")],
+        [camera.stream],
     )
     probe = ctx.buffer(reserve=40 * 4096)
     camera.back.use()

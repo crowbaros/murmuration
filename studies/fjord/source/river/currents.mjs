@@ -24,7 +24,16 @@ function horizonTime(i) {
 }
 
 const archive = new Map()
-const motifs = { free: 0, great: 1, plume: 2, passage: 3, still: 4, eclipse: 5, inversion: 6 }
+const motifs = {
+  free: 0,
+  great: 1,
+  plume: 2,
+  passage: 3,
+  still: 4,
+  eclipse: 5,
+  inversion: 6,
+  leviathan: 7,
+}
 const names = Object.keys(motifs)
 
 function prospect(i) {
@@ -52,9 +61,25 @@ function principal(i, current) {
   return true
 }
 
+function cloudbank({ sky, seed }) {
+  if (sky.night >= 0.64 || sky.squall >= 0.56) return false
+  if (sky.seaFog <= 0.12 && sky.clearing <= 0.2 && sky.cover <= 0.46) return false
+  return random(seed, 492)() < 0.39
+}
+
+function rareBreach(i, current) {
+  if (!cloudbank(current)) return false
+  for (let j = i - 1; current.at - horizonTime(j) < 3133; j--) {
+    const prior = prospect(j)
+    if (cloudbank(prior) && principal(j, prior)) return false
+  }
+  return true
+}
+
 function figure(i, current, r) {
   const { sky, at, signature, shape } = current
   if (principal(i, current)) {
+    if (rareBreach(i, current)) return 'leviathan'
     for (let j = i - 1; j >= i - 6; j--) {
       const last = prospect(j)
       if (at - last.at > 1260) break
@@ -106,7 +131,8 @@ function procession(i) {
   const likely = motif === 'free' ? 0.32 : motif === 'inversion' ? 0.12 : 0.2
   const meet = room && sky.squall < 0.72 && r() < likely + (opening ? 0.18 : 0)
   const delay = motif === 'free' && r() < 0.48 ? r(-14, -5) : r(14, 29)
-  const visitor = motif === 'still' ? at + r(-0.32, 0.33) : meet ? at + delay : null
+  const visitor =
+    motif === 'still' ? at + r(-0.32, 0.33) : meet && motif !== 'leviathan' ? at + delay : null
   const shore = sky.wind + r(-0.42, 0.42) >= 0 ? 1 : -1
   const climb = sky.squall > 0.46 ? -0.92 : opening ? 0.95 : r(-0.8, 0.9)
   const habit = Math.floor(r(0, 6))
@@ -270,7 +296,7 @@ function screening(name, time, seed) {
   const first = name === 'encounter'
   const motif = first ? 'great' : witness ? 'free' : name
   if (!Object.hasOwn(motifs, motif)) throw Error('Unknown event')
-  const at = time + (first ? 18.8 : witness ? -5.5 : 9.6)
+  const at = time + (first ? 18.8 : witness ? -5.5 : name === 'leviathan' ? 23.8 : 9.6)
   const visitor = witness ? time + 8.3 : first ? at + 15.5 : motif === 'still' ? at : null
   return { motif, at, visitor, seed: seed >>> 0, scale: 1, anchor: true, cue: true, first, witness }
 }
@@ -286,7 +312,7 @@ function schools(t, event, motif, reduced) {
   const vector = [climb, sky.wind, sky.gust, 0]
   const twist = r(0, sun)
   const depth = f ? r(612, 725) : r(498, 1071)
-  const lateral = r(12.8, 22.7) * (f && f !== 2 ? 0.84 : 1)
+  const lateral = f === 7 ? r(10.73, 13.26) : r(12.8, 22.7) * (f && f !== 2 ? 0.84 : 1)
   const emergence = f !== 0
   const density = 1 - 0.58 * sky.squall
   const count =
@@ -460,6 +486,7 @@ function score(t, width, height, options = {}) {
     umbra = 0,
     inversion = [0, 0, 0, 0]
   let gate = null,
+    breach = [0, 0, 0, 0],
     shaft = [0, 0, 0, 0]
   for (const event of events) {
     const { motif, at, visitor, seed } = event
@@ -475,6 +502,15 @@ function score(t, width, height, options = {}) {
     if (motif === 'eclipse') {
       eclipse = Math.max(eclipse, hill(t - at, -58, -10, 10, 62))
       umbra = Math.max(umbra, hill(t - at, -4.3, 0.54, 1.13, 5.94))
+    }
+    if (motif === 'leviathan' && Math.abs(t - at) < 39) {
+      const q = t - at
+      breach = [
+        q,
+        hill(q, -34, -5, 4, 37),
+        event.shore ?? (random(seed, 928)() < 0.5 ? 1 : -1),
+        random(seed, 638)(),
+      ]
     }
     if (motif === 'inversion' && Math.abs(t - at) < 14)
       inversion = [
@@ -548,10 +584,11 @@ function score(t, width, height, options = {}) {
   )
   if (hold)
     hold.frame = compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
-  const scale = clamp(world[2] * 0.701, 0.23, 1)
+  const scale = clamp(aspect * 0.701, 0.23, 1)
   for (const band of flocks) {
     const kind = band.uWind[1]
-    if (kind === 1 || kind === 2) band.number = Math.round(band.number * Math.pow(scale, 0.51))
+    if (kind === 1 || kind === 2 || kind === 7)
+      band.number = Math.round(band.number * Math.pow(scale, 0.51))
   }
   const view = [
     world[0] + world[2] * ((left + 0.5 * w) / span - 0.5),
@@ -582,6 +619,7 @@ function score(t, width, height, options = {}) {
     uStill: quiet,
     uSilence: silence,
     uShaft: shaft,
+    uBreach: breach,
     uInversion: inversion,
     uFilm: film,
     uView: view,

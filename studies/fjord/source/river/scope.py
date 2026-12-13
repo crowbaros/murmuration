@@ -135,10 +135,15 @@ class Scope:
         self.instances = ctx.buffer(
             np.fromfile(DRAFTS / "school.bin", dtype="<i2").astype("f").tobytes()
         )
-        self.school = ctx.vertex_array(
-            self.group,
-            [(self.instances, "4f 4f 4f /i", "aSculpture", "aFirst", "aLast")],
+        self.stream = (
+            self.instances,
+            "4f 4f 4f 4f /i",
+            "aSculpture",
+            "aFirst",
+            "aLast",
+            "aWhale",
         )
+        self.school = ctx.vertex_array(self.group, [self.stream])
 
         self.scouts = ctx.program(
             vertex_shader=shader("birds.vert").replace(
@@ -155,7 +160,7 @@ class Scope:
         self.ordinary = ctx.vertex_array(
             self.scouts,
             [
-                (self.instances, "4f 4f 4f /i", "aSculpture", "aFirst", "aLast"),
+                self.stream,
                 (models, "3f 2f", "aVertex", "aFeather"),
             ],
             index,

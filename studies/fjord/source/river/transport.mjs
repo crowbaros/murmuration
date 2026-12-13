@@ -7,6 +7,7 @@ const cues = {
   a: 'alongside',
   s: 'treeline',
   b: 'last',
+  k: 'leviathan',
   w: 'witness',
   r: 'roost',
   l: 'landing',
@@ -20,6 +21,7 @@ const cues = {
 const light = {
   treeline: 1186,
   last: 1091,
+  leviathan: 1096,
   encounter: 691,
   eclipse: 7632,
   alongside: 1150,

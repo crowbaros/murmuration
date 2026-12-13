@@ -21,6 +21,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | W or R | Meet the Witness on the wing or on the rock |
 | A | Fly alongside the Witness at sunset |
 | B | Watch The Last Bird leave and wait for the first to return |
+| K | Watch The Leviathan rise through a bank of cloud |
 | S | Follow a few crows above the treeline |
 | L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
@@ -33,6 +34,8 @@ The view sometimes drops among the spruce crowns. The trees share the branching 
 On another visit the bird curves towards the stone and fans its tail to brake. Its toes reach out before the wings close. The feet stay on the rock while the bird settles and draws its bill along the wing. A directed landing starts at sunset with `#landing&seed=9801`. For the continuous watch from shore add `&locked`. Once the bird has left, the same stone stays in the foreground and the Witness can return. In gentle mode a directed visit keeps the crow perched.
 
 In *The Last Bird*, a flock slips behind the near headland. The Witness turns one eye towards the observer and leaves. Stay with the empty water. The return begins with a single speck over the cape. Use `#last&seed=9801` to follow the gaze, or add `&locked` to keep the stone in view. This can happen during ordinary flight on the moving route when there is enough daylight and a break in the weather. The length of the wait, the wind, the glance and the size and timing of the returning groups vary.
+
+In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -56,7 +59,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`.
+The script renders the poster and five coast and sky views, grows the spruce crowns, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. If the shape of the Great Crow, the whale or their packed data changes, run `python source/river/schools.py` first.
 
 ## Check the shot
 
@@ -81,6 +84,8 @@ The weather check samples the wrap points of the moving textures in five differe
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 
+The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
+
 The wing check follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
 The Last Bird check measures how far the roots of throat feathers move relative to the skin as the head turns. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
@@ -96,6 +101,7 @@ python source/river/record.py review/bank.mp4 --view alongside --moment 1150 --s
 python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --seconds 24 --samples 7 --locked
 python source/river/record.py review/landing.mp4 --view landing --moment 1275 --seconds 38 --samples 7
 python source/river/record.py review/last.mp4 --view last --moment 1091 --seconds 102 --samples 7
+python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```

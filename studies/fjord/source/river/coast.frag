@@ -1,4 +1,5 @@
 uniform vec2 uGrain;
+uniform vec4 uBreach;
 uniform sampler2D uTerrain;
 uniform sampler2D uVault;
 uniform sampler2D uWater;
@@ -500,6 +501,26 @@ vec3 lake(vec2 p, vec3 base) {
     return mix(lakeLight, vec3(.009, .019, .027), dark * (.092 - .027 * uLight.z));
 }
 
+vec3 hazeAt(vec3 c, vec2 p, float distance, float water, float shade) {
+    float depth = smoothstep(294., 1290., distance);
+    float local = bell((p.x - .053) / .934) * bell((p.y - .519) / .298);
+    float strength = depth * local * uBreach.y * (1. - .741 * water);
+    if (strength < .001) return c;
+    vec3 at =
+        vec3(p * vec2(.361, .732), 1.) + vec3(-.0047 * uBreach.x * uBreach.z, .189, uBreach.w);
+    float sheet = .271 + .613 * cloud(at);
+    float line = .477 + .21 * (sheet - .517) + .116 * (p.x - uBreach.w * .273);
+    float cloudline = bell((p.y - line) / .187);
+    float angle = (p.x + .073) / (.624 + p.y);
+    float split = weather(vec3(angle * .361, .021 * p.y + uVeil.x, uBreach.w)).y;
+    float glow = .581 * bell((p.x + .091) / .674) + .391 * cloudline;
+    float veil = strength * sheet * (.344 + .69 * cloudline + .226 * split);
+    vec3 light =
+        mix(vec3(.682, .75, .849), vec3(1.076, .856, .631), (.193 + .71 * uLight.x) * glow);
+    light *= (1. - .598 * uLight.y) * (.851 + .239 * split) * (1. - .41 * shade);
+    return mix(c, light, veil * .773 * (1. - .646 * smoothstep(.34, .942, c.r)));
+}
+
 vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
     float range = (eye.z + uTravel.z) * lens / max(.004, p.y - horizon);
     if (water > .999 && range < 275.) return c;
@@ -523,6 +544,7 @@ vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
         vec3 bank = vapour * (.847 + .111 * uBank.z) + vec3(.182, .112, .041) * fire;
         c = mix(c, bank, inlet * (1. - .089 * water));
     }
+    if (uBreach.y > .0) c = hazeAt(c, p, distance, water, shadow);
     if (water > .999) return c;
     c = shower(p, c, level, distance, alpha);
     return mix(c, rainyLight(c, p, distance, alpha), 1. - water);

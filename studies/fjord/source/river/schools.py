@@ -5,8 +5,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from birds import far
-from path import enter, leave
-from shape import N
+from leviathan import shoal
+from path import build_order, enter, leave
+from shape import C, N
 from silhouette import landmark
 
 out = Path(__file__).resolve().parents[2] / "drafts/river"
@@ -14,13 +15,15 @@ out.mkdir(exist_ok=True)
 rng = np.random.default_rng(841814)
 order = rng.permutation(N)
 body = landmark()
-a = np.column_stack([body, enter, leave])[order]
-scale = np.array([28672] * 4 + [5500] * 8)
+whale, guide = shoal()
+whale = whale[build_order(C, guide)]
+a = np.column_stack([body, enter, leave, whale])[order]
+scale = np.array([28672] * 4 + [5500] * 8 + [28672] * 4)
 assert abs(a * scale).max() < 32766
 birds = np.rint(a * scale).astype("<i2")
-assert birds.shape == (38170, 12)
+assert birds.shape == (38170, 16)
 birds.tofile(out / "school.bin")
-print("Great Crow", len(birds), "individuals")
+print("Great Crow and Leviathan", len(birds), "individuals")
 
 vertices, triangles = far()
 with (out / "scouts.bin").open("wb") as file:
