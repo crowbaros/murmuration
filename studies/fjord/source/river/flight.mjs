@@ -412,17 +412,11 @@ function cast(data, entry, common) {
   if (entry.glide) return companionFlight(entry, common)
   const { role, q, seed, exact } = entry
   const scene = stagePass(data, entry, common.uWorld)
-  const [x, y, z, roll, pitch, yaw, ...head] = scene
+  const [x, y, z] = scene.slice(0, 3).map((v, i) => v - common.uTravel[i])
+  const [roll, pitch, yaw, ...head] = scene.slice(3)
   const span = role ? 0.555 : 0.535
   const view = common.uView
-  const edge = ((x / y) * 2.85 - view[0]) / view[2]
-  const altitude = (0.786 - ((z - 5.3) * 2.85) / y - view[1]) / view[3]
-  if (
-    y < 0.62 ||
-    abs(edge) > 0.5 + 2.67 / (y * view[2]) ||
-    abs(altitude) > 0.5 + 2.33 / (y * view[3])
-  )
-    return null
+  if (!visible([x, y, z], span, view)) return null
   const rollDelta =
     (navigate(data, entry, q + 1 / 60)[3] - navigate(data, entry, q - 1 / 60)[3]) * 30
   const phase = exact ? 0 : random(seed, role + 61)(0, sun)
@@ -445,11 +439,13 @@ function cast(data, entry, common) {
 function visible(centre, span, view) {
   const [x, y, z] = centre
   if (y < 2.71) return false
-  const half = (2.85 * span * 1.43) / y
-  return (
-    abs((x * 2.85) / y - view[0]) < 0.5 * view[2] + half &&
-    abs(0.786 - ((z - 5.3) * 2.85) / y - view[1]) < 0.5 * view[3] + half
-  )
+  const [cx, cy, w, h] = view
+  const radius = span * 1.3 + 0.023
+  const cuts = (value, mid, range) => {
+    const edge = mid + (value > mid * y ? 0.5 : -0.5) * range
+    return Math.abs(value - mid * y) - range * y * 0.5 > radius * Math.hypot(2.85, edge)
+  }
+  return !cuts(x * 2.85, cx, w) && !cuts((5.3 - z) * 2.85, cy - 0.786, h)
 }
 
 function companion(path, time, phase, span, weight, warm, common, partner) {

@@ -86,6 +86,24 @@ test('the Moon dims with the crossing and there are independent birds in front',
     }
 })
 
+test('the camera keeps its momentum where the influence of two encounters overlaps', () => {
+  const step = 0.002
+  for (const t of [33609.62, 29815.884, 16979.822, 16187.738]) {
+    const a = exposure(t - step),
+      b = exposure(t),
+      c = exposure(t + step)
+    for (const [key, limit] of [
+      ['uTravel', 18],
+      ['uWorld', 0.16],
+    ]) {
+      const acceleration = Math.hypot(
+        ...b[key].map((v, i) => (a[key][i] + c[key][i] - 2 * v) / step ** 2)
+      )
+      assert.ok(acceleration < limit, key + ' at ' + t + ' changed by ' + acceleration)
+    }
+  }
+})
+
 test('weather and screen motion remain continuous on either side of a cue', () => {
   for (let k = 0; k < 90; k++) {
     const [event] = procession(k)

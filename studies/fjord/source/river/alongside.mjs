@@ -50,9 +50,21 @@ function journey(seed) {
     }
   }
   function centreAt(q) {
-    const u = clamp(q * hz + mid, 0, mid * 2 - 0.00001),
-      k = Math.floor(u) * 2
-    return [mix(line[k], line[k + 2], u % 1), mix(line[k + 1], line[k + 3], u % 1), altitude(q)]
+    const u = clamp(q * hz + mid, 0, mid * 2 - 0.00001)
+    const i = Math.floor(u)
+    const k = i * 2
+    const p = u - i
+    const a = (i - mid) / hz
+    const before = velocity(a)
+    const after = velocity(a + 1 / hz)
+    const at = (j) => {
+      const x = line[k + j],
+        y = line[k + 2 + j]
+      return (
+        mix(x, y, p * p * (3 - 2 * p)) + (p * (1 - p) * ((1 - p) * before[j] - p * after[j])) / hz
+      )
+    }
+    return [at(0), at(1), altitude(q)]
   }
   const step = 1 / 80
   const bank = (q) => {

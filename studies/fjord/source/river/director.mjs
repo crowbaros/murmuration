@@ -1,4 +1,4 @@
-import { clamp, mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
+import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
@@ -40,6 +40,22 @@ function stop(i) {
   ]
 }
 
+function absorb(a, b) {
+  return mix(a, 1, b)
+}
+function settle(value, lo, hi, room) {
+  const radius = Math.min((hi - lo) * 0.5, room)
+  const corner = (distance) => {
+    if (distance <= -radius) return 0
+    if (distance >= radius) return distance
+    const p = 0.5 + (0.5 * distance) / radius
+    return radius * p * p * p * (2 - p)
+  }
+  if (value < lo + radius) return lo + corner(value - lo)
+  if (value > hi - radius) return hi - corner(hi - value)
+  return value
+}
+
 function trip(t, events, ratio, groups) {
   let i = Math.floor(t / mean)
   while (t < timeFor(i)) i--
@@ -61,7 +77,7 @@ function trip(t, events, ratio, groups) {
   rise += r(-0.71, 1.14) * arc
   const tall = 1 - ease(0.73, 1.69, ratio)
   if (tall) {
-    x = mix(x, clamp(x, -0.239, 0.524), tall)
+    x = mix(x, settle(x, -0.239, 0.524, 0.067), tall)
     zoom = 1 + (zoom - 1) * (1 + 0.37 * tall)
   }
   let shore = 0
@@ -74,12 +90,12 @@ function trip(t, events, ratio, groups) {
       const height = 0.481 - 0.09 * (e.climb ?? 0)
       y = mix(y, height, interest)
     } else {
-      shore = Math.max(shore, hill(q, -49, -17, 13, 56))
+      shore = absorb(shore, hill(q, -49, -17, 13, 56))
     }
-    if (e.visitor != null) shore = Math.max(shore, hill(t - e.visitor, -39, -12, 6, 47))
+    if (e.visitor != null) shore = absorb(shore, hill(t - e.visitor, -39, -12, 6, 47))
     if (e.watch) {
       const { at, wait, approach } = e.watch
-      shore = Math.max(
+      shore = absorb(
         shore,
         hill(t - at, -wait - approach - 27, -wait - approach + 1, approach + 5, approach + 34)
       )
@@ -90,7 +106,7 @@ function trip(t, events, ratio, groups) {
   zoom = mix(zoom, 1 + 0.116 * weatherLine(t, 69, 287), shore)
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
-  return follow(groups, x, y, Math.max(1, zoom), travel)
+  return follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
 }
 
 function compose(t, width, height, options, sky, events, groups = []) {
@@ -170,8 +186,8 @@ function compose(t, width, height, options, sky, events, groups = []) {
     }
   const h = Math.min(1, 5.41 / ratio) / zoom
   const w = ratio * h
-  x = clamp(x, -2.825 + w * 0.5, 2.825 - w * 0.5)
-  y = clamp(y, -0.06 + h * 0.5, 1.06 - h * 0.5)
+  x = settle(x, -2.825 + w * 0.5, 2.825 - w * 0.5, 0.061)
+  y = settle(y, -0.06 + h * 0.5, 1.06 - h * 0.5, 0.037)
   const world = [x, y, w, h]
   if (!lock)
     for (const e of events)

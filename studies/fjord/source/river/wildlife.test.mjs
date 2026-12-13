@@ -32,6 +32,32 @@ test('a low flight crosses the bay after the close encounter with no second Witn
   }
 })
 
+test('a camera move changes the bearing to an approaching crow', () => {
+  const cue = screening('witness', 691, 9801)
+  const shot = score(cue.visitor, 1920, 1080, { cue })
+  const hero = () => flight(tracks, shot).find((b) => b.uPassing[0] === 0)
+  const a = hero()
+  const offset = [0.12, -0.297, 0.053, 0]
+  shot.common.uTravel = offset
+  const b = hero()
+  assert.deepEqual(b.uJoints, a.uJoints)
+  assert.ok(a.uCentre.every((v, i) => Math.abs(v - offset[i] - b.uCentre[i]) < 1e-10))
+})
+
+test('a wing that enters at a steep angle is visible before the body', () => {
+  const cue = screening('alongside', 1150, 9801)
+  const shot = score(cue.visitor - 1.48, 11520, 2160, { cue })
+  const hero = () => flight(tracks, shot).find((b) => b.uPassing[0] === 0)
+  const b = hero()
+  const [, depth] = b.uCentre
+  const edge = 2.69
+  const x = (edge * depth + 2.29) / 2.85
+  shot.common.uTravel[0] += b.uCentre[0] - x
+  shot.common.uView = [edge - 0.5, 0.5, 1, 1]
+  assert.ok((2.85 * (x - 0.411)) / (depth + 0.458) < edge)
+  assert.ok(hero())
+})
+
 test('a visitor cannot disappear at a panel edge between two instants', () => {
   const pairs = [
     [0, 0, 3840, 2160, 7680, 2160],

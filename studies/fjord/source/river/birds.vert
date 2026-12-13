@@ -412,7 +412,8 @@ void main() {
         t = freeze(t - wave);
     }
     float phaseTime = t - .5 * uFlow.w;
-    vec3 p = course(t, h);
+    vec3 absolutePosition = course(t, h);
+    vec3 p = absolutePosition - parallax(absolutePosition.y);
     vec2 at = cameraAt(project(p));
     vec2 allowance = max(vec2(.051), vec2(2.38 / max(.17, p.y)) / uView.zw);
     if (p.y < .3 || any(greaterThan(abs(at - .5), .5 + allowance))) {
@@ -422,7 +423,7 @@ void main() {
     vec3 behind = course(t - .086, h);
     vec3 ahead = course(t + .086, h);
     vec3 speed = (ahead - behind) / .172;
-    vec3 acceleration = (ahead + behind - 2. * p) / .007396;
+    vec3 acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
     vec3 fwd = normalize(speed + vec3(1.5 * uBand.w, .26, 0.));
     vec3 side = normalize(vec3(-fwd.y, fwd.x, .00001));
     float bank = clamp(atan(-dot(acceleration, side), max(5., 9.81 + acceleration.z)), -.97, .97);

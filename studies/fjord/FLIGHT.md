@@ -56,6 +56,7 @@ Node.js with the built-in test runner is needed for the motion checks and for th
 ```sh
 node --test source/river/*.test.mjs
 python source/river/air_check.py
+python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
 python source/river/panel_check.py
@@ -63,6 +64,8 @@ python source/river/test_record.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
+
+The weather check samples the wrap points of the moving textures in five different skies. It also compares near and far flock motion with the expected parallax for a sideways camera move.
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 

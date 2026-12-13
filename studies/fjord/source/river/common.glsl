@@ -79,8 +79,11 @@ const float capeDepth = 277.;
 float spurDepth(vec2 p) {
     return mix(1640., 1100., smoothstep(1.06, 1.32, p.x));
 }
+vec3 parallax(float depth) {
+    return uTravel.xyz * max(0., 1. - depth / 2890.);
+}
 vec2 plane(vec2 p, float depth, float mirrored) {
-    vec3 offset = uTravel.xyz * (1. - depth / 2890.);
+    vec3 offset = parallax(depth);
     vec2 centre = vec2(.0, horizon);
     float z = mix(-offset.z, 2. * eye.z + offset.z, mirrored);
     return p + ((p - centre) * (-offset.y) + vec2(offset.x, z) * lens) / depth;
