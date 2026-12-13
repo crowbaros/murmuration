@@ -9,6 +9,7 @@ const stage = document.querySelector('#stage')
 const canvas = document.querySelector('canvas')
 const poster = document.querySelector('#still')
 const help = document.querySelector('#help')
+const replay = document.querySelector('#replay')
 const message = document.querySelector('#message')
 let origin = performance.timeOrigin
 function instant(stamp = performance.now()) {
@@ -683,6 +684,7 @@ async function expand() {
   else if (stage.requestFullscreen) await stage.requestFullscreen()
 }
 function guide(show) {
+  if (show) replay.setAttribute('href', '#' + clock.bookmark(instant()))
   help.hidden = !show
   stage.classList.toggle('reading', show)
 }
@@ -734,5 +736,12 @@ reducedMotion.addEventListener('change', () => {
   ready()
 })
 stage.addEventListener('dblclick', () => expand().catch(() => {}))
+replay.addEventListener('click', (event) => {
+  if (location.hash === replay.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    event.preventDefault()
+    loadScene()
+    ready()
+  }
+})
 help.addEventListener('click', () => guide(false))
 initialize()

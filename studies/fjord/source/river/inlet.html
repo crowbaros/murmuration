@@ -28,7 +28,8 @@ label,small{color:#96aabd;font-size:12px;letter-spacing:.035em}
 dl{display:grid;grid-template-columns:max-content 1fr;align-items:baseline;margin:0 0 1.1em;gap:.4em 1.5em}
 dt{color:#d6f4ff;letter-spacing:.04em}
 dd{color:#c3d0df;margin:0}
-strong{font-weight:500}
+a{display:inline-block;margin:.25em 0;color:#b8e3f5;font-weight:500;text-decoration-thickness:.06em;text-underline-offset:.23em}
+a:focus-visible{outline:2px solid #b8e3f5;outline-offset:4px}
 #message{background:none;align-content:end;justify-items:start;pointer-events:none;padding:20px}
 #message p{background:#040b11de;padding:12px 18px;border-radius:10px;font-size:13px}
 @media(prefers-reduced-motion:reduce){canvas{animation:none}}
@@ -60,7 +61,9 @@ strong{font-weight:500}
 <dt>1</dt><dd>Start at the blue hour encounter</dd>
 <dt>0</dt><dd>Return to the current weather and flight</dd>
 </dl>
-<p>The inlet keeps changing after each scene. Press H or click to close this guide.</p>
+<a id="replay" href="#">Watch this moment again</a>
+<p>The replay opens up to 30 seconds earlier and keeps going. Bookmark the page after opening it to come back here.</p>
+<p>Press H or click to close.</p>
 </article>
 </aside>
 <section id="message" hidden><p>The still view is open. The moving study needs WebGL 2 and a current browser.</p></section>

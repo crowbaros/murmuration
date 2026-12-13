@@ -56,6 +56,7 @@ function transport(params, preference, stamp) {
     natural: params.has('natural'),
     reduced: params.has('gentle') || preference,
   }
+  let selection = null
   let offset = 0,
     paused = false,
     frozen = 0
@@ -63,18 +64,20 @@ function transport(params, preference, stamp) {
   function current(time) {
     return paused ? frozen : (time - epoch) * rate() + offset
   }
-  function select(name, time, seed, fromLink = false) {
+  function select(name, time, seed, fromLink = false, moment) {
     if (!name) {
       paused = false
       offset = 0
+      selection = null
       options.cue = null
       return
     }
     const origin = current(time)
-    const base = light[name] ?? origin
+    const base = moment ?? light[name] ?? origin
     const id = seed ?? (name === 'encounter' ? 9801 : hash(Math.floor(origin * 137), 21))
     paused = false
     offset = base - (time - epoch) * rate()
+    selection = { name, base, id }
     options.cue = screening(name, base, id)
     if (
       !fromLink &&
@@ -94,15 +97,43 @@ function transport(params, preference, stamp) {
     options.reduced = reduced
     offset = t - (time - epoch) * rate()
   }
+  function seconds(key) {
+    const str = params.get(key)
+    if (!str || !/^-?\d+(\.\d+)?$/.test(str)) return
+    const value = Number(str)
+    if (Math.abs(value) < 1e11) return value
+  }
+  function bookmark(time) {
+    const query = new URLSearchParams()
+    const earlier = current(time) - 30 * rate()
+    if (selection) {
+      query.set(selection.name, '')
+      query.set('seed', selection.id)
+      query.set('moment', selection.base)
+    }
+    query.set('from', selection ? Math.max(selection.base, earlier) : earlier)
+    if (options.wall) query.set('wall', options.wall.join(','))
+    for (const key of ['locked', 'natural', 'dim']) if (options[key]) query.set(key, '')
+    if (options.reduced) query.set('gentle', '')
+    if (params.has('native')) query.set('native', '')
+    return query
+      .toString()
+      .replace(/=(?=&|$)/g, '')
+      .replaceAll('%2C', ',')
+  }
   const name = Object.values(cues).find((k) => params.has(k))
   const shared = Number(params.get('sync'))
   const hasEpoch = Number.isFinite(shared) && shared > 0 && shared < 1e11
   const seed = Number(params.get('seed'))
   const validSeed = params.has('seed') && Number.isSafeInteger(seed)
-  if (name) select(name, hasEpoch ? shared : stamp, validSeed ? seed : 9801, true)
+  const baseTime = hasEpoch ? shared : stamp
+  if (name) select(name, baseTime, validSeed ? seed : 9801, true, seconds('moment'))
+  const from = seconds('from')
+  if (from !== undefined) offset = from - (baseTime - epoch) * rate()
   return {
     options,
     current,
+    bookmark,
     select,
     freeze,
     gentle,

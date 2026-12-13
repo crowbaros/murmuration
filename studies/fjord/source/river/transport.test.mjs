@@ -91,3 +91,67 @@ test('wall layout rejects invalid rectangles', () => {
     assert.equal(read(query), undefined)
   }
 })
+
+test('a moment in the unscripted flight replays on any panel even after a late start', () => {
+  for (const [from, reduced] of [
+    [372, false],
+    [11291.625, false],
+    [-431.2105, true],
+    [0, false],
+  ]) {
+    const a = launch('from=' + from, reduced)
+    near(a.current(start), from)
+    assert.ok(!a.options.cue)
+    const query = 'from=' + from + '&sync=' + start + '&'
+    const b = launch(query + 'left', reduced, start + 133.4)
+    const c = launch(query + 'right', reduced, start + 147.3)
+    for (const t of [148.2, 306.82, 4385, 86400.5]) {
+      const target = from + t * (reduced ? 0.48 : 1)
+      near(b.current(start + t), target)
+      near(c.current(start + t), target)
+      const view = score(target, 3840, 2160, b.options)
+      assert.deepEqual(view.common.uWorld, score(target, 7680, 2160, { reduced }).common.uWorld)
+    }
+    a.select(null, start + 120)
+    near(a.current(start + 300), (start + 300 - epoch) * (reduced ? 0.48 : 1))
+  }
+})
+
+test('bookmarks preserve spontaneous flight, directed visits and comfort settings', () => {
+  for (const name of ['', ...Object.values(cues)]) {
+    for (const params of ['natural&locked&left&native', 'gentle&dim&third=3', '']) {
+      const source = launch([params, name, 'seed=318909', 'unrelated=discard'].join('&'))
+      if (!name) source.select(null, start)
+      const at = start + 76.375
+      source.freeze(at)
+      const bookmark = source.bookmark(at + 26)
+      assert.ok(!bookmark.includes('unrelated'))
+      const loaded = launch(bookmark, false, start + 554)
+      const now = loaded.current(start + 584)
+      near(now, source.current(at))
+      assert.deepEqual(loaded.options.cue ?? null, source.options.cue ?? null)
+      assert.deepEqual(loaded.options.wall, source.options.wall)
+      for (const key of ['dim', 'natural', 'locked', 'reduced'])
+        assert.equal(loaded.options[key], source.options[key])
+      assert.equal(new URLSearchParams(bookmark).has('native'), params.includes('native'))
+      const early = launch(name)
+      const again = launch(early.bookmark(start + 9))
+      near(again.current(start), early.current(name ? start : start - 21))
+    }
+  }
+})
+
+test('nonsensical time fragments leave the live clock running', () => {
+  for (const text of [
+    '',
+    'Infinity',
+    'NaN',
+    '10000000000000',
+    '-1e76',
+    '0x1000',
+    '3.8.9',
+    '+',
+    '%20',
+  ])
+    near(launch('from=' + text).current(start), start - epoch)
+})

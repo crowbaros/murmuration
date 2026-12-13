@@ -28,6 +28,10 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | G, P or E | The Great Crow, The Passage or The Eclipse |
 | V, T or I | The Feather, The Stillness or The Inversion |
 
+When you see something you want to keep, press **H** and follow **Watch this moment again**. The link starts up to 30 seconds before you opened the guide. Bookmark the page to come back to that flight, weather and camera move. Time keeps advancing after the moment passes. For someone with the same build of the file, share just the part of the address beginning with `#`.
+
+To join an undirected flight at a particular moment, append `#from=372` to the local file address. This example follows a gathering over the cape into the spruce crowns. Try `#from=11290` for a longer stretch as the light changes. The numbers are seconds on the inlet’s fictional clock. Press **0** to catch up with the world.
+
 On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. A row of feathers covers the bases of the long flight feathers on each face of the wing. Narrow shafts catch the light in the turn. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
 
 The view sometimes drops among the spruce crowns. The trees share the branching pattern of the Blender coast. Each has tapered limbs and pairs of intersecting sprays that bend in the wind. A few birds climb through the gap before the camera rises clear of the trees. Use `#treeline&seed=9801` to start the descent or add `&locked` to stay in the clearing. Automatic playback keeps the stationary observer at the shore. A directed gentle visit to the trees omits the nearby climb.
@@ -48,7 +52,7 @@ A single wide window frames the whole inlet. Several windows can share one world
 
 - Use `#left` and `#right` for two equal 16∶9 panels. Use `#third=1`, `#third=2` and `#third=3` for three.
 - For a custom layout, `#wall=x,y,w,h,W,H` gives the upper-left corner and size of a panel in a common rectangle of width W and height H. Count a bezel as a gap. For example, `#wall=0,200,3840,2160,5344,2560` and `#wall=3904,0,1440,2560,5344,2560` leave a gap of 64 units.
-- Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&encounter&seed=9801&sync=T` with the same Unix time in seconds in place of T to align a directed review. A cue without a time starts when the file opens. Keyboard controls affect one window.
+- Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&from=372&sync=T` for ordinary playback from a shared starting point or `&encounter&seed=9801&sync=T` for a directed review. Replace T with the same Unix time in seconds for each panel. Without a shared start, a cue or replay starts when the file opens. Keyboard controls affect one window.
 - `#native` disables adaptive downscaling. The graphics device limits and a drawing buffer ceiling of 26.6 million pixels still apply. The renderer does not control window placement, panel calibration or presentation timing.
 
 The clock is fictional. Light, weather, gusts, stars and lunar phase evolve on different timescales. The sky includes a cloud layer sampled through its depth towards the Sun or Moon. As the banks open, slanting light can reach the mist below. A flock beyond the frame can cast a shadow across the inlet before a bird appears.
