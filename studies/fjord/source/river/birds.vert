@@ -550,6 +550,15 @@ void main() {
     float phaseTime = t - .5 * uFlow.w;
     vec3 absolutePosition = course(t, h);
     vec3 p = absolutePosition - parallax(absolutePosition.y);
+#ifdef PENUMBRA
+    vec2 point = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
+    sampleOffset = point * 1.93;
+    float clear = 1. - uSilence;
+    if (int(uShape.x) == 7) clear = smoothstep(.89, 4.3, t * uBand.w - uShape.z * pow(h.x, .67));
+    float area = (.842 + .31 * h.x) * square(uSeed.w);
+    tint = smoothstep(screens - 26., screens + 81., vec4(p.y)) * (clear * .046 * area);
+    gl_Position = vec4((beamAt(p) + sampleOffset / penumbraSize) * 2. - 1., .0, 1.);
+#else
     vec2 at = cameraAt(project(p));
     vec2 allowance = max(vec2(.051), vec2(2.38 / max(.17, p.y)) / uView.zw);
     if (p.y < .3 || any(greaterThan(abs(at - .5), .5 + allowance))) {
@@ -702,5 +711,6 @@ void main() {
     vec2 vertex = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
     sampleOffset = vertex * (size * 1.47 + 1.23);
     gl_Position = vec4((at + sampleOffset / uPixels) * 2. - 1., 0., 1.);
+#endif
 #endif
 }

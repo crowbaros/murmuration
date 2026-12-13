@@ -30,9 +30,18 @@ def vertex_blob(raw):
     return raw[:8] + delta_columns(data) + difference.tobytes()
 
 
+def shader_body(name):
+    return re.sub(
+        r'^#include "([a-z_]+\.glsl)"$',
+        lambda match: (HERE / match[1]).read_text().rstrip(),
+        (HERE / name).read_text(),
+        flags=re.MULTILINE,
+    )
+
+
 def assemble():
     shaders = {
-        k.name: k.read_text()
+        k.name: shader_body(k.name)
         for k in sorted(HERE.iterdir())
         if k.suffix in (".vert", ".frag")
     }

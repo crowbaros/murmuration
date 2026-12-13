@@ -18,6 +18,10 @@ uniform vec4 uCoast;
 uniform vec4 uSun;
 uniform vec4 uBank;
 uniform vec4 uFront;
+uniform vec4 uBeam;
+uniform vec4 uScatter;
+uniform vec4 uAnvil;
+uniform vec4 uBankView;
 uniform vec4 uInversion;
 uniform vec4 uShaft;
 uniform float uStill;
@@ -112,6 +116,11 @@ float inFront(vec2 p, float distance) {
     if (distance > near - 5.)
         clear *= 1. - headland(p, .0, lod).a * smoothstep(near - 5., near + 5., distance);
     return clear;
+}
+const vec4 screens = vec4(153., 308., 476., 697.);
+const vec2 penumbraSize = vec2(1024., 256.);
+vec2 beamAt(vec3 p) {
+    return .5 + (p.xz - uBeam.xy * p.y) / (1.875 * penumbraSize);
 }
 vec3 shoulder(vec3 c) {
     vec3 clip = max(vec3(.0), c - .842);

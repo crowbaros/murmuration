@@ -51,7 +51,9 @@ A single wide window frames the whole inlet. Several windows can share one world
 - Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&encounter&seed=9801&sync=T` with the same Unix time in seconds in place of T to align a directed review. A cue without a time starts when the file opens. Keyboard controls affect one window.
 - `#native` disables adaptive downscaling. The graphics device limits and a drawing buffer ceiling of 26.6 million pixels still apply. The renderer does not control window placement, panel calibration or presentation timing.
 
-The clock is fictional. Light, weather, gusts and lunar phase evolve on different timescales. Rain upstream affects runoff and low fog after the sky clears. The same moment determines all panels, even if they open separately. This study cannot lock or dismiss a desktop. It has no connection to the CrowbarOS session.
+The clock is fictional. Light, weather, gusts, stars and lunar phase evolve on different timescales. The sky includes a cloud layer sampled through its depth towards the Sun or Moon. As the banks open, slanting light can reach the mist below. A flock beyond the frame can cast a shadow across the inlet before a bird appears.
+
+Rain upstream affects runoff and low fog after the sky clears. Watch for spray lifting away from the waterfall and a second stream forming beside it. Waves travelling at different angles break the light into short strokes. The movement becomes harder to pick out towards the far shore. The same moment determines all panels, even if they open separately. This study cannot lock or dismiss a desktop. It has no connection to the CrowbarOS session.
 
 ## Build
 
@@ -84,7 +86,7 @@ python source/river/scope.py review/moving --view encounter --moment 691 --at 0 
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
 
-The weather check samples the wrap points of the moving textures in five different skies. It also compares near and far flock motion with the expected parallax for a sideways camera move.
+The weather check samples the wrap points of the moving textures in five skies. It measures the brightness change across the far waterline, the rate of change of ripples at two distances and the response of the waterfall to upstream rain. It tests that an incoming flock shades the mist before it enters the frame, that the shadow clears when the flock leaves and that bird positions shift with distance on a sideways camera move.
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 

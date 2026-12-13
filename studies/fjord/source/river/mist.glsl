@@ -1,0 +1,279 @@
+float mistBand(vec2 p, vec2 centre, vec2 radii, float tilt, float seed, vec3 drift) {
+    vec2 d = p - centre;
+    d.y += d.x * tilt;
+    d /= radii;
+    float a = dot(d, d);
+    if (a > 5.) return 0.;
+    vec3 q = vec3(d * vec2(.239, .089), seed) + drift;
+    vec2 warp = weather(vec3(d * .093, seed + .2) + drift.yzx);
+    float liquid = cloud(q + vec3((warp - .5) * .043, .011));
+    return smoothstep(.374, .714, liquid - .039 * a) * exp(-.522 * a) * 1.12;
+}
+float streamers(vec2 p, vec2 wall, float dist) {
+    if (p.y < .095 || p.y > .835) return 0.;
+    vec3 wind = vec3(uVeil.x, uAir.z, uVeil.w);
+    float a = 0.;
+    if (dist > 108.) {
+        a += .173 * mistBand(p, vec2(-.927, .389), vec2(.218, .07), .368, .67, wind);
+        a += .091 * mistBand(p, vec2(-1.583, .281), vec2(.323, .08), -.04, .82, wind);
+    }
+    if (dist > 385.) {
+        a += .492 * mistBand(p, vec2(-.13, .62), vec2(.28, .054), -.227, .42, wind.yzx);
+        a += .331 * mistBand(p, vec2(.246, .673), vec2(.265, .044), .17, .6, wind);
+        a += .28 * mistBand(p, vec2(.618, .73), vec2(.56, .029), -.044, .278, wind.yzx);
+        a += .21 * mistBand(p, vec2(1.247, .593), vec2(.468, .064), -.28, .393, wind);
+        a += .34 * mistBand(p, vec2(-1.91, .672), vec2(.49, .069), -.113, .77, wind.yzx);
+        a += .137 * mistBand(p, vec2(1.893, .592), vec2(.42, .033), .03, .16, wind);
+    }
+    if (dist > 1300.) {
+        a += .391 * mistBand(p, vec2(.556, .546), vec2(.316, .026), .123, .23, wind.zxy);
+        a += .28 * mistBand(p, vec2(.99, .48), vec2(.199, .037), -.16, .44, wind.zxy);
+        a += .51 * mistBand(p, vec2(-.172, .726), vec2(.319, .049), .021, .18, wind);
+        a += .176 * mistBand(p, vec2(1.87, .464), vec2(.461, .037), -.233, .417, wind.yxz);
+        a += .253 * mistBand(p, vec2(-2.51, .577), vec2(.371, .06), .21, .77, wind);
+    }
+    float drift = min(.76, a * uLight.w);
+    if (dist > 1100.) {
+        vec2 d = wall - vec2(.538, .706);
+        d.x += d.y * .304 * uCoast.z;
+        float column = ellipse(d / vec2(.021, .018));
+        vec3 sprayAt = vec3(d * vec2(3.33, 2.14), .173) + uVeil.zwx;
+        float spray = .058 + .597 * weather(sprayAt).y;
+        float soft = ellipse((d + vec2(.016 * uCoast.z, .002)) / vec2(.056, .023));
+        drift += (column + .416 * soft) * spray * (.407 + .812 * uCoast.x);
+    }
+    return min(.81, drift) * (1. - smoothstep(.775, .835, p.y));
+}
+float seaMist(vec2 p, float depth) {
+    float strength = uBank.x;
+    if (strength < .003 || p.y < .129 || depth < 287.) return 0.;
+    vec2 loc = plane(p, 910., .0);
+    vec2 dir = vec2(loc.x + .413 * loc.y, loc.y - .089 * sin(loc.x * 2.13 + uBank.z * 2.49));
+    vec2 course = vec2(.13, .296) * dir;
+    vec3 q = vec3(course, .194) + uFront.xzy;
+    vec2 whorl = weather(q);
+    vec2 roll = weather(q * 2. + vec3(.057 * (whorl - .5), .783));
+    vec2 crest = weather(vec3(dir * vec2(.59, 1.284) + .021 * roll, .133) + uVeil.xzw);
+    float foam = cloud(vec3(dir * vec2(1.36, 2.767) + .073 * crest, .391) + uAir.zxy);
+    float lee = dir.x * .31 - .934 * uBank.y;
+    float bank = .45 * whorl.x + .271 * roll.x + .173 * crest.y + .106 * foam;
+    float plume = .027 * uLight.w + .115 * strength + .132 * bank + .042 * sin(lee * 4.31);
+    float limit = .774 - plume - .197 * (bank - .5);
+    float start = smoothstep(limit - .109, limit + .141, dir.y);
+    float open = smoothstep(291., 1171., depth);
+    float retreat = bell((p.y - .748) / .223);
+    float dense = smoothstep(.246, .69, bank);
+    return min(.89, open * start * (.356 + .857 * dense) * strength * (.41 + .59 * retreat));
+}
+vec3 shower(vec2 p, vec3 colour, float altitude, float distance, float opacity) {
+    float rain = uLight.z;
+    if (rain < .02 || distance < 303.) return colour;
+    vec2 q = vec2((p.x + .275 * p.y) * .083, p.y * .012);
+    float cloudBank = cloud(vec3(q + vec2(uVeil.x, uAir.z), uAir.y));
+    float water = smoothstep(.307, .668, cloudBank);
+    float drops = weather(vec3(31. * q + vec2(-uAir.z, -uDrift.w), uAir.y)).x;
+    vec3 c = vec3(.484, .561, .639) * (.8 + .28 * cloudBank);
+    c = screenLight(c, p, .156);
+    float amount = clamp(opacity * .86 + .28, 0., 1.) * (.43 + .68 * smoothstep(.1, .68, altitude));
+    return mix(colour, c, sat(amount * water * (.64 + .151 * drops) * rain));
+}
+vec2 afternoon(vec2 p) {
+    float clear = uCoast.y;
+    float x = p.x + .146 + .188 * (.5 - uCoast.w);
+    float y = p.y - .406;
+    float aperture = .067 + max(.0, y) * .821;
+    float rays = (x + .215 * y) / aperture;
+    float cloudGap = weather(vec3(.182 * rays, .039 * y + uAir.x, uVeil.z)).x;
+    float wash = cloudGap * cloudGap;
+    float light = bell(rays * .881) * (.52 + .98 * wash);
+    float lamp = ellipse(vec2(x / .47, (y - .233) / .262));
+    float shaft = (.186 + .753 * wash) * light * smoothstep(.006, .265, y);
+    return vec2(lamp, shaft) * clear;
+}
+
+vec3 passageLight(vec3 c, vec2 p, float depth, float land) {
+    if (uShaft.x + uShaft.y < .0001) return c;
+    float after = uShaft.y;
+    float near = land * (1. - smoothstep(115., 1140., depth));
+    float cool = smoothstep(.32, .89, uLight.y);
+    vec3 flame = mix(vec3(1., .568, .262), vec3(.387, .618, 1.), cool);
+    vec2 d = p - vec2(-.142 + .038 * (uShaft.w - .5), .617);
+    float haze = ellipse(d / vec2(.462, .224));
+    float cloud = ellipse((d + vec2(.08, -.064)) / vec2(.323, .066));
+    float reach = ellipse((d - vec2(.011, .049)) / vec2(.113, .126));
+    float slope = (d.x + .011) / max(.079, .189 + d.y);
+    float shaft = weather(vec3(slope * .26 + .0093 * uShaft.z, .193 * d.y + .304, uShaft.w)).x;
+    float higher = smoothstep(-.141, .063, d.y) * (1. - smoothstep(.093, .24, d.y));
+    float pillar = higher * bell(slope * 1.28) * (.41 + .79 * shaft);
+    float sun = ellipse((d - vec2(-.003, .008)) / vec2(.036, .027));
+    float light = after * (1. - .23 * uLight.z) * (1. - .91 * near);
+    c *= 1. - (.109 - .072 * haze) * uShaft.x;
+    c += flame * light * (.145 * haze + .112 * cloud + .142 * reach + .298 * pillar);
+    c += mix(vec3(1., .901, .756), flame, cool) * light * .392 * sun;
+    vec3 shoulder = max(vec3(0.), c - .865);
+    return c - shoulder + vec3(.133) * (1. - exp(-shoulder / .133));
+}
+vec3 rainyLight(vec3 colour, vec2 p, float depth, float land) {
+    vec2 sun = afternoon(p);
+    float mist = smoothstep(81., 1560., depth);
+    float gold = dot(colour, vec3(.33, .55, .12));
+    float shine = sun.x * (1. - land * .76) + sun.y * mist * (.491 + .51 * land);
+    vec3 light = vec3(.354, .171, .061);
+    colour += light * shine * (.322 + .832 * gold);
+    colour *= 1. + sun.y * .18 * land;
+    float residual = uCoast.x * (1. - uLight.y) * land;
+    float streak = weather(vec3(.138 * p.x, .031 * p.y, uVeil.z)).x;
+    float shadow = 1. - smoothstep(.037, .43, gold);
+    colour *= 1. - .174 * residual * shadow;
+    colour += vec3(.031, .042, .049) * residual * streak * shadow;
+    if (uSun.z > .001) {
+        float above = bell((p.y - .475) / .206);
+        float ridge = smoothstep(.222, .747, gold) * land;
+        float higher = smoothstep(330., 2600., depth);
+        float edge = bell((p.x - uSun.x) / .893);
+        vec3 sunset = vec3(.938, .504, .271);
+        colour *= 1. - uSun.z * land * (.19 - .17 * gold);
+        colour += sunset * uSun.z *
+                  (.242 * ridge * above + .123 * edge * land * higher * (.71 + .29 * above));
+        colour += vec3(.092, .031, .015) * land * uSun.z * (.84 * above + .182 * edge);
+        colour = shoulder(colour);
+    }
+    return passageLight(colour, p, depth, land);
+}
+vec3 hazeAt(vec3 c, vec2 p, float distance, float water, float shade) {
+    float depth = smoothstep(294., 1290., distance);
+    float local = bell((p.x - .053) / .934) * bell((p.y - .519) / .298);
+    float strength = depth * local * uBreach.y * (1. - .741 * water);
+    if (strength < .001) return c;
+    vec3 at =
+        vec3(p * vec2(.361, .732), 1.) + vec3(-.0047 * uBreach.x * uBreach.z, .189, uBreach.w);
+    float sheet = .271 + .613 * cloud(at);
+    float line = .477 + .21 * (sheet - .517) + .116 * (p.x - uBreach.w * .273);
+    float cloudline = bell((p.y - line) / .187);
+    float angle = (p.x + .073) / (.624 + p.y);
+    float split = weather(vec3(angle * .361, .021 * p.y + uVeil.x, uBreach.w)).y;
+    float glow = .581 * bell((p.x + .091) / .674) + .391 * cloudline;
+    float veil = strength * sheet * (.344 + .69 * cloudline + .226 * split);
+    vec3 light =
+        mix(vec3(.682, .75, .849), vec3(1.076, .856, .631), (.193 + .71 * uLight.x) * glow);
+    light *= (1. - .598 * uLight.y) * (.851 + .239 * split) * (1. - .41 * shade);
+    return mix(c, light, veil * .773 * (1. - .646 * smoothstep(.34, .942, c.r)));
+}
+
+vec3 daylight() {
+    vec3 sun = eveningLight();
+    return mix(sun, vec3(.436, .69, 1.), uBeam.w);
+}
+
+vec3 openingAt(vec2 p, float distance) {
+    vec2 ray = vec2(p.x, horizon - p.y) / lens;
+    vec2 slope = uBeam.xy;
+    float s = ray.y / slope.y;
+    vec2 sheet = vec2(ray.x - s * slope.x, 1. - s);
+    vec2 shift = vec2(uTravel.x, uTravel.y) - vec2(slope.x, 1.) * (uTravel.z / slope.y);
+    vec3 cloudbank = vec3(shift * vec2(.000416, .000193), .737) + uFront.xzy;
+    vec2 field = sheet * vec2(.000416, .000193);
+    vec2 low = weather(cloudbank + vec3(field * min(distance, 645.), 0.));
+    vec2 layer = weather(uAir.xyz + vec3(field * min(2144., distance) * .311, .379));
+    vec2 a = field * min(distance, 2561.);
+    float coverage = .112 * (uSun.w - .518);
+    float cut = smoothstep(
+        .387, .618,
+        .271 * low.x + .291 * layer.x + .438 * weather(vec3(a, 0.) + cloudbank).r - coverage);
+    vec2 d = vec2(p.x, horizon - p.y) - lens * slope;
+    float angle = d.x * inversesqrt(.008 + dot(d, d));
+    float spread = sqrt(dot(d, d));
+    vec3 ribbon = vec3(.227 * angle, .63 * d.y, .854) + vec3(uAir.x, .0, uVeil.w);
+    vec2 slit = weather(ribbon);
+    vec2 cracks = weather(ribbon * vec3(3., .0, 1.) + vec3(.0, .12, .31));
+    float narrow = .727 * slit.x + .273 * cracks.y;
+    float fan = .0;
+    vec2 warp = (low - .5) * .035;
+    for (int j = 0; j < 7; j++) {
+        float x = 137. + float(j) * 151.;
+        vec3 coord = vec3(field * x + warp, .0) + cloudbank;
+        vec2 top = weather(coord);
+        float gap = .561 * top.x + .144 * top.y + .295 * layer.y;
+        fan += smoothstep(.428, .661, gap - coverage) * smoothstep(x - 84., x + 106., distance);
+    }
+    float collimation = .61 + .982 * smoothstep(.213, .836, narrow);
+    float softness = smoothstep(.021, .217, spread);
+    float rays = fan / 7. * mix(1., collimation, softness);
+    float through = bell(spread / .981) * (.681 + .569 * layer.x);
+    return vec3(cut, rays * through, through);
+}
+
+vec3 sunbreak(vec3 c, vec2 p, float distance, float rock, float water, float mist, float occluded) {
+    float power = uBeam.z * uScatter.x;
+    if (power < .002 || distance < 110.) return c;
+    vec3 open = openingAt(p, distance);
+    vec3 tint = daylight();
+    float back = smoothstep(118., 1937., distance);
+    float peak = bell((p.y - .473) / .328);
+    float reflected = (1. - .77 * water);
+    float land = rock * peak * smoothstep(.02, .51, back) * (1. - water);
+    float cut = (open.x - .587) * land;
+    float slip = open.z * (1. - water) * (.51 + .49 * peak);
+    vec3 light = c * (1. + cut * vec3(.397, .357, .294));
+    float side = .117 * slip + .183 * land + .233 * mist + .069 * back;
+    float fog = .42 + .58 * uScatter.z;
+    float rays = side * fog * open.y * (1. - .976 * occluded);
+    float limit = smoothstep(.0, .198, p.y);
+    light += tint * (1.76 * rays * reflected * limit + .083 * cut);
+    light *= 1. - .101 * rock * (1. - open.x) * back;
+    return mix(c, shoulder(light), power);
+}
+
+float shadowAt(vec2 p, float distance) {
+    if (distance < 124. || uBeam.z < .001) return .0;
+    vec2 sight = vec2(p.x, horizon - p.y) / lens;
+    vec2 along = sight - uBeam.xy;
+    float diffuse = log2(1. + 17. * length(along));
+    float first = 2.26 + diffuse * .481;
+    float last = 1.26 + diffuse * .671;
+    vec4 sheets = smoothstep(screens - 34., screens + 76., vec4(distance));
+    vec4 fog;
+    vec3 ray = vec3(sight.x, 1., sight.y);
+    fog.x = textureLod(uPenumbra, beamAt(eye + screens.x * ray), first).r;
+    fog.y = textureLod(uPenumbra, beamAt(eye + screens.y * ray), first - .29).g;
+    fog.z = textureLod(uPenumbra, beamAt(eye + screens.z * ray), last + .23).b;
+    fog.w = textureLod(uPenumbra, beamAt(eye + screens.w * ray), last).a;
+    float shade = dot(sheets * fog, vec4(.137, .237, .336, .29));
+    return (1. - exp(-3.43 * shade)) * uBeam.z;
+}
+
+vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
+    float waterAngle = max(.003, p.y - horizon);
+    float levelShift = smoothstep(.008, .068, waterAngle);
+    float height = eye.z + max(.0, uTravel.z) + min(.0, uTravel.z) * levelShift;
+    float range = height * lens / waterAngle;
+    if (water > .999 && range < 97.) return c;
+    distance = mix(distance, range, water);
+    vec2 valley = plane(p, 1450., .0);
+    float mist = streamers(valley, p, distance);
+    float level = smoothstep(.372, .811, p.y);
+    float softness = bell((p.y - .746) / .141);
+    float shore = smoothstep(188., 1440., distance);
+    vec3 vapour = mix(vec3(.284, .383, .485), vec3(.662, .721, .788), shore);
+    vapour += vec3(.17, .083, .012) * bell((p.x + .154) / .32) * level * (.32 + uLight.x);
+    vapour = screenLight(vapour, p, .426);
+    float shadow = shadowAt(p, distance);
+    vapour *= 1. - .389 * shadow;
+    float lower = mix(1., smoothstep(339., 1584., distance), water);
+    c = mix(c, vapour, sat(mist + softness * (.114 + .092 * uLight.w) * shore) * lower);
+    float inlet = seaMist(p, distance);
+    if (inlet > .001) {
+        float fire = uSun.z * bell((p.x - uSun.x) / .664);
+        vec3 bank = vapour * (.847 + .111 * uBank.z) + vec3(.182, .112, .041) * fire;
+        c = mix(c, bank, inlet * (1. - .089 * water));
+    }
+    if (uBreach.y > .0) c = hazeAt(c, p, distance, water, shadow);
+    float extinction = (.056 + .177 * level + .142 * mist + .153 * inlet) * (.58 + .42 * shore);
+    c *= 1. - vec3(.76, .66, .491) * shadow * extinction;
+    c = sunbreak(c, p, distance, alpha, water, max(mist, inlet), shadow);
+    float path = smoothstep(176., 1450., distance);
+    if (water > .999 && path < .002) return c;
+    vec3 wet = shower(p, c, level, distance, alpha);
+    vec3 glow = rainyLight(wet, p, distance, alpha);
+    return mix(c, glow, 1. - water * (1. - .887 * path));
+}

@@ -79,7 +79,34 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
   const { warmth, night, squall, fog, gust, moon, x, y, runoff, clearing, wind } = weather
   const time = t + 12.3 * Math.sin(t / 74.36) - 5.47 * Math.cos(t / 41.98)
   const low = t + 4.4 * Math.cos(0.026 * t) + 13.82 * Math.sin(0.0128 * t)
+  const moonlight = ease(0.38, 0.892, night)
+  const window = weatherLine(t, 572.1, 374)
+  const side = mix(-0.598, 0.371, window)
+  const angle = mix(side, weather.sunX / 2.85, 0.718 * weather.sun)
+  const depth = mix(
+    0.148 + 0.082 * weatherLine(t, 321.4, 917),
+    (0.786 - weather.sunY) / 2.85,
+    weather.sun
+  )
+  const moisture = 0.232 + 0.44 * weather.seaFog + 0.328 * clamp(fog)
+  const seams = ease(0.18, 0.786, weatherLine(t, 337.89, 965))
+  const glow = clamp(0.196 + warmth * 0.39 + weather.sun * 0.381 + 0.77 * clearing)
+  const shafts = (0.166 + 0.834 * seams) * (0.347 + 0.653 * moisture) * glow
+  const amber = 0.756 * weatherLine(t, 817.83, 683) + 0.244 * weatherLine(t, 189.2, 990)
+  const rays = mix(
+    (0.21 + 0.517 * warmth + 0.327 * weather.sun) * (1 - 0.824 * squall),
+    0.39 * moon,
+    moonlight
+  )
   return {
+    uAnvil: [fract(-low / 1887), fract(time / 14311), fract(time / 6716), fract(t / 93461.317)],
+    uScatter: [shafts, amber, moisture, weatherLine(t, 231.36, 554)],
+    uBeam: [
+      mix(angle, x / 2.85, moonlight),
+      mix(depth, (0.786 - y) / 2.85, moonlight),
+      rays * (1 - 0.72 * umbra),
+      moonlight,
+    ],
     uSun: [weather.sunX, weather.sunY, weather.sun, weather.cover],
     uBank: [
       weather.seaFog,

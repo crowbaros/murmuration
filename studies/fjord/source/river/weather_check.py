@@ -45,6 +45,7 @@ def crosswind(camera):
 
 def boundaries(camera):
     channels = [
+        ("uAnvil", range(4)),
         ("uFront", range(4)),
         ("uVeil", range(4)),
         ("uAir", range(3)),
@@ -79,9 +80,118 @@ def boundaries(camera):
         print("Weather boundary", time, round(worst, 6), flush=True)
 
 
+def shoreline(camera):
+    w, h = camera.size
+    peaks = []
+    for t in (28.0, 39.0, 45.0, 46.6, 51.0):
+        shot = camera.fetch(t, 28940, "cove")
+        camera.paint(shot, "quiet")
+        _, centre, _, height = shot["common"]["uWorld"]
+        y = round(h * (0.5 + (0.7939 - centre) / height))
+        sample = camera.read()[y - 12 : y + 12, round(0.673 * w) : round(0.791 * w)]
+        peaks.append(np.abs(np.diff(sample.mean(axis=(1, 2)))).max())
+    print("Largest brightness step across the far waterline", np.round(peaks, 2))
+    assert max(peaks) < 10
+
+
+def foreshadow(camera):
+    time = 403
+
+    def band_at(offset):
+        shot = camera.fetch(offset, time, locked=True)
+        school = max(
+            (b for b in shot["flocks"] if abs(b["uBand"][0] - offset) < 1),
+            key=lambda b: b["number"],
+        )
+        shot["flocks"] = [school]
+        return shot
+
+    def coverage():
+        return np.frombuffer(camera.pictures["uFlock"].read(), "u1").reshape(-1, 4)[
+            :, 3
+        ]
+
+    def field():
+        return np.frombuffer(camera.penumbra.read(), "u1").reshape(-1, 4)
+
+    arrival = band_at(-19)
+    camera.paint(arrival, "flock")
+    assert not np.any(coverage())
+    fog = camera.read()
+    density = field()
+    assert np.all(density[:, :3] >= density[:, 1:])
+    assert np.all(density.max(axis=0) > 18)
+    assert np.any(density[:, 0] > density[:, 3])
+    camera.paint(band_at(-6), "flock")
+    assert np.count_nonzero(coverage()) > 200
+    camera.paint(arrival, "quiet")
+    assert not np.any(field())
+    empty = camera.read()
+    shadow = empty.astype(float) - fog
+    print("Shadow before the first visible bird", np.round(shadow.mean(), 3))
+    assert shadow.mean() > 0.22 and shadow.max() > 5
+    arrival["flocks"] = []
+    camera.paint(arrival, "flock")
+    assert np.array_equal(camera.read(), empty)
+    assert not np.any(field())
+
+
+def rainfall(camera):
+    width, height = camera.size
+    shot = camera.fetch(0, 691, locked=True)
+    section = np.s_[
+        round(0.599 * height) : round(0.664 * height),
+        round(width / 2 + 0.527 * height) : round(width / 2 + 0.58 * height),
+    ]
+
+    def cascade(runoff, phase):
+        shot["common"]["uCoast"][0] = runoff
+        shot["common"]["uDrift"][3] = phase
+        camera.paint(shot, "quiet")
+        return camera.read()[section].mean(axis=2)
+
+    dry = cascade(0.02, 0.5)
+    wet = cascade(0.91, 0.5)
+    falling = cascade(0.91, 0.57)
+    print(
+        "Cascade after rain and change with flow",
+        round((wet - dry).mean(), 3),
+        round(np.abs(falling - wet).mean(), 3),
+    )
+    assert (wet - dry).mean() > 8
+    assert np.abs(falling - wet).mean() > 1.5
+
+
+def ripples(camera):
+    w, h = camera.size
+    for time in (691, 1150, 7632):
+
+        def sample(dt, time=time):
+            camera.paint(camera.fetch(dt, time, locked=True), "quiet")
+            return camera.read()[:, 3 * w // 10 : 8 * w // 10].mean(axis=2)
+
+        start = sample(0.0)
+        frame = np.abs(start - sample(1 / 60))
+        slow = np.abs(start - sample(2.6))
+        far = slice(round(0.85 * h), round(0.91 * h))
+        near = slice(round(0.91 * h), h)
+        print(
+            "Motion across one frame, then in the distance and nearby",
+            time,
+            np.round([frame[near].mean(), slow[far].mean(), slow[near].mean()], 3),
+        )
+        assert frame[near].mean() < 0.4
+        assert 0.12 < slow[far].mean() < 0.8 * slow[near].mean()
+        assert np.abs(np.diff(start[near], axis=1)).mean() > 0.4
+
+
 def main():
     camera = Scope(816, 459)
     try:
+        shoreline(camera)
+        foreshadow(camera)
+        rainfall(camera)
+        ripples(camera)
         boundaries(camera)
         crosswind(camera)
     finally:

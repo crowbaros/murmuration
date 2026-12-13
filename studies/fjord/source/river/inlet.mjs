@@ -47,6 +47,7 @@ const surfaceNames = [
   'uMirrors',
   'uFronds',
   'uSkerries',
+  'uPenumbra',
 ]
 const shaderSources = __SHADERS__
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -159,7 +160,8 @@ function pipeline(gl, vs, fs, variant = '') {
     const desc = gl.getActiveUniform(obj, i)
     const name = desc.name.split('[')[0]
     const slot = gl.getUniformLocation(obj, desc.name)
-    if (surfaceNames.includes(name)) gl.uniform1i(slot, surfaceNames.indexOf(name))
+    if (name === 'uDeck') gl.uniform1i(slot, 8)
+    else if (surfaceNames.includes(name)) gl.uniform1i(slot, surfaceNames.indexOf(name))
     else uniforms.push([slot, name, desc.type])
   }
   function apply(data) {
@@ -271,7 +273,9 @@ function artist(gl, data, limit) {
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
   const land = pipeline(gl, 'screen.vert', 'coast.frag')
+  const nimbus = pipeline(gl, 'screen.vert', 'nimbus.frag')
   const crowd = pipeline(gl, 'birds.vert', 'birds.frag')
+  const shadow = pipeline(gl, 'birds.vert', 'penumbra.frag', '#define PENUMBRA')
   const small = pipeline(gl, 'birds.vert', 'scouts.frag', '#define SMALL_GROUP')
   const canopy = pipeline(gl, 'canopy.vert', 'canopy.frag')
   const trees = crowns(gl, data.spruce)
@@ -299,6 +303,42 @@ function artist(gl, data, limit) {
   data.images.forEach((image, i) => texture(gl, [0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 14][i], image))
   atmos(gl, data.weather)
   const gathered = texture(gl, 6)
+  const sunView = gl.createFramebuffer()
+  const penumbra = texture(gl, 15)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sunView)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1024, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, penumbra, 0)
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+    throw Error('Unable to draw light through the flock')
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  const cloudFrame = gl.createFramebuffer()
+  const clouds = texture(gl, 8)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  let cloudWidth = 0,
+    cloudHeight = 0
+  function weatherPass(plate) {
+    const [left, bottom, , h] = plate.uFilm
+    const stride = Math.max(2, Math.min(6, Math.round(h / 519)))
+    const [w, height] = plate.uPixels.map((n) => Math.ceil(n / stride) + 4)
+    const box = [left, bottom].map((x) => stride * (Math.floor(x / stride) - 1) - x)
+    const frame = { ...plate, uBankView: [...box, stride, 0] }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cloudFrame)
+    gl.activeTexture(gl.TEXTURE8)
+    gl.bindTexture(gl.TEXTURE_2D, clouds)
+    if (w !== cloudWidth || height !== cloudHeight) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, clouds, 0)
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw Error('Unable to light clouds')
+      cloudWidth = w
+      cloudHeight = height
+    }
+    gl.viewport(0, 0, w, height)
+    nimbus.select(frame)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, plate.uBorder ? distant : null)
+    return frame
+  }
   const lookingGlass = gl.createFramebuffer()
   const shadows = texture(gl, 12)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, null)
@@ -412,26 +452,38 @@ function artist(gl, data, limit) {
     gl.disable(gl.DEPTH_TEST)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.BLEND)
-    crowd.select({
+    const sky = {
       ...common,
       uView: common.uWorld,
       uPixels: common.uBuffer,
       uFilm: [0, 0, ...common.uBuffer],
-    })
-    gl.bindVertexArray(flock.array)
-    for (const band of shot.flocks) {
-      if (band.number <= 500 || band.uFlow[3] >= 2) continue
-      crowd.apply(band)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, band.number)
     }
+    gl.bindVertexArray(flock.array)
+    for (const pass of [crowd, shadow]) {
+      if (pass === shadow) {
+        gl.activeTexture(gl.TEXTURE15)
+        gl.bindTexture(gl.TEXTURE_2D, penumbra)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sunView)
+        gl.viewport(0, 0, 1024, 256)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR)
+      }
+      pass.select(sky)
+      for (const band of shot.flocks) {
+        if (band.number <= 500 || band.uFlow[3] >= (pass === shadow ? 0.5 : 2)) continue
+        pass.apply(band)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, band.number)
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.generateMipmap(gl.TEXTURE_2D)
+    }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.disable(gl.BLEND)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.generateMipmap(gl.TEXTURE_2D)
     gl.bindVertexArray(null)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     const reflections = cast.filter((c) => c.uPassing[0] === 4)
     reflect(common, reflections)
-    const plate = backdrop(common)
+    const plate = weatherPass(backdrop(common))
     gl.viewport(0, 0, ...plate.uPixels)
     land.select(
       reflections.length || common.uShallows[0] ? plate : { ...plate, uSkim: [0, 0, 0, 0] }

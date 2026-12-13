@@ -6,6 +6,7 @@ from pathlib import Path
 import cv2 as cv
 import moderngl as gl
 import numpy as np
+from pack import shader_body
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[1]
@@ -13,7 +14,7 @@ DRAFTS = ROOT / "drafts/river"
 
 
 def shader(name):
-    body = (SOURCE / "common.glsl").read_text() + (SOURCE / name).read_text()
+    body = (SOURCE / "common.glsl").read_text() + shader_body(name)
     return "\n".join(
         line
         for line in body.replace("#version 300 es", "#version 430").splitlines()
@@ -65,6 +66,7 @@ class Scope:
         )
         self.stone.build_mipmaps()
         self.stone.use(7)
+        self.land["uRock"] = 7
         lunar = cv.cvtColor(cv.imread(str(DRAFTS / "moon.webp")), cv.COLOR_BGR2RGB)
         self.moon = ctx.texture((lunar.shape[1], lunar.shape[0]), 3, lunar)
         self.moon.build_mipmaps()
@@ -130,6 +132,12 @@ class Scope:
             vertex_shader=shader("screen.vert"), fragment_shader=shader("coast.frag")
         )
         self.triangle = ctx.vertex_array(self.land, [])
+        self.nimbus = ctx.program(
+            vertex_shader=shader("screen.vert"), fragment_shader=shader("nimbus.frag")
+        )
+        self.draw_nimbus = ctx.vertex_array(self.nimbus, [])
+        self.land["uDeck"] = 8
+        self.clouds = None
         self.defocus = ctx.program(
             vertex_shader=shader("screen.vert"), fragment_shader=shader("focus.frag")
         )
@@ -150,6 +158,17 @@ class Scope:
             "aWhale",
         )
         self.school = ctx.vertex_array(self.group, [self.stream])
+        self.shadow = ctx.program(
+            vertex_shader=shader("birds.vert").replace(
+                "#version 430", "#version 430\n#define PENUMBRA"
+            ),
+            fragment_shader=shader("penumbra.frag"),
+        )
+        self.shades = ctx.vertex_array(self.shadow, [self.stream])
+        self.penumbra = ctx.texture((1024, 256), 4)
+        self.penumbra.repeat_x = self.penumbra.repeat_y = False
+        self.light = ctx.framebuffer([self.penumbra])
+        self.land["uPenumbra"] = 15
 
         self.scouts = ctx.program(
             vertex_shader=shader("birds.vert").replace(
@@ -344,6 +363,26 @@ class Scope:
         self.mirrors.build_mipmaps()
         self.mirrors.use(12)
 
+    def clouds_above(self, common):
+        left, bottom, _, height = common["uFilm"]
+        stride = max(2, min(6, int(height / 519 + 0.5)))
+        area = tuple((n + stride - 1) // stride + 4 for n in common["uPixels"])
+        box = [stride * (int(c // stride) - 1) - c for c in [left, bottom]]
+        if self.clouds is None or self.clouds.size != area:
+            if self.clouds is not None:
+                self.cloud_target.release()
+                self.clouds.release()
+            self.clouds = self.ctx.texture(area, 4)
+            self.clouds.repeat_x = self.clouds.repeat_y = False
+            self.clouds.filter = (gl.LINEAR, gl.LINEAR)
+            self.cloud_target = self.ctx.framebuffer([self.clouds])
+        self.cloud_target.use()
+        frame = dict(common, uBankView=[*box, stride, 0])
+        self.tune(self.nimbus, frame)
+        self.draw_nimbus.render(gl.TRIANGLES, vertices=3)
+        self.clouds.use(8)
+        return frame
+
     def paint(self, picture, mode="all"):
         ctx = self.ctx
         ctx.disable(gl.DEPTH_TEST | gl.BLEND | gl.CULL_FACE)
@@ -353,30 +392,49 @@ class Scope:
             self.flight.release()
             self.pictures["uFlock"].release()
             self.flight_target(size)
-        self.flight.use()
-        self.flight.clear()
-        if mode not in ("quiet", "alone"):
-            ctx.enable(gl.BLEND)
-            ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
-            self.tune(
+        sky = dict(
+            common,
+            uView=common["uWorld"],
+            uPixels=common["uBuffer"],
+            uFilm=[0, 0, *common["uBuffer"]],
+        )
+        for target, surface, unit, program, stream, blend, cutoff in [
+            (
+                self.flight,
+                self.pictures["uFlock"],
+                6,
                 self.group,
-                dict(
-                    common,
-                    uView=common["uWorld"],
-                    uPixels=common["uBuffer"],
-                    uFilm=[0, 0, *common["uBuffer"]],
-                ),
-            )
-            for batch in picture["flocks"]:
-                if batch["number"] <= 500 or batch["uFlow"][3] >= 2:
-                    continue
-                self.tune(self.group, batch)
-                self.school.render(
-                    gl.TRIANGLE_STRIP, vertices=4, instances=batch["number"]
-                )
-            ctx.disable(gl.BLEND)
-        self.pictures["uFlock"].build_mipmaps()
-        self.pictures["uFlock"].use(6)
+                self.school,
+                gl.ONE_MINUS_SRC_ALPHA,
+                2,
+            ),
+            (
+                self.light,
+                self.penumbra,
+                15,
+                self.shadow,
+                self.shades,
+                gl.ONE_MINUS_SRC_COLOR,
+                0.5,
+            ),
+        ]:
+            target.use()
+            target.clear()
+            if mode not in ("quiet", "alone"):
+                ctx.enable(gl.BLEND)
+                ctx.blend_func = gl.ONE, blend
+                self.tune(program, sky)
+                for batch in picture["flocks"]:
+                    if batch["number"] <= 500 or batch["uFlow"][3] >= cutoff:
+                        continue
+                    self.tune(program, batch)
+                    stream.render(
+                        gl.TRIANGLE_STRIP, vertices=4, instances=batch["number"]
+                    )
+                ctx.disable(gl.BLEND)
+            surface.build_mipmaps()
+            surface.use(unit)
+        ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
         reflections = (
             [crow for crow in picture["cast"] if crow["uPassing"][0] == 4]
             if mode in ("all", "alone")
@@ -388,6 +446,7 @@ class Scope:
         background = self.places(common, picture.get("lens"))
         if not (reflections or shallow):
             background = dict(background, uSkim=(0, 0, 0, 0))
+        background = self.clouds_above(background)
         blur = "uBorder" in background
         if blur:
             self.target.use()
