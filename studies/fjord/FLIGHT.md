@@ -102,7 +102,7 @@ The panel check compares independent views with crops from a single drawing of t
 
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
 
-The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
+The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures the apparent width of the outer primaries as their leading edges lift over the channel. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
 The Narrows check measures clearance from the channel banks, the crowns of the trees and the water. It checks the space around the Witness and the marked feather at the height of the turn. It samples both sides of the focus change and measures the change in detail on the distant slopes.
 

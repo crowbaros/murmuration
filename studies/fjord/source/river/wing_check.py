@@ -72,12 +72,36 @@ def wrists():
         assert np.abs(section[:, 1]).max() < 0.635
 
 
+def bank_widths(camera, test):
+    values = []
+    for t in [115.36, 115.88, 116.32]:
+        shot = camera.fetch(t, 1040, "narrows", 9801)
+        (bird,) = [b for b in shot["cast"] if b["uPassing"][0] == 0]
+        points = test.project(camera, bird)[:, 17:22, 26:36]
+        height = shot["common"]["uWorld"][3]
+        image = points[..., [0, 2]] / points[..., 1:2] * (2.85 * 1080 / height)
+        tangent = np.diff(image[:, :, :, 4], axis=2)
+        normal = tangent[..., ::-1] * [-1, 1]
+        normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+        blade = image[:, :, 1:, -1] - image[:, :, 1:, 0]
+        chord = abs((normal * blade).sum(axis=3))
+        values.append(chord.mean(axis=(1, 2)))
+    narrow = np.min(values, axis=0)
+    print(
+        "Mean width of the outer primaries at 1080p through the low bank",
+        narrow.round(2),
+    )
+    assert narrow.min() > 1.9, narrow
+
+
 def main():
     wrists()
     camera = Scope(384, 216)
     try:
         test = Remiges(camera.ctx)
+        bank_widths(camera, test)
         for view, base, times in [
+            ("narrows", 1040, np.linspace(115.35, 117.25, 92)),
             ("treeline", 1186, np.linspace(24.58, 25.37, 61)),
             ("alongside", 1150, np.linspace(9.29, 14.85, 183)),
             ("still", 691, np.linspace(8.3, 10.75, 72)),

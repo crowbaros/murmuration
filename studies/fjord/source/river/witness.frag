@@ -1,13 +1,13 @@
 uniform sampler3D uWeather;
 uniform vec4 uCentre;
 uniform vec4 uPassing;
-in vec3 plumeNormal;
-in vec2 exposure;
-in vec3 toLens;
-in vec2 signal;
-in vec3 vane;
-in float dorsal;
-in vec3 localPosition;
+centroid in vec3 plumeNormal;
+centroid in vec2 exposure;
+centroid in vec3 toLens;
+centroid in vec2 signal;
+centroid in vec3 vane;
+centroid in float dorsal;
+centroid in vec3 localPosition;
 flat in int kind;
 out vec4 result;
 
@@ -254,7 +254,7 @@ void main() {
         return;
     }
 #endif
-    float open = mix(exposure.y, exposure.x, smoothstep(-.18, .18, facing));
+    float open = sat(mix(exposure.y, exposure.x, smoothstep(-.18, .18, facing)));
     float rim = square(1. - sat(dot(n, v)));
     vec2 field = textureLod(uWeather, localPosition * vec3(1.6, 1.07, 1.9), .0).rg;
     float grain = 1. + .146 * (field.x - .5) + .192 * (field.y - .5);

@@ -5,17 +5,17 @@ layout(location = 3) in vec4 aBend;
 layout(location = 4) in vec4 aSpread;
 layout(location = 5) in vec2 aLight;
 uniform vec4 uJoints[22];
-out vec2 exposure;
+centroid out vec2 exposure;
 uniform vec4 uFlex[7];
 uniform vec4 uCentre;
 uniform vec4 uPassing;
 uniform vec4 uBody;
-out vec3 plumeNormal;
-out vec3 toLens;
-out vec2 signal;
-out vec3 vane;
-out float dorsal;
-out vec3 localPosition;
+centroid out vec3 plumeNormal;
+centroid out vec3 toLens;
+centroid out vec2 signal;
+centroid out vec3 vane;
+centroid out float dorsal;
+centroid out vec3 localPosition;
 flat out int kind;
 
 vec3 spin(vec4 q, vec3 p) {
@@ -60,6 +60,7 @@ void main() {
     int flight = (tag / 32) % 32 - 1;
     kind = tag % 32;
     vec3 p = aLocation.xyz / 28000.;
+    vec3 normal = aNormal.xyz / 127.;
     vec4 real, dual;
     if (region < 2) {
         float weight = region == 1 ? 1. : smoothstep(.158, .255, p.x);
@@ -90,8 +91,13 @@ void main() {
                 float tip = smoothstep(.182, 1., aBend.w / 127.);
                 float seam = 1. - smoothstep(.0, 3.6, float(flight));
                 p.y += sign(p.y) * .012 * seam * tip;
-                float overlap = .105 * sign(p.y) * aBarb.y / 16384.;
-                p.z += (overlap + .010 * seam) * smoothstep(.19, .59, aBend.w / 127.);
+                float finger = smoothstep(1.7, 5., float(flight));
+                float vaneTwist = (.257 + .038 * curl + .021 * sin(float(flight) * 2.17)) * finger *
+                                  smoothstep(.29, .67, aBend.w / 127.);
+                float crossbar = sign(p.y) * aBarb.y / 16384.;
+                float slope = (.105 - vaneTwist) * smoothstep(.19, .59, aBend.w / 127.);
+                p.z += slope * crossbar + .010 * seam * smoothstep(.19, .59, aBend.w / 127.);
+                normal.x += slope * (1. + .65 * finger) * normal.z;
             }
         }
     }
@@ -109,7 +115,8 @@ void main() {
     }
     vec3 world = uCentre.xyz + spin(uBody, position) * uCentre.w;
     if (uPassing.x > 3.5) world.z = -world.z - 2. * uTravel.z;
-    plumeNormal = spin(uBody, spin(real, aNormal.xyz / 127.));
+    normal *= inversesqrt(max(1.e-8, dot(normal, normal)));
+    plumeNormal = spin(uBody, spin(real, normal));
     toLens = eye - world;
     dorsal = dot(normalize(toLens), spin(uBody, spin(real, vec3(0., 0., 1.))));
     exposure = aLight / 63.;

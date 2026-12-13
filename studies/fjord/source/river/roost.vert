@@ -6,7 +6,7 @@ layout(location = 4) in vec4 aSpread;
 layout(location = 5) in vec2 aLight;
 layout(location = 6) in vec3 aLift;
 layout(location = 7) in vec4 aPlane;
-out vec2 exposure;
+centroid out vec2 exposure;
 uniform vec4 uCentre;
 uniform vec4 uBody;
 uniform vec4 uHead;
@@ -18,12 +18,12 @@ uniform vec4 uVigil;
 uniform vec4 uGroom;
 uniform vec4 uDrive;
 uniform vec4 uDeparture;
-out vec3 plumeNormal;
-out vec3 toLens;
-out vec2 signal;
-out vec3 vane;
-out float dorsal;
-out vec3 localPosition;
+centroid out vec3 plumeNormal;
+centroid out vec3 toLens;
+centroid out vec2 signal;
+centroid out vec3 vane;
+centroid out float dorsal;
+centroid out vec3 localPosition;
 flat out int kind;
 
 vec3 spin(vec4 q, vec3 p) {
