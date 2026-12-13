@@ -43,6 +43,7 @@ def assemble():
         "alongside",
         "kin",
         "treeline",
+        "last",
         "director",
         "currents",
         "flight",

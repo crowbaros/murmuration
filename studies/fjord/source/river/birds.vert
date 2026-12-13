@@ -9,6 +9,7 @@ out float translucence;
 #else
 flat out vec4 bill;
 #endif
+uniform float uSilence;
 uniform vec4 uBand;
 uniform vec4 uShape;
 uniform vec4 uWind;
@@ -324,6 +325,36 @@ vec3 transit(float t, vec4 seed, vec3 h) {
     x += sin(.47 * wave) * fall * 3.71;
     return vec3(x, depth, z);
 }
+vec3 overCape(float t, vec4 seed, vec3 h) {
+    float volume = uShape.w;
+    float phase = uShape.y;
+    float order = pow(h.x, .67);
+    float age = t * uBand.w - uShape.z * order;
+    float a = age * .308 + order * 4.39 + phase;
+    float lift = smoothstep(-2.36, 9.17 + 2.68 * order, age);
+    float sky = smoothstep(.34, 12.13, age);
+    float spread = volume * (.16 + .84 * sky);
+    float roll = 4.63 * order + .227 * age + uFlow.z;
+    float outer = sin(roll * 1.313 + 1.47 * seed.w);
+    vec2 positions = rotate2(seed.yz, .532 * age + 3.84 * order + uFlow.z);
+    float split = tanh(seed.w * 4.7 + .441 * sin(roll));
+    float braid = (.56 + .44 * volume) * sin(.43 * a + uFlow.y + seed.x);
+    float ripple = .195 * sin(.37 * a) + .43 * sin(3.74 * order + .34 * age + phase);
+    float depth = uBand.y + 18. * seed.x + 7.41 * sin(.285 * age + h.y * turn);
+    depth += spread * (41. * outer + 16. * positions.y + 13.1 * split + 13.64 * sin(a));
+    depth = max(depth, 303.);
+    float x = -.462 * uBand.y / lens + uBand.z * age;
+    x += 1.87 * sin(1.317 * age + h.z * turn);
+    x += spread *
+         (7. * positions.x + 11.7 * sin(roll * 1.66) + 9.1 * seed.x + 8.61 * split + 4.41 * braid);
+    float height = .158 + .019 * h.z + .008 * sin(1.08 * age + 5.45 * h.y);
+    height += lift * (.277 + .069 * uFlow.x + .059 * sin(.268 * age + phase));
+    float bank = .085 * sin(a + .58 * sin(roll)) + .054 * ripple;
+    height += spread * (bank + .039 * split * sin(a * .49) + .039 * positions.x + .037 * outer);
+    height += .015 * sky * sin(.73 * age + 4.85 * order + seed.z);
+    return vec3(x, depth, eye.z + height * depth / lens);
+}
+
 vec3 course(float seconds, vec3 h) {
     int kind = int(uWind.y);
     float depth = uBand.y;
@@ -332,6 +363,7 @@ vec3 course(float seconds, vec3 h) {
     float q = seconds;
     float t = q * uWind.w;
     vec4 first = aFirst / 5500., last = aLast / 5500.;
+    if (int(uShape.x) == 7) return overCape(t, first, h);
     if (uFlow.w > 3.5) return transit(t, first, h);
     if (uFlow.w > 2.5) return driftPast(t, first, h);
     if (uFlow.w > 1.5) return corridor(t, first, h);
@@ -474,7 +506,11 @@ void main() {
         colour += vec3(.024, .261, .367) * spark * (.11 + .89 * h.y);
     }
     colour *= 1. - .65 * uLight.y;
-    float strength = 1.;
+    float strength = 1. - uSilence;
+    if (int(uShape.x) == 7) {
+        float age = t * uBand.w - uShape.z * pow(h.x, .67);
+        strength = smoothstep(-3.86, -1.13, age);
+    }
     if (int(uWind.y) == 3) {
         float shore = smoothstep(4., 71., 14. - p.z + .103 * p.y);
         colour += vec3(.038, .049, .066) * shore * (.48 + .52 * sheen);

@@ -13,6 +13,7 @@ import {
 } from './weather.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
+import { lastBird, alone, tide } from './last.mjs'
 import { approach, excursion, grove, treetops } from './treeline.mjs'
 
 const spacing = 207.71
@@ -74,6 +75,23 @@ function figure(i, current, r) {
   return shape
 }
 
+function opportunity(i) {
+  const start = horizonTime(i)
+  const gap = horizonTime(i + 1) - start
+  const centre = start + gap * 0.5
+  return alone(centre, gap, hash(i, 67), weatherAt(centre))
+}
+
+function solitude(i) {
+  const quiet = opportunity(i)
+  if (!quiet) return
+  for (let j = i - 1; quiet.at - horizonTime(j + 1) < 1380; j--) {
+    const prior = opportunity(j)
+    if (prior && quiet.at - prior.at < 1380) return
+  }
+  return quiet
+}
+
 function procession(i) {
   if (archive.has(i)) return archive.get(i)
   const current = prospect(i)
@@ -133,8 +151,12 @@ function procession(i) {
     }
   }
   if (!events[0].watch && visitor == null) {
-    const site = excursion(at, gap, seed, ledge)
-    if (site) events[0].grove = site
+    const quiet = solitude(i)
+    if (quiet) events[0].watch = quiet
+    else {
+      const site = excursion(at, gap, seed, ledge)
+      if (site) events[0].grove = site
+    }
   }
   if (archive.size > 24) archive.clear()
   archive.set(i, events)
@@ -148,9 +170,16 @@ function scenes(t, cue) {
   const list = []
   for (let j = k - 3; j <= k + 3; j++) {
     for (const event of procession(j)) {
-      if (Math.abs(t - event.at) > reach) continue
-      if (cue && event.at > cue.at - 124 && event.at < cue.at + 69) continue
-      list.push(event)
+      if (
+        Math.abs(t - event.at) > reach &&
+        !(event.watch?.last && Math.abs(t - event.watch.at) < reach)
+      )
+        continue
+      if (cue && event.at > cue.at - 124 && event.at < cue.at + (cue.watch?.last ? 112 : 69))
+        continue
+      if (event.watch && cue && Math.abs(event.watch.at - cue.at) < (event.watch.last ? 149 : 111))
+        list.push({ ...event, watch: undefined })
+      else list.push(event)
     }
   }
   if (cue && Math.abs(t - cue.at) <= reach) list.push(cue)
@@ -175,6 +204,19 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'last') {
+    const at = time + 30.8
+    return {
+      motif: 'free',
+      at,
+      seed: seed >>> 0,
+      scale: 0.27,
+      visitor: null,
+      cue: true,
+      anchor: true,
+      watch: lastBird(at, seed >>> 0),
+    }
+  }
   if (name === 'treeline') {
     const site = grove(time, seed >>> 0)
     const at = time + 30 * site.stride
@@ -412,7 +454,7 @@ function score(t, width, height, options = {}) {
   sky.x = mix(-0.043 + 0.15 * sky.x, sky.x, ease(0.59, 1.54, aspect))
   sky.y = Math.max(0.147, sky.y)
   sky.x = Math.max(0.175 * ease(2.52, 3.08, aspect) * (1 - ease(4.2, 4.92, aspect)), sky.x)
-  const flocks = strays(air)
+  let flocks = strays(air)
   const passes = []
   let eclipse = 0,
     umbra = 0,
@@ -456,13 +498,38 @@ function score(t, width, height, options = {}) {
   }
   const fixed = options.locked || reduced
   const directed = cue?.watch
+  let finale = null
+  let silence = 0
+  if (!reduced) {
+    const waves = []
+    for (const e of events) {
+      const view = e.watch
+      if (!view?.last || (fixed && !e.cue)) continue
+      const q = t - view.at
+      const hold = view.last.silence
+      if (q > -54 && q < 91) finale = view
+      silence = Math.max(silence, hill(q, -32, -14, hold + 6, hold + 32))
+      flocks =
+        silence >= 1
+          ? []
+          : flocks.filter((band) => {
+              const centre = q - band.uBand[0]
+              return centre < -84 || centre > 96
+            })
+      waves.push(...tide(t, view))
+    }
+    flocks.push(...waves)
+  }
   const current = events.find((e) => {
-    if (!e.watch || (cue && e.watch.at < cue.at + 97 && e.watch.at > cue.at - 111)) return false
+    if (!e.watch || e.cue) return false
     const { at, wait, approach } = e.watch
-    return t >= at - wait - approach && t < at + approach + 4
+    return t >= at - wait - approach && t < at + approach + (e.watch.last?.release ?? 3.2) + 0.8
   })?.watch
   let visit = fixed ? null : (current ?? null)
-  if (directed && (fixed || t <= directed.at + directed.approach + 4)) {
+  if (
+    directed &&
+    (fixed || t <= directed.at + directed.approach + (directed.last?.release ?? 3.2) + 0.8)
+  ) {
     visit =
       fixed && !reduced && current && t > directed.at + 24
         ? { ...current, site: directed.seed, arrive: true, depart: true }
@@ -474,7 +541,7 @@ function score(t, width, height, options = {}) {
     t,
     span,
     rise,
-    { ...options, aspect, site },
+    { ...options, aspect, site, finale },
     sky,
     events,
     groups
@@ -513,6 +580,7 @@ function score(t, width, height, options = {}) {
     uTravel: travel,
     uFocus: [Math.max(quiet * 0.0054, focus) * world[3], 0],
     uStill: quiet,
+    uSilence: silence,
     uShaft: shaft,
     uInversion: inversion,
     uFilm: film,

@@ -45,7 +45,7 @@ function families(t, events, cue, reduced) {
         (e) =>
           (e.motif !== 'free' && abs(e.at - at) < 43) ||
           (e.visitor != null && abs(e.visitor - at) < 31) ||
-          (e.watch && abs(e.watch.at - at) < 57) ||
+          (e.watch && abs(e.watch.at - at) < (e.watch.last ? 88 : 57)) ||
           (e.anchor && e.motif === 'free' && abs(e.at - at) < 14)
       )
     )

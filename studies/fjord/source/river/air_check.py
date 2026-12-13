@@ -8,7 +8,7 @@ from scope import Scope, shader
 
 
 class Screen:
-    def __init__(self, ctx):
+    def __init__(self, ctx, collar=False):
         program = ctx.program(
             vertex_shader=shader("roost.vert"), varyings=["gl_Position", "toLens"]
         )
@@ -27,6 +27,12 @@ class Screen:
         chosen |= (region == 4) & (np.arange(count) % 8 == 0)
         chosen |= attrs["where"][:, 0] > 10500
         chosen |= (kind == 11) & (np.arange(count) % 6 == 0)
+        if collar:
+            chosen = (attrs["type"] == 0) | (
+                (attrs["type"] == 3) & (attrs["along"] == 0)
+            )
+            self.skin = kind[chosen] == 0
+            self.rest = attrs["where"][chosen] * (0.545 / 28000)
         self.ground = (region[chosen] == 4) & (attrs["flex"][chosen, 1] == 0)
         self.eye = kind[chosen] == 5
         self.ice = kind[chosen] == 21

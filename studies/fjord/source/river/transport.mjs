@@ -6,6 +6,7 @@ const cues = {
   1: 'encounter',
   a: 'alongside',
   s: 'treeline',
+  b: 'last',
   w: 'witness',
   r: 'roost',
   l: 'landing',
@@ -18,6 +19,7 @@ const cues = {
 }
 const light = {
   treeline: 1186,
+  last: 1091,
   encounter: 691,
   eclipse: 7632,
   alongside: 1150,
@@ -72,7 +74,7 @@ function transport(params, preference, stamp) {
     options.cue = screening(name, base, id)
     if (
       !fromLink &&
-      !['roost', 'landing', 'witness', 'alongside', 'treeline'].includes(name) &&
+      !['roost', 'landing', 'witness', 'alongside', 'treeline', 'last'].includes(name) &&
       !options.reduced
     )
       options.natural = false

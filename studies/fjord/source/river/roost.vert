@@ -44,6 +44,12 @@ void main() {
     float head = aBend.x / 127.;
     vec3 articulation = vec3(.107, .0, .47);
     if (region == 0) {
+        if (kind <= 3) {
+            float turn = smoothstep(.119, .512, abs(uHead.z)) * (1. - uGroom.x);
+            float collar = p.z + .137 * (p.x - .107);
+            float swivel = smoothstep(.315, .561, collar);
+            head = mix(head, swivel, turn);
+        }
         if (kind == 3) {
             float tuck =
                 uGroom.x * head * smoothstep(.327, .515, p.z) * smoothstep(-.04, .064, -p.y);

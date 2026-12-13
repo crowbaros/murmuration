@@ -3,6 +3,7 @@ import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
 import { throughTrees } from './treeline.mjs'
+import { watchWater } from './last.mjs'
 
 const mean = 106.279
 const stops = [
@@ -119,7 +120,8 @@ function compose(t, width, height, options, sky, events, groups = []) {
   const lock = options.locked || options.reduced
   if (!lock) {
     const sweep = trip(t, events, ratio, groups)
-    const route = options.site ? throughTrees(options.site, sweep) : sweep
+    const altitude = options.site ? throughTrees(options.site, sweep) : sweep
+    const route = options.finale ? watchWater(t, options.finale, altitude) : altitude
     x = route.x
     y = route.y
     zoom = route.zoom

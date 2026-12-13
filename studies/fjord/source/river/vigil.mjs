@@ -281,7 +281,8 @@ function discover(t, shot, options = {}) {
   const narrow = 1 - ease(1.29, 1.846, ratio)
   const pair = ease(2.52, 3.21, ratio) * (1 - ease(3.89, 4.8, ratio))
   const arrival = fixed ? 1 : ease(-approach, flyIn ? -7.1 : 0, touch)
-  const leave = fixed ? 0 : ease(3.2, 3.2 + approach, q)
+  const release = event.last?.release ?? 3.2
+  const leave = fixed ? 0 : ease(release, release + approach, q)
   const enter = arrival * (1 - leave)
   if (!fixed && enter <= 0) return null
   const reach = r(1.638, 1.846)
@@ -301,7 +302,8 @@ function discover(t, shot, options = {}) {
     (1 + 0.09 * leave)
   const privateBay = mix(r(-0.14, -0.096), 0.044, narrow)
   const home = mix(privateBay * h, -w * 0.207, pair)
-  const sweep = (1 - arrival) * (w * 0.672 + h * 1.96) + leave * (w * 0.633 + h * 1.91)
+  const distanceToEdge = event.last ? 0.56 * w + 0.945 * h : w * 0.672 + h * 1.96
+  const sweep = (1 - arrival) * distanceToEdge + leave * (w * 0.633 + h * 1.91)
   const left = mix(-min(0.28 * h, 0.15 * w), -w * 0.214, pair)
   const aim = mix(min(0.228 * h, 0.117 * w), -0.159 * w, pair)
   const viewPoint = fixed
@@ -333,6 +335,23 @@ function discover(t, shot, options = {}) {
   const breath =
     sin(t * rhythm * sun + angle + 0.197 * sin(t * 0.97)) * 0.75 + 0.14 * sin(t * 5.2 + angle)
   const scan = options.reduced ? patient(t, seed) : held(q, seed)
+  if (event.last && !options.reduced) {
+    const consider = hill(q, -9.77, -9.29, -5.53, -4.87)
+    const look = hill(q, -8.47, -8.06, -6.41, -6.18)
+    const tip = hill(q, -7.44, -7.26, -6.91, -6.59)
+    const turn = xyz(
+      -0.124 + 0.263 * tip + 0.055 * look,
+      0.071 + 0.152 * look + 0.062 * tip + 0.006 * sin(4.67 * q),
+      -0.466 - 0.516 * look - yaw + 0.46 * event.last.interest
+    )
+    scan.head = turnTo(scan.head, turn, consider)
+    scan.lift = mix(scan.lift, 0.013 + 0.006 * tip, consider)
+    scan.eye = max(
+      scan.eye * (1 - consider),
+      hill(q, -8.57, -8.49, -8.44, -8.35),
+      hill(q, -6.04, -5.968, -5.934, -5.855)
+    )
+  }
   const grooming = options.reduced ? [0, 0, 0, 0] : smoothWing(q, event, scan)
   const landing = flyIn && touch < 1.48
   const f = landing ? alight(max(-10, touch), seed, yaw) : liftOff(away ? min(q, 14) : -8, seed)

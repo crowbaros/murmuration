@@ -20,6 +20,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | 0 | Rejoin the current world clock |
 | W or R | Meet the Witness on the wing or on the rock |
 | A | Fly alongside the Witness at sunset |
+| B | Watch The Last Bird leave and wait for the first to return |
 | S | Follow a few crows above the treeline |
 | L | Follow a landing, a pause on wet stone and a departure |
 | G, P or E | The Great Crow, The Passage or The Eclipse |
@@ -30,6 +31,8 @@ On some visits the camera draws level with the Witness. Watch the head settle as
 The view sometimes drops among the spruce crowns. The trees share the branching pattern of the Blender coast. Each has tapered limbs and pairs of intersecting sprays that bend in the wind. A few birds climb through the gap before the camera rises clear of the trees. Use `#treeline&seed=9801` to start the descent or add `&locked` to stay in the clearing. Automatic playback keeps the stationary observer at the shore. A directed gentle visit to the trees omits the nearby climb.
 
 On another visit the bird curves towards the stone and fans its tail to brake. Its toes reach out before the wings close. The feet stay on the rock while the bird settles and draws its bill along the wing. A directed landing starts at sunset with `#landing&seed=9801`. For the continuous watch from shore add `&locked`. Once the bird has left, the same stone stays in the foreground and the Witness can return. In gentle mode a directed visit keeps the crow perched.
+
+In *The Last Bird*, a flock slips behind the near headland. The Witness turns one eye towards the observer and leaves. Stay with the empty water. The return begins with a single speck over the cape. Use `#last&seed=9801` to follow the gaze, or add `&locked` to keep the stone in view. This can happen during ordinary flight on the moving route when there is enough daylight and a break in the weather. The length of the wait, the wind, the glance and the size and timing of the returning groups vary.
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
@@ -63,6 +66,7 @@ Node.js with the built-in test runner is needed for the motion checks and for th
 node --test source/river/*.test.mjs
 python source/river/air_check.py
 python source/river/landing_check.py
+python source/river/last_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
 python source/river/glide_check.py
@@ -79,6 +83,8 @@ The panel check compares independent views with crops from a single drawing of t
 
 The wing check follows both wings through the climb, the bank and The Stillness. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
+The Last Bird check measures how far the roots of throat feathers move relative to the skin as the head turns. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
+
 The landing check tests the position of the toes against the triangles of the ledge, measures wing and tail clearance, and follows the tip of the bill near the wing coverts. The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 
 ## Record a take
@@ -89,6 +95,7 @@ With FFmpeg and ffprobe on PATH and libx264 available, choose a new filename. Th
 python source/river/record.py review/bank.mp4 --view alongside --moment 1150 --seconds 24 --samples 7
 python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --seconds 24 --samples 7 --locked
 python source/river/record.py review/landing.mp4 --view landing --moment 1275 --seconds 38 --samples 7
+python source/river/record.py review/last.mp4 --view last --moment 1091 --seconds 102 --samples 7
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
 python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
 ```

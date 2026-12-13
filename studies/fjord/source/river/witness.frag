@@ -102,7 +102,7 @@ vec3 beak(vec3 n, vec3 v, float roughness, float rim) {
     c += vec3(.168, .195, .25) * (blaze + .27 * polish + .73 * ridge) * sheen;
     if (kind == 12) c *= .38;
     if (kind == 13) c *= .883;
-    if (kind == 15) c += vec3(.25, .32, .34) * (.54 + rim);
+    if (kind == 15) c += vec3(.159, .198, .226) * (.51 + .72 * rim);
     return c;
 }
 vec3 plumage(vec3 n, vec3 v, float grain, float rim) {
