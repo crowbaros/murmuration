@@ -13,6 +13,7 @@ var texture_limit: int
 
 var cues := {KEY_0: ""}
 var live := false
+var measuring := false
 var held := false
 var base := 0.0
 var started := 0
@@ -56,11 +57,7 @@ func _ready() -> void:
 	canvas.prepare(flight, info)
 	print("loaded_ms=", (Time.get_ticks_usec() - opened) / 1000.0, " ", info.hash)
 	if live:
-		print("prepared pipelines=", canvas.pipelines.size())
-		flip_v = true
-		texture = surface
-		choose(args[1].trim_prefix("--cue=") if args.size() > 1 else "")
-		set_process(true)
+		begin_flight(args)
 		return
 	var jobs = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
 	var passed := jobs is Array
@@ -77,7 +74,26 @@ func _ready() -> void:
 	get_tree().quit(0 if passed else 1)
 
 
+func begin_flight(args: PackedStringArray) -> void:
+	print("prepared pipelines=", canvas.pipelines.size())
+	if args.size() > 2:
+		if args.size() != 3 or not args[2].begins_with("--feedback="):
+			push_error("Expected --feedback=DIR after the cue")
+			get_tree().quit(2)
+			return
+		measuring = flight.observe_window(args[2].trim_prefix("--feedback="))
+		if not measuring:
+			get_tree().quit(1)
+			return
+	flip_v = true
+	texture = surface
+	choose(args[1].trim_prefix("--cue=") if args.size() > 1 else "")
+	set_process(true)
+
+
 func _exit_tree() -> void:
+	if measuring and not flight.finish_window():
+		push_error("Could not finish the presentation record")
 	if live and canvas != null:
 		print("exit pipelines=", canvas.pipelines.size())
 		surface.texture_rd_rid = RID()
@@ -122,12 +138,16 @@ func _process(_delta: float) -> void:
 	if pixels.x != direction.width or pixels.y != direction.height:
 		surface.texture_rd_rid = RID()
 		refresh()
-	var plan: Dictionary = JSON.parse_string(flight.sample(current()))
+	var at := current()
+	var plan: Dictionary = JSON.parse_string(flight.sample(at))
 	canvas.paint(plan, flight.uniforms())
 	var image: RID = canvas.targets["output/0"].texture
 	if surface.texture_rd_rid != image:
 		surface.texture_rd_rid = image
 		print("live ", pixels, " ", int(plan.paths))
+	if measuring and not flight.mark_frame(at, int(plan.paths)):
+		get_tree().quit(1)
+		return
 	if held:
 		set_process(false)
 

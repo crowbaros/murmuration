@@ -19,6 +19,8 @@ Run the build before opening the scene in the editor. It prepares the local shad
 
 The live view opens on black. It prepares the same set of scene pipelines as the native player before starting the flight clock. See the [opening check](../trial/README.md#first-picture) to compare the first visible landscape with a fresh shader cache and on a second visit. The separate capture path creates pipelines on demand.
 
+For a [Wayland playback trial](../trial/README.md#compare-live-players), append `--feedback=DIR` after the cue. Use a new directory under an existing one. The bridge uses Godot's main Wayland display and surface and requires the compositor's `wp_presentation` protocol. It writes one row in `windows.csv` after painting each flight frame and records the compositor's answers in `feedback.csv`. The ordinary player leaves this observation off. The bridge releases its event queue when the scene exits, while the display is still open.
+
 ## Capture
 
 Pass a local JSON file as the second argument after `--` in place of the cue. Use trusted files only. Jobs can write to the requested paths, including overwriting existing files. Use absolute paths for the request and its destinations. For example, this creates two full-resolution stills in the current directory.

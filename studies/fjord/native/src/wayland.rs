@@ -10,14 +10,18 @@ use winit::{
     raw_window_handle::{HasDisplayHandle, RawDisplayHandle},
 };
 
-pub struct Client<S> {
+pub struct Client<S, D = OwnedDisplayHandle> {
     pub queue: EventQueue<S>,
     pub connection: Connection,
-    _display: OwnedDisplayHandle,
+    _display: D,
 }
 
-impl<S: Dispatch<wl_registry::WlRegistry, GlobalListContents> + 'static> Client<S> {
-    pub fn open(display: OwnedDisplayHandle) -> Result<(Self, GlobalList)> {
+impl<S, D> Client<S, D>
+where
+    S: Dispatch<wl_registry::WlRegistry, GlobalListContents> + 'static,
+    D: HasDisplayHandle,
+{
+    pub fn open(display: D) -> Result<(Self, GlobalList)> {
         let RawDisplayHandle::Wayland(raw) = display.display_handle()?.as_raw() else {
             bail!("expected a Wayland display")
         };

@@ -1,9 +1,11 @@
 use crate::wayland::Client;
 use anyhow::{Context, Result, bail};
 use std::{
+    fmt::Display,
     fs::File,
     io::{BufWriter, Write},
     path::Path,
+    time::Duration,
 };
 use wayland_client::{
     Connection, Dispatch, Proxy, QueueHandle, WEnum,
@@ -17,15 +19,60 @@ use wayland_protocols::wp::presentation_time::client::{
 };
 use winit::{
     event_loop::OwnedDisplayHandle,
-    raw_window_handle::{HasWindowHandle, RawWindowHandle},
-    window::Window,
+    raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawWindowHandle},
 };
 
 #[derive(Clone, Copy)]
-struct Frame {
-    panel: usize,
-    frame: u64,
-    submission: u64,
+pub struct Frame {
+    pub panel: usize,
+    pub frame: u64,
+    pub submission: u64,
+}
+
+pub struct Timing {
+    pub world_s: f64,
+    pub elapsed: Duration,
+    pub interval: Duration,
+    pub size: [u32; 2],
+    pub paths: usize,
+}
+
+pub struct Timings(BufWriter<File>);
+
+impl Timings {
+    pub fn new(path: &Path) -> Result<Self> {
+        let mut file = BufWriter::new(File::create(path)?);
+        writeln!(
+            file,
+            "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths,detail"
+        )?;
+        Ok(Self(file))
+    }
+
+    pub fn record(&mut self, id: Frame, time: Timing, detail: impl Display) -> Result<()> {
+        writeln!(
+            self.0,
+            "{},{},{},{:.7},{:.5},{:.5},{},{},{},{}",
+            id.panel,
+            id.frame,
+            id.submission,
+            time.world_s,
+            time.elapsed.as_secs_f64() * 1000.,
+            time.interval.as_secs_f64() * 1000.,
+            time.size[0],
+            time.size[1],
+            time.paths,
+            detail
+        )?;
+        if id.frame.is_multiple_of(60) {
+            self.flush()?;
+        }
+        Ok(())
+    }
+
+    pub fn flush(&mut self) -> Result<()> {
+        Ok(self.0.flush()?)
+    }
 }
 
 struct Stamp {
@@ -100,16 +147,16 @@ impl Dispatch<WpPresentationFeedback, Frame> for Events {
     }
 }
 
-pub struct Feedback {
+pub struct Feedback<D = OwnedDisplayHandle> {
     protocol: WpPresentation,
     events: Events,
     file: BufWriter<File>,
     origin: Option<i128>,
-    client: Client<Events>,
+    client: Client<Events, D>,
 }
 
-impl Feedback {
-    pub fn new(display: OwnedDisplayHandle, path: &Path) -> Result<Self> {
+impl<D: HasDisplayHandle> Feedback<D> {
+    pub fn new(display: D, path: &Path) -> Result<Self> {
         let (client, globals) = Client::open(display)?;
         let protocol = globals
             .bind(&client.queue.handle(), 1..=2, ())
@@ -128,22 +175,15 @@ impl Feedback {
         })
     }
 
-    pub fn watch(&self, window: &Window, panel: usize, frame: u64, submission: u64) -> Result<()> {
+    pub fn watch(&self, window: &impl HasWindowHandle, id: Frame) -> Result<()> {
         let RawWindowHandle::Wayland(raw) = window.window_handle()?.as_raw() else {
             bail!("presentation feedback requires a Wayland window")
         };
-        let id =
+        let surface_id =
             unsafe { ObjectId::from_ptr(WlSurface::interface(), raw.surface.as_ptr().cast()) }?;
-        let surface = WlSurface::from_id(&self.client.connection, id)?;
-        self.protocol.feedback(
-            &surface,
-            &self.client.queue.handle(),
-            Frame {
-                panel,
-                frame,
-                submission,
-            },
-        );
+        let surface = WlSurface::from_id(&self.client.connection, surface_id)?;
+        self.protocol
+            .feedback(&surface, &self.client.queue.handle(), id);
         Ok(())
     }
 
@@ -178,7 +218,7 @@ impl Feedback {
     }
 }
 
-impl Drop for Feedback {
+impl<D> Drop for Feedback<D> {
     fn drop(&mut self) {
         self.protocol.destroy();
     }

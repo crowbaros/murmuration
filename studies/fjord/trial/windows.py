@@ -204,6 +204,35 @@ def direction(moment, natural):
     return flags
 
 
+def watch(cmd, env, log_path, markers, duration):
+    with (
+        log_path.open("w") as log,
+        subprocess.Popen(cmd, env=env, stdout=log, stderr=log) as player,
+    ):
+        try:
+            wayland.wait(
+                lambda: (
+                    player.poll() is not None
+                    or all(key in log_path.read_text() for key in markers)
+                ),
+                "Missing initial frame",
+                timeout=30,
+            )
+            try:
+                player.wait(timeout=duration + 0.6)
+            except subprocess.TimeoutExpired:
+                subprocess.run(
+                    ["wtype", "-s", "150", "-k", "Escape", "-s", "150"],
+                    env=env,
+                    check=True,
+                    timeout=5,
+                )
+            if player.wait(timeout=5):
+                raise RuntimeError("Presentation trial did not close cleanly")
+        finally:
+            wayland.stop(player)
+
+
 def exercise(args, folder, layout, env, flight):
     cap, outputs, extra = LAYOUTS[layout]
     modes = configure(env, outputs, layout == "stacked")
@@ -225,32 +254,8 @@ def exercise(args, folder, layout, env, flight):
     ]
     if feedback:
         cmd.extend(["--feedback", feedback])
-    with (
-        log_path.open("w") as log,
-        subprocess.Popen(cmd, env=env, stderr=log) as player,
-    ):
-        try:
-            wayland.wait(
-                lambda: all(
-                    f"panel={i} frame=1 " in log_path.read_text()
-                    for i in range(len(outputs))
-                ),
-                "Missing initial frame",
-                timeout=30,
-            )
-            try:
-                player.wait(timeout=args.seconds + args.warmup + 0.6)
-            except subprocess.TimeoutExpired:
-                subprocess.run(
-                    ["wtype", "-s", "150", "-k", "Escape", "-s", "150"],
-                    env=env,
-                    check=True,
-                    timeout=5,
-                )
-            if player.wait(timeout=5):
-                raise RuntimeError("Presentation trial did not close cleanly")
-        finally:
-            wayland.stop(player)
+    markers = [f"panel={i} frame=1 " for i in range(len(outputs))]
+    watch(cmd, env, log_path, markers, args.seconds + args.warmup)
     return {
         "cap": cap,
         "extra": extra,

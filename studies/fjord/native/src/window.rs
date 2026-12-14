@@ -6,7 +6,7 @@ use crate::{
     options::Options,
     outputs::Outputs,
     pack::Pack,
-    presentation::Feedback,
+    presentation::{Feedback, Frame, Timing, Timings},
     quality::Monitor,
     timing::{ms, panel_deadline, panel_period},
     wall::{Panel, Wall},
@@ -14,8 +14,6 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use std::{
-    fs::File,
-    io::{BufWriter, Write},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -57,18 +55,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     let flight = Flight::new(&options, &world, renderer.limit)?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
-    let mut timings = options
-        .timings
-        .as_ref()
-        .map(File::create)
-        .transpose()?
-        .map(BufWriter::new);
-    if let Some(file) = &mut timings {
-        writeln!(
-            file,
-            "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths,detail"
-        )?;
-    }
+    let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {
         outputs,
         feedback,
@@ -281,7 +268,7 @@ struct Player {
     period: Duration,
     scan: Instant,
     frames: u64,
-    timings: Option<BufWriter<File>>,
+    timings: Option<Timings>,
     monitor: Option<Monitor>,
 }
 
@@ -461,13 +448,18 @@ impl Player {
         images.sort_by_key(|(view, _)| self.windows[view.id].period);
         for (view, image) in images {
             let peer = &mut self.windows[view.id];
+            let id = Frame {
+                panel: view.id,
+                frame: peer.frames + 1,
+                submission: self.frames,
+            };
             if let Some(feedback) = &self.feedback {
-                feedback.watch(&peer.window, view.id, peer.frames + 1, self.frames)?;
+                feedback.watch(&peer.window, id)?;
             }
             peer.window.pre_present_notify();
             gpu.queue.present(image);
             let now = Instant::now();
-            peer.frames += 1;
+            peer.frames = id.frame;
             if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
                 eprintln!(
                     "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2}",
@@ -480,22 +472,14 @@ impl Player {
                 );
             }
             if let Some(log) = &mut self.timings {
-                writeln!(
-                    log,
-                    "{},{},{},{:.7},{:.5},{:.5},{},{},{},{detail:?}",
-                    view.id,
-                    peer.frames,
-                    self.frames,
-                    self.flight.time(elapsed),
-                    ms(now - self.start),
-                    ms(now - peer.last.unwrap_or(now)),
-                    view.size[0],
-                    view.size[1],
-                    plan.paths
-                )?;
-                if peer.frames.is_multiple_of(60) {
-                    log.flush()?;
-                }
+                let time = Timing {
+                    world_s: self.flight.time(elapsed),
+                    elapsed: now - self.start,
+                    interval: now - peer.last.unwrap_or(now),
+                    size: view.size,
+                    paths: plan.paths,
+                };
+                log.record(id, time, format_args!("{detail:?}"))?;
             }
             peer.last = Some(now);
         }

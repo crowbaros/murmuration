@@ -61,6 +61,17 @@ The report checks the requested builds, pack digests, recording lengths and worl
 
 `--feedback` also records Wayland presentation feedback. For each frame queued in the measured window, the compositor must report a timestamp or a discard. The presentation interval includes the time lost to any intervening discards. For shared submissions with multiple successful reports, skew is the difference between the earliest and latest presentation in the group. The player stays open briefly after measurement to collect pending answers. Omit this option on a compositor without `wp_presentation`. A virtual output has no physical scanout.
 
+### Compare live players
+
+Use [playback.py](playback.py) for the same full-screen Wayland trial in both players on one private output. Each pair uses the same cue, seed, world clock rate, pixel dimensions, full detail and cap. Each process starts independently and follows elapsed time. The order alternates between pairs. The default keeps the first three seconds as warmup, then measures a minute so that the opening of The Passage and the close pass in Blue hour both fall inside their trials.
+
+```sh
+python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/playback"
+python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/wide" --sizes ultrawide super --cues gathering
+```
+
+The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `--hz` to change the refresh and cap together. Choose a new destination for every run. Each case checks the opening and closing pipeline counts, world time, dimensions and detail. Native logs the time of its presentation call. Godot logs when the flight texture is ready for the engine to submit. These two client timestamps mark different stages. Compare the **presentation** results, taken from the same Wayland protocol in both players. Only frames from the flight request feedback. Initial window setup is outside the sample. The compositor must account for every measured request, including discards.
+
 ### Open flight
 
 Use `--moment` to let the world choose the route. The default test stages The Gathering. The following two trials open the same stretch of sky across a pair of 4K outputs. The clock keeps running through warmup. The second flight omits spectacles. Compare the quiet intervals, the gaps at the joins and the shared presentation times across both runs.

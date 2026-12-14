@@ -1,3 +1,5 @@
+mod presentation;
+
 use anyhow::{Context, Result, ensure};
 use fjord::{
     frame::{Layout, Plan, SHADERS, UNIFORM_BYTES, View, playback_pipelines},
@@ -135,6 +137,7 @@ fn inventory(models: &Models, hash: &str) -> Value {
 #[derive(GodotClass)]
 #[class(init,base=RefCounted)]
 struct FjordFlight {
+    observer: Option<presentation::Observer>,
     world: Option<World>,
     pack: Option<Pack>,
     director: Option<Director>,
@@ -201,6 +204,35 @@ impl FjordFlight {
 
 #[godot_api]
 impl FjordFlight {
+    #[func]
+    fn observe_window(&mut self, dir: GString) -> bool {
+        checked((|| {
+            self.observer = Some(presentation::Observer::open(Path::new(&dir.to_string()))?);
+            Ok(true)
+        })())
+    }
+
+    #[func]
+    fn mark_frame(&mut self, at: f64, paths: i64) -> bool {
+        checked((|| {
+            let director = self.director.as_ref().context("missing flight")?;
+            let observer = self.observer.as_mut().context("missing observer")?;
+            observer.mark(&director.shot, at, paths)?;
+            Ok(true)
+        })())
+    }
+
+    #[func]
+    fn finish_window(&mut self) -> bool {
+        checked(
+            self.observer
+                .take()
+                .map(presentation::Observer::finish)
+                .transpose()
+                .map(|_| true),
+        )
+    }
+
     #[func]
     fn open_pack(&mut self, path: GString) -> GString {
         checked(self.load(&path.to_string()))

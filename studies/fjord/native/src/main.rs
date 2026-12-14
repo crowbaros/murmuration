@@ -2,19 +2,16 @@ mod batch;
 mod flight;
 mod gpu;
 mod options;
-mod outputs;
 mod pipeline;
-mod presentation;
 mod quality;
 mod survey;
 mod timing;
 mod wall;
-mod wayland;
 mod window;
 
 use anyhow::Result;
 use clap::Parser;
-use fjord::{blit, frame, image, mesh, pack, world};
+use fjord::{blit, frame, image, mesh, outputs, pack, presentation, world};
 use options::{Options, Task};
 use std::time::Instant;
 
