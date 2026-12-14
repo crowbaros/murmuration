@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="Murmuration · Godot trial"
+run/main_scene="res://fjord.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/vsync/vsync_mode=1
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+environment/defaults/default_clear_color=Color(0.015, 0.025, 0.041, 1)

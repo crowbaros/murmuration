@@ -7,6 +7,17 @@ import compile as compiler
 
 
 class Geometry(unittest.TestCase):
+    def test_scene_and_rendering_device_project_y_in_opposite_directions(self):
+        block, _, _ = compiler.declarations()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for upright in (True, False):
+                compiler.program(root, "nimbus", block, flip_y=upright)
+                shader = (root / "nimbus.vert").read_text()
+                self.assertEqual(
+                    "scenePosition.y = -scenePosition.y;" in shader, upright
+                )
+
     def test_every_fragment_writes_the_only_colour_attachment(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

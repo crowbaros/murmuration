@@ -175,7 +175,7 @@ def survey(out, block):
     stage(out / "survey.comp", code)
 
 
-def program(out, name, block):
+def program(out, name, block, *, flip_y=True):
     vert, frag, define = STAGES[name]
     header = shared_header()
     parts = {
@@ -216,7 +216,12 @@ def program(out, name, block):
         )
         if ext == "vert":
             text = text.replace("void main()", "void projectScene()")
-            text += "\nvoid main() { projectScene(); gl_Position.y = -gl_Position.y; gl_Position.z = (gl_Position.z + gl_Position.w) * .5; }\n"
+            direction = "gl_Position.y = -gl_Position.y;" if flip_y else ""
+            text += (
+                "\nvoid main() { projectScene(); "
+                + direction
+                + " gl_Position.z = (gl_Position.z + gl_Position.w) * .5; }\n"
+            )
             text = "spirv_decorate(11,0) out vec4 scenePosition;\n" + text.replace(
                 "gl_Position", "scenePosition"
             )

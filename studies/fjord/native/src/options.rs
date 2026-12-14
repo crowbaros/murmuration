@@ -1,3 +1,4 @@
+use crate::frame::Layout;
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, ValueEnum};
 use std::{
@@ -134,40 +135,6 @@ pub fn epoch() -> f64 {
         - 1767225600.
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Layout {
-    pub size: [u32; 2],
-    pub panels: Vec<[u32; 4]>,
-}
-
-impl Layout {
-    pub fn new(size: [u32; 2], mut panels: Vec<[u32; 4]>) -> Result<Self> {
-        let [w, h] = size;
-        ensure!(
-            w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 48_000_000,
-            "unsupported canvas {w}x{h}"
-        );
-        if panels.is_empty() {
-            panels.push([0, 0, w, h]);
-        }
-        ensure!(panels.len() <= 8, "at most eight panels");
-        for (i, &[x, y, a, b]) in panels.iter().enumerate() {
-            ensure!(
-                a > 0 && b > 0 && a <= w && b <= h && x <= w - a && y <= h - b,
-                "panel {} outside canvas",
-                i + 1
-            );
-            for &[u, v, c, d] in &panels[..i] {
-                ensure!(
-                    u + c <= x || v + d <= y || x + a <= u || y + b <= v,
-                    "panels overlap"
-                );
-            }
-        }
-        Ok(Self { size, panels })
-    }
-}
-
 impl Options {
     pub fn check(&self) -> Result<()> {
         ensure!(
@@ -215,14 +182,6 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn layouts_support_gaps_and_portrait_but_reject_overflow() {
-        let panels = vec![[0, 200, 3840, 2160], [3896, 0, 1440, 2560]];
-        assert!(Layout::new([5336, 2560], panels.clone()).is_ok());
-        assert!(Layout::new([5320, 2560], panels).is_err());
-        assert!(Layout::new([800, 600], vec![[u32::MAX, 0, 300, 300]]).is_err());
-        assert!(Layout::new([800, 600], vec![[0, 0, 500, 500], [300, 0, 400, 400]]).is_err());
-    }
     #[test]
     fn invalid_requests_do_not_reach_the_driver() {
         for arg in [

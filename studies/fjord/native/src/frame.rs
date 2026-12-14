@@ -175,6 +175,49 @@ pub struct Plan {
     pub buffer: [u32; 2],
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layout {
+    pub size: [u32; 2],
+    pub panels: Vec<[u32; 4]>,
+}
+
+impl Layout {
+    pub fn new(size: [u32; 2], mut panels: Vec<[u32; 4]>) -> Result<Self> {
+        let [w, h] = size;
+        ensure!(
+            w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 48_000_000,
+            "unsupported canvas {w}x{h}"
+        );
+        if panels.is_empty() {
+            panels.push([0, 0, w, h]);
+        }
+        ensure!(panels.len() <= 8, "at most eight panels");
+        for (i, &[x, y, a, b]) in panels.iter().enumerate() {
+            ensure!(
+                a > 0 && b > 0 && a <= w && b <= h && x <= w - a && y <= h - b,
+                "panel {} outside canvas",
+                i + 1
+            );
+            for &[u, v, c, d] in &panels[..i] {
+                ensure!(
+                    u + c <= x || v + d <= y || x + a <= u || y + b <= v,
+                    "panels overlap"
+                );
+            }
+        }
+        Ok(Self { size, panels })
+    }
+
+    pub fn views(&self) -> Vec<View> {
+        self.panels
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(i, rect)| View::native(i, rect))
+            .collect()
+    }
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct View {
     pub id: usize,
@@ -480,4 +523,17 @@ fn padded(view: &mut Block, limit: u32) {
         &[x + a * dx / w, y - b * dy / h, a * u / w, b * v / h],
     );
     view.set("uGrain", &[gx - l, gy - t]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn layouts_support_gaps_and_portrait_but_reject_overflow() {
+        let panels = vec![[0, 200, 3840, 2160], [3896, 0, 1440, 2560]];
+        assert!(Layout::new([5336, 2560], panels.clone()).is_ok());
+        assert!(Layout::new([5320, 2560], panels).is_err());
+        assert!(Layout::new([800, 600], vec![[u32::MAX, 0, 300, 300]]).is_err());
+        assert!(Layout::new([800, 600], vec![[0, 0, 500, 500], [300, 0, 400, 400]]).is_err());
+    }
 }

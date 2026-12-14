@@ -1,6 +1,6 @@
 use crate::{
-    frame::{Plan, View},
-    options::{Layout, Options, Task, epoch},
+    frame::{Layout, Plan, View},
+    options::{Options, Task, epoch},
     world::{Schedule, Shot, World},
 };
 use anyhow::{Result, ensure};
@@ -73,14 +73,7 @@ impl Flight {
     }
 
     pub fn plan(&self, world: &World, layout: &Layout, elapsed: f64, samples: u32) -> Result<Plan> {
-        let views = layout
-            .panels
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(i, rect)| View::native(i, rect))
-            .collect::<Vec<_>>();
-        self.views(world, layout.size, &views, elapsed, samples)
+        self.views(world, layout.size, &layout.views(), elapsed, samples)
     }
 
     pub fn views(
