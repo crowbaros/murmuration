@@ -55,45 +55,41 @@ vec3 feather(float t, vec4 seed, vec3 h) {
     return vec3(a.x, (seed.y * 8. + 22. * sin(x * 2.8) + 34. * height + seed.z * 6.),
                 a.y + 1.7 * seed.z);
 }
-vec3 lunarCrossing(float t, vec4 seed, vec3 h, vec3 flight) {
+vec3 lunarCrossing(float t, vec4 seed, vec3 h) {
     float direction = uBand.w;
-    float u = seed.x;
-    float pulse = t + .391 * u + .16 * seed.z;
-    float enter = envelope(pulse, -16.2, -7.6, 6.74, 17.3);
-    float spin = uSeed.z * .217 + .44 * direction * t;
+    float pulse = t + .391 * seed.x + .16 * seed.z;
     float stream = floor(4. * h.z);
-    float spill = smoothstep(-.09 + .414 * stream, 4.92 + .836 * stream, pulse);
-    float draw = smoothstep(-9.2, -.04, pulse);
-    float roll = turn * h.x + .87 * u + spin + .24 * seed.y;
-    float r = sqrt(h.y) * (.959 + .147 * seed.z);
-    r *= 1. + .092 * sin(3. * roll + uShape.y + .74 * t) + .038 * seed.y;
+    float spill = smoothstep(.1 + .47 * stream, 7.8 + .87 * stream, pulse);
+    float draw = smoothstep(-10.7, -.15, pulse);
+    float spiral = 6.2 * tanh(t / 6.2);
+    float spin = uSeed.z * .217 + .393 * direction * spiral;
+    float roll = turn * h.x + .87 * seed.x + spin + .24 * seed.y;
+    float r = sqrt(h.y) * (.963 + .119 * seed.z);
+    r *= 1. + .087 * sin(3. * roll + uShape.y + .617 * spiral) + .038 * seed.y;
     float tuft = pow(h.y, 5.) * (.75 + .64 * seed.x);
-    r += tuft * (1.22 - .64 * draw);
-    float bend = roll + .47 * sin(2. * roll + .27 * seed.z - .193 * t) + .62 * r;
-    float angle = roll + .25 * sin(bend * .87 - .234 * t) + .28 * u + .209 * seed.w;
-    angle += direction * (1.84 * spill - .317 * stream + .06 * seed.z);
-    float trailing = 1. - draw;
-    float radius =
-        mix(r * (1. + trailing), .93 + .874 * stream + .31 * seed.z + .19 * seed.y, spill);
-    float spread = 1. + .42 * trailing + .063 * sin(.71 * t + .67 * stream);
-    float x = radius * cos(angle) * spread;
+    r += tuft * (1.06 - .49 * draw);
+    float bend = roll + .43 * sin(2. * roll + .27 * seed.z - .193 * spiral) + .62 * r;
+    float angle = roll + .23 * sin(bend * .87 - .211 * spiral) + .28 * seed.x + .209 * seed.w;
+    angle += direction * (.69 * spill - .317 * stream + .06 * seed.z);
+    float radius = mix(r, 1.14 + .648 * stream + .31 * seed.z + .19 * seed.y, spill);
+    float x = radius * cos(angle) * (1. + .24 * (1. - draw));
     float y = radius * sin(angle) * (.961 + .062 * sin(.343 * t));
-    float b = .469 * (t - .939);
-    x += direction * (b - .287 * tuft - .133 * sin(t * .57) + .057 * seed.y);
-    y += .186 * sin(1.3 * u + .57 * t) + .47 * trailing;
-    x += .32 * trailing * sin(roll + 2.87 * u + .17 * t);
-    y += spill * (.079 * seed.y + .48 * u);
-    float incoming = 1. - smoothstep(-8., -.83, t);
-    float outgoing = smoothstep(3.1, 9.4, t);
-    float ribbon = 1.37 * u + .42 * seed.y;
-    x += direction * (1.73 * incoming * ribbon - .61 * outgoing * ribbon);
-    y = mix(y, .39 * y + .56 + sin(2.47 * u + spin) * 1.12, incoming);
-    y = mix(y, y * .73 + .76 * sin(spin + 3.6 * u), outgoing);
-    float depth = uBand.y * (.531 + .52 * h.z) + 31. * seed.z + 22. * sin(spin + 3. * u);
+    x -= direction * (.287 * tuft + .133 * sin(t * .57) - .057 * seed.y);
+    y += .186 * sin(1.3 * seed.x + .57 * t) + .47 * (1. - draw);
+    float ribbon = 1.24 * seed.x + .32 * seed.y;
+    float tail = 1. - smoothstep(-8.6, -.05, pulse);
+    float current = sin(4.71 * seed.x + .46 * stream + uSeed.z + .21 * t);
+    x += tail * direction * (1.26 * ribbon + .68 * current + .45 * seed.w);
+    x += direction * (1.71 * (1. - draw) - .61 * spill) * ribbon;
+    y = mix(.34 * y + 1.68 + .97 * current - .37 * ribbon, y, draw);
+    y += spill * (.079 * seed.y + .48 * seed.x);
+    float depth = uBand.y * (.537 + .41 * h.z) + 26. * seed.z + 18. * sin(spin + 3. * seed.x);
+    float orbit = depth * uMoon.w / lens;
+    float travel = (t - spiral) * uBand.z + .469 * (spiral - .939) * orbit;
     vec2 at = uMoon.xy + uMoon.w * vec2(x, y);
-    vec3 path = vec3(at.x * depth / lens, depth, eye.z + (horizon - at.y) * depth / lens);
-    path += vec3(.527, .823, .481) * sin(t * 1.46 + h * turn);
-    return mix(flight, path, enter);
+    vec3 path = vec3(at.x * depth / lens + direction * travel, depth,
+                     eye.z + (horizon - at.y) * depth / lens);
+    return path + vec3(.527, .823, .481) * sin(t * 1.46 + h * turn);
 }
 
 #include "currents.glsl"
@@ -187,58 +183,59 @@ vec3 returnFlight(float t, vec4 seed, vec3 h, vec3 wandering) {
     return mix(wandering, path, envelope(t, -18.2, -8.55, 4.8, 15.3));
 }
 
-vec3 channel(float t, vec4 seed, vec3 h, vec3 background) {
-    float wave = t + .38 * seed.y + .174 * seed.z;
-    float weight = envelope(wave, -9.35, -2.15, 3.38, 12.41);
-    float radial = h.y * h.y;
-    float angle = turn * h.x + .197 * t * uBand.w + .76 * seed.x + .234 * sin(4.7 * h.z + .43 * t);
-    angle += .34 * sin(angle * 2. + seed.z * .39 + t * .279) + .092 * seed.w;
-    float layer = .201 + .846 * h.z;
-    float y = uBand.y * layer;
-    float progress = smoothstep(-4.63, 3.72, t);
-    float bottom = smoothstep(.28, .966, -sin(angle));
-    float part = smoothstep(-3.57, 2.76, t - .58 * seed.z);
-    angle += bottom * part * .775 * tanh(cos(angle) * 5.46 + .67 * seed.y);
-    float variation = .037 * sin(5. * seed.x + t * .38 + uShape.y) + .019 * seed.y;
-    float r = (.084 + .09 * layer + .177 * progress + .467 * radial + variation) * y / lens;
-    float swing = .877 + .094 * cos(t * .571 + 3. * angle);
+vec3 channel(float t, vec4 seed, vec3 h) {
+    float stagger = .54 * seed.y + .34 * seed.z;
+    float open = smoothstep(-6.3, 4.7, t - stagger);
+    float arch = envelope(t - stagger, -19., -4., 3.7, 21.);
+    float curl = 8.3 * tanh(t / 8.3);
+    float depth = uBand.y * (.26 + .53 * h.z);
+    float layer = depth / lens;
+    float spread = .096 + .076 * h.z + .41 * h.y * h.y;
+    float ripple = .025 * sin(5. * seed.x + curl * .38 + uShape.y) + .016 * seed.y;
+    float radius = (spread + .179 * open + ripple) * layer;
+    float phase = turn * h.x + .76 * seed.x + .234 * sin(4.7 * h.z);
+    phase += .28 * sin(phase * 2. + seed.z * .39) + .092 * seed.w;
+    float lower = smoothstep(.23, .97, -sin(phase));
+    float side = tanh(cos(phase) * 4.2 + .51 * seed.y);
+    float part = smoothstep(-5.63, 4.42, t - .58 * seed.z);
+    float turnRate = (8.6 + 3.1 * h.z) / (21. + 1.38 * (spread + .119) * layer);
+    float angle = phase + uBand.w * curl * turnRate + .826 * lower * part * side;
     float frame = mix(.59, 1., smoothstep(.52, 1.41, uWorld.z));
-    float x =
-        1.49 * r * cos(angle) * frame + y * (-.107 + .035 * cos(2.41 * layer - .44 * t)) / lens;
-    float middle = eye.z + (.228 + .019 * sin(.6 * t + seed.x)) * y / lens;
-    float drop = r * sin(angle) * swing;
-    float low = middle - (.51 + .82 * h.x);
-    if (drop < 0.) drop = low * tanh(drop / low);
-    vec3 goal = vec3(x, y, middle + drop);
-    goal += vec3(.72, 1.18, .83) * sin(t * 1.59 + h * turn);
-    goal.x += .064 * y * sin(cos(angle) * 2.38 + .31 * seed.x) * part * bottom;
-    goal.y -= (.049 + .072 * h.y) * y * part * bottom;
-    return mix(background, goal, weight);
+    float slip = (t - curl) * uBand.z * uBand.w * (.99 + .09 * seed.x);
+    float x = 1.44 * radius * cos(angle) * frame;
+    x += layer * (-.107 + .033 * cos(2.41 * h.z - .31 * curl));
+    float mid = eye.z + (.238 + .021 * sin(.38 * t + seed.x)) * layer;
+    float lane = 12. * seed.y + 27. * sin(4.31 * seed.x + .194 * t + uShape.y);
+    float drop = mix(lane, radius * sin(angle) * .889, arch);
+    float room = mid - (.51 + .82 * h.x);
+    if (drop < 0.) drop = room * tanh(drop / room);
+    float y = depth - 6.84 * curl + 7.7 * sin(.33 * t + 3.7 * seed.z);
+    vec3 p = vec3(x + slip, y, mid + drop);
+    return p + vec3(.62, 1.18, .41) * sin(t * 1.59 + h * turn);
 }
 
 vec3 corridor(float t, vec4 seed, vec3 h) {
     float focus = .5 + .5 * seed.x;
     float crossTime = -3.45 + 10.97 * focus + .342 * seed.y;
     float speed = uBand.z * (.86 + .31 * h.z);
-    float y = 8.2 + speed * (crossTime - t);
-    float angle = turn * h.x + uShape.y + .298 * t * uBand.w + .353 * sin(t * .49 + 3.28 * seed.z);
-    float drift = .206 * sin(3.52 * angle + t * .57) + .147 * seed.w;
-    float curve = angle + drift + .81 * seed.x;
-    float ink = .39 + .61 * smoothstep(-.97, .18, cos(curve * 2.64 + t * .382 + uFlow.x * 1.41));
+    float approach = t < -2. ? 6. * tanh((t + 2.) / 6.) - 2. : t;
+    float y = 8.2 + speed * (crossTime - approach);
+    float angle = turn * h.x + uShape.y + .171 * approach * uBand.w +
+                  .19 * sin(t * .41 + 3.28 * seed.z);
+    float curve = angle + .127 * sin(3.52 * angle + t * .37) + .147 * seed.w + .81 * seed.x;
+    float ink = .39 + .61 * smoothstep(-.97, .18, cos(curve * 2.64 + uFlow.x * 1.41));
     float extent = .072 + .165 * h.y * h.y + .016 * seed.y + .061 * ink;
     float radius = 3.26 + 2.7 * h.y + extent * max(0., y);
     float frame = mix(.63, 1., smoothstep(.54, 1.43, uWorld.z));
     float x = radius * cos(curve) * 1.34 * frame +
-              (-.119 + .028 * sin(2.65 * focus - .57 * t)) * y / lens;
+              (-.119 + .028 * sin(2.65 * focus - .41 * t)) * y / lens;
     float middle = eye.z + y * .081;
     float drop = radius * sin(curve) * .771;
     float floorHeight = max(2.2, middle - .76);
     if (drop < 0.) drop = floorHeight * tanh(drop / floorHeight);
     float lift = .216 * sin(t * 2.16 + h.x * turn);
-    float toward = smoothstep(-9.66, -2.24, t - .38 * seed.z);
-    vec3 start =
-        vec3(y * (-.271 + .059 * t + .147 * seed.x) * uBand.w, y, 5.3 + y * (.169 + .04 * seed.y));
-    return mix(start, vec3(x, y, middle + drop + lift), toward);
+    x += 13.1 * (t - approach) * uBand.w;
+    return vec3(x, y, middle + drop + lift);
 }
 
 vec3 driftPast(float t, vec4 seed, vec3 h) {
@@ -422,6 +419,8 @@ vec3 course(float seconds, vec3 h) {
     if (uFlow.w > 3.5) return transit(t, first, h);
     if (uFlow.w > 2.5) return driftPast(t, first, h);
     if (uFlow.w > 1.5) return corridor(t, first, h);
+    if (kind == 3) return channel(t, first, h);
+    if (kind == 5) return lunarCrossing(t, first, h);
     vec4 seedA = first;
     if (kind == 0 && int(uShape.x) == 6) {
         seedA = vec4((h.x - .5) * 1.88, rotate2(first.yz, uSeed.z), h.z * 2. - 1.);
@@ -465,8 +464,6 @@ vec3 course(float seconds, vec3 h) {
     p.z += eye.z + height * p.y / lens;
     p += vec3(.82, .91, .677) * sin(t * vec3(1.66, 1.91, 2.083) + h * turn * 2.5);
     p.z = 5.98 + log(1. + exp(min((p.z - 5.98) / 3.4, 18.))) * 3.4 + max(p.z - 5.98 - 61.2, 0.);
-    if (kind == 3) return channel(t, first, h, p);
-    if (kind == 5) return lunarCrossing(t, first, h, p);
     if (kind == 6) return returnFlight(t, first, h, p);
     return p;
 }

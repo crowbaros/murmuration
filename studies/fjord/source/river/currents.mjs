@@ -538,7 +538,7 @@ function schools(t, event, motif, reduced) {
     : clamp(r(0.18, 0.505) + 0.078 * climb - 0.064 * sky.squall, 0.138, 0.53)
   const variant = r()
   add(centre, count, depth, lateral, direction, style, twist, reach, size, level, f, variant)
-  if (f === 3 && centre > -9.8 && centre < 12.6) {
+  if (f === 3 && centre > -45 && centre < 12.6) {
     const stage = random(seed, 854)
     const count = Math.floor(stage(1460, 2385))
     const crossing = stage(10.21, 13.6)

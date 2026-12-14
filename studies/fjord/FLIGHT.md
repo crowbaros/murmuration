@@ -130,6 +130,7 @@ python source/river/falls_check.py
 python source/river/crosswind_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
+python source/river/crossing_check.py
 python source/river/great_check.py
 python source/river/awakening_check.py
 python source/river/gathering_check.py
@@ -140,6 +141,8 @@ python source/river/test_record.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
+
+The crossing check follows individual birds through The Passage and The Eclipse in landscape, portrait and triple-wide views. It samples world positions 142 ms apart, checks the fastest and 95th-percentile speeds in each visible group and measures how the density changes inside the opening and across the Moon. The near birds in The Passage must arrive and depart outside the picture.
 
 The weather check samples the wrap points of the moving textures in five skies. It measures the brightness change across the far waterline, the rate of change of ripples at two distances and the response of the waterfall to upstream rain. In both camera views it finds the first visible birds in a crossing and samples the shadow five times before they appear. It checks that the mist darkens during the approach, that the shadow clears when the flock leaves and that bird positions shift with distance on a sideways camera move.
 
