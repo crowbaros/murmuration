@@ -2,12 +2,14 @@ mod batch;
 mod flight;
 mod gpu;
 mod options;
+mod outputs;
 mod pipeline;
 mod presentation;
 mod quality;
 mod survey;
 mod timing;
 mod wall;
+mod wayland;
 mod window;
 
 use anyhow::Result;

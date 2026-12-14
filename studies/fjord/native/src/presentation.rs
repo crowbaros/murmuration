@@ -1,3 +1,4 @@
+use crate::wayland::Client;
 use anyhow::{Context, Result, bail};
 use std::{
     fs::File,
@@ -5,9 +6,9 @@ use std::{
     path::Path,
 };
 use wayland_client::{
-    Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum,
-    backend::{Backend, ObjectId},
-    globals::{GlobalListContents, registry_queue_init},
+    Connection, Dispatch, Proxy, QueueHandle, WEnum,
+    backend::ObjectId,
+    globals::GlobalListContents,
     protocol::{wl_registry, wl_surface::WlSurface},
 };
 use wayland_protocols::wp::presentation_time::client::{
@@ -16,7 +17,7 @@ use wayland_protocols::wp::presentation_time::client::{
 };
 use winit::{
     event_loop::OwnedDisplayHandle,
-    raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle},
+    raw_window_handle::{HasWindowHandle, RawWindowHandle},
     window::Window,
 };
 
@@ -101,24 +102,17 @@ impl Dispatch<WpPresentationFeedback, Frame> for Events {
 
 pub struct Feedback {
     protocol: WpPresentation,
-    queue: EventQueue<Events>,
-    connection: Connection,
     events: Events,
     file: BufWriter<File>,
     origin: Option<i128>,
-    _display: OwnedDisplayHandle,
+    client: Client<Events>,
 }
 
 impl Feedback {
     pub fn new(display: OwnedDisplayHandle, path: &Path) -> Result<Self> {
-        let RawDisplayHandle::Wayland(raw) = display.display_handle()?.as_raw() else {
-            bail!("presentation feedback requires a Wayland display")
-        };
-        let backend = unsafe { Backend::from_foreign_display(raw.display.as_ptr().cast()) };
-        let connection = Connection::from_backend(backend);
-        let (globals, queue) = registry_queue_init::<Events>(&connection)?;
+        let (client, globals) = Client::open(display)?;
         let protocol = globals
-            .bind(&queue.handle(), 1..=2, ())
+            .bind(&client.queue.handle(), 1..=2, ())
             .context("compositor does not expose wp_presentation")?;
         let mut file = BufWriter::new(File::create(path)?);
         writeln!(
@@ -127,12 +121,10 @@ impl Feedback {
         )?;
         Ok(Self {
             protocol,
-            queue,
-            connection,
             events: Events::default(),
             file,
             origin: None,
-            _display: display,
+            client,
         })
     }
 
@@ -142,10 +134,10 @@ impl Feedback {
         };
         let id =
             unsafe { ObjectId::from_ptr(WlSurface::interface(), raw.surface.as_ptr().cast()) }?;
-        let surface = WlSurface::from_id(&self.connection, id)?;
+        let surface = WlSurface::from_id(&self.client.connection, id)?;
         self.protocol.feedback(
             &surface,
-            &self.queue.handle(),
+            &self.client.queue.handle(),
             Frame {
                 panel,
                 frame,
@@ -156,7 +148,7 @@ impl Feedback {
     }
 
     pub fn dispatch(&mut self) -> Result<()> {
-        self.queue.dispatch_pending(&mut self.events)?;
+        self.client.queue.dispatch_pending(&mut self.events)?;
         for (frame, result) in self.events.0.drain(..) {
             write!(
                 self.file,

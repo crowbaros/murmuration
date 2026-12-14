@@ -4,6 +4,7 @@ use crate::{
     frame::View,
     gpu::Renderer,
     options::Options,
+    outputs::Outputs,
     pack::Pack,
     presentation::Feedback,
     quality::Monitor,
@@ -37,6 +38,10 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         .as_ref()
         .map(|path| Feedback::new(events.owned_display_handle(), path))
         .transpose()?;
+    let outputs = options
+        .span
+        .then(|| Outputs::new(events.owned_display_handle()))
+        .transpose()?;
     let instance = w::Instance::default();
     let mut renderer = Renderer::new(&instance, None, &pack)?;
     drop(pack);
@@ -65,6 +70,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         )?;
     }
     let mut app = Player {
+        outputs,
         feedback,
         monitor: options.adaptive.then(|| Monitor::new(&renderer)),
         timings,
@@ -106,6 +112,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
 struct PanelWindow {
     window: Arc<Window>,
     monitor: Option<MonitorHandle>,
+    initial_scale: Option<f64>,
     surface: w::Surface<'static>,
     config: w::SurfaceConfiguration,
     blit: Blit,
@@ -127,10 +134,18 @@ impl PanelWindow {
         monitor: Option<MonitorHandle>,
     ) -> Result<Self> {
         let [w, h] = player.options.layout()?.size;
+        let geometry = monitor
+            .as_ref()
+            .and_then(|m| player.outputs.as_ref()?.geometry(m));
+        let size = geometry
+            .map(|(pixels, _)| pixels)
+            .or_else(|| monitor.as_ref().map(MonitorHandle::size))
+            .filter(|size| size.width > 0 && size.height > 0)
+            .unwrap_or(PhysicalSize::new(w, h));
         let mut attrs = Window::default_attributes()
             .with_name("murmuration", "Murmuration")
             .with_title("Murmuration · The Fjord")
-            .with_inner_size(PhysicalSize::new(w, h));
+            .with_inner_size(size);
         if player.options.fullscreen || monitor.is_some() {
             attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(monitor.clone())));
         }
@@ -165,6 +180,7 @@ impl PanelWindow {
         Ok(Self {
             window,
             monitor,
+            initial_scale: geometry.map(|(_, scale)| scale),
             surface,
             config,
             blit,
@@ -193,7 +209,9 @@ impl PanelWindow {
         Panel {
             origin,
             size: [size.width, size.height],
-            scale: self.window.scale_factor(),
+            scale: self
+                .initial_scale
+                .unwrap_or_else(|| self.window.scale_factor()),
         }
     }
 
@@ -248,6 +266,7 @@ impl PanelWindow {
 }
 
 struct Player {
+    outputs: Option<Outputs>,
     feedback: Option<Feedback>,
     instance: w::Instance,
     options: Options,
@@ -280,7 +299,11 @@ impl Player {
         };
         ensure!(monitors.len() <= 8, "at most eight outputs");
         self.scan = Instant::now() + Duration::from_millis(500);
-        if monitors.iter().eq(self.windows.iter().map(|w| &w.monitor)) {
+        let changed = monitors.iter().ne(self.windows.iter().map(|w| &w.monitor));
+        if let Some(outputs) = &mut self.outputs {
+            outputs.refresh(changed)?;
+        }
+        if !changed {
             return Ok(());
         }
         let mut old = std::mem::take(&mut self.windows);
@@ -536,7 +559,12 @@ impl ApplicationHandler for Player {
             WindowEvent::Destroyed => {
                 self.scan = Instant::now();
             }
-            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+            WindowEvent::ScaleFactorChanged { .. } => {
+                peer.initial_scale = None;
+                peer.configured = false;
+                peer.request();
+            }
+            WindowEvent::Resized(_) => {
                 peer.configured = false;
                 peer.request();
             }

@@ -123,6 +123,14 @@ def exercise(binary, pack, dest, env):
                 ),
                 "mixed opening",
             )
+            spans = re.findall(r"wall=(\d+x\d+)", reports())
+            assert set(spans) == {"3840x1350"}, ("opening composition changed", spans)
+            with times.open() as stamps:
+                sizes = {
+                    (r["panel"], r["width"], r["height"])
+                    for r in csv.DictReader(stamps)
+                }
+            assert sizes == {("0", "1920", "1080"), ("1", "1440", "900")}, sizes
             sway("output HEADLESS-2 power off")
             time.sleep(0.6)
             one_start = time.monotonic()
