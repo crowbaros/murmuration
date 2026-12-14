@@ -1,10 +1,9 @@
-import struct
-
 import cv2 as cv
 import numpy as np
 from air_check import ASPECTS, margin
 from glide_check import Silhouette
-from scope import DRAFTS, Scope
+from scope import Scope
+from terrain_check import bounds
 
 SEEDS = [
     1,
@@ -39,41 +38,9 @@ def course(camera, seed):
 
 
 def banks():
-    block = (DRAFTS / "narrows.bin").read_bytes()
-    n, m = struct.unpack_from("<II", block)
-    vertices = (
-        np.frombuffer(block, "<i2", count=n * 8, offset=8).reshape(n, 8)[:, :3] / 128
-    )
-    triangles = np.frombuffer(block, "<u4", count=m, offset=8 + n * 16).reshape(-1, 3)
-    face = vertices[triangles]
-    low = face.min(axis=1)
-    high = face.max(axis=1)
-    bounds = np.column_stack((low[:, 0], high[:, 0], low[:, 1], high[:, 1], high[:, 2]))
-    woods = (DRAFTS / "stands.bin").read_bytes()
-    lines = [bounds]
-    pos = 0
-    while pos < len(woods):
-        n, count, m = struct.unpack_from("<III", woods, pos)
-        pos += 12
-        tree = (
-            np.frombuffer(woods, "<i2", count=n * 8, offset=pos).reshape(n, 8)[:, :3]
-            / 24000
-        )
-        pos += n * 16
-        roots = np.frombuffer(woods, "<i2", count=count * 8, offset=pos).reshape(
-            count, 8
-        )
-        pos += count * 16 + m * 2
-        x, y, z, h = (roots[:, :4] / 128).T
-        radius = h * (
-            np.linalg.norm(tree[:, :2], axis=1).max() * roots[:, 6] / 16384 + 0.04
-        )
-        top = z + h * (tree[:, 2].max() + 0.02)
-        lines.append(
-            np.column_stack((x - radius, x + radius, y - radius, y + radius, top))
-        )
-    assert pos == len(woods)
-    x0, x1, y0, y1, top = np.concatenate(lines).T
+    near, far = bounds("narrows.bin", "stands.bin")
+    x0, y0, _ = near.T
+    x1, y1, top = far.T
     west = x1 < 0
     assert np.all(west | (x0 > 0))
     ranges = np.full((2, 310), 1e3)

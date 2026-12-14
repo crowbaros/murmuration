@@ -1,5 +1,6 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
+import { settle, viewfinder } from './framing.mjs'
 import { riverFrame } from './falls.mjs'
 import { throughFlock } from './gathering.mjs'
 import { paceBird } from './alongside.mjs'
@@ -50,18 +51,6 @@ function stop(i) {
 
 function absorb(a, b) {
   return mix(a, 1, b)
-}
-function settle(value, lo, hi, room) {
-  const radius = Math.min((hi - lo) * 0.5, room)
-  const corner = (distance) => {
-    if (distance <= -radius) return 0
-    if (distance >= radius) return distance
-    const p = 0.5 + (0.5 * distance) / radius
-    return radius * p * p * p * (2 - p)
-  }
-  if (value < lo + radius) return lo + corner(value - lo)
-  if (value > hi - radius) return hi - corner(hi - value)
-  return value
 }
 
 function trip(t, events, ratio, groups) {
@@ -238,14 +227,9 @@ function compose(t, width, height, options, sky, events, groups = []) {
     zoom = route.zoom
     travel = route.travel
   }
-  const h = Math.min(1, 5.41 / ratio) / zoom
-  const w = ratio * h
-  x = settle(x, -2.825 + w * 0.5, 2.825 - w * 0.5, 0.061)
-  const low = settle(y, -0.06 + h * 0.5, 1.06 - h * 0.5, 0.037)
   const flight = options.divide
   const inland = flight && !flight.fixed ? highCountry(flight, 12) : 0
-  y = mix(low, y, inland)
-  const world = [x, y, w, h]
+  const world = viewfinder({ x, y, zoom }, ratio, inland)
   if (!lock)
     for (const e of events)
       if (e.glide && e.visitor != null) travel = paceBird(t - e.visitor, e.seed, world, travel)

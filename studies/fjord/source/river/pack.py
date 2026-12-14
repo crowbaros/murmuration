@@ -51,6 +51,7 @@ def assemble():
     modules = []
     for k in [
         "weather",
+        "framing",
         "alongside",
         "kin",
         "treeline",

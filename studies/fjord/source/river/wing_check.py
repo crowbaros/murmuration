@@ -118,7 +118,11 @@ def overlap(points):
 def rectrices(camera):
     tail = Remiges(camera.ctx, True)
     feathers = Remiges(camera.ctx)
-    for view, base, t in [("crosswind", 1200, 58.0), ("alongside", 1150, 12.0)]:
+    for view, base, t in [
+        ("crosswind", 1200, 58.0),
+        ("alongside", 1150, 12.0),
+        ("falls", 1080, 116.77),
+    ]:
         shot = camera.fetch(t, base, view, 9801)
         (bird,) = [b for b in shot["cast"] if b["uPassing"][0] == 0]
         coverage = overlap(feathers.project(camera, bird))
@@ -146,6 +150,7 @@ def main():
         bank_widths(camera, test)
         rectrices(camera)
         for view, base, times in [
+            ("falls", 1080, np.linspace(116.35, 117.27, 46)),
             ("narrows", 1040, np.linspace(115.35, 117.25, 92)),
             ("treeline", 1186, np.linspace(24.58, 25.37, 61)),
             ("alongside", 1150, np.linspace(9.29, 14.85, 183)),

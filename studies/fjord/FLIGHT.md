@@ -19,6 +19,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | D | Lower the brightness |
 | 0 | Rejoin the current world clock |
 | 1 or 2 | Start at the blue hour encounter or The Gathering |
+| 3 | Follow The Hanging River up to the lip or down to the rapids |
 | W or R | Meet the Witness on the wing or on the rock |
 | A | Fly alongside the Witness at sunset |
 | B | Watch The Last Bird leave and wait for the first to return |
@@ -66,6 +67,10 @@ In *The Divide*, a small group climbs into cloud. Through the gaps, look for the
 
 Use `#from=824` for a crossing in ordinary flight, or `#from=5640` for a climb that shares the sky with The Great Crow. Use `#divide&seed=9801` to begin a climb towards the last sunlight. Add `&locked` to watch the same light from a lookout above the clouds. A group of birds can wheel up in front of the lookout and the Witness can sweep past it. The lookout stays in place after they leave. A directed gentle visit leaves out the close birds. Undirected fixed and gentle views stay at the inlet.
 
+In *The Hanging River*, the white thread across the inlet comes into focus as two falls joined by a run of rapids. A small group can find a lift beside the cliff and circle up past the spruce crowns. On some visits the Witness banks across the spray. Watch how the fall, the wind and the wingbeats slow together, then pick up again. Lower down, birds can follow the water out of the valley.
+
+Use `#from=1414` to see the approach in ordinary flight. Another visit may come from the other side or take the lower route. Clearing skies and rain higher in the catchment favour a visit. Try `#falls&seed=9801` for the climb and a close bank about 117 seconds in. Add `&locked` to watch from across the water. That lookout stays in place after the birds leave. A directed gentle visit omits the near birds. Undirected fixed and gentle views stay at the main inlet.
+
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
 ## A shared horizon
@@ -90,7 +95,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel, the eight inland ranges and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces. Run `python source/river/divide.py` for changes to the inland ranges or the elevation map used to cast mountain shadows.
+The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel, the wooded cliff beside the falls, the eight inland ranges and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces. Run `python source/river/divide.py` for changes to the inland ranges or the elevation map used to cast mountain shadows. Run `python source/river/falls.py` for the cliff and its trees. The two curtains of falling water, the rapids and the spray are drawn at playback.
 
 ## Check the shot
 
@@ -104,6 +109,7 @@ python source/river/last_check.py
 python source/river/cove_check.py
 python source/river/narrows_check.py
 python source/river/divide_check.py
+python source/river/falls_check.py
 python source/river/crosswind_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
@@ -130,6 +136,8 @@ The Crosswind check follows the moving wing vertices in both directions of fligh
 
 The Divide check follows the camera and near birds over the elevation map, measures space around the wings and bezel clearance at the bank and compares the moving and stationary views. It samples the cloud drift across texture wraps, the climb through the mist and the return to the coast after a change of terrain.
 
+The Hanging River check follows the camera and the nearby birds past rock and trees, including the part of each approach that passes outside the frame. It checks the eye and marked feather at panel joins in both camera views. It compares the bank with an unmarked bird and samples four views of the spray at 60 frames per second, checking the motion through texture wraps and measuring high-frequency changes in brightness.
+
 The Narrows check measures clearance from the channel banks, the crowns of the trees and the water. It checks the space around the Witness and the marked feather at the height of the turn. It samples both sides of the focus change and measures the change in detail on the distant slopes.
 
 The cove check follows the tips of the wings and tail above the waves and rocks. It tests the eye and marked feather at panel joins during the low bank, clearance around the bird and the position of the shore as it enters and leaves the frame. It checks for jumps at the wrap points of the rain and waves.
@@ -153,6 +161,8 @@ python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --
 python source/river/record.py review/headlands.mp4 --view narrows --moment 1040 --seconds 184 --samples 7 --locked
 python source/river/record.py review/divide.mp4 --view divide --moment 990 --seconds 342 --samples 7
 python source/river/record.py review/lookout.mp4 --view divide --moment 990 --seconds 342 --samples 7 --locked
+python source/river/record.py review/falls.mp4 --view falls --moment 1080 --seed 9801 --seconds 238 --samples 7
+python source/river/record.py review/falls-shore.mp4 --view falls --moment 1080 --seed 9801 --seconds 238 --samples 7 --locked
 python source/river/record.py review/gathering.mp4 --view gathering --moment 590 --seconds 96 --samples 7
 python source/river/record.py review/gathering-shore.mp4 --view gathering --moment 590 --seconds 96 --samples 7 --locked
 python source/river/record.py review/crosswind.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7

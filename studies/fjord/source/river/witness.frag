@@ -416,7 +416,7 @@ void main() {
         float hue = sat(.53 + .58 * n.z - .22 * n.x);
         float sunward = sat(.45 + .82 * n.y - .178 * n.x);
         float boundary = pow(rim, 1.71) * (.146 + .784 * sunward + .21 * hue);
-        float red = uSun.z * .91 + .31 * uLight.x;
+        float red = (uSun.z * .91 + .31 * uLight.x) * (1. - .774 * uFalls.w);
         c *= mix(vec3(.918, .943, .965), vec3(1.061, 1.044, 1.01), hue);
         c += vec3(.253, .134, .046) * boundary * red * (.6 + .4 * sqrt(open));
     }
@@ -425,6 +425,32 @@ void main() {
         float shine = .24 + .76 * sat(.44 - n.z);
         vec3 wash = mix(vec3(.097, .153, .192), vec3(.186, .137, .096), uSun.z);
         c += wash * (.087 + .362 * wet + .303 * rim) * shine * (1. - uLight.y * .72);
+    }
+    if (uFalls.w > .0) {
+        float altitude = uFalls.z - toLens.z;
+        float rise = smoothstep(67., 141., altitude);
+        float close = 1. - smoothstep(28., 123., distance);
+        vec3 source = normalize(vec3(uBeam.x, 1., uBeam.y + .15));
+        float back = pow(rim, 1.66) * sat(.67 + .41 * n.z + .36 * n.y);
+        float polish = spec(n, v, source, 22.);
+        float silver = spec(n, v, vec3(.218, .49, .78), 7.2);
+        float toward = spec(n, v, vec3(-.09, .96, -.27), 13.);
+        float mist =
+            (.142 + .181 * sat(.41 + n.z) + .26 * silver + .352 * toward) * (.29 + .71 * open);
+        float sunSeen = (.37 + .63 * rise) * uBeam.z;
+        float moon = uMoon.z * (1. - .43 * uLight.z);
+        float shaft = spec(n, v, vec3(uMoon.x, .89, .365), 16.);
+        float fringe = sat(.57 + .44 * n.z - .16 * n.x) * pow(rim, 1.13);
+        vec3 steel =
+            vec3(.321, .491, .753) * moon * (.17 * shaft + .119 * fringe) * (.37 + .63 * open);
+        vec3 amber = mix(vec3(.472, .619, .864), vec3(.972, .756, .551), uSun.z);
+        vec3 shade = vec3(.056, .094, .163) * (.53 + .41 * uLight.x + .36 * uMoon.z);
+        vec3 scatter = amber * sunSeen * (.283 * back + .211 * polish) * (.283 + .717 * open);
+        vec3 wash = shade * mist * (.37 + .91 * uCoast.x);
+        float grain = .68 + .29 * field.r + .34 * field.g;
+        float weight = (kind == 5 || kind == 6) ? .38 : 1.;
+        c *= mix(vec3(1.), vec3(.821, .914, .967), uFalls.w * close);
+        c += (wash + scatter + steel) * grain * weight * uFalls.w * (.27 + .73 * close);
     }
     if (uSummit.w > .0) {
         float mist = textureLod(uShelf, peaksAt(p), 0.).a;

@@ -4,7 +4,7 @@ import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 import { skimmers } from './cove.mjs'
 import { chase } from './crosswind.mjs'
-import { aboveTheSpray } from './falls.mjs'
+import { riverFlight } from './falls.mjs'
 import { highFlight } from './divide.mjs'
 import { upriver } from './narrows.mjs'
 import { ascent } from './treeline.mjs'
@@ -703,9 +703,9 @@ function overWater(bird, common, result, warm, low) {
   }
 }
 
-function riverBirds(g, common, result) {
+function riverBirds(g, common, result, visibility) {
   const { q } = g
-  const opacity = hill(q, -38.8, -28, 29.1, 38.81)
+  const opacity = visibility * hill(q, -38.8, -28, 29.1, 38.81)
   if (!opacity) return
   const warm = 0.31 * g.clearing + 0.09 * common.uSun[2]
   for (let i = 0; i < g.count; i++) {
@@ -721,7 +721,12 @@ function flight(data, shot) {
     .filter(Boolean)
   if (shot.gate) escort(shot.gate, shot.common, result)
   if (shot.hold) suspendedFlock(shot.hold, shot.common, result)
-  for (const g of shot.groups) riverBirds(g, shot.common, result)
+  const { river } = shot
+  const inlet = river && !river.fixed ? 1 - shot.common.uFalls[3] : 1
+  for (const g of shot.groups) {
+    if (river?.fixed && river.witness && abs(g.at - river.at - river.turn) < 46) continue
+    riverBirds(g, shot.common, result, inlet)
+  }
   if (shot.skimming) {
     const { site, time } = shot.skimming
     const { common } = shot
@@ -747,7 +752,7 @@ function flight(data, shot) {
     const [east, north, z] = common.uFalls
     const camera = { ...common, uTravel: [east, north, z - 5.3, 0] }
     const aspect = common.uWorld[2] / common.uWorld[3]
-    for (const bird of aboveTheSpray(shot.river, aspect)) {
+    for (const bird of riverFlight(shot.river, aspect)) {
       overWater(bird, camera, result, 0.167 + 0.416 * common.uSun[2], true)
     }
   }
