@@ -576,11 +576,9 @@ name = "fjord-godot"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "bytemuck",
  "fjord",
  "godot",
  "raw-window-handle",
- "serde",
  "serde_json",
 ]
 

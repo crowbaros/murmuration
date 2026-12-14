@@ -1,4 +1,5 @@
 pub mod blit;
+pub mod director;
 pub mod frame;
 pub mod image;
 pub mod mesh;
