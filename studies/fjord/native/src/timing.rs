@@ -81,6 +81,24 @@ pub fn deadline(previous: Instant, now: Instant, period: Duration) -> Instant {
     }
 }
 
+pub fn panel_period(cap: Duration, refresh_mhz: Option<u32>) -> Duration {
+    match refresh_mhz {
+        Some(rate) if rate > 0 => cap.max(Duration::from_secs_f64(1000. / f64::from(rate))),
+        _ => cap,
+    }
+}
+
+pub fn panel_deadline(epoch: Instant, now: Instant, period: Duration) -> Instant {
+    let elapsed = now.duration_since(epoch);
+    let phase = Duration::from_nanos((elapsed.as_nanos() % period.as_nanos()) as u64);
+    now - phase
+        + if phase > period / 2 {
+            period * 2
+        } else {
+            period
+        }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,5 +109,37 @@ mod tests {
         assert_eq!(deadline(t, t + Duration::from_millis(2), step), t + step);
         let wake = t + Duration::from_secs(300);
         assert_eq!(deadline(t, wake, step), wake + step);
+    }
+
+    #[test]
+    fn slower_outputs_keep_independent_periods_below_the_cap() {
+        let cap = Duration::from_secs_f64(1. / 120.);
+        assert_eq!(
+            panel_period(cap, Some(60_000)),
+            Duration::from_secs_f64(1. / 60.)
+        );
+        assert_eq!(
+            panel_period(cap, Some(75_000)),
+            Duration::from_secs_f64(1. / 75.)
+        );
+        assert_eq!(
+            panel_period(cap, Some(59_940)),
+            Duration::from_secs_f64(1. / 59.94)
+        );
+        for refresh in [None, Some(0), Some(144_000)] {
+            assert_eq!(panel_period(cap, refresh), cap);
+        }
+    }
+
+    #[test]
+    fn equal_panels_return_to_one_deadline_after_a_delayed_callback() {
+        let start = Instant::now();
+        let ms = Duration::from_millis;
+        let slot = ms(20);
+        let due = |t| panel_deadline(start, start + ms(t), slot);
+        assert_eq!(due(1000), due(1003));
+        assert_eq!(due(1000), due(999));
+        assert_eq!(due(1003), start + ms(1020));
+        assert_eq!(due(400_004), start + ms(400_020));
     }
 }

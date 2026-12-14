@@ -109,6 +109,24 @@ def series(suite):
         ]
     if suite == "matrix":
         return SHOTS
+    if suite == "power":
+        return [
+            replace(
+                BANK,
+                name=name,
+                at=10,
+                fps=fps,
+                gentle=gentle,
+                warmup=60 * fps,
+                frames=60 * fps,
+                paced=True,
+            )
+            for name, fps, gentle in [
+                ("bank-60", 60, False),
+                ("bank-30", 30, False),
+                ("gentle-30", 30, True),
+            ]
+        ]
     if suite == "sustained":
         return [
             replace(

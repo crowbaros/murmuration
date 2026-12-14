@@ -109,7 +109,9 @@ def exercise(binary, pack, dest, env):
     with path.open("w") as log:
         launched = time.monotonic()
         player = subprocess.Popen(
-            [*common, "--span", "--adaptive", "--timings", times], env=env, stderr=log
+            [*common, "--span", "--adaptive", "--fps", "120", "--timings", times],
+            env=env,
+            stderr=log,
         )
         try:
             wait(
@@ -120,6 +122,12 @@ def exercise(binary, pack, dest, env):
                 ),
                 "mixed opening",
             )
+            sway("output HEADLESS-2 power off")
+            time.sleep(0.6)
+            one_start = time.monotonic()
+            time.sleep(1.3)
+            one_end = time.monotonic()
+            trial("output HEADLESS-2 power on", 2, lambda t: "panel=1 frame=" in t)
             trial(
                 "output HEADLESS-2 transform 90", 2, lambda t: "size: [900, 1440]" in t
             )
@@ -168,12 +176,25 @@ def exercise(binary, pack, dest, env):
             assert "paused=true" in reports() and "cue=great" in reports()
             with times.open() as stamps:
                 rows = list(csv.DictReader(stamps))
+            opening = {}
+            for row in rows:
+                if launched + float(row["elapsed_ms"]) / 1000 >= one_start:
+                    break
+                opening.setdefault(row["submission"], []).append(row["panel"])
+            shared = [panels for panels in opening.values() if len(panels) == 2]
+            assert shared and all(panels == ["1", "0"] for panels in shared), (
+                "the 75 Hz window should present first in a shared submission"
+            )
             for panel in ("0", "1"):
                 ticks = [
                     launched + float(row["elapsed_ms"]) / 1000
                     for row in rows
                     if row["panel"] == panel
                 ]
+                awake = any(one_start <= t <= one_end for t in ticks)
+                assert awake == (panel == "0"), (
+                    "unexpected work during single-output sleep"
+                )
                 for start, end in (
                     (blank_start, blank_end),
                     (freeze_start, freeze_end),

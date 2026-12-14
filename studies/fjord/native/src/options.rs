@@ -101,6 +101,13 @@ pub struct Options {
         help = "Log per-window queue presentation calls in CSV"
     )]
     pub timings: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "FILE",
+        requires = "timings",
+        help = "Log Wayland presentation feedback and discarded frames in a second CSV"
+    )]
+    pub feedback: Option<PathBuf>,
 }
 
 fn parse_size(text: &str) -> Result<[u32; 2]> {
@@ -137,6 +144,10 @@ pub fn epoch() -> f64 {
 
 impl Options {
     pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.feedback.is_none() || self.feedback != self.timings,
+            "use separate files for frame submissions and compositor feedback"
+        );
         ensure!(
             self.task == Task::Watch
                 || (!self.fullscreen && !self.span && !self.idle && self.timings.is_none()),
@@ -190,6 +201,7 @@ mod tests {
             ["--size", "32768x32768"],
             ["--fps", "0"],
             ["--panels", "100x100+1"],
+            ["--feedback", "feedback.csv"],
         ] {
             assert!(Options::try_parse_from(["fjord", arg[0], arg[1]]).is_err());
         }
@@ -203,5 +215,16 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+
+    #[test]
+    fn presentation_feedback_has_a_separate_stream() {
+        let parse = |path| {
+            Options::try_parse_from(["fjord", "--timings", "queue.csv", "--feedback", path])
+                .unwrap()
+                .check()
+        };
+        assert!(parse("queue.csv").is_err());
+        assert!(parse("feedback.csv").is_ok());
     }
 }

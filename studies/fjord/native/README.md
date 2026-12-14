@@ -53,7 +53,7 @@ Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins
 
 ## Compose
 
-`--span` opens a fullscreen view per advertised output. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Views ready at the same instant share one set of distant birds, shadows and reflections. Each window can present when ready. Hotplug rebuilds the affected layout without starting a new flight. The study has no physical monitor calibration or independent worlds.
+`--span` opens a fullscreen view per advertised output. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Each has a deadline based on its reported refresh rate and the playback cap. Views ready at the same instant share one set of distant birds, shadows and reflections. The view with the shortest frame budget goes to the compositor first. Hotplug rebuilds the affected layout without starting a new flight. The study has no physical monitor calibration or independent worlds.
 
 For a manual layout, give the full virtual canvas and one crop per monitor in left-to-right order, then top-to-bottom for equal horizontal positions. Coordinates start at the upper left. Uncovered areas stay black in a capture. A changed monitor count falls back to automatic layout.
 
@@ -77,10 +77,11 @@ The capture path outputs SDR. Recording advances one frame per time step and may
   --frames 480 --uncapped > bank.csv
 ./fjord track --size 3840x2160 --cue gathering --at 36 --frames 480 > paths.jsonl
 ./fjord --cue encounter --stats --timings windows.csv
+./fjord --span --timings queue.csv --feedback presented.csv
 ```
 
 - `bench` times serial submissions with completion readback. It repeats the opening after warmup. The first interval is measured from trial start. GPU timestamps span the first to last scene pass where supported. Planning and submission times cover CPU work before waiting for completion. The uncapped trial still samples world time at the specified fps.
-- `--timings` records per-window calls to present, in session-relative milliseconds. Neither measurement establishes when the monitor scanned out the image.
+- `--timings` records per-window calls to present, in session-relative milliseconds. `--feedback` requests presentation times from a Wayland compositor supporting `wp_presentation`. Use a separate new file for each stream. Match the panel, frame and submission fields. The compositor may discard frames or return the reports out of order. A frame still pending at exit can have no answer. Presentation times use nanoseconds relative to the first answer. The protocol also reports refresh in nanoseconds and [presentation flags](https://wayland.app/protocols/presentation-time#wp_presentation_feedback:enum:kind). A zero refresh means no prediction. A virtual compositor cannot establish physical scanout.
 - `track` evaluates the same course functions in a compute pass. A sample contains the instance index, world XYZ, normalized screen XY and an identity check. Pair the index with its band seed. Counts describe flock centres inside the panels before opacity, terrain, overlap and occlusion. The near articulated cast and reflected copies are excluded.
 - The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
 

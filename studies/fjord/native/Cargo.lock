@@ -563,6 +563,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "wayland-client",
+ "wayland-protocols",
  "webp",
  "wgpu",
  "winit",

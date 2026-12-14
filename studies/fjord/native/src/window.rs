@@ -5,8 +5,9 @@ use crate::{
     gpu::Renderer,
     options::Options,
     pack::Pack,
+    presentation::Feedback,
     quality::Monitor,
-    timing::{deadline, ms},
+    timing::{ms, panel_deadline, panel_period},
     wall::{Panel, Wall},
     world::World,
 };
@@ -31,6 +32,11 @@ use winit::{
 
 pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
     let events = EventLoop::new()?;
+    let feedback = options
+        .feedback
+        .as_ref()
+        .map(|path| Feedback::new(events.owned_display_handle(), path))
+        .transpose()?;
     let instance = w::Instance::default();
     let renderer = Renderer::new(&instance, None, &pack)?;
     drop(pack);
@@ -49,6 +55,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         )?;
     }
     let mut app = Player {
+        feedback,
         monitor: options.adaptive.then(|| Monitor::new(&renderer)),
         timings,
         instance,
@@ -66,6 +73,9 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         frames: 0,
     };
     events.run_app(&mut app)?;
+    if let Some(feedback) = &mut app.feedback {
+        feedback.flush()?;
+    }
     if app.options.stats {
         eprintln!(
             "exit submissions={} elapsed_ms={:.2}",
@@ -93,6 +103,7 @@ struct PanelWindow {
     pending: bool,
     ready: bool,
     cursor: Option<PhysicalPosition<f64>>,
+    period: Duration,
     next: Instant,
     last: Option<Instant>,
     frames: u64,
@@ -151,6 +162,7 @@ impl PanelWindow {
             pending: false,
             ready: false,
             cursor: None,
+            period: player.period,
             next: Instant::now(),
             last: None,
             frames: 0,
@@ -225,6 +237,7 @@ impl PanelWindow {
 }
 
 struct Player {
+    feedback: Option<Feedback>,
     instance: w::Instance,
     options: Options,
     world: World,
@@ -336,9 +349,15 @@ impl Player {
             if !std::mem::take(&mut win.ready) || !win.visible() {
                 continue;
             }
-            win.next = deadline(win.next, begin, self.period);
+            let refresh = win
+                .monitor
+                .as_ref()
+                .and_then(MonitorHandle::refresh_rate_millihertz)
+                .or_else(|| win.window.current_monitor()?.refresh_rate_millihertz());
+            win.period = panel_period(self.period, refresh);
+            win.next = panel_deadline(self.start, begin, win.period);
             if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
-                images.push(image);
+                images.push((wall.views[i], image));
                 views.push(wall.views[i]);
             }
         }
@@ -369,7 +388,7 @@ impl Player {
         if let Some(query) = &timer {
             query.capture(&mut cmd);
         }
-        for (view, image) in views.iter().zip(&images) {
+        for (view, image) in &images {
             let target = image.texture.create_view(&Default::default());
             self.windows[view.id].blit.copy(
                 &gpu.device,
@@ -382,23 +401,30 @@ impl Player {
         let cpu_ms = ms(cpu.elapsed());
         let detail = self.flight.detail;
         if let Some(adaptive) = &mut self.monitor {
-            let awake = self
+            let load = self
                 .windows
                 .iter()
-                .filter(|win| win.last.is_some_and(|t| t.elapsed() < self.period * 4))
-                .count()
-                .max(views.len());
-            let share = views.len() as f64 / awake as f64;
+                .enumerate()
+                .filter(|(i, win)| {
+                    views.iter().any(|v| v.id == *i)
+                        || win.last.is_some_and(|t| t.elapsed() < win.period * 4)
+                })
+                .map(|(_, win)| 1. / ms(win.period))
+                .sum::<f64>();
             adaptive.submitted(
                 timer,
                 &mut self.flight.detail,
                 cpu_ms,
-                ms(self.period) * share,
+                views.len() as f64 / load,
             );
         }
         self.frames += 1;
-        for (view, image) in views.iter().zip(images) {
+        images.sort_by_key(|(view, _)| self.windows[view.id].period);
+        for (view, image) in images {
             let peer = &mut self.windows[view.id];
+            if let Some(feedback) = &self.feedback {
+                feedback.watch(&peer.window, view.id, peer.frames + 1, self.frames)?;
+            }
             peer.window.pre_present_notify();
             gpu.queue.present(image);
             let now = Instant::now();
@@ -438,6 +464,9 @@ impl Player {
     }
 
     fn pump(&mut self, events: &ActiveEventLoop) -> Result<()> {
+        if let Some(feedback) = &mut self.feedback {
+            feedback.dispatch()?;
+        }
         if !self.active || events.exiting() {
             return Ok(());
         }

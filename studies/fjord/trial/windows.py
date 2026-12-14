@@ -4,31 +4,49 @@ import math
 import subprocess
 import tempfile
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 from measure import sha, wayland
-from report import cadence, rows
+from report import cadence, distribution, rows
 
 LAYOUTS = {
     "uhd": (60, [(3840, 2160, 60, 1)], []),
     "pair": (60, [(3840, 2160, 60, 1), (3840, 2160, 60, 1)], ["--adaptive"]),
     "mixed": (120, [(1920, 1080, 60, 1), (1440, 900, 75, 1.25)], ["--adaptive"]),
     "fast": (120, [(1920, 1080, 120, 1)], []),
+    "solo144": (144, [(1440, 900, 144, 1.25)], ["--adaptive"]),
+    "mixed120": (120, [(1920, 1080, 60, 1), (1440, 900, 120, 1.25)], ["--adaptive"]),
+    "mixed144": (144, [(1920, 1080, 60, 1), (1440, 900, 144, 1.25)], ["--adaptive"]),
+    "unscaled144": (144, [(1920, 1080, 60, 1), (1440, 900, 144, 1)], ["--adaptive"]),
     "gentle": (30, [(1920, 1080, 60, 1)], ["--gentle", "--dim"]),
+    "ultrawide": (60, [(5120, 1440, 60, 1)], ["--adaptive"]),
+    "triple": (60, [(3840, 2160, 60, 1)] * 3, ["--adaptive"]),
+    "stacked": (60, [(3840, 2160, 60, 1)] * 2, ["--adaptive"]),
+    "portrait": (60, [(3840, 2160, 60, 1.5), (1440, 2560, 60, 1.25)], ["--adaptive"]),
+    "8k": (60, [(7680, 4320, 60, 1)], ["--adaptive"]),
 }
 
 
-def configure(env, outputs):
+def configure(env, outputs, stacked=False):
     def sway(*args):
         data = subprocess.check_output(["swaymsg", "-r", *args], env=env, timeout=5)
         return json.loads(data)
 
-    left = 0
+    for _ in range(2, len(outputs)):
+        if not all(r["success"] for r in sway("-t", "command", "--", "create_output")):
+            raise RuntimeError("Failed to add virtual output")
+    left = top = 0
+    positions = []
     for i, (w, h, hz, scale) in enumerate(outputs, 1):
-        cmd = f"output HEADLESS-{i} mode {w}x{h}@{hz}Hz scale {scale} pos {left} 0"
+        positions.append((left, top))
+        cmd = f"output HEADLESS-{i} mode {w}x{h}@{hz}Hz scale {scale} pos {left} {top}"
         if not all(r["success"] for r in sway("-t", "command", "--", cmd)):
             raise RuntimeError(cmd)
-        left += round(w / scale)
+        if stacked:
+            top += round(h / scale)
+        else:
+            left += round(w / scale)
     if len(outputs) == 1 and not all(
         r["success"] for r in sway("-t", "command", "--", "output HEADLESS-2 disable")
     ):
@@ -37,20 +55,88 @@ def configure(env, outputs):
     if len(actual) != len(outputs):
         raise ValueError("Unexpected number of outputs")
     measured = [
-        {k: v[k] for k in ("current_mode", "scale", "transform")}
-        for v in sorted(actual, key=lambda a: a["rect"]["x"])
+        {k: v[k] for k in ("current_mode", "scale", "transform", "rect")}
+        for v in sorted(actual, key=lambda a: (a["rect"]["x"], a["rect"]["y"]))
     ]
-    for (w, h, _, scale), record in zip(outputs, measured, strict=True):
+    for (w, h, hz, scale), position, record in zip(
+        outputs, positions, measured, strict=True
+    ):
         mode = record["current_mode"]
-        if (mode["width"], mode["height"], record["scale"]) != (w, h, scale):
+        rect = record["rect"]
+        if (mode["width"], mode["height"], mode["refresh"], record["scale"]) != (
+            w,
+            h,
+            hz * 1000,
+            scale,
+        ) or (rect["x"], rect["y"]) != position:
             raise ValueError("Compositor did not apply layout")
     return measured
 
 
-def review(stamps, modes, cap, warmup, seconds):
+def feedback_log(path, submitted):
+    answered = {}
+    groups = {}
+    for row in rows(path):
+        key = (int(row["panel"]), int(row["frame"]), int(row["submission"]))
+        if key in answered or key not in submitted:
+            raise ValueError("Duplicate or unknown presentation callback")
+        if row["status"] == "presented":
+            tick = int(row["relative_ns"])
+            refresh = int(row["refresh_ns"])
+            flags = int(row["flags"])
+            if min(flags, refresh) < 0:
+                raise ValueError("Invalid presentation data")
+            answered[key] = (tick, refresh, flags)
+            groups.setdefault(key[2], []).append(tick)
+        elif row["status"] == "discarded" and not any(
+            row[k] for k in ("relative_ns", "refresh_ns", "flags")
+        ):
+            answered[key] = None
+        else:
+            raise ValueError("Invalid presentation callback")
+    return answered, groups
+
+
+def presentation(window, hz, feedback):
+    answered, groups = feedback
+    presented = []
+    refresh = set()
+    flags = Counter()
+    skew = []
+    for row in window:
+        key = (int(row["panel"]), int(row["frame"]), int(row["submission"]))
+        if key not in answered:
+            raise ValueError("Missing presentation callback during measurement")
+        result = answered[key]
+        if result is None:
+            continue
+        time, period, kind = result
+        presented.append((key[1], time))
+        refresh.add(period)
+        flags[kind] += 1
+        peers = groups[key[2]]
+        if len(peers) > 1:
+            skew.append((max(peers) - min(peers)) / 1e6)
+    intervals = [
+        (frame, (time - previous) / 1e6)
+        for (_, previous), (frame, time) in pairwise(presented)
+    ]
+    return {
+        "presented": len(presented),
+        "discarded": len(window) - len(presented),
+        "refresh_ns": sorted(refresh),
+        "flags": dict(sorted(flags.items())),
+        "shared_presentations": len(skew),
+        "presentation_skew_ms": distribution(skew),
+        **cadence(intervals, hz),
+    }
+
+
+def review(stamps, modes, cap, warmup, seconds, feedback=None):
     panels = [[] for _ in modes]
     times = {}
     shares = Counter()
+    submitted = set()
     for row in rows(stamps):
         index = int(row["panel"])
         if not 0 <= index < len(modes):
@@ -72,12 +158,14 @@ def review(stamps, modes, cap, warmup, seconds):
             ):
                 raise ValueError(f"Inconsistent stamps on panel {index} at {frame}")
         shares[batch] += 1
+        submitted.add((index, frame, batch))
         panel.append(row)
     if not all(panels):
         raise ValueError("No frames for one or more views")
     start = max(float(p[0]["elapsed_ms"]) for p in panels) + 1000 * warmup
     end = start + seconds * 1000
     results = []
+    callbacks = feedback_log(feedback, submitted) if feedback else None
     for i, panel in enumerate(panels):
         window = [r for r in panel if start <= float(r["elapsed_ms"]) < end]
         if len(window) < 2 or float(panel[-1]["elapsed_ms"]) < end:
@@ -99,13 +187,16 @@ def review(stamps, modes, cap, warmup, seconds):
                 **cadence(intervals, min(cap, hz)),
             }
         )
+        if callbacks is not None:
+            results[-1]["presentation"] = presentation(window, min(cap, hz), callbacks)
     return results
 
 
 def exercise(args, folder, layout, env):
     cap, outputs, extra = LAYOUTS[layout]
-    modes = configure(env, outputs)
+    modes = configure(env, outputs, layout == "stacked")
     table = folder / "windows.csv"
+    feedback = folder / "feedback.csv" if args.feedback else None
     log_path = folder / "runtime.log"
     cmd = [
         args.binary,
@@ -123,6 +214,8 @@ def exercise(args, folder, layout, env):
         table,
         *extra,
     ]
+    if feedback:
+        cmd.extend(["--feedback", feedback])
     with (
         log_path.open("w") as log,
         subprocess.Popen(cmd, env=env, stderr=log) as player,
@@ -152,7 +245,7 @@ def exercise(args, folder, layout, env):
     return {
         "cap": cap,
         "extra": extra,
-        "panels": review(table, modes, cap, args.warmup, args.seconds),
+        "panels": review(table, modes, cap, args.warmup, args.seconds, feedback),
     }
 
 
@@ -164,6 +257,7 @@ def main():
         "--layouts", nargs="+", choices=list(LAYOUTS), default=list(LAYOUTS)
     )
     parser.add_argument("--seconds", type=int, default=60)
+    parser.add_argument("--feedback", action="store_true")
     parser.add_argument("--warmup", type=int, default=10)
     args = parser.parse_args()
     if args.seconds < 1 or args.warmup < 0:
@@ -196,6 +290,19 @@ def main():
                 round(panel["within_125_pct"], 3),
                 flush=True,
             )
+            if "presentation" in panel:
+                values = panel["presentation"]
+                print(
+                    "presented",
+                    values["presented"],
+                    "discarded",
+                    values["discarded"],
+                    "within",
+                    round(values["within_125_pct"], 3),
+                    "p99",
+                    values["interval_ms"]["p99"],
+                    flush=True,
+                )
         (args.output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
 
 

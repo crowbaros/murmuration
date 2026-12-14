@@ -230,7 +230,7 @@ def main():
     parser.add_argument(
         "--suite",
         nargs="+",
-        choices=("smoke", "matrix", "sustained", "thermal"),
+        choices=("smoke", "matrix", "sustained", "thermal", "power"),
         default=["smoke"],
     )
     parser.add_argument("--sensors", action="store_true")

@@ -30,17 +30,22 @@ measure_fjord_trial() {
 }
 measure_fjord_trial smoke
 measure_fjord_trial matrix
-python3 windows.py "$PLAYER" "$PACK" "$RUN/windows" --warmup 10 --seconds 60
+python3 windows.py "$PLAYER" "$PACK" "$RUN/windows" --warmup 10 --seconds 60 --feedback
 measure_fjord_trial session sustained thermal --sensors --baseline 60
+measure_fjord_trial power power --sensors --baseline 60
 ```
 
 Use Bash for this example. The optional `--sensors` switch requires `nvidia-smi` and samples GPU index zero. Confirm that it is the rendering device. Omit the last two options when unavailable. Use `--engine native` or `--engine godot` with `measure.py` for a single implementation.
 
 Each engine starts in a new process for each shot. Order alternates within a suite. [Shot definitions](shots.py) include the seed, start time, frame count, output pixels, panel crops and sample count. The matrix runs uncapped at fixed world-time steps. The sustained tests use 4K at 60 fps, warm for one minute, then restart the shot for three five-minute trials and one twenty-minute trial per engine. The encounter leads into ordinary generative playback. Run no capture or video encoding in parallel.
 
+The power suite compares a one-minute bank at 60 fps, the same flight at 30 fps, and a slower, smaller flock at 30 fps, with one minute of warmup each. Gentle mode also fixes the camera and covers less world time. Use the first two trials to isolate cadence.
+
 The report checks the requested builds, pack digests, recording lengths and world times. A frame signature compares path counts, draws, detail and internal buffer sizes across engines. Quantiles use linear interpolation over ordered observations. The interval statistics exclude the first frame, include the actual gaps between subsequent completions, count intervals over one and 1.25 budgets, and list those exceeding two budgets. Work time spans the start of a frame to GPU completion. CPU time covers planning and submission, separate from the wait. GPU timestamps cover scene draws when available.
 
-`windows.py` instead records native per-window calls to queue a frame for presentation. The trial budget is the slower of the frame cap and the reported refresh. The shared count records when one submission drew several views at one world time. Neither trace measures physical scanout.
+`windows.py` records native per-window calls to queue a frame for presentation. The trial budget is the slower of the frame cap and the reported refresh. The shared count records when one submission drew several views at one world time. Use `--layouts mixed pair` for a shorter check. Compare `solo144`, `mixed144` and `unscaled144` to separate the cost of a 60 Hz neighbour from fractional scaling on the faster output. The full suite includes triple 4K, stacked 4K and 8K and needs enough memory for both the compositor and the player.
+
+`--feedback` also records Wayland presentation feedback. For each frame queued in the measured window, the compositor must report a timestamp or a discard. The presentation interval includes the time lost to any intervening discards. For shared submissions with multiple successful reports, skew is the difference between the earliest and latest presentation in the group. The player stays open briefly after measurement to collect pending answers. Omit this option on a compositor without `wp_presentation`. A virtual output has no physical scanout.
 
 The one-second samples include process RSS, total graphics memory in use on the board, temperature, reported thermal slowdowns and estimated board power. The sensor window starts when the runner sees the first flushed frame. The first and last subsets each contain up to a minute of samples. Energy estimates multiply the mean watts by the measured duration. Subtracting the ambient mean estimates incremental GPU power. These readings include other GPU clients and exclude displays and the rest of the computer.
 

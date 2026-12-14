@@ -192,10 +192,51 @@ class Trial(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review(table, [mode, mode], 60, 0, 0.09)
 
+    def test_presented_and_discarded_are_separate_from_queue_time(self):
+        table = self.root / "windows.csv"
+        feedback = self.root / "feedback.csv"
+        mode = {"current_mode": {"width": 800, "height": 600, "refresh": 50000}}
+        table.write_text(
+            "panel,frame,elapsed_ms,interval_ms,width,height,paths,detail,world_s,submission\n"
+            + "".join(
+                f"{p},{i + 1},{20 * i},20,800,600,52,Full,{i * 0.02},{i + 1}\n"
+                for i in range(6)
+                for p in range(2)
+            )
+        )
+        header = "panel,frame,submission,status,relative_ns,refresh_ns,flags\n"
+        lines = [
+            f"{p},{i + 1},{i + 1},presented,{20_000_000 * i + 500_000 * p},20000000,1\n"
+            for i in range(5)
+            for p in range(2)
+        ]
+        lines[2] = "0,2,2,discarded,,,\n"
+        feedback.write_text(header + "".join(reversed(lines)))
+        readings = review(table, [mode, mode], 120, 0, 0.1, feedback)
+        self.assertEqual(readings[0]["interval_ms"]["maximum"], 20)
+        left, right = [r["presentation"] for r in readings]
+        self.assertEqual(left["presented"], 4)
+        self.assertEqual(left["discarded"], 1)
+        self.assertEqual(left["over_125"], 1)
+        self.assertEqual(left["interval_ms"]["maximum"], 40)
+        self.assertEqual(right["shared_presentations"], 4)
+        self.assertEqual(right["presentation_skew_ms"]["maximum"], 0.5)
+        self.assertEqual(right["refresh_ns"], [20000000])
+        self.assertEqual(right["flags"], {1: 5})
+        for invalid in (
+            lines[:-1],
+            lines + [lines[4]],
+            lines + ["2,1,1,discarded,,,\n"],
+            ["0,1,1,unknown,,,\n", *lines[1:]],
+        ):
+            feedback.write_text(header + "".join(invalid))
+            with self.assertRaises(ValueError):
+                review(table, [mode, mode], 120, 0, 0.1, feedback)
+
     def test_matching_requests(self):
         matrix = series("matrix")
         self.assertEqual(len({s.name for s in matrix}), len(matrix))
-        for s in [*matrix, *series("sustained"), *series("thermal")]:
+        for s in [*matrix, *series("sustained"), *series("thermal"), *series("power")]:
             request = s.godot()
             args = s.native()
             self.assertEqual(request["paced"], "--uncapped" not in args)
@@ -205,3 +246,22 @@ class Trial(unittest.TestCase):
             self.assertEqual(bool(request["panels"]), "--panels" in args)
             for key in ("fps", "moment", "at", "warmup", "seed", "frames", "cue"):
                 self.assertEqual(args[args.index("--" + key) + 1], str(request[key]))
+
+    def test_power_changes_only_cadence_then_motion(self):
+        high, low, gentle = series("power")
+
+        def content(shot):
+            return {
+                k: v
+                for k, v in shot.godot().items()
+                if k not in {"fps", "gentle", "warmup", "frames"}
+            }
+
+        self.assertEqual(content(high), content(low))
+        self.assertEqual(content(low), content(gentle))
+        self.assertFalse(high.gentle or low.gentle)
+        self.assertTrue(gentle.gentle)
+        for shot in (high, low, gentle):
+            self.assertEqual(shot.warmup, shot.frames)
+            self.assertEqual(shot.frames / shot.fps, 60)
+            self.assertTrue(shot.paced)
