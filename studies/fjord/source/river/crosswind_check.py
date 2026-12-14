@@ -64,6 +64,7 @@ void main() {
     xy = source.ctx.buffer(reserve=8)
     for seed in SEEDS:
         lowest, error = 1, 0
+        entries = []
         wet = 0
         for dt in np.linspace(-0.78, 0.79, 51):
             shot = picture(source, dt, seed)
@@ -71,6 +72,7 @@ void main() {
             i = np.argmin(test.positions[:, 2])
             x, y, z = test.positions[i]
             lowest = min(lowest, z)
+            entries.append((shot["pursuit"]["time"], z))
             if z >= 0:
                 continue
             wet += 1
@@ -82,6 +84,14 @@ void main() {
             probe.transform(xy, mode=gl.POINTS, vertices=1)
             projected = np.frombuffer(xy.read(), "f")
             error = max(error, np.linalg.norm(projected - [x, y]))
+        times, heights = np.asarray(entries).T
+        crossings = np.flatnonzero(np.diff(heights < 0))
+        assert len(crossings) == 2
+        _, _, begin, end = picture(source, 0, seed)["common"]["uQuill"]
+        for i, when in zip(crossings, (begin, end), strict=True):
+            dt = times[i + 1] - times[i]
+            contact_time = times[i] - dt * heights[i] / (heights[i + 1] - heights[i])
+            assert abs(contact_time - when) < 0.00065, (seed, contact_time, when)
         print(
             "Contact",
             seed,
@@ -90,7 +100,7 @@ void main() {
             round(float(error), 6),
             flush=True,
         )
-        assert -0.0063 < lowest < -0.0048 and error < 0.0022 and wet > 11
+        assert -0.0063 < lowest < -0.0048 and error < 0.00073 and wet > 11
 
 
 def wake(source):

@@ -137,11 +137,13 @@ function focusWater(site, travel) {
   return [depth - travel[1], hill(site.time, -18, -5, 5, 18), 1 - ease(0.416, 0.796, altitude)]
 }
 
+const skimmingHeight = (side) => (side > 0 ? 0.39628 : 0.44189)
+
 function brush(site) {
   if (!site || site.clearance || site.time < -0.06 || site.time > 2.8)
     return { uBrush: [0, 0, 0, 0], uQuill: [0, 0, 0, 0] }
   const { side, east, depth, angle, time } = site
-  const [start, end] = side > 0 ? [-0.037, 0.084] : [-0.052, 0.058]
+  const [start, end] = side > 0 ? [-0.0347, 0.083] : [-0.0515, 0.0576]
   return { uBrush: [time, side, east, depth], uQuill: [cos(angle), sin(angle), start, end] }
 }
 
@@ -160,7 +162,7 @@ function course(site) {
   }
   function climb(t) {
     const k = abs(t)
-    const glide = (side > 0 ? 0.394 : 0.442) + 0.569 * (sqrt(t * t + 0.1764) - 0.42)
+    const glide = skimmingHeight(side) + 0.569 * (sqrt(t * t + 0.1764) - 0.42)
     const bore =
       0.626 * sin(0.73 * t + point) + 0.56 * cos(0.493 * t + point) + 0.143 * sin(1.32 * t)
     const leave = ease(1.46, 6.43, k)
@@ -272,7 +274,7 @@ function crossFrame(site, frame, ratio) {
   const delta = wished - 0.75
   const floor = 0.75 + (delta + sqrt(delta * delta + 12)) * 0.5
   const lookout = mix(8.21 + 1.36 * drift, mix(wished, floor, ease(3.6, 8.3, abs(q))), arc)
-  const still = (side > 0 ? 0.394 : 0.442) + ((0.07 - 0.032 * stack) * span) / 2.85 + site.clearance
+  const still = skimmingHeight(side) + ((0.07 - 0.032 * stack) * span) / 2.85 + site.clearance
   const water = still + (0.102 * q * q) / (1 + 0.012 * q * q)
   const lock = (1 - high) * hill(q, -13, -3.4, 3.4, 13)
   const height = mix(lookout, water, (0.81 - 0.097 * ease(0.97, 4.31, abs(q))) * lock)

@@ -5,8 +5,8 @@ vec2 tangent(vec2 p) {
     return vec2(v.x * uBrush.y, v.y);
 }
 vec2 pointOfContact(float t) {
-    vec2 forward = vec2(.06622 + 10.34 * t - .55 * t * t, -.48346 - 6.48 * t * t);
-    vec2 reverse = vec2(.05655 + 10.38 * t - .61 * t * t, -.43566 - .028 * t - 7.23 * t * t);
+    vec2 forward = vec2(.06596 + 10.334 * t - .505 * t * t, -.48525 - .00177 * t - 6.575 * t * t);
+    vec2 reverse = vec2(.0566 + 10.391 * t - .555 * t * t, -.43545 - .03162 * t - 7.117 * t * t);
     return uBrush.zw + tangent(uBrush.y > 0. ? forward : reverse);
 }
 float strokeAt(float f) {
