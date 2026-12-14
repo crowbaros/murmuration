@@ -1,0 +1,200 @@
+from dataclasses import dataclass
+
+from crossing import BEGIN, COUNT, CROP, HEIGHT, RATE, WIDTH
+
+
+@dataclass(frozen=True)
+class Film:
+    cue: str
+    title: str
+    caption: str
+    moment: int
+    start: float
+    frames: int
+    poster: str
+    marks: list
+    key: str = ""
+
+    @property
+    def name(self):
+        return self.key or self.cue
+
+    def shot(self, locked):
+        request = {
+            "cue": self.cue,
+            "moment": self.moment,
+            "at": self.start,
+            "width": 3840,
+            "height": 2160,
+            "seed": 9801,
+            "locked": locked,
+            "fps": RATE,
+            "frames": self.frames,
+        }
+        if self.name == "crossing":
+            request.update(
+                width=CROP[2], height=CROP[3], crop=list(CROP), canvas=[WIDTH, HEIGHT]
+            )
+        return request
+
+    def stem(self, engine, locked):
+        prefix = "godot-" if engine == "godot" else ""
+        return prefix + self.name + ("-shore" if locked else "")
+
+
+@dataclass(frozen=True)
+class Plate:
+    name: str
+    title: str
+    cue: str
+    moment: int
+    at: float
+    x: float
+    y: float
+
+
+FILMS = [
+    Film(
+        "encounter",
+        "Blue hour",
+        "As the great wings unravel, follow the small bird that banks clear of the others.",
+        691,
+        0,
+        2304,
+        "great-crow",
+        [("First arrivals", 8), ("Great wings", 18.8), ("The Witness", 34.3)],
+    ),
+    Film(
+        "awakening",
+        "The Awakening",
+        "A turn of the head. Two glints under the brow. For an instant the whole flock looks back.",
+        1083,
+        0,
+        2760,
+        "awakening",
+        [("Approach", 12), ("Eye contact", 22.8), ("Blink", 24.18), ("Release", 29)],
+    ),
+    Film(
+        "landing",
+        "The Witness",
+        "Watch the shoulders settle after touchdown. A single cyan feather slips under the folded wing.",
+        1275,
+        0,
+        2280,
+        "landing",
+        [
+            ("Approach", 6),
+            ("Touchdown", 9.6),
+            ("In profile", 21.7),
+            ("Departure", 27.4),
+        ],
+    ),
+    Film(
+        "great",
+        "The Great Crow",
+        "Look for a sliver of light beneath the brow. The head stays steady as the wing sweeps down.",
+        691,
+        -10,
+        2160,
+        "great",
+        [("Far shore", -5), ("The bill", 7.4), ("The eye", 9.6), ("Downstroke", 12.4)],
+    ),
+    Film(
+        "gathering",
+        "The Gathering",
+        "One hundred thousand paths fold into a dark ribbon. Follow the turn along the leading edge.",
+        590,
+        24,
+        2040,
+        "gathering",
+        [("Over the trees", 30), ("The bank", 41.5), ("Along the ridge", 49)],
+    ),
+    Film(
+        "passage",
+        "The Passage",
+        "A dark wall of birds splits. A corridor opens all the way to the far shore.",
+        691,
+        0,
+        1560,
+        "passage",
+        [("Crossing", 5), ("The opening", 10.4), ("Through the gap", 14)],
+    ),
+    Film(
+        "eclipse",
+        "The Eclipse",
+        "The flock swallows the Moon. Watch the rim of light emerge through the last spiral.",
+        7632,
+        0,
+        1560,
+        "eclipse",
+        [
+            ("The Moon", 2),
+            ("Totality", 10.4),
+            ("First light", 12.6),
+            ("Release", 16.65),
+        ],
+    ),
+    Film(
+        "alongside",
+        "On the wing",
+        "Bank with the Witness above the water. A single feather catches the light as the primaries spread.",
+        1200,
+        0,
+        1440,
+        "alongside",
+        [("Approach", 6), ("The feather", 12.17), ("Glide", 16)],
+    ),
+    Film(
+        "encounter",
+        "The long watch",
+        "Twenty uninterrupted minutes. Stay past the turn as the inlet gives way to cloud, open water and the trees.",
+        691,
+        0,
+        1200 * RATE,
+        "watch",
+        [
+            ("The climb", 180),
+            ("The opening", 498),
+            ("The cove", 600),
+            ("The falls", 840),
+            ("The western shore", 970),
+        ],
+        "watch",
+    ),
+    Film(
+        "encounter",
+        "Across the join",
+        "A 2560 × 1440 detail from two joined 4K views. The Witness crosses the centre of the picture. One source pixel per crop pixel.",
+        691,
+        BEGIN,
+        COUNT,
+        "crossing",
+        [("Approach", 33.2), ("Centre", 33.71666667), ("Wingtip", 34.05)],
+        "crossing",
+    ),
+]
+
+PLATES = [
+    Plate("witness", "The Witness", "encounter", 691, 34.3, 0.754, 0.46),
+    Plate("great-crow", "The turn", "encounter", 691, 18.8, 0.595, 0.43),
+    Plate("blue-hour", "Blue hour", "encounter", 691, 1, 0.415, 0.70),
+    Plate("awakening", "Eye contact", "awakening", 1083, 22.8, 0.487, 0.38),
+    Plate("landing", "On the ledge", "landing", 1275, 21.7, 0.564, 0.271),
+    Plate("great", "The brow", "great", 691, 9.6, 0.355, 0.46),
+    Plate("gathering", "The bank", "gathering", 590, 41.5, 0.65, 0.45),
+    Plate("passage", "The opening", "passage", 691, 10.4, 0.55, 0.27),
+    Plate("eclipse", "Totality", "eclipse", 7632, 10.4, 0.663, 0.23),
+    Plate("alongside", "The feather", "alongside", 1200, 12.17, 0.406, 0.52),
+]
+
+DISPLAYS = [
+    ("triple", "Triple 4K"),
+    ("dual", "Dual 4K"),
+    ("landscape-portrait", "Portrait partner"),
+    ("bezel", "Bezel gap"),
+    ("stacked", "Stacked 4K"),
+    ("focus", "Super ultrawide"),
+    ("outliers", "Widescreen"),
+    ("eight", "Tiled 8K"),
+    ("uhd", "Split 4K"),
+]

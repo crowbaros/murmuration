@@ -1,0 +1,622 @@
+'use strict'
+const catalog = JSON.parse(document.getElementById('catalog').textContent)
+const $ = (id) => document.getElementById(id)
+const element = (tag, content) => {
+  const el = document.createElement(tag)
+  if (content != null) el.textContent = content
+  return el
+}
+const button = (label, action) => {
+  const b = element('button', label)
+  b.addEventListener('click', action)
+  return b
+}
+const prefs = window.matchMedia('(prefers-reduced-motion: reduce)')
+const tabNames = ['film', 'plate', 'wall']
+const names = {
+  native: 'Native',
+  godot: 'Godot',
+  cycles: 'Blender Cycles',
+  whole: 'Whole frame',
+  tiled: 'Joined views',
+}
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
+const active = (el, on) => el.setAttribute('aria-pressed', String(on))
+const formatTime = (t) =>
+  Math.floor(t / 60) +
+  ':' +
+  String(Math.floor(t % 60)).padStart(2, '0') +
+  '.' +
+  String(Math.floor((t + 1e-6) * 10) % 10)
+const cap = (t, count) => clamp(Math.round(t * 60), 0, count - 1) / 60
+const resolveTime = (item, t = 0) => Math.round((item.moment + item.at + t) * 100000) / 100000
+const linkTo = (item, t, fixed, dim) => {
+  const parts = [item.cue, 'seed=9801', 'moment=' + item.moment, 'from=' + resolveTime(item, t)]
+  if (fixed) parts.push('locked')
+  if (dim) parts.push('dim')
+  if (item.wall) parts.push('wall=' + item.wall.join(','))
+  if (item.rects) parts.push('wall=0,0,' + [...item.size, ...item.size].join(','))
+  return 'The%20Fjord.html#' + parts.join('&')
+}
+const state = {
+  tab: 'film',
+  index: { film: 0, plate: 0, wall: 0 },
+  engine: 'native',
+  reference: 'cycles',
+  fixed: prefs.matches,
+  position: 0,
+  speed: 1,
+  dim: false,
+  scale: 1,
+  point: [0.5, 0.5],
+  ready: false,
+  seekSerial: 0,
+  close: false,
+}
+const entry = () => catalog[state.tab][state.index[state.tab]]
+const isFilm = () => state.tab === 'film'
+const isWall = () => state.tab === 'wall'
+const videos = $('film')
+const stage = $('stage')
+const scope = $('scope')
+const notify = (message) => {
+  $('message').textContent = message
+  $('message').hidden = !message
+}
+function options(items, value) {
+  const select = $('engine')
+  select.replaceChildren()
+  for (const [id, label] of items) {
+    const opt = element('option', label)
+    opt.value = id
+    select.append(opt)
+  }
+  select.value = value
+}
+function line(range) {
+  range.style.setProperty('--progress', (100 * range.value) / range.max + '%')
+}
+function resize() {
+  const height = window.innerHeight
+  document
+    .querySelector('main')
+    .style.setProperty('--spread', clamp(((height - 254) * 16) / 9, 910, 1760) + 'px')
+  if (!isFilm()) positionImages()
+}
+function syncShown() {
+  const item = entry()
+  $('resume').href = linkTo(item, isFilm() ? state.position : 0, isFilm() && state.fixed, state.dim)
+  const live = new URL('The%20Fjord.html', document.baseURI)
+  const settings = [state.dim && 'dim', state.fixed && 'locked'].filter(Boolean)
+  live.hash = settings.join('&')
+  $('live').href = live
+  live.hash = ['natural', ...settings].join('&')
+  $('ordinary').href = live
+}
+function brightness() {
+  document.body.classList.toggle('dim', state.dim)
+  active($('dim'), state.dim)
+  syncShown()
+}
+function cueButtons() {
+  const marks = $('marks')
+  marks.replaceChildren()
+  const item = entry()
+  for (const [label, at] of item.marks) {
+    const t =
+      item.centre && label === 'Centre'
+        ? item.centre[Number(state.fixed)] / 60
+        : cap(at - item.at, item.frames)
+    const b = button(label, () => seek(t))
+    b.prepend(element('time', formatTime(t)))
+    marks.append(b)
+  }
+}
+function transport() {
+  const item = entry()
+  if (!isFilm()) return
+  $('timeline').value = Math.round(state.position * 60)
+  $('timeline').setAttribute(
+    'aria-valuetext',
+    formatTime(state.position) + ' · frame ' + (1 + Math.round(state.position * 60)),
+  )
+  $('now').textContent = formatTime(state.position)
+  line($('timeline'))
+  syncShown()
+}
+function playIcon() {
+  const paused = videos.paused
+  $('playIcon').setAttribute('d', paused ? 'M6 3v18l15-9z' : 'M5 4h5v16H5zM14 4h5v16h-5z')
+  $('play').setAttribute('aria-label', paused ? 'Play' : 'Pause')
+}
+function frame() {
+  if (!isFilm() || !state.ready || videos.seeking) return
+  state.position = cap(videos.currentTime, entry().frames)
+  if (state.close && (videos.paused || !videos.requestVideoFrameCallback)) updateDetail(state.position)
+  transport()
+}
+
+let frameCallback
+function cancelDetail() {
+  if (frameCallback != null) videos.cancelVideoFrameCallback(frameCallback)
+  frameCallback = null
+}
+function detailFrames() {
+  if (!state.close || videos.paused || frameCallback != null || !videos.requestVideoFrameCallback)
+    return
+  frameCallback = videos.requestVideoFrameCallback((_, info) => {
+    frameCallback = null
+    if (!isFilm() || !state.close) return
+    if (!videos.seeking) updateDetail(info.mediaTime)
+    detailFrames()
+  })
+}
+function updateDetail(time) {
+  const turn = entry().turn
+  let frame = Math.round(time * 60)
+  if (!turn || frame < turn.begin || frame > turn.end) state.close = false
+  $('eye').textContent = state.close ? 'Full frame' : 'Follow eyes'
+  active($('eye'), state.close)
+  if (!state.close) {
+    videos.style.transform = ''
+    cancelDetail()
+    return
+  }
+  const xy = state.fixed ? turn.fixed : turn.moving
+  const i = (frame - turn.begin) * 2
+  const x = (-10 * xy[i]) / 3840,
+    y = (-10 * xy[i + 1]) / 2160
+  videos.style.transform = 'scale(' + 3840 / turn.width + ') translate(' + x + '%,' + y + '%)'
+}
+function followEyes() {
+  if (!isFilm() || $('eye').hidden) return
+  frame()
+  const turn = entry().turn
+  state.close = !state.close
+  if (state.close) {
+    const index = Math.round(state.position * 60)
+    if (index < turn.begin || index > turn.end) seek(turn.peak / 60)
+    detailFrames()
+  }
+  updateDetail(state.position)
+}
+function play() {
+  const tag = state.seekSerial
+  videos.playbackRate = state.speed
+  videos.play().catch((error) => {
+    if (tag !== state.seekSerial || error.name === 'AbortError') return
+    notify('The film could not start here. Try Open film in your video player.')
+    playIcon()
+  })
+}
+function loadFilm(running = false, open = false) {
+  const item = entry()
+  const tag = ++state.seekSerial
+  notify('')
+  state.ready = false
+  cancelDetail()
+  videos.pause()
+  if (!item.versions[state.engine]) state.engine = 'native'
+  const collection = item.versions[state.engine]
+  const canLock = Boolean(collection.fixed)
+  if (!canLock) state.fixed = false
+  const version = state.fixed ? collection.fixed : collection.moving
+  $('locked').disabled = !canLock
+  $('locked').title = canLock ? 'Switch camera (C)' : 'The Blender reference has one camera'
+  active($('locked'), state.fixed)
+  cueButtons()
+  const eyes = Boolean(item.turn && state.engine !== 'cycles')
+  $('eye').hidden = !eyes
+  if (!eyes) state.close = false
+  updateDetail(state.position)
+  options(
+    Object.keys(item.versions).map((id) => [
+      id,
+      names[id] + ' · ' + (item.versions[id].moving.height === 2160 ? '4K' : '1440p'),
+    ]),
+    state.engine,
+  )
+  $('direct').href = version.src
+  $('direct').textContent = 'Open film ↗'
+  $('timeline').max = item.frames - 1
+  $('end').textContent = formatTime(item.frames / 60)
+  $('timeline').setAttribute('aria-label', item.title + ' film position')
+  $('cover').src = catalog.art[item.thumb][1]
+  $('cover').hidden = false
+  $('description').textContent =
+    state.engine === 'cycles'
+      ? 'Blender reference. Same point in the shot, with independent flock movement, light and framing.'
+      : item.caption
+  $('ordinal').textContent =
+    'Film ' + String(state.index.film + 1).padStart(2, '0') + '   /   60 fps   ·   SDR'
+  state.position = cap(state.position, item.frames)
+  transport()
+  playIcon()
+  videos.onerror = () => {
+    if (tag === state.seekSerial && videos.getAttribute('src'))
+      notify('This browser could not decode the local film. Use Open film to watch the MP4 directly.')
+  }
+  videos.onloadedmetadata = () => {
+    if (tag !== state.seekSerial) return
+    videos.playbackRate = state.speed
+    if (Math.abs(videos.duration - item.frames / 60) > 0.04)
+      notify('Unexpected film duration. Check the local viewing files.')
+    if (state.position > 0) videos.currentTime = state.position + 0.00001
+  }
+  videos.onloadeddata = () => {
+    if (tag !== state.seekSerial) return
+    state.ready = true
+    if (!videos.seeking) $('cover').hidden = true
+    frame()
+  }
+  videos.preload = open ? 'auto' : 'none'
+  videos.src = version.src
+  videos.load()
+  if (running) play()
+}
+function switchCamera() {
+  if (!isFilm() || $('locked').disabled) return
+  frame()
+  state.fixed = !state.fixed
+  loadFilm(!videos.paused, true)
+}
+function toggle() {
+  if (!isFilm()) return
+  if (!videos.paused) {
+    videos.pause()
+    return
+  }
+  if (videos.ended || state.position >= (entry().frames - 1) / 60) {
+    state.position = 0
+    if (state.ready) videos.currentTime = 0
+  }
+  play()
+}
+function seek(t) {
+  if (!isFilm()) return
+  videos.pause()
+  state.position = cap(t, entry().frames)
+  if (state.close) updateDetail(state.position)
+  if (state.ready) {
+    videos.currentTime = state.position + 0.00001
+  } else {
+    videos.preload = 'auto'
+    if (videos.readyState >= 1) videos.currentTime = state.position + 0.00001
+    else videos.load()
+  }
+  transport()
+}
+function wipe(value) {
+  $('split').value = clamp(value, 0, 100)
+  scope.style.setProperty('--wipe', $('split').value + '%')
+  $('divider').hidden = value <= 0 || value >= 100
+  line($('split'))
+}
+function positionImages() {
+  const [w, h] = entry().size
+  const { clientWidth: cw, clientHeight: ch } = scope
+  if (!cw || !ch) return
+  const fit = Math.min(cw / w, ch / h)
+  const scale =
+    state.scale === 'pixel' ? Math.max(fit, 1 / (window.devicePixelRatio || 1)) : fit * state.scale
+  const spans = [w * scale, h * scale]
+  const xy = spans.map((n, i) => {
+    const outer = i === 0 ? cw : ch
+    return n <= outer ? (outer - n) / 2 : clamp(outer / 2 - state.point[i] * n, outer - n, 0)
+  })
+  for (const name of ['left', 'right']) {
+    const img = $(name)
+    Object.assign(img.style, {
+      width: spans[0] + 'px',
+      height: spans[1] + 'px',
+      left: xy[0] + 'px',
+      top: xy[1] + 'px',
+    })
+  }
+  scope.style.cursor = state.scale === 1 ? 'col-resize' : 'grab'
+  return { spans, xy }
+}
+
+function zoomButtons() {
+  const item = entry()
+  const marks = $('marks')
+  marks.replaceChildren()
+  const choices = [['Fit', 1, [0.5, 0.5]]]
+  if (isWall()) {
+    item.seams.forEach((xy, i) => choices.push(['Join ' + (i + 1), 'pixel', xy]))
+  } else {
+    choices.push(['Detail', 2.5, item.focus], ['Actual pixels', 'pixel', item.focus])
+  }
+  for (const [label, scale, point] of choices) {
+    const b = button(label, () => {
+      state.scale = scale
+      state.point = point
+      positionImages()
+      for (const peer of marks.children) active(peer, peer === b)
+    })
+    active(b, scale === 1)
+    marks.append(b)
+  }
+  marks.append(button('Half & half', () => wipe(50)))
+}
+function showProof(keep = false) {
+  const item = entry()
+  const a = isWall() ? 'whole' : 'native'
+  if (!isWall() && !['cycles', 'godot'].some((k) => item.images[k])) return
+  const b = isWall() ? 'tiled' : item.images[state.reference] ? state.reference : 'godot'
+  const opts = isWall() ? ['tiled'] : ['cycles', 'godot'].filter((k) => item.images[k])
+  options(
+    opts.map((k) => [k, names[a] + ' / ' + names[k]]),
+    b,
+  )
+  $('engine').parentElement.hidden = opts.length === 1
+  $('aOnly').textContent = names[a]
+  $('bOnly').textContent = names[b]
+  const [w, h] = item.size
+  const tag = ++state.seekSerial
+  const show = async (id, key) => {
+    const img = $(id)
+    img.hidden = true
+    img.alt = item.title + ' · ' + names[key]
+    img.src = item.images[key]
+    await img.decode()
+    if (img.naturalWidth !== w || img.naturalHeight !== h) throw Error('dimensions')
+  }
+  if (!keep) {
+    state.scale = 1
+    state.point = [0.5, 0.5]
+    scope.style.aspectRatio = Math.max(1.52, Math.min(w / h, 4.8)).toString()
+    zoomButtons()
+  }
+  $('preview').src = catalog.art[item.thumb][1]
+  $('preview').hidden = false
+  $('divider').hidden = true
+  $('direct').href = item.images[isWall() ? b : a]
+  $('direct').textContent = 'Open PNG ↗'
+  $('ordinal').textContent =
+    w.toLocaleString('en-US') +
+    ' × ' +
+    h.toLocaleString('en-US') +
+    '   /   ' +
+    (isWall() ? item.views + ' views' : item.at.toFixed(2) + ' s')
+  $('description').textContent = isWall()
+    ? 'Drag to compare one canvas with the joined views. Largest difference at the edges of the views was ' +
+      item.edge +
+      ' / 255.'
+    : b === 'cycles'
+      ? 'Same shot time. Blender uses a separate flock, camera and lighting pass.'
+      : 'Two Vulkan renders from the same flight, camera and light. Choose Detail and drag to inspect a feather.'
+  Promise.all([show('left', a), show('right', b)])
+    .then(() => {
+      if (tag !== state.seekSerial) return
+      positionImages()
+      $('left').hidden = $('right').hidden = false
+      $('preview').hidden = true
+      wipe(keep ? Number($('split').value) : 50)
+    })
+    .catch(() => {
+      if (tag === state.seekSerial)
+        notify(
+          'A full-size comparison image could not be opened. Check the files, or open the PNG separately.',
+        )
+    })
+  syncShown()
+}
+function show(tab, index, focusShelf = false) {
+  videos.pause()
+  state.seekSerial++
+  state.ready = false
+  state.close = false
+  cancelDetail()
+  videos.onerror = videos.onloadeddata = videos.onloadedmetadata = null
+  videos.removeAttribute('src')
+  videos.load()
+  state.position = 0
+  state.tab = tab
+  state.index[tab] = index
+  const item = entry()
+  notify('')
+  for (const name of tabNames) active($(name + 'Tab'), name === tab)
+  $('proof').hidden = isFilm()
+  $('crossing').hidden = !isWall() || !catalog.film.some((f) => f.id === 'crossing')
+  $('theatre').hidden = !isFilm()
+  $('locked').hidden = !isFilm()
+  $('engine').parentElement.hidden = false
+  $('title').textContent = item.title
+  $('resume').firstChild.nodeValue = isFilm() ? 'Continue live from here ' : 'Open live study '
+  document.title = item.title + ' · The Fjord'
+  if (isFilm()) {
+    loadFilm()
+  } else showProof()
+  const shelf = $('shelf')
+  shelf.replaceChildren()
+  shelf.classList.toggle('films', isFilm())
+  shelf.style.setProperty('--count', catalog[tab].length)
+  for (const [i, s] of catalog[tab].entries()) {
+    const b = button(s.title, () => show(tab, i, true))
+    const img = element('img')
+    img.src = catalog.art[s.thumb][0]
+    img.alt = ''
+    b.prepend(img)
+    active(b, i === index)
+    shelf.append(b)
+    if (i === index && focusShelf) b.focus({ preventScroll: true })
+  }
+  const hash = tab + '/' + item.id
+  if (location.hash.slice(1) !== hash) {
+    try {
+      history.replaceState(null, '', '#' + hash)
+    } catch {}
+  }
+  if (focusShelf && $('title').getBoundingClientRect().top < 0) window.scrollTo(0, 0)
+  resize()
+}
+
+function start() {
+  const [tab, key] = location.hash.slice(1).split('/')
+  const mode = tabNames.includes(tab) ? tab : 'film'
+  const index = catalog[mode].findIndex((o) => o.id === key)
+  show(mode, index < 0 ? 0 : index)
+}
+let drag
+scope.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return
+  const box = scope.getBoundingClientRect()
+  const percent = ((e.clientX - box.left) / box.width) * 100
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    rect: box,
+    id: e.pointerId,
+    center: state.point,
+    fit: positionImages(),
+    slide: state.scale === 1 || Math.abs(percent - $('split').value) < 1.3,
+  }
+  scope.setPointerCapture(e.pointerId)
+  if (drag.slide) wipe(percent)
+})
+scope.addEventListener('pointermove', (e) => {
+  if (!drag || drag.id !== e.pointerId) return
+  if (drag.slide) {
+    wipe(((e.clientX - drag.rect.left) / drag.rect.width) * 100)
+  } else {
+    const delta = [e.clientX - drag.x, e.clientY - drag.y]
+    state.point = drag.fit.spans.map((len, i) =>
+      clamp(((i ? drag.rect.height : drag.rect.width) / 2 - drag.fit.xy[i] - delta[i]) / len, 0, 1),
+    )
+    positionImages()
+  }
+})
+scope.addEventListener('lostpointercapture', () => (drag = null))
+$('split').oninput = (e) => wipe(Number(e.target.value))
+$('aOnly').onclick = () => wipe(100)
+$('bOnly').onclick = () => wipe(0)
+$('eye').onclick = followEyes
+$('crossing').onclick = () =>
+  show(
+    'film',
+    catalog.film.findIndex((f) => f.id === 'crossing'),
+    true,
+  )
+$('play').onclick = toggle
+$('screen').onclick = toggle
+$('screen').onkeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    toggle()
+  }
+}
+$('previous').onclick = () => seek(state.position - 1 / 60)
+$('next').onclick = () => seek(state.position + 1 / 60)
+$('timeline').oninput = (e) => seek(Number(e.target.value) / 60)
+$('speed').onchange = (e) => {
+  state.speed = Number(e.target.value)
+  videos.playbackRate = state.speed
+}
+$('locked').onclick = switchCamera
+$('dim').onclick = () => {
+  state.dim = !state.dim
+  brightness()
+}
+$('engine').onchange = (e) => {
+  notify('')
+  if (isFilm()) {
+    frame()
+    state.engine = e.target.value
+    loadFilm(!videos.paused, true)
+  } else {
+    state.reference = e.target.value
+    showProof(true)
+  }
+}
+$('resume').onclick = () => {
+  frame()
+  videos.pause()
+  syncShown()
+}
+for (const link of ['direct', 'live', 'ordinary']) $(link).onclick = () => videos.pause()
+for (const name of tabNames) $(name + 'Tab').onclick = () => show(name, state.index[name])
+videos.addEventListener('playing', () => {
+  detailFrames()
+  reveal()
+})
+videos.addEventListener('pause', () => {
+  cancelDetail()
+  reveal()
+})
+for (const event of ['play', 'pause', 'ended']) videos.addEventListener(event, playIcon)
+for (const event of ['timeupdate', 'seeked', 'pause', 'ended']) videos.addEventListener(event, frame)
+videos.addEventListener('seeked', () => {
+  if (isFilm() && state.ready) $('cover').hidden = true
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) videos.pause()
+})
+let hideTimer
+function full() {
+  return Boolean(document.fullscreenElement) || stage.classList.contains('full')
+}
+function reveal() {
+  clearTimeout(hideTimer)
+  stage.classList.remove('clean')
+  if (full())
+    hideTimer = setTimeout(() => {
+      if (!isFilm() || !videos.paused) stage.classList.add('clean')
+    }, 1800)
+}
+async function toggleFull() {
+  if (document.fullscreenElement) {
+    await document.exitFullscreen()
+  } else if (stage.classList.contains('full')) {
+    stage.classList.remove('full')
+  } else {
+    try {
+      await stage.requestFullscreen()
+    } catch {
+      stage.classList.add('full')
+    }
+  }
+  resize()
+  reveal()
+}
+$('full').onclick = toggleFull
+stage.addEventListener('pointermove', reveal)
+stage.addEventListener('pointerdown', reveal)
+stage.addEventListener('dblclick', (e) => {
+  if (e.target === $('screen')) toggleFull()
+})
+document.addEventListener('fullscreenchange', () => {
+  resize()
+  reveal()
+})
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const key = e.key.toLowerCase()
+  if (key === 'escape' && stage.classList.contains('full')) {
+    toggleFull()
+    return
+  }
+  if (e.target.matches('select, input') || (key === ' ' && e.target.matches('button,a,summary')))
+    return
+  if (key === 'f') toggleFull()
+  else if (key === 'd') $('dim').click()
+  else if (key === 'c') switchCamera()
+  else if (key === 'z') followEyes()
+  else if (isFilm()) {
+    if (key === ' ') toggle()
+    else if (['.', ',', 'arrowright', 'arrowleft'].includes(key)) {
+      seek(state.position + { arrowright: 2, arrowleft: -2, '.': 1 / 60, ',': -1 / 60 }[key])
+    } else return
+  } else if (key.startsWith('arrow')) {
+    const signs = { arrowright: [1, 0], arrowleft: [-1, 0], arrowdown: [0, 1], arrowup: [0, -1] }[key]
+    if (state.scale !== 1) {
+      state.point = state.point.map((n, i) => clamp(n + signs[i] * 0.03, 0, 1))
+      positionImages()
+    } else wipe(Number($('split').value) + signs[0] * 5)
+  } else return
+  e.preventDefault()
+  reveal()
+})
+window.addEventListener('resize', resize)
+window.addEventListener('hashchange', start)
+start()

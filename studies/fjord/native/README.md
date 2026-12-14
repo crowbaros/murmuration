@@ -72,7 +72,7 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 ./fjord record --size 3840x2160 --cue encounter --fps 60 --frames 2304 |
   ffmpeg -f rawvideo -pixel_format rgba -video_size 3840x2160 -framerate 60 -i pipe:0 \
     -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p' \
-    -c:v libx264 -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc bt709 encounter.mp4
+    -c:v libx264 -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 encounter.mp4
 ./fjord bench --size 3840x2160 --cue gathering --at 36 --warmup 120 \
   --frames 480 --uncapped > bank.csv
 ./fjord track --size 3840x2160 --cue gathering --at 36 --frames 480 > paths.jsonl
@@ -86,6 +86,8 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 - The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
 
 ## Check a build
+
+The [engine trial](../trial/README.md) pairs both Vulkan renderers under the same conditions. Build a [screening](../trial/screening/README.md) to compare films and stills with Blender and inspect display joins.
 
 From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
 

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>The Fjord · Murmuration</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header>
+  <div class="identity"><svg aria-hidden="true" width="29" height="30" viewBox="0 0 36 36" fill="currentColor"><path d="M1 20Q7 17 14 20Q18 10 31 5L25 11L31 10L24 15L29 14L21 20L29 19L35 21L30 22L21 23L10 31L13 25Q9 22 1 20Z"/><path fill="var(--accent)" d="M13 24L2 28L10 27Z"/></svg><span>MURMURATION</span><i></i><b>The Fjord</b></div>
+  <nav aria-label="Review">
+    <button id="filmTab">Films</button>
+    <button id="plateTab">Stills</button>
+    <button id="wallTab">Displays</button>
+  </nav>
+  <a id="live" class="live" href="The%20Fjord.html" target="_blank" rel="noopener">Live flight <span>↗</span></a>
+</header>
+<main>
+  <div class="headline">
+    <div><p id="ordinal" class="eyebrow"></p><h1 id="title">Blue hour</h1></div>
+    <div class="tools">
+      <label class="select"><span class="sr">Renderer</span><select id="engine" aria-label="Renderer"></select></label>
+      <button class="outline" id="locked" aria-pressed="false">Fixed camera</button>
+      <button class="outline" id="dim" aria-pressed="false" title="Reduce brightness (D)">Dim</button>
+      <button class="icon" id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg></button>
+    </div>
+  </div>
+  <div id="stage">
+    <section id="theatre" aria-label="Film viewer">
+      <div id="screen" tabindex="0" role="button" aria-label="Play or pause film">
+        <img alt="" id="cover" draggable="false">
+        <div id="aperture"><video id="film" muted playsinline preload="none" disablepictureinpicture></video></div>
+      </div>
+      <div class="transport">
+        <button class="icon" id="play" title="Play or pause (Space)" aria-label="Play">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="currentColor"><path id="playIcon" d="M6 3v18l15-9z"/></svg>
+        </button>
+        <output id="now" for="timeline">0:00</output>
+        <div class="track"><input type="range" id="timeline" aria-label="Film position" step="1" value="0" min="0" max="2303"></div>
+        <span id="end">0:38</span>
+        <button class="icon step" id="previous" aria-label="Previous frame" title="Previous frame (comma)">‹</button>
+        <button class="icon step" id="next" aria-label="Next frame" title="Next frame (period)">›</button>
+        <button class="detail" id="eye" aria-pressed="false" hidden title="Inspect the eyes (Z)">Follow eyes</button>
+        <label class="select compact"><span class="sr">Playback speed</span><select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select></label>
+      </div>
+    </section>
+    <section id="proof" aria-label="Compare stills" hidden>
+      <div id="scope" tabindex="0" aria-label="Image comparison. Drag to pan when enlarged. Use arrows to move.">
+        <img id="preview" alt="">
+        <div class="layer"><img id="left" draggable="false" alt=""></div>
+        <div class="layer" id="after"><img id="right" draggable="false" alt=""></div>
+        <div id="divider"></div>
+      </div>
+      <div class="wipe">
+        <button id="aOnly" title="Show the left image"></button>
+        <input type="range" id="split" min="0" max="100" value="50" step=".1" aria-label="Comparison divider">
+        <button id="bOnly" title="Show the right image"></button>
+      </div>
+    </section>
+  </div>
+  <div id="message" role="status" hidden></div>
+  <div class="details">
+    <div class="marks" id="marks" aria-label="Moments"></div>
+    <a href="The%20Fjord.html" id="resume" target="_blank" rel="noopener">Continue live from here <span>↗</span></a>
+  </div>
+  <div class="caption"><p id="description"></p><button id="crossing" hidden>Watch the crossing ↗</button><a target="_blank" rel="noopener" id="direct" href="films/encounter.mp4">Open film ↗</a></div>
+  <section id="shelf" aria-label="Select a study"></section>
+  <details id="guide">
+    <summary>Viewing guide</summary>
+    <div class="notes">
+      <section><h2>Watch</h2><p>Press Space to play or pause. Use the arrow keys to move two seconds, or comma and period to step through the 60 frames of a second. Press C for the shore, D to dim and F for fullscreen. Press Z during a crow formation to follow the eyes on the original film. Press again for the full frame. Escape returns to the guide.</p></section>
+      <section><h2>Compare</h2><p>Switch renderer or camera to keep the playhead. Native and Godot share the flight. Blender Cycles has its own flock, light and camera. Compare their feeling at the same time in Blue hour. The wipe in Stills uses the original PNGs. Choose a detail, then drag to pan.</p></section>
+      <section><h2>Stay</h2><p>Continue live opens the WebGL 2 study at the same world time. It carries on past the last recorded frame. Live flight visits the inlet as it is now. Press H there for controls.</p><a class="live" id="ordinary" href="The%20Fjord.html#natural" target="_blank" rel="noopener">Live without spectacles <span>↗</span></a></section>
+    </div>
+  </details>
+  <footer><small>THE FJORD &nbsp; / &nbsp; ENGINE STUDY</small>@@LINKS@@</footer>
+</main>
+<script id="catalog" type="application/json">@@CATALOG@@</script>
+<script>@@SCRIPT@@</script>
+</body></html>

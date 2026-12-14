@@ -4,6 +4,8 @@ Compare the [native player](../native/README.md) and [Godot](../godot/README.md)
 
 ## Prepare
 
+For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the two Vulkan players, moving and fixed views and a handoff to continuous flight.
+
 Build both players from the same source revision. Use Python 3.11 or later with the [flight study dependencies](../source/river/requirements.txt). The graphics checks use Vulkan, the EGL reference uses Node and OpenGL, and the window checks use Sway, swaymsg and wtype. The harness starts its own headless compositor. It never changes the host display configuration.
 
 Run here with `PLAYER`, `PACK` and `GODOT` set to absolute paths to the two executables and `Fjord.pack`, `SCENE` to the [flight working copy](../FLIGHT.md#build) with current sources and bakes, and `RUN` to a new output directory outside Git. Leave the display, power settings and other GPU load unchanged during a comparison. Run one command at a time.

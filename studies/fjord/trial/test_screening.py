@@ -1,0 +1,192 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from measure import godot_command, sha
+from screening.build import check_turn, media
+from screening.capture import encode, segments, verify, write_godot
+from screening.images import TURNS, track
+from screening.shots import FILMS, PLATES, RATE
+
+
+class Screening(unittest.TestCase):
+    def test_godot_export_only_draws_the_requested_frames(self):
+        command = godot_command("engine", "pack", "jobs", manual_draw=True)
+        split = command.index("--")
+        self.assertEqual(command[split + 1 :], ["pack", "jobs"])
+        for flag in ("--disable-render-loop", "--disable-vsync"):
+            self.assertIn(flag, command[:split])
+            self.assertNotIn(flag, godot_command("engine", "pack", "jobs"))
+
+    def test_render_segments_keep_the_same_world_clock_and_frame_count(self):
+        film = next(f for f in FILMS if f.name == "great")
+        shot = film.shot(True)
+        size = shot["width"] * shot["height"] * 4
+        start = 0
+        for segment in segments(shot, size * 3 * 41):
+            self.assertAlmostEqual(segment["at"], -10 + start / 60)
+            self.assertEqual(segment["moment"], 691)
+            self.assertTrue(segment["locked"])
+            self.assertTrue(0 < segment["frames"] <= 41)
+            start += segment["frames"]
+        self.assertEqual(start, film.frames)
+        with self.assertRaises(ValueError):
+            list(segments(shot, size))
+
+    def test_matched_times_and_names(self):
+        names = set()
+        for film in FILMS:
+            for _, when in film.marks:
+                self.assertTrue(0 <= round((when - film.start) * RATE) < film.frames)
+            if turn := TURNS.get(film.name):
+                begin, end, peak = turn
+                self.assertTrue(0 <= begin < peak < end <= film.frames / RATE)
+            for engine in ("native", "godot"):
+                for fixed in (False, True):
+                    key = film.stem(engine, fixed)
+                    self.assertNotIn(key, names)
+                    names.add(key)
+                    shot = film.shot(fixed)
+                    self.assertEqual(shot["at"], film.start)
+                    self.assertEqual(shot["locked"], fixed)
+        for plate in PLATES:
+            film = next(f for f in FILMS if f.name == plate.cue)
+            self.assertEqual(plate.moment, film.moment)
+            self.assertTrue(film.start <= plate.at < film.start + film.frames / RATE)
+        great = next(f for f in FILMS if f.name == "great")
+        self.assertEqual(round((9.6 - great.start) * RATE), 1176)
+        crossing = next(f for f in FILMS if f.name == "crossing")
+        shot = crossing.shot(False)
+        x, y, w, h = shot["crop"]
+        self.assertEqual((w, h), (shot["width"], shot["height"]))
+        self.assertEqual(x + w / 2, shot["canvas"][0] / 2)
+        self.assertLessEqual(y + h, shot["canvas"][1])
+
+    def test_hung_godot_segment_is_retried_once_before_encoding(self):
+        shot = dict(FILMS[0].shot(False), width=1, height=1, frames=1)
+        attempts = []
+
+        def draw(cmd, **kwargs):
+            (job,) = json.loads(Path(cmd[-1]).read_text())
+            frames = Path(job["raw"])
+            self.assertFalse(frames.exists())
+            attempts.append(job)
+            if len(attempts) == 1:
+                frames.write_bytes(b"lost")
+                print("ERROR: timeout", file=kwargs["stdout"], flush=True)
+                raise subprocess.TimeoutExpired(cmd, 1)
+            frames.write_bytes(b"good")
+            print("completed 1", file=kwargs["stdout"], flush=True)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            args = SimpleNamespace(scratch=tmp, godot="engine", pack="pack")
+            sink = Mock()
+            sink.wait.return_value = 0
+            with (Path(tmp) / "log").open("w") as log:
+                with patch("screening.capture.subprocess.run", side_effect=draw):
+                    write_godot(args, shot, log, {}, sink)
+                self.assertEqual(len(attempts), 2)
+                self.assertEqual(attempts[0], attempts[1])
+                sink.stdin.write.assert_called_once_with(b"good")
+                failure = subprocess.TimeoutExpired("engine", 1)
+                with patch(
+                    "screening.capture.subprocess.run", side_effect=failure
+                ) as run:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        write_godot(args, shot, log, {}, sink)
+                    self.assertEqual(run.call_count, 2)
+                    sink.stdin.write.assert_called_once_with(b"good")
+
+    def test_eyes_are_bounded_and_have_two_complete_tracks(self):
+        steady = track([[1920, 1080]] * 90, 864)
+        self.assertEqual(steady, [14880, 8370] * 90)
+        clipped = track([[3840, 2160]] * 90, 864)
+        self.assertEqual(clipped, [29760, 16740] * 90)
+        shot = {
+            "begin": 15,
+            "end": 104,
+            "peak": 30,
+            "width": 864,
+            "fixed": clipped,
+            "moving": steady,
+        }
+        check_turn(shot)
+        for bad in ([], steady[:-1], steady[:-1] + [16741], [-1] + steady[1:]):
+            with self.assertRaises(ValueError):
+                check_turn({**shot, "fixed": bad})
+        with self.assertRaises(ValueError):
+            track([[0, 0]] * 50 + [[3840, 2160]] * 50, 864)
+
+    def test_picture_contract(self):
+        data = {
+            "width": 3840,
+            "height": 2160,
+            "nb_frames": "120",
+            "start_time": "0",
+            "duration": "2",
+            "r_frame_rate": "60/1",
+            "color_primaries": "bt709",
+            "color_space": "bt709",
+            "color_transfer": "iec61966-2-1",
+            "color_range": "tv",
+            "pix_fmt": "yuv420p",
+            "codec_name": "h264",
+        }
+
+        def probe(**values):
+            raw = json.dumps({"streams": [{**data, **values}]})
+            with patch("screening.capture.subprocess.check_output", return_value=raw):
+                return verify(Path("test.mp4"), (3840, 2160), 120)
+
+        self.assertEqual(probe(), data)
+        for key, value in (
+            ("nb_frames", "119"),
+            ("duration", "1.5"),
+            ("color_transfer", "bt709"),
+            ("width", 1920),
+            ("start_time", "1.0"),
+            ("r_frame_rate", "30/1"),
+        ):
+            with self.assertRaises(ValueError):
+                probe(**{key: value})
+        for codec in ("libx264", "h264_nvenc"):
+            args = encode("test.mp4", (3840, 2160), codec, "pipe:0")
+            self.assertEqual(args[args.index("-c:v") + 1], codec)
+            self.assertIn("iec61966-2-1", args)
+
+    def test_rejects_replaced_film_or_camera(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "films").mkdir()
+            path = folder / "films/encounter.mp4"
+            path.write_bytes(b"recorded")
+            film = FILMS[0]
+            record = {
+                "engine": "native",
+                "shot": film.shot(False),
+                "bytes": 8,
+                "sha256": sha(path),
+                "pack": "abc",
+            }
+            side = path.with_suffix(".json")
+            side.write_text(json.dumps(record))
+            with patch("screening.build.verify"):
+                seen = set()
+                item = media(folder, film, "native", False, seen)
+                self.assertEqual(item["src"], "films/encounter.mp4")
+                self.assertEqual(seen, {"abc"})
+                path.write_bytes(b"altered!")
+                with self.assertRaises(ValueError):
+                    media(folder, film, "native", False, seen)
+                path.write_bytes(b"recorded")
+                side.write_text(json.dumps({**record, "shot": film.shot(True)}))
+                with self.assertRaises(ValueError):
+                    media(folder, film, "native", False, seen)
+
+
+if __name__ == "__main__":
+    unittest.main()

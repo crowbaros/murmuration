@@ -1,0 +1,280 @@
+import argparse
+import base64
+import io
+import json
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+from measure import sha
+from walls import CASES
+
+from .capture import verify
+from .shots import DISPLAYS, FILMS, PLATES, RATE
+
+HERE = Path(__file__).resolve().parent
+
+
+def element(name):
+    return (HERE / ("guide." + name)).read_text()
+
+
+def preview(image):
+    buffer = io.BytesIO()
+    image.save(buffer, "WEBP", quality=90, method=4)
+    return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode(
+        "ascii"
+    )
+
+
+def photo(image):
+    image = image.convert("RGB")
+    image.thumbnail((1960, 1320), Image.Resampling.LANCZOS)
+    thumb = ImageOps.fit(image, (384, 216), method=Image.Resampling.LANCZOS)
+    return [preview(thumb), preview(image)]
+
+
+def poster(movie, second):
+    raw = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-ss",
+            str(second),
+            "-i",
+            movie,
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=iw:ih:in_color_matrix=bt709",
+            "-c:v",
+            "png",
+            "-f",
+            "image2pipe",
+            "pipe:1",
+        ],
+        timeout=45,
+    )
+    with Image.open(io.BytesIO(raw)) as image:
+        return photo(image)
+
+
+def check_turn(turn):
+    first, last = turn["begin"], turn["end"]
+    width = turn["width"]
+    if not (0 <= first <= turn["peak"] <= last and 0 < width <= 3840):
+        raise ValueError("Invalid eye study")
+    for path in (turn["moving"], turn["fixed"]):
+        if len(path) != (last - first + 1) * 2:
+            raise ValueError("Incomplete camera path")
+        for x, y in zip(path[::2], path[1::2], strict=True):
+            if not (
+                0 <= x <= 10 * (3840 - width)
+                and 0 <= y <= 10 * (2160 - width * 9 // 16)
+            ):
+                raise ValueError("Crop outside original picture")
+
+
+def media(root, film, engine, fixed, digests):
+    filename = "films/" + film.stem(engine, fixed) + ".mp4"
+    movie = root / filename
+    metadata = json.loads(movie.with_suffix(".json").read_text())
+    shot = film.shot(fixed)
+    size = (shot["width"], shot["height"])
+    if metadata["shot"] != shot or metadata["engine"] != engine:
+        raise ValueError("Unexpected flight in " + filename)
+    if metadata["bytes"] != movie.stat().st_size or sha(movie) != metadata["sha256"]:
+        raise ValueError("Film differs from its recording in " + filename)
+    digests.add(metadata["pack"])
+    verify(movie, size, film.frames)
+    return {"src": filename, "height": shot["height"]}
+
+
+def reels(root, include, art):
+    eyes = json.loads((root / "eyes.json").read_text())
+    digests = set()
+    for film in FILMS:
+        if include and film.name not in include:
+            continue
+        versions = {}
+        for name in ["native"] if film.key else ["native", "godot"]:
+            versions[name] = {
+                "moving": media(root, film, name, False, digests),
+                "fixed": media(root, film, name, True, digests),
+            }
+        if len(digests) != 1:
+            raise ValueError("Different scene packs in the film set")
+        if film.name == "encounter" and (root / "films/cycles.mp4").exists():
+            verify(root / "films/cycles.mp4", (3840, 2160), film.frames)
+            versions["cycles"] = {"moving": {"src": "films/cycles.mp4", "height": 2160}}
+        for label, at in film.marks:
+            if not film.start <= at < film.start + film.frames / RATE:
+                raise ValueError("Marker outside film at " + label)
+        row = {
+            "id": film.name,
+            "cue": film.cue,
+            "title": film.title,
+            "caption": film.caption,
+            "moment": film.moment,
+            "at": film.start,
+            "frames": film.frames,
+            "thumb": film.poster,
+            "marks": film.marks,
+            "versions": versions,
+        }
+        if film.key:
+            at = 0.96 if film.name == "crossing" else 840
+            art[film.poster] = poster(root / versions["native"]["moving"]["src"], at)
+        if film.name == "crossing":
+            data = json.loads((root / "crossing/crossing.json").read_text())
+            shot = film.shot(False)
+            row["wall"] = shot["crop"] + shot["canvas"]
+            row["centre"] = [data[view]["crossing"] for view in ("moving", "shore")]
+        if film.name in eyes:
+            check_turn(eyes[film.name])
+            row["turn"] = eyes[film.name]
+        yield row
+
+
+def images(root, files, key, size, art):
+    for filename in files.values():
+        with Image.open(root / filename) as picture:
+            if picture.size != tuple(size):
+                raise ValueError("Unexpected image size for " + filename)
+            if key not in art:
+                art[key] = photo(picture)
+            else:
+                picture.verify()
+
+
+def stills(root, art):
+    for plate in PLATES:
+        files = {
+            name: f"stills/{plate.name}-{name}.png" for name in ("native", "godot")
+        }
+        cycles = f"stills/{plate.name}-cycles.png"
+        if (root / cycles).exists():
+            files["cycles"] = cycles
+        size = [3840, 2160]
+        images(root, files, plate.name, size, art)
+        yield {
+            "id": plate.name,
+            "title": plate.title,
+            "cue": plate.cue,
+            "moment": plate.moment,
+            "at": plate.at,
+            "thumb": plate.name,
+            "images": files,
+            "size": size,
+            "focus": [plate.x, plate.y],
+        }
+
+
+def walls(root, art):
+    metadata = json.loads((root / "walls/results.json").read_text())
+    moments = {
+        "great": 691,
+        "awakening": 1083,
+        "passage": 691,
+        "gathering": 590,
+        "encounter": 691,
+        "crosswind": 1200,
+        "alongside": 1150,
+    }
+    for name, title in DISPLAYS:
+        row = metadata[name]
+        (width, height), rects, cue, at = CASES[name]
+        panels = ",".join(f"{w}x{h}+{x}+{y}" for x, y, w, h in rects)
+        if (row["size"], row["panels"], row["cue"], row["at"]) != (
+            f"{width}x{height}",
+            panels,
+            cue,
+            at,
+        ):
+            raise ValueError("Wrong view settings for " + name)
+        seams = []
+        for x, y, w, h in rects:
+            if x > 0:
+                seams.append([x / width, (y + h / 2) / height])
+            if y > 0:
+                seams.append([(x + w / 2) / width, y / height])
+        if name == "eight":
+            seams = [[0.5, 0.5], [0.5, 0.25], [0.5, 0.75]]
+        if name == "landscape-portrait":
+            seams = [[3840 / width, 0.5], [3896 / width, 0.5]]
+        files = {
+            "whole": "walls/" + name + "-whole.png",
+            "tiled": "walls/" + name + ".png",
+        }
+        thumb = "wall-" + name
+        size = [width, height]
+        images(root, files, thumb, size, art)
+        yield {
+            "id": name,
+            "title": title,
+            "cue": cue,
+            "moment": moments[cue],
+            "at": at,
+            "thumb": thumb,
+            "images": files,
+            "size": size,
+            "seams": seams,
+            "edge": row["edge"],
+            "views": len(rects),
+            "rects": rects,
+        }
+
+
+def build(root, include):
+    art = {}
+    catalog = {
+        "film": list(reels(root, include, art)),
+        "plate": list(stills(root, art)),
+        "wall": list(walls(root, art)),
+    }
+    if not (root / "The Fjord.html").is_file():
+        raise FileNotFoundError("The Fjord.html")
+    links = [
+        ("RESTART.md", "Native player"),
+        ("CREDITS.txt", "Credits"),
+        ("SHA256SUMS.txt", "Checksums"),
+    ]
+    template = (
+        element("html")
+        .replace("@@STYLE@@", element("css"))
+        .replace("@@SCRIPT@@", element("js"))
+        .replace(
+            "@@LINKS@@",
+            "".join(
+                f'<a href="{name}" target="_blank" rel="noopener">{label}</a>'
+                for name, label in links
+                if (root / name).is_file()
+            ),
+        )
+    )
+    content = json.dumps(
+        {**catalog, "art": art}, ensure_ascii=False, separators=(",", ":")
+    ).replace("</", "<\\/")
+    page = template.replace("@@CATALOG@@", content)
+    dest = root / "Murmuration.html"
+    dest.write_text(page)
+    (root / "catalog.json").write_text(
+        json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
+    )
+    print(
+        "Films, stills, displays",
+        *[len(group) for group in catalog.values()],
+        "bytes",
+        dest.stat().st_size,
+    )
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("output", type=Path)
+    cli.add_argument("--films", nargs="+", choices=[m.name for m in FILMS])
+    args = cli.parse_args()
+    build(args.output, args.films)

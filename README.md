@@ -10,7 +10,7 @@ Murmuration is a generative screensaver and standalone experience in development
 
 **Phase I · Visual review.** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction.
 
-**Experiments for review.** Build the [Blender reference](studies/fjord/README.md) or the [continuous flight study](studies/fjord/FLIGHT.md). The latter runs as a self-contained WebGL 2 file. The native engine trial and CrowbarOS integration are still ahead.
+**Phase II · Engine studies.** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md) and [Godot study](studies/fjord/godot/README.md) draw the same flight with Vulkan. [Compare the takes](studies/fjord/trial/screening/README.md) and [measure the players](studies/fjord/trial/README.md). Visual approval, the engine choice and CrowbarOS integration remain open.
 
 ## Where to start
 
@@ -24,7 +24,7 @@ Murmuration is a generative screensaver and standalone experience in development
 | Evaluate high resolution, wide displays and power use | [Performance](PERFORMANCE.md) |
 | Follow the milestones and review criteria | [Roadmap](ROADMAP.md) |
 
-For this review, tell us which frame you would leave on your desk, where the illusion breaks and what you would want to see moving. The most useful feedback names a frame and a detail.
+In Blue hour, watch the bill and the great wings at 18.8 seconds. As they dissolve, follow the Witness into the clear at 34.3 seconds. Stay a few minutes longer. Tell us where you would leave the camera and where the illusion breaks. A shot name, time and detail help us find the moment.
 
 ## Contributing and reuse
 
