@@ -34,91 +34,12 @@ vec2 rotate2(vec2 q, float a) {
 float mixedPanels(float aspect) {
     return smoothstep(1.831, 2.031, aspect) * (1. - smoothstep(2.262, 2.506, aspect));
 }
-float figureScale(int kind) {
-    return clamp(uView.z * (kind == 1 ? .628 : .701), .18, 1.);
+float plumeScale() {
+    return clamp(uView.z * .701, .18, 1.);
 }
-vec2 socket(vec2 point) {
-    return (point - vec2(.274, .0689)) / vec2(.0217, .0158);
-}
-vec3 unison(float t, vec4 shape) {
-    vec3 p = shape.xyz;
-    float depth = uBand.y;
-    float scale = .251 + .008 * uWind.z;
-    float sweep = .278 + .066 * sin(.56 * t + uWind.z);
-    float attitude = .093 + .02 * cos(.637 * t);
-    float offset = .009 * sin(.84 * t + .91);
-    float side = sign(p.z);
-    float span = abs(p.z);
-    if (shape.w > .5) {
-        float wave = t * .695 + .307 + uWind.z * .17;
-        float bend = .119 * side;
-        float shoulder = .355 * cos(wave) + bend + .117;
-        float elbow = .356 * cos(wave - .327) + bend + .136;
-        float tip = .385 * cos(wave - .744) + bend - .053;
-        float lengthA = min(.348, span);
-        float lengthB = clamp(span - .348, 0., .319);
-        float lengthC = max(0., span - .667);
-        float reach = lengthA * cos(shoulder) + lengthB * cos(elbow) + lengthC * cos(tip);
-        float lift = lengthA * sin(shoulder) + lengthB * sin(elbow) + lengthC * sin(tip);
-        float drive = sin(wave - .113);
-        float feather = (shape.w - .791) / .027;
-        if (shape.w > .74) {
-            float flex = smoothstep(.487, 1.04, span);
-            float split = (feather - 4.8) * .008 * flex;
-            p.x *= 1. - .075 * flex;
-            p.x -= .035 * flex * span;
-            p.x += split;
-            p.y += .047 * drive * flex + .016 * flex * sin(.427 * feather + t * .79);
-        }
-        p.x += (-.062 + .059 * drive - .061 * side) * span - .038 * span * span;
-        p.z = side * reach;
-        p.y += lift + (.267 - .093 * drive) * span * (p.x + .173 * span);
-    } else if (shape.w > .19) {
-        float spread = .607 + .113 * cos(.79 * t + .6);
-        p.y += p.z * spread;
-        p.z *= 1.071;
-        p.x *= 1.097;
-    }
-    float head = .021 * smoothstep(.102, .265, p.x);
-    float bill = smoothstep(.334, .497, p.x);
-    float intent = envelope(t, -4.61, -1.68, 1.84, 4.52);
-    float nod = .129 * intent * smoothstep(.12, .291, p.x);
-    p.y += head - (.019 + .012 * intent) * bill * bill;
-    p.y -= nod * (p.x - .274);
-    p.y += .013 * intent * bell((p.x - .311) / .053) * smoothstep(.053, .126, p.y);
-    p.x *= 1.069;
-    p.x += .013 * bill;
-    p.xy = rotate2(p.xy, attitude);
-    p.xz = rotate2(p.xz, -sweep);
-    p.y += offset;
-    vec3 mark = vec3(.274 * 1.069, .0689 + .021, 0.);
-    mark.xy = rotate2(mark.xy, attitude);
-    mark.xz = rotate2(mark.xz, -sweep);
-    mark.y += offset;
-    vec2 d = p.xy - mark.xy * (1. + p.z * scale) / (1. + mark.z * scale);
-    float focus = envelope(t, -3.46, -1.56, 1.26, 3.08);
-    float brow = .43 * focus;
-    vec2 opening = vec2(d.x, d.y + brow * d.x);
-    vec2 axis = mix(vec2(1.), vec2(1.397, .475), focus);
-    vec2 relative = opening / axis;
-    float radius = sqrt(.000004 + dot(relative, relative));
-    float gap = .0261 * focus;
-    float clear = (sqrt(radius * radius + gap * gap) / radius - 1.) * bell(radius / .053);
-    vec2 delta = clear * opening;
-    delta.y -= brow * delta.x;
-    p.xy += delta;
-    vec2 orbit = socket(shape.xy);
-    if (dot(orbit, orbit) < 1. && shape.w < .17) {
-        vec2 pupil = vec2(.0081 + .0157 * orbit.x, .0037 + .0091 * orbit.y);
-        pupil.y -= .343 * pupil.x;
-        p.xy += (pupil - d - delta) * focus;
-    }
-    p = depth * scale * vec3(p.x, p.z, p.y);
-    p += vec3(1.071 * sin(p.x * .071 + p.y * .09 + .895 * t),
-              2.38 * sin(.07 * p.x + .11 * p.y - 1.34 * t),
-              1.003 * cos(.086 * p.z + .062 * p.y + 1.23 * t));
-    return p;
-}
+
+#include "great.glsl"
+
 vec3 feather(float t, vec4 seed, vec3 h) {
     float base = seed.x;
     float side = seed.w >= 0. ? 1. : -1.;
@@ -491,20 +412,16 @@ vec3 course(float seconds, vec3 h) {
     float depth = uBand.y;
     float seed = uShape.y;
     float glide = uBand.w;
-    float q = seconds;
-    float t = q * uWind.w;
+    float t = seconds * uWind.w;
     vec4 first = aFirst / 5500., last = aLast / 5500.;
-    if (int(uShape.x) == 8) return rollingFront(q, first, h);
+    if (int(uShape.x) == 8) return rollingFront(seconds, first, h);
     if (int(uShape.x) == 7) return overCape(t, first, h);
+    if (kind == 1) return greatCrow(t, h);
     if (kind == 7) return breach(t, h);
     if (kind == 8) return awaken(t, h);
     if (uFlow.w > 3.5) return transit(t, first, h);
     if (uFlow.w > 2.5) return driftPast(t, first, h);
     if (uFlow.w > 1.5) return corridor(t, first, h);
-    float gap = first.y * .417 + .63 * first.w + .52 * first.x;
-    float f = kind == 0
-                  ? 0.
-                  : smoothstep(-7.6, -1.86, t - gap) * (1. - smoothstep(2.13 + gap * .42, 8.37, t));
     vec4 seedA = first;
     if (kind == 0 && int(uShape.x) == 6) {
         seedA = vec4((h.x - .5) * 1.88, rotate2(first.yz, uSeed.z), h.z * 2. - 1.);
@@ -525,34 +442,24 @@ vec3 course(float seconds, vec3 h) {
         freeFlight.z *= .81 + .44 * uFlow.z;
         freeFlight.x += 19. * wind * lee;
     }
-    float pan = 0.;
-    vec3 goal = vec3(0.);
-    if (kind == 1) {
-        goal = unison(t, aSculpture / 28000.);
-        height = mix(height, .336, smoothstep(-14., -3., t) * (1. - smoothstep(3., 14., t)));
-        pan = depth * .021;
-    } else if (kind == 2) {
-        goal = feather(t, first, h);
-    } else if (kind >= 3)
-        f = 0.;
-    float lateral = uBand.z * q;
-    if (kind == 1) lateral += 122. * smoothstep(3.2, 16.4, q);
-    vec3 p = mix(freeFlight, goal, f);
+    vec3 p = freeFlight;
+    float draw = 0.;
+    if (kind == 2) {
+        float gap = first.y * .417 + .63 * first.w + .52 * first.x;
+        draw = smoothstep(-7.6, -1.86, t - gap) * (1. - smoothstep(2.13 + gap * .42, 8.37, t));
+        p = mix(freeFlight, feather(t, first, h), draw);
+    }
     float eddy = sin(t * .194 + seed + .69 * h.z);
-    p.y += depth + 19. * eddy * (1. - .64 * f);
-    p.x = glide * (pan + p.x + lateral);
-    if (kind == 1 || kind == 2) {
-        float span = figureScale(kind);
+    p.y += depth + 19. * eddy * (1. - .64 * draw);
+    p.x = glide * (p.x + uBand.z * seconds);
+    if (kind == 2) {
+        float span = plumeScale();
         float enter = envelope(t, -17.3, -5.7, 5.8, 17.6);
         float portrait = 1. - smoothstep(.64, 1.56, uView.z);
         float depthScale = mix(1., 1. / span, enter);
         p.y *= depthScale;
-        if (kind == 2) {
-            p.xz = rotate2(p.xz, .58 * portrait * enter);
-            height = mix(height, .347, portrait * enter);
-        } else {
-            p.x -= .121 * glide * mixedPanels(uView.z / uView.w) * enter * p.y / lens;
-        }
+        p.xz = rotate2(p.xz, .58 * portrait * enter);
+        height = mix(height, .347, portrait * enter);
         p.x += enter * portrait * uView.x * p.y / lens;
     }
     p.z += eye.z + height * p.y / lens;
@@ -616,7 +523,7 @@ void main() {
     axis.xz -= axis.y * viewDirection;
     fwd.xz -= fwd.y * viewDirection;
     float frameSize = .554 * (.89 + .242 * h.x) * uSeed.w;
-    if (int(uWind.y) == 1) frameSize = .621 * (.881 + .242 * h.x) * (.937 + .067 * uSeed.w);
+    if (int(uWind.y) == 1) frameSize = greatWingspan(h.x);
     float size = frameSize * lens * uPixels.y / (uView.w * p.y);
     float beat =
         turn * (phaseTime * (2.73 + 1.21 * h.y) + h.x) + .58 * sin(2.71 * phaseTime + turn * h.z);
@@ -648,9 +555,10 @@ void main() {
 #endif
     float ventral = abs(dot(axis, vec3(0., 1., .159)));
     float sheen = .5 + .5 * sin(.54 * p.x + .061 * p.z + .71 * p.y + phaseTime * .54);
-    float scaleDepth = (int(uWind.y) == 1 || int(uWind.y) == 2)
-                           ? mix(1., figureScale(int(uWind.y)), envelope(t, -17.3, -5.7, 5.8, 17.6))
-                           : 1.;
+    float scaleDepth = 1.;
+    if (int(uWind.y) == 1) scaleDepth = greatScale();
+    if (int(uWind.y) == 2)
+        scaleDepth = mix(1., plumeScale(), envelope(t, -17.3, -5.7, 5.8, 17.6));
     float fog = smoothstep(182., 1780., p.y * scaleDepth) * (.4 + uLight.w * .47);
     vec3 colour = mix(vec3(.022, .032, .054) + vec3(.013, .019, .022) * (sheen + ventral),
                       vec3(.181, .237, .312), fog);
@@ -662,14 +570,7 @@ void main() {
     vec3 skyLight = mix(vec3(.171, .227, .337), vec3(.563, .35, .171), uLight.x);
     colour += skyLight * lift * dorsal * (.153 + .527 * sheen * sheen) * (.513 + .487 * uBeam.z);
     colour *= 1. - .65 * uLight.y;
-    if (int(uWind.y) == 1) {
-        vec2 iris = socket(aSculpture.xy / 28000.);
-        float focus = envelope(t, -1.73, -.74, .64, 1.47);
-        vec2 glint = iris - vec2(-.34 * uBand.w + .313 * t, .29);
-        float flash = 1.571 * ellipse(glint / vec2(.395, .426)) * (ventral + .34 * sheen);
-        colour = mix(colour, .224 * colour + vec3(.798, .898, 1.) * flash,
-                     focus * (1. - smoothstep(.57, 1.21, length(iris))));
-    }
+    if (int(uWind.y) == 1) colour = greatPlumage(colour, p, t, ventral, sheen);
     if (int(uWind.y) == 8) colour = dawnPlumage(colour, t, h, ventral, sheen);
     if (int(uWind.y) == 7) {
         vec4 whale = aWhale / 28672.;

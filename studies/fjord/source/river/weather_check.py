@@ -95,11 +95,11 @@ def shoreline(camera):
     assert max(peaks) < 10
 
 
-def foreshadow(camera):
+def foreshadow(camera, locked):
     time = 403
 
     def band_at(offset):
-        shot = camera.fetch(offset, time, locked=True)
+        shot = camera.fetch(offset, time, locked=locked)
         school = max(
             (b for b in shot["flocks"] if abs(b["uBand"][0] - offset) < 1),
             key=lambda b: b["number"],
@@ -115,26 +115,37 @@ def foreshadow(camera):
     def field():
         return np.frombuffer(camera.penumbra.read(), "u1").reshape(-1, 4)
 
-    arrival = band_at(-19)
-    camera.paint(arrival, "flock")
-    assert not np.any(coverage())
-    fog = camera.read()
-    density = field()
-    assert np.all(density[:, :3] >= density[:, 1:])
-    assert np.all(density.max(axis=0) > 18)
-    assert np.any(density[:, 0] > density[:, 3])
+    for tick in range(-50, -33):
+        camera.paint(band_at(tick / 2), "flock")
+        if np.any(coverage()):
+            break
+    else:
+        raise AssertionError("The approaching flock never came into view")
+
+    shadows = []
+    for lead in (2.5, 2.0, 1.5, 1.0, 0.5):
+        arrival = band_at(tick / 2 - lead)
+        camera.paint(arrival, "flock")
+        assert not np.any(coverage())
+        fog = camera.read()
+        density = field()
+        assert np.all(density[:, :3] >= density[:, 1:])
+        assert np.all(density.max(axis=0) > 18)
+        assert np.any(density[:, 0] > density[:, 3])
+        camera.paint(arrival, "quiet")
+        assert not np.any(field())
+        empty = camera.read()
+        shadow = empty.astype(float) - fog
+        assert shadow.mean() > 0.22 and shadow.max() > 5
+        shadows.append(shadow.mean())
+        arrival["flocks"] = []
+        camera.paint(arrival, "flock")
+        assert np.array_equal(camera.read(), empty)
+        assert not np.any(field())
+    print("Shadow before the first visible bird", tick / 2, np.round(shadows, 3))
+    assert np.all(np.diff(shadows) > 0)
     camera.paint(band_at(-6), "flock")
     assert np.count_nonzero(coverage()) > 200
-    camera.paint(arrival, "quiet")
-    assert not np.any(field())
-    empty = camera.read()
-    shadow = empty.astype(float) - fog
-    print("Shadow before the first visible bird", np.round(shadow.mean(), 3))
-    assert shadow.mean() > 0.22 and shadow.max() > 5
-    arrival["flocks"] = []
-    camera.paint(arrival, "flock")
-    assert np.array_equal(camera.read(), empty)
-    assert not np.any(field())
 
 
 def rainfall(camera):
@@ -246,7 +257,8 @@ def main():
         rain_front(camera)
         summit(camera)
         shoreline(camera)
-        foreshadow(camera)
+        foreshadow(camera, locked=True)
+        foreshadow(camera, locked=False)
         rainfall(camera)
         ripples(camera)
         boundaries(camera)

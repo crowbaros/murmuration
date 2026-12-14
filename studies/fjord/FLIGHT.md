@@ -2,7 +2,7 @@
 
 Open **The Fjord.html** locally in a current browser with WebGL 2, WebP and gzip decompression streams. Give the still a moment to give way to the live inlet. The file contains the meshes, textures, shaders and flight data. It can play offline. There is no soundtrack.
 
-This is an experiment in directing a shot that can continue for hours. Over the lower inlet several Cycles views overlap, each projected at its own distance. In the high country eight ranges from the same Blender scene are drawn as three-dimensional terrain. Mist covers the transition between them. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. The flock lowers its bill and leaves a sliver of sky around a dark group of birds under the brow. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
+This is an experiment in directing a shot that can continue for hours. Over the lower inlet several Cycles views overlap, each projected at its own distance. In the high country eight ranges from the same Blender scene are drawn as three-dimensional terrain. Mist covers the transition between them. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
 
 ## Watch
 
@@ -58,7 +58,9 @@ In *The Last Bird*, a flock slips behind the near headland. The Witness turns on
 
 In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
 
-For *The Great Crow*, start with `#great&seed=9801&moment=691&from=681`. Watch the bill take shape against the clouds. Just before the downstroke, look for a sliver of sky under the brow. A replay saved during the approach includes the lead into the turn. Use `#from=383` for an unprompted visit from the other side.
+For *The Great Crow*, start with `#great&seed=9801&moment=691&from=681`. Watch the forward edge of the flock. The bill closes and tips down. A sliver of sky opens beneath the brow and a few birds catch the light inside the dark eye. The head holds steady while the far wing rises above the ridge and the near wing sweeps low over the water. Follow the outer feathers as they unravel into separate streams.
+
+Add `&locked` to watch from shore. A replay saved during the approach includes the lead into the turn. Use `#from=378` for an unprompted visit from the other side. Watch the mist darken at the headland before the first birds clear the trees. Try `#from=8199` to see the bill pass below the Moon. The small reflection in the eye follows the available moonlight and fades under cloud. Tall views place the flock farther out over the water for the whole crossing. Joined panels use the shape of the full view to set this distance.
 
 In *The Awakening*, 38,170 paths turn through the volume of a crow’s head. Look along the bill to the first glint. As the head turns, the opposite eye catches the light. The flock looks straight at the shore for a beat. Both eyes blink and the birds peel away in streams. The head and bill share the Witness’s anatomical sections. The birds at the brow, around the eyes and along the ridges of the bill keep moving through the turn.
 
@@ -124,6 +126,7 @@ python source/river/falls_check.py
 python source/river/crosswind_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
+python source/river/great_check.py
 python source/river/awakening_check.py
 python source/river/gathering_check.py
 python source/river/glide_check.py
@@ -134,13 +137,15 @@ python source/river/scope.py review/moving --view encounter --moment 691 --at 0 
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
 
-The weather check samples the wrap points of the moving textures in five skies. It measures the brightness change across the far waterline, the rate of change of ripples at two distances and the response of the waterfall to upstream rain. It tests that an incoming flock shades the mist before it enters the frame, that the shadow clears when the flock leaves and that bird positions shift with distance on a sideways camera move.
+The weather check samples the wrap points of the moving textures in five skies. It measures the brightness change across the far waterline, the rate of change of ripples at two distances and the response of the waterfall to upstream rain. In both camera views it finds the first visible birds in a crossing and samples the shadow five times before they appear. It checks that the mist darkens during the approach, that the shadow clears when the flock leaves and that bird positions shift with distance on a sideways camera move.
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 
 The coastal flight tests check the space between visits to a landmark, the path and speed of each small group and the position of the Moon during a long look across two or three panels. The weather check measures the light across a rain front as the camera passes a headland.
 
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
+
+The Great Crow check follows the birds through the approach, bank and dispersal in portrait, landscape and panoramic views. It measures speed, acceleration, height, the separation of the two wings in depth and the motion of the head through the downstroke. In both camera views it checks the angle of the bill, the slope of the eye, the light beneath the brow and the glint in the eye. It compares that glint on clear and overcast nights.
 
 The Awakening check follows both eyes in depth, measures the slope of the brows and checks that the nearer eye narrows and opens again. It samples light in both eyes before, during and after the blink. It measures speed, acceleration and height as the flock turns. In both crow formations it checks the position of the eyes and the bill against the edges and joins of the sample layouts.
 
@@ -173,6 +178,10 @@ python source/river/record.py review/landing.mp4 --view landing --moment 1275 --
 python source/river/record.py review/last.mp4 --view last --moment 1091 --seconds 102 --samples 7
 python source/river/record.py review/great.mp4 --view great --moment 691 --seed 9801 --at -10 --seconds 40 --samples 7
 python source/river/record.py review/great-shore.mp4 --view great --moment 691 --seed 9801 --at -10 --seconds 40 --samples 7 --locked
+python source/river/record.py review/crossing.mp4 --width 7680 --height 2160 --moment 387 --seconds 52 --samples 7
+python source/river/record.py review/crossing-shore.mp4 --width 7680 --height 2160 --moment 387 --seconds 52 --samples 7 --locked
+python source/river/record.py review/moonlight.mp4 --moment 8199 --seconds 42 --samples 7
+python source/river/record.py review/moonlight-shore.mp4 --moment 8199 --seconds 42 --samples 7 --locked
 python source/river/record.py review/awakening.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7
 python source/river/record.py review/awakening-shore.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7 --locked
 python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7
