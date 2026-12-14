@@ -21,7 +21,8 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     drop(pack);
     let layout = options.layout()?;
-    let flight = Flight::new(&options, &world, renderer.limit)?;
+    let mut load = crate::quality::Load::default();
+    let mut flight = Flight::new(&options, &world, renderer.limit)?;
     let verbose = options.stats || options.task == Task::Bench;
     if verbose {
         let info = renderer.adapter.get_info();
@@ -51,7 +52,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     if trial {
         writeln!(
             out,
-            "frame,world_s,elapsed_ms,interval_ms,work_ms,plan_ms,submit_ms,gpu_ms,paths,draws,buffer_w,buffer_h"
+            "frame,world_s,elapsed_ms,interval_ms,work_ms,plan_ms,submit_ms,gpu_ms,paths,draws,buffer_w,buffer_h,detail"
         )?;
     }
     let period = Duration::from_secs_f64(1. / options.fps as f64);
@@ -97,7 +98,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             if index >= 0 {
                 writeln!(
                     out,
-                    "{index},{:.7},{:.5},{:.5},{:.5},{:.5},{:.5},{gpu:.5},{},{},{},{}",
+                    "{index},{:.7},{:.5},{:.5},{:.5},{:.5},{:.5},{gpu:.5},{},{},{},{},{:?}",
                     flight.time(elapsed),
                     ms(end - origin),
                     ms(end - last),
@@ -107,11 +108,15 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
                     plan.paths,
                     plan.draws,
                     plan.buffer[0],
-                    plan.buffer[1]
+                    plan.buffer[1],
+                    flight.detail
                 )?;
                 if index % 300 == 0 {
                     out.flush()?;
                 }
+            }
+            if options.adaptive && load.observe(&mut flight.detail, ms(end - begin), ms(period)) {
+                eprintln!("frame={index} detail={:?}", flight.detail);
             }
             last = end;
             next = deadline(next, begin, period);

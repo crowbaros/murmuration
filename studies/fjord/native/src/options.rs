@@ -70,6 +70,15 @@ pub struct Options {
     pub single_sample: bool,
     #[arg(
         long,
+        value_enum,
+        default_value = "full",
+        help = "Cloud, reflection and distant flock detail"
+    )]
+    pub detail: crate::quality::Detail,
+    #[arg(long, help = "Adjust background detail under sustained load")]
+    pub adaptive: bool,
+    #[arg(
+        long,
         default_value = "Fjord.png",
         help = "PNG destination for a still"
     )]
@@ -173,6 +182,10 @@ impl Options {
         ensure!(
             !self.uncapped || self.task == Task::Bench,
             "--uncapped requires bench"
+        );
+        ensure!(
+            !self.adaptive || matches!(self.task, Task::Bench | Task::Watch),
+            "--adaptive requires watch or bench"
         );
         self.layout()?;
         Ok(())

@@ -369,7 +369,7 @@ impl View {
             }
         }
         let [bx, by, _, height] = bg.get("uFilm");
-        let stride = (height / 519.).round().clamp(2., 6.) as u32;
+        let stride = (height / 519.).round().clamp(2., 6.) as u32 + scene.cloud_step;
         let size = bg.get::<2>("uPixels").map(|v| v as u32);
         let mut cloud = Pass::new(
             "uDeck",

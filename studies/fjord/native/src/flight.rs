@@ -8,6 +8,7 @@ use std::time::Instant;
 
 pub struct Flight {
     pub shot: Shot,
+    pub detail: crate::quality::Detail,
     schedule: Schedule,
     start: Instant,
     pub paused: bool,
@@ -51,6 +52,7 @@ impl Flight {
             limit,
         };
         Ok(Self {
+            detail: options.detail,
             shot,
             schedule,
             start: Instant::now(),
@@ -96,7 +98,8 @@ impl Flight {
             time: self.time(elapsed),
             ..self.shot.clone()
         };
-        let scene = world.scene(&request)?;
+        let mut scene = world.scene(&request)?;
+        self.detail.apply(&mut scene);
         Plan::new(&scene, views, samples, self.shot.limit)
     }
 

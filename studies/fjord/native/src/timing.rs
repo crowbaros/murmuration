@@ -9,7 +9,7 @@ use wgpu as w;
 pub struct Timer {
     query: w::QuerySet,
     resolve: w::Buffer,
-    result: w::Buffer,
+    pub result: w::Buffer,
     period: f64,
 }
 
@@ -55,6 +55,10 @@ impl Timer {
         });
         device.poll(w::PollType::wait_indefinitely())?;
         rx.recv()??;
+        self.mapped_ms()
+    }
+
+    pub fn mapped_ms(&self) -> Result<f64> {
         let range = self.result.slice(..).get_mapped_range()?;
         let values: &[u64] = bytemuck::cast_slice(&range);
         let elapsed = values[1].wrapping_sub(values[0]) as f64 * self.period * 1e-6;

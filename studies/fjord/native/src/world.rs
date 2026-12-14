@@ -22,6 +22,8 @@ pub struct Shot {
 
 #[derive(Deserialize)]
 pub struct Scene {
+    #[serde(skip)]
+    pub cloud_step: u32,
     pub common: Value,
     pub flocks: Vec<Value>,
     pub cast: Vec<Value>,

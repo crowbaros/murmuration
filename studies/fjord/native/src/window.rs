@@ -5,6 +5,7 @@ use crate::{
     gpu::Renderer,
     options::Options,
     pack::Pack,
+    quality::Monitor,
     timing::{deadline, ms},
     wall::{Panel, Wall},
     world::World,
@@ -44,10 +45,11 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     if let Some(file) = &mut timings {
         writeln!(
             file,
-            "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths"
+            "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths,detail"
         )?;
     }
     let mut app = Player {
+        monitor: options.adaptive.then(|| Monitor::new(&renderer)),
         timings,
         instance,
         options,
@@ -237,6 +239,7 @@ struct Player {
     scan: Instant,
     frames: u64,
     timings: Option<BufWriter<File>>,
+    monitor: Option<Monitor>,
 }
 
 impl Player {
@@ -342,6 +345,12 @@ impl Player {
         if views.is_empty() {
             return Ok(());
         }
+        let timer = if let Some(adaptive) = &mut self.monitor {
+            adaptive.begin(&self.renderer, &mut self.flight.detail)?
+        } else {
+            None
+        };
+        let cpu = Instant::now();
         let elapsed = self.flight.elapsed();
         let plan = self.flight.views(
             &self.world,
@@ -352,7 +361,14 @@ impl Player {
         )?;
         let gpu = &mut self.renderer;
         let mut cmd = gpu.device.create_command_encoder(&Default::default());
-        gpu.encode(&plan, &mut cmd, None)?;
+        gpu.encode(
+            &plan,
+            &mut cmd,
+            timer.as_ref().map(crate::timing::Timer::query),
+        )?;
+        if let Some(query) = &timer {
+            query.capture(&mut cmd);
+        }
         for (view, image) in views.iter().zip(&images) {
             let target = image.texture.create_view(&Default::default());
             self.windows[view.id].blit.copy(
@@ -363,6 +379,23 @@ impl Player {
             );
         }
         gpu.queue.submit([cmd.finish()]);
+        let cpu_ms = ms(cpu.elapsed());
+        let detail = self.flight.detail;
+        if let Some(adaptive) = &mut self.monitor {
+            let awake = self
+                .windows
+                .iter()
+                .filter(|win| win.last.is_some_and(|t| t.elapsed() < self.period * 4))
+                .count()
+                .max(views.len());
+            let share = views.len() as f64 / awake as f64;
+            adaptive.submitted(
+                timer,
+                &mut self.flight.detail,
+                cpu_ms,
+                ms(self.period) * share,
+            );
+        }
         self.frames += 1;
         for (view, image) in views.iter().zip(images) {
             let peer = &mut self.windows[view.id];
@@ -372,7 +405,7 @@ impl Player {
             peer.frames += 1;
             if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
                 eprintln!(
-                    "panel={} frame={} time={:.5} paths={} interval_ms={:.3} elapsed_ms={:.2}",
+                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2}",
                     view.id,
                     peer.frames,
                     self.flight.time(elapsed),
@@ -384,7 +417,7 @@ impl Player {
             if let Some(log) = &mut self.timings {
                 writeln!(
                     log,
-                    "{},{},{},{:.7},{:.5},{:.5},{},{},{}",
+                    "{},{},{},{:.7},{:.5},{:.5},{},{},{},{detail:?}",
                     view.id,
                     peer.frames,
                     self.frames,

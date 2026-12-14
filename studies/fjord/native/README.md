@@ -39,10 +39,17 @@ Without a cue, the player picks up the inlet clock. A cue sets the light and sta
 ./fjord --fullscreen --cue awakening --at 7
 ./fjord --locked --cue gathering --seed 2
 ./fjord --gentle --dim --fps 30
+./fjord --adaptive --cue gathering
 ./fjord --span --idle
 ```
 
 Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter would have to stop the process at lock. A renderer failure simply ends this client.
+
+### Background detail
+
+`--detail full` is the default. Medium increases the cloud sampling stride by one pixel and scales the reflection dimensions to 75%. Low increases the stride by two, halves the reflection dimensions and scales the distant buffer to 80% per axis. The population, near geometry, output dimensions and foreground samples stay the same.
+
+`--adaptive` enables a load trial in watch and bench. It steps down after two consecutive seconds of frame budgets above 93% load and up after eight below 57%. Live playback compares CPU preparation and GPU scene timestamps when available, using the longer time. It shares the budget among recently active windows. Without timestamps it uses CPU preparation alone. Bench uses serial work through GPU completion. The detail column records the setting for each frame. These thresholds exercise the control and do not set a power policy. Sustained overload at low detail still needs a lower frame cap.
 
 ## Compose
 

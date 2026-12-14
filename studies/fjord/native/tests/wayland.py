@@ -1,9 +1,11 @@
 import argparse
+import csv
 import json
 import os
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 CONFIG = """
@@ -34,7 +36,8 @@ def stop(player):
             player.wait()
 
 
-def test(runtime, binary, pack, log_dir):
+@contextmanager
+def desktop(runtime, log_dir):
     env = {
         **os.environ,
         "XDG_RUNTIME_DIR": str(runtime),
@@ -64,7 +67,7 @@ def test(runtime, binary, pack, log_dir):
                 WAYLAND_DISPLAY=socket("wayland-*").name,
                 SWAYSOCK=str(socket("sway-ipc.*")),
             )
-            exercise(binary, pack, log_dir, env)
+            yield env
         finally:
             stop(sway)
 
@@ -92,6 +95,7 @@ def exercise(binary, pack, dest, env):
 
     common = [binary, "--pack", pack, "--stats", "--cue", "gathering", "--at", "28"]
     path = dest / "span.log"
+    times = dest / "span.csv"
 
     def reports():
         return path.read_text()
@@ -103,7 +107,10 @@ def exercise(binary, pack, dest, env):
         print(action, outputs, "visible", flush=True)
 
     with path.open("w") as log:
-        player = subprocess.Popen([*common, "--span"], env=env, stderr=log)
+        launched = time.monotonic()
+        player = subprocess.Popen(
+            [*common, "--span", "--adaptive", "--timings", times], env=env, stderr=log
+        )
         try:
             wait(
                 lambda: (
@@ -138,8 +145,10 @@ def exercise(binary, pack, dest, env):
             time.sleep(1.3)
             sway("output * power off")
             time.sleep(0.6)
+            blank_start = time.monotonic()
             frozen = reports()
             time.sleep(2.2)
+            blank_end = time.monotonic()
             assert frozen == reports(), "render reports while blanked"
             trial(
                 "output * power on",
@@ -147,10 +156,30 @@ def exercise(binary, pack, dest, env):
                 lambda t: "panel=0 frame=" in t and "panel=1 frame=" in t,
             )
             sway('[app_id="murmuration"] focus')
-            for key in ("space", "space", "g", "Escape"):
+            press("space")
+            wait(lambda: "paused=true" in reports(), "pause")
+            time.sleep(0.4)
+            freeze_start = time.monotonic()
+            time.sleep(0.7)
+            freeze_end = time.monotonic()
+            for key in ("space", "g", "Escape"):
                 press(key)
             assert player.wait(timeout=4) == 0
             assert "paused=true" in reports() and "cue=great" in reports()
+            with times.open() as stamps:
+                rows = list(csv.DictReader(stamps))
+            for panel in ("0", "1"):
+                ticks = [
+                    launched + float(row["elapsed_ms"]) / 1000
+                    for row in rows
+                    if row["panel"] == panel
+                ]
+                for start, end in (
+                    (blank_start, blank_end),
+                    (freeze_start, freeze_end),
+                ):
+                    assert ticks[0] < start < end < ticks[-1]
+                    assert not any(start <= t <= end for t in ticks), panel
         finally:
             stop(player)
     with (dest / "idle.log").open("w") as log:
@@ -182,5 +211,5 @@ if __name__ == "__main__":
     cli.add_argument("logs", type=Path)
     args = cli.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as d:
-        test(Path(d), args.binary.resolve(), args.pack.resolve(), args.logs)
+    with tempfile.TemporaryDirectory() as d, desktop(Path(d), args.logs) as environment:
+        exercise(args.binary.resolve(), args.pack.resolve(), args.logs, environment)

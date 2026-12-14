@@ -3,6 +3,7 @@ mod flight;
 mod gpu;
 mod options;
 mod pipeline;
+mod quality;
 mod survey;
 mod timing;
 mod wall;
