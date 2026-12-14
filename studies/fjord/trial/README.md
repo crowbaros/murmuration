@@ -13,12 +13,14 @@ python3 -m unittest
 mkdir -p "$RUN"
 python3 compare.py "$RUN/images" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --scene "$SCENE"
 python3 walls.py "$RUN/walls" --binary "$PLAYER" --pack "$PACK"
+python3 crossing.py "$PLAYER" "$PACK" "$SCENE" "$RUN/crossing"
 python3 ../native/tests/paths.py "$PLAYER" "$PACK" "$RUN/paths"
 python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 ```
 
 - `compare.py` captures thirteen 1080p views. Check the native image against EGL and an unequal two-panel split, then compare each native image with Godot. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12.
 - `walls.py` compares the native whole frame with separately rendered views. It checks black gaps, then measures the largest channel error per pixel across the covered area and along the eight pixels inside each join. Both regions must have fewer than 0.1% of pixels above five, with mean edge error under 0.25. Use `--check-only` with the image directory to check again without rendering.
+- `crossing.py` follows the Witness through a dual 4K join at 60 fps with a moving camera and from shore. It projects the centre from the shared flight sampler, then checks 150 rendered frames per camera against the whole canvas. It tests the central 128 columns and the inner 16 separately. Add `--raw` to save a 2560 × 1440 RGBA8 crop at native scale for each camera. Allow 4.5 GB for the two clips.
 - `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
 
 ## Measure

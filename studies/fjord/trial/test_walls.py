@@ -2,6 +2,7 @@ import unittest
 
 import numpy as np
 
+from crossing import HEIGHT, MIDDLE, delta, project
 from walls import compare
 
 
@@ -42,3 +43,26 @@ class Wall(unittest.TestCase):
             compare(self.base, self.tiled, *self.layout)
         with self.assertRaisesRegex(ValueError, "Overlapping"):
             compare(self.base, self.base, (80, 40), ((0, 0, 70, 40), (60, 0, 20, 40)))
+
+    def test_one_bad_frame_at_the_join_is_visible(self):
+        strip = np.zeros((2160, 128, 4), dtype=np.uint8)
+        other = strip.copy()
+        other[:, 64, 3] = 255
+        other[16, 63, 1] = 2
+        self.assertEqual(delta(strip, other)["edge_peak"], 2)
+        other[:50, 64, 1] = 255
+        with self.assertRaisesRegex(AssertionError, "Moving seam"):
+            delta(strip, other)
+
+    def test_reflected_witness_does_not_count_as_a_crossing(self):
+        sample = {
+            "common": {"uView": [0, 0.786, 2, 1]},
+            "cast": [
+                {"uPassing": [4], "uCentre": [0, 9, -5.3, 0.535]},
+                {"uPassing": [0], "uCentre": [0, 9, 5.3, 0.535]},
+            ],
+        }
+        self.assertEqual(project(sample), [MIDDLE, HEIGHT / 2])
+        sample["cast"][-1]["uCentre"][1] = -1
+        with self.assertRaisesRegex(ValueError, "projection"):
+            project(sample)
