@@ -1,0 +1,262 @@
+import fs from 'node:fs'
+import { JSDOM } from 'jsdom'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+const root = path.resolve(process.argv[2])
+const file = path.join(root, 'Murmuration.html')
+const input = fs.readFileSync(file, 'utf8')
+const meta = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json')))
+const known = new Map()
+for (const f of meta.film) {
+  for (const ver of Object.values(f.versions))
+    for (const obj of Object.values(ver)) known.set(obj.src, f.frames / 60)
+}
+const sizes = new Map()
+for (const s of [...meta.plate, ...meta.wall])
+  for (const f of Object.values(s.images)) sizes.set(f, s.size)
+for (const f of [...known.keys(), ...sizes.keys()])
+  assert.ok(fs.statSync(path.join(root, f)).size > 0)
+let steps = 0
+function open(hash, reduced = false) {
+  const dom = new JSDOM(input, {
+    url: pathToFileURL(file).href + '#' + hash,
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  })
+  const w = dom.window,
+    d = w.document,
+    $ = (id) => d.getElementById(id)
+  const movie = $('film')
+  w.matchMedia = () => ({ matches: reduced })
+  w.scrollTo = () => {}
+  for (const [key, val] of Object.entries({ clientWidth: 900, clientHeight: 506 }))
+    Object.defineProperty($('scope'), key, { value: val })
+  w.HTMLImageElement.prototype.decode = async function () {
+    const filename = this.getAttribute('src')
+    assert.ok(sizes.has(filename), filename)
+    Object.defineProperties(this, {
+      naturalWidth: { value: sizes.get(filename)[0], configurable: true },
+      naturalHeight: { value: sizes.get(filename)[1], configurable: true },
+    })
+  }
+  let ready = 0,
+    paused = true,
+    position = 0
+  for (const [name, get] of Object.entries({
+    paused: () => paused,
+    readyState: () => ready,
+    seeking: () => false,
+    duration: () => known.get(movie.getAttribute('src')) ?? NaN,
+  }))
+    Object.defineProperty(movie, name, { get })
+  Object.defineProperty(movie, 'currentTime', {
+    get: () => position,
+    set: (t) => {
+      position = t
+    },
+  })
+  const dispatch = (e) => movie.dispatchEvent(new w.Event(e))
+  const load = () => {
+    ready = 0
+    position = 0
+    if (!movie.hasAttribute('src') || movie.preload === 'none') return
+    assert.ok(known.has(movie.getAttribute('src')))
+    ready = 1
+    dispatch('loadedmetadata')
+    ready = 4
+    dispatch('loadeddata')
+  }
+  movie.load = load
+  movie.play = async () => {
+    if (ready === 0) {
+      movie.preload = 'auto'
+      load()
+    }
+    paused = false
+    dispatch('play')
+    dispatch('playing')
+  }
+  movie.pause = () => {
+    if (!paused) {
+      paused = true
+      dispatch('pause')
+    }
+  }
+  w.eval(d.scripts[1].textContent)
+  function choose(file) {
+    return [...$('shelf').children].find((b) => b.textContent === file.title).click()
+  }
+  function select(id, value) {
+    $(id).value = value
+    $(id).dispatchEvent(new w.Event('change'))
+  }
+  const click = (id) => $(id).click()
+  const where = () => new URLSearchParams($('resume').hash.slice(1))
+  const close = (a, b) => {
+    assert.ok(Math.abs(a - b) < 0.0002, a + ' != ' + b)
+    steps++
+  }
+  const go = (t) => {
+    position = t
+    dispatch('timeupdate')
+  }
+  return { w, d, $, movie, choose, select, click, where, close, go }
+}
+async function test() {
+  const { w, $, movie, choose, select, click, where, close, go } = open('film/encounter')
+  assert.equal($('title').textContent, 'Blue hour')
+  const live = () => new URLSearchParams($('live').hash.slice(1))
+  const quiet = () => new URLSearchParams($('ordinary').hash.slice(1))
+  assert.ok(quiet().has('natural'))
+  assert.ok(!quiet().has('from') && !quiet().has('locked') && !quiet().has('dim'))
+  assert.equal(live().has('from'), false)
+  assert.equal(live().has('moment'), false)
+  assert.equal(live().has('locked'), false)
+  assert.equal(movie.preload, 'none')
+  assert.equal(movie.paused, true)
+  click('screen')
+  assert.equal(movie.paused, false)
+  go(34.3)
+  close(where().get('from'), 725.3)
+  click('locked')
+  close(movie.currentTime, 34.3)
+  assert.equal(movie.paused, false)
+  assert.ok(where().has('locked'))
+  assert.ok(live().has('locked') && quiet().has('locked') && quiet().has('natural'))
+  for (const name of ['visit', 'plain'])
+    assert.ok(new URLSearchParams($(name).hash.slice(1)).has('locked'))
+  assert.ok(movie.src.endsWith('encounter-shore.mp4'))
+  select('engine', 'godot')
+  close(movie.currentTime, 34.3)
+  assert.ok(movie.src.endsWith('godot-encounter-shore.mp4'))
+  if (meta.film.some((item) => item.id === 'encounter' && item.versions.cycles)) {
+    select('engine', 'cycles')
+    close(movie.currentTime, 34.3)
+    assert.ok(!where().has('locked'))
+    assert.ok($('locked').disabled)
+    assert.ok(movie.paused, 'do not start a moving reference from a fixed camera')
+  } else click('screen')
+  select('engine', 'native')
+  close(movie.currentTime, 34.3)
+  assert.ok(movie.paused)
+  assert.ok(where().has('locked'), 'the fixed camera should survive reference comparison')
+  assert.ok(movie.src.endsWith('encounter-shore.mp4'))
+  click('locked')
+  click('screen')
+  movie.currentTime = 34.4
+  click('next')
+  close(movie.currentTime, 34.4 + 1 / 60)
+  assert.equal($('now').textContent, '0:34.42')
+  assert.ok(movie.paused)
+  click('previous')
+  close(movie.currentTime, 34.4)
+  assert.equal($('now').textContent, '0:34.40')
+  click('dim')
+  assert.ok(where().has('dim'))
+  for (const name of ['visit', 'plain'])
+    assert.ok(new URLSearchParams($(name).hash.slice(1)).has('dim'))
+  assert.ok(live().has('dim') && quiet().has('dim') && quiet().has('natural'))
+  click('dim')
+  for (const name of ['visit', 'plain']) {
+    const link = new URLSearchParams($(name).hash.slice(1))
+    assert.equal(link.get('from'), '4880')
+    assert.equal(link.has('natural'), name === 'plain')
+    assert.equal(link.has('encounter'), false)
+    assert.equal(link.has('moment'), false)
+  }
+  for (const f of meta.film) {
+    choose(f)
+    assert.ok(movie.paused)
+    assert.equal($('eye').hidden, !f.turn)
+    if (f.turn) {
+      click('eye')
+      close(movie.currentTime, f.turn.peak / 60)
+      assert.ok(movie.style.transform.includes('scale('))
+      assert.equal($('eye').textContent, 'Full frame')
+      const previous = movie.style.transform
+      click('locked')
+      close(movie.currentTime, f.turn.peak / 60)
+      assert.notEqual(movie.style.transform, previous)
+      click('locked')
+      assert.equal(movie.style.transform, previous)
+      select('engine', 'godot')
+      assert.equal(movie.style.transform, previous)
+      if (f.versions.cycles) {
+        select('engine', 'cycles')
+        assert.equal(movie.style.transform, '')
+        assert.equal($('eye').hidden, true)
+      } else click('eye')
+      select('engine', 'native')
+    }
+    const markers = $('marks').children
+    assert.equal(markers.length, f.marks.length)
+    for (const [index, mark] of f.marks.entries()) {
+      markers[index].click()
+      const offset =
+        f.centre && mark[0] === 'Centre' ? f.centre[0] / 60 : Math.round((mark[1] - f.at) * 60) / 60
+      close(movie.currentTime, offset)
+      close(where().get('from'), f.moment + f.at + offset)
+      close(where().get('moment'), f.moment)
+      assert.ok(where().has(f.cue))
+      assert.equal(where().get('seed'), '9801')
+      if (f.wall) assert.equal(where().get('wall'), f.wall.join(','))
+      for (const engine of Object.keys(f.versions)) {
+        select('engine', engine)
+        close(movie.currentTime, offset)
+        assert.ok(movie.paused)
+        assert.equal($('message').hidden, true)
+      }
+    }
+    select('engine', 'native')
+    if (f.centre) {
+      click('locked')
+      markers[1].click()
+      close(movie.currentTime, f.centre[1] / 60)
+      click('locked')
+    }
+  }
+  for (const mode of ['plate', 'wall']) {
+    click(mode + 'Tab')
+    for (const shot of meta[mode]) {
+      choose(shot)
+      await new Promise((ok) => setImmediate(ok))
+      assert.equal($('message').hidden, true, $('message').textContent)
+      assert.equal($('left').hidden, false)
+      assert.ok($('scope').style.aspectRatio)
+      click('aOnly')
+      assert.equal($('split').value, '100')
+      click('bOnly')
+      assert.equal($('split').value, '0')
+      for (const b of $('marks').children) b.click()
+      assert.equal($('split').value, '50')
+      if (mode === 'plate' && shot.images.cycles) select('engine', 'godot')
+      await new Promise((ok) => setImmediate(ok))
+      close(where().get('from'), shot.moment + shot.at)
+      if (mode === 'wall') assert.ok(where().has('wall'))
+      assert.ok(fs.existsSync(fileURLToPath($('direct').href)))
+    }
+  }
+  if (meta.film.some((f) => f.id === 'crossing')) {
+    click('crossing')
+    assert.equal($('title').textContent, 'Across the join')
+    assert.ok(movie.paused)
+  }
+  w.close()
+  const fixed = open('film/encounter', true)
+  assert.ok(fixed.where().has('locked'))
+  assert.equal(fixed.movie.paused, true)
+  fixed.w.close()
+  const bad = open('xx/no')
+  assert.equal(bad.$('title').textContent, 'Blue hour')
+  bad.w.close()
+  console.log(
+    steps,
+    'playhead and world-clock assertions,',
+    known.size,
+    'movies,',
+    sizes.size,
+    'full-size stills, fixed and moving starts checked',
+  )
+}
+await test()

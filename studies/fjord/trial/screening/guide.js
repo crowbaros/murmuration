@@ -22,12 +22,11 @@ const names = {
 }
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const active = (el, on) => el.setAttribute('aria-pressed', String(on))
-const formatTime = (t) =>
-  Math.floor(t / 60) +
-  ':' +
-  String(Math.floor(t % 60)).padStart(2, '0') +
-  '.' +
-  String(Math.floor((t + 1e-6) * 10) % 10)
+function formatTime(t) {
+  const ticks = Math.round(t * 100)
+  const two = (n) => String(n).padStart(2, '0')
+  return Math.floor(ticks / 6000) + ':' + two(Math.floor(ticks / 100) % 60) + '.' + two(ticks % 100)
+}
 const cap = (t, count) => clamp(Math.round(t * 60), 0, count - 1) / 60
 const resolveTime = (item, t = 0) => Math.round((item.moment + item.at + t) * 100000) / 100000
 const linkTo = (item, t, fixed, dim) => {
@@ -85,13 +84,18 @@ function resize() {
 }
 function syncShown() {
   const item = entry()
-  $('resume').href = linkTo(item, isFilm() ? state.position : 0, isFilm() && state.fixed, state.dim)
+  const fixed = isFilm() && state.fixed && !$('locked').disabled
+  $('resume').href = linkTo(item, isFilm() ? state.position : 0, fixed, state.dim)
   const live = new URL('The%20Fjord.html', document.baseURI)
   const settings = [state.dim && 'dim', state.fixed && 'locked'].filter(Boolean)
   live.hash = settings.join('&')
   $('live').href = live
   live.hash = ['natural', ...settings].join('&')
   $('ordinary').href = live
+  live.hash = ['from=4880', ...settings].join('&')
+  $('visit').href = live
+  live.hash = ['from=4880', 'natural', ...settings].join('&')
+  $('plain').href = live
 }
 function brightness() {
   document.body.classList.toggle('dim', state.dim)
@@ -132,7 +136,8 @@ function playIcon() {
 function frame() {
   if (!isFilm() || !state.ready || videos.seeking) return
   state.position = cap(videos.currentTime, entry().frames)
-  if (state.close && (videos.paused || !videos.requestVideoFrameCallback)) updateDetail(state.position)
+  if (state.close && (videos.paused || !videos.requestVideoFrameCallback))
+    updateDetail(state.position)
   transport()
 }
 
@@ -199,11 +204,11 @@ function loadFilm(running = false, open = false) {
   if (!item.versions[state.engine]) state.engine = 'native'
   const collection = item.versions[state.engine]
   const canLock = Boolean(collection.fixed)
-  if (!canLock) state.fixed = false
-  const version = state.fixed ? collection.fixed : collection.moving
+  const fixed = canLock && state.fixed
+  const version = fixed ? collection.fixed : collection.moving
   $('locked').disabled = !canLock
   $('locked').title = canLock ? 'Switch camera (C)' : 'The Blender reference has one camera'
-  active($('locked'), state.fixed)
+  active($('locked'), fixed)
   cueButtons()
   const eyes = Boolean(item.turn && state.engine !== 'cycles')
   $('eye').hidden = !eyes
@@ -234,7 +239,9 @@ function loadFilm(running = false, open = false) {
   playIcon()
   videos.onerror = () => {
     if (tag === state.seekSerial && videos.getAttribute('src'))
-      notify('This browser could not decode the local film. Use Open film to watch the MP4 directly.')
+      notify(
+        'This browser could not decode the local film. Use Open film to watch the MP4 directly.',
+      )
   }
   videos.onloadedmetadata = () => {
     if (tag !== state.seekSerial) return
@@ -252,7 +259,7 @@ function loadFilm(running = false, open = false) {
   videos.preload = open ? 'auto' : 'none'
   videos.src = version.src
   videos.load()
-  if (running) play()
+  if (running && (canLock || !state.fixed)) play()
 }
 function switchCamera() {
   if (!isFilm() || $('locked').disabled) return
@@ -271,6 +278,10 @@ function toggle() {
     if (state.ready) videos.currentTime = 0
   }
   play()
+}
+function nudge(delta) {
+  frame()
+  seek(state.position + delta)
 }
 function seek(t) {
   if (!isFilm()) return
@@ -506,8 +517,8 @@ $('screen').onkeydown = (e) => {
     toggle()
   }
 }
-$('previous').onclick = () => seek(state.position - 1 / 60)
-$('next').onclick = () => seek(state.position + 1 / 60)
+$('previous').onclick = () => nudge(-1 / 60)
+$('next').onclick = () => nudge(1 / 60)
 $('timeline').oninput = (e) => seek(Number(e.target.value) / 60)
 $('speed').onchange = (e) => {
   state.speed = Number(e.target.value)
@@ -534,7 +545,8 @@ $('resume').onclick = () => {
   videos.pause()
   syncShown()
 }
-for (const link of ['direct', 'live', 'ordinary']) $(link).onclick = () => videos.pause()
+for (const link of ['direct', 'live', 'ordinary', 'visit', 'plain'])
+  $(link).onclick = () => videos.pause()
 for (const name of tabNames) $(name + 'Tab').onclick = () => show(name, state.index[name])
 videos.addEventListener('playing', () => {
   detailFrames()
@@ -545,7 +557,8 @@ videos.addEventListener('pause', () => {
   reveal()
 })
 for (const event of ['play', 'pause', 'ended']) videos.addEventListener(event, playIcon)
-for (const event of ['timeupdate', 'seeked', 'pause', 'ended']) videos.addEventListener(event, frame)
+for (const event of ['timeupdate', 'seeked', 'pause', 'ended'])
+  videos.addEventListener(event, frame)
 videos.addEventListener('seeked', () => {
   if (isFilm() && state.ready) $('cover').hidden = true
 })
@@ -605,10 +618,12 @@ document.addEventListener('keydown', (e) => {
   else if (isFilm()) {
     if (key === ' ') toggle()
     else if (['.', ',', 'arrowright', 'arrowleft'].includes(key)) {
-      seek(state.position + { arrowright: 2, arrowleft: -2, '.': 1 / 60, ',': -1 / 60 }[key])
+      nudge({ arrowright: 2, arrowleft: -2, '.': 1 / 60, ',': -1 / 60 }[key])
     } else return
   } else if (key.startsWith('arrow')) {
-    const signs = { arrowright: [1, 0], arrowleft: [-1, 0], arrowdown: [0, 1], arrowup: [0, -1] }[key]
+    const signs = { arrowright: [1, 0], arrowleft: [-1, 0], arrowdown: [0, 1], arrowup: [0, -1] }[
+      key
+    ]
     if (state.scale !== 1) {
       state.point = state.point.map((n, i) => clamp(n + signs[i] * 0.03, 0, 1))
       positionImages()

@@ -476,6 +476,15 @@ summary {
   gap: 26px;
   padding-bottom: 24px;
 }
+.visit {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--edge);
+  padding-top: 8px;
+}
+.visit a {
+  display: inline-block;
+  margin-right: 24px;
+}
 .notes h2 {
   color: var(--ink);
   font: normal 18px var(--face);

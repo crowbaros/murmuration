@@ -2,10 +2,10 @@
 
 Make an offline screening of [The Fjord](../../FLIGHT.md). Open **Murmuration.html** in a browser with local H.264, WebP and WebGL 2 support. Keep the folder together. No server is needed.
 
-- In **Films**, stop Blue hour at Great wings or The Witness. Change between Native, Godot and the optional Blender Cycles reference. Cycles has an independent camera, light and flock. Native and Godot use the same shot instructions. Fixed camera keeps the time and gives a view from shore.
+- In **Films**, stop Blue hour at Great wings or The Witness. Change between Native, Godot and the optional Blender Cycles reference. Cycles has an independent camera, light and flock. Native and Godot use the same shot instructions. Fixed camera keeps the time and gives a view from shore. Switching from shore to the moving Cycles take pauses playback. Returning to either Vulkan renderer restores the shore.
 - Press **Z** in Blue hour, The Awakening or The Great Crow to see the brow at closer range. The crop follows the centres of the birds forming the eye and bill. The same source frame plays beneath it. Press again to return to the full picture. Cycles has no matching eye track.
 - In **Stills**, choose Actual pixels, drag to pan, then move the divider. The two buttons at the ends show a single image. In **Displays**, inspect the joins between separate views. The crossing shows a native-scale crop from two joined 4K views, with a moving and a fixed camera.
-- The long watch continues Blue hour for twenty minutes. Choose **Continue live from here** to pick up the same flight in the WebGL study. It can continue past the last recording. A browser preference for reduced motion changes the flight. **Live flight** joins the inlet on the current clock. Visit again later to see where the flock has gone. In the viewing guide choose **Live without spectacles** to keep to ordinary flight.
+- The long watch continues Blue hour for twenty minutes. Choose **Continue live from here** to pick up the same flight in the WebGL study. It can continue past the last recording. A browser preference for reduced motion changes the flight. **Live flight** joins the inlet on the current clock. Visit again later to see where the flock has gone. In the viewing guide choose **Live without spectacles** to keep to ordinary flight. For a repeatable live comparison, try **Twenty minutes on the world clock** in the same guide. Both links start at world second 4880 and let the weather and the flock determine the route. Only the second suppresses spectacles. Neither flight stops after twenty minutes.
 
 The films sample one instant per frame. Playback and decoding speed in the browser are independent of the [Vulkan measurements](../README.md#measure).
 
@@ -32,3 +32,12 @@ Set `REFERENCE` to the Blender reference directory with `fjord-4k.mp4` and the t
 For a smaller comparison, omit the crossing command and add `--films encounter awakening great` to both capture calls and the build call. Both cameras are required for a film. A capture resumes by checking the recording settings and digest before skipping a finished file. Keep each MP4 beside its JSON record. After checking both crossing clips you can discard the temporary RGBA data. Keep the crossing report.
 
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
+
+## Check the controls
+
+The optional [viewer test](check.mjs) uses Node with jsdom 31.3.0 in a separate tools directory. Run it on a locally built screening that includes Blue hour. It opens the page in a simulated document, supplies media events and checks the selected frames, camera choices, comparisons and live links. Check decoding and motion separately on a video player.
+
+```sh
+cp screening/check.mjs "$TOOLS/check.mjs"
+node "$TOOLS/check.mjs" "$SHOW"
+```
