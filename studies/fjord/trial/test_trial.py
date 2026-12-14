@@ -7,7 +7,7 @@ from pathlib import Path
 
 from report import cadence, distribution, report, sensors
 from shots import series
-from windows import review
+from windows import direction, review
 
 
 class Trial(unittest.TestCase):
@@ -147,6 +147,16 @@ class Trial(unittest.TestCase):
             path.write_text(json.dumps({"engines": engines, "shots": shots}))
             with self.assertRaisesRegex(ValueError, "plan"):
                 report(self.root)
+
+    def test_open_flight_does_not_stage_the_gathering(self):
+        self.assertEqual(direction(None, False), ["--cue", "gathering", "--at", "27"])
+        for moment in (0, -5.5, 4820):
+            normal = direction(moment, False)
+            self.assertEqual(normal, ["--moment", str(moment)])
+            self.assertEqual(direction(moment, True), [*normal, "--natural"])
+        for moment in (-1e10, 1e10, math.inf, math.nan):
+            with self.assertRaises(ValueError):
+                direction(moment, True)
 
     def test_mode_and_cap(self):
         table = self.root / "windows.csv"

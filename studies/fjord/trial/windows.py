@@ -192,7 +192,19 @@ def review(stamps, modes, cap, warmup, seconds, feedback=None):
     return results
 
 
-def exercise(args, folder, layout, env):
+def direction(moment, natural):
+    if moment is None:
+        flags = ["--cue", "gathering", "--at", "27"]
+    else:
+        if not math.isfinite(moment) or abs(moment) >= 1e10:
+            raise ValueError("Invalid world time")
+        flags = ["--moment", str(moment)]
+    if natural:
+        flags.append("--natural")
+    return flags
+
+
+def exercise(args, folder, layout, env, flight):
     cap, outputs, extra = LAYOUTS[layout]
     modes = configure(env, outputs, layout == "stacked")
     table = folder / "windows.csv"
@@ -202,10 +214,7 @@ def exercise(args, folder, layout, env):
         args.binary,
         "--pack",
         args.pack,
-        "--cue",
-        "gathering",
-        "--at",
-        "27",
+        *flight,
         "--span",
         "--stats",
         "--fps",
@@ -259,9 +268,17 @@ def main():
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--feedback", action="store_true")
     parser.add_argument("--warmup", type=int, default=10)
+    parser.add_argument(
+        "--moment", type=float, help="Start undirected flight at this world time"
+    )
+    parser.add_argument("--natural", action="store_true", help="Omit spectacles")
     args = parser.parse_args()
     if args.seconds < 1 or args.warmup < 0:
         parser.error("Invalid duration")
+    try:
+        flight = direction(args.moment, args.natural)
+    except ValueError as error:
+        parser.error(str(error))
     args.binary = args.binary.resolve()
     args.pack = args.pack.resolve()
     args.output = args.output.resolve()
@@ -271,6 +288,7 @@ def main():
         "executable": sha(args.binary),
         "seconds": args.seconds,
         "warmup": args.warmup,
+        "flight": flight,
         "layouts": {},
     }
     for layout in args.layouts:
@@ -281,7 +299,7 @@ def main():
             tempfile.TemporaryDirectory() as tmp,
             wayland.desktop(Path(tmp), folder) as env,
         ):
-            run = exercise(args, folder, layout, env)
+            run = exercise(args, folder, layout, env, flight)
         result["layouts"][layout] = run
         for panel in run["panels"]:
             print(

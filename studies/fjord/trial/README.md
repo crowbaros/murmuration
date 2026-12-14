@@ -51,6 +51,19 @@ The report checks the requested builds, pack digests, recording lengths and worl
 
 `--feedback` also records Wayland presentation feedback. For each frame queued in the measured window, the compositor must report a timestamp or a discard. The presentation interval includes the time lost to any intervening discards. For shared submissions with multiple successful reports, skew is the difference between the earliest and latest presentation in the group. The player stays open briefly after measurement to collect pending answers. Omit this option on a compositor without `wp_presentation`. A virtual output has no physical scanout.
 
+### Open flight
+
+Use `--moment` to let the world choose the route. The default test stages The Gathering. The following two trials open the same stretch of sky across a pair of 4K outputs. The clock keeps running through warmup. The second flight omits spectacles. Compare the quiet intervals, the gaps at the joins and the shared presentation times across both runs.
+
+```sh
+python3 windows.py "$PLAYER" "$PACK" "$RUN/open" --layouts pair --warmup 60 --seconds 1200 --feedback --moment 4820
+python3 windows.py "$PLAYER" "$PACK" "$RUN/quiet" --layouts pair --warmup 60 --seconds 1200 --feedback --moment 4820 --natural
+```
+
+Run `node rhythm.mjs` for a seven-day sample of the director. It checks the world at every principal event, verifies ordinary flight at the same times and reports intervals between signature events. These are scheduled opportunities. They do not measure how long a formation was visible. The screening links start at second 4880, one minute after launch in these trials.
+
+### Sensor readings
+
 The one-second samples include process RSS, total graphics memory in use on the board, temperature, reported thermal slowdowns and estimated board power. The sensor window starts when the runner sees the first flushed frame. The first and last subsets each contain up to a minute of samples. Energy estimates multiply the mean watts by the measured duration. Subtracting the ambient mean estimates incremental GPU power. These readings include other GPU clients and exclude displays and the rest of the computer.
 
 Keep raw logs local. They may include paths and system details. Publish only checked summaries with explicit hardware class, build identifiers, conditions, missed budgets and limitations.
