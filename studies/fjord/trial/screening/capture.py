@@ -10,6 +10,16 @@ from measure import GODOT, godot_command, scene_hash, sha, wayland
 
 from .shots import FILMS, RATE
 
+SECTION = 120 * RATE
+MP4 = [
+    "-movflags",
+    "+faststart+write_colr",
+    "-movie_timescale",
+    str(1000 * RATE),
+    "-map_metadata",
+    "-1",
+]
+
 
 def verify(file, size, frames):
     result = subprocess.check_output(
@@ -104,10 +114,7 @@ def encode(destination, size, codec, source):
         "bt709",
         "-color_trc",
         "iec61966-2-1",
-        "-movflags",
-        "+faststart+write_colr",
-        "-map_metadata",
-        "-1",
+        *MP4,
         "-an",
         "-bsf:v",
         "h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1:video_full_range_flag=0",
@@ -156,6 +163,10 @@ def segments(shot, free):
     limit = min(free // 3, 12 * 1024**3) // size
     if limit < 1:
         raise ValueError("Not enough scratch space to capture the film")
+    yield from sections(shot, limit)
+
+
+def sections(shot, limit):
     for index in range(0, shot["frames"], limit):
         yield {
             **shot,
@@ -228,10 +239,80 @@ def render(args, shot, log, clip, env):
                 raise RuntimeError("Error exporting native frames")
 
 
+def finished(file, expected):
+    if not file.exists():
+        return False
+    saved = json.loads(file.with_suffix(".json").read_text())
+    if (
+        any(saved.get(k) != v for k, v in expected.items())
+        or saved["bytes"] != file.stat().st_size
+        or saved["sha256"] != sha(file)
+    ):
+        raise ValueError(f"{file.stem} differs from its recording")
+    return True
+
+
+def finish(clip, final, rec):
+    shot = rec["shot"]
+    size = shot["width"], shot["height"]
+    metadata = {
+        **rec,
+        "format": verify(clip, size, shot["frames"]),
+        "sha256": sha(clip),
+        "bytes": clip.stat().st_size,
+    }
+    final.with_suffix(".json").write_text(json.dumps(metadata, indent=2) + "\n")
+    clip.replace(final)
+
+
+def long_take(args, name, rec, log, clip):
+    folder = args.output / "segments" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for index, shot in enumerate(sections(rec["shot"], SECTION)):
+        dest = folder / f"{index:04}.mp4"
+        info = {**rec, "shot": shot}
+        if not finished(dest, info):
+            temp = clip.parent / dest.name
+            render(args, shot, log, temp, None)
+            finish(temp, dest, info)
+        print(
+            name, "verified through frame", index * SECTION + shot["frames"], flush=True
+        )
+        lines.append(f"file {dest.name}\n")
+    playlist = folder / "sections.ffconcat"
+    playlist.write_text("".join(lines))
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-n",
+            "-v",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "1",
+            "-auto_convert",
+            "0",
+            "-i",
+            playlist,
+            "-map",
+            "0:v:0",
+            "-c:v",
+            "copy",
+            *MP4,
+            clip,
+        ],
+        stderr=log,
+        check=True,
+        timeout=1800,
+    )
+
+
 def record(args, film, fixed, env):
     name = film.stem(args.engine, fixed)
     final = args.output / "films" / (name + ".mp4")
-    meta = final.with_suffix(".json")
     shot = film.shot(fixed)
     rec = {"engine": args.engine, "shot": shot, "codec": args.codec}
     if film.name == "crossing":
@@ -255,10 +336,7 @@ def record(args, film, fixed, env):
                 project=scene_hash(),
                 bridge=sha(GODOT / "runtime/libfjord_godot.so"),
             )
-    if final.exists():
-        old = json.loads(meta.read_text())
-        if any(old[k] != v for k, v in rec.items()) or sha(final) != old["sha256"]:
-            raise ValueError(f"{name} already exists with different parameters")
+    if finished(final, rec):
         print(name, "verified", flush=True)
         return
     print(name, "starting", flush=True)
@@ -275,16 +353,12 @@ def record(args, film, fixed, env):
                     check=True,
                     timeout=300,
                 )
+            elif args.engine == "native" and shot["frames"] > SECTION:
+                long_take(args, name, rec, log, clip)
             else:
                 render(args, shot, log, clip, env)
-        rec.update(
-            format=verify(clip, size, shot["frames"]),
-            sha256=sha(clip),
-            bytes=clip.stat().st_size,
-        )
-        meta.write_text(json.dumps(rec, indent=2) + "\n")
-        clip.replace(final)
-    print(name, "verified", rec["bytes"], flush=True)
+        finish(clip, final, rec)
+    print(name, "verified", final.stat().st_size, flush=True)
 
 
 def main():

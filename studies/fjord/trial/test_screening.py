@@ -2,13 +2,14 @@ import json
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from measure import godot_command, sha
 from screening.build import check_turn, media
-from screening.capture import encode, segments, verify, write_godot
+from screening.capture import encode, record, segments, verify, write_godot
 from screening.images import TURNS, track
 from screening.shots import FILMS, PLATES, RATE
 
@@ -65,6 +66,70 @@ class Screening(unittest.TestCase):
         self.assertEqual((w, h), (shot["width"], shot["height"]))
         self.assertEqual(x + w / 2, shot["canvas"][0] / 2)
         self.assertLessEqual(y + h, shot["canvas"][1])
+
+    def test_long_native_film_resumes_only_verified_sections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("films", "logs"):
+                (root / name).mkdir()
+            (root / "pack").write_bytes(b"scene")
+            (root / "binary").write_bytes(b"renderer")
+            args = SimpleNamespace(
+                output=root,
+                binary=root / "binary",
+                pack=root / "pack",
+                engine="native",
+                codec="libx264",
+            )
+            film = replace(next(f for f in FILMS if f.name == "watch"), frames=14460)
+            attempts = []
+
+            def draw(_args, shot, log, clip, env):
+                attempts.append((shot["at"], shot["frames"]))
+                self.assertTrue(shot["locked"])
+                self.assertEqual(shot["moment"], film.moment)
+                clip.write_bytes(str(shot["at"]).encode())
+                if len(attempts) == 2:
+                    raise InterruptedError()
+
+            def join(cmd, **kwargs):
+                self.assertEqual(cmd[cmd.index("-c:v") + 1], "copy")
+                self.assertEqual(int(cmd[cmd.index("-movie_timescale") + 1]) % RATE, 0)
+                index = Path(cmd[cmd.index("-i") + 1])
+                self.assertEqual(
+                    index.read_text().splitlines(),
+                    [f"file {i:04}.mp4" for i in range(3)],
+                )
+                Path(cmd[-1]).write_bytes(b"complete")
+
+            final = root / "films/watch-shore.mp4"
+            with (
+                patch("screening.capture.render", side_effect=draw),
+                patch("screening.capture.verify", return_value={}),
+                patch("screening.capture.subprocess.run", side_effect=join) as combine,
+            ):
+                with self.assertRaises(InterruptedError):
+                    record(args, film, True, None)
+                self.assertFalse(final.exists())
+                self.assertEqual(attempts, [(0, 7200), (120, 7200)])
+                first = root / "segments/watch-shore/0000.mp4"
+                original = first.read_bytes()
+                first.write_bytes(b"damaged")
+                with self.assertRaises(ValueError):
+                    record(args, film, True, None)
+                first.write_bytes(original)
+                (root / "pack").write_bytes(b"another scene")
+                with self.assertRaises(ValueError):
+                    record(args, film, True, None)
+                (root / "pack").write_bytes(b"scene")
+                record(args, film, True, None)
+                record(args, film, True, None)
+                combine.assert_called_once()
+                self.assertEqual(attempts[2:], [(120, 7200), (240, 60)])
+                self.assertEqual(final.read_bytes(), b"complete")
+                meta = json.loads(final.with_suffix(".json").read_text())
+                self.assertEqual(meta["shot"], film.shot(True))
+                self.assertEqual(meta["sha256"], sha(final))
 
     def test_hung_godot_segment_is_retried_once_before_encoding(self):
         shot = dict(FILMS[0].shot(False), width=1, height=1, frames=1)
@@ -157,6 +222,7 @@ class Screening(unittest.TestCase):
             args = encode("test.mp4", (3840, 2160), codec, "pipe:0")
             self.assertEqual(args[args.index("-c:v") + 1], codec)
             self.assertIn("iec61966-2-1", args)
+            self.assertEqual(int(args[args.index("-movie_timescale") + 1]) % RATE, 0)
 
     def test_rejects_replaced_film_or_camera(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -36,6 +36,8 @@ The [world clock](clock.py) records one 1536 × 864 image per world second in ea
 
 For a smaller comparison, omit the clock and crossing commands and add `--films encounter awakening great` to both capture calls and the build call. Both cameras are required for a film. A capture resumes by checking the recording settings and digest before skipping a finished file. Keep each MP4 beside its JSON record. After checking both crossing clips you can discard the temporary RGBA data. Keep the crossing report.
 
+Native films longer than two minutes keep completed two-minute sections under `segments/`. If interrupted, repeat the same command to resume. Each section retains the cue origin, seed and camera, with an offset from the first frame. FFmpeg joins the original packets without re-encoding. Allow space for both the sections and the finished movie. After checking the assembled film, keep only the final MP4 and its JSON in the viewing copy. The player never reads `segments/`.
+
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
 
 ## Check the films
