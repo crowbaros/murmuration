@@ -85,7 +85,26 @@ function resize() {
     .style.setProperty('--spread', clamp(((height - 254) * 16) / 9, 910, 1760) + 'px')
   if (!isFilm() && !isClock()) positionImages()
 }
+function nativeCommand() {
+  if (!catalog.player) return
+  const unavailable = isFilm() && (state.engine === 'cycles' || !videos.paused)
+  $('native').hidden = unavailable
+  if (unavailable) return
+  const parts = ['./Watch']
+  if (isClock()) parts.push('--moment', catalog.clock.start + state.second)
+  else {
+    const item = entry()
+    const at = Number((item.at + (isFilm() ? state.position : 0)).toFixed(8))
+    parts.push('--cue', item.cue, '--moment', item.moment, '--at', at)
+  }
+  if ((isFilm() || isClock()) && state.fixed) parts.push('--locked')
+  if (state.dim) parts.push('--dim')
+  $('command').textContent = parts.join(' ')
+  $('quietCommand').hidden = !isClock()
+  if (isClock()) $('natural').textContent = [...parts, '--natural'].join(' ')
+}
 function syncShown() {
+  nativeCommand()
   const fixed = isFilm() && state.fixed && !$('locked').disabled
   if (!isClock())
     $('resume').href = linkTo(entry(), isFilm() ? state.position : 0, fixed, state.dim)
@@ -691,6 +710,7 @@ for (const link of ['direct', 'live', 'ordinary', 'visit', 'plain'])
   $(link).onclick = () => videos.pause()
 for (const name of tabNames) $(name + 'Tab').onclick = () => show(name, state.index[name])
 videos.addEventListener('playing', () => {
+  nativeCommand()
   detailFrames()
   reveal()
 })

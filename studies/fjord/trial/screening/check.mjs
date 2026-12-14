@@ -7,6 +7,10 @@ const root = path.resolve(process.argv[2])
 const file = path.join(root, 'Murmuration.html')
 const input = fs.readFileSync(file, 'utf8')
 const meta = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json')))
+if (meta.player) {
+  for (const name of ['Watch', 'fjord']) fs.accessSync(path.join(root, name), fs.constants.X_OK)
+  assert.ok(fs.statSync(path.join(root, 'Fjord.pack')).isFile())
+}
 const known = new Map()
 for (const f of meta.film) {
   for (const ver of Object.values(f.versions))
@@ -106,6 +110,11 @@ function open(hash, reduced = false) {
 async function test() {
   const { w, $, movie, choose, select, click, where, close, go } = open('film/encounter')
   assert.equal($('title').textContent, 'Blue hour')
+  assert.equal($('native').hidden, !meta.player)
+  if (meta.player) {
+    assert.equal($('command').textContent, './Watch --cue encounter --moment 691 --at 0')
+    assert.ok($('quietCommand').hidden)
+  }
   const live = () => new URLSearchParams($('live').hash.slice(1))
   const quiet = () => new URLSearchParams($('ordinary').hash.slice(1))
   assert.ok(quiet().has('natural'))
@@ -117,6 +126,7 @@ async function test() {
   assert.equal(movie.paused, true)
   click('screen')
   assert.equal(movie.paused, false)
+  assert.ok($('native').hidden)
   go(34.3)
   close(where().get('from'), 725.3)
   click('locked')
@@ -135,12 +145,18 @@ async function test() {
     close(movie.currentTime, 34.3)
     assert.ok(!where().has('locked'))
     assert.ok($('locked').disabled)
+    assert.ok($('native').hidden)
     assert.ok(movie.paused, 'do not start a moving reference from a fixed camera')
   } else click('screen')
   select('engine', 'native')
   close(movie.currentTime, 34.3)
   assert.ok(movie.paused)
   assert.ok(where().has('locked'), 'the fixed camera should survive reference comparison')
+  if (meta.player)
+    assert.equal(
+      $('command').textContent,
+      './Watch --cue encounter --moment 691 --at 34.3 --locked',
+    )
   assert.ok(movie.src.endsWith('encounter-shore.mp4'))
   click('locked')
   click('screen')
@@ -192,6 +208,7 @@ async function test() {
     const markers = $('marks').children
     assert.equal(markers.length, f.marks.length)
     for (const [index, mark] of f.marks.entries()) {
+      select('engine', 'native')
       markers[index].click()
       const offset =
         f.centre && mark[0] === 'Centre' ? f.centre[0] / 60 : Math.round((mark[1] - f.at) * 60) / 60
@@ -200,9 +217,24 @@ async function test() {
       close(where().get('moment'), f.moment)
       assert.ok(where().has(f.cue))
       assert.equal(where().get('seed'), '9801')
+      if (meta.player) {
+        assert.ok(!$('native').hidden)
+        const command = $('command').textContent.split(' ')
+        assert.deepEqual(command.slice(0, 6), [
+          './Watch',
+          '--cue',
+          f.cue,
+          '--moment',
+          String(f.moment),
+          '--at',
+        ])
+        close(Number(command[6]), f.at + offset)
+        assert.equal(command.length, 7)
+      }
       if (f.wall) assert.equal(where().get('wall'), f.wall.join(','))
       for (const engine of Object.keys(f.versions)) {
         select('engine', engine)
+        assert.equal($('native').hidden, !meta.player || engine === 'cycles')
         close(movie.currentTime, offset)
         assert.ok(movie.paused)
         assert.equal($('message').hidden, true)
@@ -233,6 +265,11 @@ async function test() {
       if (mode === 'plate' && shot.images.cycles) select('engine', 'godot')
       await new Promise((ok) => setImmediate(ok))
       close(where().get('from'), shot.moment + shot.at)
+      if (meta.player)
+        assert.equal(
+          $('command').textContent,
+          './Watch --cue ' + shot.cue + ' --moment ' + shot.moment + ' --at ' + shot.at,
+        )
       if (mode === 'wall') assert.ok(where().has('wall'))
       assert.ok(fs.existsSync(fileURLToPath($('direct').href)))
     }
@@ -250,6 +287,7 @@ async function test() {
   assert.equal(place.$('cover').hidden, true)
   assert.equal(place.$('eye').getAttribute('aria-pressed'), 'true')
   assert.ok(place.where().has('locked') && place.where().has('dim'))
+  if (meta.player) assert.ok(place.$('command').textContent.endsWith(' --locked --dim'))
   place.click('next')
   place.click('eye')
   place.click('dim')
@@ -301,6 +339,11 @@ async function test() {
       assert.equal(where('into').get('from'), String(4880 + t))
       assert.equal(where('without').get('from'), String(4880 + t))
       assert.ok(!where('into').has('natural') && where('without').has('natural'))
+      if (meta.player) {
+        assert.ok(!$('native').hidden && !$('quietCommand').hidden)
+        assert.equal($('command').textContent, './Watch --moment ' + (4880 + t))
+        assert.equal($('natural').textContent, './Watch --moment ' + (4880 + t) + ' --natural')
+      }
       assert.equal(w.location.hash, '#clock/' + t)
       for (const id of ['directed', 'ordinarySky']) {
         const view = $(id)
@@ -322,6 +365,8 @@ async function test() {
       'clock/' + meta.clock.sheets.still[79] + '.webp',
     )
     const later = open(w.location.hash.slice(1))
+    if (meta.player)
+      assert.equal(later.$('natural').textContent, './Watch --moment 6079 --locked --dim --natural')
     assert.equal(later.$('elapsed').value, '19:59')
     assert.equal(later.$('dim').getAttribute('aria-pressed'), 'true')
     assert.equal(later.$('locked').getAttribute('aria-pressed'), 'true')

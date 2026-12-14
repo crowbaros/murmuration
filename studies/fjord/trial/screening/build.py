@@ -2,6 +2,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -228,6 +229,17 @@ def walls(root, art):
         }
 
 
+def has_player(root, digest):
+    pack = root / "Fjord.pack"
+    if not pack.is_file() or not all(
+        f.is_file() and os.access(f, os.X_OK) for f in (root / "Watch", root / "fjord")
+    ):
+        return False
+    if sha(pack) != digest:
+        raise ValueError("Native player and films use different scene packs")
+    return True
+
+
 def build(root, include):
     art = {}
     digests = set()
@@ -236,13 +248,15 @@ def build(root, include):
         "plate": list(stills(root, art)),
         "wall": list(walls(root, art)),
     }
+    (digest,) = digests
+    catalog["player"] = has_player(root, digest)
     if (root / "clock").is_dir():
-        (digest,) = digests
         catalog["clock"] = clock.load(root, digest)
     if not (root / "The Fjord.html").is_file():
         raise FileNotFoundError("The Fjord.html")
     links = [
         ("RESTART.md", "Native player"),
+        ("evidence/README.md", "Trial results"),
         ("CREDITS.txt", "Credits"),
         ("SHA256SUMS.txt", "Checksums"),
     ]

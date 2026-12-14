@@ -8,13 +8,31 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from measure import godot_command, sha
-from screening.build import check_turn, media
+from screening.build import check_turn, has_player, media
 from screening.capture import encode, record, segments, verify, write_godot
 from screening.images import TURNS, track
 from screening.shots import FILMS, PLATES, RATE
 
 
 class Screening(unittest.TestCase):
+    def test_native_handoff_needs_a_player_and_the_recorded_pack(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack = root / "Fjord.pack"
+            pack.write_bytes(b"the fjord")
+            digest = sha(pack)
+            for name in ("fjord", "Watch"):
+                self.assertFalse(has_player(root, digest))
+                file = root / name
+                file.touch()
+                file.chmod(0o755)
+            self.assertTrue(has_player(root, digest))
+            pack.write_bytes(b"other scene")
+            with self.assertRaises(ValueError):
+                has_player(root, digest)
+            pack.unlink()
+            self.assertFalse(has_player(root, digest))
+
     def test_godot_export_only_draws_the_requested_frames(self):
         command = godot_command("engine", "pack", "jobs", manual_draw=True)
         split = command.index("--")
