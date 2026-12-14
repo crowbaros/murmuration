@@ -111,7 +111,7 @@ def reels(root, include, art, digests):
         if film.name == "encounter" and (root / "films/cycles.mp4").exists():
             verify(root / "films/cycles.mp4", (3840, 2160), film.frames)
             versions["cycles"] = {"moving": {"src": "films/cycles.mp4", "height": 2160}}
-        for label, at in film.marks:
+        for label, at in (*film.marks, *film.shore_marks):
             if not film.start <= at < film.start + film.frames / RATE:
                 raise ValueError("Marker outside film at " + label)
         row = {
@@ -129,6 +129,8 @@ def reels(root, include, art, digests):
         if film.key:
             at = 0.96 if film.name == "crossing" else 840
             art[film.poster] = poster(root / versions["native"]["moving"]["src"], at)
+        if film.shore_marks:
+            row["shoreMarks"] = film.shore_marks
         if film.name == "crossing":
             data = json.loads((root / "crossing/crossing.json").read_text())
             shot = film.shot(False)

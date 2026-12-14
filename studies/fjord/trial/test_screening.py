@@ -85,6 +85,14 @@ class Screening(unittest.TestCase):
         self.assertEqual(x + w / 2, shot["canvas"][0] / 2)
         self.assertLessEqual(y + h, shot["canvas"][1])
 
+    def test_fixed_watch_has_its_own_markers_across_the_whole_visit(self):
+        watch = next(f for f in FILMS if f.name == "watch")
+        self.assertNotEqual(watch.shore_marks, watch.marks)
+        times = [at for _, at in watch.shore_marks]
+        self.assertEqual(times, sorted(set(times)))
+        self.assertTrue(0 < times[0] < 400)
+        self.assertTrue(1000 < times[-1] < watch.frames / RATE)
+
     def test_long_native_film_resumes_only_verified_sections(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

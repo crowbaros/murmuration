@@ -152,7 +152,8 @@ function cueButtons() {
   const marks = $('marks')
   marks.replaceChildren()
   const item = entry()
-  for (const [label, at] of item.marks) {
+  const moments = state.fixed && item.shoreMarks ? item.shoreMarks : item.marks
+  for (const [label, at] of moments) {
     const t =
       item.centre && label === 'Centre'
         ? item.centre[Number(state.fixed)] / 60
@@ -280,7 +281,7 @@ function loadFilm(running = false, open = false) {
     state.engine === 'cycles'
       ? 'Blender reference. Same point in the shot, with independent flock movement, light and framing.'
       : fixed && item.id === 'watch'
-        ? 'Stay on shore. The markers follow the moving camera. Here the light and weather carry the same twenty minutes.'
+        ? 'Stay on shore as the mist closes in. Watch for the cyan feather when the Witness banks across the inlet.'
         : item.caption
   $('ordinal').textContent =
     'Film ' + String(state.index.film + 1).padStart(2, '0') + '   /   60 fps   ·   SDR'

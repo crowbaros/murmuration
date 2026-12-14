@@ -241,6 +241,23 @@ async function test() {
       }
     }
     select('engine', 'native')
+    if (f.id === 'watch') {
+      const before = movie.currentTime
+      click('locked')
+      close(movie.currentTime, before)
+      assert.ok(movie.src.endsWith('watch-shore.mp4'))
+      assert.equal(markers.length, f.shoreMarks.length)
+      for (const [i, [label, at]] of f.shoreMarks.entries()) {
+        assert.ok(markers[i].textContent.endsWith(label))
+        markers[i].click()
+        close(movie.currentTime, at)
+        close(where().get('from'), f.moment + at)
+      }
+      const last = movie.currentTime
+      click('locked')
+      close(movie.currentTime, last)
+      assert.ok(markers[0].textContent.endsWith(f.marks[0][0]))
+    }
     if (f.centre) {
       click('locked')
       markers[1].click()

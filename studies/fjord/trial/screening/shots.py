@@ -14,6 +14,7 @@ class Film:
     poster: str
     marks: list
     key: str = ""
+    shore_marks: tuple = ()
 
     @property
     def name(self):
@@ -160,6 +161,13 @@ FILMS = [
             ("Beyond the cape", 1012),
         ],
         "watch",
+        (
+            ("The ribbon", 311),
+            ("The opening", 498),
+            ("Low mist", 672),
+            ("The Witness", 698.5),
+            ("Two currents", 1131),
+        ),
     ),
     Film(
         "encounter",
