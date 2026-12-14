@@ -307,12 +307,17 @@ impl Player {
             return Ok(());
         }
         let mut old = std::mem::take(&mut self.windows);
-        if old.iter().any(|w| !monitors.contains(&w.monitor)) {
-            old.clear();
-        }
+        let contracted = old.iter().any(|w| !monitors.contains(&w.monitor));
+        old.retain(|w| monitors.contains(&w.monitor));
         for monitor in monitors {
             let mut peer = if let Some(index) = old.iter().position(|w| w.monitor == monitor) {
-                old.swap_remove(index)
+                let retained = old.swap_remove(index);
+                if contracted {
+                    retained
+                        .window
+                        .set_fullscreen(Some(Fullscreen::Borderless(monitor)));
+                }
+                retained
             } else {
                 PanelWindow::open(events, self, monitor)?
             };
@@ -559,12 +564,11 @@ impl ApplicationHandler for Player {
             WindowEvent::Destroyed => {
                 self.scan = Instant::now();
             }
-            WindowEvent::ScaleFactorChanged { .. } => {
-                peer.initial_scale = None;
-                peer.configured = false;
-                peer.request();
-            }
-            WindowEvent::Resized(_) => {
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                self.scan = Instant::now();
+                if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
+                    peer.initial_scale = None;
+                }
                 peer.configured = false;
                 peer.request();
             }

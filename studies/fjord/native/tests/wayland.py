@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager
+from itertools import pairwise
 from pathlib import Path
 
 CONFIG = """
@@ -105,6 +106,9 @@ def exercise(binary, pack, dest, env):
         start = len(reports())
         sway(action)
         wait(lambda: visible() == outputs and check(reports()[start:]), action)
+        if outputs == 1:
+            spans = re.findall(r"wall=(\d+x\d+)", reports()[start:])
+            assert spans == ["1920x1080"], (action, spans)
         print(action, outputs, "visible", flush=True)
 
     with path.open("w") as log:
@@ -190,6 +194,21 @@ def exercise(binary, pack, dest, env):
             )
             with times.open() as stamps:
                 rows = list(csv.DictReader(stamps))
+            primary = [int(row["frame"]) for row in rows if row["panel"] == "0"]
+            assert primary == list(range(1, len(primary) + 1)), (
+                "recreated the surviving window during hotplug",
+                primary.count(1),
+            )
+            pause = re.search(r"paused=true .* submissions=(\d+)", reports())
+            assert pause
+            flight = [
+                float(row["world_s"])
+                for row in rows
+                if row["panel"] == "0" and int(row["submission"]) <= int(pause[1])
+            ]
+            assert all(a < b for a, b in pairwise(flight)), (
+                "repeated or reversed the flight during hotplug"
+            )
             opening = {}
             for row in rows:
                 if launched + float(row["elapsed_ms"]) / 1000 >= one_start:
