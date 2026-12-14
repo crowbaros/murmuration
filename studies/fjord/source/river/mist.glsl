@@ -66,8 +66,8 @@ float seaMist(vec2 p, float depth) {
     return min(.89, open * start * (.356 + .857 * dense) * strength * (.41 + .59 * retreat));
 }
 vec3 shower(vec2 p, vec3 colour, float altitude, float distance, float opacity) {
-    float rain = uLight.z;
-    if (rain < .02 || distance < 303.) return colour;
+    float rain = uLight.z * smoothstep(223., 447., distance);
+    if (rain <= .0) return colour;
     vec2 q = vec2((p.x + .275 * p.y) * .083, p.y * .012);
     float cloudBank = cloud(vec3(q + vec2(uVeil.x, uAir.z), uAir.y));
     float water = smoothstep(.307, .668, cloudBank);

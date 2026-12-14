@@ -186,6 +186,30 @@ def ripples(camera):
         assert np.abs(np.diff(start[near], axis=1)).mean() > 0.4
 
 
+def rain_front(camera):
+    scene = camera.fetch(0, 1693.8, locked=True, natural=True)
+    c = scene["common"]
+    c["uWorld"] = c["uView"] = [-1.236, 0.61, 1.04, 0.585]
+
+    def sample(depth, rain):
+        c["uTravel"] = [-25.18, 277 - depth, 9.71, 0]
+        c["uLight"][2] = rain
+        camera.paint(scene, "quiet")
+        return camera.read().astype("f")
+
+    wet = sample(303.01, 0.73)
+    step = (wet - sample(302.99, 0.73)).mean(axis=(0, 1))
+    onset = np.abs(sample(730, 0.0201) - sample(730, 0.0199))
+    cloud = np.abs(wet - sample(303.01, 0))
+    print(
+        "Rain front at the headland",
+        np.round([np.abs(step).max(), onset.mean(), cloud.mean()], 4),
+        flush=True,
+    )
+    assert np.abs(step).max() < 0.05 and onset.mean() < 0.04
+    assert cloud.mean() > 2
+
+
 def summit(camera):
     w, h = camera.size
     x0, y0 = 1896, 748
@@ -219,6 +243,7 @@ def summit(camera):
 def main():
     camera = Scope(816, 459)
     try:
+        rain_front(camera)
         summit(camera)
         shoreline(camera)
         foreshadow(camera)
