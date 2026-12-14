@@ -1,0 +1,47 @@
+# The Fjord · Engine trial
+
+Compare the [native player](../native/README.md) and [Godot](../godot/README.md) with one pack, camera, world clock and draw list. The [Cycles film](../README.md) is a separate visual reference with its own light and flock simulation. See the [test plan](../../../PERFORMANCE.md) and [Phase II review criteria](../../../ROADMAP.md#ii--prove).
+
+## Prepare
+
+Build both players from the same source revision. Use Python 3.11 or later with the [flight study dependencies](../source/river/requirements.txt). The graphics checks use Vulkan, the EGL reference uses Node and OpenGL, and the window checks use Sway, swaymsg and wtype. The harness starts its own headless compositor. It never changes the host display configuration.
+
+Run here with `PLAYER`, `PACK` and `GODOT` set to absolute paths to the two executables and `Fjord.pack`, `SCENE` to the [flight working copy](../FLIGHT.md#build) with current sources and bakes, and `RUN` to a new output directory outside Git. Leave the display, power settings and other GPU load unchanged during a comparison. Run one command at a time.
+
+```bash
+python3 -m unittest
+mkdir -p "$RUN"
+python3 compare.py "$RUN/images" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --scene "$SCENE"
+python3 walls.py "$RUN/walls" --binary "$PLAYER" --pack "$PACK"
+python3 ../native/tests/paths.py "$PLAYER" "$PACK" "$RUN/paths"
+python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
+```
+
+- `compare.py` captures thirteen 1080p views. Check the native image against EGL and an unequal two-panel split, then compare each native image with Godot. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12.
+- `walls.py` compares the native whole frame with separately rendered views. It checks black gaps, then measures the largest channel error per pixel across the covered area and along the eight pixels inside each join. Both regions must have fewer than 0.1% of pixels above five, with mean edge error under 0.25. Use `--check-only` with the image directory to check again without rendering.
+- `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
+
+## Measure
+
+```bash
+measure_fjord_trial() {
+  python3 measure.py "$RUN/$1" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --suite "${@:2}"
+  python3 report.py "$RUN/$1" --json "$RUN/$1.json"
+}
+measure_fjord_trial smoke
+measure_fjord_trial matrix
+python3 windows.py "$PLAYER" "$PACK" "$RUN/windows" --warmup 10 --seconds 60
+measure_fjord_trial session sustained thermal --sensors --baseline 60
+```
+
+Use Bash for this example. The optional `--sensors` switch requires `nvidia-smi` and samples GPU index zero. Confirm that it is the rendering device. Omit the last two options when unavailable. Use `--engine native` or `--engine godot` with `measure.py` for a single implementation.
+
+Each engine starts in a new process for each shot. Order alternates within a suite. [Shot definitions](shots.py) include the seed, start time, frame count, output pixels, panel crops and sample count. The matrix runs uncapped at fixed world-time steps. The sustained tests use 4K at 60 fps, warm for one minute, then restart the shot for three five-minute trials and one twenty-minute trial per engine. The encounter leads into ordinary generative playback. Run no capture or video encoding in parallel.
+
+The report checks the requested builds, pack digests, recording lengths and world times. A frame signature compares path counts, draws, detail and internal buffer sizes across engines. Quantiles use linear interpolation over ordered observations. The interval statistics exclude the first frame, include the actual gaps between subsequent completions, count intervals over one and 1.25 budgets, and list those exceeding two budgets. Work time spans the start of a frame to GPU completion. CPU time covers planning and submission, separate from the wait. GPU timestamps cover scene draws when available.
+
+`windows.py` instead records native per-window calls to queue a frame for presentation. The trial budget is the slower of the frame cap and the reported refresh. The shared count records when one submission drew several views at one world time. Neither trace measures physical scanout.
+
+The one-second samples include process RSS, total graphics memory in use on the board, temperature, reported thermal slowdowns and estimated board power. The sensor window starts when the runner sees the first flushed frame. The first and last subsets each contain up to a minute of samples. Energy estimates multiply the mean watts by the measured duration. Subtracting the ambient mean estimates incremental GPU power. These readings include other GPU clients and exclude displays and the rest of the computer.
+
+Keep raw logs local. They may include paths and system details. Publish only checked summaries with explicit hardware class, build identifiers, conditions, missed budgets and limitations.
