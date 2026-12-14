@@ -10,16 +10,16 @@ const start = 1096
 const cue = screening('leviathan', start, 9801)
 const lens = (q, options = {}) => score(cue.at + q, 1920, 1080, { cue, ...options })
 
-test('the same flock has both volumes and two routes', () => {
+test('the same flock has three volumes and two routes', () => {
   const bytes = readFileSync(new URL('../../drafts/river/school.bin', import.meta.url))
-  assert.equal(bytes.byteLength, 38170 * 32)
+  assert.equal(bytes.byteLength, 38170 * 40)
   const packed = new Uint8Array(bytes.length)
-  for (let i = 0; i < bytes.length; i++) packed[(i % 32) * 38170 + Math.floor(i / 32)] = bytes[i]
+  for (let i = 0; i < bytes.length; i++) packed[(i % 40) * 38170 + Math.floor(i / 40)] = bytes[i]
   const atlas = unpackField('school', packed.buffer)
   assert.deepEqual(Buffer.from(atlas.buffer), bytes)
   const parts = new Map()
   const tips = [0, 0]
-  for (let i = 0; i < atlas.length; i += 16) {
+  for (let i = 0; i < atlas.length; i += 20) {
     const span = atlas[i + 2] / 28000
     const index = span < 0 ? 0 : 1
     tips[index] = Math.max(tips[index], Math.abs(span))

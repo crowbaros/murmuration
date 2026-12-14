@@ -234,8 +234,9 @@ function schoolArray(gl, stream, geometry) {
   const array = gl.createVertexArray()
   gl.bindVertexArray(array)
   gl.bindBuffer(gl.ARRAY_BUFFER, stream)
-  for (let i = 0; i < 3; i++) input(gl, i, 4, gl.SHORT, 32, 8 * i, 1)
-  input(gl, 5, 4, gl.SHORT, 32, 24, 1)
+  for (let i = 0; i < 3; i++) input(gl, i, 4, gl.SHORT, 40, 8 * i, 1)
+  input(gl, 5, 4, gl.SHORT, 40, 24, 1)
+  input(gl, 6, 4, gl.SHORT, 40, 32, 1)
   let count = 0
   if (geometry) {
     const [n, k] = new Uint32Array(geometry, 0, 2)

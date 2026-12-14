@@ -153,11 +153,12 @@ class Scope:
         )
         self.stream = (
             self.instances,
-            "4f 4f 4f 4f /i",
+            "4f 4f 4f 4f 4f /i",
             "aSculpture",
             "aFirst",
             "aLast",
             "aWhale",
+            "aFace",
         )
         self.school = ctx.vertex_array(self.group, [self.stream])
         self.shadow = ctx.program(

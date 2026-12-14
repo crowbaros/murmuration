@@ -19,7 +19,7 @@ One event owns the sky at a time. Check weather, visibility, motion preferences,
 
 ### The Great Crow
 
-The flock meets above the narrowest part of the fjord. A leading group resolves into a bill. A dark opening becomes an eye. When the head turns, the far wing comes into view behind it. One enormous downstroke crosses the valley. Its outer primaries unravel into streams of departing birds.
+The flock meets above the narrowest part of the fjord. A leading group resolves into a strong bill. Just behind it, a knot of birds holds its course under a low brow. The sky opens around them and a dark eye looks ahead. Let the confidence come from the steady line of the bill. When the head turns, the far wing comes into view behind it. One enormous downstroke crosses the valley. Its outer primaries unravel into streams of departing birds.
 
 **The test** is parallax. From an oblique angle, the two wings must separate in depth. From the front, air must still show between birds. Keep the beak and the eye together on one panel.
 
@@ -55,7 +55,9 @@ The flock stretches along a long, curved shaft. Each barb resolves into its own 
 
 ### The Awakening
 
-Two glints emerge in a dense bank of birds. Clearings in the flock suggest the planes of a crow’s face. Recognition arrives just before the eyes blink. Return to ordinary flight before the image becomes threatening.
+A dense bank of birds turns towards the shore. First one eye catches the light, then the other. The bill tips down and the flock looks straight at you. The gaze is stern enough to be a little unsettling. Give it one beat. Both eyes blink, the head turns away and the birds stream out of the far cheek.
+
+**The test** is the change of attention. Can you tell which way the crow is looking before it notices you? Watch for the two reflections to disappear together. The birds should keep flying through the blink.
 
 ### The last bird
 

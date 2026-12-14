@@ -40,8 +40,10 @@ const motifs = {
   eclipse: 5,
   inversion: 6,
   leviathan: 7,
+  awakening: 8,
 }
 const names = Object.keys(motifs)
+const leadTime = { encounter: 18.8, witness: -5.5, leviathan: 23.8, awakening: 22.4 }
 
 function prospect(i) {
   const at = horizonTime(i)
@@ -74,11 +76,16 @@ function cloudbank({ sky, seed }) {
   return random(seed, 492)() < 0.39
 }
 
-function rareBreach(i, current) {
-  if (!cloudbank(current)) return false
-  for (let j = i - 1; current.at - horizonTime(j) < 3133; j--) {
-    const prior = prospect(j)
-    if (cloudbank(prior) && principal(j, prior)) return false
+function inSunlight({ sky, seed }) {
+  if (sky.night > 0.42 || sky.squall > 0.29 || sky.seaFog > 0.43) return false
+  return sky.sun >= 0.21 && sky.cover < 0.77 && random(seed, 2370)() >= 0.48
+}
+
+function firstOpening(i, current, eligible, interval) {
+  if (!eligible(current)) return false
+  for (let j = i - 1; current.at - horizonTime(j) < interval; j--) {
+    const other = prospect(j)
+    if (eligible(other) && principal(j, other)) return false
   }
   return true
 }
@@ -86,7 +93,8 @@ function rareBreach(i, current) {
 function figure(i, current, r) {
   const { sky, at, signature, shape } = current
   if (principal(i, current)) {
-    if (rareBreach(i, current)) return 'leviathan'
+    if (firstOpening(i, current, cloudbank, 3133)) return 'leviathan'
+    if (firstOpening(i, current, inSunlight, 5250)) return 'awakening'
     for (let j = i - 1; j >= i - 6; j--) {
       const last = prospect(j)
       if (at - last.at > 1260) break
@@ -139,7 +147,11 @@ function procession(i) {
   const meet = room && sky.squall < 0.72 && r() < likely + (opening ? 0.18 : 0)
   const delay = motif === 'free' && r() < 0.48 ? r(-14, -5) : r(14, 29)
   const visitor =
-    motif === 'still' ? at + r(-0.32, 0.33) : meet && motif !== 'leviathan' ? at + delay : null
+    motif === 'still'
+      ? at + r(-0.32, 0.33)
+      : meet && motif !== 'leviathan' && motif !== 'awakening'
+        ? at + delay
+        : null
   const shore = sky.wind + r(-0.42, 0.42) >= 0 ? 1 : -1
   const climb = sky.squall > 0.46 ? -0.92 : opening ? 0.95 : r(-0.8, 0.9)
   const habit = Math.floor(r(0, 6))
@@ -455,7 +467,7 @@ function screening(name, time, seed) {
   const first = name === 'encounter'
   const motif = first ? 'great' : witness ? 'free' : name
   if (!Object.hasOwn(motifs, motif)) throw Error('Unknown event')
-  const at = time + (first ? 18.8 : witness ? -5.5 : name === 'leviathan' ? 23.8 : 9.6)
+  const at = time + (leadTime[name] ?? 9.6)
   const visitor = witness ? time + 8.3 : first ? at + 15.5 : motif === 'still' ? at : null
   return { motif, at, visitor, seed: seed >>> 0, scale: 1, anchor: true, cue: true, first, witness }
 }
@@ -471,8 +483,13 @@ function schools(t, event, motif, reduced) {
   const climb = event.climb ?? 0
   const vector = [climb, sky.wind, sky.gust, 0]
   const twist = r(0, sun)
-  const depth = f ? r(612, 725) : r(498, 1071)
-  const lateral = f === 7 ? r(10.73, 13.26) : r(12.8, 22.7) * (f && f !== 2 ? 0.84 : 1)
+  const depth = motif === 'awakening' ? r(345, 391) : f ? r(612, 725) : r(498, 1071)
+  const lateral =
+    motif === 'awakening'
+      ? r(10.83, 12.08)
+      : motif === 'leviathan'
+        ? r(10.73, 13.26)
+        : r(12.8, 22.7) * (f && f !== 2 ? 0.84 : 1)
   const emergence = f !== 0
   const density = 1 - 0.58 * sky.squall
   const count =

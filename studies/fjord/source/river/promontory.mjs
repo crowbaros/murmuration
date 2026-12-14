@@ -16,7 +16,7 @@ function opportunity(i, sequence, when) {
     return null
   const margin = (event, index) => {
     if (event.motif === 'eclipse') return 52
-    if (event.motif === 'leviathan') return 42
+    if (event.motif === 'leviathan' || event.motif === 'awakening') return 42
     if (event.motif !== 'free') return 31
     return gatheringAt(index, sequence, when) ? 50 : 9
   }

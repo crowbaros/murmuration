@@ -188,7 +188,7 @@ def document(frames, template="inlet.html", code=None):
             stride = 10 if stem == "unfold" else 2
             blob = delta_columns(np.frombuffer(blob, dtype="u1").reshape(-1, stride))
         elif stem.endswith("-ao") or stem == "school":
-            stride = 32 if stem == "school" else 2
+            stride = 40 if stem == "school" else 2
             blob = np.frombuffer(blob, dtype="u1").reshape(-1, stride).T.tobytes()
         parts.append(asset(stem, gzip.compress(blob, compresslevel=8, mtime=0)))
     raw = cv.imread(str(frames))

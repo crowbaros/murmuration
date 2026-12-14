@@ -88,8 +88,8 @@ def main():
     margins = []
     try:
         check = Flight(camera)
-        baked = np.fromfile(DRAFTS / "school.bin", "<i2").reshape(-1, 16)
-        atlas = baked[:, 12:] / 28672
+        baked = np.fromfile(DRAFTS / "school.bin", "<i2").reshape(-1, 20)
+        atlas = baked[:, 12:16] / 28672
         crow = baked[:, :4] / 28000
         face = (crow[:, 0] > 0.225) & (crow[:, 3] < 0.17)
         crow_seam = 1.0

@@ -13,7 +13,7 @@ for (let i = -1; horizonTime(i) < day + 300; i++) {
 }
 const anchors = events.filter((e) => e.anchor)
 const legends = anchors.filter((e) =>
-  ['great', 'passage', 'eclipse', 'leviathan'].includes(e.motif)
+  ['great', 'passage', 'eclipse', 'leviathan', 'awakening'].includes(e.motif)
 )
 const visits = anchors.filter((e) => e.visitor != null)
 const delta = (entries) => entries.slice(1).map((e, k) => e.at - entries[k].at)

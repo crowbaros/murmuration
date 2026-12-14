@@ -51,7 +51,8 @@ function opportunity(i, sequence, when) {
   const [first] = sequence(i)
   if (first.watch || first.grove || first.cove || first.narrows) return null
   const [next] = sequence(i + 1)
-  const room = (e, sky) => (e.motif === 'eclipse' ? sky : e.motif === 'leviathan' ? 98 : 93)
+  const room = (e, sky) =>
+    e.motif === 'eclipse' ? sky : e.motif === 'leviathan' || e.motif === 'awakening' ? 98 : 93
   const start = Math.max(first.at + room(first, 121), (first.visitor ?? first.at) + 90)
   const end = Math.min(next.at - room(next, 119), (next.visitor ?? next.at) - 90)
   if (end <= start) return null

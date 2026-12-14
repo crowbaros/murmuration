@@ -2,6 +2,7 @@ layout(location = 0) in vec4 aSculpture;
 layout(location = 1) in vec4 aFirst;
 layout(location = 2) in vec4 aLast;
 layout(location = 5) in vec4 aWhale;
+layout(location = 6) in vec4 aFace;
 #ifdef SMALL_GROUP
 layout(location = 3) in vec3 aVertex;
 layout(location = 4) in vec2 aFeather;
@@ -30,8 +31,14 @@ vec2 rotate2(vec2 q, float a) {
     float c = cos(a), s = sin(a);
     return mat2(c, s, -s, c) * q;
 }
+float mixedPanels(float aspect) {
+    return smoothstep(1.831, 2.031, aspect) * (1. - smoothstep(2.262, 2.506, aspect));
+}
 float figureScale(int kind) {
     return clamp(uView.z * (kind == 1 ? .628 : .701), .18, 1.);
+}
+vec2 socket(vec2 point) {
+    return (point - vec2(.274, .0689)) / vec2(.0217, .0158);
 }
 vec3 unison(float t, vec4 shape) {
     vec3 p = shape.xyz;
@@ -74,7 +81,11 @@ vec3 unison(float t, vec4 shape) {
     }
     float head = .021 * smoothstep(.102, .265, p.x);
     float bill = smoothstep(.334, .497, p.x);
-    p.y += head - .019 * bill * bill;
+    float intent = envelope(t, -4.61, -1.68, 1.84, 4.52);
+    float nod = .129 * intent * smoothstep(.12, .291, p.x);
+    p.y += head - (.019 + .012 * intent) * bill * bill;
+    p.y -= nod * (p.x - .274);
+    p.y += .013 * intent * bell((p.x - .311) / .053) * smoothstep(.053, .126, p.y);
     p.x *= 1.069;
     p.x += .013 * bill;
     p.xy = rotate2(p.xy, attitude);
@@ -85,10 +96,23 @@ vec3 unison(float t, vec4 shape) {
     mark.xz = rotate2(mark.xz, -sweep);
     mark.y += offset;
     vec2 d = p.xy - mark.xy * (1. + p.z * scale) / (1. + mark.z * scale);
-    float radius = length(d);
-    float gap = .0192 * envelope(t, -3.2, -1.46, 1.07, 2.83);
-    p.xy +=
-        d / max(radius, .0001) * (sqrt(radius * radius + gap * gap) - radius) * bell(radius / .062);
+    float focus = envelope(t, -3.46, -1.56, 1.26, 3.08);
+    float brow = .43 * focus;
+    vec2 opening = vec2(d.x, d.y + brow * d.x);
+    vec2 axis = mix(vec2(1.), vec2(1.397, .475), focus);
+    vec2 relative = opening / axis;
+    float radius = sqrt(.000004 + dot(relative, relative));
+    float gap = .0261 * focus;
+    float clear = (sqrt(radius * radius + gap * gap) / radius - 1.) * bell(radius / .053);
+    vec2 delta = clear * opening;
+    delta.y -= brow * delta.x;
+    p.xy += delta;
+    vec2 orbit = socket(shape.xy);
+    if (dot(orbit, orbit) < 1. && shape.w < .17) {
+        vec2 pupil = vec2(.0081 + .0157 * orbit.x, .0037 + .0091 * orbit.y);
+        pupil.y -= .343 * pupil.x;
+        p.xy += (pupil - d - delta) * focus;
+    }
     p = depth * scale * vec3(p.x, p.z, p.y);
     p += vec3(1.071 * sin(p.x * .071 + p.y * .09 + .895 * t),
               2.38 * sin(.07 * p.x + .11 * p.y - 1.34 * t),
@@ -460,6 +484,8 @@ vec3 breach(float t, vec3 h) {
     return cloud;
 }
 
+#include "awakening.glsl"
+
 vec3 course(float seconds, vec3 h) {
     int kind = int(uWind.y);
     float depth = uBand.y;
@@ -471,6 +497,7 @@ vec3 course(float seconds, vec3 h) {
     if (int(uShape.x) == 8) return rollingFront(q, first, h);
     if (int(uShape.x) == 7) return overCape(t, first, h);
     if (kind == 7) return breach(t, h);
+    if (kind == 8) return awaken(t, h);
     if (uFlow.w > 3.5) return transit(t, first, h);
     if (uFlow.w > 2.5) return driftPast(t, first, h);
     if (uFlow.w > 1.5) return corridor(t, first, h);
@@ -523,6 +550,8 @@ vec3 course(float seconds, vec3 h) {
         if (kind == 2) {
             p.xz = rotate2(p.xz, .58 * portrait * enter);
             height = mix(height, .347, portrait * enter);
+        } else {
+            p.x -= .121 * glide * mixedPanels(uView.z / uView.w) * enter * p.y / lens;
         }
         p.x += enter * portrait * uView.x * p.y / lens;
     }
@@ -633,6 +662,15 @@ void main() {
     vec3 skyLight = mix(vec3(.171, .227, .337), vec3(.563, .35, .171), uLight.x);
     colour += skyLight * lift * dorsal * (.153 + .527 * sheen * sheen) * (.513 + .487 * uBeam.z);
     colour *= 1. - .65 * uLight.y;
+    if (int(uWind.y) == 1) {
+        vec2 iris = socket(aSculpture.xy / 28000.);
+        float focus = envelope(t, -1.73, -.74, .64, 1.47);
+        vec2 glint = iris - vec2(-.34 * uBand.w + .313 * t, .29);
+        float flash = 1.571 * ellipse(glint / vec2(.395, .426)) * (ventral + .34 * sheen);
+        colour = mix(colour, .224 * colour + vec3(.798, .898, 1.) * flash,
+                     focus * (1. - smoothstep(.57, 1.21, length(iris))));
+    }
+    if (int(uWind.y) == 8) colour = dawnPlumage(colour, t, h, ventral, sheen);
     if (int(uWind.y) == 7) {
         vec4 whale = aWhale / 28672.;
         float show = envelope(t, -8.97, -2.43, 2.73, 8.7);

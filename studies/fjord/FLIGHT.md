@@ -2,7 +2,7 @@
 
 Open **The Fjord.html** locally in a current browser with WebGL 2, WebP and gzip decompression streams. Give the still a moment to give way to the live inlet. The file contains the meshes, textures, shaders and flight data. It can play offline. There is no soundtrack.
 
-This is an experiment in directing a shot that can continue for hours. Over the lower inlet several Cycles views overlap, each projected at its own distance. In the high country eight ranges from the same Blender scene are drawn as three-dimensional terrain. Mist covers the transition between them. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. A small opening in the flock briefly reveals an eye. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
+This is an experiment in directing a shot that can continue for hours. Over the lower inlet several Cycles views overlap, each projected at its own distance. In the high country eight ranges from the same Blender scene are drawn as three-dimensional terrain. Mist covers the transition between them. Water, mist, cloud, the Moon and the flock are drawn at playback time. The near crows use articulated meshes. Small groups turn on rising air, climb out of a dive or glide across the inlet. Their silhouettes are projected below the waterline and sampled along the ripples. The outer ranks follow individually varied paths towards moving formations. The Great Crow takes its bill, head, tail and flight feathers from the same anatomical sections and vane surfaces as the Witness. The flock lowers its bill and leaves a sliver of sky around a dark group of birds under the brow. The [Blender reference](README.md) uses a separate steering simulation. No pre-rendered film plays inside the scene.
 
 ## Watch
 
@@ -24,6 +24,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | A | Fly alongside the Witness at sunset |
 | B | Watch The Last Bird leave and wait for the first to return |
 | K | Watch The Leviathan rise through a bank of cloud |
+| O | Meet the gaze of The Awakening |
 | J | Descend to the water and follow the Witness through The Cove |
 | S | Follow a few crows above the treeline |
 | X | Follow a small group into a low bank over the water |
@@ -56,6 +57,10 @@ On another visit the bird curves towards the stone and fans its tail to brake. I
 In *The Last Bird*, a flock slips behind the near headland. The Witness turns one eye towards the observer and leaves. Stay with the empty water. The return begins with a single speck over the cape. Use `#last&seed=9801` to follow the gaze, or add `&locked` to keep the stone in view. This can happen during ordinary flight on the moving route when there is enough daylight and a break in the weather. The length of the wait, the wind, the glance and the size and timing of the returning groups vary.
 
 In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
+
+In *The Awakening*, 38,170 paths turn through the volume of a crow’s head. Look along the bill to the first glint. As the head turns, the opposite eye catches the light. The flock looks straight at the shore for a beat. Both eyes blink and the birds peel away in streams. The head and bill share the Witness’s anatomical sections. The birds at the brow, around the eyes and along the ridges of the bill keep moving through the turn.
+
+Use `#awakening&seed=9801` for the whole approach or add `&locked` for the same flight from shore. The turn comes about 22 seconds in. Try `#from=39017` and `#from=68679` to see it arrive from opposite sides in different weather. The automatic flight needs sunlight, a clear enough view and at least 87½ minutes since the last opportunity in suitable light. Ordinary flight and gentle mode leave out both crow formations.
 
 In *The Cove*, low rocks come into view as the camera slips down to the water. The Witness banks through a channel, coasts on spread wings and climbs away from its reflection. Each visit has its own approach, wind and tide. A clearing after rain makes a visit more likely. Try `#cove&seed=9801` for the descent or add `&locked` for a fixed view from the rocks. A directed gentle visit keeps the low view and leaves out the close pass.
 
@@ -99,7 +104,7 @@ uv pip install -r source/river/requirements.txt
 bash source/river/make.sh
 ```
 
-The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel, the wooded cliff beside the falls, the eight inland ranges and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces. Run `python source/river/divide.py` for changes to the inland ranges or the elevation map used to cast mountain shadows. Run `python source/river/falls.py` for the cliff and its trees. The two curtains of falling water, the rapids and the spray are drawn at playback.
+The script renders the poster and five coast and sky views, grows the spruce crowns, builds the rocks, the four headlands of the channel, the wooded cliff beside the falls, the eight inland ranges and their shelter from the sky, processes the geometry and textures, checks the lunar inputs and writes the standalone file. Use `--cpu` for Cycles on the CPU. Baking ambient occlusion and running the optional graphics checks need EGL and OpenGL 4.3. Playback requires only the generated file and browser. To iterate on the shaders or direction after a build, run `python source/river/pack.py`. For a change to the body or wings, rerun `feathers.py`, `roost.py`, `visibility.py` and `schools.py` in `source/river` before packing. For changes to the whale or the flock’s face alone, run `python source/river/schools.py`. For changes to the cove terrain run `python source/river/skerries.py` before packing. It uses the same rock displacement map as the Blender coast. Run `python source/river/narrows.py` for changes to the headlands or the trees on them. The planting uses the branching pattern of the Blender spruces. Run `python source/river/divide.py` for changes to the inland ranges or the elevation map used to cast mountain shadows. Run `python source/river/falls.py` for the cliff and its trees. The two curtains of falling water, the rapids and the spray are drawn at playback.
 
 ## Check the shot
 
@@ -117,6 +122,7 @@ python source/river/falls_check.py
 python source/river/crosswind_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
+python source/river/awakening_check.py
 python source/river/gathering_check.py
 python source/river/glide_check.py
 python source/river/wing_check.py
@@ -133,6 +139,8 @@ The panel check compares independent views with crops from a single drawing of t
 The coastal flight tests check the space between visits to a landmark, the path and speed of each small group and the position of the Moon during a long look across two or three panels. The weather check measures the light across a rain front as the camera passes a headland.
 
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
+
+The Awakening check follows both eyes in depth, measures the slope of the brows and checks that the nearer eye narrows and opens again. It samples light in both eyes before, during and after the blink. It measures speed, acceleration and height as the flock turns. In both crow formations it checks the position of the eyes and the bill against the edges and joins of the sample layouts.
 
 The gathering check counts the bird centres projected inside the frame before terrain and other birds can obscure them. It compares the fixed and moving views, samples speed and acceleration in all four turns and follows six smaller formations through ordinary flight.
 
@@ -161,6 +169,10 @@ python source/river/record.py review/bank.mp4 --view alongside --moment 1150 --s
 python source/river/record.py review/shore.mp4 --view alongside --moment 1150 --seconds 24 --samples 7 --locked
 python source/river/record.py review/landing.mp4 --view landing --moment 1275 --seconds 38 --samples 7
 python source/river/record.py review/last.mp4 --view last --moment 1091 --seconds 102 --samples 7
+python source/river/record.py review/great.mp4 --view great --moment 691 --seed 9801 --at -10 --seconds 40 --samples 7
+python source/river/record.py review/great-shore.mp4 --view great --moment 691 --seed 9801 --at -10 --seconds 40 --samples 7 --locked
+python source/river/record.py review/awakening.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7
+python source/river/record.py review/awakening-shore.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7 --locked
 python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7
 python source/river/record.py review/cove.mp4 --view cove --moment 28940 --seconds 88 --samples 7
 python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --seconds 184 --samples 7

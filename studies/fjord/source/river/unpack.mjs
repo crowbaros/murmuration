@@ -61,7 +61,7 @@ function unpackField(name, data) {
   const source = new Uint8Array(data)
   if (name === 'clouds') return unweave(source, 2, true)
   if (name === 'unfold') return unweave(source, 10, true)
-  if (name === 'school') return new Int16Array(unweave(source, 32).buffer)
+  if (name === 'school') return new Int16Array(unweave(source, 40).buffer)
   if (name.endsWith('-ao')) return unweave(source, 2)
   if (name === 'tracks') return new Float32Array(data)
   if (name === 'spruce') return decodeCrowns(data)

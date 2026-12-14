@@ -63,7 +63,7 @@ function opening(i, sequence, when) {
     if (site && site.at + site.duration > first.at) return null
   }
   const room = (e, j, dir) => {
-    if (e.motif === 'leviathan') return 39
+    if (e.motif === 'leviathan' || e.motif === 'awakening') return 39
     if (e.visitor != null) return Math.max(34, (e.visitor - e.at) * dir + 31)
     if (e.motif === 'free') return gatheringAt(j, sequence, when) ? 45 : 11
     return e.motif === 'eclipse' ? 48 : 35

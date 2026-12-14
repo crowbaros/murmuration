@@ -62,7 +62,8 @@ function divide(at, seed, span) {
 }
 
 const available = (e) => e.visitor == null && !e.watch && !e.grove && !e.cove && !e.narrows
-const flying = (e) => available(e) && !['still', 'inversion', 'leviathan'].includes(e.motif)
+const flying = (e) =>
+  available(e) && !['still', 'inversion', 'leviathan', 'awakening'].includes(e.motif)
 const proposals = new Map()
 const journeys = new Map()
 function propose(i, sequence, when) {
