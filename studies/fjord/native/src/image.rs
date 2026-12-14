@@ -1,11 +1,12 @@
 use crate::{frame::Pass, pack::Pack};
 use anyhow::{Context, Result, ensure};
-use std::collections::HashMap;
+use std::{collections::HashMap, thread};
 use wgpu::{self as w, TextureUsages as Usage};
 
 pub const FORMAT: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
 pub const DEPTH: w::TextureFormat = w::TextureFormat::Depth32Float;
-pub const PLATES: &[(&str, &str, [u32; 2])] = &[
+type Plate = (&'static str, &'static str, [u32; 2]);
+pub const PLATES: &[Plate] = &[
     ("uTerrain", "stone", [6208, 5024]),
     ("uShelter", "soundings", [6208, 5024]),
     ("uVault", "weather", [8192, 1792]),
@@ -92,14 +93,15 @@ fn level(texture: &w::Texture, index: u32) -> w::TextureView {
 
 pub type Downsample = crate::blit::Blit;
 
-pub fn load(
+fn upload(
     device: &w::Device,
     queue: &w::Queue,
     pack: &Pack,
     down: &Downsample,
+    plates: &[Plate],
 ) -> Result<HashMap<&'static str, w::TextureView>> {
     let mut views = HashMap::new();
-    for &(name, stem, size) in PLATES {
+    for &(name, stem, size) in plates {
         let data = rgba(pack, stem, size)?;
         let levels = extent(size).max_mips(w::TextureDimension::D2);
         let tex = texture(
@@ -131,6 +133,26 @@ pub fn load(
         queue.submit([cmd.finish()]);
         views.insert(name, tex.create_view(&Default::default()));
     }
+    Ok(views)
+}
+
+pub fn load(
+    device: &w::Device,
+    queue: &w::Queue,
+    pack: &Pack,
+    down: &Downsample,
+) -> Result<HashMap<&'static str, w::TextureView>> {
+    let mut views = if thread::available_parallelism().is_ok_and(|n| n.get() >= 4) {
+        let (terrain, other) = PLATES.split_at(2);
+        thread::scope(|scope| -> Result<_> {
+            let job = scope.spawn(|| upload(device, queue, pack, down, other));
+            let mut views = upload(device, queue, pack, down, terrain)?;
+            views.extend(job.join().unwrap()?);
+            Ok(views)
+        })?
+    } else {
+        upload(device, queue, pack, down, PLATES)?
+    };
     let weather = pack.get("clouds.bin")?;
     ensure!(weather.len() == 2 * 96 * 96 * 96, "wrong cloud dimensions");
     let noise = device.create_texture(&w::TextureDescriptor {

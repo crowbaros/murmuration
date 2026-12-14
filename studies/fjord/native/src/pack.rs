@@ -2,7 +2,14 @@ use anyhow::{Context, Result, ensure};
 use flate2::read::ZlibDecoder;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, fs::File, io::Read, path::Path};
+use std::{
+    cmp::Reverse,
+    collections::{HashMap, HashSet},
+    fs::File,
+    io::Read,
+    path::Path,
+    thread,
+};
 
 #[derive(Deserialize)]
 struct Entry {
@@ -10,6 +17,28 @@ struct Entry {
     size: usize,
     packed: usize,
     sha256: String,
+}
+
+impl Entry {
+    fn unpack(&self, bytes: &[u8]) -> Result<(String, Vec<u8>)> {
+        let mut decoder = ZlibDecoder::new(bytes);
+        let mut data = Vec::with_capacity(self.size);
+        decoder
+            .by_ref()
+            .take(self.size as u64 + 1)
+            .read_to_end(&mut data)?;
+        ensure!(
+            data.len() == self.size && decoder.total_in() as usize == self.packed,
+            "invalid length for {}",
+            self.name
+        );
+        ensure!(
+            self.sha256 == format!("{:x}", Sha256::digest(&data)),
+            "bad digest for {}",
+            self.name
+        );
+        Ok((self.name.clone(), data))
+    }
 }
 
 #[derive(Deserialize)]
@@ -36,7 +65,6 @@ impl Pack {
     }
 
     fn decode(bytes: &[u8]) -> Result<Self> {
-        let hash = format!("{:x}", Sha256::digest(bytes));
         let mut rest = bytes.strip_prefix(b"FJORD01\n").context("unknown pack")?;
         let mut header = [0; 4];
         rest.read_exact(&mut header)?;
@@ -53,15 +81,16 @@ impl Pack {
         );
         rest = &rest[length..];
         let mut budget = 160 * 1024 * 1024usize;
-        let mut items = HashMap::new();
-        for entry in meta.files {
-            let name = entry.name;
+        let mut names = HashSet::new();
+        let mut entries = Vec::with_capacity(meta.files.len());
+        for entry in &meta.files {
+            let name = &entry.name;
             ensure!(
                 name.split_once('.')
                     .is_some_and(|(stem, ext)| !stem.is_empty()
                         && stem.bytes().all(|b| b.is_ascii_lowercase())
                         && matches!(ext, "webp" | "bin" | "ao"))
-                    && !items.contains_key(&name),
+                    && names.insert(name),
                 "invalid asset name"
             );
             ensure!(
@@ -69,25 +98,31 @@ impl Pack {
                 "asset too large"
             );
             budget -= entry.size;
-            ensure!(entry.packed <= rest.len(), "incomplete asset {name}");
-            let mut decoder = ZlibDecoder::new(&rest[..entry.packed]);
-            let mut data = Vec::with_capacity(entry.size);
-            decoder
-                .by_ref()
-                .take(entry.size as u64 + 1)
-                .read_to_end(&mut data)?;
-            ensure!(
-                data.len() == entry.size && decoder.total_in() as usize == entry.packed,
-                "invalid length for {name}"
-            );
-            ensure!(
-                entry.sha256 == format!("{:x}", Sha256::digest(&data)),
-                "bad digest for {name}"
-            );
-            items.insert(name, data);
-            rest = &rest[entry.packed..];
+            let source = rest
+                .split_off(..entry.packed)
+                .with_context(|| format!("incomplete asset {name}"))?;
+            entries.push((entry, source));
         }
         ensure!(rest.is_empty(), "trailing data");
+        entries.sort_by_key(|(entry, _)| Reverse(entry.size));
+        let workers = thread::available_parallelism().map_or(1, |n| n.get().min(4));
+        let (hash, items) = thread::scope(|scope| -> Result<_> {
+            let mut jobs = Vec::with_capacity(workers);
+            for i in 0..workers {
+                let batch = entries.iter().skip(i).step_by(workers);
+                jobs.push(scope.spawn(move || {
+                    batch
+                        .map(|(entry, source)| entry.unpack(source))
+                        .collect::<Result<Vec<_>>>()
+                }));
+            }
+            let hash = format!("{:x}", Sha256::digest(bytes));
+            let mut items = HashMap::with_capacity(entries.len());
+            for job in jobs {
+                items.extend(job.join().unwrap()?);
+            }
+            Ok((hash, items))
+        })?;
         Ok(Self {
             hash,
             manifest,
@@ -168,5 +203,22 @@ mod tests {
         extended.push(0);
         assert!(Pack::decode(&extended).is_err());
         assert!(Pack::decode(&fixture("bird.bin", &hash, true)).is_err());
+    }
+
+    #[test]
+    fn every_entry_is_checked_even_at_the_end_of_the_pack() {
+        let digest = format!("{:x}", Sha256::digest(b"bird"));
+        let mut bytes = fixture("bird.bin", &digest, false);
+        let pack = Pack::decode(&bytes).unwrap();
+        assert_eq!(pack.items.len(), 32);
+        assert_eq!(pack.hash, format!("{:x}", Sha256::digest(&bytes)));
+        assert_eq!(pack.get("bf.bin").unwrap(), b"bird");
+        let last = bytes
+            .windows(digest.len())
+            .rposition(|s| s == digest.as_bytes())
+            .unwrap();
+        bytes[last] = b'x';
+        let error = Pack::decode(&bytes).err().unwrap();
+        assert_eq!(error.to_string(), "bad digest for bf.bin");
     }
 }

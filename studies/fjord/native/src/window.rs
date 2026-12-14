@@ -41,15 +41,15 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         .then(|| Outputs::new(events.owned_display_handle()))
         .transpose()?;
     let instance = w::Instance::default();
-    let mut renderer = Renderer::new(&instance, None, &pack)?;
-    drop(pack);
     let before = Instant::now();
-    renderer.warm_up(options.samples());
+    let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
+    let prepared = before.elapsed();
+    drop(pack);
     if options.stats {
         eprintln!(
             "prepared pipelines={} prepare_ms={:.2} elapsed_ms={:.2}",
             renderer.pipeline_count(),
-            ms(before.elapsed()),
+            ms(prepared),
             ms(start.elapsed())
         );
     }

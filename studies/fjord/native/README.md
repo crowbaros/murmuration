@@ -45,7 +45,9 @@ Without a cue, the player picks up the inlet clock. A cue sets the light and sta
 
 Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter would have to stop the process at lock. A renderer failure simply ends this client.
 
-Before opening the first window, the player prepares the scene pipelines for the chosen sample count. The flight clock starts after preparation. With `--stats`, compare the pipeline count at startup and exit to check for first-use work during the shot. The separate recording and measurement paths still create pipelines on demand.
+Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
+
+With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
 
 ### Background detail
 

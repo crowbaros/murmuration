@@ -84,13 +84,8 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(
-        instance: &w::Instance,
-        surface: Option<&w::Surface<'_>>,
-        pack: &Pack,
-    ) -> Result<Self> {
+    pub fn new(instance: &w::Instance, pack: &Pack, playback_samples: Option<u32>) -> Result<Self> {
         let adapter = pollster::block_on(instance.request_adapter(&w::RequestAdapterOptions {
-            compatible_surface: surface,
             power_preference: w::PowerPreference::HighPerformance,
             ..Default::default()
         }))
@@ -127,7 +122,7 @@ impl Renderer {
                 }),
             }],
         });
-        let programs = SHADERS
+        let programs: HashMap<_, _> = SHADERS
             .iter()
             .map(|shader| (shader.name, Program::new(&device, &uniform_layout, shader)))
             .collect();
@@ -143,44 +138,13 @@ impl Renderer {
             })
         });
         let down = image::Downsample::new(&device, image::FORMAT, "reduce");
-        let pictures = image::load(&device, &queue, pack, &down)?;
-        let models = mesh::load(pack)?
-            .into_iter()
-            .map(|(name, items)| {
-                let shapes = items
-                    .into_iter()
-                    .map(|m| Geometry::upload(&device, &name, m))
-                    .collect();
-                (name, shapes)
-            })
-            .collect();
-        queue.submit([]);
-        device.poll(w::PollType::wait_indefinitely())?;
-        Ok(Self {
-            device,
-            queue,
-            adapter,
-            limit,
-            programs,
-            pipelines: HashMap::new(),
-            pictures,
-            models,
-            targets: HashMap::new(),
-            filters,
-            down,
-            stride,
-            uniforms,
-            group,
-            data: vec![],
-        })
-    }
-
-    pub fn warm_up(&mut self, samples: u32) {
-        let device = &self.device;
-        let programs = &self.programs;
-        let keys = playback_pipelines(samples);
-        let workers = thread::available_parallelism().map_or(1, |n| n.get().min(4));
-        thread::scope(|scope| {
+        let keys = playback_samples.map(playback_pipelines).unwrap_or_default();
+        let (pictures, models, pipelines) = thread::scope(|scope| -> Result<_> {
+            let device = &device;
+            let programs = &programs;
+            let workers = thread::available_parallelism()
+                .map_or(1, |n| n.get().min(4))
+                .min(keys.len());
             let mut jobs = vec![];
             for i in 0..workers {
                 let batch = keys.iter().copied().skip(i).step_by(workers);
@@ -192,10 +156,42 @@ impl Renderer {
                         .collect::<Vec<_>>()
                 }));
             }
+            let pictures = image::load(device, &queue, pack, &down)?;
+            let models = mesh::load(pack)?
+                .into_iter()
+                .map(|(name, items)| {
+                    let shapes = items
+                        .into_iter()
+                        .map(|m| Geometry::upload(device, &name, m))
+                        .collect();
+                    (name, shapes)
+                })
+                .collect();
+            queue.submit([]);
+            device.poll(w::PollType::wait_indefinitely())?;
+            let mut pipelines = HashMap::new();
             for job in jobs {
-                self.pipelines.extend(job.join().unwrap());
+                pipelines.extend(job.join().unwrap());
             }
-        });
+            Ok((pictures, models, pipelines))
+        })?;
+        Ok(Self {
+            device,
+            queue,
+            adapter,
+            limit,
+            programs,
+            pipelines,
+            pictures,
+            models,
+            targets: HashMap::new(),
+            filters,
+            down,
+            stride,
+            uniforms,
+            group,
+            data: vec![],
+        })
     }
 
     pub fn pipeline_count(&self) -> usize {
