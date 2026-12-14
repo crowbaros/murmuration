@@ -59,6 +59,7 @@ def assemble():
         "divide",
         "crosswind",
         "gathering",
+        "falls",
         "last",
         "director",
         "currents",
@@ -108,7 +109,7 @@ def credits(checksums):
     provenance = {
         "title": "The Fjord · A continuous study",
         "author": "Murmuration contributors, CrowbarOS",
-        "treatment": "Layered views of the Blender coast with eight inland ranges from the same scene, procedural atmosphere, water, rock, wooded headlands, spruce canopy, bird animation, photography and choreography in WebGL 2.",
+        "treatment": "Layered views of the Blender coast with eight inland ranges from the same scene, procedural atmosphere, water, a two-stage waterfall, rock, wooded headlands, spruce canopy, bird animation, photography and choreography in WebGL 2.",
         "artwork": rights.strip().splitlines(),
         "landscape": json.loads((sources / "files.json").read_text()),
         "moon": json.loads((sources / "lunar.json").read_text()),
@@ -156,6 +157,8 @@ def document(frames, template="inlet.html", code=None):
         "narrows",
         "divide",
         "stands",
+        "cliff",
+        "groves",
         "tide",
         "witness",
         "outlier",
@@ -171,7 +174,7 @@ def document(frames, template="inlet.html", code=None):
         blob = (DATA / name).read_bytes()
         if stem in ("witness", "outlier", "roost", "ledge"):
             blob = vertex_blob(blob)
-        elif stem in ("narrows", "divide"):
+        elif stem in ("narrows", "divide", "cliff"):
             blob = vertex_blob(blob, 16)
         elif stem == "tide":
             blob = (

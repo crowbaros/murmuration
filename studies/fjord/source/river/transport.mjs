@@ -5,6 +5,7 @@ const epoch = 1767225600
 const cues = {
   1: 'encounter',
   2: 'gathering',
+  3: 'falls',
   a: 'alongside',
   s: 'treeline',
   b: 'last',
@@ -33,6 +34,7 @@ const light = {
   crosswind: 1200,
   encounter: 691,
   gathering: 590,
+  falls: 1080,
   eclipse: 7632,
   alongside: 1150,
   roost: 691,
@@ -103,6 +105,7 @@ function transport(params, preference, stamp) {
         'divide',
         'crosswind',
         'gathering',
+        'falls',
       ].includes(name) &&
       !options.reduced
     )

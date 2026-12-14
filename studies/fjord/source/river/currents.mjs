@@ -14,6 +14,7 @@ import {
 import { focusWater, brush, crosswind, encounter, onWater } from './crosswind.mjs'
 import { divide, divideAt, thermalAt } from './divide.mjs'
 import { gathering, gatheringAt, frontBands } from './gathering.mjs'
+import { falls, alongRiver, riverEye, liftTime } from './falls.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 import { lastBird, alone, tide } from './last.mjs'
@@ -230,6 +231,10 @@ function scenes(t, cue) {
         const front = gatheringAt(j, procession, horizonTime)
         if (front) event = { ...event, gathering: front }
       }
+      if (cue?.falls) {
+        const { at, duration } = cue.falls
+        if (event.at > at - 259 && event.at < at + duration + 77) continue
+      }
       if (cue?.crosswind) {
         const dt = event.at - cue.crosswind.at
         if (!event.anchor && dt >= 18) {
@@ -288,6 +293,22 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'falls') {
+    const site = falls(time, seed >>> 0)
+    return {
+      at: time + 29,
+      seed: site.seed,
+      visitor: null,
+      motif: 'free',
+      cue: true,
+      anchor: true,
+      scale: 0.43,
+      climb: 0.623,
+      shore: site.side,
+      habit: 3,
+      falls: site,
+    }
+  }
   if (name === 'gathering') {
     const site = gathering(time + 40, seed >>> 0)
     return {
@@ -612,10 +633,17 @@ function score(t, width, height, options = {}) {
   t = onWater(pursuit, t)
   if (pursuit) pursuit.time = t - pursuit.at
   const upland = divideAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
+  const river = alongRiver(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
+  if (river && !reduced) {
+    t = liftTime(river, t)
+    river.time = t - river.at
+  }
   const events = scenes(t, cue).map((e) => {
     const motif =
-      natural || pursuit?.fixed || (upland?.fixed && e.motif === 'inversion') ? 'free' : e.motif
-    return { ...e, motif, visitor: reduced || pursuit?.fixed ? null : e.visitor }
+      natural || river?.fixed || pursuit?.fixed || (upland?.fixed && e.motif === 'inversion')
+        ? 'free'
+        : e.motif
+    return { ...e, motif, visitor: reduced || river?.fixed || pursuit?.fixed ? null : e.visitor }
   })
   const strait = straitAt(events, t, cue, fixed)
   t = followTurn(strait, t)
@@ -728,7 +756,7 @@ function score(t, width, height, options = {}) {
     t,
     span,
     rise,
-    { ...options, aspect, site, finale, cove, strait, divide: upland, pursuit },
+    { ...options, aspect, site, finale, cove, strait, divide: upland, pursuit, river },
     sky,
     events,
     groups
@@ -762,6 +790,10 @@ function score(t, width, height, options = {}) {
   ]
   const quiet = hold ? hill(hold.time, -9.7, -1.83, 2.67, 10.1) : 0
   const riding = !fixed && passes.find((p) => p.glide)
+  const spray =
+    river?.witness && !reduced
+      ? hill(river.time - river.turn, -0.387, -0.095, 0.119, 0.418) * (fixed ? 0.0037 : 0.0064)
+      : 0
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
   const depth = pursuit && !fixed ? 0.0047 * hill(pursuit.time, -16, -5, 5, 16) : 0
   const slip =
@@ -787,13 +819,17 @@ function score(t, width, height, options = {}) {
   const common = {
     ...inlet,
     ...brush(pursuit),
+    uFalls: river ? riverEye(river, river.time, aspect) : [0, 0, 0, 0],
     uWaterFocus: focusWater(pursuit, travel),
     ...thermalAt(upland, t, sky),
     uSkim: skim,
     uMirrorPixels: mirror.map((v, i) => Math.ceil(v * buffer[i])),
     uTravel: travel,
     uShallows: shallows,
-    uFocus: [Math.max(quiet * 0.0054, focus, bank, slip, depth) * world[3], bank > 0 ? 1 : 0],
+    uFocus: [
+      Math.max(quiet * 0.0054, focus, bank, slip, depth, spray) * world[3],
+      bank > 0 ? 1 : 0,
+    ],
     uStill: quiet,
     uSilence: silence,
     uShaft: shaft,
@@ -817,6 +853,7 @@ function score(t, width, height, options = {}) {
     hold,
     groups,
     pursuit,
+    river: reduced ? null : river,
     crossing: upland && !reduced ? upland : null,
     reach: strait && !reduced ? { site: strait, time: t } : null,
     skimming: cove && !reduced ? { site: cove, time: t } : null,

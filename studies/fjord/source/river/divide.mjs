@@ -124,16 +124,18 @@ function divideAt(t, k, cue, fixed, sequence, when) {
     const path = crossingAt(i, sequence, when)
     if (!path || t < path.at || t >= path.at + path.duration) continue
     if (cue) {
-      const from = site?.at ?? cue.narrows?.at ?? cue.at
-      const until = cue.crosswind
-        ? cue.crosswind.at + 93
-        : site
-          ? site.at + site.duration + 98
-          : cue.narrows
-            ? from + 255
-            : cue.cove
-              ? cue.cove.at + 95
-              : cue.at + (cue.watch?.last ? 119 : 88)
+      const from = cue.falls?.at ?? site?.at ?? cue.narrows?.at ?? cue.at
+      const until = cue.falls
+        ? from + cue.falls.duration + 98
+        : cue.crosswind
+          ? cue.crosswind.at + 93
+          : site
+            ? site.at + site.duration + 98
+            : cue.narrows
+              ? from + 255
+              : cue.cove
+                ? cue.cove.at + 95
+                : cue.at + (cue.watch?.last ? 119 : 88)
       if (path.at < until && path.at + path.duration > from - 92) continue
     }
     return { ...path, time: t - path.at, fixed: false }

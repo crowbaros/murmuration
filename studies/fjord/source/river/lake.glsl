@@ -12,6 +12,26 @@ vec3 glint(vec2 p, vec2 slope, float rough) {
     vec4 west = lowerRidges(q, 1., rough + .58);
     reflection = mix(reflection, vec3(.0), west.a) + west.rgb;
     reflection = mix(reflection, vec3(.0), rocks.a) + rocks.rgb;
+    if (uFalls.w > .0) {
+        vec2 axis = riverPlate(q);
+        axis.y += 2. * (uFalls.z - eye.z) * lens * uFalls.w / 2101.;
+        vec2 sky = .5 + (axis - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
+        vec3 valley = textureLod(uWater, sky, rough).rgb;
+        vec2 above = q + vec2(0., 2. * uFalls.z * lens / max(15., -42. - uFalls.y));
+        vec2 at = peaksAt(above);
+        float margin = max(abs(at.x - .5), abs(at.y - .5));
+        vec4 rock = textureLod(uPeaks, at, 0.);
+        float depth = cliffDepth(rock.a);
+        vec3 hit = uFalls.xyz + vec3(above.x / lens, 1., (horizon - above.y) / lens) * depth;
+        float height = (horizon - q.y) * (-44. - uFalls.y) / lens - uFalls.z;
+        float centre = uFalls.x + q.x * (-44. - uFalls.y) / lens + 23.14;
+        float white = bell((centre - .127 * (height - 34.)) / (3.74 + 11. * h));
+        float spray = white * bell((height - 22.) / 24.);
+        vec3 pool = 1.47 * rock.rgb + vec3(.34, .394, .45) * spray * (1. - .73 * uLight.y);
+        float shore = (1. - smoothstep(.416, .499, margin)) * ridgeCover(hit) * step(.001, rock.a);
+        vec3 reflected = mix(valley, pool, shore);
+        reflection = mix(reflection, reflected, behindRiver(759.));
+    }
     float edge = 1. - sat(dot(-incident, n));
     float fresnel = .019 + .981 * pow(edge, 5.);
     float valley = ellipse((q - vec2(-.126, .655)) / vec2(.27, .154));
@@ -327,6 +347,12 @@ vec3 lake(vec2 p, vec3 base) {
     c = mix(c, fog, blur);
     c += vec3(.164, .093, .053) * wetting * bell((p.x - uSun.x) / .397) * uSun.z;
     vec3 lakeLight = reflection(p, c, normal, h, coastShadow);
+    if (uFalls.w > .0) {
+        float passage = behindRiver(1330.);
+        float gap = bell((uFalls.x + p.x * (-uFalls.y) / lens) / 229.);
+        float shade = (.39 + .547 * gap) * passage;
+        lakeLight = mix(lakeLight, c, shade);
+    }
     if (shoal > .0) {
         vec3 reflected = vec3(stone.y, stone.x, stone.x * 1.24);
         reflected += vec3(.016, .031, .047) * stone.z * (1. - .51 * uLight.y);

@@ -10,6 +10,7 @@ in vec4 ambient;
 in vec3 slope;
 out vec4 result;
 
+#include "rapids.glsl"
 vec3 fault(vec3 p, vec3 blend, float lod) {
     vec3 a = textureLod(uRock, p.yz, lod).rgb;
     vec3 b = textureLod(uRock, p.xz, lod).rgb;
@@ -117,7 +118,13 @@ void main() {
 #else
     if (p.z < waterline(p.xy)) discard;
     colour = slate(p, n, v, pixel, light);
+    if (uFalls.w > .0) colour = runningWater(colour, p);
 #endif
+    if (uFalls.w > 0.) {
+        if (alpha < .47) discard;
+        result = vec4(colour, .5 + p.y / 375.);
+        return;
+    }
     if (uBelow < .5) colour = straitAir(colour, screen, distance);
     if (uBelow > .5)
         result = vec4(colour * alpha, alpha);

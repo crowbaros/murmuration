@@ -4,6 +4,7 @@ import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 import { skimmers } from './cove.mjs'
 import { chase } from './crosswind.mjs'
+import { aboveTheSpray } from './falls.mjs'
 import { highFlight } from './divide.mjs'
 import { upriver } from './narrows.mjs'
 import { ascent } from './treeline.mjs'
@@ -476,7 +477,7 @@ function companion(path, time, phase, span, weight, warm, common, partner) {
   const head = [
     -0.746 * bank,
     -0.383 * pitch + 0.043 * cos(phase + time * 1.76),
-    -0.12 * bank + 0.082 * sin(phase + 0.716 * time),
+    -0.12 * bank + 0.082 * sin(phase + 0.716 * time) + (partner?.look ?? 0),
   ]
   const gesture = pose(
     time * (partner?.tempo ?? 1) + phase,
@@ -739,6 +740,15 @@ function flight(data, shot) {
   if (shot.pursuit) {
     for (const bird of chase(shot.pursuit)) {
       overWater(bird, shot.common, result, 0.219 + 0.6 * shot.common.uSun[2], true)
+    }
+  }
+  if (shot.river) {
+    const { common } = shot
+    const [east, north, z] = common.uFalls
+    const camera = { ...common, uTravel: [east, north, z - 5.3, 0] }
+    const aspect = common.uWorld[2] / common.uWorld[3]
+    for (const bird of aboveTheSpray(shot.river, aspect)) {
+      overWater(bird, camera, result, 0.167 + 0.416 * common.uSun[2], true)
     }
   }
   if (shot.crossing) {

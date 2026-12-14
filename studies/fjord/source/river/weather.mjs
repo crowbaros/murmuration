@@ -125,6 +125,7 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
       umbra,
     ],
     uAir: [fract(time / 4907), fract(time / 2383), fract(time / 1463), gust],
+    uTorrent: [fract(t / 7.367), fract(t / 19.497), fract(t / 10.911), fract(t / 31.381)],
     uVeil: [fract(-low / 497), fract(low / 823), fract(low / 361), fract(low / 1111)],
     uDrift: [
       0.062 * Math.sin(t / 462.41) - 0.039 * Math.cos(t / 208),

@@ -126,6 +126,8 @@ async function decode(limit) {
     cliffs,
     stands,
     ranges,
+    cliff,
+    groves,
   ] = await Promise.all([
     bitmaps(limit),
     inflate('clouds'),
@@ -146,6 +148,8 @@ async function decode(limit) {
     inflate('narrows'),
     inflate('stands'),
     inflate('divide'),
+    inflate('cliff'),
+    inflate('groves'),
   ])
   if (unfold.byteLength * 24 !== roster[3].geometry.target.byteLength * 10)
     throw Error('Incomplete wing data')
@@ -162,6 +166,8 @@ async function decode(limit) {
     cliffs,
     stands,
     ranges,
+    cliff,
+    groves,
   }
 }
 
@@ -317,7 +323,7 @@ function atmos(gl, field) {
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
 }
 
-function highRenderer(gl, ranges, plates) {
+function highRenderer(gl, ranges, plates, drawFalls) {
   const summit = pipeline(gl, 'divide.vert', 'divide.frag')
   const deck = pipeline(gl, 'screen.vert', 'stratus.frag')
   const peaks = straitArray(gl, ranges)
@@ -357,7 +363,7 @@ function highRenderer(gl, ranges, plates) {
   }
   return (common) => {
     const [w, h] = common.uBuffer
-    const active = common.uSummit[3] > 0
+    const active = common.uSummit[3] > 0 || common.uFalls[3] > 0
     if (terrain && (!active || w !== terrain.w || h !== terrain.h)) {
       terrain.close()
       shelf.close()
@@ -376,6 +382,15 @@ function highRenderer(gl, ranges, plates) {
     gl.viewport(0, 0, w, h)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
+    if (common.uFalls[3] > 0) {
+      bind(13, plates.fronds)
+      drawFalls(common)
+      gl.disable(gl.DEPTH_TEST)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      bind(13, terrain.image)
+      return
+    }
+    bind(13, terrain.image)
     summit.select({ ...common, uPixels: common.uBuffer })
     gl.bindVertexArray(peaks.array)
     gl.drawElements(gl.TRIANGLES, peaks.count, gl.UNSIGNED_INT, 0)
@@ -404,14 +419,36 @@ function artist(gl, data, limit) {
   const pines = pipeline(gl, 'narrows.vert', 'narrows.frag', '#define SPRUCE')
   const slate = straitArray(gl, data.cliffs)
   const stands = data.stands.map((model) => straitArray(gl, model))
-  function narrowsPass(common, below) {
+  const cliff = straitArray(gl, data.cliff)
+  const groves = data.groves.map((model) => straitArray(gl, model))
+  const torrent = pipeline(gl, 'whitewater.vert', 'whitewater.frag')
+  function drawFalls(common) {
+    const [x, y, z] = common.uFalls
+    const plate = {
+      ...common,
+      uStrait: [x, y, z - 5.3, 1],
+      uView: common.uWorld,
+      uPixels: common.uBuffer,
+      uFilm: [0, 0, ...common.uBuffer],
+    }
+    narrowsPass(plate, 0, cliff, groves)
+    torrent.select(plate)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+    gl.depthMask(false)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 109500)
+    gl.depthMask(true)
+    gl.disable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  }
+  function narrowsPass(common, below, wall = slate, forest = stands) {
     const shot = { ...common, uBelow: below }
     bank.select(shot)
-    gl.bindVertexArray(slate.array)
-    gl.drawElements(gl.TRIANGLES, slate.count, gl.UNSIGNED_INT, 0)
+    gl.bindVertexArray(wall.array)
+    gl.drawElements(gl.TRIANGLES, wall.count, gl.UNSIGNED_INT, 0)
     pines.select(shot)
-    gl.enable(gl.BLEND)
-    for (const { array, count, instances } of stands) {
+    if (!common.uFalls[3]) gl.enable(gl.BLEND)
+    for (const { array, count, instances } of forest) {
       gl.bindVertexArray(array)
       gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0, instances)
     }
@@ -445,7 +482,7 @@ function artist(gl, data, limit) {
     const slot = [0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 14, 8][i]
     plates[atlasNames[i]] = texture(gl, slot, image)
   })
-  const highCountry = highRenderer(gl, data.ranges, plates)
+  const highCountry = highRenderer(gl, data.ranges, plates, drawFalls)
   atmos(gl, data.weather)
   const gathered = texture(gl, 6)
   const sunView = gl.createFramebuffer()

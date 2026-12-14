@@ -31,6 +31,8 @@ uniform sampler2D uSpur;
 uniform vec4 uTravel;
 uniform vec4 uBrush;
 uniform vec3 uWaterFocus;
+uniform vec4 uFalls;
+uniform vec4 uTorrent;
 uniform vec4 uSummit;
 uniform vec4 uMountain;
 uniform vec4 uThermal;
@@ -90,28 +92,45 @@ float depthAt(float mark) {
 }
 const float capeDepth = 277.;
 float spurDepth(vec2 p) {
-    return mix(1640., 1100., smoothstep(1.06, 1.32, p.x));
+    return mix(mix(1640., 1100., smoothstep(1.06, 1.32, p.x)), 2026., uFalls.w);
 }
 vec3 parallax(float depth) {
     return uTravel.xyz * max(0., 1. - depth / 2890.);
 }
 vec2 plane(vec2 p, float depth, float mirrored) {
     vec3 offset = parallax(depth);
+    if (uFalls.w > .0) {
+        vec3 shift = uFalls.xyz + vec3(350., 1813., -eye.z);
+        offset = mix(offset, shift, uFalls.w);
+        offset.y = min(offset.y, depth * .994);
+    }
     vec2 centre = vec2(.0, horizon);
     float z = mix(-offset.z, 2. * eye.z + offset.z, mirrored);
     return p + ((p - centre) * (-offset.y) + vec2(offset.x, z) * lens) / depth;
+}
+vec2 riverPlate(vec2 p) {
+    if (uFalls.w <= .0) return p;
+    vec2 centre = vec2(0., horizon);
+    vec2 offset = p - centre;
+    vec2 move = vec2(350. + uFalls.x, eye.z - uFalls.z);
+    vec2 plate = p + (lens * move - offset * (1813. + uFalls.y)) / 2101.;
+    return mix(p, plate, uFalls.w);
+}
+float behindRiver(float distance) {
+    return uFalls.w * smoothstep(.06, .98, (1813. + uFalls.y) / distance);
 }
 vec4 headland(vec2 p, float mirrored, float lod) {
     vec2 q = plane(p, capeDepth, mirrored);
     vec2 st = vec2(1., .5) + (q - vec2(.0, .36)) * 2160. / vec2(4608., 2592.);
     if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
-    return textureLod(uCape, st, lod);
+    return textureLod(uCape, st, lod) * (1. - uFalls.w * smoothstep(273., 279., 1813. + uFalls.y));
 }
 vec4 lowerRidges(vec2 p, float mirrored, float lod) {
     vec2 q = plane(p, spurDepth(p), mirrored);
     vec2 st = .5 + (q - vec2(.0, .54)) * 1392. / vec2(8064., 1008.);
     if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
-    return textureLod(uSpur, st, max(0., lod - .624));
+    return textureLod(uSpur, st, max(0., lod - .624)) *
+           (1. - uFalls.w * smoothstep(.933, 1., (1813. + uFalls.y) / spurDepth(p)));
 }
 float summitDepth(float depth) {
     return sat(1. - log2(1. + depth / 96.) / 7.5);
@@ -119,12 +138,21 @@ float summitDepth(float depth) {
 float valleyDepth(float value) {
     return 96. * (exp2((1. - value) * 7.5) - 1.);
 }
+float cliffDepth(float a) {
+    return 375. * (a - .5) - uFalls.y;
+}
+float ridgeCover(vec3 p) {
+    float edge = 1. - smoothstep(102., 204., abs(p.x + 5.));
+    float high = 1. - smoothstep(162., 208., p.z + .031 * p.x);
+    float low = smoothstep(.0, 2.2, p.z);
+    return uFalls.w * edge * high * low;
+}
 vec2 peaksAt(vec2 p) {
     return .5 + (p - uWorld.xy) / uWorld.zw * vec2(1., -1.);
 }
 float inFront(vec2 p, float distance) {
     float lod = pitch();
-    vec3 mask = textureLod(uShelter, coast(p), lod).rgb;
+    vec3 mask = textureLod(uShelter, coast(riverPlate(p)), lod).rgb;
     float range = depthAt(mask.b);
     float clear = 1. - mask.r * smoothstep(range - 5., range + 5., distance);
     float middle = spurDepth(p) - uTravel.y;
@@ -133,6 +161,13 @@ float inFront(vec2 p, float distance) {
     float near = capeDepth - uTravel.y;
     if (distance > near - 5.)
         clear *= 1. - headland(p, .0, lod).a * smoothstep(near - 5., near + 5., distance);
+    if (uFalls.w > 0.) {
+        float a = textureLod(uPeaks, peaksAt(p), 0.).a;
+        float depth = cliffDepth(a);
+        vec3 spot = uFalls.xyz + vec3(p.x / lens, 1., (horizon - p.y) / lens) * depth;
+        float cover = a > 0. ? ridgeCover(spot) : 0.;
+        clear = mix(clear, 1. - smoothstep(depth - 2., depth + 1., distance), cover);
+    }
     if (uSummit.w > .0) {
         vec2 uv = peaksAt(p);
         float range = valleyDepth(textureLod(uPeaks, uv, 0.).a);

@@ -329,7 +329,8 @@ class Scope:
     def high_country(self, sky):
         ctx = self.ctx
         size = tuple(sky["uPixels"])
-        visible = sky["uSummit"][3] > 0
+        falls = sky.get("uFalls", [0.0, 0.0, 0.0, 0.0])
+        visible = sky["uSummit"][3] > 0 or falls[3] > 0.0
         if self.alpine is not None and (not visible or size != self.peaks.size):
             self.foliage.use(13)
             self.bed.use(14)
@@ -354,6 +355,27 @@ class Scope:
         self.alpine.clear()
         ctx.enable(gl.DEPTH_TEST)
         ctx.depth_func = "<="
+        if falls[3] > 0.0:
+            self.foliage.use(13)
+            frame = dict(
+                sky, uBelow=0.0, uStrait=[falls[0], falls[1], falls[2] - 5.3, 1.0]
+            )
+            self.tune(self.bank, frame)
+            self.cliff.render(gl.TRIANGLES)
+            self.tune(self.pines, frame)
+            for mesh, count in self.groves:
+                mesh.render(gl.TRIANGLES, instances=count)
+            self.tune(self.torrent, sky)
+            ctx.enable(gl.BLEND)
+            ctx.blend_func = gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE
+            self.alpine.depth_mask = False
+            self.alpine.use()
+            self.drift.render(gl.TRIANGLE_STRIP, vertices=4, instances=109500)
+            self.alpine.depth_mask = True
+            self.alpine.use()
+            ctx.disable(gl.DEPTH_TEST | gl.BLEND)
+            self.peaks.use(13)
+            return
         self.tune(self.summit, sky)
         self.ranges.render(gl.TRIANGLES)
         ctx.disable(gl.DEPTH_TEST)
@@ -376,8 +398,19 @@ class Scope:
             ),
         )
         self.pines["uFronds"] = 13
-        self.stands = []
-        data = (DRAFTS / "stands.bin").read_bytes()
+        self.torrent = ctx.program(
+            vertex_shader=shader("whitewater.vert"),
+            fragment_shader=shader("whitewater.frag"),
+        )
+        self.drift = ctx.vertex_array(self.torrent, [])
+        self.stands = self.woodland("stands")
+        self.cliff = self.ridge(self.bank, "cliff")
+        self.groves = self.woodland("groves")
+
+    def woodland(self, stem):
+        ctx = self.ctx
+        trees = []
+        data = (DRAFTS / (stem + ".bin")).read_bytes()
         at = 0
         while at < len(data):
             v, n, i = map(int, np.frombuffer(data, "<u4", 3, at))
@@ -394,8 +427,9 @@ class Scope:
                 ctx.buffer(data[end:at]),
                 index_element_size=2,
             )
-            self.stands.append((mesh, n))
+            trees.append((mesh, n))
         assert at == len(data)
+        return trees
 
     def draw_narrows(self, common, below):
         ctx = self.ctx

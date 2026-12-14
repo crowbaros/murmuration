@@ -107,12 +107,14 @@ function encounter(t, cue, fixed, k, sequence, when) {
     const site = crosswindAt(i, sequence, when)
     if (!site || abs(t - site.at) >= 58) continue
     if (cue) {
-      const start = cue.divide?.at ?? cue.narrows?.at ?? take?.at ?? cue.at
-      const end = cue.divide
-        ? start + cue.divide.duration
-        : cue.narrows
-          ? start + 180 * cue.narrows.stride
-          : (cue.cove?.at ?? start)
+      const start = cue.falls?.at ?? cue.divide?.at ?? cue.narrows?.at ?? take?.at ?? cue.at
+      const end = cue.falls
+        ? start + cue.falls.duration
+        : cue.divide
+          ? start + cue.divide.duration
+          : cue.narrows
+            ? start + 180 * cue.narrows.stride
+            : (cue.cove?.at ?? start)
       if (site.at < end + 184 && site.at > start - 188) continue
     }
     return { ...site, time: t - site.at, fixed: false }

@@ -72,7 +72,8 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
     vec3 white = vec3(.683, .78, .919);
     vec3 broken = mix(canyon, white, sat((silk + channels + fog) * extent));
     broken += vec3(.281, .351, .417) * spindrift * (.073 + .352 * flow) * banks;
-    return mix(land, broken, sat(extent + spindrift + .371 * spray));
+    vec3 close = mix(land, stone, sat(.74 * extent * banks + spray));
+    return mix(mix(land, broken, sat(extent + spindrift + .371 * spray)), close, uFalls.w);
 }
 
 vec3 outcrop(vec3 colour, vec3 average, vec2 uv, float near, float elevation) {
@@ -134,8 +135,11 @@ vec3 highCountry(vec2 p, vec3 coastView) {
     return result;
 }
 
+#include "cataract.glsl"
+
 vec3 fjord(vec2 p, out float fogDepth) {
-    vec2 st = coast(p);
+    vec2 plate = riverPlate(p);
+    vec2 st = coast(plate);
     vec3 data = textureLod(uShelter, st, pitch()).rgb;
     float shadow = weather(vec3(vec2(p.x, p.y - .54) * vec2(.112, .055) + uAir.xy, uAir.z)).x;
     float diffuse = .858 + .292 * shadow;
@@ -167,11 +171,11 @@ vec3 fjord(vec2 p, out float fogDepth) {
         if (alpha < .999) valley = skyAt(p) * (1. - alpha);
         if (alpha > .001) {
             vec3 land = textureLod(uTerrain, st, pitch()).rgb / max(alpha, .01);
-            if (p.y < horizon) land = cascade(land, p, data.g);
+            if (plate.y < horizon) land = cascade(land, plate, data.g);
             if (water < .999) {
                 vec3 avg = textureLod(uTerrain, st, pitch() + 2.72).rgb;
                 float edge = textureLod(uShelter, st, pitch() + 2.72).r;
-                vec3 raw = outcrop(land, avg / max(.013, edge), p, .0, horizon - p.y);
+                vec3 raw = outcrop(land, avg / max(.013, edge), plate, .0, horizon - plate.y);
                 land = mix(land, raw, (1. - water) * smoothstep(.59, 1., edge));
             }
             land *= diffuse;
@@ -194,6 +198,7 @@ void main() {
     float fogDepth = 0.;
     vec3 c = vec3(0.);
     if (uSummit.w * uThermal.z < 1.) c = fjord(p, fogDepth);
+    if (uFalls.w > .0) c = hangingRiver(p, c);
     if (uSummit.w > .0) c = mix(c, highCountry(p, c), uSummit.w);
     vec4 birds = textureLod(uFlock, riverAt(p), 0.);
     if (uStill > .0) {
