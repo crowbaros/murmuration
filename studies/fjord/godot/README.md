@@ -47,6 +47,16 @@ The Rust GDExtension opens the scene pack, exposes the original meshes and textu
 
 Changing flight or shader source requires a rebuild in each player. The Godot editor can inspect the scene and scripts. The procedural coast and bird rigs still come from the [Blender and flight tools](../FLIGHT.md#build). Editing a mesh in the scene tree cannot change this pack.
 
+## Check the flight
+
+The bridge tests check the vertex streams for the perching and flying birds and the identity of each flock instance in the shadow pass. With a built pack, also verify that a pair of 4K views shares one flock and that a directed bank returns to ordinary flight. These checks run without drawing a window.
+
+```sh
+FJORD_PACK="$PACK" cargo test --manifest-path bridge/Cargo.toml --locked --release -- --include-ignored
+```
+
+See the [matched trials](../trial/README.md) for captures, timing, power and display tests.
+
 ## Credits
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene, landscape and Moon credits](../FLIGHT.md#credits) apply. RenderingDevice adaptation and comparison tooling assisted by OpenAI GPT-6.3-astra in Codex. Code and documentation under [MIT](../../../LICENSE). The [Godot licence and third-party notices](https://godotengine.org/license/) and the [godot-rust licence](https://github.com/godot-rust/gdext) apply separately. The engine and compiled extension stay outside Git.

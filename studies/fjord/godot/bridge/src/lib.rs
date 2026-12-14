@@ -257,3 +257,94 @@ impl FjordFlight {
         self.parameters.clone()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flight_and_perch_expose_distinct_pose_streams() {
+        let meta = inventory(&Models::new(), "study");
+        let formats = &meta["formats"];
+        let flight = formats["flight"].as_array().unwrap();
+        let rest = formats["rest"].as_array().unwrap();
+        assert_eq!(&rest[..flight.len()], flight);
+        assert!(
+            flight
+                .iter()
+                .all(|v| v["binding"] == 0 && v["stride"] == 28 && v["instance"] == false)
+        );
+        assert_eq!(rest.len(), flight.len() + 2);
+        assert!(
+            rest[flight.len()..]
+                .iter()
+                .all(|v| v["binding"] == 1 && v["stride"] == 12)
+        );
+    }
+
+    #[test]
+    fn each_flock_instance_keeps_the_same_key_in_light_and_shadow() {
+        let meta = inventory(&Models::new(), "study");
+        let formats = &meta["formats"];
+        assert_eq!(formats["shadow"], formats["birds"]);
+        for name in ["scouts", "birds", "shadow"] {
+            let attrs = formats[name].as_array().unwrap();
+            let key = attrs.iter().find(|a| a["location"] == 7).unwrap();
+            assert_eq!(key["format"], "Float32x3");
+            assert_eq!(key["binding"], 0);
+            assert_eq!(key["instance"], true);
+            assert_eq!(key["offset"], 40);
+            assert_eq!(key["stride"], 52);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the exported scene in FJORD_PACK"]
+    fn joined_views_share_the_same_flock_and_continue_past_the_cue() -> Result<()> {
+        let file = std::env::var_os("FJORD_PACK").context("set FJORD_PACK")?;
+        let pack = Pack::open(Path::new(&file))?;
+        let world = World::new(&pack)?;
+        let stage = |cue: &str, panels| Stage {
+            width: 7680,
+            height: 2160,
+            seed: 9801,
+            limit: 8192,
+            moment: Some(590.0),
+            cue: cue.to_owned(),
+            locked: false,
+            natural: false,
+            gentle: false,
+            dim: false,
+            samples: 4,
+            panels,
+        };
+        let joined = Director::new(
+            &world,
+            stage("gathering", vec![[0, 0, 3840, 2160], [3840, 0, 3840, 2160]]),
+        )?;
+        let whole = Director::new(&world, stage("gathering", vec![]))?;
+        let spontaneous = Director::new(&world, stage("", vec![]))?;
+        let bank = joined.plan(&world, 41.5)?;
+        assert!(bank.paths >= 100_000);
+        assert_eq!(bank.paths, whole.plan(&world, 41.5)?.paths);
+        assert_eq!(bank.passes.iter().filter(|p| p.name == "uFlock").count(), 1);
+        assert_eq!(bank.passes.iter().filter(|p| p.name == "output").count(), 2);
+        for at in [600., 1200., 90000.] {
+            let directed = whole.plan(&world, at)?;
+            let ordinary = spontaneous.plan(&world, at)?;
+            assert_eq!(
+                serde_json::to_value(&directed)?,
+                serde_json::to_value(&ordinary)?
+            );
+            let uniforms = |plan: Plan| {
+                plan.passes
+                    .into_iter()
+                    .flat_map(|p| p.draws)
+                    .map(|d| d.block.0)
+            };
+            assert!(uniforms(directed).eq(uniforms(ordinary)), "world time {at}");
+        }
+        assert!(joined.plan(&world, f64::NAN).is_err());
+        Ok(())
+    }
+}
