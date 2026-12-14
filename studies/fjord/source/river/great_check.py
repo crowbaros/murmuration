@@ -50,6 +50,38 @@ def motion(tracks):
     assert stats[:, 3].max() < 24 and stats[:, 4].min() > 9
 
 
+def clear_sky(tracks):
+    camera = tracks.camera
+    for size in ((1920, 1080), (1080, 1920), (7680, 2160), (11520, 2160)):
+        camera.size = size
+        for locked in (False, True):
+            shot = camera.fetch(34.3, 691, "encounter", 9801, locked=locked)
+            common = shot["common"]
+            band = next(g for g in shot["flocks"] if g["uWind"][1] == 1)
+            entry = camera.fetch(18.8, 691, "encounter", 9801, locked=locked)
+            opening = next(g for g in entry["flocks"] if g["uWind"][1] == 1)
+            assert band["number"] == opening["number"]
+            x, y, z, _ = shot["cast"][0]["uCentre"]
+            centre = [2.85 * x / y, 0.786 + 2.85 * (5.3 - z) / y]
+            world = np.array(common["uWorld"])
+            uv, depth = tracks.positions(common, band)
+            patch = (world[:2] + (uv - 0.5) * world[2:] - centre) / [0.13, 0.1]
+            count = np.count_nonzero((depth > 0) & (np.linalg.norm(patch, axis=1) < 1))
+            assert count < 90, (size, locked, count)
+            assert (common["uFocus"][0] > 0) != locked
+        for seed in (9801, 12, 2234):
+            shot = camera.fetch(18.8, 691, "encounter", seed, locked=True)
+            band = next(g for g in shot["flocks"] if g["uWind"][1] == 1)
+            for t in np.arange(2.0, 24.0, 0.5):
+                band["uBand"][0] = float(t)
+                stats = tracks.passage(shot["common"], band)
+                if stats is not None:
+                    _, usual, speed, acceleration, height = stats
+                    assert usual < 28 and speed < 37, (seed, t, stats)
+                    assert acceleration < 24 and height > 9, (seed, t, stats)
+    camera.size = (1920, 1080)
+
+
 def eye_light(camera, shot, centre, direction):
     u, v = np.rint(centre).astype(int)
     assert 40 <= u < camera.size[0] - 40 and 28 <= v < camera.size[1] - 28
@@ -169,6 +201,7 @@ def main():
     try:
         tracks = Tracks(camera)
         motion(tracks)
+        clear_sky(tracks)
         expression(tracks)
         after_dark(tracks)
         stroke(tracks)

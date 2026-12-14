@@ -192,7 +192,10 @@ vec3 greatCrow(float t, vec3 h) {
     float pace = t - .341 * 8.23 * atan(t / 8.23);
     p.y += depth / greatScale();
     p.x += pace * uBand.z + depth * .021;
-    p.z += eye.z + .379 * p.y / lens;
+    float descent = -uFlow.x * envelope(t - .94 * key.x + .41 * side, 2.18, 16.55, 26., 49.);
+    float headway = min(.117 * depth, max(0., 20.6 - uBand.z) * 10.78);
+    p.x += descent * headway;
+    p.z += eye.z + (.379 * p.y - .174 * descent * depth) / lens;
     float offset = portrait * uWorld.x - .121 * uBand.w * mixedPanels(aspect);
     p.x = uBand.w * p.x + offset * p.y / lens;
     vec2 orbit = socket(bird.xy);

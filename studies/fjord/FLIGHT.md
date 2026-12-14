@@ -6,7 +6,7 @@ This is an experiment in directing a shot that can continue for hours. Over the 
 
 ## Watch
 
-Enter at any point. The moving view opens on the current world clock. Returning after an absence takes you straight to the new weather and flight. Press **1** for a blue hour encounter. After the last passing bird, stay for the quieter flight. A cue changes what happens locally in time. Playback can continue indefinitely.
+Enter at any point. The moving view opens on the current world clock. Returning after an absence takes you straight to the new weather and flight. Press **1** for a blue hour encounter. As the great wings come apart the flock descends towards the far water, leaving the Witness a patch of clear sky. The moving camera draws focus to the close bird for the turn. After the last passing bird, stay for the quieter flight. A cue changes what happens locally in time. Playback can continue indefinitely.
 
 | Key | Action |
 | --- | --- |

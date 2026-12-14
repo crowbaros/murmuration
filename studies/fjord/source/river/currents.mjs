@@ -527,7 +527,7 @@ function schools(t, event, motif, reduced) {
       uShape: [style, pulse, half, height],
       uWind: [level, kind, variant, reduced ? 0.55 : 1],
       uSeed,
-      uFlow: vector,
+      uFlow: kind === 1 ? [event.first ? -1 : 0, sky.wind, sky.gust, 0] : vector,
     })
   }
   const style = event.habit ?? Math.floor(r(0, 6))
@@ -813,6 +813,8 @@ function score(t, width, height, options = {}) {
     river?.witness && !reduced
       ? hill(river.time - river.turn, -0.387, -0.095, 0.119, 0.418) * (fixed ? 0.0037 : 0.0064)
       : 0
+  const witness = !fixed && passes.find((p) => p.exact && p.role === 0)
+  const portrait = witness ? hill(witness.q, -3.4, -0.69, 0.47, 3.6) * 0.0026 : 0
   const focus = riding ? hill(riding.q, -5.09, -1.61, 1.02, 5.31) * 0.00673 : 0
   const depth = pursuit && !fixed ? 0.0047 * hill(pursuit.time, -16, -5, 5, 16) : 0
   const slip =
@@ -846,7 +848,7 @@ function score(t, width, height, options = {}) {
     uTravel: travel,
     uShallows: shallows,
     uFocus: [
-      Math.max(quiet * 0.0054, focus, bank, slip, depth, spray) * world[3],
+      Math.max(quiet * 0.0054, focus, portrait, bank, slip, depth, spray) * world[3],
       bank > 0 ? 1 : 0,
     ],
     uStill: quiet,
