@@ -141,6 +141,28 @@ test('bookmarks preserve spontaneous flight, directed visits and comfort setting
   }
 })
 
+test('a Great Crow replay preserves the approach before the cue', () => {
+  for (const reduced of [false, true]) {
+    const source = launch(
+      'great&moment=691&from=681&locked&seed=9801&sync=' + start,
+      reduced,
+      start + 2
+    )
+    for (const t of [2, 8.5, 19.6, 29.9, 38.4, 71]) {
+      const query = source.bookmark(start + t)
+      const replay = launch(query, false, start + 80)
+      const elapsed = Math.min(t, 30)
+      near(replay.current(start + 80), source.current(start + t - elapsed))
+      near(replay.current(start + 80 + elapsed), source.current(start + t))
+      assert.deepEqual(replay.options.cue, source.options.cue)
+      assert.equal(replay.options.locked, true)
+    }
+    source.select('awakening', start + 85, 981)
+    const next = launch(source.bookmark(start + 92))
+    near(next.current(start), source.current(start + 85))
+  }
+})
+
 test('nonsensical time fragments leave the live clock running', () => {
   for (const text of [
     '',

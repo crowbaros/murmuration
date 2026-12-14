@@ -58,6 +58,8 @@ In *The Last Bird*, a flock slips behind the near headland. The Witness turns on
 
 In *The Leviathan*, the flock turns broadside and a humpback takes shape under the clouds. The flukes rise as the belly comes apart in long curtains of birds. Use `#leviathan&seed=9801` for the moving view and add `&locked` for the shore. An unprompted breach needs light and cloud or mist. Hours can pass between sightings. Ordinary flight and gentle mode omit the whale.
 
+For *The Great Crow*, start with `#great&seed=9801&moment=691&from=681`. Watch the bill take shape against the clouds. Just before the downstroke, look for a sliver of sky under the brow. A replay saved during the approach includes the lead into the turn. Use `#from=383` for an unprompted visit from the other side.
+
 In *The Awakening*, 38,170 paths turn through the volume of a crow’s head. Look along the bill to the first glint. As the head turns, the opposite eye catches the light. The flock looks straight at the shore for a beat. Both eyes blink and the birds peel away in streams. The head and bill share the Witness’s anatomical sections. The birds at the brow, around the eyes and along the ridges of the bill keep moving through the turn.
 
 Use `#awakening&seed=9801` for the whole approach or add `&locked` for the same flight from shore. The turn comes about 22 seconds in. Try `#from=39017` and `#from=68679` to see it arrive from opposite sides in different weather. The automatic flight needs sunlight, a clear enough view and at least 87½ minutes since the last opportunity in suitable light. Ordinary flight and gentle mode leave out both crow formations.

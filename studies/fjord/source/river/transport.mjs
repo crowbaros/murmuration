@@ -91,7 +91,7 @@ function transport(params, preference, stamp) {
       (name === 'encounter' || name === 'gathering' ? 9801 : hash(Math.floor(origin * 137), 21))
     paused = false
     offset = base - (time - epoch) * rate()
-    selection = { name, base, id }
+    selection = { name, base, id, begin: base }
     options.cue = screening(name, base, id)
     if (
       !fromLink &&
@@ -138,7 +138,7 @@ function transport(params, preference, stamp) {
       query.set('seed', selection.id)
       query.set('moment', selection.base)
     }
-    query.set('from', selection ? Math.max(selection.base, earlier) : earlier)
+    query.set('from', selection ? Math.max(selection.begin, earlier) : earlier)
     if (options.wall) query.set('wall', options.wall.join(','))
     for (const key of ['locked', 'natural', 'dim']) if (options[key]) query.set(key, '')
     if (options.reduced) query.set('gentle', '')
@@ -156,7 +156,10 @@ function transport(params, preference, stamp) {
   const baseTime = hasEpoch ? shared : stamp
   if (name) select(name, baseTime, validSeed ? seed : 9801, true, seconds('moment'))
   const from = seconds('from')
-  if (from !== undefined) offset = from - (baseTime - epoch) * rate()
+  if (from !== undefined) {
+    offset = from - (baseTime - epoch) * rate()
+    if (selection) selection.begin = Math.min(selection.base, from)
+  }
   return {
     options,
     current,
