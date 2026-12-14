@@ -95,12 +95,16 @@ vec3 iris(vec3 n, vec3 v) {
         float horizonLine = signal.y + .113 * v.z - .116 + .37 * signal.x * signal.x;
         float slope = smoothstep(-.081, .116, horizonLine);
         float reflection = .21 * sky + slope * (.537 - .291 * r);
-        float window = ellipse(diff / vec2(.142, .096));
+        vec2 glintSize = vec2(.164, .117);
+        vec2 width = fwidth(signal);
+        vec2 extent = sqrt(glintSize * glintSize + .241 * width * width);
+        float energy = glintSize.x * glintSize.y / (extent.x * extent.y);
+        float window = ellipse(diff / extent) * pow(energy, .647);
         float rim = ellipse((diff - vec2(-.32, -.085)) / vec2(.072, .04));
         float light = ellipse((diff - vec2(.155, -.014)) / vec2(.067, .052));
         float lowerRim = bell((r - .861) / .127) * smoothstep(.2, .86, -signal.y);
         globe += water * (reflection * (.78 + .31 * uMoon.z) + .253 * lowerRim + .29 * edge);
-        globe += vec3(.91, .951, .998) * (window * .841 + rim * .36 + light * .516);
+        globe += vec3(.91, .951, .998) * (window * .967 + rim * .36 + light * .516);
         return globe + shine * .238;
     }
     if (kind == 7 || kind == 10)

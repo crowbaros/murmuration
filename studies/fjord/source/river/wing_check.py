@@ -12,7 +12,7 @@ def shaft_lengths(p):
 
 
 class Remiges:
-    def __init__(self, ctx):
+    def __init__(self, ctx, tail=False):
         program = ctx.program(vertex_shader=shader("witness.vert"), varyings=["toLens"])
         self.program = program
         f = (OUT / "witness.bin").read_bytes()
@@ -26,6 +26,11 @@ class Remiges:
             [data[(region == wing) & (order == i)] for wing in [3, 4] for i in row]
         )
         self.dims = (2, 23, 42, 9, 3)
+        if tail:
+            flat = np.concatenate(
+                [data[(region == 2) & (order == k)] for k in range(12)]
+            )
+            self.dims = (1, 12, 42, 9, 3)
         self.count = len(flat)
         self.rest = shaft_lengths(flat["where"].reshape(self.dims) / 28000.0)
         self.va = ctx.vertex_array(
@@ -94,12 +99,52 @@ def bank_widths(camera, test):
     assert narrow.min() > 1.9, narrow
 
 
+def overlap(points):
+    wing = points[:, 3:12]
+    image = wing[..., [0, 2]] / wing[..., 1:2]
+    axes = image[:, :, 29, 4] - image[:, :, 18, 4]
+    axis = axes[:, 1:] + axes[:, :-1]
+    normal = axis[..., ::-1] * [-1, 1]
+    spacing = np.diff(image[:, :, 26, 4], axis=1)
+    normal /= (normal * spacing).sum(-1, keepdims=True)
+    band = image[:, :, 27:34]
+
+    def project(row):
+        return (row * normal[:, :, None, None, :]).sum(-1)
+
+    return project(band[:, :-1]).max(-1) - project(band[:, 1:]).min(-1)
+
+
+def rectrices(camera):
+    tail = Remiges(camera.ctx, True)
+    feathers = Remiges(camera.ctx)
+    for view, base, t in [("crosswind", 1200, 58.0), ("alongside", 1150, 12.0)]:
+        shot = camera.fetch(t, base, view, 9801)
+        (bird,) = [b for b in shot["cast"] if b["uPassing"][0] == 0]
+        coverage = overlap(feathers.project(camera, bird))
+        print(
+            view,
+            "minimum projected overlap between secondaries",
+            round(coverage.min(), 3),
+        )
+        assert coverage.min() > 0.008
+        size = bird["uCentre"][3]
+        p = tail.project(camera, bird)
+        span = np.linalg.norm(p[0, -1, -1, 4] - p[0, 0, -1, 4])
+        print(view, "tail span through the turn (mm)", round(1000 * span, 1))
+        assert 0.444 < span / size < 0.549, span
+        gap = np.linalg.norm(np.diff(p[0, :, -1, 4], axis=0), axis=-1)
+        assert gap.max() < 0.063 * size
+        assert np.max(abs(shaft_lengths(p) / size / tail.rest - 1)) < 0.04
+
+
 def main():
     wrists()
     camera = Scope(384, 216)
     try:
         test = Remiges(camera.ctx)
         bank_widths(camera, test)
+        rectrices(camera)
         for view, base, times in [
             ("narrows", 1040, np.linspace(115.35, 117.25, 92)),
             ("treeline", 1186, np.linspace(24.58, 25.37, 61)),

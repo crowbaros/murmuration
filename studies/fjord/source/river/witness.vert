@@ -69,7 +69,16 @@ void main() {
     } else if (region == 2) {
         real = uJoints[4];
         dual = uJoints[5];
-        p += (aBend.xyz * flexAt(0) + aSpread.xyz * flexAt(1)) * .001;
+        if (flight >= 0) {
+            float latitude = (float(flight) - 5.5) / 5.5;
+            vec2 root = vec2(-.135, .032 * latitude);
+            float angle = -.253 * latitude * flexAt(0);
+            mat2 swing = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+            p.xy = root + swing * (p.xy - root);
+            p.z += aBend.z * flexAt(0) * .001;
+            normal.xy = swing * normal.xy;
+            p += aSpread.xyz * flexAt(1) * .001;
+        }
     } else {
         int channel = region == 3 ? 2 : 14;
         wing(region, p, real, dual);
@@ -83,7 +92,7 @@ void main() {
             p += (aBend.xyz * curl + aSpread.xyz * spread * flexAt(channel)) * .001;
             if (flight >= 10) {
                 float row = float(flight - 10);
-                float vaneAngle = .103 + .026 * smoothstep(4., 7., row);
+                float vaneAngle = .027 + .034 * smoothstep(4., 7., row);
                 float ridge = .00062 * (6. - row) - .00166 * max(0., row - 10.);
                 float overlap = ridge - sign(p.y) * vaneAngle * aBarb.y / 16384.;
                 p.z += overlap * smoothstep(.193, .621, aBend.w / 127.);

@@ -206,8 +206,9 @@ def secondaries(blades, side):
     spine = blades[:, :, cols // 2 : cols // 2 + 1]
     span = blades - spine
     outer = side * span[:, :, :, 1] > 0
-    taper = 0.168 + 0.211 * (1.0 - ramp(along, 0.613, 0.903))
-    span[:, :, :, :2] *= (1.0 - np.where(outer, taper, 0.052))[:, :, :, None]
+    broad = ramp(along, 0.548, 0.944)
+    width = np.where(outer, 0.633 + 0.348 * broad, 0.948 + 0.18 * broad)
+    span[:, :, :, :2] *= width[:, :, :, None]
     span[:, :, :, 2] *= np.where(outer, 0.887, 1.0)
     return spine + span
 
@@ -232,6 +233,25 @@ def grid_faces(count, h, w, reverse=False, offset=0):
     )
     tris = np.stack([i, i + 1, i + w + 1, i, i + w + 1, i + w], axis=-1).reshape(-1, 3)
     return tris[:, ::-1] if reverse else tris
+
+
+def worn_tips(blades, seed, length):
+    count, rows, cols, _ = blades.shape
+    random = np.random.default_rng(1291 + seed)
+    line = blades[:, :, cols // 2]
+    axis = unit(line[:, -1] - line[:, 0])
+    along = np.linspace(0, 1, rows)[None, :, None]
+    across = np.linspace(-1, 1, cols)[None, None, :]
+    wear = random.uniform(-0.58, 0.63, (count, 1, 1))
+    wear = wear + 0.448 * across * np.sin(
+        129 * seed + np.arange(count)[:, None, None] * 1.71
+    )
+    age = random.uniform(0.17, 1, (count, 1, 1))
+    split = age * random.random((count, 1, cols)) ** 2.75
+    split[:, :, cols // 2] = 0.0
+    worn = ramp(along, 0.728, 0.979) * (0.527 * split + 0.63 * wear)
+    worn += 0.47 * wear * ramp(along, 0.198, 0.864)
+    blades -= length * worn[:, :, :, None] * axis[:, None, None, :]
 
 
 def split_edges(vanes, rows, seed):
@@ -308,6 +328,10 @@ def batches(name, rng, res):
             along = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, h))
             v[:, :, :, 0] -= 0.049 * along[None, :, None]
             v[:, :, :, 1] *= 1 + 0.042 * along[None, :, None]
+            verts[grid] = v
+        if title in {"Flight feather", "Secondary", "Tail", "Ice"}:
+            edge = {"Flight feather": 0.005, "Tail": 0.014}.get(title, 0.009)
+            worn_tips(v, int(idx) * 31 + int(name == "Left wing"), edge)
             verts[grid] = v
         if title in {"Flight feather", "Secondary", "Tail", "Ice"} and n == 42:
             split_edges(v, row, int(idx) * 43 + int(name == "Left wing"))

@@ -113,8 +113,10 @@ function pose(q, bank, rate, head, role, offset, effort) {
   const trim = tanh(0.28 * rate)
   const load = 1 / cos(bank)
   const lift = -0.0181 * power * sin(phase - 0.245) + 0.0032 * sin(5.87 * q) * coast
+  const carve = coast * tanh(1.53 * bank) * ease(0.26, 0.89, abs(bank))
+  const spread = ease(0.287, 0.795, abs(bank))
   const tail = xyz(
-    -0.139 * bank + 0.093 * trim,
+    -0.139 * bank + 0.093 * trim + 0.219 * carve,
     -0.093 + 0.113 * power * sin(phase - 0.4) + 0.036 * cos(q * 2.4) - 0.022 * (load - 1),
     0.071 * bank - 0.092 * trim + 0.047 * sin(q * 2.8 + 0.227)
   )
@@ -127,8 +129,10 @@ function pose(q, bank, rate, head, role, offset, effort) {
     -0.82,
     0.88
   )
-  const carve = coast * tanh(1.53 * bank) * ease(0.26, 0.89, abs(bank))
-  const flex = [clamp(fan + 0.438 * abs(carve), -0.82, 0.96), tanh(bank * 0.64 - trim * 0.86)]
+  const flex = [
+    clamp(fan + 0.947 * abs(carve) + 0.417 * spread, -0.82, 0.96),
+    tanh(bank * 0.83 - trim * 0.86),
+  ]
   const rotations = [identity, xyz(...head), tail]
   for (const sign of [-1, 1]) {
     const beat = phase + sign * (0.055 * correction + 0.021 * trim + 0.012 * sin(q * 1.17))
