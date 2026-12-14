@@ -62,6 +62,31 @@ python3 windows.py "$PLAYER" "$PACK" "$RUN/quiet" --layouts pair --warmup 60 --s
 
 Run `node rhythm.mjs` for a seven-day sample of the director. It checks the world at every principal event, verifies ordinary flight at the same times and reports intervals between signature events. These are scheduled opportunities. They do not measure how long a formation was visible. The screening links start at second 4880, one minute after launch in these trials.
 
+### Density
+
+Use an isolated copy for the [density trial](density.py). The [trial patch](density.patch) adds an input to the shared QuickJS director and leaves the shaders and original flight intact. It applies only to this build. One bank has the original three streams, with 100,000 paths between them. Each additional bank draws the same turn with three new seeds. The scouts and foreground cast keep their paths. This measures the cost of paths with heavy overlap, including planning and draw calls. It cannot tell us how many birds a person can distinguish.
+
+Start at the repository root with `RUN`, `GODOT` and `PACK` as above. The archive and both build directories should be new.
+
+```bash
+mkdir "$RUN/load"
+git archive HEAD studies/fjord | tar -x -C "$RUN/load"
+cd "$RUN/load"
+patch -p1 < studies/fjord/trial/density.patch
+export CARGO_TARGET_DIR="$RUN/load-target"
+cargo build --manifest-path studies/fjord/native/Cargo.toml --locked --release
+bash studies/fjord/godot/build.sh
+cd studies/fjord/trial
+measure_density() {
+  python3 density.py "$CARGO_TARGET_DIR/release/fjord" "$GODOT" "$PACK" "$RUN/density" "$@"
+}
+measure_density sweep 1 2 4 8 16
+```
+
+Begin with one bank. Each uncapped probe warms for 120 frames and measures 360 at world second 628. The native survey checks 25 projections over six seconds, including the original bank and scouts, distinct seeds and sampled identities. The report checks frame plans between engines. Use further `sweep` calls with fresh counts to narrow the limit. The harness checks the same builds and pack throughout. It keeps a timed-out Godot attempt in a separate folder and retries once in a fresh compositor.
+
+To test a promising count and the next heavier one, set `N` to the number of banks. Run `measure_density hold-1 "$N" "$((N+1))"`, then repeat with `hold-2` and `hold-3`. The second repetition reverses engine order. Each take warms for one minute and measures one minute at 4K60, world seconds 600 to 660. Require at least 99% of the requested rate and 99% of intervals within 1.25 budgets on all three takes at full detail. Add `--sensors` for the board readings described below. Report the individual rates and misses, including failures. The result is a limit on that particular one-minute bank. Test long sessions and screen presentation separately.
+
 ### Sensor readings
 
 The one-second samples include process RSS, total graphics memory in use on the board, temperature, reported thermal slowdowns and estimated board power. The sensor window starts when the runner sees the first flushed frame. The first and last subsets each contain up to a minute of samples. Energy estimates multiply the mean watts by the measured duration. Subtracting the ambient mean estimates incremental GPU power. These readings include other GPU clients and exclude displays and the rest of the computer.

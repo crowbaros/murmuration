@@ -1,0 +1,30 @@
+--- a/studies/fjord/native/src/world.rs
++++ b/studies/fjord/native/src/world.rs
+@@ -50,6 +50,10 @@
+         rt.set_memory_limit(64 * 1024 * 1024);
+         let ctx = Context::full(&rt)?;
+         ctx.with(|js| -> Result<()> {
++            let layers = std::env::var("FJORD_BANKS").unwrap_or_else(|_| "1".into());
++            let layers = layers.parse::<u32>()?;
++            ensure!((1..=128).contains(&layers), "expected 1 to 128 banks");
++            js.globals().set("bankCopies", layers)?;
+             js.globals()
+                 .set("trackBytes", TypedArray::new_copy(js.clone(), tracks)?)?;
+             js.eval::<(), _>(include_str!(concat!(env!("OUT_DIR"), "/flight.js")))
+--- a/studies/fjord/source/river/gathering.mjs
++++ b/studies/fjord/source/river/gathering.mjs
+@@ -89,6 +89,14 @@
+     uFlow: [0, wind, gust, 0],
+   }))
+   if (reduced) return bands
++  const extra = random(seed, 69492)
++  const main = bands.slice()
++  for (let layer = 1; layer < bankCopies; layer++) {
++    for (const band of main) {
++      const uSeed = [extra(1, 96), extra(2, 82), extra(0, sun), extra(0.95, 1.047)]
++      bands.push({ ...band, uSeed })
++    }
++  }
+   for (const [offset, distance, level] of [
+     [-15.8, 162, 0.372],
+     [-0.57, 235, 0.504],
