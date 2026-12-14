@@ -28,8 +28,13 @@ class Flight:
             for g in shot["flocks"]
             if g["uWind"][1] in (1, 2, 7) and abs(g["uBand"][0] - q) < 0.001
         )
+        uv, depth = self.project(shot["common"], band)
+        return uv, depth, shot["common"]["uWorld"]
+
+    def project(self, common, band):
+        camera = self.camera
         n = band["number"]
-        camera.tune(self.projection, {**shot["common"], **band})
+        camera.tune(self.projection, {**common, **band})
         self.array.transform(self.output, mode=gl.POINTS, vertices=1, instances=n)
         data = np.frombuffer(self.output.read(40 * n), "f").reshape(n, 10)
         at_edge = data[:, 0] == 2.0
@@ -37,7 +42,7 @@ class Flight:
             at_edge[:, None], 0.0, data[:, 4:6]
         ) / np.float32(camera.size)
         assert np.isfinite(uv).all()
-        return uv, np.where(at_edge, 0.0, data[:, 8]), shot["common"]["uWorld"]
+        return uv, np.where(at_edge, 0.0, data[:, 8])
 
 
 def roll(test, atlas):

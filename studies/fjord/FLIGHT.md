@@ -18,6 +18,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | M | Slow the clock, fix the camera and suppress spectacles and close flybys |
 | D | Lower the brightness |
 | 0 | Rejoin the current world clock |
+| 1 or 2 | Start at the blue hour encounter or The Gathering |
 | W or R | Meet the Witness on the wing or on the rock |
 | A | Fly alongside the Witness at sunset |
 | B | Watch The Last Bird leave and wait for the first to return |
@@ -34,6 +35,12 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 When you see something you want to keep, press **H** and follow **Watch this moment again**. The link starts up to 30 seconds before you opened the guide. Bookmark the page to come back to that flight, weather and camera move. Time keeps advancing after the moment passes. For someone with the same build of the file, share just the part of the address beginning with `#`.
 
 To join an undirected flight at a particular moment, append `#from=372` to the local file address. This example follows a gathering over the cape into the spruce crowns. Try `#from=11290` for a longer stretch as the light changes. The numbers are seconds on the inlet’s fictional clock. Press **0** to catch up with the world.
+
+On the daily flight, watch for a few birds breaking away from a bank of mist. Look behind them. In *The Gathering*, a change of direction travels through 100,000 birds. The flock can divide, descend, wheel or climb. In a narrow view the leading birds turn towards the observer. Weather, nearby flights and the last opportunity to gather all affect when the next front can pass.
+
+Use `#from=143` for an unprompted climb as rain clears. Press **2** or use `#gathering&seed=9801` to see a climb in blue light. Use `#gathering&seed=2` for a split around a pocket of clear sky. Add `&locked` to watch the same birds pass the shore. Gentle mode sends a smaller flock of 23,000 past a fixed camera and omits the near groups. Ordinary flight keeps the gathering.
+
+The distant flocks follow paths through a volume. The wind bends the formation and a change of wingbeat passes along its length. The renderer projects individual bodies and wings, with separate meshes for the nearby groups. The number of birds sent to the renderer is a count of paths. Terrain, overlap and the edges of the view can hide some of them. The study does not resolve collisions between every pair.
 
 On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. A row of feathers covers the bases of the long flight feathers on each face of the wing. Narrow shafts catch the light in the turn. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
 
@@ -100,6 +107,7 @@ python source/river/divide_check.py
 python source/river/crosswind_check.py
 python source/river/weather_check.py
 python source/river/formation_check.py
+python source/river/gathering_check.py
 python source/river/glide_check.py
 python source/river/wing_check.py
 python source/river/panel_check.py
@@ -113,6 +121,8 @@ The weather check samples the wrap points of the moving textures in five skies. 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
+
+The gathering check counts the bird centres projected inside the frame before terrain and other birds can obscure them. It compares the fixed and moving views, samples speed and acceleration in all four turns and follows six smaller formations through ordinary flight.
 
 The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures the apparent width of the outer primaries as their leading edges lift over the channel. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
@@ -143,6 +153,8 @@ python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --
 python source/river/record.py review/headlands.mp4 --view narrows --moment 1040 --seconds 184 --samples 7 --locked
 python source/river/record.py review/divide.mp4 --view divide --moment 990 --seconds 342 --samples 7
 python source/river/record.py review/lookout.mp4 --view divide --moment 990 --seconds 342 --samples 7 --locked
+python source/river/record.py review/gathering.mp4 --view gathering --moment 590 --seconds 96 --samples 7
+python source/river/record.py review/gathering-shore.mp4 --view gathering --moment 590 --seconds 96 --samples 7 --locked
 python source/river/record.py review/crosswind.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7
 python source/river/record.py review/waterline.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7 --locked
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7

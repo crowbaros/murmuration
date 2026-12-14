@@ -1,5 +1,6 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
+import { throughFlock } from './gathering.mjs'
 import { paceBird } from './alongside.mjs'
 import { follow } from './kin.mjs'
 import { crossFrame } from './crosswind.mjs'
@@ -191,6 +192,15 @@ function compose(t, width, height, options, sky, events, groups = []) {
       x = mix(x, -0.052 - 0.048 * tall, weight)
       y = mix(y, 0.346, weight)
       zoom = mix(zoom, 1.31 + 0.367 * compact, weight)
+    }
+  if (!lock)
+    for (const e of events) {
+      if (!e.gathering) continue
+      const route = throughFlock(t, e.gathering, { x, y, zoom, travel }, ratio)
+      x = route.x
+      y = route.y
+      zoom = route.zoom
+      travel = route.travel
     }
   if (options.cove) {
     const route = atWater(options.cove, { x, y, zoom, travel }, ratio)

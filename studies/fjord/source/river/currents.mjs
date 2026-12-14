@@ -13,6 +13,7 @@ import {
 } from './weather.mjs'
 import { focusWater, brush, crosswind, encounter, onWater } from './crosswind.mjs'
 import { divide, divideAt, thermalAt } from './divide.mjs'
+import { gathering, gatheringAt, frontBands } from './gathering.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 import { lastBird, alone, tide } from './last.mjs'
@@ -206,16 +207,29 @@ const reach = 238
 function scenes(t, cue) {
   const k = Math.floor(t / spacing)
   const focus = cue?.narrows ? cue.narrows.at + 90 * cue.narrows.stride : (cue?.cove?.at ?? cue?.at)
-  const begin = cue?.narrows ? cue.narrows.at - reach : cue?.at - 124
-  const release = cue?.narrows ? 151 : cue?.watch?.last ? 112 : cue?.cove ? 103 : 69
+  const begin = cue?.narrows ? cue.narrows.at - reach : cue?.at - (cue?.gathering ? reach : 124)
+  const release = cue?.gathering
+    ? 107
+    : cue?.narrows
+      ? 151
+      : cue?.watch?.last
+        ? 112
+        : cue?.cove
+          ? 103
+          : 69
   const list = []
   for (let j = k - 3; j <= k + 3; j++) {
-    for (const event of procession(j)) {
+    for (const entry of procession(j)) {
+      let event = entry
       if (
         Math.abs(t - event.at) > reach &&
         !(event.watch?.last && Math.abs(t - event.watch.at) < reach)
       )
         continue
+      if (event.anchor && event.motif === 'free' && event.visitor == null) {
+        const front = gatheringAt(j, procession, horizonTime)
+        if (front) event = { ...event, gathering: front }
+      }
       if (cue?.crosswind) {
         const dt = event.at - cue.crosswind.at
         if (!event.anchor && dt >= 18) {
@@ -241,6 +255,10 @@ function scenes(t, cue) {
             })
           continue
         }
+      }
+      if (cue?.gathering && event.at > begin && event.at < cue.at - 57 && !event.anchor) {
+        list.push(event)
+        continue
       }
       if (cue && event.at > begin && event.at < focus + release) continue
       if (event.watch && cue && Math.abs(event.watch.at - focus) < (event.watch.last ? 149 : 111))
@@ -270,6 +288,20 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'gathering') {
+    const site = gathering(time + 40, seed >>> 0)
+    return {
+      at: site.at,
+      seed: site.seed,
+      motif: 'free',
+      cue: true,
+      anchor: true,
+      scale: 1,
+      shore: site.side,
+      visitor: null,
+      gathering: site,
+    }
+  }
   if (name === 'crosswind') {
     const site = crosswind(time + 58, seed >>> 0)
     return {
@@ -407,6 +439,7 @@ function screening(name, time, seed) {
 }
 
 function schools(t, event, motif, reduced) {
+  if (event.gathering) return frontBands(t, event.gathering, reduced)
   const { at, seed, scale } = event
   const r = random(seed, 928)
   const f = motifs[motif]

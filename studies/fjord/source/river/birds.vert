@@ -151,6 +151,8 @@ vec3 lunarCrossing(float t, vec4 seed, vec3 h, vec3 flight) {
     return mix(flight, path, enter);
 }
 
+#include "currents.glsl"
+#include "crest.glsl"
 vec3 sweep(float t, vec4 seed, vec3 h, int style) {
     float phase = uShape.y;
     float variation = uWind.z;
@@ -466,6 +468,7 @@ vec3 course(float seconds, vec3 h) {
     float q = seconds;
     float t = q * uWind.w;
     vec4 first = aFirst / 5500., last = aLast / 5500.;
+    if (int(uShape.x) == 8) return rollingFront(q, first, h);
     if (int(uShape.x) == 7) return overCape(t, first, h);
     if (kind == 7) return breach(t, h);
     if (uFlow.w > 3.5) return transit(t, first, h);
@@ -476,11 +479,12 @@ vec3 course(float seconds, vec3 h) {
                   ? 0.
                   : smoothstep(-7.6, -1.86, t - gap) * (1. - smoothstep(2.13 + gap * .42, 8.37, t));
     vec4 seedA = first;
-    if (kind == 0) {
+    if (kind == 0 && int(uShape.x) == 6) {
         seedA = vec4((h.x - .5) * 1.88, rotate2(first.yz, uSeed.z), h.z * 2. - 1.);
         seedA.x = tanh(seedA.x * 1.37);
     }
-    vec3 freeFlight = sweep(t, seedA, h, int(uShape.x));
+    vec3 freeFlight = kind == 0 && int(uShape.x) < 6 ? billow(t, seedA, h, int(uShape.x))
+                                                     : sweep(t, seedA, h, int(uShape.x));
     if (kind != 0 && t > .8)
         freeFlight = mix(freeFlight, sweep(t, last, h, (int(uShape.x) + 2 + int(uWind.z * 3.)) % 6),
                          smoothstep(.8, 4.9, t));
@@ -590,6 +594,14 @@ void main() {
     float slow =
         .61 * sin(1.73 * phaseTime + turn * h.x) + .41 * cos(2.86 * phaseTime + h.y * turn);
     float driving = .816 - .704 * smoothstep(.19, .68, slow);
+    float lift = 0.;
+    if (int(uWind.y) == 0 && int(uShape.x) != 7) {
+        float rank = int(uShape.x) == 8 ? h.x : aFirst.x / 5500.;
+        float wave = phaseTime * uWind.w - 8.46 * rank + .47 * aFirst.y / 5500.;
+        lift = bell((wave + 1.83 * cos(uShape.y)) * .427) + .68 * bell((wave - 8.629) / 1.773);
+        driving *= 1. - .767 * lift;
+        beat += 2.76 * aFirst.w / 5500.;
+    }
     float stroke = .113 + driving * sin(beat);
     float wrist = stroke - .425 * driving * cos(beat + .21) - .147;
     float fold = .072 + driving * .379 * smoothstep(-.51, 1., cos(beat + .13));
@@ -617,6 +629,9 @@ void main() {
         float spark = bell((phaseTime - .68 - 1.81 * aFirst.x / 5500.) / .289);
         colour += vec3(.024, .261, .367) * spark * (.11 + .89 * h.y);
     }
+    float dorsal = .21 + .79 * smoothstep(.087, .746, ventral);
+    vec3 skyLight = mix(vec3(.171, .227, .337), vec3(.563, .35, .171), uLight.x);
+    colour += skyLight * lift * dorsal * (.153 + .527 * sheen * sheen) * (.513 + .487 * uBeam.z);
     colour *= 1. - .65 * uLight.y;
     if (int(uWind.y) == 7) {
         vec4 whale = aWhale / 28672.;

@@ -58,6 +58,7 @@ def assemble():
         "narrows",
         "divide",
         "crosswind",
+        "gathering",
         "last",
         "director",
         "currents",

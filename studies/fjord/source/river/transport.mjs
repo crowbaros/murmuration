@@ -4,6 +4,7 @@ import { screening } from './currents.mjs'
 const epoch = 1767225600
 const cues = {
   1: 'encounter',
+  2: 'gathering',
   a: 'alongside',
   s: 'treeline',
   b: 'last',
@@ -31,6 +32,7 @@ const light = {
   divide: 990,
   crosswind: 1200,
   encounter: 691,
+  gathering: 590,
   eclipse: 7632,
   alongside: 1150,
   roost: 691,
@@ -80,7 +82,9 @@ function transport(params, preference, stamp) {
     }
     const origin = current(time)
     const base = moment ?? light[name] ?? origin
-    const id = seed ?? (name === 'encounter' ? 9801 : hash(Math.floor(origin * 137), 21))
+    const id =
+      seed ??
+      (name === 'encounter' || name === 'gathering' ? 9801 : hash(Math.floor(origin * 137), 21))
     paused = false
     offset = base - (time - epoch) * rate()
     selection = { name, base, id }
@@ -98,6 +102,7 @@ function transport(params, preference, stamp) {
         'narrows',
         'divide',
         'crosswind',
+        'gathering',
       ].includes(name) &&
       !options.reduced
     )
