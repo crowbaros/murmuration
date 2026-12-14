@@ -97,10 +97,24 @@ function syncShown() {
   live.hash = ['from=4880', 'natural', ...settings].join('&')
   $('plain').href = live
 }
+let currentHash = location.hash
+function address() {
+  const parts = [state.tab, entry().id]
+  if (isFilm() && state.ready && videos.paused) {
+    parts.push(Math.round(state.position * 60))
+    if (state.engine !== 'native') parts.push(state.engine)
+    if (state.fixed) parts.push('shore')
+    if (state.close) parts.push('eyes')
+    if (state.dim) parts.push('dim')
+  }
+  currentHash = '#' + parts.join('/')
+  if (location.hash !== currentHash) location.replace(currentHash)
+}
 function brightness() {
   document.body.classList.toggle('dim', state.dim)
   active($('dim'), state.dim)
   syncShown()
+  if (state.ready && videos.paused) address()
 }
 function cueButtons() {
   const marks = $('marks')
@@ -135,10 +149,11 @@ function playIcon() {
 }
 function frame() {
   if (!isFilm() || !state.ready || videos.seeking) return
-  state.position = cap(videos.currentTime, entry().frames)
+  state.position = clamp(Math.floor(videos.currentTime * 60 + 1e-6), 0, entry().frames - 1) / 60
   if (state.close && (videos.paused || !videos.requestVideoFrameCallback))
     updateDetail(state.position)
   transport()
+  if (videos.paused) address()
 }
 
 let frameCallback
@@ -184,6 +199,7 @@ function followEyes() {
     detailFrames()
   }
   updateDetail(state.position)
+  if (videos.paused) address()
 }
 function play() {
   const tag = state.seekSerial
@@ -296,6 +312,7 @@ function seek(t) {
     else videos.load()
   }
   transport()
+  if (!videos.seeking) address()
 }
 function wipe(value) {
   $('split').value = clamp(value, 0, 100)
@@ -413,10 +430,10 @@ function showProof(keep = false) {
     })
   syncShown()
 }
-function show(tab, index, focusShelf = false) {
+function show(tab, index, focusShelf = false, bookmark = null) {
+  state.ready = false
   videos.pause()
   state.seekSerial++
-  state.ready = false
   state.close = false
   cancelDetail()
   videos.onerror = videos.onloadeddata = videos.onloadedmetadata = null
@@ -437,7 +454,16 @@ function show(tab, index, focusShelf = false) {
   $('resume').firstChild.nodeValue = isFilm() ? 'Continue live from here ' : 'Open live study '
   document.title = item.title + ' · The Fjord'
   if (isFilm()) {
-    loadFilm()
+    if (bookmark) {
+      const [frame, ...options] = bookmark
+      state.position = Number(frame) / 60
+      state.engine = Object.keys(item.versions).find((key) => options.includes(key)) || 'native'
+      state.fixed = prefs.matches || options.includes('shore')
+      state.close = options.includes('eyes')
+      state.dim = options.includes('dim')
+    }
+    loadFilm(false, Boolean(bookmark))
+    if (bookmark) brightness()
   } else showProof()
   const shelf = $('shelf')
   shelf.replaceChildren()
@@ -453,21 +479,21 @@ function show(tab, index, focusShelf = false) {
     shelf.append(b)
     if (i === index && focusShelf) b.focus({ preventScroll: true })
   }
-  const hash = tab + '/' + item.id
-  if (location.hash.slice(1) !== hash) {
-    try {
-      history.replaceState(null, '', '#' + hash)
-    } catch {}
-  }
+  if (!bookmark) address()
   if (focusShelf && $('title').getBoundingClientRect().top < 0) window.scrollTo(0, 0)
   resize()
 }
 
 function start() {
-  const [tab, key] = location.hash.slice(1).split('/')
+  const [tab, key, ...mark] = location.hash.slice(1).split('/')
   const mode = tabNames.includes(tab) ? tab : 'film'
   const index = catalog[mode].findIndex((o) => o.id === key)
-  show(mode, index < 0 ? 0 : index)
+  const valid =
+    tab === 'film' &&
+    index >= 0 &&
+    /^\d+$/.test(mark[0]) &&
+    Number(mark[0]) < catalog.film[index].frames
+  show(mode, index < 0 ? 0 : index, false, valid ? mark : null)
 }
 let drag
 scope.addEventListener('pointerdown', (e) => {
@@ -633,5 +659,7 @@ document.addEventListener('keydown', (e) => {
   reveal()
 })
 window.addEventListener('resize', resize)
-window.addEventListener('hashchange', start)
+window.addEventListener('hashchange', () => {
+  if (location.hash !== currentHash) start()
+})
 start()
