@@ -175,8 +175,10 @@ vec3 fjord(vec2 p, out float fogDepth) {
             if (water < .999) {
                 vec3 avg = textureLod(uTerrain, st, pitch() + 2.72).rgb;
                 float edge = textureLod(uShelter, st, pitch() + 2.72).r;
-                vec3 raw = outcrop(land, avg / max(.013, edge), plate, .0, horizon - plate.y);
-                land = mix(land, raw, (1. - water) * smoothstep(.59, 1., edge));
+                vec3 base = avg / max(.013, edge);
+                land = mix(base, land, smoothstep(.16, .91, alpha));
+                vec3 raw = outcrop(land, base, plate, .0, horizon - plate.y);
+                land = mix(land, raw, 1. - water);
             }
             land *= diffuse;
             vec3 wall = screenLight(land, p, 1.);

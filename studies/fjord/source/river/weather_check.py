@@ -1,6 +1,7 @@
+import cv2 as cv
 import moderngl as gl
 import numpy as np
-from scope import Scope, shader
+from scope import DRAFTS, Scope, shader
 
 
 def crosswind(camera):
@@ -185,9 +186,40 @@ def ripples(camera):
         assert np.abs(np.diff(start[near], axis=1)).mean() > 0.4
 
 
+def summit(camera):
+    w, h = camera.size
+    x0, y0 = 1896, 748
+    mask = cv.imread(str(DRAFTS / "soundings.webp"), cv.IMREAD_COLOR)
+    alpha = mask[32 + y0 : 32 + y0 + h, 32 + x0 : 32 + x0 + w, 2]
+    crest = np.argmax(alpha > 127, axis=0)
+    cols = np.flatnonzero((crest > 10) & (crest < h - 10))
+    assert len(cols) > 0.88 * w
+    rows = crest[cols] + np.arange(-9, 10)[:, None]
+    view = [
+        (x0 + w / 2 - 6144) / 2160,
+        0.5 + (y0 + h / 2 - 1224) / 2160,
+        w / 2160,
+        h / 2160,
+    ]
+    for t in (737, 1160, 2364):
+        scene = camera.fetch(0, t, locked=True, natural=True)
+        c = scene["common"]
+        c["uWorld"] = c["uView"] = view
+        c["uTravel"] = [-54, -42, 6, 0]
+        camera.paint(scene, "quiet")
+        lum = cv.cvtColor(camera.read(), cv.COLOR_BGR2GRAY)
+        band = lum[rows, cols]
+        limit = np.maximum(band[1:5].mean(axis=0), band[-5:-1].mean(axis=0))
+        step = band[7:12].max(axis=0) - limit
+        ridge = np.percentile(step, [50, 85, 95])
+        print("Light at the western summit", t, ridge.round(2), flush=True)
+        assert ridge[0] < 4.5 and ridge[1] < 10.5 and ridge[2] < 15.5
+
+
 def main():
     camera = Scope(816, 459)
     try:
+        summit(camera)
         shoreline(camera)
         foreshadow(camera)
         rainfall(camera)
