@@ -1,0 +1,235 @@
+use anyhow::{Context, Result, ensure};
+use clap::{Parser, ValueEnum};
+use std::{
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+#[derive(Clone, Copy, Debug, ValueEnum, PartialEq, Eq)]
+pub enum Task {
+    #[value(help = "Open a Wayland window and follow the living world")]
+    Watch,
+    #[value(help = "Write one SDR PNG, with gaps between panels left black")]
+    Still,
+    #[value(help = "Write top-first RGBA frames to standard output at a fixed time step")]
+    Record,
+    #[value(help = "Measure serial Vulkan completions and write CSV to standard output")]
+    Bench,
+    #[value(help = "Trace bird centres on the GPU and write JSON lines")]
+    Track,
+    #[value(help = "Print the checked content manifest")]
+    Inspect,
+}
+
+#[derive(Parser)]
+#[command(version, about = "Murmuration · The Fjord, Vulkan study")]
+pub struct Options {
+    #[arg(value_enum, default_value = "watch")]
+    pub task: Task,
+    #[arg(
+        long,
+        help = "Scene data, defaults to Fjord.pack beside this executable"
+    )]
+    pub pack: Option<PathBuf>,
+    #[arg(long, value_parser=parse_size, value_name="WxH", help="Canvas in pixels, default 1280x720 in a window or 1920x1080 offline")]
+    pub size: Option<[u32; 2]>,
+    #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
+    pub panels: Vec<[u32; 4]>,
+    #[arg(
+        long,
+        help = "Direct a flight, e.g. gathering, awakening, great, alongside or passage"
+    )]
+    pub cue: Option<String>,
+    #[arg(long, value_parser=time,allow_hyphen_values=true,help="Override the light and time at the start of a cue, in world seconds")]
+    pub moment: Option<f64>,
+    #[arg(long,default_value="0",value_parser=time,allow_hyphen_values=true,help="Start this many world seconds into the flight")]
+    pub at: f64,
+    #[arg(long, default_value_t = 9801)]
+    pub seed: u32,
+    #[arg(long, help = "Hold the camera still")]
+    pub locked: bool,
+    #[arg(long, help = "Omit spectacles")]
+    pub natural: bool,
+    #[arg(long, help = "Use the slower, fixed, reduced-motion choreography")]
+    pub gentle: bool,
+    #[arg(long, help = "Lower brightness")]
+    pub dim: bool,
+    #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u32).range(1..=360),help="Frame cap or fixed capture rate")]
+    pub fps: u32,
+    #[arg(long, help = "Serial completion trial without frame pacing")]
+    pub uncapped: bool,
+    #[arg(long,default_value_t=300,value_parser=clap::value_parser!(u32).range(1..),help="Frames in a recording or measured trial")]
+    pub frames: u32,
+    #[arg(
+        long,
+        default_value_t = 60,
+        help = "Warmup frames before a measured trial"
+    )]
+    pub warmup: u32,
+    #[arg(long, help = "Use a single sample in the foreground")]
+    pub single_sample: bool,
+    #[arg(
+        long,
+        default_value = "Fjord.png",
+        help = "PNG destination for a still"
+    )]
+    pub output: PathBuf,
+    #[arg(long, help = "Open a borderless fullscreen window")]
+    pub fullscreen: bool,
+    #[arg(
+        long,
+        help = "Open one fullscreen view per Wayland output, in layout order"
+    )]
+    pub span: bool,
+    #[arg(long, help = "Dismiss a preview on intentional input")]
+    pub idle: bool,
+    #[arg(long, help = "Print window and frame statistics on standard error")]
+    pub stats: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Log per-window queue presentation calls in CSV"
+    )]
+    pub timings: Option<PathBuf>,
+}
+
+fn parse_size(text: &str) -> Result<[u32; 2]> {
+    let (w, h) = text.split_once('x').context("use WIDTHxHEIGHT")?;
+    let result = [w.parse()?, h.parse()?];
+    ensure!(
+        result.iter().all(|&v| (1..=16384).contains(&v)),
+        "dimensions must be 1–16384"
+    );
+    ensure!(result[0] * result[1] <= 48_000_000, "canvas exceeds 48 MP");
+    Ok(result)
+}
+
+fn parse_panel(text: &str) -> Result<[u32; 4]> {
+    let (size, origin) = text.split_once('+').context("use WIDTHxHEIGHT+X+Y")?;
+    let [w, h] = parse_size(size)?;
+    let (x, y) = origin.split_once('+').context("expected two offsets")?;
+    Ok([x.parse()?, y.parse()?, w, h])
+}
+
+fn time(s: &str) -> Result<f64> {
+    let t = s.parse::<f64>()?;
+    ensure!(t.abs() < 1e10, "time is outside the supported range");
+    Ok(t)
+}
+
+pub fn epoch() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64()
+        - 1767225600.
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layout {
+    pub size: [u32; 2],
+    pub panels: Vec<[u32; 4]>,
+}
+
+impl Layout {
+    pub fn new(size: [u32; 2], mut panels: Vec<[u32; 4]>) -> Result<Self> {
+        let [w, h] = size;
+        ensure!(
+            w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 48_000_000,
+            "unsupported canvas {w}x{h}"
+        );
+        if panels.is_empty() {
+            panels.push([0, 0, w, h]);
+        }
+        ensure!(panels.len() <= 8, "at most eight panels");
+        for (i, &[x, y, a, b]) in panels.iter().enumerate() {
+            ensure!(
+                a > 0 && b > 0 && a <= w && b <= h && x <= w - a && y <= h - b,
+                "panel {} outside canvas",
+                i + 1
+            );
+            for &[u, v, c, d] in &panels[..i] {
+                ensure!(
+                    u + c <= x || v + d <= y || x + a <= u || y + b <= v,
+                    "panels overlap"
+                );
+            }
+        }
+        Ok(Self { size, panels })
+    }
+}
+
+impl Options {
+    pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.task == Task::Watch
+                || (!self.fullscreen && !self.span && !self.idle && self.timings.is_none()),
+            "window options require watch"
+        );
+        ensure!(
+            self.task != Task::Watch || self.panels.is_empty() || self.span,
+            "watch with explicit crops requires --span"
+        );
+        ensure!(
+            !self.uncapped || self.task == Task::Bench,
+            "--uncapped requires bench"
+        );
+        self.layout()?;
+        Ok(())
+    }
+
+    pub fn layout(&self) -> Result<Layout> {
+        let default = if self.task == Task::Watch {
+            [1280, 720]
+        } else {
+            [1920, 1080]
+        };
+        Layout::new(self.size.unwrap_or(default), self.panels.clone())
+    }
+
+    pub fn samples(&self) -> u32 {
+        if self.single_sample { 1 } else { 4 }
+    }
+
+    pub fn pack_path(&self) -> Result<PathBuf> {
+        if let Some(path) = &self.pack {
+            return Ok(path.clone());
+        }
+        Ok(std::env::current_exe()?.with_file_name("Fjord.pack"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn layouts_support_gaps_and_portrait_but_reject_overflow() {
+        let panels = vec![[0, 200, 3840, 2160], [3896, 0, 1440, 2560]];
+        assert!(Layout::new([5336, 2560], panels.clone()).is_ok());
+        assert!(Layout::new([5320, 2560], panels).is_err());
+        assert!(Layout::new([800, 600], vec![[u32::MAX, 0, 300, 300]]).is_err());
+        assert!(Layout::new([800, 600], vec![[0, 0, 500, 500], [300, 0, 400, 400]]).is_err());
+    }
+    #[test]
+    fn invalid_requests_do_not_reach_the_driver() {
+        for arg in [
+            ["--at", "NaN"],
+            ["--size", "0x600"],
+            ["--size", "32768x32768"],
+            ["--fps", "0"],
+            ["--panels", "100x100+1"],
+        ] {
+            assert!(Options::try_parse_from(["fjord", arg[0], arg[1]]).is_err());
+        }
+        let args = Options::try_parse_from([
+            "fjord",
+            "still",
+            "--size",
+            "7680x2160",
+            "--panels",
+            "3840x2160+0+0,3840x2160+3840+0",
+        ])
+        .unwrap();
+        assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+}

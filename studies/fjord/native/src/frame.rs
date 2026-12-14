@@ -1,0 +1,483 @@
+use crate::world::Scene;
+use anyhow::{Result, ensure};
+use serde::Serialize;
+use serde_json::Value;
+use std::borrow::Cow;
+
+pub struct Shader {
+    pub name: &'static str,
+    pub vertex: &'static [u8],
+    pub fragment: &'static [u8],
+    pub bindings: &'static [(u32, &'static str)],
+}
+
+include!(concat!(env!("OUT_DIR"), "/shaders.rs"));
+
+#[derive(Clone)]
+pub struct Block(pub [f32; UNIFORM_BYTES / 4]);
+
+impl Block {
+    pub fn fill(&mut self, values: &Value) {
+        for (name, value) in values.as_object().unwrap() {
+            if let Some(at) = offset(name) {
+                if let Some(numbers) = value.as_array() {
+                    for (dst, n) in self.0[at..].iter_mut().zip(numbers) {
+                        *dst = n.as_f64().unwrap() as f32;
+                    }
+                } else {
+                    self.0[at] = value.as_f64().unwrap() as f32;
+                }
+            }
+        }
+    }
+
+    pub fn with(&self, values: &Value) -> Self {
+        let mut item = self.clone();
+        item.fill(values);
+        item
+    }
+
+    fn set(&mut self, name: &str, value: &[f32]) {
+        let at = offset(name).unwrap();
+        self.0[at..at + value.len()].copy_from_slice(value);
+    }
+
+    fn get<const N: usize>(&self, name: &str) -> [f32; N] {
+        let at = offset(name).unwrap();
+        self.0[at..at + N].try_into().unwrap()
+    }
+
+    fn whole(&self, world: [f32; 4], [w, h]: [u32; 2]) -> Self {
+        let mut result = self.clone();
+        result.set("uView", &world);
+        result.set("uWorld", &world);
+        result.set("uPixels", &[w as f32, h as f32]);
+        result.set("uFilm", &[0., 0., w as f32, h as f32]);
+        result
+    }
+}
+
+#[derive(Clone, Copy, Serialize, Eq, Hash, PartialEq, Debug)]
+pub enum Mode {
+    Screen,
+    Solid,
+    Over,
+    Transparent,
+    Flat,
+    Shadow,
+    Torrent,
+    Depth,
+}
+
+#[derive(Serialize)]
+pub struct Draw {
+    pub shader: &'static str,
+    pub mesh: Cow<'static, str>,
+    pub mode: Mode,
+    pub count: Option<u32>,
+    #[serde(skip)]
+    pub block: Block,
+}
+
+#[derive(Serialize)]
+pub struct Pass {
+    pub name: &'static str,
+    pub size: [u32; 2],
+    pub depth: bool,
+    pub samples: u32,
+    pub mips: bool,
+    pub draws: Vec<Draw>,
+    pub panel: Option<usize>,
+}
+
+impl Pass {
+    fn new(name: &'static str, size: [u32; 2], depth: bool, samples: u32, mips: bool) -> Self {
+        Self {
+            name,
+            size,
+            depth,
+            samples,
+            mips,
+            draws: vec![],
+            panel: None,
+        }
+    }
+
+    fn add(
+        &mut self,
+        shader: &'static str,
+        mesh: impl Into<Cow<'static, str>>,
+        mode: Mode,
+        block: Block,
+    ) {
+        self.draws.push(Draw {
+            shader,
+            mesh: mesh.into(),
+            mode,
+            count: None,
+            block,
+        });
+    }
+
+    fn birds(
+        &mut self,
+        shader: &'static str,
+        mesh: &'static str,
+        mode: Mode,
+        base: &Block,
+        flock: &Value,
+    ) {
+        self.draws.push(Draw {
+            shader,
+            mesh: mesh.into(),
+            mode,
+            count: Some(flock["number"].as_u64().unwrap() as u32),
+            block: base.with(flock),
+        });
+    }
+
+    fn narrows(&mut self, base: &Block, below: bool) {
+        let mut layer = base.clone();
+        layer.set("uBelow", &[if below { 1. } else { 0. }]);
+        self.add("bank", "narrows", Mode::Over, layer.clone());
+        self.add("pines", "stands", Mode::Over, layer);
+    }
+
+    fn actors(&mut self, base: &Block, cast: &[&Value]) {
+        for bird in cast {
+            let mesh = if bird["quality"] == true {
+                "witness"
+            } else {
+                "outlier"
+            };
+            let block = base.with(bird);
+            if bird["uPassing"][1].as_f64().unwrap() < 0.997 {
+                self.add("flight", mesh, Mode::Depth, block.clone());
+            }
+            self.add("flight", mesh, Mode::Over, block);
+        }
+    }
+}
+
+fn pair(value: &Value) -> [u32; 2] {
+    [0, 1].map(|i| value[i].as_u64().unwrap() as u32)
+}
+
+fn dense(flock: &Value) -> bool {
+    flock["number"].as_u64().unwrap() > 500 && flock["uFlow"][3].as_f64().unwrap() < 2.
+}
+
+#[derive(Serialize)]
+pub struct Plan {
+    pub passes: Vec<Pass>,
+    pub paths: usize,
+    pub draws: usize,
+    pub buffer: [u32; 2],
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct View {
+    pub id: usize,
+    pub rect: [u32; 4],
+    pub size: [u32; 2],
+}
+
+impl View {
+    pub fn native(id: usize, rect: [u32; 4]) -> Self {
+        Self {
+            id,
+            rect,
+            size: [rect[2], rect[3]],
+        }
+    }
+
+    fn crop(&self, frame: &Block, [fw, fh]: [u32; 2]) -> Result<Block> {
+        let [left, top, rw, rh] = self.rect;
+        let [w, h] = self.size;
+        ensure!(
+            w > 0
+                && h > 0
+                && rw > 0
+                && rh > 0
+                && rw <= fw
+                && rh <= fh
+                && left <= fw - rw
+                && top <= fh - rh,
+            "panel outside canvas"
+        );
+        if self.rect == [0, 0, fw, fh] && self.size == [fw, fh] {
+            return Ok(frame.clone());
+        }
+        let [x, y, a, b] = frame.get("uView");
+        let axis = |centre: f32, span: f32, offset: u32, extent: u32, full: u32| {
+            let scale = f64::from(span) / f64::from(full);
+            let anchor = f64::from(offset) + 0.5 * (f64::from(extent) - f64::from(full));
+            [
+                (f64::from(centre) + anchor * scale) as f32,
+                (f64::from(extent) * scale) as f32,
+            ]
+        };
+        let [cx, sx] = axis(x, a, left, rw, fw);
+        let [cy, sy] = axis(y, b, top, rh, fh);
+        let horizontal = w as f32 / rw as f32;
+        let vertical = h as f32 / rh as f32;
+        let px = left as f32 * horizontal;
+        let py = (fh - top - rh) as f32 * vertical;
+        let mut view = frame.clone();
+        view.set("uPixels", &[w as f32, h as f32]);
+        view.set(
+            "uFilm",
+            &[px, py, fw as f32 * horizontal, fh as f32 * vertical],
+        );
+        view.set("uGrain", &[px.round(), py.round()]);
+        view.set("uView", &[cx, cy, sx, sy]);
+        Ok(view)
+    }
+}
+
+impl Plan {
+    pub fn new(scene: &Scene, views: &[View], samples: u32, limit: u32) -> Result<Self> {
+        let mut frame = Block([0.; UNIFORM_BYTES / 4]);
+        frame.fill(&scene.common);
+        let buffer = pair(&scene.common["uBuffer"]);
+        let sky = frame.whole(frame.get("uWorld"), buffer);
+        let mut passes = vec![];
+        mountains(&frame, &sky, buffer, &mut passes);
+        let paths = flocks(scene, &sky, buffer, &mut passes)?;
+        let cast = reflections(scene, &mut frame, limit, &mut passes);
+        for panel in views {
+            panel.compose(&frame, scene, &cast, samples, limit, &mut passes)?;
+        }
+        let draws = passes.iter().map(|p| p.draws.len()).sum();
+        Ok(Self {
+            passes,
+            paths,
+            draws,
+            buffer,
+        })
+    }
+}
+
+fn mountains(frame: &Block, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass>) {
+    let [x, y, z, falls] = frame.get("uFalls");
+    let summit = frame.get::<4>("uSummit")[3] > 0.;
+    if summit || falls > 0. {
+        let mut peaks = Pass::new("uPeaks", buffer, true, 1, false);
+        if falls > 0. {
+            let mut rock = sky.clone();
+            rock.set("uStrait", &[x, y, z - 5.3, 1.]);
+            peaks.add("bank", "cliff", Mode::Solid, rock.clone());
+            peaks.add("pines", "groves", Mode::Solid, rock);
+            peaks.add("torrent", "torrent", Mode::Torrent, sky.clone());
+            passes.push(peaks);
+        } else {
+            peaks.add("divide", "divide", Mode::Solid, sky.clone());
+            passes.push(peaks);
+            let stride = ((buffer[1] + 384) / 768).max(1);
+            let extent = buffer.map(|v| v.div_ceil(stride));
+            let mut valley = Pass::new("uShelf", extent, false, 1, false);
+            let mut cloud = sky.clone();
+            cloud.set("uPixels", &extent.map(|v| v as f32));
+            valley.add("stratus", "screen", Mode::Screen, cloud);
+            passes.push(valley);
+        }
+    }
+}
+
+fn flocks(scene: &Scene, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass>) -> Result<usize> {
+    let mut far = Pass::new("uFlock", buffer, false, 1, true);
+    let mut shadow = Pass::new("uPenumbra", [1024, 256], false, 1, true);
+    let mut paths = 0;
+    for batch in &scene.flocks {
+        let count = batch["number"].as_u64().unwrap() as usize;
+        ensure!((1..=38170).contains(&count), "flock outside vertex buffer");
+        paths += count;
+        if dense(batch) {
+            far.birds("birds", "school", Mode::Flat, sky, batch);
+            if batch["uFlow"][3].as_f64().unwrap() < 0.5 {
+                shadow.birds("shadow", "school", Mode::Shadow, sky, batch);
+            }
+        }
+    }
+    passes.extend([far, shadow]);
+    Ok(paths)
+}
+
+fn reflections<'a>(
+    scene: &'a Scene,
+    frame: &mut Block,
+    limit: u32,
+    passes: &mut Vec<Pass>,
+) -> Vec<&'a Value> {
+    let shallow = frame.get::<4>("uShallows")[0] > 0.;
+    let strait = frame.get::<4>("uStrait")[3] != 0.;
+    let (mirrors, mut cast): (Vec<_>, Vec<_>) =
+        scene.cast.iter().partition(|bird| bird["uPassing"][0] == 4);
+    cast.sort_by(|a, b| {
+        b["uCentre"][1]
+            .as_f64()
+            .unwrap()
+            .total_cmp(&a["uCentre"][1].as_f64().unwrap())
+    });
+    if shallow || strait || !mirrors.is_empty() {
+        let size = pair(&scene.common["uMirrorPixels"]).map(|n| n.min(limit));
+        let mut lake = Pass::new("uMirrors", size, true, 1, true);
+        let mut surface = frame.whole(frame.get("uSkim"), size);
+        for bird in mirrors {
+            lake.add(
+                "flight",
+                "outlier",
+                if strait { Mode::Solid } else { Mode::Screen },
+                surface.with(bird),
+            );
+        }
+        if shallow {
+            surface.set("uBelow", &[1.]);
+            lake.add("reef", "reef", Mode::Screen, surface.clone());
+        }
+        if strait {
+            lake.narrows(&surface, true);
+        }
+        passes.push(lake);
+    } else {
+        frame.set("uSkim", &[0.; 4]);
+    }
+    cast
+}
+
+impl View {
+    fn compose(
+        &self,
+        frame: &Block,
+        scene: &Scene,
+        cast: &[&Value],
+        samples: u32,
+        limit: u32,
+        passes: &mut Vec<Pass>,
+    ) -> Result<()> {
+        let i = self.id;
+        let first = passes.len();
+        let [w, h] = self.size;
+        let [fw, fh] = pair(&scene.common["uPixels"]);
+        let mut view = self.crop(frame, [fw, fh])?;
+        let mut bg = view.clone();
+        if let Some(lens) = &scene.lens {
+            if self.rect == [0, 0, fw, fh] && self.size == [fw, fh] {
+                bg.fill(lens)
+            } else {
+                padded(&mut bg, limit);
+            }
+        }
+        let [bx, by, _, height] = bg.get("uFilm");
+        let stride = (height / 519.).round().clamp(2., 6.) as u32;
+        let size = bg.get::<2>("uPixels").map(|v| v as u32);
+        let mut cloud = Pass::new(
+            "uDeck",
+            size.map(|n| n.div_ceil(stride) + 4),
+            false,
+            1,
+            false,
+        );
+        let offset = |c: f32| stride as f32 * ((c / stride as f32).floor() - 1.) - c;
+        bg.set("uBankView", &[offset(bx), offset(by), stride as f32, 0.]);
+        cloud.add("nimbus", "screen", Mode::Screen, bg.clone());
+        passes.push(cloud);
+        let focus = frame.get::<2>("uFocus")[1] > 0.;
+        let blur = scene.lens.is_some();
+        let mut image = if blur {
+            Pass::new("uHaze", size, true, if focus { samples } else { 1 }, true)
+        } else {
+            Pass::new("output", size, true, samples, false)
+        };
+        image.add("coast", "screen", Mode::Screen, bg.clone());
+        for batch in scene.flocks.iter().filter(|b| !dense(b)) {
+            image.birds("scouts", "scouts", Mode::Over, &bg, batch);
+        }
+        let (distant, near): (Vec<_>, Vec<_>) = cast
+            .iter()
+            .copied()
+            .partition(|c| focus && c["uPassing"][0] != 0);
+        if focus {
+            image.actors(&bg, &distant);
+            image.narrows(&bg, false);
+        }
+        if blur {
+            passes.push(image);
+            image = Pass::new("output", [w, h], true, samples, false);
+            view.set("uBorder", &bg.get::<2>("uBorder"));
+            image.add("focus", "screen", Mode::Screen, view.clone());
+        }
+        image.actors(&view, &near);
+        image.foreground(scene, &view, focus);
+        passes.push(image);
+        for pass in &mut passes[first..] {
+            pass.panel = Some(i);
+        }
+        Ok(())
+    }
+}
+
+impl Pass {
+    fn foreground(&mut self, scene: &Scene, view: &Block, focus: bool) {
+        let shallow = view.get::<4>("uShallows")[0] > 0.;
+        let strait = view.get::<4>("uStrait")[3] != 0.;
+        let [q, sign, _, _] = view.get("uBrush");
+        if sign != 0. && q < 0.52 {
+            self.add("spray", "spray", Mode::Over, view.clone());
+        }
+        if let Some(vigil) = &scene.vigil {
+            let perch = view.with(vigil);
+            self.add("rest", "ledge", Mode::Over, perch.clone());
+            if perch.get::<4>("uDeparture")[3] < 0.5 {
+                self.add("rest", "roost", Mode::Over, perch);
+            }
+        }
+        if shallow {
+            self.add("reef", "reef", Mode::Over, view.clone());
+        }
+        if strait && !focus {
+            self.narrows(view, false);
+        }
+        if let Some(trees) = &scene.trees {
+            for (part, mode) in [Mode::Over, Mode::Transparent].into_iter().enumerate() {
+                for tree in trees {
+                    self.add(
+                        "canopy",
+                        format!("tree{}-{part}", tree["type"]),
+                        mode,
+                        view.with(tree),
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn padded(view: &mut Block, limit: u32) {
+    let [w, h] = view.get("uPixels");
+    let [x, y, a, b] = view.get("uView");
+    let [px, py, fw, fh] = view.get("uFilm");
+    let [gx, gy] = view.get("uGrain");
+    let step = 2f32.powf((0.004 * h / b).log2().ceil().max(3.));
+    let pad = (0.017 * h / (b * step)).ceil() * step;
+    let fit = |size: f32, offset: f32| {
+        let edge = pad + offset % step;
+        let extent = (((size + edge + pad) / step).ceil() * step).min(limit as f32);
+        let before = if extent < size + edge + pad {
+            ((extent - size) / 2.).floor().max(0.)
+        } else {
+            edge
+        };
+        (extent, before, (extent - size) * 0.5 - before)
+    };
+    let (u, l, dx) = fit(w, gx);
+    let (v, t, dy) = fit(h, gy);
+    view.set("uBorder", &[l, t]);
+    view.set("uPixels", &[u, v]);
+    view.set("uFilm", &[px - l, py - t, fw, fh]);
+    view.set(
+        "uView",
+        &[x + a * dx / w, y - b * dy / h, a * u / w, b * v / h],
+    );
+    view.set("uGrain", &[gx - l, gy - t]);
+}

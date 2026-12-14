@@ -1,0 +1,21 @@
+[package]
+name = "fjord"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+anyhow = "1"
+bytemuck = "1"
+clap = { version = "4.6", features = ["derive"] }
+flate2 = "1"
+png = "0.18"
+pollster = "0.4"
+rquickjs = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10.9"
+webp = { version = "0.3", default-features = false }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "vulkan", "spirv", "wgsl"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "wayland-csd-adwaita"] }

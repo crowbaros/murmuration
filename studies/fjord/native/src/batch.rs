@@ -1,0 +1,169 @@
+use crate::{
+    flight::Flight,
+    gpu::Renderer,
+    options::{Layout, Options, Task},
+    pack::Pack,
+    timing::{Timer, deadline, ms},
+    world::World,
+};
+use anyhow::Result;
+use std::{
+    fs::File,
+    io::{self, BufWriter, Write},
+    path::Path,
+    time::{Duration, Instant},
+};
+
+pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
+    let mut renderer = Renderer::new(&wgpu::Instance::default(), None, &pack)?;
+    if options.task == Task::Track {
+        return crate::survey::track(&options, &world, &pack, &renderer);
+    }
+    drop(pack);
+    let layout = options.layout()?;
+    let flight = Flight::new(&options, &world, renderer.limit)?;
+    let verbose = options.stats || options.task == Task::Bench;
+    if verbose {
+        let info = renderer.adapter.get_info();
+        eprintln!(
+            "adapter={} backend={:?} loaded_ms={:.3} samples={} canvas={}x{} views={} fps={} seed={} start={:.3}",
+            info.name,
+            info.backend,
+            ms(start.elapsed()),
+            options.samples(),
+            layout.size[0],
+            layout.size[1],
+            layout.panels.len(),
+            if options.uncapped { 0 } else { options.fps },
+            flight.shot.seed,
+            flight.time(0.)
+        );
+    }
+    let mut out = BufWriter::new(io::stdout().lock());
+    let trial = options.task == Task::Bench;
+    let timer = if trial { Timer::new(&renderer) } else { None };
+    let warm = if trial { options.warmup } else { 0 };
+    let frames = if options.task == Task::Still {
+        1
+    } else {
+        options.frames
+    };
+    if trial {
+        writeln!(
+            out,
+            "frame,world_s,elapsed_ms,interval_ms,work_ms,plan_ms,submit_ms,gpu_ms,paths,draws,buffer_w,buffer_h"
+        )?;
+    }
+    let period = Duration::from_secs_f64(1. / options.fps as f64);
+    let mut next = Instant::now();
+    let mut origin = next;
+    let mut last = next;
+    for index in -(i64::from(warm))..i64::from(frames) {
+        if index == 0 {
+            next = Instant::now();
+            origin = next;
+            last = next;
+            if trial {
+                eprintln!("warmup_ms={:.3} frames={warm}", ms(start.elapsed()));
+            }
+        }
+        if trial && !options.uncapped {
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
+        }
+        let begin = Instant::now();
+        let elapsed = if index < 0 {
+            index + i64::from(warm)
+        } else {
+            index
+        } as f64
+            / options.fps as f64;
+        let plan = flight.plan(&world, &layout, elapsed, options.samples())?;
+        let planned = Instant::now();
+        let mut encoder = renderer.device.create_command_encoder(&Default::default());
+        renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;
+        if let Some(t) = &timer {
+            t.capture(&mut encoder);
+        }
+        renderer.queue.submit([encoder.finish()]);
+        let submitted = Instant::now();
+        if trial {
+            let gpu = if let Some(t) = &timer {
+                t.read_ms(&renderer.device)?
+            } else {
+                renderer.device.poll(wgpu::PollType::wait_indefinitely())?;
+                f64::NAN
+            };
+            let end = Instant::now();
+            if index >= 0 {
+                writeln!(
+                    out,
+                    "{index},{:.7},{:.5},{:.5},{:.5},{:.5},{:.5},{gpu:.5},{},{},{},{}",
+                    flight.time(elapsed),
+                    ms(end - origin),
+                    ms(end - last),
+                    ms(end - begin),
+                    ms(planned - begin),
+                    ms(submitted - planned),
+                    plan.paths,
+                    plan.draws,
+                    plan.buffer[0],
+                    plan.buffer[1]
+                )?;
+                if index % 300 == 0 {
+                    out.flush()?;
+                }
+            }
+            last = end;
+            next = deadline(next, begin, period);
+        } else {
+            let image = compose(&renderer, &layout)?;
+            if options.task == Task::Still {
+                png(&options.output, layout.size, &image)?;
+            } else {
+                out.write_all(&image)?;
+            }
+        }
+        if verbose && (index == 0 || index == -i64::from(warm) || index + 1 == i64::from(frames)) {
+            eprintln!(
+                "frame={index} paths={} draws={} ms={:.3} elapsed_ms={:.3}",
+                plan.paths,
+                plan.draws,
+                ms(begin.elapsed()),
+                ms(start.elapsed())
+            );
+        }
+    }
+    out.flush()?;
+    Ok(())
+}
+
+fn compose(renderer: &Renderer, layout: &Layout) -> Result<Vec<u8>> {
+    let [width, height] = layout.size;
+    if layout.panels == [[0, 0, width, height]] {
+        return renderer.read(0);
+    }
+    let mut frame = vec![0; (width * height * 4) as usize];
+    for alpha in frame.iter_mut().skip(3).step_by(4) {
+        *alpha = 255;
+    }
+    for (i, &[x, y, w, _]) in layout.panels.iter().enumerate() {
+        let pixels = renderer.read(i)?;
+        let stride = (w * 4) as usize;
+        for (j, line) in pixels.chunks_exact(stride).enumerate() {
+            let offset = 4 * ((j + y as usize) * width as usize + x as usize);
+            frame[offset..offset + stride].copy_from_slice(line);
+        }
+    }
+    Ok(frame)
+}
+
+fn png(path: &Path, [width, height]: [u32; 2], pixels: &[u8]) -> Result<()> {
+    let mut writer = png::Encoder::new(BufWriter::new(File::create(path)?), width, height);
+    writer.set_color(png::ColorType::Rgba);
+    writer.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+    writer.set_compression(png::Compression::Fast);
+    let mut sink = writer.write_header()?;
+    sink.write_image_data(pixels)?;
+    sink.finish()?;
+    Ok(())
+}

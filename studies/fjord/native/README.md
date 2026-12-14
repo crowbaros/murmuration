@@ -1,0 +1,100 @@
+# The Fjord on Vulkan
+
+A Linux [Phase II study](../../../ROADMAP.md#ii--prove). Watch the inlet indefinitely, direct a passage or record it at a known instant. The executable draws the sky, water, terrain, crows and reflections locally. It opens ordinary Wayland windows. CrowbarOS retains control of idle, sleep and authentication.
+
+## Build
+
+Start with the [flight study build](../FLIGHT.md) through `source/river/make.sh`. Keep its working copy of the [Blender scene](../README.md) outside Git. The packer reads the exported images, meshes, tracks and cloud volume in `drafts/river`.
+
+Use a current stable Rust toolchain, C and C++ build tools, Python 3, glslc and the SPIR-V Tools executables spirv-opt, spirv-dis and spirv-val. The player needs Vulkan with 8192-pixel textures, 4× MSAA for the default foreground and the Wayland client libraries for a window. The build compiles the shared flight modules and shader sources into the executable. No browser, Node, Blender or network access is needed to play.
+
+Run from this directory, with `SCENE` set to the working copy that contains `drafts`.
+
+```sh
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --release --locked
+cd target/release
+python3 ../../assets.py "$SCENE/drafts/river" Fjord.pack
+./fjord inspect
+./fjord --cue encounter
+```
+
+Keep the executable beside its matching pack or supply `--pack PATH`. The decoder checks sizes, bounded decompression, names and individual asset digests. Check both files against a trusted build record before use. Embedded digests detect damage and cannot authenticate a publisher.
+
+## Watch
+
+Without a cue, the player picks up the inlet clock. A cue sets the light and stages a local event. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
+
+| Keys | Direction |
+| --- | --- |
+| Space, F, Esc | Pause, toggle fullscreen on one window, leave |
+| C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
+| 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
+| G, O, E, P | The Great Crow, The Awakening, The Eclipse, The Passage |
+| A, W, R, L | Fly alongside, meet the Witness, perch, land |
+| B, K, J, S, X, Y, U | Last Bird, Leviathan, Cove, treeline, crosswind, Narrows, Divide |
+| V, T, I | Feather, Stillness, Inversion |
+
+```sh
+./fjord --fullscreen --cue awakening --at 7
+./fjord --locked --cue gathering --seed 2
+./fjord --gentle --dim --fps 30
+./fjord --span --idle
+```
+
+Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter would have to stop the process at lock. A renderer failure simply ends this client.
+
+## Compose
+
+`--span` opens a fullscreen view per advertised output. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Views ready at the same instant share one set of distant birds, shadows and reflections. Each window can present when ready. Hotplug rebuilds the affected layout without starting a new flight. The study has no physical monitor calibration or independent worlds.
+
+For a manual layout, give the full virtual canvas and one crop per monitor in left-to-right order, then top-to-bottom for equal horizontal positions. Coordinates start at the upper left. Uncovered areas stay black in a capture. A changed monitor count falls back to automatic layout.
+
+```sh
+./fjord still --cue great --at 9.6 --size 7680x2160 \
+  --panels 3840x2160+0+0,3840x2160+3840+0 --output pair.png
+./fjord still --cue gathering --at 40 --size 5336x2560 \
+  --panels 3840x2160+0+200,1440x2560+3896+0 --output mixed.png
+```
+
+## Capture and measure
+
+The capture path outputs SDR. Recording advances one frame per time step and may take longer than the resulting film. Add `--locked` for a fixed view. For a clean 38.4-second comparison with the Blender shot, use the same seed and time range.
+
+```sh
+./fjord record --size 3840x2160 --cue encounter --fps 60 --frames 2304 |
+  ffmpeg -f rawvideo -pixel_format rgba -video_size 3840x2160 -framerate 60 -i pipe:0 \
+    -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p' \
+    -c:v libx264 -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc bt709 encounter.mp4
+./fjord bench --size 3840x2160 --cue gathering --at 36 --warmup 120 \
+  --frames 480 --uncapped > bank.csv
+./fjord track --size 3840x2160 --cue gathering --at 36 --frames 480 > paths.jsonl
+./fjord --cue encounter --stats --timings windows.csv
+```
+
+- `bench` times serial submissions with completion readback. It repeats the opening after warmup. The first interval is measured from trial start. GPU timestamps span the first to last scene pass where supported. Planning and submission times cover CPU work before waiting for completion. The uncapped trial still samples world time at the specified fps.
+- `--timings` records per-window calls to present, in session-relative milliseconds. Neither measurement establishes when the monitor scanned out the image.
+- `track` evaluates the same course functions in a compute pass. A sample contains the instance index, world XYZ, normalized screen XY and an identity check. Pair the index with its band seed. Counts describe flock centres inside the panels before opacity, terrain, overlap and occlusion. The near articulated cast and reflected copies are excluded.
+- The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
+
+## Check a build
+
+From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
+
+```sh
+cargo fmt --check
+cargo clippy --release --locked --all-targets -- -D warnings
+cargo test --release --locked
+python3 -m unittest test_compile
+player="$CARGO_TARGET_DIR/release/fjord"
+pack="$CARGO_TARGET_DIR/release/Fjord.pack"
+python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
+python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
+python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
+```
+
+The reference test checks thirteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
+
+## Credits
+
+*The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.

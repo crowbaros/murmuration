@@ -1,0 +1,541 @@
+use crate::{
+    blit::Blit,
+    flight::Flight,
+    frame::View,
+    gpu::Renderer,
+    options::Options,
+    pack::Pack,
+    timing::{deadline, ms},
+    wall::{Panel, Wall},
+    world::World,
+};
+use anyhow::{Context, Result, bail, ensure};
+use std::{
+    fs::File,
+    io::{BufWriter, Write},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use wgpu::{self as w, CurrentSurfaceTexture as SurfaceFrame};
+use winit::{
+    application::ApplicationHandler,
+    dpi::{PhysicalPosition, PhysicalSize},
+    event::{ElementState, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    keyboard::{Key, NamedKey},
+    monitor::MonitorHandle,
+    platform::wayland::WindowAttributesExtWayland,
+    window::{Fullscreen, Window, WindowId},
+};
+
+pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
+    let events = EventLoop::new()?;
+    let instance = w::Instance::default();
+    let renderer = Renderer::new(&instance, None, &pack)?;
+    drop(pack);
+    let flight = Flight::new(&options, &world, renderer.limit)?;
+    let period = Duration::from_secs_f64(1. / options.fps as f64);
+    let mut timings = options
+        .timings
+        .as_ref()
+        .map(File::create)
+        .transpose()?
+        .map(BufWriter::new);
+    if let Some(file) = &mut timings {
+        writeln!(
+            file,
+            "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths"
+        )?;
+    }
+    let mut app = Player {
+        timings,
+        instance,
+        options,
+        world,
+        renderer,
+        flight,
+        windows: vec![],
+        wall: None,
+        active: false,
+        error: None,
+        start,
+        period,
+        scan: start,
+        frames: 0,
+    };
+    events.run_app(&mut app)?;
+    if app.options.stats {
+        eprintln!(
+            "exit submissions={} elapsed_ms={:.2}",
+            app.frames,
+            ms(start.elapsed())
+        );
+    }
+    if let Some(file) = &mut app.timings {
+        file.flush()?;
+    }
+    if let Some(error) = app.error {
+        return Err(error);
+    }
+    Ok(())
+}
+
+struct PanelWindow {
+    window: Arc<Window>,
+    monitor: Option<MonitorHandle>,
+    surface: w::Surface<'static>,
+    config: w::SurfaceConfiguration,
+    blit: Blit,
+    configured: bool,
+    hidden: bool,
+    pending: bool,
+    ready: bool,
+    cursor: Option<PhysicalPosition<f64>>,
+    next: Instant,
+    last: Option<Instant>,
+    frames: u64,
+}
+
+impl PanelWindow {
+    fn open(
+        events: &ActiveEventLoop,
+        player: &Player,
+        monitor: Option<MonitorHandle>,
+    ) -> Result<Self> {
+        let [w, h] = player.options.layout()?.size;
+        let mut attrs = Window::default_attributes()
+            .with_name("murmuration", "Murmuration")
+            .with_title("Murmuration · The Fjord")
+            .with_inner_size(PhysicalSize::new(w, h));
+        if player.options.fullscreen || monitor.is_some() {
+            attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(monitor.clone())));
+        }
+        let window = Arc::new(events.create_window(attrs)?);
+        if player.options.idle || player.options.fullscreen || monitor.is_some() {
+            window.set_cursor_visible(false);
+        }
+        let surface = player.instance.create_surface(window.clone())?;
+        let renderer = &player.renderer;
+        let mut config = surface
+            .get_default_config(&renderer.adapter, w, h)
+            .context("Vulkan cannot present to this Wayland surface")?;
+        let caps = surface.get_capabilities(&renderer.adapter);
+        if let Some(&format) = caps.formats.iter().find(|&&f| {
+            matches!(
+                f,
+                w::TextureFormat::Bgra8Unorm | w::TextureFormat::Rgba8Unorm
+            )
+        }) {
+            config.format = format;
+        }
+        config.present_mode = w::PresentMode::Fifo;
+        let entry = if matches!(
+            config.format,
+            w::TextureFormat::Bgra8UnormSrgb | w::TextureFormat::Rgba8UnormSrgb
+        ) {
+            "srgb"
+        } else {
+            "display"
+        };
+        let blit = Blit::new(&renderer.device, config.format, entry);
+        Ok(Self {
+            window,
+            monitor,
+            surface,
+            config,
+            blit,
+            configured: false,
+            hidden: false,
+            pending: false,
+            ready: false,
+            cursor: None,
+            next: Instant::now(),
+            last: None,
+            frames: 0,
+        })
+    }
+
+    fn area(&self) -> Panel {
+        let size = self.window.inner_size();
+        let origin = self
+            .monitor
+            .as_ref()
+            .map(|m| {
+                let p = m.position().to_logical::<i32>(m.scale_factor());
+                [p.x, p.y]
+            })
+            .unwrap_or([0, 0]);
+        Panel {
+            origin,
+            size: [size.width, size.height],
+            scale: self.window.scale_factor(),
+        }
+    }
+
+    fn visible(&self) -> bool {
+        let size = self.window.inner_size();
+        !self.hidden && size.width > 0 && size.height > 0
+    }
+
+    fn request(&mut self) {
+        if self.visible() && !self.pending {
+            self.pending = true;
+            self.window.request_redraw();
+        }
+    }
+
+    fn acquire(
+        &mut self,
+        renderer: &Renderer,
+        instance: &w::Instance,
+    ) -> Result<Option<w::SurfaceTexture>> {
+        let [width, height] = self.area().size;
+        if !self.configured || [self.config.width, self.config.height] != [width, height] {
+            ensure!(
+                width <= renderer.limit && height <= renderer.limit,
+                "window exceeds Vulkan limit"
+            );
+            self.config.width = width;
+            self.config.height = height;
+            self.surface.configure(&renderer.device, &self.config);
+            self.configured = true;
+        }
+        let frame = match self.surface.get_current_texture() {
+            SurfaceFrame::Success(image) => Some(image),
+            SurfaceFrame::Suboptimal(image) => {
+                self.configured = false;
+                Some(image)
+            }
+            SurfaceFrame::Timeout | SurfaceFrame::Occluded => None,
+            SurfaceFrame::Outdated => {
+                self.configured = false;
+                None
+            }
+            SurfaceFrame::Lost => {
+                self.surface = instance.create_surface(self.window.clone())?;
+                self.configured = false;
+                None
+            }
+            SurfaceFrame::Validation => bail!("Wayland acquisition failed validation"),
+        };
+        Ok(frame)
+    }
+}
+
+struct Player {
+    instance: w::Instance,
+    options: Options,
+    world: World,
+    renderer: Renderer,
+    flight: Flight,
+    windows: Vec<PanelWindow>,
+    wall: Option<Wall>,
+    active: bool,
+    error: Option<anyhow::Error>,
+    start: Instant,
+    period: Duration,
+    scan: Instant,
+    frames: u64,
+    timings: Option<BufWriter<File>>,
+}
+
+impl Player {
+    fn reconcile(&mut self, events: &ActiveEventLoop) -> Result<()> {
+        let monitors = if self.options.span {
+            let mut outputs = events.available_monitors().collect::<Vec<_>>();
+            outputs.sort_by_key(|m| {
+                let p = m.position().to_logical::<i32>(m.scale_factor());
+                (p.x, p.y)
+            });
+            outputs.into_iter().map(Some).collect::<Vec<_>>()
+        } else {
+            vec![None]
+        };
+        ensure!(monitors.len() <= 8, "at most eight outputs");
+        self.scan = Instant::now() + Duration::from_millis(500);
+        if monitors.iter().eq(self.windows.iter().map(|w| &w.monitor)) {
+            return Ok(());
+        }
+        let mut old = std::mem::take(&mut self.windows);
+        if old.iter().any(|w| !monitors.contains(&w.monitor)) {
+            old.clear();
+        }
+        for monitor in monitors {
+            let mut peer = if let Some(index) = old.iter().position(|w| w.monitor == monitor) {
+                old.swap_remove(index)
+            } else {
+                PanelWindow::open(events, self, monitor)?
+            };
+            peer.request();
+            self.windows.push(peer);
+        }
+        self.wall = None;
+        self.renderer.clear_views();
+        if self.options.stats {
+            eprintln!("outputs={}", self.windows.len());
+        }
+        Ok(())
+    }
+
+    fn layout(&mut self) -> Result<()> {
+        let panels = self
+            .windows
+            .iter()
+            .map(PanelWindow::area)
+            .collect::<Vec<_>>();
+        if panels.is_empty() || panels.iter().any(|p| p.size.contains(&0)) {
+            return Ok(());
+        }
+        let wall = if panels.len() == self.options.panels.len() {
+            let views = panels
+                .iter()
+                .enumerate()
+                .map(|(id, p)| View {
+                    id,
+                    size: p.size,
+                    rect: self.options.panels[id],
+                })
+                .collect();
+            Wall {
+                size: self.options.layout()?.size,
+                views,
+            }
+        } else {
+            Wall::fit(&panels)?
+        };
+        if self.wall.as_ref() != Some(&wall) {
+            if self.options.stats {
+                eprintln!(
+                    "wall={}x{} views={:?}",
+                    wall.size[0], wall.size[1], wall.views
+                );
+            }
+            self.renderer.clear_views();
+            self.wall = Some(wall);
+            for peer in &mut self.windows {
+                if !peer.ready {
+                    peer.request();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn draw(&mut self) -> Result<()> {
+        self.layout()?;
+        let Some(wall) = &self.wall else {
+            return Ok(());
+        };
+        let mut images = Vec::new();
+        let mut views = Vec::new();
+        let begin = Instant::now();
+        for (i, win) in self.windows.iter_mut().enumerate() {
+            if !std::mem::take(&mut win.ready) || !win.visible() {
+                continue;
+            }
+            win.next = deadline(win.next, begin, self.period);
+            if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
+                images.push(image);
+                views.push(wall.views[i]);
+            }
+        }
+        if views.is_empty() {
+            return Ok(());
+        }
+        let elapsed = self.flight.elapsed();
+        let plan = self.flight.views(
+            &self.world,
+            wall.size,
+            &views,
+            elapsed,
+            self.options.samples(),
+        )?;
+        let gpu = &mut self.renderer;
+        let mut cmd = gpu.device.create_command_encoder(&Default::default());
+        gpu.encode(&plan, &mut cmd, None)?;
+        for (view, image) in views.iter().zip(&images) {
+            let target = image.texture.create_view(&Default::default());
+            self.windows[view.id].blit.copy(
+                &gpu.device,
+                &mut cmd,
+                &gpu.output(view.id).view,
+                &target,
+            );
+        }
+        gpu.queue.submit([cmd.finish()]);
+        self.frames += 1;
+        for (view, image) in views.iter().zip(images) {
+            let peer = &mut self.windows[view.id];
+            peer.window.pre_present_notify();
+            gpu.queue.present(image);
+            let now = Instant::now();
+            peer.frames += 1;
+            if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
+                eprintln!(
+                    "panel={} frame={} time={:.5} paths={} interval_ms={:.3} elapsed_ms={:.2}",
+                    view.id,
+                    peer.frames,
+                    self.flight.time(elapsed),
+                    plan.paths,
+                    ms(now - peer.last.unwrap_or(now)),
+                    ms(now - self.start)
+                );
+            }
+            if let Some(log) = &mut self.timings {
+                writeln!(
+                    log,
+                    "{},{},{},{:.7},{:.5},{:.5},{},{},{}",
+                    view.id,
+                    peer.frames,
+                    self.frames,
+                    self.flight.time(elapsed),
+                    ms(now - self.start),
+                    ms(now - peer.last.unwrap_or(now)),
+                    view.size[0],
+                    view.size[1],
+                    plan.paths
+                )?;
+                if peer.frames.is_multiple_of(60) {
+                    log.flush()?;
+                }
+            }
+            peer.last = Some(now);
+        }
+        Ok(())
+    }
+
+    fn pump(&mut self, events: &ActiveEventLoop) -> Result<()> {
+        if !self.active || events.exiting() {
+            return Ok(());
+        }
+        if self.options.span && Instant::now() >= self.scan {
+            self.reconcile(events)?;
+        }
+        if self.windows.iter().any(|p| p.ready) {
+            self.draw()?;
+        }
+        let now = Instant::now();
+        let mut wake = self.options.span.then_some(self.scan);
+        if !self.flight.paused {
+            for win in &mut self.windows {
+                if !win.visible() || win.pending {
+                    continue;
+                }
+                if now >= win.next {
+                    win.request();
+                } else {
+                    wake = Some(wake.map_or(win.next, |t| t.min(win.next)));
+                }
+            }
+        }
+        events.set_control_flow(wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+        Ok(())
+    }
+
+    fn stop(&mut self, events: &ActiveEventLoop, error: anyhow::Error) {
+        self.error = Some(error);
+        events.exit();
+    }
+}
+
+impl ApplicationHandler for Player {
+    fn resumed(&mut self, events: &ActiveEventLoop) {
+        self.active = true;
+        if let Err(e) = self.reconcile(events) {
+            self.stop(events, e);
+        }
+    }
+
+    fn suspended(&mut self, events: &ActiveEventLoop) {
+        self.active = false;
+        self.windows.clear();
+        self.renderer.clear_views();
+        self.wall = None;
+        events.set_control_flow(ControlFlow::Wait);
+    }
+
+    fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(peer) = self.windows.iter_mut().find(|p| p.window.id() == id) else {
+            return;
+        };
+        match event {
+            WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::Destroyed => {
+                self.scan = Instant::now();
+            }
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                peer.configured = false;
+                peer.request();
+            }
+            WindowEvent::Occluded(hidden) => {
+                peer.hidden = hidden;
+                if !hidden {
+                    peer.request();
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                peer.pending = false;
+                peer.ready = true;
+            }
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } if event.state == ElementState::Pressed && !event.repeat => {
+                if self.options.idle || event.logical_key == Key::Named(NamedKey::Escape) {
+                    events.exit();
+                    return;
+                }
+                let key = match event.logical_key {
+                    Key::Character(raw) => raw.chars().next().map(|k| k.to_ascii_lowercase()),
+                    Key::Named(NamedKey::Space) => Some(' '),
+                    _ => None,
+                };
+                if key == Some('f') && !self.options.span {
+                    let fullscreen = peer.window.fullscreen().is_none();
+                    peer.window
+                        .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+                    peer.window.set_cursor_visible(!fullscreen);
+                } else if let Some(k) = key
+                    && self.flight.handle(k)
+                {
+                    if self.options.stats {
+                        eprintln!(
+                            "paused={} cue={} time={:.4} submissions={}",
+                            self.flight.paused,
+                            self.flight.shot.cue.as_deref().unwrap_or("clock"),
+                            self.flight.time(self.flight.elapsed()),
+                            self.frames
+                        );
+                    }
+                    for peer in &mut self.windows {
+                        peer.request();
+                    }
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } if self.options.idle => {
+                let first = peer.cursor.get_or_insert(position);
+                if (first.x - position.x).hypot(first.y - position.y) > 4. {
+                    events.exit();
+                }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                ..
+            }
+            | WindowEvent::MouseWheel { .. }
+            | WindowEvent::Touch(_)
+                if self.options.idle =>
+            {
+                events.exit()
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        if let Err(e) = self.pump(events) {
+            self.stop(events, e);
+        }
+    }
+}
