@@ -41,6 +41,10 @@ On the daily flight, watch for a few birds breaking away from a bank of mist. Lo
 
 Use `#from=143` for an unprompted climb as rain clears. Press **2** or use `#gathering&seed=9801` to see a climb in blue light. Use `#gathering&seed=2` for a split around a pocket of clear sky. Add `&locked` to watch the same birds pass the shore. Gentle mode sends a smaller flock of 23,000 past a fixed camera and omits the near groups. Ordinary flight keeps the gathering.
 
+In a gap between flights the camera can turn to one side of the inlet. Wind and weather help choose a view of the eastern sound, the western horn, the spruce on the cape, snow, reflected light or the Moon. One or two crows can cross the view, sometimes followed by a family and a late arrival. Some views pass without a single near bird. Try `#from=646` for the eastern shore, `#from=1652` for the western mountains or `#from=3118` for moonlight. Fixed and gentle views stay at the inlet.
+
+For a longer watch, start at `#from=143` and leave the camera alone for half an hour. Follow the climb over the clouds, the descent to the water and the turn above the falls. Watch the same half hour with `#from=143&locked` from the main shore. Use `#from=143&natural` to keep the moving camera and leave out the transformations. The clock continues after each of these passages.
+
 The distant flocks follow paths through a volume. The wind bends the formation and a change of wingbeat passes along its length. The renderer projects individual bodies and wings, with separate meshes for the nearby groups. The number of birds sent to the renderer is a count of paths. Terrain, overlap and the edges of the view can hide some of them. The study does not resolve collisions between every pair.
 
 On some visits the camera draws level with the Witness. Watch the head settle as the body banks, the fingers separate and the tail fans. A row of feathers covers the bases of the long flight feathers on each face of the wing. Narrow shafts catch the light in the turn. The bank follows the changing heading and vertical load along a path through the inlet. The camera coasts to a halt and lets the bird go. A stationary observer sees the same trajectory from the shore. Use `#alongside&seed=9801` or add `&locked` to compare.
@@ -126,6 +130,8 @@ The weather check samples the wrap points of the moving textures in five skies. 
 
 The panel check compares independent views with crops from a single drawing of the same scene. Add `--full-size` to sample a smaller set of moments at 7680 × 2160, 11520 × 2160, 3840 × 4320 and 5344 × 2560. These include a portrait view alongside a landscape one with a gap between them. The report shows peak channel error, peak error within eight pixels of an internal edge and the largest frame mean, in eight-bit code values.
 
+The coastal flight tests check the space between visits to a landmark, the path and speed of each small group and the position of the Moon during a long look across two or three panels. The weather check measures the light across a rain front as the camera passes a headland.
+
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
 
 The gathering check counts the bird centres projected inside the frame before terrain and other birds can obscure them. It compares the fixed and moving views, samples speed and acceleration in all four turns and follows six smaller formations through ordinary flight.
@@ -168,7 +174,9 @@ python source/river/record.py review/gathering-shore.mp4 --view gathering --mome
 python source/river/record.py review/crosswind.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7
 python source/river/record.py review/waterline.mp4 --view crosswind --moment 1200 --seconds 122 --samples 7 --locked
 python source/river/record.py review/treetops.mp4 --view treeline --moment 1186 --seconds 56 --samples 7
-python source/river/record.py review/inlet.mp4 --moment 691 --seconds 1200 --fps 30 --natural
+python source/river/record.py review/watch.mp4 --moment 143 --seconds 1800 --samples 7
+python source/river/record.py review/shoreline.mp4 --moment 143 --seconds 1800 --samples 7 --locked
+python source/river/record.py review/inlet.mp4 --moment 143 --seconds 1200 --samples 7 --natural
 ```
 
 The default is one sample per frame at 1920 × 1080 and 60 fps. Use `--width` and `--height` to choose an even-sized frame. Extra samples integrate light over the shutter interval, centred on each frame. The default shutter angle is 168 degrees. This is an offline option. The browser displays a single instant per frame. A rendered movie cannot demonstrate the performance of the live view.

@@ -1,6 +1,7 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { settle, viewfinder } from './framing.mjs'
+import { coastline } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
 import { throughFlock } from './gathering.mjs'
 import { paceBird } from './alongside.mjs'
@@ -192,6 +193,13 @@ function compose(t, width, height, options, sky, events, groups = []) {
       zoom = route.zoom
       travel = route.travel
     }
+  if (!lock && options.coast) {
+    const route = coastline(options.coast, { x, y, zoom, travel }, ratio, sky)
+    x = route.x
+    y = route.y
+    zoom = route.zoom
+    travel = route.travel
+  }
   if (options.cove) {
     const route = atWater(options.cove, { x, y, zoom, travel }, ratio)
     x = route.x

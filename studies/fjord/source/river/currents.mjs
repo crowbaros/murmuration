@@ -15,6 +15,7 @@ import { focusWater, brush, crosswind, encounter, onWater } from './crosswind.mj
 import { divide, divideAt, thermalAt } from './divide.mjs'
 import { gathering, gatheringAt, frontBands } from './gathering.mjs'
 import { falls, alongRiver, riverEye, liftTime } from './falls.mjs'
+import { shoreAt } from './promontory.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 import { lastBird, alone, tide } from './last.mjs'
@@ -750,13 +751,14 @@ function score(t, width, height, options = {}) {
   const groups = families(air, events, cue, reduced).filter(
     (g) => !pursuit || Math.abs(g.at - pursuit.at) >= 18
   )
+  const coast = shoreAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
   const cove = coveAt(events, t, cue, fixed)
   const site = approach(events, t, cue, fixed)
   const { world, travel } = compose(
     t,
     span,
     rise,
-    { ...options, aspect, site, finale, cove, strait, divide: upland, pursuit, river },
+    { ...options, aspect, site, finale, cove, strait, divide: upland, pursuit, river, coast },
     sky,
     events,
     groups
@@ -852,6 +854,7 @@ function score(t, width, height, options = {}) {
     gate,
     hold,
     groups,
+    coast,
     pursuit,
     river: reduced ? null : river,
     crossing: upland && !reduced ? upland : null,

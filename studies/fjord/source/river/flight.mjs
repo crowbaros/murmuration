@@ -4,6 +4,7 @@ import { glidePath } from './alongside.mjs'
 import { crossing } from './kin.mjs'
 import { skimmers } from './cove.mjs'
 import { chase } from './crosswind.mjs'
+import { overPoint } from './promontory.mjs'
 import { riverFlight } from './falls.mjs'
 import { highFlight } from './divide.mjs'
 import { upriver } from './narrows.mjs'
@@ -726,6 +727,12 @@ function flight(data, shot) {
   for (const g of shot.groups) {
     if (river?.fixed && river.witness && abs(g.at - river.at - river.turn) < 46) continue
     riverBirds(g, shot.common, result, inlet)
+  }
+  if (shot.coast) {
+    const { common } = shot
+    for (const bird of overPoint(shot.coast, common.uWorld[2] / common.uWorld[3])) {
+      overWater(bird, common, result, 0.109 + 0.41 * common.uSun[2], false)
+    }
   }
   if (shot.skimming) {
     const { site, time } = shot.skimming

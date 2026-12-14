@@ -61,6 +61,7 @@ def assemble():
         "crosswind",
         "gathering",
         "falls",
+        "promontory",
         "last",
         "director",
         "currents",
