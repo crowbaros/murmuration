@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -174,6 +175,11 @@ def exercise(binary, pack, dest, env):
                 press(key)
             assert player.wait(timeout=4) == 0
             assert "paused=true" in reports() and "cue=great" in reports()
+            counts = re.findall(r"\bpipelines=(\d+)", reports())
+            assert len(counts) == 2 and counts[0] == counts[1] != "0", (
+                "created a scene pipeline during playback",
+                counts,
+            )
             with times.open() as stamps:
                 rows = list(csv.DictReader(stamps))
             opening = {}

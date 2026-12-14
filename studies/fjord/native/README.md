@@ -45,6 +45,8 @@ Without a cue, the player picks up the inlet clock. A cue sets the light and sta
 
 Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter would have to stop the process at lock. A renderer failure simply ends this client.
 
+Before opening the first window, the player prepares the scene pipelines for the chosen sample count. The flight clock starts after preparation. With `--stats`, compare the pipeline count at startup and exit to check for first-use work during the shot. The separate recording and measurement paths still create pipelines on demand.
+
 ### Background detail
 
 `--detail full` is the default. Medium increases the cloud sampling stride by one pixel and scales the reflection dimensions to 75%. Low increases the stride by two, halves the reflection dimensions and scales the distant buffer to 80% per axis. The population, near geometry, output dimensions and foreground samples stay the same.

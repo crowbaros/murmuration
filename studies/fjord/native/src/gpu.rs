@@ -6,7 +6,7 @@ use crate::{
     pipeline::{self, Program},
 };
 use anyhow::{Context, Result, ensure};
-use std::{collections::HashMap, sync::mpsc};
+use std::{collections::HashMap, sync::mpsc, thread};
 use wgpu::{self as w, util::DeviceExt};
 
 struct Geometry {
@@ -65,6 +65,43 @@ impl Geometry {
 type Key = (&'static str, Option<usize>);
 type Pipeline = (&'static str, Mode, bool, u32);
 const MAX_DRAWS: usize = 2048;
+
+fn playback_pipelines(samples: u32) -> Vec<Pipeline> {
+    let mut variants = vec![
+        ("coast", Mode::Screen, true, samples),
+        ("scouts", Mode::Over, true, samples),
+        ("birds", Mode::Flat, false, 1),
+        ("shadow", Mode::Shadow, false, 1),
+        ("flight", Mode::Over, true, samples),
+        ("flight", Mode::Depth, true, samples),
+        ("flight", Mode::Screen, true, 1),
+        ("flight", Mode::Solid, true, 1),
+        ("nimbus", Mode::Screen, false, 1),
+        ("stratus", Mode::Screen, false, 1),
+        ("divide", Mode::Solid, true, 1),
+        ("bank", Mode::Solid, true, 1),
+        ("pines", Mode::Solid, true, 1),
+        ("torrent", Mode::Torrent, true, 1),
+        ("reef", Mode::Screen, true, 1),
+        ("bank", Mode::Over, true, samples),
+        ("pines", Mode::Over, true, samples),
+        ("reef", Mode::Over, true, samples),
+        ("rest", Mode::Over, true, samples),
+        ("spray", Mode::Over, true, samples),
+        ("canopy", Mode::Over, true, samples),
+        ("canopy", Mode::Transparent, true, samples),
+        ("focus", Mode::Screen, true, samples),
+    ];
+    if samples != 1 {
+        variants.extend([
+            ("coast", Mode::Screen, true, 1),
+            ("scouts", Mode::Over, true, 1),
+            ("bank", Mode::Over, true, 1),
+            ("pines", Mode::Over, true, 1),
+        ]);
+    }
+    variants
+}
 
 pub struct Renderer {
     pub device: w::Device,
@@ -174,6 +211,33 @@ impl Renderer {
             group,
             data: vec![],
         })
+    }
+
+    pub fn warm_up(&mut self, samples: u32) {
+        let device = &self.device;
+        let programs = &self.programs;
+        let keys = playback_pipelines(samples);
+        let workers = thread::available_parallelism().map_or(1, |n| n.get().min(4));
+        thread::scope(|scope| {
+            let mut jobs = vec![];
+            for i in 0..workers {
+                let batch = keys.iter().copied().skip(i).step_by(workers);
+                jobs.push(scope.spawn(move || {
+                    batch
+                        .map(|key @ (name, mode, depth, samples)| {
+                            (key, programs[name].pipeline(device, mode, depth, samples))
+                        })
+                        .collect::<Vec<_>>()
+                }));
+            }
+            for job in jobs {
+                self.pipelines.extend(job.join().unwrap());
+            }
+        });
+    }
+
+    pub fn pipeline_count(&self) -> usize {
+        self.pipelines.len()
     }
 
     pub fn clear_views(&mut self) {
@@ -339,5 +403,50 @@ impl Renderer {
             out.extend_from_slice(&line[..row as usize]);
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{frame::View, world::Scene};
+    use serde_json::json;
+    use std::collections::HashSet;
+
+    #[test]
+    fn playback_covers_reflections_and_every_foreground_pass() {
+        let view = View::native(0, [0, 0, 1920, 1080]);
+        for samples in [1, 4] {
+            let mut needed = HashSet::new();
+            for strait in [0, 1] {
+                let scene = Scene {
+                    cloud_step: 0,
+                    common: json!({
+                        "uPixels": [1920, 1080], "uFilm": [0, 0, 1920, 1080],
+                        "uBuffer": [1920, 1080], "uMirrorPixels": [640, 360],
+                        "uFocus": [0, strait], "uStrait": [0, 0, 0, strait],
+                        "uFalls": [0, 0, 0, strait], "uSummit": [0, 0, 0, 1],
+                        "uBrush": [0.1, 1, 0, 0], "uShallows": [1, 0, 0, 0]
+                    }),
+                    flocks: vec![
+                        json!({"number": 32000, "uFlow": [0, 0, 0, 0]}),
+                        json!({"number": 75, "uFlow": [0, 0, 0, 3]}),
+                    ],
+                    cast: vec![json!({"uPassing": [3, 0.8]}), json!({"uPassing": [4, 1]})],
+                    trees: Some(vec![json!({"type": 0})]),
+                    lens: Some(json!({})),
+                    vigil: Some(json!({})),
+                };
+                let plan = Plan::new(&scene, &[view], samples, 8192).unwrap();
+                for pass in plan.passes {
+                    for draw in pass.draws {
+                        needed.insert((draw.shader, draw.mode, pass.depth, pass.samples));
+                    }
+                }
+            }
+            let ready = playback_pipelines(samples);
+            assert_eq!(ready.len(), needed.len());
+            assert_eq!(ready.into_iter().collect::<HashSet<_>>(), needed);
+        }
     }
 }

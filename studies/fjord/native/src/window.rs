@@ -38,8 +38,18 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         .map(|path| Feedback::new(events.owned_display_handle(), path))
         .transpose()?;
     let instance = w::Instance::default();
-    let renderer = Renderer::new(&instance, None, &pack)?;
+    let mut renderer = Renderer::new(&instance, None, &pack)?;
     drop(pack);
+    let before = Instant::now();
+    renderer.warm_up(options.samples());
+    if options.stats {
+        eprintln!(
+            "prepared pipelines={} prepare_ms={:.2} elapsed_ms={:.2}",
+            renderer.pipeline_count(),
+            ms(before.elapsed()),
+            ms(start.elapsed())
+        );
+    }
     let flight = Flight::new(&options, &world, renderer.limit)?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let mut timings = options
@@ -78,9 +88,10 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     if app.options.stats {
         eprintln!(
-            "exit submissions={} elapsed_ms={:.2}",
+            "exit submissions={} elapsed_ms={:.2} pipelines={}",
             app.frames,
-            ms(start.elapsed())
+            ms(start.elapsed()),
+            app.renderer.pipeline_count()
         );
     }
     if let Some(file) = &mut app.timings {
