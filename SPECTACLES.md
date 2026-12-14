@@ -19,7 +19,7 @@ One event owns the sky at a time. Check weather, visibility, motion preferences,
 
 ### The Great Crow
 
-The flock meets above the narrowest part of the fjord. A leading group resolves into a strong bill. Just behind it, a knot of birds holds its course under a low brow. The sky opens around them and a dark eye looks ahead. The closed bill tips down. Give the crow a stern, assured look. Hold the head steady as the far wing rises and the near wing sweeps low. One enormous downstroke crosses the valley. Its outer primaries unravel into streams of departing birds.
+The flock meets above the narrowest part of the fjord. A leading group resolves into a strong bill. Just behind it, a knot of birds holds its course under a low brow. The sky opens around them and a dark eye looks ahead. The closed bill tips down. Give the crow a stern, assured look. Hold the head steady as the far wing rises and the near wing sweeps low. One enormous downstroke crosses the valley. Let a following wind stretch the glide. In a gust, draw the near wing in and fan the tail without lifting the gaze. The outer primaries unravel into streams of departing birds.
 
 **The test** is parallax. From an oblique angle, the two wings must separate in depth. From the front, air must still show between birds. Keep the beak and the eye together on one panel.
 

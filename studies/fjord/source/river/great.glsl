@@ -16,16 +16,16 @@ float greatWingspan(float size) {
     return span * (1. + .16 * outer + .207 * fan);
 }
 
-vec3 downstroke(float t, vec4 shape) {
+vec3 downstroke(float t, vec4 shape, float trim) {
     vec3 p = shape.xyz;
     float side = sign(p.z);
     float span = abs(p.z);
-    float wave = 1.453 + .085 * uWind.z + 2.323 * tanh(.132 * t);
+    float wave = 1.453 + .085 * uWind.z + (2.323 + .19 * trim) * tanh(.132 * t) + .235 * trim;
     float bank = envelope(t, -7.97, .436, 1.34, 8.27);
-    float bend = .263 * side + bank * (.192 * side - .089);
+    float bend = .263 * side + bank * ((.192 + .046 * trim) * side - .089);
     float shoulder = .173 * cos(wave) + bend + .068;
-    float elbow = .226 * cos(wave - .272) + bend + .082;
-    float tip = .216 * cos(wave - .534) + bend + .037 * side - .016;
+    float elbow = .226 * cos(wave - .272 - .172 * trim) - .046 * trim + bend + .082;
+    float tip = .216 * cos(wave - .534 - .251 * trim) + bend + .037 * side - .016;
     float lengthA = min(.348, span);
     float lengthB = clamp(span - .348, 0., .319);
     float lengthC = max(0., span - .667);
@@ -37,7 +37,7 @@ vec3 downstroke(float t, vec4 shape) {
         float flex = smoothstep(.526, 1.03, span);
         float split = (feather - 4.5) * -.0032 * flex;
         p.x *= 1. - .105 * flex;
-        p.x -= .017 * flex * span;
+        p.x -= (.017 + .063 * trim) * flex * span;
         p.x += split;
         p.y += .023 * drive * flex + .016 * flex * sin(.471 * feather + t * .731);
         p.y -= flex * (.018 + .018 * side) * smoothstep(4., 9., feather);
@@ -46,7 +46,7 @@ vec3 downstroke(float t, vec4 shape) {
     p.x = mix(p.x, .741 * p.x - .023, narrow);
     p.x += (-.065 + .051 * drive + .063 * side) * span + .048 * span * span;
     p.x -= .011 * side * sin(5.19 * span) * smoothstep(.19, .54, span);
-    p.z = side * reach * .967;
+    p.z = side * reach * (.967 - .021 * trim);
     p.y += lift * (.886 + .004 * side) + (.209 - .076 * drive) * span * (p.x + .173 * span);
     return p;
 }
@@ -71,21 +71,21 @@ vec2 browShift(vec2 point, vec2 d) {
     return (stream - d) * weight;
 }
 
-vec3 unison(float t, vec4 shape) {
+vec3 unison(float t, vec4 shape, float trim) {
     vec3 p = shape.xyz;
     float depth = uBand.y;
     float scale = .237 + .006 * uWind.z;
-    float sweep = -.437 + .069 * sin(.248 * t + uWind.z - .32);
-    float attitude = .008 + .014 * cos(.391 * t);
+    float sweep = -.437 + .076 * trim + .069 * sin(.248 * t + uWind.z - .32);
+    float attitude = .008 - .022 * trim + .014 * cos(.391 * t);
     float offset = .006 * sin(.723 * t + .91);
     if (shape.w > .5) {
-        p = downstroke(t, shape);
+        p = downstroke(t, shape, trim);
     } else if (shape.w > .19) {
-        float spread = .521 + .096 * cos(.529 * t + .199);
+        float spread = .521 + .181 * trim + .096 * cos(.529 * t + .199);
         float fan = smoothstep(.223, .586, -p.x);
         p.y += p.z * spread - .061 * fan - .016;
         p.x += .032 - fan * (.021 + .026 * cos(p.z * 6.7));
-        p.z *= 1.017;
+        p.z *= 1.017 + .082 * trim;
     }
     float head = .006 * smoothstep(.102, .265, p.x);
     float bill = smoothstep(.334, .497, p.x);
@@ -160,12 +160,17 @@ vec3 greatCrow(float t, vec3 h) {
     float eddy = flightline * smoothstep(.037, .629, reach);
     drift += eddy * (.082 * sin(wind + .135 * finger) - .05 * key.x);
     vec3 ribbon = vec3(wide, drift, up) * depth * .248;
+    float tailwind = smoothstep(.35, .75, uFlow.y * uBand.w);
+    float glide = max(tailwind, 1. - smoothstep(.25, .4, uFlow.z));
+    float trim = mix(-glide, 1., smoothstep(.75, .9, uFlow.z));
     float arrival = .398 * key.w + .416 * h.x + .953 * reach - .904 * leading;
     float leave = .511 * key.w + .534 * h.y + 1.143 * branch * tip - .71 * reach + .245 * leading;
-    float hold = smoothstep(-13.41, -.958, t - arrival) * (1. - smoothstep(2.37, 14.31, t - leave));
+    float advance = 3.7 * max(-trim, 0.) * smoothstep(13., 19., uBand.z) * smoothstep(.31, .94, -side);
+    float hold = smoothstep(-13.41 - advance, -.958, t - arrival) *
+                 (1. - smoothstep(2.37, 14.31, t - leave));
     vec3 p = ribbon;
     if (hold > 0.) {
-        vec3 wing = unison(t, bird);
+        vec3 wing = unison(t, bird, trim);
         float late = .71 * smoothstep(.986, 1., h.z) * (1. - leading);
         float tear = smoothstep(.59, 6.2, t - leave) * tip;
         wing.x += (11.23 * branch + 1.24 * key.y) * tear;

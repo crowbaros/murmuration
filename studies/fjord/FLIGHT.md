@@ -62,6 +62,10 @@ For *The Great Crow*, start with `#great&seed=9801&moment=691&from=681`. Watch t
 
 Add `&locked` to watch from shore. A replay saved during the approach includes the lead into the turn. Use `#from=378` for an unprompted visit from the other side. Watch the mist darken at the headland before the first birds clear the trees. Try `#from=8199` to see the bill pass below the Moon. The small reflection in the eye follows the available moonlight and fades under cloud. Tall views place the flock farther out over the water for the whole crossing. Joined panels use the shape of the full view to set this distance.
 
+The wind at the crossing shapes the stroke. In light air or a following wind the near wing reaches forward and the downstroke comes later. Watch the outer birds start their turn early on a fast glide. In a gust the wing draws in, the tail opens and the bill dips a little lower. The eye stays on course. All panels follow the same wind.
+
+Try `#from=5781` for a long glide over a high valley or `#from=36721` for a gust above the peaks. Add `&locked` to see the same flock from the inlet. On a tall screen, try `#from=181889` for a turn in golden light. To keep that framing on a wide screen, use `#from=181889&wall=0,0,2160,3840,2160,3840`.
+
 In *The Awakening*, 38,170 paths turn through the volume of a crow’s head. Look along the bill to the first glint. As the head turns, the opposite eye catches the light. The flock looks straight at the shore for a beat. Both eyes blink and the birds peel away in streams. The head and bill share the Witness’s anatomical sections. The birds at the brow, around the eyes and along the ridges of the bill keep moving through the turn.
 
 Use `#awakening&seed=9801` for the whole approach or add `&locked` for the same flight from shore. The turn comes about 22 seconds in. Try `#from=39017` and `#from=68679` to see it arrive from opposite sides in different weather. The automatic flight needs sunlight, a clear enough view and at least 87½ minutes since the last opportunity in suitable light. Ordinary flight and gentle mode leave out both crow formations.
@@ -145,7 +149,7 @@ The coastal flight tests check the space between visits to a landmark, the path 
 
 The formation check measures the space around the flock during each reveal. It follows individual birds through the breach, checks separation between the pectoral fins and tests the whale’s head against the joins on two and three panels.
 
-The Great Crow check follows the birds through the approach, bank and dispersal in portrait, landscape and panoramic views. It measures speed, acceleration, height, the separation of the two wings in depth and the motion of the head through the downstroke. In both camera views it checks the angle of the bill, the slope of the eye, the light beneath the brow and the glint in the eye. It compares that glint on clear and overcast nights.
+The Great Crow check follows the birds through the approach, bank and dispersal in portrait, landscape and panoramic views. It measures speed, acceleration, height, the separation of the two wings in depth and the motion of the head through the downstroke. In both camera views it checks the angle of the bill, the slope of the eye, the light beneath the brow and the glint in the eye. It compares that glint on clear and overcast nights. In both directions of flight it compares the reach and drop of the near wing, the spread of the tail and the position of the eye in three wind conditions. Two fast glides on the world clock exercise the approach in a following wind.
 
 The Awakening check follows both eyes in depth, measures the slope of the brows and checks that the nearer eye narrows and opens again. It samples light in both eyes before, during and after the blink. It measures speed, acceleration and height as the flock turns. In both crow formations it checks the position of the eyes and the bill against the edges and joins of the sample layouts.
 
@@ -182,6 +186,10 @@ python source/river/record.py review/crossing.mp4 --width 7680 --height 2160 --m
 python source/river/record.py review/crossing-shore.mp4 --width 7680 --height 2160 --moment 387 --seconds 52 --samples 7 --locked
 python source/river/record.py review/moonlight.mp4 --moment 8199 --seconds 42 --samples 7
 python source/river/record.py review/moonlight-shore.mp4 --moment 8199 --seconds 42 --samples 7 --locked
+python source/river/record.py review/pass.mp4 --width 3840 --height 2160 --moment 5781 --seconds 48 --samples 7
+python source/river/record.py review/pass-shore.mp4 --width 3840 --height 2160 --moment 5781 --seconds 48 --samples 7 --locked
+python source/river/record.py review/portrait.mp4 --width 2160 --height 3840 --moment 181889 --seconds 46 --samples 7
+python source/river/record.py review/portrait-shore.mp4 --width 2160 --height 3840 --moment 181889 --seconds 46 --samples 7 --locked
 python source/river/record.py review/awakening.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7
 python source/river/record.py review/awakening-shore.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7 --locked
 python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7

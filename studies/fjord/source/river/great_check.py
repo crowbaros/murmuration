@@ -3,13 +3,28 @@ from awakening_check import crow, extent, flock, socket, tip
 from gathering_check import Tracks
 from scope import Scope
 
+primary = (abs(crow[:, 3] - 0.926) < 0.012) & (abs(crow[:, 2]) > 0.938)
+far = primary & (crow[:, 2] > 0)
+near = primary & (crow[:, 2] < 0)
+
 
 def motion(tracks):
     samples = []
+    flights = [
+        (221, None),
+        (243, None),
+        (7123, None),
+        (9801, None),
+        (9801, (0.8, 0.5)),
+        (221, (0.0, 0.95)),
+    ]
     for size in [(1080, 1920), (1920, 1080), (11520, 2160)]:
         tracks.camera.size = size
-        for seed in [221, 243, 7123, 9801]:
+        for seed, wind in flights:
             shot, band = flock(tracks.camera, seed, True, 0, 1)
+            if wind is not None:
+                following, gust = wind
+                band["uFlow"][1:3] = [following * band["uBand"][3], gust]
             for q in np.arange(-16, 34.1, 0.5):
                 band["uBand"][0] = float(q)
                 values = tracks.passage(shot["common"], band)
@@ -17,6 +32,13 @@ def motion(tracks):
                     assert values is not None
                 if values is not None:
                     samples.append(values)
+    tracks.camera.size = (11520, 2160)
+    for moment in (242808.1863, 2329943.0006):
+        shot = tracks.camera.fetch(0, moment, locked=True)
+        band = next(g for g in shot["flocks"] if g["uWind"][1] == 1)
+        for q in np.arange(-10, -4, 0.25):
+            band["uBand"][0] = float(q)
+            samples.append(tracks.passage(shot["common"], band))
     stats = np.asarray(samples)
     assert np.isfinite(stats).all()
     print(
@@ -92,11 +114,31 @@ def expression(tracks):
     assert min(contrast) > 11 and np.median(contrast) > 30
 
 
+def wind_response(tracks):
+    tracks.camera.size = (1920, 1080)
+    tail = (crow[:, 3] > 0.19) & (crow[:, 3] < 0.5) & (crow[:, 0] < -0.44)
+    for seed in (221, 9801):
+        shot, band = flock(tracks.camera, seed, True, 0, 1)
+        direction = band["uBand"][3]
+        poses = []
+        for following, gust in [(0.8, 0.5), (0, 0.5), (0, 0.95)]:
+            band["uFlow"][1:3] = [direction * following, gust]
+            uv, depth = tracks.positions(shot["common"], band)
+            assert np.all(depth[primary | socket | tip] > 0)
+            eye = np.median(uv[socket], axis=0)
+            dx, dy = (np.median(uv[tip], axis=0) - eye) * tracks.camera.size
+            assert 0.14 < dy / (direction * dx) < 0.32
+            x, y = np.median(uv[near], axis=0)
+            poses.append([direction * x, y, extent(uv[tail, 1]), *eye])
+        reach, drop, spread, gaze_x, gaze_y = np.asarray(poses).T
+        assert np.all(np.diff(reach) < -0.045)
+        assert np.all(np.diff(drop) > 0.025)
+        assert np.all(np.diff(spread) > 0.02)
+        assert np.ptp(gaze_x) < 0.015 and np.ptp(gaze_y) < 0.01
+
+
 def stroke(tracks):
     tracks.camera.size = (11520, 2160)
-    primary = (abs(crow[:, 3] - 0.926) < 0.012) & (abs(crow[:, 2]) > 0.938)
-    far = primary & (crow[:, 2] > 0)
-    near = primary & (crow[:, 2] < 0)
     for seed in [221, 243, 7123, 9801]:
         shot, band = flock(tracks.camera, seed, True, 0, 1)
         path = []
@@ -130,6 +172,7 @@ def main():
         expression(tracks)
         after_dark(tracks)
         stroke(tracks)
+        wind_response(tracks)
     finally:
         camera.close()
 
