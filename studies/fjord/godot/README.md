@@ -17,6 +17,8 @@ Omit the cue to join the world clock. Press **1** for blue hour, **2** for the d
 
 Run the build before opening the scene in the editor. It prepares the local shader files and shared library in `runtime/`, writes the extension list on first use and checks the main script without opening a window. The project needs 8192-pixel textures and the default foreground uses four samples. Use a single rendering thread with the main scene. The live window shows one view. Independent presentation, sleep and hotplug are exercised separately in the native trial.
 
+The live view opens on black. It prepares the same set of scene pipelines as the native player before starting the flight clock. See the [opening check](../trial/README.md#first-picture) to compare the first visible landscape with a fresh shader cache and on a second visit. The separate capture path creates pipelines on demand.
+
 ## Capture
 
 Pass a local JSON file as the second argument after `--` in place of the cue. Use trusted files only. Jobs can write to the requested paths, including overwriting existing files. Use absolute paths for the request and its destinations. For example, this creates two full-resolution stills in the current directory.

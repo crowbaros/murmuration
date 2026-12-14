@@ -263,6 +263,21 @@ func prepare(flight: FjordFlight, meta: Dictionary) -> void:
 		formats[key] = {"id": _vertex_format(meta.formats[key]), "attributes": meta.formats[key]}
 	_load_pictures(flight, meta)
 	_load_meshes(flight, meta)
+	if not local:
+		_warm_up(meta.pipelines)
+
+
+func _warm_up(variants: Array) -> void:
+	var outputs := {}
+	for entry in variants:
+		var spec := {"depth": entry[2], "samples": int(entry[3]), "mips": false, "size": [4, 4]}
+		var key := Vector2i(int(spec.depth), spec.samples)
+		if not outputs.has(key):
+			outputs[key] = _allocate(spec)
+		_pipeline({"shader": entry[0], "mode": entry[1]}, spec, outputs[key])
+	for target in outputs.values():
+		_release(target.resources)
+	assert(pipelines.size() == variants.size())
 
 
 func _target_key(name: String, panel) -> String:

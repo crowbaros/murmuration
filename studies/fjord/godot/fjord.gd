@@ -56,6 +56,7 @@ func _ready() -> void:
 	canvas.prepare(flight, info)
 	print("loaded_ms=", (Time.get_ticks_usec() - opened) / 1000.0, " ", info.hash)
 	if live:
+		print("prepared pipelines=", canvas.pipelines.size())
 		flip_v = true
 		texture = surface
 		choose(args[1].trim_prefix("--cue=") if args.size() > 1 else "")
@@ -78,6 +79,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if live and canvas != null:
+		print("exit pipelines=", canvas.pipelines.size())
 		surface.texture_rd_rid = RID()
 		texture = null
 		canvas.clear()

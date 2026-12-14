@@ -1,5 +1,5 @@
 use crate::{
-    frame::{Mode, Plan, SHADERS, UNIFORM_BYTES},
+    frame::{Pipeline, Plan, SHADERS, UNIFORM_BYTES, playback_pipelines},
     image::{self, Target},
     mesh,
     pack::Pack,
@@ -63,45 +63,7 @@ impl Geometry {
 }
 
 type Key = (&'static str, Option<usize>);
-type Pipeline = (&'static str, Mode, bool, u32);
 const MAX_DRAWS: usize = 2048;
-
-fn playback_pipelines(samples: u32) -> Vec<Pipeline> {
-    let mut variants = vec![
-        ("coast", Mode::Screen, true, samples),
-        ("scouts", Mode::Over, true, samples),
-        ("birds", Mode::Flat, false, 1),
-        ("shadow", Mode::Shadow, false, 1),
-        ("flight", Mode::Over, true, samples),
-        ("flight", Mode::Depth, true, samples),
-        ("flight", Mode::Screen, true, 1),
-        ("flight", Mode::Solid, true, 1),
-        ("nimbus", Mode::Screen, false, 1),
-        ("stratus", Mode::Screen, false, 1),
-        ("divide", Mode::Solid, true, 1),
-        ("bank", Mode::Solid, true, 1),
-        ("pines", Mode::Solid, true, 1),
-        ("torrent", Mode::Torrent, true, 1),
-        ("reef", Mode::Screen, true, 1),
-        ("bank", Mode::Over, true, samples),
-        ("pines", Mode::Over, true, samples),
-        ("reef", Mode::Over, true, samples),
-        ("rest", Mode::Over, true, samples),
-        ("spray", Mode::Over, true, samples),
-        ("canopy", Mode::Over, true, samples),
-        ("canopy", Mode::Transparent, true, samples),
-        ("focus", Mode::Screen, true, samples),
-    ];
-    if samples != 1 {
-        variants.extend([
-            ("coast", Mode::Screen, true, 1),
-            ("scouts", Mode::Over, true, 1),
-            ("bank", Mode::Over, true, 1),
-            ("pines", Mode::Over, true, 1),
-        ]);
-    }
-    variants
-}
 
 pub struct Renderer {
     pub device: w::Device,

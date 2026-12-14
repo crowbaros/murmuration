@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, ensure};
 use fjord::{
-    frame::{Layout, Plan, SHADERS, UNIFORM_BYTES, View},
+    frame::{Layout, Plan, SHADERS, UNIFORM_BYTES, View, playback_pipelines},
     image::{self, PLATES},
     mesh::{self, Models},
     pack::Pack,
@@ -122,7 +122,14 @@ fn inventory(models: &Models, hash: &str) -> Value {
                 .collect::<Vec<_>>()
         );
     }
-    json!({"hash":hash,"uniform_bytes":UNIFORM_BYTES,"formats":formats,"meshes":meshes,"pictures":PLATES})
+    json!({
+        "hash":hash,
+        "uniform_bytes":UNIFORM_BYTES,
+        "formats":formats,
+        "meshes":meshes,
+        "pictures":PLATES,
+        "pipelines":playback_pipelines(4)
+    })
 }
 
 #[derive(GodotClass)]
@@ -261,6 +268,22 @@ impl FjordFlight {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_includes_reflections_and_multisampled_wings() {
+        let meta = inventory(&Models::new(), "study");
+        let variants = meta["pipelines"].as_array().unwrap();
+        for key in [
+            json!(["flight", "Solid", true, 1]),
+            json!(["flight", "Over", true, 4]),
+            json!(["birds", "Flat", false, 1]),
+        ] {
+            assert!(variants.contains(&key));
+        }
+        for key in variants {
+            assert!(meta["formats"][key[0].as_str().unwrap()].is_array());
+        }
+    }
 
     #[test]
     fn flight_and_perch_expose_distinct_pose_streams() {

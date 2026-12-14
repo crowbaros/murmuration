@@ -42,13 +42,13 @@ def scene_hash():
     return digest.hexdigest()
 
 
-def godot_command(exe, pack, job, *, manual_draw=False):
+def godot_command(exe, pack, job, *, manual_draw=False, project=GODOT):
     flags = ("--disable-render-loop", "--disable-vsync") if manual_draw else ()
     return [
         exe,
         *flags,
         "--path",
-        GODOT,
+        project,
         "--display-driver",
         "wayland",
         "--rendering-driver",
