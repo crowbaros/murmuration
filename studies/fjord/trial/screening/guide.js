@@ -13,6 +13,7 @@ const button = (label, action) => {
 }
 const prefs = window.matchMedia('(prefers-reduced-motion: reduce)')
 const tabNames = ['film', 'plate', 'wall']
+if (catalog.clock) tabNames.push('clock')
 const names = {
   native: 'Native',
   godot: 'Godot',
@@ -44,6 +45,7 @@ const state = {
   reference: 'cycles',
   fixed: prefs.matches,
   position: 0,
+  second: 84,
   speed: 1,
   dim: false,
   scale: 1,
@@ -55,6 +57,7 @@ const state = {
 const entry = () => catalog[state.tab][state.index[state.tab]]
 const isFilm = () => state.tab === 'film'
 const isWall = () => state.tab === 'wall'
+const isClock = () => state.tab === 'clock'
 const videos = $('film')
 const stage = $('stage')
 const scope = $('scope')
@@ -80,12 +83,12 @@ function resize() {
   document
     .querySelector('main')
     .style.setProperty('--spread', clamp(((height - 254) * 16) / 9, 910, 1760) + 'px')
-  if (!isFilm()) positionImages()
+  if (!isFilm() && !isClock()) positionImages()
 }
 function syncShown() {
-  const item = entry()
   const fixed = isFilm() && state.fixed && !$('locked').disabled
-  $('resume').href = linkTo(item, isFilm() ? state.position : 0, fixed, state.dim)
+  if (!isClock())
+    $('resume').href = linkTo(entry(), isFilm() ? state.position : 0, fixed, state.dim)
   const live = new URL('The%20Fjord.html', document.baseURI)
   const settings = [state.dim && 'dim', state.fixed && 'locked'].filter(Boolean)
   live.hash = settings.join('&')
@@ -96,15 +99,25 @@ function syncShown() {
   $('visit').href = live
   live.hash = ['from=4880', 'natural', ...settings].join('&')
   $('plain').href = live
+  if (isClock()) {
+    const start = 'from=' + (catalog.clock.start + state.second)
+    live.hash = [start, ...settings].join('&')
+    $('into').href = live
+    live.hash = [start, 'natural', ...settings].join('&')
+    $('without').href = live
+  }
 }
 let currentHash = location.hash
 function address() {
-  const parts = [state.tab, entry().id]
-  if (isFilm() && state.ready && videos.paused) {
+  const parts = [state.tab, isClock() ? state.second : entry().id]
+  const paused = isFilm() && state.ready && videos.paused
+  if (paused) {
     parts.push(Math.round(state.position * 60))
     if (state.engine !== 'native') parts.push(state.engine)
+  }
+  if (isClock() || paused) {
     if (state.fixed) parts.push('shore')
-    if (state.close) parts.push('eyes')
+    if (paused && state.close) parts.push('eyes')
     if (state.dim) parts.push('dim')
   }
   currentHash = '#' + parts.join('/')
@@ -114,7 +127,7 @@ function brightness() {
   document.body.classList.toggle('dim', state.dim)
   active($('dim'), state.dim)
   syncShown()
-  if (state.ready && videos.paused) address()
+  if (isClock() || (state.ready && videos.paused)) address()
 }
 function cueButtons() {
   const marks = $('marks')
@@ -247,7 +260,9 @@ function loadFilm(running = false, open = false) {
   $('description').textContent =
     state.engine === 'cycles'
       ? 'Blender reference. Same point in the shot, with independent flock movement, light and framing.'
-      : item.caption
+      : fixed && item.id === 'watch'
+        ? 'Stay on shore. The markers follow the moving camera. Here the light and weather carry the same twenty minutes.'
+        : item.caption
   $('ordinal').textContent =
     'Film ' + String(state.index.film + 1).padStart(2, '0') + '   /   60 fps   ·   SDR'
   state.position = cap(state.position, item.frames)
@@ -278,6 +293,13 @@ function loadFilm(running = false, open = false) {
   if (running && (canLock || !state.fixed)) play()
 }
 function switchCamera() {
+  if (isClock()) {
+    state.fixed = !state.fixed
+    active($('locked'), state.fixed)
+    setSecond(state.second)
+    address()
+    return
+  }
   if (!isFilm() || $('locked').disabled) return
   frame()
   state.fixed = !state.fixed
@@ -430,6 +452,82 @@ function showProof(keep = false) {
     })
   syncShown()
 }
+function timecode(t) {
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
+}
+function setSecond(t) {
+  const clock = catalog.clock
+  const { columns, rows, sheets } = clock
+  state.second = clamp(t, 0, clock.seconds - 1)
+  const page = Math.floor(state.second / (columns * rows))
+  const col = state.second % columns
+  const row = Math.floor(state.second / columns) % rows
+  $('second').value = state.second
+  $('second').setAttribute('aria-valuetext', timecode(state.second))
+  $('elapsed').textContent = timecode(state.second)
+  line($('second'))
+  notify('')
+  for (const [id, list] of [
+    ['directed', state.fixed ? sheets.shore : sheets.open],
+    ['ordinarySky', state.fixed ? sheets.still : sheets.quiet],
+  ]) {
+    const strip = $(id)
+    const src = 'clock/' + list[page] + '.webp'
+    if (strip.getAttribute('src') !== src) {
+      strip.hidden = true
+      strip.onload = () => (strip.hidden = false)
+      strip.onerror = () => {
+        if (isClock()) notify('Preview unavailable. The links still open the live flight.')
+      }
+      strip.src = src
+    }
+    Object.assign(strip.style, {
+      width: columns * 100 + '%',
+      height: rows * 100 + '%',
+      top: -row * 100 + '%',
+      left: -col * 100 + '%',
+    })
+  }
+  for (const b of $('moments').children) active(b, Number(b.value) === state.second)
+  syncShown()
+}
+function showClock(mark) {
+  if (mark) {
+    state.second = Number(mark[0])
+    state.fixed = prefs.matches || mark.includes('shore')
+    state.dim = mark.includes('dim')
+  }
+  document.title = 'World clock · The Fjord'
+  $('ordinal').textContent = 'Open flight   /   20 minutes'
+  $('title').textContent = 'Moonlight to morning'
+  $('locked').disabled = false
+  $('locked').title = 'Switch camera (C)'
+  active($('locked'), state.fixed)
+  $('second').max = catalog.clock.seconds - 1
+  $('moments').replaceChildren()
+  for (const [at, name] of [
+    [0, 'Night water'],
+    [84, 'The Eclipse'],
+    [660, 'On the ledge'],
+    [842, 'Cloud tops'],
+    [922, 'Great wings'],
+    [1020, 'Over the pass'],
+  ]) {
+    const b = button(name, () => {
+      setSecond(at)
+      address()
+    })
+    b.value = at
+    b.prepend(element('time', timecode(at)))
+    $('moments').append(b)
+  }
+  setSecond(state.second)
+  brightness()
+  resize()
+}
+$('clockTab').hidden = !catalog.clock
+$('second').oninput = (e) => setSecond(Number(e.target.value))
+$('second').onchange = address
 function show(tab, index, focusShelf = false, bookmark = null) {
   state.ready = false
   videos.pause()
@@ -442,14 +540,27 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   state.position = 0
   state.tab = tab
   state.index[tab] = index
-  const item = entry()
   notify('')
   for (const name of tabNames) active($(name + 'Tab'), name === tab)
+  $('journey').hidden = !isClock()
+  $('locked').hidden = !isClock() && !isFilm()
+  $('engine').parentElement.hidden = isClock()
+  for (const target of [
+    stage,
+    $('shelf'),
+    $('full'),
+    document.querySelector('.details'),
+    document.querySelector('.caption'),
+  ])
+    target.hidden = isClock()
+  if (isClock()) {
+    showClock(bookmark)
+    return
+  }
+  const item = entry()
   $('proof').hidden = isFilm()
   $('crossing').hidden = !isWall() || !catalog.film.some((f) => f.id === 'crossing')
   $('theatre').hidden = !isFilm()
-  $('locked').hidden = !isFilm()
-  $('engine').parentElement.hidden = false
   $('title').textContent = item.title
   $('resume').firstChild.nodeValue = isFilm() ? 'Continue live from here ' : 'Open live study '
   document.title = item.title + ' · The Fjord'
@@ -486,6 +597,11 @@ function show(tab, index, focusShelf = false, bookmark = null) {
 
 function start() {
   const [tab, key, ...mark] = location.hash.slice(1).split('/')
+  if (tab === 'clock' && catalog.clock) {
+    const valid = /^\d+$/.test(key) && Number(key) < catalog.clock.seconds
+    show('clock', 0, false, valid ? [key, ...mark] : null)
+    return
+  }
   const mode = tabNames.includes(tab) ? tab : 'film'
   const index = catalog[mode].findIndex((o) => o.id === key)
   const valid =
@@ -637,7 +753,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.target.matches('select, input') || (key === ' ' && e.target.matches('button,a,summary')))
     return
-  if (key === 'f') toggleFull()
+  if (key === 'f' && !isClock()) toggleFull()
   else if (key === 'd') $('dim').click()
   else if (key === 'c') switchCamera()
   else if (key === 'z') followEyes()
@@ -646,6 +762,10 @@ document.addEventListener('keydown', (e) => {
     else if (['.', ',', 'arrowright', 'arrowleft'].includes(key)) {
       nudge({ arrowright: 2, arrowleft: -2, '.': 1 / 60, ',': -1 / 60 }[key])
     } else return
+  } else if (isClock()) {
+    if (!['arrowleft', 'arrowright'].includes(key)) return
+    setSecond(state.second + (key === 'arrowleft' ? -1 : 1))
+    address()
   } else if (key.startsWith('arrow')) {
     const signs = { arrowright: [1, 0], arrowleft: [-1, 0], arrowdown: [0, 1], arrowup: [0, -1] }[
       key

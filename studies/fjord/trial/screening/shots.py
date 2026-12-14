@@ -153,11 +153,11 @@ FILMS = [
         1200 * RATE,
         "watch",
         [
-            ("The climb", 180),
+            ("Above the mist", 215),
             ("The opening", 498),
             ("The cove", 600),
             ("The falls", 840),
-            ("The western shore", 970),
+            ("Beyond the cape", 1012),
         ],
         "watch",
     ),

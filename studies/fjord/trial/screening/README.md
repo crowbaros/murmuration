@@ -6,6 +6,7 @@ Make an offline screening of [The Fjord](../../FLIGHT.md). Open **Murmuration.ht
 - Pause and bookmark the page to come back to a frame. For example, append `#film/encounter/1128` to the address for Great wings, or `#film/awakening/1368/godot/shore/eyes` for a close view from the fixed Godot camera. Positions count from zero. The bookmark also preserves dim light. A reduced motion preference starts with the fixed camera where available. To identify a shot for someone else, share just the part starting with `#` and keep the local file path private.
 - Press **Z** in Blue hour, The Awakening or The Great Crow to see the brow at closer range. The crop follows the centres of the birds forming the eye and bill. The same source frame plays beneath it. Press again to return to the full picture. Cycles has no matching eye track.
 - In **Stills**, choose Actual pixels, drag to pan, then move the divider. The two buttons at the ends show a single image. In **Displays**, inspect the joins between separate views. The crossing shows a native-scale crop from two joined 4K views, with a moving and a fixed camera.
+- In **World clock**, move through one morning a second at a time. This optional view compares the same twenty minutes of undirected flight with and without spectacles. Try The Eclipse at 1:24, On the ledge at 11:00 and Great wings at 15:22. The moving cameras can follow different subjects. Press **C** to compare from the same spot on shore. Choose either picture to start the corresponding live flight in WebGL at that second. Bookmark the page to return. The times in this view are offsets from world second 4880.
 - The long watch continues Blue hour for twenty minutes. Choose **Continue live from here** to pick up the same flight in the WebGL study. It can continue past the last recording. A browser preference for reduced motion changes the flight. **Live flight** joins the inlet on the current clock. Visit again later to see where the flock has gone. In the viewing guide choose **Live without spectacles** to keep to ordinary flight. For a repeatable live comparison, try **Twenty minutes on the world clock** in the same guide. Both links start at world second 4880 and let the weather and the flock determine the route. Only the second suppresses spectacles. Neither flight stops after twenty minutes.
 
 The films sample one instant per frame. Playback and decoding speed in the browser are independent of the [Vulkan measurements](../README.md#measure).
@@ -25,12 +26,15 @@ python3 -m screening.images "$SHOW" --binary "$PLAYER" --pack "$PACK" \
   --godot "$GODOT" --scene "$SCENE" --cycles "$REFERENCE"
 python3 -m screening.capture native "$SHOW" --binary "$PLAYER" --pack "$PACK"
 python3 -m screening.capture godot "$SHOW" --godot "$GODOT" --pack "$PACK"
+python3 -m screening.clock "$SHOW" --binary "$PLAYER" --pack "$PACK"
 python3 -m screening.build "$SHOW"
 ```
 
 Set `REFERENCE` to the Blender reference directory with `fjord-4k.mp4` and the three 16∶9 stills under `frames/`. Omit `--cycles "$REFERENCE"` when unavailable. Use `--eyes-only` with `screening.images` to refresh just the crop paths.
 
-For a smaller comparison, omit the crossing command and add `--films encounter awakening great` to both capture calls and the build call. Both cameras are required for a film. A capture resumes by checking the recording settings and digest before skipping a finished file. Keep each MP4 beside its JSON record. After checking both crossing clips you can discard the temporary RGBA data. Keep the crossing report.
+The [world clock](clock.py) records one 1536 × 864 image per world second in each of four flights. It stores fifteen 768 × 432 previews per WebP sheet and reuses identical sheets. The builder checks each one against its digest and the manifest against the film pack. These are samples of a live route. A browser preference for reduced motion can change the subsequent flight.
+
+For a smaller comparison, omit the clock and crossing commands and add `--films encounter awakening great` to both capture calls and the build call. Both cameras are required for a film. A capture resumes by checking the recording settings and digest before skipping a finished file. Keep each MP4 beside its JSON record. After checking both crossing clips you can discard the temporary RGBA data. Keep the crossing report.
 
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
 

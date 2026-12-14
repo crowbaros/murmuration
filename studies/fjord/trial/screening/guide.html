@@ -16,6 +16,7 @@
     <button id="filmTab">Films</button>
     <button id="plateTab">Stills</button>
     <button id="wallTab">Displays</button>
+    <button id="clockTab" hidden>World clock</button>
   </nav>
   <a id="live" class="live" href="The%20Fjord.html" target="_blank" rel="noopener">Live flight <span>↗</span></a>
 </header>
@@ -62,6 +63,25 @@
       </div>
     </section>
   </div>
+  <section id="journey" aria-label="Compare twenty minutes of open flight" hidden>
+    <div class="water">
+      <a id="into" class="live" href="The%20Fjord.html" target="_blank" rel="noopener">
+        <span class="strip"><img id="directed" alt="Fjord with spectacles" draggable="false"></span>
+        Follow the flock <span>↗</span>
+      </a>
+      <a id="without" class="live" href="The%20Fjord.html#natural" target="_blank" rel="noopener">
+        <span class="strip"><img id="ordinarySky" alt="Same instant in ordinary flight" draggable="false"></span>
+        Without spectacles <span>↗</span>
+      </a>
+    </div>
+    <div class="transport">
+      <output id="elapsed" for="second"></output>
+      <div class="track"><input type="range" id="second" aria-label="Time in this visit" min="0" max="1199" step="1"></div>
+      <span>20:00</span>
+    </div>
+    <div class="marks" id="moments" aria-label="Moments in the visit"></div>
+    <p>Move through the morning a second at a time. Both views share the weather and light. Choose a picture to join that flight in WebGL and stay past sunrise.</p>
+  </section>
   <div id="message" role="status" hidden></div>
   <div class="details">
     <div class="marks" id="marks" aria-label="Moments"></div>

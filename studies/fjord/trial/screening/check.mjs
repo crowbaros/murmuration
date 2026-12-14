@@ -277,6 +277,78 @@ async function test() {
   assert.ok(fixed.where().has('locked'))
   assert.equal(fixed.movie.paused, true)
   fixed.w.close()
+  const morning = open('clock/84')
+  if (meta.clock) {
+    const { w, $, click, movie } = morning
+    const where = (id) => new URLSearchParams($(id).hash.slice(1))
+    const visit = (time) => {
+      $('second').value = time
+      $('second').dispatchEvent(new w.Event('input'))
+      $('second').dispatchEvent(new w.Event('change'))
+    }
+    assert.equal($('clockTab').hidden, false)
+    assert.equal($('journey').hidden, false)
+    assert.equal($('stage').hidden, true)
+    assert.equal($('elapsed').value, '1:24')
+    assert.ok(movie.paused)
+    assert.equal($('directed').getAttribute('src'), 'clock/' + meta.clock.sheets.open[5] + '.webp')
+    assert.equal(
+      $('ordinarySky').getAttribute('src'),
+      'clock/' + meta.clock.sheets.quiet[5] + '.webp',
+    )
+    for (const t of [0, 4, 5, 14, 15, 60, 84, 660, 922, 1199]) {
+      visit(t)
+      assert.equal(where('into').get('from'), String(4880 + t))
+      assert.equal(where('without').get('from'), String(4880 + t))
+      assert.ok(!where('into').has('natural') && where('without').has('natural'))
+      assert.equal(w.location.hash, '#clock/' + t)
+      for (const id of ['directed', 'ordinarySky']) {
+        const view = $(id)
+        assert.ok(fs.existsSync(fileURLToPath(view.src)))
+        assert.equal(view.style.left, -(t % 5) * 100 + '%')
+        assert.equal(view.style.top, -(Math.floor(t / 5) % 3) * 100 + '%')
+      }
+    }
+    click('locked')
+    click('dim')
+    assert.equal(w.location.hash, '#clock/1199/shore/dim')
+    for (const id of ['into', 'without']) assert.ok(where(id).has('locked') && where(id).has('dim'))
+    assert.equal(
+      $('directed').getAttribute('src'),
+      'clock/' + meta.clock.sheets.shore[79] + '.webp',
+    )
+    assert.equal(
+      $('ordinarySky').getAttribute('src'),
+      'clock/' + meta.clock.sheets.still[79] + '.webp',
+    )
+    const later = open(w.location.hash.slice(1))
+    assert.equal(later.$('elapsed').value, '19:59')
+    assert.equal(later.$('dim').getAttribute('aria-pressed'), 'true')
+    assert.equal(later.$('locked').getAttribute('aria-pressed'), 'true')
+    later.w.close()
+    for (const b of $('moments').children) {
+      b.click()
+      assert.equal(where('into').get('from'), String(4880 + Number(b.value)))
+    }
+    click('filmTab')
+    click('screen')
+    assert.equal($('stage').hidden, false)
+    assert.equal($('journey').hidden, true)
+    assert.ok(!movie.paused && movie.src.endsWith('encounter-shore.mp4'))
+    click('clockTab')
+    assert.ok(movie.paused && !movie.hasAttribute('src'))
+    click('wallTab')
+    await new Promise((ok) => setImmediate(ok))
+    assert.equal($('proof').hidden, false)
+    assert.equal($('message').hidden, true)
+    const reduced = open('clock/922', true)
+    assert.equal(reduced.$('locked').getAttribute('aria-pressed'), 'true')
+    reduced.w.close()
+  } else {
+    assert.ok(morning.$('clockTab').hidden && morning.$('journey').hidden)
+    assert.equal(morning.$('title').textContent, 'Blue hour')
+  }
+  morning.w.close()
   const bad = open('xx/no')
   assert.equal(bad.$('title').textContent, 'Blue hour')
   bad.w.close()

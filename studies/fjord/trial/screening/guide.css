@@ -299,6 +299,7 @@ small {
   box-shadow: 0 0 4px #0006;
   pointer-events: none;
 }
+body.dim .strip,
 body.dim #screen,
 body.dim #scope {
   filter: brightness(0.65);
@@ -459,6 +460,39 @@ input[type='range']::-moz-range-thumb {
   outline-offset: 3px;
   outline: 1px solid var(--accent);
 }
+.water {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.water a {
+  min-width: 0;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 12px;
+}
+.water a:hover {
+  color: var(--ink);
+}
+.water .strip {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 10px;
+  background: #030609;
+}
+.strip img {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+}
+#journey .marks {
+  margin: 16px 0;
+}
+#journey p {
+  color: var(--mist);
+  margin-bottom: 32px;
+}
 #guide,
 footer {
   border-top: 1px solid var(--edge);
@@ -584,7 +618,25 @@ footer small {
     gap: 16px;
   }
 }
+@media (max-width: 740px) {
+  .identity span {
+    display: none;
+  }
+}
 @media (max-width: 650px) {
+  .identity span {
+    display: inline;
+  }
+  .water {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .water a {
+    padding-bottom: 6px;
+  }
+  .water .strip {
+    margin-bottom: 6px;
+  }
   body {
     font-size: 13px;
   }

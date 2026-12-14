@@ -10,6 +10,7 @@ from PIL import Image, ImageOps
 from measure import sha
 from walls import CASES
 
+from . import clock
 from .capture import verify
 from .shots import DISPLAYS, FILMS, PLATES, RATE
 
@@ -93,9 +94,8 @@ def media(root, film, engine, fixed, digests):
     return {"src": filename, "height": shot["height"]}
 
 
-def reels(root, include, art):
+def reels(root, include, art, digests):
     eyes = json.loads((root / "eyes.json").read_text())
-    digests = set()
     for film in FILMS:
         if include and film.name not in include:
             continue
@@ -230,11 +230,15 @@ def walls(root, art):
 
 def build(root, include):
     art = {}
+    digests = set()
     catalog = {
-        "film": list(reels(root, include, art)),
+        "film": list(reels(root, include, art, digests)),
         "plate": list(stills(root, art)),
         "wall": list(walls(root, art)),
     }
+    if (root / "clock").is_dir():
+        (digest,) = digests
+        catalog["clock"] = clock.load(root, digest)
     if not (root / "The Fjord.html").is_file():
         raise FileNotFoundError("The Fjord.html")
     links = [
@@ -266,7 +270,7 @@ def build(root, include):
     )
     print(
         "Films, stills, displays",
-        *[len(group) for group in catalog.values()],
+        *[len(catalog[group]) for group in ("film", "plate", "wall")],
         "bytes",
         dest.stat().st_size,
     )
