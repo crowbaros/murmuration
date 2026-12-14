@@ -33,6 +33,18 @@ For a smaller comparison, omit the crossing command and add `--films encounter a
 
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
 
+## Check the films
+
+For a complete decode, run this after capture. Choose a new name for each report. The optional `--films` selection works as it does for the builder.
+
+```sh
+python3 -m screening.audit "$SHOW" "$SHOW/films.csv"
+```
+
+The [audit](audit.py) checks the capture records and orders packets by presentation time. It requires a keyframe at the start, an exact 60 Hz timeline and one decoded image per recorded frame. FFmpeg uses software decoding and area scaling to 480 × 270 RGB. Each difference is the mean absolute change across pixels and channels on a scale of 0 to 255. `identical` counts identical successive reductions. `biggest_step_to` names the second frame of the largest change, counting from zero. `pair_step` locates the largest difference between the two encoded Vulkan takes. The Cycles reference, join and long watch have no paired score.
+
+Use these measurements to choose moments to inspect at full resolution. Fast flight, compression and a keyframe can all raise the score. A small mean can hide a visible local error. Check the eye, the tips of the primaries and the skyline in motion.
+
 ## Check the controls
 
 The optional [viewer test](check.mjs) uses Node with jsdom 31.3.0 in a separate tools directory. Run it on a locally built screening that includes Blue hour. It opens the page in a simulated document, supplies media events and checks the selected frames, camera choices, comparisons and live links. Check decoding and motion separately on a video player.
