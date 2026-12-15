@@ -53,7 +53,7 @@ def module(name):
 
 
 def choreography():
-    names = "weather framing alongside kin treeline cove narrows divide crosswind gathering falls promontory last director currents flight vigil transport"
+    names = "weather framing alongside kin treeline cove narrows divide crosswind gathering falls promontory last director currents flight lookout vigil transport"
     return (
         "\n".join(module(name) for name in names.split())
         + "\n"

@@ -2,7 +2,7 @@
 
 A crow on wet stone tips its bill, turns towards a sound and shifts its weight. In the close view, watch the line of the brow as the pale membrane passes over the eye. Switch to the shore view for the single cyan secondary.
 
-This [Phase II study](../../../ROADMAP.md#ii--prove) asks how much of the Blender reference survives a separate lighting and material treatment in the Unreal editor. The two scenes share a rig, lens positions and gestures. Each renderer lights its own geometry. These twelve-second recordings are offline work. The [continuous flight](../FLIGHT.md) and [Vulkan comparison](../trial/README.md) use a different renderer and clock.
+This [Phase II study](../../../ROADMAP.md#ii--prove) asks how much of the Blender reference survives a separate lighting and material treatment in the Unreal editor. The two scenes share a rig, lens positions and gestures. Each renderer lights its own geometry. These twelve-second recordings are offline work. The [continuous flight](../FLIGHT.md) and [Vulkan comparison](../trial/README.md) draw the inlet with a different renderer.
 
 ## Watch
 
@@ -15,6 +15,20 @@ Open **Lookout.html** in the generated review directory. The camera buttons keep
 | Close | Fixed 98 mm, aimed at the head |
 
 Play or pause with Space. The arrow keys step one frame. **C** changes camera, **V** changes rendering, **E** follows the eye and **F** fills the screen. The movie stops after frame 719. A link such as `Lookout.html#detail/339/split` opens on the turn. The five marks load original 3840 × 1600 pictures. During playback a single decoder reads both views, each 2400 × 1000, in the same frame. For the full-resolution movies, use the links below the player.
+
+## Continue the visit
+
+Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. A shader shapes the brow, the reflection on the cornea, the third eyelid and the light on the folded wing. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
+
+| Camera at 3840 × 1600 | Native options | WebGL fragment |
+| --- | --- | --- |
+| Moving | `--cue lookout` | `#lookout` |
+| Fixed | `--cue lookout --locked` | `#lookout&locked` |
+| Detail | `--cue profile` | `#profile` |
+
+The fixed version of the profile leaves extra room above the head for later visits. At other aspect ratios the camera reframes for the desk. [Continue past takeoff](../FLIGHT.md#from-the-ledge) to see how the directed moment gives way to the ongoing flight.
+
+After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It checks the geometry. Judge the lighting and materials in the pictures.
 
 ## Inputs
 

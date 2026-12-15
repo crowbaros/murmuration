@@ -18,6 +18,14 @@ uniform vec4 uVigil;
 uniform vec4 uGroom;
 uniform vec4 uDrive;
 uniform vec4 uDeparture;
+uniform vec2 uLookout;
+uniform vec3 uLookLens;
+uniform vec4 uLookBody;
+uniform vec4 uLookHead;
+uniform vec4 uLookFan;
+uniform vec4 uLookNear;
+uniform vec4 uLookFar;
+uniform vec4 uLookLift;
 centroid out vec3 plumeNormal;
 centroid out vec3 toLens;
 centroid out vec2 signal;
@@ -33,12 +41,56 @@ vec2 tilt(vec2 p, float theta) {
     float c = cos(theta), s = sin(theta);
     return mat2(c, s, -s, c) * p;
 }
+
+void lowerBrow(inout vec3 p, inout vec3 n) {
+    float x = p.x * 54.5 - 11.402;
+    float z = p.z * 54.5 - 32.867 + .16 * x - .451;
+    if (abs(x) >= 4. || abs(z) >= 3.) return;
+    vec2 offset = vec2((x - .31) / .915, z / .435);
+    float drop = .139 * ellipse(offset);
+    p.z -= drop / 54.5;
+    float dz = 2. * drop * offset.y / .435;
+    float dx = 2. * drop * offset.x / .915 + .16 * dz;
+    n.z /= 1. + dz;
+    n.x -= dx * n.z;
+    n = normalize(n);
+}
+
+void applyPortrait(int region, float weight, vec3 rest, vec3 normal, inout vec3 p, inout vec3 n) {
+    vec3 posed = rest;
+    vec3 surface = normal;
+    if (region == 0) {
+        float neck = aBend.x / 127.;
+        vec3 hinge = vec3(.107, .0, .47);
+        vec3 rise = vec3(uLookBody.z, .0, uLookBody.w);
+        posed = mix(rest, hinge + spin(uLookHead, rest - hinge) + rise, neck);
+        surface = mix(normal, spin(uLookHead, normal), neck);
+    } else if (region == 2) {
+        vec3 hinge = vec3(-.111, .0, .169);
+        posed = hinge + spin(uLookFan, rest - hinge);
+        surface = spin(uLookFan, normal);
+    } else if (region == 3) {
+        vec3 hinge = vec3(.086, rest.y < .0 ? -.08 : .08, .387);
+        vec4 fold = rest.y < .0 ? uLookNear : uLookFar;
+        posed = hinge + spin(fold, rest - hinge);
+        posed.yz += rest.y < .0 ? uLookLift.xy : uLookLift.zw;
+        surface = spin(fold, normal);
+    }
+    vec2 pivot = vec2(.012, .052);
+    posed.xz = tilt(posed.xz - pivot, -uLookBody.x) + pivot;
+    posed.z += uLookBody.y;
+    surface.xz = tilt(surface.xz, -uLookBody.x);
+    p = mix(p, mix(rest, posed, weight), uLookout.y);
+    n = mix(n, mix(normal, surface, weight), uLookout.y);
+}
+
 void main() {
     int tag = int(aLocation.w);
     int region = tag / 1024;
     kind = tag % 32;
     vec3 p = aLocation.xyz / 28000.;
     vec3 n = aNormal.xyz / 127.;
+    if (region == 0 && uLookout.x > .5) lowerBrow(p, n);
     vec2 skirt = vec2(.0);
     if (region == 5) {
         vec2 span = vec2(.95846, .65);
@@ -63,6 +115,7 @@ void main() {
         n = normalize(n);
     }
     vec3 original = p;
+    vec3 originalNormal = n;
     float weight = aBend.y / 127.;
     float head = aBend.x / 127.;
     vec3 articulation = vec3(.107, .0, .47);
@@ -190,6 +243,8 @@ void main() {
         n = spin(uHeading, n);
         back = spin(uHeading, back);
     }
+    if (uLookout.y > .0 && region != 5)
+        applyPortrait(region, weight, original, originalNormal, p, n);
     vec3 world = uCentre.xyz + spin(uBody, p) * uCentre.w;
     plumeNormal = spin(uBody, n);
     toLens = eye - world;
@@ -198,6 +253,9 @@ void main() {
     signal = aBarb / 16384. + skirt;
     vane = vec3(aBend.w, aSpread.w, aNormal.w) / 127.;
     localPosition = original;
-    vec2 xy = raster(project(world)) * 2. - 1.;
+    vec2 screen = uLookLens.z > .0
+        ? uLookLens.xy + vec2(world.x, eye.z - world.z) * (uLookLens.z / max(.005, world.y))
+        : project(world);
+    vec2 xy = raster(screen) * 2. - 1.;
     gl_Position = vec4(xy * world.y, world.y * .997 - .44, world.y);
 }

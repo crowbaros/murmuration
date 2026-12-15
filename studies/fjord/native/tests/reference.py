@@ -14,6 +14,8 @@ SHOTS = [
     ("encounter", 691, 34.3),
     ("gathering", 590, 41),
     ("landing", 1275, 21.7),
+    ("lookout", 387108, 5.65),
+    ("profile", 387108, 3.1666666666666665),
     ("crosswind", 1200, 58.35),
     ("treeline", 1186, 24.82),
     ("divide", 990, 75.5),

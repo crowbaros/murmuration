@@ -17,6 +17,8 @@ const cues = {
   x: 'crosswind',
   w: 'witness',
   r: 'roost',
+  z: 'lookout',
+  q: 'profile',
   l: 'landing',
   g: 'great',
   p: 'passage',
@@ -40,6 +42,8 @@ const light = {
   eclipse: 7632,
   alongside: 1150,
   roost: 691,
+  lookout: 387108,
+  profile: 387108,
   landing: 1275,
 }
 
@@ -97,6 +101,8 @@ function transport(params, preference, stamp) {
       !fromLink &&
       ![
         'roost',
+        'lookout',
+        'profile',
         'landing',
         'witness',
         'alongside',

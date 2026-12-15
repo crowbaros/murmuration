@@ -36,6 +36,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
 | G, O, E, P | The Great Crow, The Awakening, The Eclipse, The Passage |
 | A, W, R, L | Fly alongside, meet the Witness, perch, land |
+| Z, Q | Approach the lookout, study the profile |
 | B, K, J, S, X, Y, U | Last Bird, Leviathan, Cove, treeline, crosswind, Narrows, Divide |
 | V, T, I | Feather, Stillness, Inversion |
 
@@ -52,6 +53,17 @@ Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins
 Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
+
+### From the ledge
+
+```sh
+./fjord --cue lookout --moment 387022
+./fjord --cue lookout --moment 387022 --locked
+./fjord --cue profile --moment 45694
+./fjord --cue profile --moment 8308 --gentle
+```
+
+[Lookout](../lookout/README.md) begins with the same twelve seconds of gestures as the Blender and Unreal cameras. The shot continues in [the living inlet](../FLIGHT.md#from-the-ledge). The fixed view shifts focus as the crow departs. The first two commands meet a bank on its own schedule. Expect The Great Crow at about 1 minute 50 seconds, with a close pass sixteen seconds later. Use `--natural` to leave out the transformation.
 
 ### Keep a moment
 
@@ -133,7 +145,7 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 
 ## Check a build
 
-The [engine trial](../trial/README.md) pairs both Vulkan renderers under the same conditions. Build a [screening](../trial/screening/README.md) to compare films and stills with Blender and inspect display joins.
+The [engine trial](../trial/README.md) compares the three Vulkan renderers under the same conditions. Build a [screening](../trial/screening/README.md) to compare films and stills with Blender and inspect display joins.
 
 From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
 
@@ -149,7 +161,7 @@ python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 ```
 
-The reference test checks thirteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
+The reference test checks fifteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 
 ## Credits
 

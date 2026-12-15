@@ -430,13 +430,15 @@ function screening(name, time, seed) {
       habit: 3,
     }
   }
-  if (name === 'roost' || name === 'landing') {
+  const portrait = name === 'lookout' || name === 'profile'
+  if (name === 'roost' || name === 'landing' || portrait) {
     const arrive = name === 'landing'
-    const at = time + (arrive ? 27.4 : 18.4)
+    const at = time + (portrait ? 34.6 : arrive ? 27.4 : 18.4)
     const watch = {
       at,
       seed: seed >>> 0,
-      wait: arrive ? 17.8 : 10.5,
+      ...(portrait ? { lookout: time, profile: name === 'profile' } : {}),
+      wait: portrait ? 43.1 : arrive ? 17.8 : 10.5,
       approach: arrive ? 17.8 : 10.6,
       depart: true,
       arrive,

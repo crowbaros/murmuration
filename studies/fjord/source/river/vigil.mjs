@@ -1,5 +1,6 @@
 import { random, mix, sun, ease, hill, clamp, weatherAt } from './weather.mjs'
 import { xyz } from './flight.mjs'
+import { fromStone, perch } from './lookout.mjs'
 
 const { sin, cos, exp, max, min } = Math
 
@@ -309,14 +310,16 @@ function discover(t, shot, options = {}) {
   const viewPoint = fixed
     ? mix(min(0.164 * h, 0.094 * w), -0.152 * w, pair)
     : mix(left, aim, follow)
-  const spot = mix(home + 0.038 * hold * h, viewPoint, pull) - sweep
+  const lookout = event.lookout != null || (fixed && options.cue?.watch?.lookout != null)
+  const margin = lookout ? 0.051 * (1 - ease(0.32, 0.62, ratio)) : 0
+  const spot = mix(home + (0.038 * hold - margin) * h, viewPoint, pull) - sweep
   const stacked = ease(0.77, 0.85, ratio) * (1 - ease(0.938, 1.02, ratio))
   const y =
     cy +
     h *
       mix(
         mix(0.162, 0.296, ease(0.646, 1.368, ratio)),
-        0.239 + 0.044 * stacked + 0.048 * follow,
+        0.239 + (lookout ? -0.097 : 0.044) * stacked + 0.048 * follow,
         pull
       )
   const x = cx + spot
@@ -352,7 +355,8 @@ function discover(t, shot, options = {}) {
       hill(q, -6.04, -5.968, -5.934, -5.855)
     )
   }
-  const grooming = options.reduced ? [0, 0, 0, 0] : smoothWing(q, event, scan)
+  const grooming =
+    options.reduced || event.lookout != null ? [0, 0, 0, 0] : smoothWing(q, event, scan)
   const landing = flyIn && touch < 1.48
   const f = landing ? alight(max(-10, touch), seed, yaw) : liftOff(away ? min(q, 14) : -8, seed)
   if (landing) {
@@ -370,16 +374,14 @@ function discover(t, shot, options = {}) {
   const nod = 0.011 * sin(1.09 * t - 0.79) + 0.0047 * breath
   const cloak = still * (0.0039 * wind.gust + 0.00043)
   const tuck = 0.035 * lean - 0.019 * trim
+  const attention = fixed && !flyIn ? 1 - (away ? ease(0.48, 3.41, q) : 0) : opening
   shot.common.uFocus = [
-    max(
-      shot.common.uFocus[0],
-      focus *
-        min(1, closest / distance) *
-        (fixed && !flyIn ? 1 - (away ? ease(0.48, 3.41, q) : 0) : opening)
-    ),
+    max(shot.common.uFocus[0], focus * min(1, closest / distance) * attention),
     0,
   ]
-  return {
+  const view = {
+    uLookout: [lookout ? 1 : 0, 0],
+    uLookLens: [0, 0, 0],
     uCentre: [(x * distance) / 2.85, distance, 5.3 - ((y - 0.786) * distance) / 2.85, 0.545],
     uBody: xyz(0, 0, yaw),
     uHead: scan.head,
@@ -403,6 +405,8 @@ function discover(t, shot, options = {}) {
     uDrive: f.uDrive,
     uDeparture: f.uDeparture,
   }
+  const camera = fromStone(t, options.cue?.watch, fixed)
+  return camera ? perch(view, camera, shot.common, options.reduced, attention, turnTo) : view
 }
 
 export { discover, held, liftOff, launchTime }

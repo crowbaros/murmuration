@@ -66,6 +66,7 @@ def assemble():
         "director",
         "currents",
         "flight",
+        "lookout",
         "vigil",
         "transport",
         "unpack",

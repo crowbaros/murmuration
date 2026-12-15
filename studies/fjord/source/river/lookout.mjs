@@ -1,0 +1,145 @@
+import { ease, hill, mix } from './weather.mjs'
+import { xyz, rotate, multiply } from './flight.mjs'
+
+const { sin, atan2, hypot, min } = Math
+const degrees = Math.PI / 180
+
+function action(t) {
+  const breathe = sin(t * 2.93 + 0.62 * sin(t * 0.817)) * 0.73 + 0.23 * sin(4.9 * t - 0.17)
+  const tip = hill(t, 0.87, 1.22, 2.54, 2.97)
+  const turn = hill(t, 3.06, 3.55, 8.42, 8.88)
+  const look = hill(t, 4.82, 5.07, 7.13, 7.42)
+  const press = hill(t, 6.08, 6.49, 7.65, 8.62)
+  const settle = ease(9.41, 10.08, t)
+  const neck = 1.3 * sin(0.84 * t + 0.6) + 0.35 * breathe
+  const tail = sin(t * 1.68 + 0.57)
+  const wing = hill(t, 8.98, 9.34, 9.37, 9.93)
+  const blink = (at) => hill(t - at, -0.068, 0, 0.012, 0.102)
+  return {
+    eye: blink(3.165) + blink(8.59),
+    pose: {
+      uLookBody: [
+        (1.05 * turn + 0.21 * breathe - 0.74 * settle) * degrees,
+        (0.091 * breathe - 0.12 * turn) / 54.5,
+        (0.118 * turn + 0.079 * press) / 54.5,
+        (0.31 * tip - 0.29 * turn - 0.17 * press) / 54.5,
+      ],
+      uLookHead: xyz(
+        (-0.6 + 4 * tip - 2.1 * turn - 4.3 * look) * degrees,
+        (3.1 + neck - 3.8 * tip + 2.74 * turn + 2.36 * press - 2.5 * settle) * degrees,
+        (-6.5 -
+          4.67 * tip -
+          29.3 * turn -
+          12.6 * look +
+          2.03 * press +
+          7.63 * settle +
+          0.94 * sin(1.39 * t)) *
+          degrees
+      ),
+      uLookFan: xyz(
+        0,
+        0.372 + (-1.1 * turn + 1.29 * wing + 0.53 * tail) * degrees,
+        (1.1 * turn + 0.19 * tail) * degrees
+      ),
+      uLookNear: xyz(
+        0.48 * wing * degrees,
+        (0.18 * breathe + 2.18 * wing) * degrees,
+        0.45 * wing * degrees
+      ),
+      uLookFar: xyz(-0.19 * wing * degrees, (0.14 * breathe + 0.65 * wing) * degrees, 0),
+      uLookLift: [
+        (-0.086 * breathe - 0.431 * wing) / 54.5,
+        (0.09 * wing) / 54.5,
+        (0.068 * breathe + 0.121 * wing) / 54.5,
+        (0.057 * wing) / 54.5,
+      ],
+    },
+  }
+}
+
+function lens(t, fixed, profile) {
+  const detail = profile ? (fixed ? 1 : 1 - ease(12.11, 23.95, t)) : 0
+  const close = profile ? detail : fixed ? 0 : hill(t, 0.27, 10.48, 12.23, 23.9)
+  const enter = fixed ? 1 : hill(t, -8.5, -0.26, 16.8, 26.3)
+  const x = 12.51 + 11.24 * close - 0.35 * detail
+  const y = 221 - 92 * close - 26 * detail
+  const z = 2.16 + 18.67 * close + 3.47 * detail
+  const dx = -1.2 + 8.2 * close + 2.7 * detail - x
+  const dz = 16.71 + 10.9 * close + 2.39 * detail - z
+  const pitch = -atan2(dz, hypot(dx, y))
+  const rotation = multiply(xyz(pitch, 0, 0), xyz(0, 0, atan2(dx, y)))
+  const [a, b, c] = rotate(rotation, [-0.01 * x, 0.01 * y, -0.01 * z])
+  return {
+    centre: [a, b, 5.3 + c],
+    rotation,
+    focal: 66 + 18 * close + 14 * detail,
+    close,
+    detail,
+    enter,
+  }
+}
+
+function fromStone(t, watch, fixed) {
+  if (watch?.lookout == null) return null
+  const time = t - watch.lookout
+  const camera = lens(time, fixed, watch.profile)
+  if (camera.enter === 0) return null
+  return { ...camera, time, fixed }
+}
+
+function placement(ratio, detail) {
+  const mixed = hill(ratio, 1.85, 2.01, 2.15, 2.36)
+  const pair = hill(ratio, 2.61, 3.24, 4.09, 4.82)
+  const triple = ease(4.81, 5.29, ratio)
+  const left =
+    (0.107 + 0.052 * detail) * mixed +
+    (0.224 + 0.086 * detail) * pair +
+    (0.013 + 0.053 * detail) * triple
+  return { left, mixed, spread: pair + triple }
+}
+
+function sensor(world, detail, fixed) {
+  const [x, y, w, h] = world
+  const ratio = w / h
+  const { left, mixed, spread } = placement(ratio, detail)
+  const stack = hill(ratio, 0.77, 0.85, 0.938, 1.02)
+  const up = (0.034 + 0.151 * detail) * stack
+  const room = fixed ? 0.836 : 1 - 0.115 * spread
+  const width =
+    min(2.4 * h, w * mix(1.04, 1, ease(1.15, 2.4, ratio))) * mix(1, mix(room, 0.71, mixed), detail)
+  return [x - left * w, y - up * h, width]
+}
+
+function perch(view, camera, scene, reduced, attention, turnTo) {
+  const [x, y, z] = view.uCentre
+  const {
+    enter,
+    centre: [a, b, c],
+    rotation,
+    focal,
+    close,
+    detail,
+    time,
+  } = camera
+  const [cx, cy, width] = sensor(scene.uWorld, detail, camera.fixed)
+  const scale = (width * focal) / 36
+  const depth = mix(y, b, enter)
+  const left = mix((2.85 * x) / y, (scale * a) / b, enter)
+  const down = mix((2.85 * (5.3 - z)) / y, (scale * (5.3 - c)) / b, enter)
+  const projection = mix(2.85, scale, enter)
+  const act = reduced ? 0 : hill(time, -8, -0.25, 12.86, 17.37)
+  view.uCentre = [(left * depth) / projection, depth, 5.3 - (down * depth) / projection, 0.545]
+  view.uBody = turnTo(view.uBody, rotation, enter)
+  view.uLookLens = [cx * enter, mix(0.786, cy, enter), projection]
+  view.uLookout[1] = act
+  if (act > 0) {
+    const { eye, pose } = action(time)
+    Object.assign(view, pose)
+    view.uVigil[0] = mix(view.uVigil[0], eye, act)
+  }
+  const focus = (0.0054 + 0.0042 * close) * scene.uWorld[3]
+  scene.uFocus[0] = mix(scene.uFocus[0], focus * attention, enter)
+  return view
+}
+
+export { fromStone, placement, perch }

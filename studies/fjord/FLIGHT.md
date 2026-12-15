@@ -21,6 +21,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | 1 or 2 | Start at the blue hour encounter or The Gathering |
 | 3 | Follow The Hanging River up to the lip or down to the rapids |
 | W or R | Meet the Witness on the wing or on the rock |
+| Z or Q | Approach the lookout or start in profile |
 | A | Fly alongside the Witness at sunset |
 | B | Watch The Last Bird leave and wait for the first to return |
 | K | Watch The Leviathan rise through a bank of cloud |
@@ -92,6 +93,12 @@ Use `#from=1414` to see the approach in ordinary flight. Another visit may come 
 
 The browser’s reduced motion preference starts the gentle mode. Explicitly choosing a spectacle with a key leaves ordinary flight mode. Gentle mode takes precedence. A hidden page stops requesting frames. A still covers reconnection after a graphics context loss.
 
+## From the ledge
+
+Press **Z** for the opening of [Lookout](lookout/README.md). Watch the eye turn towards the inlet and the shoulder rise. The first twelve seconds follow the filmed gesture. A breath and a turn of the head carry the crow into its ordinary watch. The camera draws back, the bird pushes off at 34.6 seconds and the world keeps going. Press **Q** for the close view. A fixed camera holds its place as focus passes to the opposite shore. Gentle motion keeps the bird on the ledge.
+
+Try `#lookout&seed=9801&moment=387022` and stay for two and a half minutes. Watch for a second silhouette in the sky and a lone bird crossing the light. Add `&natural` for the same weather without transformations. For a closer look at the brow in evening light, open `#profile&seed=9801&moment=45694`. Other starting points include sea mist at 871 and moonlight at 8308. These are directed visits. Neither key changes the daily flight.
+
 ## A shared horizon
 
 A single wide window frames the whole inlet. Several windows can share one world. Add a fragment to each local file URL and use a separate visible window per panel.
@@ -124,6 +131,7 @@ Node.js with the built-in test runner is needed for the motion checks and for th
 node --test source/river/*.test.mjs
 python source/river/air_check.py
 python source/river/landing_check.py
+python lookout/check_river.py
 python source/river/last_check.py
 python source/river/cove_check.py
 python source/river/narrows_check.py
