@@ -21,6 +21,14 @@ class Capture(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
 
+    def test_game_module_can_preload_cascade_before_the_render_thread(self):
+        project = json.loads((engine.HERE / engine.PROJECT).read_bytes())
+        modules = {v["Name"]: v["LoadingPhase"] for v in project["Modules"]}
+        self.assertEqual(modules["Lookout"], "PreLoadingScreen")
+        (cascade,) = [p for p in project["Plugins"] if p["Name"] == "Cascade"]
+        self.assertTrue(cascade["Enabled"])
+        self.assertIn("Editor", cascade["TargetAllowList"])
+
     def test_profile_stays_out_of_the_desktop(self):
         with patch.dict(
             os.environ,

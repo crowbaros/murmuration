@@ -10,7 +10,7 @@
     { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] }
   ],
   "Modules": [
-    { "Name": "Lookout", "Type": "Runtime", "LoadingPhase": "Default" }
+    { "Name": "Lookout", "Type": "Runtime", "LoadingPhase": "PreLoadingScreen" }
   ],
   "TargetPlatforms": ["Linux"]
 }

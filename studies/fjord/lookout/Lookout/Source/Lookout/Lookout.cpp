@@ -1,3 +1,16 @@
 #include "Modules/ModuleManager.h"
+#include "Misc/CoreMisc.h"
 
-IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Lookout, "Lookout");
+class FLookoutModule final : public FDefaultGameModuleImpl
+{
+public:
+    void StartupModule() override
+    {
+        if (IsRunningGame())
+        {
+            FModuleManager::Get().LoadModuleBinaryOnly(TEXT("CascadeRuntime"));
+        }
+    }
+};
+
+IMPLEMENT_PRIMARY_GAME_MODULE(FLookoutModule, Lookout, "Lookout");
