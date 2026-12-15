@@ -1,5 +1,6 @@
 use crate::{
     blit::Blit,
+    bookmark::Bookmark,
     flight::Flight,
     frame::View,
     gpu::Renderer,
@@ -7,10 +8,10 @@ use crate::{
     outputs::Outputs,
     pack::Pack,
     presentation::{Feedback, Frame, Timing, Timings},
-    quality::Monitor,
+    quality::{Detail, Monitor},
     timing::{ms, panel_deadline, panel_period},
     wall::{Panel, Wall},
-    world::World,
+    world::{Shot, World},
 };
 use anyhow::{Context, Result, bail, ensure};
 use std::{
@@ -44,6 +45,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let before = Instant::now();
     let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
     let prepared = before.elapsed();
+    let pack_hash = pack.hash.clone();
     drop(pack);
     if options.stats {
         eprintln!(
@@ -57,6 +59,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {
+        pack_hash,
         outputs,
         feedback,
         monitor: options.adaptive.then(|| Monitor::new(&renderer)),
@@ -111,6 +114,7 @@ struct PanelWindow {
     period: Duration,
     next: Instant,
     last: Option<Instant>,
+    picture: Option<(Shot, Detail)>,
     frames: u64,
 }
 
@@ -179,6 +183,7 @@ impl PanelWindow {
             period: player.period,
             next: Instant::now(),
             last: None,
+            picture: None,
             frames: 0,
         })
     }
@@ -253,6 +258,7 @@ impl PanelWindow {
 }
 
 struct Player {
+    pack_hash: String,
     outputs: Option<Outputs>,
     feedback: Option<Feedback>,
     instance: w::Instance,
@@ -412,13 +418,10 @@ impl Player {
         };
         let cpu = Instant::now();
         let elapsed = self.flight.elapsed();
-        let plan = self.flight.views(
-            &self.world,
-            wall.size,
-            &views,
-            elapsed,
-            self.options.samples(),
-        )?;
+        let picture = self.flight.picture(wall.size, elapsed);
+        let plan = self
+            .flight
+            .views(&self.world, &picture, &views, self.options.samples())?;
         let gpu = &mut self.renderer;
         let mut cmd = gpu.device.create_command_encoder(&Default::default());
         gpu.encode(
@@ -496,6 +499,9 @@ impl Player {
                     paths: plan.paths,
                 };
                 log.record(id, time, format_args!("{detail:?}"))?;
+            }
+            if self.options.bookmarks.is_some() {
+                peer.picture = Some((picture.clone(), detail));
             }
             peer.last = Some(now);
         }
@@ -594,9 +600,26 @@ impl ApplicationHandler for Player {
                 let key = match event.logical_key {
                     Key::Character(raw) => raw.chars().next().map(|k| k.to_ascii_lowercase()),
                     Key::Named(NamedKey::Space) => Some(' '),
+                    Key::Named(NamedKey::ArrowLeft) => Some('['),
+                    Key::Named(NamedKey::ArrowRight) => Some(']'),
                     _ => None,
                 };
-                if key == Some('f') && !self.options.span {
+                if key == Some('h') {
+                    if let (Some(dir), Some((picture, detail))) =
+                        (&self.options.bookmarks, &peer.picture)
+                    {
+                        let entry = Bookmark::new(
+                            picture,
+                            *detail,
+                            self.options.single_sample,
+                            &self.pack_hash,
+                        );
+                        match entry.save(dir) {
+                            Ok(name) => eprintln!("Saved {name}"),
+                            Err(error) => eprintln!("Cannot save the bookmark. {error}"),
+                        }
+                    }
+                } else if key == Some('f') && !self.options.span {
                     let fullscreen = peer.window.fullscreen().is_none();
                     peer.window
                         .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));

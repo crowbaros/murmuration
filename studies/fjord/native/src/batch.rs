@@ -83,7 +83,8 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             index
         } as f64
             / options.fps as f64;
-        let plan = flight.views(&world, layout.size, &views, elapsed, options.samples())?;
+        let picture = flight.picture(layout.size, elapsed);
+        let plan = flight.views(&world, &picture, &views, options.samples())?;
         let planned = Instant::now();
         let mut encoder = renderer.device.create_command_encoder(&Default::default());
         renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;

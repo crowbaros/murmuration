@@ -166,6 +166,14 @@ The test compares each captured panel with the corresponding crop. For matching 
 
 Add `--native-panels` to also draw each panel directly at its own output size. The [single-panel capture](../native/README.md#capture-one-panel-at-its-own-resolution) keeps the wall dimensions and the camera. This second comparison checks every output pixel, including on displays at a lower scale. A mismatched image size fails the check. The `native` entry for each panel in `summary.json` gives the full-size result. Use a new run directory for a repeat.
 
+### Replay a bookmark
+
+The [bookmark check](test_replay.py) opens a paused native window in a private Wayland session. It saves the same picture before and after a thirty-second jump back and forward. It also renders the two saved times at a common instant and compares each with the original display capture. The test needs grim, wtype and the same private compositor as the panorama check.
+
+```sh
+FJORD_NATIVE="$PLAYER" FJORD_PACK="$PACK" python3 -m unittest test_replay
+```
+
 ### Compare live players
 
 Use [playback.py](playback.py) for the same full-screen Wayland trial in each player on one private output. Each run uses the same cue, seed, world clock rate, pixel dimensions, full detail and cap. Each process starts independently and follows elapsed time. The first player rotates between shots. The default keeps the first three seconds as warmup, then measures a minute so that the opening of The Passage and the close pass in Blue hour both fall inside their trials.

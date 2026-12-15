@@ -41,7 +41,7 @@ impl Flight {
             width,
             height,
             moment,
-            time: moment + options.at,
+            time: options.replay_time.unwrap_or(moment) + options.at,
             cue: options.cue.clone(),
             seed: options.seed,
             locked: options.locked,
@@ -72,22 +72,23 @@ impl Flight {
         self.shot.time + rate(self.shot.reduced) * elapsed
     }
 
-    pub fn views(
-        &self,
-        world: &World,
-        size: [u32; 2],
-        views: &[View],
-        elapsed: f64,
-        samples: u32,
-    ) -> Result<Plan> {
-        let [width, height] = size;
-        let request = Shot {
+    pub fn picture(&self, [width, height]: [u32; 2], elapsed: f64) -> Shot {
+        Shot {
             width,
             height,
             time: self.time(elapsed),
             ..self.shot.clone()
-        };
-        let mut scene = world.scene(&request)?;
+        }
+    }
+
+    pub fn views(
+        &self,
+        world: &World,
+        request: &Shot,
+        views: &[View],
+        samples: u32,
+    ) -> Result<Plan> {
+        let mut scene = world.scene(request)?;
         self.detail.apply(&mut scene);
         Plan::new(&scene, views, samples, self.shot.limit)
     }
@@ -102,6 +103,11 @@ impl Flight {
             ' ' => {
                 self.anchor();
                 self.paused = !self.paused;
+            }
+            '[' | ']' => {
+                let seconds = if key == '[' { -30. } else { 30. };
+                self.anchor();
+                self.shot.time += rate(self.shot.reduced) * seconds;
             }
             'c' => self.shot.locked = !self.shot.locked,
             'm' => {

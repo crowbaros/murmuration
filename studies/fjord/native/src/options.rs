@@ -32,6 +32,16 @@ pub struct Options {
         help = "Scene data, defaults to Fjord.pack beside this executable"
     )]
     pub pack: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "DIRECTORY",
+        help = "Press H to keep the last submitted picture as a scene bookmark"
+    )]
+    pub bookmarks: Option<PathBuf>,
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Return to a scene bookmark, optionally shifted in world seconds by --at")]
+    pub replay: Option<PathBuf>,
+    #[arg(skip)]
+    pub replay_time: Option<f64>,
     #[arg(long, value_parser=parse_size, value_name="WxH", help="Canvas in pixels, default 1280x720 in a window or 1920x1080 offline")]
     pub size: Option<[u32; 2]>,
     #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
@@ -140,7 +150,7 @@ fn parse_panel(text: &str) -> Result<[u32; 4]> {
     Ok([x.parse()?, y.parse()?, w, h])
 }
 
-fn time(s: &str) -> Result<f64> {
+pub fn time(s: &str) -> Result<f64> {
     let t = s.parse::<f64>()?;
     ensure!(t.abs() < 1e10, "time is outside the supported range");
     Ok(t)
@@ -156,6 +166,22 @@ pub fn epoch() -> f64 {
 
 impl Options {
     pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.bookmarks.is_none() || (self.task == Task::Watch && !self.idle),
+            "--bookmarks requires an interactive window"
+        );
+        ensure!(
+            self.replay.is_none() || matches!(self.task, Task::Watch | Task::Still | Task::Record),
+            "--replay requires watch, still or record"
+        );
+        if let Some(replay) = &self.replay {
+            ensure!(
+                self.timings.as_ref() != Some(replay)
+                    && self.feedback.as_ref() != Some(replay)
+                    && !(self.task == Task::Still && &self.output == replay),
+                "keep the bookmark separate from the output files"
+            );
+        }
         ensure!(
             self.feedback.is_none() || self.feedback != self.timings,
             "use separate files for frame submissions and compositor feedback"
@@ -238,6 +264,50 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+
+    #[test]
+    fn bookmarks_are_explicit_and_only_saved_while_watching() {
+        let parse = |args| Options::try_parse_from(args).map(|options| options.check());
+        assert!(
+            parse(vec!["fjord", "--bookmarks", "shots"])
+                .unwrap()
+                .is_ok()
+        );
+        for task in ["still", "record", "track", "bench", "inspect"] {
+            assert!(
+                parse(vec!["fjord", task, "--bookmarks", "shots"])
+                    .unwrap()
+                    .is_err()
+            );
+        }
+        assert!(
+            parse(vec!["fjord", "--idle", "--bookmarks", "shots"])
+                .unwrap()
+                .is_err()
+        );
+        for task in ["watch", "still", "record"] {
+            assert!(
+                parse(vec!["fjord", task, "--replay", "wing.json", "--at", "-30"])
+                    .unwrap()
+                    .is_ok()
+            );
+        }
+        for task in ["inspect", "track", "bench"] {
+            assert!(
+                parse(vec!["fjord", task, "--replay", "wing.json"])
+                    .unwrap()
+                    .is_err()
+            );
+        }
+        for (name, value) in [
+            ("--cue", "great"),
+            ("--moment", "100"),
+            ("--seed", "1"),
+            ("--detail", "low"),
+        ] {
+            assert!(parse(vec!["fjord", "--replay", "wing.json", name, value]).is_err());
+        }
     }
 
     #[test]

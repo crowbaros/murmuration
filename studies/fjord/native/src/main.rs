@@ -1,4 +1,5 @@
 mod batch;
+mod bookmark;
 mod flight;
 mod gpu;
 mod options;
@@ -17,9 +18,12 @@ use std::time::Instant;
 
 fn main() -> Result<()> {
     let start = Instant::now();
-    let options = Options::parse();
-    options.check()?;
+    let mut options = Options::parse();
     let pack = pack::Pack::open(&options.pack_path()?)?;
+    if let Some(file) = &options.replay {
+        bookmark::Bookmark::read(file, &pack.hash)?.restore(&mut options)?;
+    }
+    options.check()?;
     if options.task == Task::Inspect {
         println!("{}", pack.manifest);
         return Ok(());

@@ -3,7 +3,10 @@ use anyhow::Result;
 use clap::ValueEnum;
 use std::{sync::mpsc, time::Duration};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
 pub enum Detail {
     #[default]
     Full,

@@ -30,6 +30,8 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | Keys | Direction |
 | --- | --- |
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |
+| ←, → | Move back or forward thirty seconds, including while paused |
+| H | Keep the last picture sent to this window when `--bookmarks` is enabled |
 | C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
 | 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
 | G, O, E, P | The Great Crow, The Awakening, The Eclipse, The Passage |
@@ -50,6 +52,25 @@ Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins
 Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
+
+### Keep a moment
+
+Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is 14.4 world seconds in gentle mode. **0** rejoins the current world clock.
+
+For a repeatable example, start with an empty `moments` folder or let the player create it. Press **H** while the Witness is paused, then **Esc**. The second command starts thirty world seconds earlier. The last two commands open the saved instant and render a still.
+
+```sh
+./fjord --bookmarks moments --moment 387108 --at 40.25 --paused
+./fjord --replay moments/Fjord-387148.25-1.json --at -30
+./fjord --replay moments/Fjord-387148.25-1.json --paused --span
+./fjord still --replay moments/Fjord-387148.25-1.json --output wing.png
+```
+
+The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. The file contains no desktop pixels, paths, monitor identifiers or display positions. Idle previews always dismiss on a key and cannot save bookmarks.
+
+The saved time belongs to the last picture submitted to the focused window. The compositor may still be presenting an earlier one. For a precise choice, pause and wait for the picture to settle before pressing **H**. Live replay fits the current displays. `still` and `record` default to the saved canvas as one continuous view. Use `--size` for another framing or [select a panel](#capture-one-panel-at-its-own-resolution). On a different GPU the pixels may vary.
+
+`--at` shifts the saved time in world seconds. Playback runs forward from the chosen instant. The file supplies `--cue`, `--moment`, `--seed` and `--detail`. You can still add `--locked`, `--gentle`, `--dim` or `--natural` when reopening a flight. See the [private Wayland replay check](../trial/README.md#replay-a-bookmark).
 
 ### Background detail
 
