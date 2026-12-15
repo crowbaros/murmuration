@@ -14,7 +14,7 @@ from measure import godot_command, wayland
 
 from .shots import FILMS, LIBRARY, RATE
 
-SECTION = 120 * RATE
+SECTION = {"native": 120 * RATE, "godot": 4 * RATE}
 MP4 = [
     "-movflags",
     "+faststart+write_colr",
@@ -340,19 +340,20 @@ def finish(clip, final, rec):
     clip.replace(final)
 
 
-def long_take(args, name, rec, log, clip):
+def long_take(args, name, rec, log, clip, env):
     folder = args.output / "segments" / name
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
-    for index, shot in enumerate(sections(rec["shot"], SECTION)):
+    length = SECTION[args.engine]
+    for index, shot in enumerate(sections(rec["shot"], length)):
         dest = folder / f"{index:04}.mp4"
         info = {**rec, "shot": shot}
         if not finished(dest, info):
             temp = clip.parent / dest.name
-            render(args, shot, log, temp, None)
+            render(args, shot, log, temp, env)
             finish(temp, dest, info)
         print(
-            name, "verified through frame", index * SECTION + shot["frames"], flush=True
+            name, "verified through frame", index * length + shot["frames"], flush=True
         )
         lines.append(f"file {dest.name}\n")
     playlist = folder / "sections.ffconcat"
@@ -464,8 +465,8 @@ def record(args, film, fixed, env):
                     check=True,
                     timeout=300,
                 )
-            elif args.engine == "native" and shot["frames"] > SECTION:
-                long_take(args, name, rec, log, clip)
+            elif args.engine in SECTION and shot["frames"] > SECTION[args.engine]:
+                long_take(args, name, rec, log, clip, env)
             else:
                 render(args, shot, log, clip, env)
         finish(clip, final, rec)

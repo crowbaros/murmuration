@@ -258,6 +258,63 @@ class Screening(unittest.TestCase):
                 self.assertEqual(meta["shot"], film.shot(True))
                 self.assertEqual(meta["sha256"], sha(final))
 
+    def test_godot_resumes_after_an_interrupted_section_in_the_same_view(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("films", "logs", "runtime"):
+                (root / name).mkdir()
+            for name in ("pack", "godot", "runtime/libfjord_godot.so"):
+                (root / name).write_bytes(name.encode())
+            args = SimpleNamespace(
+                output=root,
+                godot=root / "godot",
+                pack=root / "pack",
+                engine="godot",
+                codec="libx264",
+            )
+            film = replace(next(f for f in LIBRARY if f.name == "moonlit"), frames=481)
+            attempts = []
+            compositor = {"WAYLAND_DISPLAY": "test"}
+
+            def draw(_args, shot, log, clip, env):
+                self.assertIs(env, compositor)
+                self.assertTrue(shot["locked"])
+                self.assertEqual(shot["moment"], film.moment)
+                attempts.append((shot["at"] - film.start, shot["frames"]))
+                if len(attempts) == 2:
+                    raise subprocess.TimeoutExpired("engine", 1)
+                clip.write_bytes(str(shot["at"]).encode())
+
+            def join(cmd, **kwargs):
+                self.assertEqual(cmd[cmd.index("-c:v") + 1], "copy")
+                Path(cmd[-1]).write_bytes(b"movie")
+
+            with (
+                patch("screening.capture.GODOT", root),
+                patch("screening.capture.scene_hash", return_value="matching"),
+                patch("screening.capture.render", side_effect=draw),
+                patch("screening.capture.verify", return_value={}),
+                patch("screening.capture.subprocess.run", side_effect=join) as combine,
+            ):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    record(args, film, True, compositor)
+                self.assertEqual(attempts, [(0, 240), (4, 240)])
+                (root / "runtime/libfjord_godot.so").write_bytes(b"replacement")
+                with self.assertRaises(ValueError):
+                    record(args, film, True, compositor)
+                (root / "runtime/libfjord_godot.so").write_bytes(
+                    b"runtime/libfjord_godot.so"
+                )
+                record(args, film, True, compositor)
+                combine.assert_called_once()
+                self.assertEqual(attempts[2:], [(4, 240), (8, 1)])
+                final = root / "films/godot-moonlit-shore.mp4"
+                self.assertEqual(final.read_bytes(), b"movie")
+                self.assertEqual(
+                    json.loads(final.with_suffix(".json").read_text())["shot"],
+                    film.shot(True),
+                )
+
     def test_hung_godot_segment_is_retried_once_before_encoding(self):
         shot = dict(FILMS[0].shot(False), width=1, height=1, frames=1)
         attempts = []
