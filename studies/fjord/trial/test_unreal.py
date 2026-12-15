@@ -153,6 +153,69 @@ class StagedFlight(unittest.TestCase):
                 "StorageImage-FormatMismatch" in text, "Vulkan storage format mismatch"
             )
 
+    def test_exposure_combines_linear_light_across_engine_frame_boundaries(self):
+        game, pack = (
+            Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            job = folder / "flight.json"
+            log = folder / "runtime.log"
+            raw = folder / "wing.rgba"
+            final = folder / "wing.png"
+            shot = {
+                "cue": "encounter",
+                "moment": 691,
+                "at": 34.15,
+                "fps": 60,
+                "width": 640,
+                "height": 360,
+            }
+            take = dict(
+                shot, frames=10, exposures=5, shutter=168, raw=str(raw), png=str(final)
+            )
+            requests = [take]
+            markers = {}
+            for frame in (0, 4, 5, 9):
+                paths = []
+                for i in range(5):
+                    at = shot["at"] + frame / 60 + (i - 2) * 168 / (360 * 5 * 60)
+                    path = folder / f"{frame}-{i}.png"
+                    requests.append(dict(shot, at=at, png=str(path)))
+                    paths.append(path)
+                markers[frame] = paths
+            job.write_text(json.dumps(requests))
+            with wayland.desktop(folder, folder) as env, log.open("wb") as out:
+                subprocess.run(
+                    unreal.capture(game, pack, job),
+                    env=unreal.environment(env),
+                    timeout=60,
+                    stdout=out,
+                    stderr=out,
+                    check=True,
+                )
+            unreal.verify(log.read_text(), sha(pack), [10] + [1] * 20)
+            frames = np.fromfile(raw, dtype="u1").reshape(10, 360, 640, 4)
+            with Image.open(final) as still:
+                np.testing.assert_array_equal(
+                    frames[-1, :, :, :3], still.convert("RGB")
+                )
+            for index, paths in markers.items():
+                pictures = []
+                for path in paths:
+                    with Image.open(path) as still:
+                        pictures.append(np.asarray(still.convert("RGB")))
+                x = np.stack(pictures) / 255.0
+                light = np.where(
+                    x > 0.04045, ((x + 0.055) / 1.055) ** 2.4, x / 12.92
+                ).mean(axis=0)
+                image = 255 * np.where(
+                    light > 0.0031308, 1.055 * light ** (1 / 2.4) - 0.055, 12.92 * light
+                )
+                actual = frames[index, :, :, :3]
+                self.assertGreater(np.max(np.abs(image - pictures[2])), 2)
+                self.assertLessEqual(np.max(np.abs(actual - np.rint(image))), 1)
+
     def test_recording_yields_engine_frames_without_losing_world_time(self):
         game, pack = (
             Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")

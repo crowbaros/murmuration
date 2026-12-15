@@ -1,5 +1,6 @@
 #include "FjordBatch.h"
 #include "FjordClock.h"
+#include "Async/ParallelFor.h"
 #include "HAL/PlatformFileManager.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
@@ -11,7 +12,7 @@ FObject Settings(const FObject& Job)
 {
     auto Spec = Parse(TEXT(R"({"width":1920,"height":1080,"cue":"gathering","seed":9801,"samples":4,
         "panels":[],"locked":false,"gentle":false,"dim":false,"natural":false,"fps":60,"at":0,
-        "frames":1,"warmup":0,"paced":false})"));
+        "frames":1,"warmup":0,"paced":false,"exposures":1,"shutter":168})"));
     Spec->Values.Append(Job->Values);
     Spec->SetNumberField(TEXT("limit"), GetMax2DTextureDimension());
     return Spec;
@@ -32,9 +33,62 @@ static void Write(IFileHandle& File, const FString& Text)
     verify(File.Write(reinterpret_cast<const uint8*>(Bytes.Get()), Bytes.Length()));
 }
 
+struct FExposure
+{
+    const int32 Samples;
+    const double Angle;
+    int32 Index = 0;
+    TArray<FLinearColor> Light;
+
+    explicit FExposure(const FObject& Shot)
+        : Samples(Shot->GetIntegerField(TEXT("exposures")))
+        , Angle(Shot->GetNumberField(TEXT("shutter")))
+    {
+        check(Samples >= 1 && Samples <= 32 && Angle > 0. && Angle <= 360.);
+        checkf(Samples == 1 ||
+            (!Shot->HasField(TEXT("csv")) && !Shot->GetBoolField(TEXT("paced")) &&
+             Shot->GetIntegerField(TEXT("warmup")) == 0 &&
+             (Shot->HasField(TEXT("raw")) ||
+              (Shot->HasField(TEXT("png")) && Shot->GetIntegerField(TEXT("frames")) == 1))),
+            TEXT("Multiple exposures require an unpaced recording or still without a timing table or warmup"));
+    }
+
+    double Offset() const
+    {
+        return ((Index + 0.5) / Samples - 0.5) * Angle / 360.;
+    }
+
+    bool Resolve(TArray<FColor>& Pixels)
+    {
+        if (Samples == 1) return true;
+        const int32 Size = Pixels.Num();
+        if (Index == 0) Light.SetNumUninitialized(Size);
+        const bool Last = Index + 1 == Samples;
+        const float Weight = 1.f / Samples;
+        constexpr int32 Block = 16384;
+        ParallelFor(FMath::DivideAndRoundUp(Size, Block), [&](int32 Chunk)
+        {
+            const int32 Begin = Chunk * Block;
+            const int32 End = FMath::Min(Begin + Block, Size);
+            for (int32 I = Begin; I < End; ++I)
+            {
+                const auto Value = FLinearColor::FromSRGBColor(Pixels[I]);
+                if (Index == 0) Light[I] = Value;
+                else Light[I] += Value;
+                if (Last) Light[I] *= Weight;
+            }
+            if (Last)
+                ConvertFLinearColorsToFColorSRGB(Light.GetData() + Begin, Pixels.GetData() + Begin, End - Begin);
+        });
+        Index = Last ? 0 : Index + 1;
+        return Last;
+    }
+};
+
 struct FTake
 {
     FObject Shot;
+    FExposure Exposure;
     double Moment;
     int32 Warmup;
     int32 Frame;
@@ -58,6 +112,7 @@ struct FTake
 
 FTake::FTake(FScene& Scene, const FObject& Job)
     : Shot(Settings(Job))
+    , Exposure(Shot)
     , Moment(FCString::Atod(*Scene.Director.Request("direct", Encode(Shot)).Text()))
     , Warmup(Shot->GetIntegerField(TEXT("warmup")))
     , Frame(-Warmup)
@@ -94,6 +149,7 @@ void FTake::Step(FCommands& Commands, FScene& Scene)
     double Start = FPlatformTime::Seconds();
     Next = (Start >= Next + 2. / Fps ? Start : Next) + 1. / Fps;
     double At = Base + Rate * (Frame < 0 ? Frame + Warmup : Frame) / Fps;
+    if (Exposure.Samples > 1) At += Rate * Exposure.Offset() / Fps;
     const uint8* Uniforms = Scene.Sample(At);
     double Planned = FPlatformTime::Seconds();
     Clock.Begin(Commands);
@@ -114,6 +170,7 @@ void FTake::Step(FCommands& Commands, FScene& Scene)
     if (Frame >= 0 && (Video || (Frame == Count - 1 && !Image.IsEmpty())))
     {
         auto Pixels = Scene.Capture(Commands, Shot);
+        if (!Exposure.Resolve(Pixels)) return;
         if (Frame == Count - 1 && !Image.IsEmpty())
         {
             TArray64<uint8> PNG;

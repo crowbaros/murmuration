@@ -51,6 +51,24 @@ The project sets `r.Vulkan.CpuWaitForFence=1` so the CPU waits for the swapchain
 
 The fixed-step trial waits for each GPU submission. A Vulkan query pool brackets the scene commands and converts ticks using the device timestamp period. The RHI completion query serves only as a fence. Saving video includes readback and transfer costs, so record motion separately from the timing trials.
 
+### Photograph a wing stroke
+
+The capture job accepts `exposures` from 1 to 32 and a `shutter` angle greater than zero through 360 degrees. The defaults are one instant per picture and 168 degrees. The angle has no effect with one instant. The separate `samples` setting controls spatial antialiasing.
+
+For several exposures, give the job a `raw` destination or request a single frame as a PNG. Omit the timing table and leave pacing and warmup off. For a still of the Witness over the headland, use the following job with your own absolute PNG destination.
+
+```json
+[{
+  "cue": "", "moment": 387108, "at": 40.25, "seed": 9801,
+  "width": 3840, "height": 1600, "fps": 60, "frames": 1,
+  "exposures": 7, "shutter": 54, "png": "/absolute/path/wing.png"
+}]
+```
+
+Each picture is centred on its original world time. The exposure lasts `shutter / (360 × fps)` seconds of playback. The game draws the whole scene at the midpoint of each equal subdivision, decodes the sRGB samples to linear light, averages them and encodes one sRGB picture. The first subdivision may precede the requested instant. Gentle motion scales the world interval along with the rest of the shot. A partial accumulation carries across engine frames.
+
+This is an offline operation. It multiplies the drawing and readback work by the number of exposures and adds a 16-byte accumulator per output pixel. It has no effect on the live window or the comparison films.
+
 ## Credits and use
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [scene and input credits](../FLIGHT.md#credits). Vulkan viewport and comparison tools assisted by OpenAI GPT-6.3-astra in Codex. Original code and documentation under [MIT](../../../LICENSE).
