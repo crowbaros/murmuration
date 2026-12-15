@@ -14,6 +14,8 @@ SHOTS = [
     ("encounter", 691, 34.3),
     ("gathering", 590, 41),
     ("landing", 1275, 21.7),
+    (None, 267, 25.25),
+    (None, 25409, 23.65),
     ("lookout", 387108, 5.65),
     ("profile", 387108, 3.1666666666666665),
     ("crosswind", 1200, 58.35),
@@ -28,14 +30,13 @@ SHOTS = [
 
 
 def render(args, cue, moment, at, split):
-    file = args.output / (("pair-" if split else "") + cue + ".png")
+    name = cue or f"rest-{moment}"
+    file = args.output / (("pair-" if split else "") + name + ".png")
     invoke = [
         args.binary.resolve(),
         "still",
         "--pack",
         args.pack,
-        "--cue",
-        cue,
         "--moment",
         str(moment),
         "--at",
@@ -45,6 +46,10 @@ def render(args, cue, moment, at, split):
         "--output",
         file,
     ]
+    if cue:
+        invoke.extend(["--cue", cue])
+    else:
+        invoke.extend(["--portrait-area", "1103x900+817+90"])
     if split:
         invoke.extend(["--panels", "817x1080+0+0,1103x1080+817+0"])
     subprocess.run(invoke, check=True, timeout=90)
@@ -59,10 +64,19 @@ def verify(args):
     results = {}
     try:
         for cue, moment, at in SHOTS:
-            frame = camera.fetch(at, moment, cue, 9801)
+            name = cue or f"rest-{moment}"
+            options = (
+                {}
+                if cue
+                else {"portrait": [817 / 1920, 90 / 1080, 1103 / 1920, 900 / 1080]}
+            )
+            frame = camera.fetch(at, moment, cue, 9801, **options)
+            if not cue:
+                assert frame["vigil"]["uLookout"][0] == 1
+                assert frame["vigil"]["uLookLens"][2] > 0
             camera.paint(frame)
             reference = camera.read()
-            assert cv.imwrite(str(args.output / f"reference-{cue}.png"), reference)
+            assert cv.imwrite(str(args.output / f"reference-{name}.png"), reference)
             single = render(args, cue, moment, at, False)
             pair = render(args, cue, moment, at, True)
             delta = cv.absdiff(reference, single)
@@ -70,16 +84,16 @@ def verify(args):
             error = float(delta.mean())
             fraction = float(np.mean(delta.max(axis=2) > 12))
             edge = seams[:, 809:825]
-            results[cue] = {
+            results[name] = {
                 "mean": error,
                 "over_12": fraction,
                 "seam_mean": float(edge.mean()),
                 "seam_peak": int(edge.max()),
                 "pair_over_5": float(np.mean(seams > 5)),
             }
-            print(cue, results[cue], flush=True)
-            assert error < 0.6 and fraction < 0.01, cue
-            assert edge.mean() < 0.25 and np.mean(seams > 5) < 0.001, cue
+            print(name, results[name], flush=True)
+            assert error < 0.6 and fraction < 0.01, name
+            assert edge.mean() < 0.25 and np.mean(seams > 5) < 0.001, name
     finally:
         camera.close()
     (args.output / "reference.json").write_text(json.dumps(results, indent=2) + "\n")

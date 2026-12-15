@@ -18,6 +18,7 @@ import { falls, alongRiver, riverEye, liftTime } from './falls.mjs'
 import { shoreAt } from './promontory.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
+import { fromStone, linger } from './lookout.mjs'
 import { lastBird, alone, tide } from './last.mjs'
 import { diveTime, followTurn, narrows, visitNarrows, straitAt, reachAt } from './narrows.mjs'
 import { channel, inletVisit, coveAt, shoals } from './cove.mjs'
@@ -767,6 +768,8 @@ function score(t, width, height, options = {}) {
         ? { ...current, site: directed.seed, arrive: true, depart: true }
         : directed
   }
+  const rest = current && (visit === current || visit?.site != null) ? linger(t, current) : null
+  const portraitLens = rest && !fixed ? rest.lens : fromStone(t, directed, fixed)
   const groups = families(air, events, cue, reduced).filter(
     (g) => !pursuit || Math.abs(g.at - pursuit.at) >= 18
   )
@@ -777,7 +780,19 @@ function score(t, width, height, options = {}) {
     t,
     span,
     rise,
-    { ...options, aspect, site, finale, cove, strait, divide: upland, pursuit, river, coast },
+    {
+      ...options,
+      aspect,
+      site,
+      finale,
+      cove,
+      strait,
+      divide: upland,
+      pursuit,
+      river,
+      coast,
+      portraitLens,
+    },
     sky,
     events,
     groups
@@ -872,6 +887,8 @@ function score(t, width, height, options = {}) {
     passes,
     events,
     visit,
+    rest,
+    portraitLens,
     gate,
     hold,
     groups,

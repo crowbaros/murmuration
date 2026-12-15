@@ -118,7 +118,7 @@ impl Bookmark {
             "invalid bookmarked canvas"
         );
         if let Some(area) = entry.portrait_area {
-            crate::options::check_portrait(entry.canvas, entry.cue.as_deref(), area)?;
+            crate::options::check_portrait(entry.canvas, area)?;
         }
         Ok(entry)
     }
@@ -233,6 +233,25 @@ mod tests {
     }
 
     #[test]
+    fn an_unprompted_portrait_retains_its_panel_after_a_cue_or_on_the_clock() {
+        for cue in [None, Some("great".to_owned())] {
+            let mut shot = sample();
+            shot.cue = cue;
+            shot.time = 292.25;
+            shot.moment = 0.;
+            shot.portrait_area = Some([2304, 608, 5120, 2880]);
+            let mark = Bookmark::new(&shot, Detail::Full, false, "pack");
+            let bytes = serde_json::to_vec(&mark).unwrap();
+            let entry = Bookmark::decode(&bytes, "pack").unwrap();
+            let mut opts = Options::try_parse_from(["fjord", "still"]).unwrap();
+            entry.restore(&mut opts).unwrap();
+            opts.check().unwrap();
+            assert_eq!(opts.portrait_area, shot.portrait_area);
+            assert_eq!(opts.cue, shot.cue);
+        }
+    }
+
+    #[test]
     fn a_portrait_follows_its_canvas_and_can_be_recomposed() {
         let mut shot = sample();
         shot.cue = Some("profile".into());
@@ -279,7 +298,7 @@ mod tests {
             ("origin_s", serde_json::json!("1e25")),
             ("origin_s", serde_json::Value::Null),
             ("cue", serde_json::Value::Null),
-            ("portrait_area", serde_json::json!([0, 0, 400, 400])),
+            ("portrait_area", serde_json::json!([9727, 0, 400, 400])),
             ("output", serde_json::json!("image.png")),
         ] {
             let old = record[key].take();

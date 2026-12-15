@@ -255,7 +255,7 @@ test('a panel choice leaves ordinary visits and flight alone', () => {
   }
 })
 
-test('undirected visits and other shots keep the ordinary lens and materials', () => {
+test('the roost, landing and Last Bird cues keep their own lens and materials', () => {
   for (const name of ['roost', 'landing', 'last']) {
     const { pose } = visit(name)(18)
     assert.equal(pose.uLookout[0], 0)

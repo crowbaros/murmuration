@@ -65,6 +65,13 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 [Lookout](../lookout/README.md) begins with the same twelve seconds of gestures as the Blender and Unreal cameras. The shot continues in [the living inlet](../FLIGHT.md#from-the-ledge). The fixed view shifts focus as the crow departs. The first two commands meet a bank on its own schedule. Expect The Great Crow at about 1 minute 50 seconds, with a close pass sixteen seconds later. Use `--natural` to leave out the transformation.
 
+A longer landing or rest can become a close view on the [ordinary clock](../FLIGHT.md#a-return-on-the-clock). Try the first command for a landing, a glance towards the water and a departure. The second sets a stationary lens on the same ledge before the arrival. Change `267` to `25409` in either command to follow the turn into the wing by moonlight. Each visit continues into the ongoing flight.
+
+```sh
+./fjord --moment 267
+./fjord --cue lookout --locked --moment 0 --at 267
+```
+
 ### Keep a moment
 
 Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is 14.4 world seconds in gentle mode. **0** rejoins the current world clock.
@@ -109,9 +116,9 @@ For a manual layout, give the full virtual canvas and one crop per monitor in le
 
 ### Frame the Witness across displays
 
-With `--span`, **Z** and **Q** put the portrait on the panel with most room for the 2.4∶1 camera. The player compares the width available at each panel’s height in common canvas units. For a tie, it prefers the panel nearest the centre of the desk, then the one farther left, then the upper one. All outputs use this choice even if only one is ready to draw. The shore and the rest of the flock continue across the desk.
+With `--span`, spontaneous close views, **Z** and **Q** put the portrait on the panel with most room for the 2.4∶1 camera. The player compares the width available at each panel’s height in common canvas units. For a tie, it prefers the panel nearest the centre of the desk, then the one farther left, then the upper one. All outputs use this choice even if only one is ready to draw. The shore and the rest of the flock continue across the desk.
 
-For `still` and `record`, choose the rectangle explicitly with `--portrait-area`. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw. For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
+For `still` and `record`, choose the rectangle explicitly with `--portrait-area`. It can frame a scheduled visit at any point in a recording, even long after a directed shot ends. It only affects portraits. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw. For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
 
 ```sh
 ./fjord still --cue profile --at 5.65 --size 3840x1350 \
@@ -199,7 +206,7 @@ python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 ```
 
-The reference test checks fifteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
+The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 
 ## Credits
 

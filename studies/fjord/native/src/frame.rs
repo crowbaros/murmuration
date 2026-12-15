@@ -208,6 +208,8 @@ fn dense(flock: &Value) -> bool {
 
 #[derive(Serialize)]
 pub struct Plan {
+    #[serde(skip)]
+    pub portrait: bool,
     pub passes: Vec<Pass>,
     pub paths: usize,
     pub draws: usize,
@@ -332,6 +334,10 @@ impl Plan {
         }
         let draws = passes.iter().map(|p| p.draws.len()).sum();
         Ok(Self {
+            portrait: scene
+                .vigil
+                .as_ref()
+                .is_some_and(|v| v["uLookout"][0].as_f64() == Some(1.)),
             passes,
             paths,
             draws,

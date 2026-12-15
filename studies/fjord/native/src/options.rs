@@ -46,7 +46,7 @@ pub struct Options {
     pub size: Option<[u32; 2]>,
     #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
     pub panels: Vec<[u32; 4]>,
-    #[arg(long, value_parser=parse_panel, value_name="WxH+X+Y", help="Frame the lookout or profile portrait on one part of a still or recording")]
+    #[arg(long, value_parser=parse_panel, value_name="WxH+X+Y", help="Frame directed and spontaneous portraits on one part of a still or recording")]
     pub portrait_area: Option<[u32; 4]>,
     #[arg(
         long,
@@ -174,15 +174,7 @@ pub fn epoch() -> f64 {
         - 1767225600.
 }
 
-pub fn is_portrait(cue: Option<&str>) -> bool {
-    matches!(cue, Some("lookout" | "profile"))
-}
-
-pub fn check_portrait(size: [u32; 2], cue: Option<&str>, area: [u32; 4]) -> Result<()> {
-    ensure!(
-        is_portrait(cue),
-        "portrait area requires lookout or profile"
-    );
+pub fn check_portrait(size: [u32; 2], area: [u32; 4]) -> Result<()> {
     ensure!(
         crate::frame::inside(size, area),
         "portrait area outside canvas"
@@ -255,7 +247,7 @@ impl Options {
                 matches!(self.task, Task::Still | Task::Record),
                 "--portrait-area requires still or record"
             );
-            check_portrait(layout.size, self.cue.as_deref(), area)?;
+            check_portrait(layout.size, area)?;
         }
         Ok(())
     }
@@ -432,7 +424,21 @@ mod tests {
                     assert!(parse(task, cue, invalid).check().is_err());
                 }
             }
-            assert!(parse(task, "great", area).check().is_err());
+            let clock = Options::try_parse_from([
+                "fjord",
+                task,
+                "--moment",
+                "292.25",
+                "--size",
+                "3840x2560",
+                "--portrait-area",
+                area,
+            ])
+            .unwrap();
+            clock.check().unwrap();
+            assert_eq!(clock.portrait_area, Some([1440, 100, 2400, 1350]));
+            parse(task, "great", area).check().unwrap();
+            assert!(parse(task, "great", "2400x1350+1441+100").check().is_err());
         }
         for task in ["watch", "track", "bench", "inspect"] {
             assert!(parse(task, "profile", area).check().is_err());

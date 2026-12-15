@@ -419,12 +419,13 @@ impl Player {
         let cpu = Instant::now();
         let elapsed = self.flight.elapsed();
         let mut picture = self.flight.picture(wall.size, elapsed);
-        if crate::options::is_portrait(picture.cue.as_deref()) {
-            picture.portrait_area = wall.portrait_area();
-        }
+        picture.portrait_area = wall.portrait_area();
         let plan = self
             .flight
             .views(&self.world, &picture, &views, self.options.samples())?;
+        if !plan.portrait {
+            picture.portrait_area = None;
+        }
         let gpu = &mut self.renderer;
         let mut cmd = gpu.device.create_command_encoder(&Default::default());
         gpu.encode(

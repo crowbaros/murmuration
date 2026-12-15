@@ -32,6 +32,8 @@ The fixed version of the profile leaves extra room above the head for later visi
 
 After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
 
+The camera can also find the Witness during [a long rest](../FLIGHT.md#a-return-on-the-clock). In those shots the bird keeps its own movements. The flight check projects the eye, bill and crown and tests whether the ledge reaches the lower edge of the frame during seven such moments.
+
 For the complete departure, [The Witness](../trial/screening/README.md#the-witness) follows the living scene past the portrait. Compare a moving shot with the view from shore, study the first stroke in slow motion or continue in the live player.
 
 ## Choose a live view

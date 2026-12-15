@@ -103,6 +103,18 @@ class LiveBookmarks(unittest.TestCase):
                     self.assertLessEqual(max(b for a, b in delta.getextrema()), 1)
 
     def test_mixed_desktop_reopens_the_portrait_on_its_panel(self):
+        for shot in (
+            ["--cue", "profile", "--at", "5.65"],
+            ["--moment", "292.25"],
+            ["--cue", "great", "--moment", "0", "--at", "292.25"],
+        ):
+            with self.subTest(shot=shot):
+                self.mixed_visit(shot, True)
+
+    def test_mixed_desktop_omits_panel_geometry_in_open_water(self):
+        self.mixed_visit(["--moment", "140"], False)
+
+    def mixed_visit(self, shot, portrait):
         binary, pack = (
             Path(os.environ[k]).resolve() for k in ("FJORD_NATIVE", "FJORD_PACK")
         )
@@ -115,10 +127,7 @@ class LiveBookmarks(unittest.TestCase):
                 binary,
                 "--pack",
                 pack,
-                "--cue",
-                "profile",
-                "--at",
-                "5.65",
+                *shot,
                 "--span",
                 "--paused",
                 "--stats",
@@ -152,7 +161,10 @@ class LiveBookmarks(unittest.TestCase):
             (bookmark,) = kept.glob("*.json")
             entry = json.loads(bookmark.read_bytes())
             self.assertEqual(entry["canvas"], [3840, 1350])
-            self.assertEqual(entry["portrait_area"], [0, 0, 2400, 1350])
+            if portrait:
+                self.assertEqual(entry["portrait_area"], [0, 0, 2400, 1350])
+            else:
+                self.assertNotIn("portrait_area", entry)
             self.assertEqual([p.size for p in originals], [(1920, 1080), (1440, 900)])
             for crop, original in zip(crops, originals, strict=True):
                 still = root / f"{crop}.png"

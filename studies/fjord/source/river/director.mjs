@@ -1,6 +1,6 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
-import { fromStone, placement } from './lookout.mjs'
+import { placement } from './lookout.mjs'
 import { settle, viewfinder } from './framing.mjs'
 import { coastline } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
@@ -238,8 +238,8 @@ function compose(t, width, height, options, sky, events, groups = []) {
   }
   const flight = options.divide
   const inland = flight && !flight.fixed ? highCountry(flight, 12) : 0
-  const portrait = fromStone(t, options.cue?.watch, lock)
-  if (portrait) {
+  const portrait = options.portraitLens
+  if (portrait?.enter) {
     const { enter, close, detail } = portrait
     if (!lock) {
       x = mix(x, -0.14 - 0.097 * close, enter)

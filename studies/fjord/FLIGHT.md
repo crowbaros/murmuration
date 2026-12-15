@@ -99,6 +99,14 @@ Press **Z** for the opening of [Lookout](lookout/README.md). Watch the eye turn 
 
 Try `#lookout&seed=9801&moment=387022` and stay for two and a half minutes. Watch for a second silhouette in the sky and a lone bird crossing the light. Add `&natural` for the same weather without transformations. For a closer look at the brow in evening light, open `#profile&seed=9801&moment=45694`. Other starting points include sea mist at 871 and moonlight at 8308. These are directed visits. Neither key changes the daily flight.
 
+### A return on the clock
+
+A long rest can bring the camera closer during ordinary playback. If the bird flies in, the feet settle before the lens moves. The watch determines how long the camera stays, how near it comes and whether the crow looks out or tends the folded wing. The camera gives the bird space before departure. Short stops and The Last Bird keep their own framing.
+
+Try `#from=267` and look for the landing after seventeen seconds. Around world second 292 the brow turns towards the light. Open `#from=25409` for a different visit in moonlight. Watch the bill pass through the feathers around second 25433. Neither address requests an event.
+
+For a fixed view from the rock use `#lookout&locked&moment=0&seed=9801&from=267` or change the last number to `25409`. This sets up the ledge before the bird arrives. The camera stays there as the world goes on. The same head turn, blink and shoulder movement are visible from both views. Without a directed ledge, locked and gentle views stay at the inlet.
+
 ## A shared horizon
 
 A single wide window frames the whole inlet. Several windows can share one world. Add a fragment to each local file URL and use a separate visible window per panel.

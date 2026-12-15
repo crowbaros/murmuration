@@ -1,4 +1,4 @@
-import { ease, hill, mix } from './weather.mjs'
+import { ease, hill, mix, random } from './weather.mjs'
 import { xyz, rotate, multiply } from './flight.mjs'
 
 const { sin, atan2, hypot, min } = Math
@@ -57,10 +57,7 @@ function action(t) {
   }
 }
 
-function lens(t, fixed, profile) {
-  const detail = profile ? (fixed ? 1 : 1 - ease(12.11, 23.95, t)) : 0
-  const close = profile ? detail : fixed ? 0 : hill(t, 0.27, 10.48, 12.23, 23.9)
-  const enter = fixed ? 1 : hill(t, -8.5, -0.26, 16.8, 26.3)
+function lens(enter, close, detail) {
   const x = 12.51 + 11.24 * close - 0.35 * detail
   const y = 221 - 92 * close - 26 * detail
   const z = 2.16 + 18.67 * close + 3.47 * detail
@@ -82,9 +79,40 @@ function lens(t, fixed, profile) {
 function fromStone(t, watch, fixed) {
   if (watch?.lookout == null) return null
   const time = t - watch.lookout
-  const camera = lens(time, fixed, watch.profile)
-  if (camera.enter === 0) return null
-  return { ...camera, time, fixed }
+  const enter = fixed ? 1 : hill(time, -8.5, -0.26, 16.8, 26.3)
+  if (enter === 0) return null
+  const detail = watch.profile ? (fixed ? 1 : 1 - ease(12.11, 23.95, time)) : 0
+  const close = watch.profile ? detail : fixed ? 0 : hill(time, 0.27, 10.48, 12.23, 23.9)
+  return { ...lens(enter, close, detail), time, fixed }
+}
+
+function linger(t, watch) {
+  if (!watch || watch.last || watch.wait < (watch.arrive ? 14 : 13)) return null
+  const { seed, at, wait, arrive } = watch
+  const r = random(seed, 6137)
+  const alert = wait < 14.53 || r() < 0.53
+  const q = t - at
+  const start = -wait + (arrive ? 1.71 : 0.42)
+  const end = -2.07
+  const centre = mix(start, end, r(0.41, 0.55))
+  const enter = hill(q, start, centre - 0.76, centre + 0.74, end)
+  const close = r(0.07, 0.24) + r(0.15, 0.41) * hill(q, start, centre + 0.08, centre + 0.93, end)
+  const check = q - centre + r(0.41, 1.06)
+  const pause = r(1.62, 2.71)
+  const glance = hill(check, -0.41, 0, pause, pause + 0.46)
+  const lift = hill(check, 0.28, 0.62, pause - 0.5, pause - 0.11)
+  const attention = alert
+    ? {
+        weight: glance,
+        head: xyz(
+          r(-0.119, -0.056) + 0.023 * lift,
+          r(0.065, 0.119) - 0.042 * lift + 0.0061 * sin(check * 4.9),
+          r(-0.743, -0.567) - 0.073 * lift + 0.0041 * sin(check * 3.8)
+        ),
+        blink: hill(check, -0.39, -0.321, -0.3, -0.217),
+      }
+    : null
+  return { lens: { ...lens(enter, close, 0), fixed: false }, attention, watch }
 }
 
 function portraitWindow([x, y, w, h], panel) {
@@ -136,10 +164,11 @@ function perch(view, camera, scene, options, attention, turnTo) {
   const left = mix((2.85 * x) / y, (scale * a) / b, enter)
   const down = mix((2.85 * (5.3 - z)) / y, (scale * (5.3 - c)) / b, enter)
   const projection = mix(2.85, scale, enter)
-  const act = options.reduced ? 0 : hill(time, -8, -0.25, 12.86, 17.37)
+  const act = options.reduced || time == null ? 0 : hill(time, -8, -0.25, 12.86, 17.37)
   view.uCentre = [(left * depth) / projection, depth, 5.3 - (down * depth) / projection, 0.545]
   view.uBody = turnTo(view.uBody, rotation, enter)
-  view.uLookLens = [cx * enter, mix(0.786, cy, enter), projection]
+  const room = time == null ? 0.057 * frame[3] * ease(1.57, 2.32, frame[2] / frame[3]) : 0
+  view.uLookLens = [cx * enter, mix(0.786, cy + room, enter), projection]
   view.uLookout[1] = act
   if (act > 0) {
     const { eye, pose } = action(time)
@@ -151,4 +180,4 @@ function perch(view, camera, scene, options, attention, turnTo) {
   return view
 }
 
-export { fromStone, placement, portraitWindow, perch }
+export { fromStone, linger, placement, portraitWindow, perch }

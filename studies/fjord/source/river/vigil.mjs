@@ -1,6 +1,6 @@
 import { random, mix, sun, ease, hill, clamp, weatherAt } from './weather.mjs'
 import { xyz } from './flight.mjs'
-import { fromStone, portraitWindow, perch } from './lookout.mjs'
+import { portraitWindow, perch } from './lookout.mjs'
 
 const { sin, cos, exp, max, min } = Math
 
@@ -277,7 +277,9 @@ function discover(t, shot, options = {}) {
   const flyIn = event.arrive && !options.reduced
   const fixed = options.locked || options.reduced
   const away = !options.reduced && event.depart
-  const lookout = event.lookout != null || (fixed && options.cue?.watch?.lookout != null)
+  const camera = shot.portraitLens
+  const lookout =
+    camera != null || event.lookout != null || (fixed && options.cue?.watch?.lookout != null)
   const panel = lookout && options.portrait
   const world = shot.common.uWorld
   const [cx, cy, w, h] = panel ? portraitWindow(world, panel) : world
@@ -336,8 +338,9 @@ function discover(t, shot, options = {}) {
     away ? 3.41 : 6.71
   )
   const wind = weatherAt(t)
-  const angle = r(0.21, sun)
-  const rhythm = r(0.362, 0.517)
+  const breathing = shot.rest ? random(seed, 7119) : r
+  const angle = breathing(0.21, sun)
+  const rhythm = breathing(0.362, 0.517)
   const breath =
     sin(t * rhythm * sun + angle + 0.197 * sin(t * 0.97)) * 0.75 + 0.14 * sin(t * 5.2 + angle)
   const scan = options.reduced ? patient(t, seed) : held(q, seed)
@@ -358,8 +361,16 @@ function discover(t, shot, options = {}) {
       hill(q, -6.04, -5.968, -5.934, -5.855)
     )
   }
+  const glance = shot.rest?.attention
+  if (glance) {
+    scan.head = turnTo(scan.head, glance.head, glance.weight)
+    scan.eye = max(scan.eye * (1 - glance.weight), glance.blink)
+    scan.lift = mix(scan.lift, 0.016, glance.weight)
+  }
   const grooming =
-    options.reduced || event.lookout != null ? [0, 0, 0, 0] : smoothWing(q, event, scan)
+    options.reduced || event.lookout != null || glance
+      ? [0, 0, 0, 0]
+      : smoothWing(q, shot.rest?.watch ?? event, scan)
   const landing = flyIn && touch < 1.48
   const f = landing ? alight(max(-10, touch), seed, yaw) : liftOff(away ? min(q, 14) : -8, seed)
   if (landing) {
@@ -409,8 +420,7 @@ function discover(t, shot, options = {}) {
     uDrive: f.uDrive,
     uDeparture: f.uDeparture,
   }
-  const camera = fromStone(t, options.cue?.watch, fixed)
-  return camera ? perch(view, camera, shot.common, options, attention, turnTo) : view
+  return camera?.enter ? perch(view, camera, shot.common, options, attention, turnTo) : view
 }
 
 export { discover, held, liftOff, launchTime }

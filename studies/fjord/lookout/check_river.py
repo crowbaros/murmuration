@@ -143,12 +143,37 @@ def entrance(scope):
     assert max(coverage)[0] < -0.001, max(coverage)
 
 
+def resting(scope, projector, rim, margin):
+    singles = [(3840, 1600), (3840, 2160), (5120, 1440), (1440, 2560)]
+    layouts = [*((size, None) for size in singles), *PANELS]
+    visits = [292.25, 5535.142, 14213.136, 25430.555, 25432.65, 276403.875, 378006.793]
+    head = (np.inf,)
+    edge = (np.inf,)
+    for size, area in layouts:
+        scope.size = size
+        normal = np.array(area or (0, 0, *size)) / [*size, *size]
+        options = {"portrait": normal.tolist()} if area else {}
+        for moment in visits:
+            shot = scope.fetch(0, moment, **options)
+            assert shot["vigil"]["uLookout"][0] == 1
+            assert shot["vigil"]["uLookLens"][2] > 0
+            pts, _ = projector.project(shot)
+            space = margin((pts - normal[:2]) / normal[2:])
+            head = min(head, (float(space.min()), size, area, moment))
+            points, _ = rim.project(shot)
+            edge = min(edge, (float(points[:, 1].min()) - 1, size, area, moment))
+    print("Unprompted visits", len(layouts) * len(visits), "head", head, "ledge", edge)
+    assert head[0] > 0.06, head
+    assert edge[0] > 0.01, edge
+
+
 def panel_checks(scope, projector, checks):
     from air_check import AIRSTREAM, Projection, margin
     from landing_check import Surface
 
     boundary = Surface().boundary
     rim = Projection(scope.ctx, boundary, np.zeros(len(boundary), AIRSTREAM))
+    resting(scope, projector, rim, margin)
     overall = []
     for size, area in PANELS:
         scope.size = size
