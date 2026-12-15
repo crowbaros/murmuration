@@ -147,7 +147,117 @@ async function pacing() {
   await new Promise((ok) => setImmediate(ok))
   w.close()
 }
+async function details() {
+  const plate = meta.plate.find((p) => p.id === 'landing')
+  if (!plate) return
+  const { w, $, click, select, close } = open('plate/landing/godot')
+  const loaded = () => new Promise((ok) => setImmediate(ok))
+  await loaded()
+  const mark = (label) => [...$('marks').children].find((b) => b.textContent === label)
+  mark('Actual pixels').click()
+  const [x, y] = plate.focus.map((v, i) => Math.round(v * plate.size[i]))
+  assert.equal(w.location.hash, '#plate/landing/godot/pixels/' + x + '/' + y)
+  $('scope').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  const px = Math.round((plate.focus[0] + 0.03) * plate.size[0])
+  const engine = plate.images.unreal ? 'unreal' : 'godot'
+  select('engine', engine)
+  await loaded()
+  $('split').value = 36.7
+  $('split').dispatchEvent(new w.Event('input'))
+  $('split').dispatchEvent(new w.Event('change'))
+  click('dim')
+  const key = 'plate/landing/' + engine + '/pixels/' + px + '/' + y + '/wipe-36.7/dim'
+  assert.equal(w.location.hash, '#' + key)
+  const again = open(key)
+  await loaded()
+  assert.equal(again.$('split').value, '36.7')
+  assert.equal(again.$('engine').value, engine)
+  assert.equal(again.$('dim').getAttribute('aria-pressed'), 'true')
+  assert.equal(again.$('left').style.width, '3840px')
+  close(parseFloat(again.$('left').style.left), 450 - px)
+  close(parseFloat(again.$('right').style.top), 253 - y)
+  again.click('aOnly')
+  assert.ok(again.w.location.hash.endsWith('/wipe-100/dim'))
+  again.w.close()
+  mark('Fit').click()
+  click('bOnly')
+  assert.equal(w.location.hash, '#plate/landing/' + engine + '/wipe-0/dim')
+  mark('Half & half').click()
+  click('dim')
+  assert.equal(w.location.hash, '#plate/landing/' + engine)
+  mark('Detail').click()
+  assert.ok(w.location.hash.includes('/detail/'))
+  w.close()
+  const bad = open('plate/landing/godot/pixels/100000/-1/wipe-NaN')
+  await loaded()
+  assert.equal(bad.w.location.hash, '#plate/landing/godot')
+  assert.equal(bad.$('split').value, '50')
+  bad.w.close()
+  if (!meta.wall.some((v) => v.id === 'triple')) return
+  const wall = open('wall/triple')
+  await loaded()
+  wall.$('marks').children[2].click()
+  assert.equal(wall.w.location.hash, '#wall/triple/pixels/7680/1080')
+  const joined = open(wall.w.location.hash.slice(1))
+  await loaded()
+  close(parseFloat(joined.$('left').style.left), 450 - 7680)
+  assert.equal(joined.$('marks').children[2].getAttribute('aria-pressed'), 'true')
+  wall.w.close()
+  joined.w.close()
+}
+async function stillToFilm() {
+  const { w, $, movie, choose, select, click, where, close } = open('plate/witness/godot')
+  const loaded = () => new Promise((ok) => setImmediate(ok))
+  for (const shot of meta.plate) {
+    choose(shot)
+    await loaded()
+    const film = meta.film.find((f) => f.id === shot.cue && f.moment === shot.moment)
+    assert.equal($('match').hidden, !film)
+    if (!film) continue
+    const frame = Math.round((shot.at - film.at) * 60)
+    for (const [engine, files] of Object.entries(film.versions)) {
+      if (engine === 'native') click('aOnly')
+      else {
+        select('engine', engine)
+        await loaded()
+        click('bOnly')
+      }
+      click('match')
+      assert.ok(movie.paused)
+      assert.equal(movie.getAttribute('src'), files.moving.src)
+      close(movie.currentTime, frame / 60)
+      close(where().get('from'), shot.moment + film.at + frame / 60)
+      if (engine !== 'cycles') {
+        click('locked')
+        assert.equal($('match').hidden, true)
+        click('locked')
+      }
+      assert.equal($('match').hidden, false)
+      click('match')
+      await loaded()
+      assert.equal($('title').textContent, shot.title)
+      assert.equal($('split').value, engine === 'native' ? '100' : '0')
+      assert.ok($('direct').href.endsWith(shot.images[engine]))
+    }
+  }
+  click('filmTab')
+  for (const item of meta.film.filter((f) => f.id !== f.cue)) {
+    choose(item)
+    assert.equal($('match').hidden, true)
+  }
+  w.close()
+  const glance = open('film/encounter/1128/godot/eyes/dim')
+  glance.click('match')
+  await loaded()
+  assert.ok(glance.w.location.hash.startsWith('#plate/great-crow/godot/pixels/'))
+  assert.ok(glance.w.location.hash.endsWith('/wipe-0/dim'))
+  glance.click('match')
+  assert.equal(glance.w.location.hash, '#film/encounter/1128/godot/dim')
+  glance.w.close()
+}
 async function test() {
+  await details()
+  await stillToFilm()
   await pacing()
   const { w, $, movie, choose, select, click, where, close, go } = open('film/encounter')
   assert.equal($('title').textContent, 'Blue hour')
@@ -398,7 +508,8 @@ async function test() {
           assert.equal($('right').getAttribute('src'), shot.images[id])
           click('bOnly')
           assert.equal($('direct').href, $('right').src)
-          assert.equal(w.location.hash, '#plate/' + shot.id + '/' + id)
+          assert.ok(w.location.hash.startsWith('#plate/' + shot.id + '/' + id + '/pixels/'))
+          assert.ok(w.location.hash.includes('/wipe-0'))
         }
       }
       await new Promise((ok) => setImmediate(ok))

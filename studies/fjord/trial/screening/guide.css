@@ -279,11 +279,12 @@ small {
 #eye[aria-pressed='true'] {
   color: var(--ink);
 }
-#panorama,
-#crossing {
+.caption button {
   white-space: nowrap;
   color: var(--accent);
-  margin-left: auto;
+}
+.caption p {
+  margin-right: auto;
 }
 .layer img {
   display: block;

@@ -143,16 +143,22 @@ let currentHash = location.hash
 function address() {
   const parts = [state.tab, isClock() ? state.second : entry().id]
   if (state.tab === 'plate') parts.push($('engine').value)
+  if (!isClock() && !isFilm()) {
+    if (state.scale !== 1)
+      parts.push(
+        state.scale === 'pixel' ? 'pixels' : 'detail',
+        ...state.point.map((v, i) => Math.round(v * entry().size[i])),
+      )
+    if ($('split').value !== '50') parts.push('wipe-' + $('split').value)
+  }
   const paused = isFilm() && state.ready && videos.paused
   if (paused) {
     parts.push(Math.round(state.position * 60))
     if (state.engine !== 'native') parts.push(state.engine)
   }
-  if (isClock() || paused) {
-    if (state.fixed) parts.push('shore')
-    if (paused && state.close) parts.push('eyes')
-    if (state.dim) parts.push('dim')
-  }
+  if ((isClock() || paused) && state.fixed) parts.push('shore')
+  if (paused && state.close) parts.push('eyes')
+  if ((!isFilm() || paused) && state.dim) parts.push('dim')
   currentHash = '#' + parts.join('/')
   if (location.hash !== currentHash) location.replace(currentHash)
 }
@@ -160,7 +166,7 @@ function brightness() {
   document.body.classList.toggle('dim', state.dim)
   active($('dim'), state.dim)
   syncShown()
-  if (isClock() || (state.ready && videos.paused)) address()
+  if (!isFilm() || (state.ready && videos.paused)) address()
 }
 function cueButtons() {
   const marks = $('marks')
@@ -399,6 +405,7 @@ function loadFilm(running = false, open = false) {
     state.engine,
   )
   composeFilm(item)
+  offerMatch(item, fixed)
   $('direct').href = version.src
   $('direct').title = item.title + ' · ' + viewLabel(item, state.engine)
   $('direct').textContent = 'Open film ↗'
@@ -489,7 +496,8 @@ function seek(t) {
   if (!videos.seeking) address()
 }
 function wipe(value) {
-  $('split').value = clamp(value, 0, 100)
+  value = Math.round(clamp(value, 0, 100) * 10) / 10
+  $('split').value = value
   scope.style.setProperty('--wipe', $('split').value + '%')
   $('divider').hidden = value <= 0 || value >= 100
   const side = value >= 100 || (value > 0 && !isWall()) ? 'left' : 'right'
@@ -497,17 +505,37 @@ function wipe(value) {
   $('direct').title = $(side).alt
   line($('split'))
 }
+function compareAt(value) {
+  wipe(value)
+  address()
+}
+function restoreProof(mark) {
+  const { size } = entry()
+  state.scale = 1
+  state.point = [0.5, 0.5]
+  $('split').value = 50
+  if (!mark) return
+  state.dim = mark.includes('dim')
+  const wipeAt = mark.find((s) => /^wipe-\d{1,3}(\.\d)?$/.test(s))
+  if (wipeAt && Number(wipeAt.slice(5)) <= 100) $('split').value = Number(wipeAt.slice(5))
+  if (mark[0] !== 'pixels' && (isWall() || mark[0] !== 'detail')) return
+  if (!size.every((n, i) => /^\d+$/.test(mark[i + 1]) && Number(mark[i + 1]) <= n)) return
+  state.scale = mark[0] === 'pixels' ? 'pixel' : 2.5
+  state.point = size.map((n, i) => Number(mark[i + 1]) / n)
+}
 function positionImages() {
   const [w, h] = entry().size
   const { clientWidth: cw, clientHeight: ch } = scope
   if (!cw || !ch) return
   const fit = Math.min(cw / w, ch / h)
-  const scale =
-    state.scale === 'pixel' ? Math.max(fit, 1 / (window.devicePixelRatio || 1)) : fit * state.scale
+  const density = window.devicePixelRatio || 1
+  const scale = state.scale === 'pixel' ? Math.max(fit, 1 / density) : fit * state.scale
   const spans = [w * scale, h * scale]
   const xy = spans.map((n, i) => {
     const outer = i === 0 ? cw : ch
-    return n <= outer ? (outer - n) / 2 : clamp(outer / 2 - state.point[i] * n, outer - n, 0)
+    const offset =
+      n <= outer ? (outer - n) / 2 : clamp(outer / 2 - state.point[i] * n, outer - n, 0)
+    return state.scale === 'pixel' ? Math.round(offset * density) / density : offset
   })
   for (const name of ['left', 'right']) {
     const img = $(name)
@@ -538,13 +566,15 @@ function zoomButtons() {
       state.point = point
       positionImages()
       for (const peer of marks.children) active(peer, peer === b)
+      address()
     })
-    active(b, scale === 1)
+    const centered = point.every((v, i) => Math.abs(v - state.point[i]) * item.size[i] <= 0.5)
+    active(b, state.scale === scale && (!isWall() || centered))
     marks.append(b)
   }
-  marks.append(button('Half & half', () => wipe(50)))
+  marks.append(button('Half & half', () => compareAt(50)))
 }
-function showProof(keep = false) {
+function showProof(keep = false, bookmark = null) {
   const item = entry()
   const a = isWall() ? 'whole' : 'native'
   const opts = isWall() ? ['tiled'] : ['cycles', 'godot', 'unreal'].filter((k) => item.images[k])
@@ -557,6 +587,7 @@ function showProof(keep = false) {
   $('engine').parentElement.hidden = opts.length === 1
   $('aOnly').textContent = names[a]
   $('bOnly').textContent = names[b]
+  offerMatch(item, false)
   const [w, h] = item.size
   const tag = ++state.seekSerial
   const show = async (id, key) => {
@@ -568,8 +599,7 @@ function showProof(keep = false) {
     if (img.naturalWidth !== w || img.naturalHeight !== h) throw Error('dimensions')
   }
   if (!keep) {
-    state.scale = 1
-    state.point = [0.5, 0.5]
+    restoreProof(bookmark)
     scope.style.aspectRatio = Math.max(1.52, Math.min(w / h, 4.8)).toString()
     zoomButtons()
   }
@@ -597,7 +627,7 @@ function showProof(keep = false) {
       positionImages()
       $('left').hidden = $('right').hidden = false
       $('preview').hidden = true
-      wipe(keep ? Number($('split').value) : 50)
+      wipe(Number($('split').value))
     })
     .catch(() => {
       if (tag === state.seekSerial)
@@ -605,7 +635,7 @@ function showProof(keep = false) {
           'A full-size comparison image could not be opened. Check the files, or open the PNG separately.',
         )
     })
-  syncShown()
+  brightness()
 }
 function timecode(t) {
   return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
@@ -683,6 +713,45 @@ function showClock(mark) {
 $('clockTab').hidden = !catalog.clock
 $('second').oninput = (e) => setSecond(Number(e.target.value))
 $('second').onchange = address
+function offerMatch(item, fixed) {
+  const link = $('match')
+  link.hidden = true
+  link.onclick = null
+  if (isWall() || fixed) return
+  if (isFilm()) {
+    const stills = catalog.plate.filter(
+      (p) => p.cue === item.id && p.moment === item.moment && p.images[state.engine],
+    )
+    if (!stills.length) return
+    link.textContent = 'Nearest 4K still ↗'
+    link.onclick = () => {
+      frame()
+      const distance = (p) => Math.abs(p.at - item.at - state.position)
+      const plate = stills.reduce((a, b) => (distance(b) < distance(a) ? b : a))
+      const mark = []
+      if (state.close)
+        mark.push('pixels', ...plate.focus.map((v, i) => Math.round(v * plate.size[i])))
+      if (state.engine !== 'native') state.reference = state.engine
+      mark.push(state.engine === 'native' ? 'wipe-100' : 'wipe-0')
+      if (state.dim) mark.push('dim')
+      show('plate', catalog.plate.indexOf(plate), true, mark)
+    }
+  } else {
+    const index = catalog.film.findIndex((f) => f.id === item.cue && f.moment === item.moment)
+    if (index < 0) return
+    const film = catalog.film[index]
+    const tick = Math.round((item.at - film.at) * 60)
+    if (tick < 0 || tick >= film.frames) return
+    link.textContent = 'View in film ↗'
+    link.onclick = () => {
+      const renderer = $('split').value === '100' ? 'native' : $('engine').value
+      const mark = [tick, renderer]
+      if (state.dim) mark.push('dim')
+      show('film', index, true, mark)
+    }
+  }
+  link.hidden = false
+}
 function companion(item) {
   const target = catalog.film.findIndex((f) => {
     if (f.cue !== item.cue || f.moment !== item.moment) return false
@@ -759,7 +828,7 @@ function show(tab, index, focusShelf = false, bookmark = null) {
     }
     loadFilm(false, Boolean(bookmark))
     if (bookmark) brightness()
-  } else showProof()
+  } else showProof(false, bookmark)
   const shelf = $('shelf')
   shelf.replaceChildren()
   shelf.classList.toggle('films', isFilm())
@@ -789,6 +858,10 @@ function start() {
   const mode = tabNames.includes(tab) ? tab : 'film'
   const index = catalog[mode].findIndex((o) => o.id === key)
   if (mode === 'plate' && index >= 0 && mark[0]) state.reference = mark[0]
+  if ((mode === 'plate' || mode === 'wall') && index >= 0) {
+    show(mode, index, false, mode === 'plate' ? mark.slice(1) : mark)
+    return
+  }
   const valid =
     tab === 'film' &&
     index >= 0 &&
@@ -825,10 +898,14 @@ scope.addEventListener('pointermove', (e) => {
     positionImages()
   }
 })
-scope.addEventListener('lostpointercapture', () => (drag = null))
+scope.addEventListener('lostpointercapture', () => {
+  drag = null
+  if (!isFilm() && !isClock()) address()
+})
 $('split').oninput = (e) => wipe(Number(e.target.value))
-$('aOnly').onclick = () => wipe(100)
-$('bOnly').onclick = () => wipe(0)
+$('split').onchange = address
+$('aOnly').onclick = () => compareAt(100)
+$('bOnly').onclick = () => compareAt(0)
 $('eye').onclick = followEyes
 $('crossing').onclick = () =>
   show(
@@ -865,7 +942,6 @@ $('engine').onchange = (e) => {
   } else {
     state.reference = e.target.value
     showProof(true)
-    address()
   }
 }
 $('resume').onclick = () => {
@@ -967,6 +1043,7 @@ document.addEventListener('keydown', (e) => {
       state.point = state.point.map((n, i) => clamp(n + signs[i] * 0.03, 0, 1))
       positionImages()
     } else wipe(Number($('split').value) + signs[0] * 5)
+    address()
   } else return
   e.preventDefault()
   reveal()
