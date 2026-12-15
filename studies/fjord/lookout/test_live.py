@@ -95,6 +95,59 @@ class Delivery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.review()
 
+    def test_native_uses_the_same_clip_at_the_fjord_epoch(self):
+        import native_live
+        from native_take import MOMENT
+
+        self.make_trace(drop=[0, 194, 195, 269, 781], miss=[791], prefix=MOMENT)
+        report = native_live.review(self.out, self.modes, 1, 60)
+        self.assertEqual(report["submitted"], 720)
+        self.assertEqual(report["presentation"]["presented"], 717)
+        self.assertEqual(report["presentation"]["over_125"], 2)
+        self.assertAlmostEqual(report["first_world_s"], 0.0)
+        self.assertAlmostEqual(report["last_world_s"], 719 / 60, places=6)
+        self.assertAlmostEqual(report["longest_gap_ms"], 50, places=5)
+        self.assertEqual(report["detail"], ["Full"])
+        self.assertTrue(min(report["presented_blink_samples"]) > 0)
+        self.make_trace(drop=range(240, 260), prefix=MOMENT)
+        self.assertEqual(
+            native_live.review(self.out, self.modes, 1, 60)["presented_blink_samples"][
+                0
+            ],
+            0,
+        )
+        self.make_trace(miss=[500], prefix=MOMENT)
+        with self.assertRaisesRegex(ValueError, "Missing presentation"):
+            native_live.review(self.out, self.modes, 1, 60)
+        self.make_trace(prefix=MOMENT + 0.75)
+        with self.assertRaisesRegex(ValueError, "Incomplete live"):
+            native_live.review(self.out, self.modes, 1, 60)
+
+    def test_native_launch_starts_before_the_same_gesture(self):
+        import native_live
+        from native_take import shot
+
+        for name in ("moving", "detail", "fixed"):
+            take = shot(name)
+            command = native_live.command(
+                self.out / "fjord", self.out / "pack", self.directory, name, 60, 30
+            )
+            self.assertIn("--span", command)
+            self.assertNotIn("--adaptive", command)
+            self.assertEqual("--locked" in command, take["locked"])
+            for flag, value in {
+                "cue": take["cue"],
+                "moment": take["moment"],
+                "at": -60,
+                "seed": take["seed"],
+                "fps": 30,
+                "timings": self.stamps,
+                "feedback": self.answers,
+            }.items():
+                self.assertEqual(
+                    str(command[command.index("--" + flag) + 1]), str(value)
+                )
+
     def test_camera_clock_and_window(self):
         args = argparse.Namespace(
             observer=self.out / "observer.so",

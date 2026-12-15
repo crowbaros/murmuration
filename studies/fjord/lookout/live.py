@@ -69,6 +69,27 @@ def movement(report, size, count):
     return {"yaw_span_deg": round(arc, 4), "drawn_blinks": int(closures)}
 
 
+def delivery(clip, cap, answers, origin=0):
+    presented = windows.presentation(clip, cap, answers)
+    shown = [
+        float(r["world_s"]) - origin
+        for r, *_ in windows.presented_frames(clip, answers)
+    ]
+    intervals = [(int(row["frame"]), float(row["interval_ms"])) for row in clip[1:]]
+    return {
+        "submitted": len(clip),
+        "submission": cadence(intervals, cap),
+        "presentation": presented,
+        "presentations_per_second": len(shown) / SECONDS,
+        "first_world_s": shown[0],
+        "last_world_s": shown[-1],
+        "longest_gap_ms": 1000 * max(b - a for a, b in pairwise([0, *shown, SECONDS])),
+        "presented_blink_samples": [
+            sum(abs(t - c) < 0.15 and membrane(t) > 0.5 for t in shown) for c in BLINKS
+        ],
+    }
+
+
 def review(folder, modes, settle, cap):
     path = folder / "timing"
     table = path / "windows.csv"
@@ -91,9 +112,6 @@ def review(folder, modes, settle, cap):
         ):
             raise ValueError(f"Inconsistent live frame {i}")
     clip = [row for row in events if 0 <= float(row["world_s"]) < SECONDS]
-    presented = windows.presentation(clip, cap, answers)
-    shown = [float(r["world_s"]) for r, *_ in windows.presented_frames(clip, answers)]
-    intervals = [(int(row["frame"]), float(row["interval_ms"])) for row in clip[1:]]
     report = check_log(folder / "game.log")
     lighting = treatment(
         {"review": re.findall(r"LogTemp: Display: Lookout (.+)", report)}
@@ -101,16 +119,7 @@ def review(folder, modes, settle, cap):
     return {
         "settings": lighting,
         "gesture": movement(report, size, len(events)),
-        "submitted": len(clip),
-        "submission": cadence(intervals, cap),
-        "presentation": presented,
-        "presentations_per_second": len(shown) / SECONDS,
-        "first_world_s": shown[0],
-        "last_world_s": shown[-1],
-        "longest_gap_ms": 1000 * max(b - a for a, b in pairwise([0, *shown, SECONDS])),
-        "presented_blink_samples": [
-            sum(abs(t - c) < 0.15 and membrane(t) > 0.5 for t in shown) for c in BLINKS
-        ],
+        **delivery(clip, cap, answers),
     }
 
 

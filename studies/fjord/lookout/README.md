@@ -150,6 +150,18 @@ Use a new output directory each time. Prepare the shader cache and make a short 
 
 **live.json** reports the editor and scene digests, settings, camera, measured head rotation, and separate submission and presentation intervals. **timing/windows.csv** identifies the draws by their shot time. Negative times and times at or after 12 seconds belong to the holds. **timing/feedback.csv** records presentations and discards. The blink counts refer to presented poses where the membrane weight exceeds half. Inspect the recorded views to check its appearance. Virtual compositor timing measures this short shot only. Sustained playback and physical scanout need their own trials.
 
+### Follow the same gesture in native flight
+
+Point `PLAYER` and `PACK` at the [native executable and pack](../native/README.md#build). Run the two live tests separately. Use the same camera, viewport, cap and settling time for both.
+
+```bash
+python native_live.py "$PLAYER" "$PACK" "$WORK/live-native" --track moving
+```
+
+The player draws the lead-in to the shot for one minute at full detail. The editor holds the opening pose during that minute. Each test uses its own lighting, materials and scenery. Choose `--track fixed` for the stationary view or `--track detail` for the close lens. The native test accepts the same `--cap`, `--size`, `--settle` and `--ambient` options. Both use a 60 Hz virtual output even at the 30 fps cap.
+
+In the native **timing/windows.csv**, subtract 387108 from the world time to recover seconds into the shot. Both tests count the same twelve seconds and match each draw to a presentation or discard. The first and last times in **live.json** are relative to the shot. The blink sample counts test delivery at the intended times. Neither timing run examines the pixels.
+
 ## Record the native cameras
 
 With the [native player and pack](../native/README.md#build) built from the same sources, set `PLAYER` to the path of the executable and `PACK` to the path of Fjord.pack.
