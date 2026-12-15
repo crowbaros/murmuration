@@ -210,7 +210,7 @@ def native_command(args, shot):
 
 def segments(shot, free):
     size = shot["width"] * shot["height"] * 4
-    limit = min(free // 3, 12 * 1024**3) // size
+    limit = min(shot["fps"], min(free // 3, 2 * 1024**3) // size)
     if limit < 1:
         raise ValueError("Not enough scratch space to capture the film")
     yield from sections(shot, limit)

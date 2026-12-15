@@ -145,6 +145,15 @@ class Screening(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(segments(shot, size))
 
+    def test_raw_capture_never_buffers_more_than_a_second_or_two_gib(self):
+        for width, height in ((1920, 1080), (3840, 2160), (7680, 4320)):
+            shot = dict(FILMS[0].shot(True), width=width, height=height, frames=241)
+            parts = list(segments(shot, 64 * 1024**3))
+            self.assertEqual(sum(s["frames"] for s in parts), shot["frames"])
+            for part in parts:
+                self.assertLessEqual(part["frames"], shot["fps"])
+                self.assertLessEqual(part["frames"] * width * height * 4, 2 * 1024**3)
+
     def test_matched_times_and_names(self):
         names = set()
         for film in FILMS:
