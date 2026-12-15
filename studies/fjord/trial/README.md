@@ -125,6 +125,20 @@ python3 windows.py "$PLAYER" "$PACK" "$RUN/quiet" --layouts pair --warmup 60 --s
 
 Run `node rhythm.mjs` for a seven-day sample of the director. It checks the world at every principal event, verifies ordinary flight at the same times and reports intervals between signature events. These are scheduled opportunities. They do not measure how long a formation was visible. The screening links start at second 4880, one minute after launch in these trials.
 
+Run `node minutes.mjs` to look for repeated motion across the same week. Use `node minutes.mjs 180` for a short check in seconds. At one-second steps, the [survey](minutes.mjs) rounds the horizontal and vertical changes in framing to pixels using the starting view height. It rounds the change in log zoom times output height to the nearest integer and the distant path count to the nearest hundred. It excludes lighting, event seeds, near passes and camera travel through the landscape.
+
+The survey compares every whole-second start for a minute of camera movement, path counts and both together. A repeat counts a start with at least one earlier match a minute or more away. The view from shore should repeat every time. Different counts can mask similar flight paths, and a repeated count does not imply the same birds. Compare the recordings as well as the [clock previews](screening/README.md#build-the-screening).
+
+To examine [matching minutes](minute_pairs.py), render the examples from the survey. Use a view whose combined motion and path counts have matches. The survey saves the first twelve example pairs for each view.
+
+```sh
+node minutes.mjs > "$RUN/minutes.json"
+python3 minute_pairs.py "$PLAYER" "$PACK" "$RUN/minutes.json" "$RUN/portrait-minutes" --view portrait
+python3 minute_pairs.py "$PLAYER" "$PACK" "$RUN/minutes.json" "$RUN/shore-minutes" --view shore
+```
+
+Each minute includes an initial frame for measuring movement and 60 further frames, one per second. Compare hashes of the 60 full-size RGBA pictures at matching offsets. Reduce RGB to one tenth of each dimension by area. Measure the root mean square difference between the pictures and between their one-second changes. A constant brightness shift can affect the first measure while leaving the second at zero. The contact sheets show seconds 1, 30 and 60 of both minutes.
+
 ### Density
 
 Use an isolated copy for the [density trial](density.py). The [trial patch](density.patch) adds an input to the shared QuickJS director and leaves the shaders and original flight intact. It applies only to this build. One bank has the original three streams, with 100,000 paths between them. Each additional bank draws the same turn with three new seeds. The scouts and foreground cast keep their paths. This measures the cost of paths with heavy overlap, including planning and draw calls. It cannot tell us how many birds a person can distinguish.
