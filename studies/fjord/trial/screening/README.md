@@ -78,6 +78,14 @@ Use `--verify` to check a recorded visit. This starts fresh flights at offsets o
 python3 -m screening.clock "$SHOW" --binary "$PLAYER" --pack "$PACK" --visit day --verify
 ```
 
+To look for recurring minutes, compare the clock previews in one or more visits.
+
+```sh
+python3 -m screening.recurrence "$SHOW" "$RUN/recurrence.csv" --pack "$PACK"
+```
+
+The [comparison](recurrence.py) uses each one-second preview reduced to 32 × 18 RGB by area. It checks every possible pair of whole minutes starting on whole seconds, excluding overlapping minutes within a visit. It compares like cameras and spectacle settings. Each row gives the closest pair of start times in seconds from the beginning of each visit, the minimum and median root mean square differences on an eight-bit scale, and how many pairs agree exactly at this size. Check the closest pair in **World clock**. Quiet water can look much the same a minute later. Changes in light alone can hide a repeated flight path. This survey cannot rule out a loop.
+
 For **Moonlit passage**, add these captures before building. The optional 4K still shows the bank at world second 92092. The same commands also work without the clock previews. Omit the Unreal settings and recording when building a two-player comparison. To add just the Unreal still later, use `--moonlit --unreal-only` with `--unreal` and `--pack`.
 
 ```sh
