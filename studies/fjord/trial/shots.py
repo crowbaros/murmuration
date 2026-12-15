@@ -55,7 +55,7 @@ class Shot:
             args.append("--uncapped")
         return args
 
-    def godot(self):
+    def request(self):
         request = asdict(self)
         request.pop("name")
         request["width"], request["height"] = request.pop("size")

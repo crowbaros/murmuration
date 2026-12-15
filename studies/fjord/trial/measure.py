@@ -1,6 +1,5 @@
 import argparse
 import csv
-import hashlib
 import importlib
 import json
 import os
@@ -12,34 +11,14 @@ import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
+import unreal_player
+from builds import GODOT, scene_hash, sha, unreal_build
 from shots import series
 
 HERE = Path(__file__).resolve().parent
-GODOT = HERE.parent / "godot"
 sys.path.insert(0, str(HERE.parent / "native/tests"))
 wayland = importlib.import_module("wayland")
 FIELDS = "power.draw,temperature.gpu,utilization.gpu,memory.used,clocks.current.graphics,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_thermal_slowdown"
-
-
-def sha(path):
-    with path.open("rb") as data:
-        return hashlib.file_digest(data, "sha256").hexdigest()
-
-
-def scene_hash():
-    digest = hashlib.sha256()
-    for pattern in (
-        "*.gd",
-        "*.tscn",
-        "project.godot",
-        "*.gdextension",
-        "runtime/*.spv",
-        "runtime/layout.json",
-    ):
-        for path in sorted(GODOT.glob(pattern)):
-            digest.update(path.relative_to(GODOT).as_posix().encode() + b"\0")
-            digest.update(bytes.fromhex(sha(path)))
-    return digest.hexdigest()
 
 
 def godot_command(exe, pack, job, *, manual_draw=False, project=GODOT):
@@ -137,7 +116,7 @@ def measure(args, job, engine, env):
     dest = args.output / engine / job.name
     dest.mkdir(parents=True, exist_ok=True)
     table = dest / "frames.csv"
-    request = job.godot()
+    request = job.request()
     meta = {"engine": engine, "shot": request, "pack": sha(args.pack)}
     if engine == "native":
         cmd = [args.binary, "bench", "--pack", args.pack, *job.native()]
@@ -145,10 +124,15 @@ def measure(args, job, engine, env):
     else:
         request_file = dest / "job.json"
         request_file.write_text(json.dumps([{**request, "csv": str(table)}]))
-        cmd = godot_command(args.godot, args.pack, request_file)
-        meta["executable"] = sha(args.godot)
-        meta["bridge"] = sha(GODOT / "runtime/libfjord_godot.so")
-        meta["project"] = scene_hash()
+        if engine == "unreal":
+            cmd = unreal_player.capture(args.unreal, args.pack, request_file)
+            env = unreal_player.environment(env)
+            meta.update(unreal_build(args.unreal))
+        else:
+            cmd = godot_command(args.godot, args.pack, request_file, manual_draw=True)
+            meta["executable"] = sha(args.godot)
+            meta["bridge"] = sha(GODOT / "runtime/libfjord_godot.so")
+            meta["project"] = scene_hash()
     print(
         engine, job.name, job.size, "frames", job.frames, "warm", job.warmup, flush=True
     )
@@ -200,7 +184,9 @@ def measure(args, job, engine, env):
         if player.returncode:
             raise RuntimeError(f"{engine} {job.name} exited with {player.returncode}")
     output = (dest / "runtime.log").read_text()
-    if "ERROR" in output or meta["pack"] not in output:
+    if engine == "unreal":
+        unreal_player.verify(output, meta["pack"], [job.frames])
+    elif "ERROR" in output or meta["pack"] not in output:
         raise RuntimeError(f"{engine} {job.name} reported an error")
     with table.open() as rows:
         if sum(1 for _ in rows) != job.frames + 1:
@@ -208,18 +194,56 @@ def measure(args, job, engine, env):
     (dest / "record.json").write_text(json.dumps(meta, indent=2) + "\n")
 
 
-def run(args, env):
-    engines = ["native", "godot"] if args.engine == "both" else [args.engine]
-    plan = {s.name: s.godot() for suite in args.suite for s in series(suite)}
+def players(unreal):
+    return ["native", "godot"] + (["unreal"] if unreal else [])
+
+
+def order(engines, index):
+    start = index % len(engines)
+    return engines[start:] + engines[:start]
+
+
+def take(args, job, engine, variables=None):
+    variable = variables or {}
+    if engine == "native":
+        measure(args, job, engine, {**os.environ, **variable})
+        return
+    folder = args.output / engine / job.name
+    for attempt in range(2):
+        folder.mkdir(parents=True)
+        try:
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                wayland.desktop(Path(tmp), folder) as env,
+            ):
+                measure(args, job, engine, {**env, **variable})
+            return
+        except TimeoutError:
+            if attempt or engine != "godot":
+                raise
+            incomplete = args.output / "incomplete" / engine
+            incomplete.mkdir(parents=True, exist_ok=True)
+            folder.rename(incomplete / job.name)
+            print("Godot timeout, repeating with a fresh process", flush=True)
+
+
+def run(args):
+    engines = players(args.unreal if args.engine == "all" else None)
+    if args.engine not in ("all", "both"):
+        engines = [args.engine]
+    plan = {s.name: s.request() for suite in args.suite for s in series(suite)}
     (args.output / "plan.json").write_text(
-        json.dumps({"engines": engines, "shots": plan}, indent=2) + "\n"
+        json.dumps(
+            {"engines": engines, "shots": plan, "rotation": args.rotation}, indent=2
+        )
+        + "\n"
     )
     if args.sensors and args.baseline:
         baseline(args.output, args.baseline)
-    for suite in args.suite:
-        for i, job in enumerate(series(suite)):
-            for engine in reversed(engines) if i % 2 else engines:
-                measure(args, job, engine, env)
+    jobs = (job for suite in args.suite for job in series(suite))
+    for i, job in enumerate(jobs):
+        for engine in order(engines, i + args.rotation):
+            take(args, job, engine)
 
 
 def main():
@@ -227,7 +251,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--pack", required=True, type=Path)
-    parser.add_argument("--engine", default="both", choices=("native", "godot", "both"))
+    parser.add_argument(
+        "--engine", default="all", choices=("native", "godot", "unreal", "both", "all")
+    )
+    parser.add_argument("--unreal", type=Path)
     parser.add_argument("--godot", type=Path, default=shutil.which("godot"))
     parser.add_argument(
         "--suite",
@@ -237,6 +264,7 @@ def main():
     )
     parser.add_argument("--sensors", action="store_true")
     parser.add_argument("--baseline", type=int, default=60)
+    parser.add_argument("--rotation", type=int, default=0)
     args = parser.parse_args()
     if len(set(args.suite)) != len(args.suite) or (
         "smoke" in args.suite and "matrix" in args.suite
@@ -247,19 +275,16 @@ def main():
     args.binary = args.binary.resolve()
     args.pack = args.pack.resolve()
     args.output = args.output.resolve()
-    if args.engine != "native" and not args.godot:
+    if args.engine == "unreal" and not args.unreal:
+        parser.error("--unreal is required for this run")
+    if args.unreal:
+        args.unreal = args.unreal.resolve()
+    if args.engine in ("godot", "both", "all") and not args.godot:
         parser.error("--godot is required for this run")
     if args.godot:
         args.godot = args.godot.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
-    if args.engine == "native":
-        run(args, os.environ)
-    else:
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            wayland.desktop(Path(tmp), args.output) as env,
-        ):
-            run(args, env)
+    run(args)
 
 
 if __name__ == "__main__":

@@ -2,12 +2,11 @@ import argparse
 import json
 import os
 import subprocess
-import tempfile
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from measure import measure, wayland
+from measure import order, players, take
 from report import report
 from shots import BANK
 
@@ -77,23 +76,7 @@ def probe(args, folder, layers, env):
     print(layers, result, flush=True)
 
 
-def godot_take(opts, job, variable):
-    for attempt in range(2):
-        try:
-            with (
-                tempfile.TemporaryDirectory() as tmp,
-                wayland.desktop(Path(tmp), opts.output) as env,
-            ):
-                measure(opts, job, "godot", {**env, **variable})
-            return
-        except TimeoutError:
-            if attempt:
-                raise
-            (opts.output / "godot").rename(opts.output / "incomplete")
-            print("Godot timeout, repeating with a fresh process", flush=True)
-
-
-def run(args, layers, reverse):
+def run(args, layers, rotation):
     folder = args.output / f"{args.series}-{layers}"
     folder.mkdir(parents=True)
     paced = args.series.startswith("hold")
@@ -106,22 +89,18 @@ def run(args, layers, reverse):
         binary=args.binary,
         pack=args.pack,
         godot=args.godot,
+        unreal=args.unreal,
         output=folder,
         sensors=args.sensors,
     )
-    engines = ["native", "godot"]
-    if reverse:
-        engines.reverse()
-    plan = {"engines": engines, "shots": {job.name: job.godot()}, "banks": layers}
+    engines = order(players(args.unreal), rotation)
+    plan = {"engines": engines, "shots": {job.name: job.request()}, "banks": layers}
     (folder / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
     variable = {"FJORD_BANKS": str(layers)}
     if not paced:
         probe(args, folder, layers, {**os.environ, **variable})
     for engine in engines:
-        if engine == "godot":
-            godot_take(opts, job, variable)
-        else:
-            measure(opts, job, engine, {**os.environ, **variable})
+        take(opts, job, engine, variable)
     summary = report(folder)
     if paced or layers > 1:
         base = json.loads((args.output / "sweep-1/summary.json").read_text())
@@ -156,6 +135,7 @@ if __name__ == "__main__":
     cli.add_argument("series", choices=["sweep", "hold-1", "hold-2", "hold-3"])
     cli.add_argument("counts", type=int, nargs="+")
     cli.add_argument("--sensors", action="store_true")
+    cli.add_argument("--unreal", type=lambda value: Path(value).resolve())
     args = cli.parse_args()
     for name in ("binary", "godot", "pack", "output"):
         setattr(args, name, getattr(args, name).resolve())
@@ -168,4 +148,8 @@ if __name__ == "__main__":
     ).is_file():
         cli.error("Start with sweep 1 for the original population")
     for index, count in enumerate(args.counts):
-        run(args, count, (index + (args.series == "hold-2")) % 2)
+        run(
+            args,
+            count,
+            index + {"sweep": 0, "hold-1": 0, "hold-2": 1, "hold-3": 2}[args.series],
+        )

@@ -9,6 +9,8 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
+import unreal_player
+from builds import sha
 from measure import godot_command, wayland
 
 reference = importlib.import_module("reference")
@@ -24,9 +26,9 @@ def captures(dest):
             yield shot
 
 
-def check(folder):
+def check(folder, engine="godot"):
     results = {}
-    for shot in captures(folder / "godot"):
+    for shot in captures(folder / engine):
         path = Path(shot["png"])
         a = cv.imread(str(folder / path.name))
         b = cv.imread(str(path))
@@ -42,9 +44,9 @@ def check(folder):
         }
         if mean >= 0.6 or count >= 0.01 * d.shape[0] * d.shape[1]:
             raise AssertionError(f"{path.name} diverges between engines")
-    (folder / "godot-metrics.json").write_text(json.dumps(results, indent=2) + "\n")
+    (folder / f"{engine}-metrics.json").write_text(json.dumps(results, indent=2) + "\n")
     worst = max(results, key=lambda n: results[n]["mean"])
-    print("Highest mean RGB difference", worst, results[worst]["mean"])
+    print(engine, "highest mean RGB difference", worst, results[worst]["mean"])
 
 
 def capture(args):
@@ -53,7 +55,7 @@ def capture(args):
     dest.mkdir()
     jobs = args.output / "captures.json"
     jobs.write_text(json.dumps(list(captures(dest)), indent=2) + "\n")
-    command = godot_command(args.godot, args.pack, jobs)
+    command = godot_command(args.godot, args.pack, jobs, manual_draw=True)
     with (
         tempfile.TemporaryDirectory() as tmp,
         wayland.desktop(Path(tmp), args.output) as env,
@@ -64,6 +66,27 @@ def capture(args):
         )
     if "ERROR" in (args.output / "runtime.log").read_text():
         raise RuntimeError("RenderingDevice capture failed")
+    if args.unreal:
+        dest = args.output / "unreal"
+        dest.mkdir()
+        jobs = args.output / "unreal.json"
+        shots = list(captures(dest))
+        jobs.write_text(json.dumps(shots, indent=2) + "\n")
+        runtime = dest / "runtime.log"
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            wayland.desktop(Path(tmp), dest) as env,
+            runtime.open("w") as log,
+        ):
+            subprocess.run(
+                unreal_player.capture(args.unreal, args.pack, jobs),
+                stdout=log,
+                stderr=log,
+                env=unreal_player.environment(env),
+                check=True,
+                timeout=240,
+            )
+        unreal_player.verify(runtime.read_text(), sha(args.pack), [1] * len(shots))
 
 
 if __name__ == "__main__":
@@ -73,6 +96,7 @@ if __name__ == "__main__":
         cli.add_argument("--" + option, type=Path)
     cli.add_argument("--godot", type=Path, default=shutil.which("godot"))
     cli.add_argument("--check-only", action="store_true")
+    cli.add_argument("--unreal", type=lambda value: Path(value).resolve())
     args = cli.parse_args()
     args.output = args.output.resolve()
     cv.setNumThreads(2)
@@ -83,3 +107,5 @@ if __name__ == "__main__":
         args.pack = args.pack.resolve()
         capture(args)
     check(args.output)
+    if args.unreal or (args.output / "unreal").is_dir():
+        check(args.output, "unreal")

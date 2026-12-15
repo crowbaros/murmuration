@@ -11,7 +11,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from measure import GODOT, godot_command, scene_hash, sha, wayland
+import unreal_player
+from builds import GODOT, scene_hash, sha, unreal_build
+from measure import godot_command, order, players, wayland
 from windows import configure
 
 SIZE = (1920, 1080)
@@ -49,7 +51,7 @@ def grab(env, runtime):
         return reduced(image)
 
 
-def observe(command, folder, cache, reference):
+def observe(command, folder, cache, reference, unreal_pack=None):
     folder.mkdir()
     with (
         tempfile.TemporaryDirectory() as tmp,
@@ -66,6 +68,8 @@ def observe(command, folder, cache, reference):
             "XDG_DATA_HOME": str(cache / "data"),
             "__GL_SHADER_DISK_CACHE_PATH": str(cache / "driver"),
         }
+        if unreal_pack:
+            settings = unreal_player.environment(settings)
         lower = count = 0
         start = time.monotonic()
         with subprocess.Popen(command, env=settings, stdout=log, stderr=log) as player:
@@ -95,6 +99,8 @@ def observe(command, folder, cache, reference):
             finally:
                 wayland.stop(player)
     log = (folder / "runtime.log").read_text()
+    if unreal_pack:
+        unreal_player.verify(log, unreal_pack)
     counts = re.findall(r"\bpipelines=(\d+)", log)
     if len(counts) != 2 or counts[0] != counts[1] or counts[0] == "0" or "ERROR" in log:
         raise ValueError("Invalid pipeline preparation or runtime error")
@@ -108,6 +114,10 @@ def observe(command, folder, cache, reference):
 
 
 def command(args, engine, cache):
+    if engine == "unreal":
+        return unreal_player.live(
+            args.unreal, args.pack, cache / "profile", SIZE, "encounter", 60
+        )
     if engine == "native":
         return [
             args.binary,
@@ -163,16 +173,24 @@ def run(args):
         "reference": sha(reference),
         "runs": [],
     }
+    if args.unreal:
+        results["unreal"] = unreal_build(args.unreal)
+    engines = players(args.unreal)
     for i in range(args.repeat):
-        engines = ("native", "godot")
-        for engine in engines[::-1] if i % 2 else engines:
+        for engine in order(engines, i):
             with tempfile.TemporaryDirectory() as tmp:
                 cache = Path(tmp)
                 (cache / "driver").mkdir()
                 cmd = command(args, engine, cache)
                 for state in ("fresh", "reuse"):
                     folder = root / f"{i + 1}-{engine}-{state}"
-                    data = observe(cmd, folder, cache, target)
+                    data = observe(
+                        cmd,
+                        folder,
+                        cache,
+                        target,
+                        results["pack"] if engine == "unreal" else None,
+                    )
                     print(folder.name, data, flush=True)
                     results["runs"].append(
                         {"repeat": i + 1, "engine": engine, "cache": state, **data}
@@ -187,6 +205,7 @@ if __name__ == "__main__":
     for key in ("binary", "pack", "godot", "output"):
         cli.add_argument(key, type=Path)
     cli.add_argument("--repeat", type=int, default=3)
+    cli.add_argument("--unreal", type=lambda value: Path(value).resolve())
     args = cli.parse_args()
     if args.repeat < 1:
         cli.error("Use a positive number of repetitions")

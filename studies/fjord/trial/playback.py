@@ -5,7 +5,9 @@ import tempfile
 from itertools import product
 from pathlib import Path
 
-from measure import GODOT, godot_command, scene_hash, sha, wayland
+import unreal_player
+from builds import GODOT, scene_hash, sha, unreal_build
+from measure import godot_command, order, players, wayland
 from shots import SHOTS, SIZES
 from windows import configure, review, watch
 
@@ -13,7 +15,17 @@ CUES = ("encounter", "gathering", "passage", "awakening", "eclipse", "landing")
 MOMENTS = {shot.cue: shot.moment for shot in SHOTS if shot.cue in CUES}
 
 
-def launch(args, engine, cue, output):
+def launch(args, engine, cue, output, size="uhd"):
+    if engine == "unreal":
+        return unreal_player.live(
+            args.unreal,
+            args.pack,
+            output.parent / "profile",
+            SIZES[size],
+            cue,
+            args.hz,
+            output,
+        )
     if engine == "godot":
         cmd = godot_command(args.godot, args.pack, "--cue=" + cue)
         return [
@@ -65,12 +77,20 @@ def take(args, engine, cue, size):
     folder = case / "samples"
     if engine == "native":
         folder.mkdir()
-    cmd = launch(args, engine, cue, folder)
+    cmd = launch(args, engine, cue, folder, size)
     log = case / "runtime.log"
-    marker = "live (" if engine == "godot" else "panel=0 frame=1 "
+    marker = {
+        "godot": "live (",
+        "native": "panel=0 frame=1 ",
+        "unreal": "Fjord window ",
+    }[engine]
     with tempfile.TemporaryDirectory() as tmp, wayland.desktop(Path(tmp), case) as env:
         modes = configure(env, [(*SIZES[size], args.hz, 1)])
+        if engine == "unreal":
+            env = unreal_player.environment(env)
         watch(cmd, env, log, [marker], args.seconds + args.warmup)
+    if engine == "unreal":
+        unreal_player.verify(log.read_text(), sha(args.pack))
     (panel,) = review(
         folder / "windows.csv",
         modes,
@@ -115,9 +135,11 @@ def run(args):
         "hz": args.hz,
         "runs": [],
     }
+    if args.unreal:
+        summary["unreal"] = unreal_build(args.unreal)
+    engines = players(args.unreal)
     for i, (size, cue) in enumerate(product(args.sizes, args.cues)):
-        engines = ("native", "godot")
-        for engine in engines[::-1] if i % 2 else engines:
+        for engine in order(engines, i):
             summary["runs"].append(take(args, engine, cue, size))
             (args.output / "summary.json").write_text(
                 json.dumps(summary, indent=2) + "\n"
@@ -128,6 +150,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for key in ("binary", "pack", "godot", "output"):
         parser.add_argument(key, type=lambda value: Path(value).resolve())
+    parser.add_argument("--unreal", type=lambda value: Path(value).resolve())
     parser.add_argument("--sizes", nargs="+", choices=list(SIZES), default=["uhd"])
     parser.add_argument(
         "--cues",

@@ -6,7 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from density import BANDS, godot_take, projection
+from density import BANDS, projection
+from measure import take
 
 
 def sample(index, layers):
@@ -35,21 +36,23 @@ class Density(unittest.TestCase):
             calls = []
 
             def attempt(_, job, engine, env):
-                calls.append((job, engine, env["FJORD_BANKS"]))
-                (root / engine).mkdir()
+                calls.append((job.name, engine, env["FJORD_BANKS"]))
+                (root / engine / job.name).mkdir(parents=True, exist_ok=True)
                 if len(calls) == 1:
-                    (root / engine / "log").write_text("timeout")
+                    (root / engine / job.name / "log").write_text("timeout")
                     raise TimeoutError
 
             with (
-                patch("density.wayland.desktop", return_value=nullcontext({})),
-                patch("density.measure", side_effect=attempt),
+                patch("measure.wayland.desktop", return_value=nullcontext({})),
+                patch("measure.measure", side_effect=attempt),
                 patch("builtins.print"),
             ):
-                godot_take(opts, "take", {"FJORD_BANKS": "4"})
+                take(opts, SimpleNamespace(name="take"), "godot", {"FJORD_BANKS": "4"})
             self.assertEqual(calls, [("take", "godot", "4")] * 2)
-            self.assertEqual((root / "incomplete/log").read_text(), "timeout")
-            self.assertFalse((root / "godot/log").exists())
+            self.assertEqual(
+                (root / "incomplete/godot/take/log").read_text(), "timeout"
+            )
+            self.assertFalse((root / "godot/take/log").exists())
 
     def test_sampled_paths_and_centres_exclude_scouts(self):
         original = [sample(i, 1) for i in range(25)]

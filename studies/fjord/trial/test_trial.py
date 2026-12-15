@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from measure import order, players
 from report import cadence, distribution, report, sensors
 from shots import series
 from windows import direction, review
@@ -243,11 +244,19 @@ class Trial(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review(table, [mode, mode], 120, 0, 0.1, feedback)
 
+    def test_each_player_goes_first_once_per_round_of_shots(self):
+        for supplied in ("game", None):
+            engines = players(supplied)
+            runs = [order(engines, i) for i in range(len(engines))]
+            for position in zip(*runs, strict=True):
+                self.assertEqual(set(position), set(engines))
+            self.assertEqual(order(engines, len(engines)), engines)
+
     def test_matching_requests(self):
         matrix = series("matrix")
         self.assertEqual(len({s.name for s in matrix}), len(matrix))
         for s in [*matrix, *series("sustained"), *series("thermal"), *series("power")]:
-            request = s.godot()
+            request = s.request()
             args = s.native()
             self.assertEqual(request["paced"], "--uncapped" not in args)
             self.assertEqual(request["gentle"], "--gentle" in args)
@@ -263,7 +272,7 @@ class Trial(unittest.TestCase):
         def content(shot):
             return {
                 k: v
-                for k, v in shot.godot().items()
+                for k, v in shot.request().items()
                 if k not in {"fps", "gentle", "warmup", "frames"}
             }
 

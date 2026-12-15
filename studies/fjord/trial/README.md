@@ -1,26 +1,28 @@
 # The Fjord · Engine trial
 
-Compare the [native player](../native/README.md) and [Godot](../godot/README.md) with one pack, camera, world clock and draw list. The [Cycles film](../README.md) is a separate visual reference with its own light and flock simulation. See the [test plan](../../../PERFORMANCE.md) and [Phase II review criteria](../../../ROADMAP.md#ii--prove).
+Compare the [native player](../native/README.md), [Godot](../godot/README.md) and [Unreal Engine 5.9](../unreal/README.md) with one pack, camera, world clock and draw list. The [Cycles film](../README.md) is a separate visual reference with its own light and flock simulation. See the [test plan](../../../PERFORMANCE.md) and [Phase II review criteria](../../../ROADMAP.md#ii--prove).
 
 ## Prepare
 
-For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the two Vulkan players, moving and fixed views and a handoff to continuous flight.
+For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.
 
-Build both players from the same source revision. Use Python 3.11 or later with the [flight study dependencies](../source/river/requirements.txt). The graphics checks use Vulkan, the EGL reference uses Node and OpenGL, and the window checks use Sway, swaymsg and wtype. The harness starts its own headless compositor. It never changes the host display configuration.
+Build the players from the same source revision. Use Python 3.11 or later with the [flight study dependencies](../source/river/requirements.txt). The graphics checks use Vulkan, the EGL reference uses Node and OpenGL, and the window checks use Sway, swaymsg and wtype. The harness starts its own headless compositor. It never changes the host display configuration.
 
-Run here with `PLAYER`, `PACK` and `GODOT` set to absolute paths to the two executables and `Fjord.pack`, `SCENE` to the [flight working copy](../FLIGHT.md#build) with current sources and bakes, and `RUN` to a new output directory outside Git. Leave the display, power settings and other GPU load unchanged during a comparison. Run one command at a time.
+Run here with `PLAYER`, `PACK` and `GODOT` set to absolute paths to the native executable, scene pack and Godot executable, `SCENE` to the [flight working copy](../FLIGHT.md#build) with current sources and bakes, and `RUN` to a new output directory outside Git. Leave the display, power settings and other GPU load unchanged during a comparison. Run one command at a time.
+
+For all three players, set `GAME` to the [staged Unreal game](../unreal/README.md#build). The commands below include `--unreal "$GAME"`. Omit this option for a native and Godot comparison. The input is the executable in Binaries/Linux, with its adjacent bridge, cooked map and shaders. Keep private logs outside Git. Use trusted builds, packs and capture requests.
 
 ```bash
 python3 -m unittest
 mkdir -p "$RUN"
-python3 compare.py "$RUN/images" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --scene "$SCENE"
+python3 compare.py "$RUN/images" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME" --scene "$SCENE"
 python3 walls.py "$RUN/walls" --binary "$PLAYER" --pack "$PACK"
 python3 crossing.py "$PLAYER" "$PACK" "$SCENE" "$RUN/crossing"
 python3 ../native/tests/paths.py "$PLAYER" "$PACK" "$RUN/paths"
 python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 ```
 
-- `compare.py` captures thirteen 1080p views. Check the native image against EGL and an unequal two-panel split, then compare each native image with Godot. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12.
+- `compare.py` captures thirteen 1080p views. Check the native image against EGL and an unequal two-panel split, then compare each native image with Godot and Unreal, including the uneven split in each player. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12.
 - `walls.py` compares the native whole frame with separately rendered views. It checks black gaps, then measures the largest channel error per pixel across the covered area and along the eight pixels inside each join. Both regions must have fewer than 0.1% of pixels above five, with mean edge error under 0.25. Use `--check-only` with the image directory to check again without rendering.
 - `crossing.py` follows the Witness through a dual 4K join at 60 fps with a moving camera and from shore. It projects the centre from the shared flight sampler, then checks 150 rendered frames per camera against the whole canvas. It tests the central 128 columns and the inner 16 separately. Add `--raw` to save a 2560 × 1440 RGBA8 crop at native scale for each camera. Allow 4.5 GB for the two clips.
 - `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
@@ -30,16 +32,16 @@ python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 With `grim` installed, run the [opening check](opening.py) separately from the performance trials. It samples only a private, initially black 1080p output. The first non-black picture must match the opening of Blue hour within 1.5 levels of mean absolute RGB error after reduction to 240 × 135. Check the same number of scene pipelines at launch and exit. Keep each first picture for inspection.
 
 ```sh
-python3 opening.py "$PLAYER" "$PACK" "$GODOT" "$RUN/opening"
+python3 opening.py "$PLAYER" "$PACK" "$GODOT" "$RUN/opening" --unreal "$GAME"
 ```
 
-Each of three repetitions alternates engine order. The first launch uses new XDG directories, an empty NVIDIA shader cache directory and, for Godot, a fresh copy of the built scene. The next launch reuses them. Driver behaviour varies and filesystem caches can be warm. Measure from process launch to the beginning of the last black sample and the end of the first landscape sample. These bounds include the overhead of observation. A brief intermediate picture can fall between samples.
+The starting engine rotates with each repetition. The first launch uses new XDG directories, an empty NVIDIA shader cache directory and a fresh copy of the built scene for Godot or a new user directory for Unreal. The next launch reuses them. Driver behaviour varies and filesystem caches can be warm. Measure from process launch to the beginning of the last black sample and the end of the first landscape sample. These bounds include the overhead of observation. A brief intermediate picture can fall between samples.
 
 ## Measure
 
 ```bash
 measure_fjord_trial() {
-  python3 measure.py "$RUN/$1" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --suite "${@:2}"
+  python3 measure.py "$RUN/$1" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME" --suite "${@:2}"
   python3 report.py "$RUN/$1" --json "$RUN/$1.json"
 }
 measure_fjord_trial smoke
@@ -49,13 +51,13 @@ measure_fjord_trial session sustained thermal --sensors --baseline 60
 measure_fjord_trial power power --sensors --baseline 60
 ```
 
-Use Bash for this example. The optional `--sensors` switch requires `nvidia-smi` and samples GPU index zero. Confirm that it is the rendering device. Omit the last two options when unavailable. Use `--engine native` or `--engine godot` with `measure.py` for a single implementation.
+Use Bash for this example. The optional `--sensors` switch requires `nvidia-smi` and samples GPU index zero. Confirm that it is the rendering device. Omit the last two options when unavailable. Use `--engine native`, `--engine godot` or `--engine unreal` with `measure.py` for a single implementation.
 
-Each engine starts in a new process for each shot. Order alternates within a suite. [Shot definitions](shots.py) include the seed, start time, frame count, output pixels, panel crops and sample count. The matrix runs uncapped at fixed world-time steps. The sustained tests use 4K at 60 fps, warm for one minute, then restart the shot for three five-minute trials and one twenty-minute trial per engine. The encounter leads into ordinary generative playback. Run no capture or video encoding in parallel.
+Each engine starts in a new process for each shot. The first engine rotates with each shot. To balance repeated matrix runs, use `--rotation 1` and `--rotation 2` in fresh output folders for the next two passes. Each Godot and Unreal job gets a private compositor. Godot draws on its local device with automatic rendering disabled. Unreal runs the same requests on the render thread with engine timeouts disabled for long batches. The runner limits the process lifetime. A timed-out Godot job stays in `incomplete/` and is tried once more with a fresh compositor. [Shot definitions](shots.py) include the seed, start time, frame count, output pixels, panel crops and sample count. The matrix runs uncapped at fixed world-time steps. The sustained tests use 4K at 60 fps, warm for one minute, then restart the shot for three five-minute trials and one twenty-minute trial per engine. The encounter leads into ordinary generative playback. Run no capture or video encoding in parallel.
 
 The power suite compares a one-minute bank at 60 fps, the same flight at 30 fps, and a slower, smaller flock at 30 fps, with one minute of warmup each. Gentle mode also fixes the camera and covers less world time. Use the first two trials to isolate cadence.
 
-The report checks the requested builds, pack digests, recording lengths and world times. A frame signature compares path counts, draws, detail and internal buffer sizes across engines. Quantiles use linear interpolation over ordered observations. The interval statistics exclude the first frame, include the actual gaps between subsequent completions, count intervals over one and 1.25 budgets, and list those exceeding two budgets. Work time spans the start of a frame to GPU completion. CPU time covers planning and submission, separate from the wait. GPU timestamps cover scene draws when available.
+The report checks the requested builds, pack digests, recording lengths and world times. A frame signature compares path counts, draws, detail and internal buffer sizes across engines. Quantiles use linear interpolation over ordered observations. The interval statistics exclude the first frame, include the actual gaps between subsequent completions, count intervals over one and 1.25 budgets, and list those exceeding two budgets. Work time spans the start of a frame to GPU completion. CPU time covers planning and submission, separate from the wait. GPU timestamps cover scene draws when available. CPU submission can include different amounts of graphics work in each engine. Unreal dispatches work to another thread. Its submission timer ends at dispatch and its GPU timer uses Vulkan timestamps on that thread.
 
 `windows.py` records native per-window calls to queue a frame for presentation. The trial budget is the slower of the frame cap and the reported refresh. The shared count records when one submission drew several views at one world time. Use `--layouts mixed pair` for a shorter check. Compare `solo144`, `mixed144` and `unscaled144` to separate the cost of a 60 Hz neighbour from fractional scaling on the faster output. The full suite includes triple 4K, stacked 4K and 8K and needs enough memory for both the compositor and the player.
 
@@ -63,14 +65,14 @@ The report checks the requested builds, pack digests, recording lengths and worl
 
 ### Compare live players
 
-Use [playback.py](playback.py) for the same full-screen Wayland trial in both players on one private output. Each pair uses the same cue, seed, world clock rate, pixel dimensions, full detail and cap. Each process starts independently and follows elapsed time. The order alternates between pairs. The default keeps the first three seconds as warmup, then measures a minute so that the opening of The Passage and the close pass in Blue hour both fall inside their trials.
+Use [playback.py](playback.py) for the same full-screen Wayland trial in each player on one private output. Each run uses the same cue, seed, world clock rate, pixel dimensions, full detail and cap. Each process starts independently and follows elapsed time. The first player rotates between shots. The default keeps the first three seconds as warmup, then measures a minute so that the opening of The Passage and the close pass in Blue hour both fall inside their trials.
 
 ```sh
-python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/playback"
-python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/wide" --sizes ultrawide super --cues gathering
+python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/playback" --unreal "$GAME"
+python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/wide" --unreal "$GAME" --sizes ultrawide super --cues gathering
 ```
 
-The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `--hz` to change the refresh and cap together. Choose a new destination for every run. Each case checks the opening and closing pipeline counts, world time, dimensions and detail. Native logs the time of its presentation call. Godot logs when the flight texture is ready for the engine to submit. These two client timestamps mark different stages. Compare the **presentation** results, taken from the same Wayland protocol in both players. Only frames from the flight request feedback. Initial window setup is outside the sample. The compositor must account for every measured request, including discards.
+The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `--hz` to change the refresh and cap together. Choose a new destination for every run. Each case checks the opening and closing pipeline counts, world time, dimensions and detail. Native logs the time of its presentation call. Godot logs when the flight texture is ready for the engine to submit. Unreal uses Vulkan FIFO presentation and logs the end of scene commands before presentation. The client timestamps mark different stages. Compare the **presentation** results, taken from the same Wayland protocol in all three players. Only frames from the flight request feedback. Initial window setup is outside the sample. The compositor must account for every measured request, including discards.
 
 ### Open flight
 
@@ -87,7 +89,7 @@ Run `node rhythm.mjs` for a seven-day sample of the director. It checks the worl
 
 Use an isolated copy for the [density trial](density.py). The [trial patch](density.patch) adds an input to the shared QuickJS director and leaves the shaders and original flight intact. It applies only to this build. One bank has the original three streams, with 100,000 paths between them. Each additional bank draws the same turn with three new seeds. The scouts and foreground cast keep their paths. This measures the cost of paths with heavy overlap, including planning and draw calls. It cannot tell us how many birds a person can distinguish.
 
-Start at the repository root with `RUN`, `GODOT` and `PACK` as above. The archive and both build directories should be new.
+Start at the repository root with `RUN`, `GODOT`, `GAME` and `PACK` as above. The archive and both build directories should be new.
 
 ```bash
 mkdir "$RUN/load"
@@ -97,16 +99,20 @@ patch -p1 < studies/fjord/trial/density.patch
 export CARGO_TARGET_DIR="$RUN/load-target"
 cargo build --manifest-path studies/fjord/native/Cargo.toml --locked --release
 bash studies/fjord/godot/build.sh
+cargo build --manifest-path studies/fjord/unreal/bridge/Cargo.toml --locked --release
+cp -R "$(realpath "$(dirname "$GAME")/../../..")" "$RUN/load-game"
+DENSITY_GAME="$RUN/load-game/FjordTrial/Binaries/Linux/FjordTrial"
+install -m755 "$CARGO_TARGET_DIR/release/libfjord_unreal.so" "$(dirname "$DENSITY_GAME")/"
 cd studies/fjord/trial
 measure_density() {
-  python3 density.py "$CARGO_TARGET_DIR/release/fjord" "$GODOT" "$PACK" "$RUN/density" "$@"
+  python3 density.py "$CARGO_TARGET_DIR/release/fjord" "$GODOT" "$PACK" "$RUN/density" "$@" --unreal "$DENSITY_GAME"
 }
 measure_density sweep 1 2 4 8 16
 ```
 
-Begin with one bank. Each uncapped probe warms for 120 frames and measures 360 at world second 628. The native survey checks 25 projections over six seconds, including the original bank and scouts, distinct seeds and sampled identities. The report checks frame plans between engines. Use further `sweep` calls with fresh counts to narrow the limit. The harness checks the same builds and pack throughout. It keeps a timed-out Godot attempt in a separate folder and retries once in a fresh compositor.
+For a two-player test, omit the Unreal bridge build, game copy, bridge install and `--unreal` argument. Begin with one bank. Each uncapped probe warms for 120 frames and measures 360 at world second 628. The native survey checks 25 projections over six seconds, including the original bank and scouts, distinct seeds and sampled identities. The report checks frame plans between engines. Use further `sweep` calls with fresh counts to narrow the limit. The harness checks the same builds and pack throughout. It keeps a timed-out Godot attempt in a separate folder and retries once in a fresh compositor.
 
-To test a promising count and the next heavier one, set `N` to the number of banks. Run `measure_density hold-1 "$N" "$((N+1))"`, then repeat with `hold-2` and `hold-3`. The second repetition reverses engine order. Each take warms for one minute and measures one minute at 4K60, world seconds 600 to 660. Require at least 99% of the requested rate and 99% of intervals within 1.25 budgets on all three takes at full detail. Add `--sensors` for the board readings described below. Report the individual rates and misses, including failures. The result is a limit on that particular one-minute bank. Test long sessions and screen presentation separately.
+To test a promising count and the next heavier one, set `N` to the number of banks. Run `measure_density hold-1 "$N" "$((N+1))"`, then repeat with `hold-2` and `hold-3`. The starting engine rotates with each repetition. Each take warms for one minute and measures one minute at 4K60, world seconds 600 to 660. Require at least 99% of the requested rate and 99% of intervals within 1.25 budgets on all three takes at full detail. Add `--sensors` for the board readings described below. Report the individual rates and misses, including failures. The result is a limit on that particular one-minute bank. Test long sessions and screen presentation separately.
 
 ### Sensor readings
 
