@@ -52,6 +52,16 @@ Choose a sky with **1** to **4**. **Watch** begins the selected visit. **Join th
 
 Press **H** in flight to keep a [bookmark](../native/README.md#keep-a-moment) in `murmuration/lookout` beneath `$XDG_STATE_HOME`, normally `~/.local/state`. Keep that folder private. **Last moment** or `python3 watch.py "$PLAYER_DIR" --latest` opens the most recently saved moment paused. Press Space to continue or Esc to close. Keep compatible bookmarks together. The player checks the scene and pack before opening one.
 
+### Begin before the landing
+
+Add `--returns` to each of the three launcher commands in a fresh folder. This prepares sixty pictures. **1** and **2** select the two [ordinary visits](../trial/screening/README.md#the-return). **3** through **6** choose the four directed portraits.
+
+- **The return** starts seventeen seconds before touchdown. The preview catches the glance at 25.25 seconds.
+- **Moonlight** opens on a darker shore. The preview is 23.65 seconds in, as the bird lifts its bill from the wing.
+- **Follow** lets the bird’s rest draw the camera in. **Fixed** waits at the rock and keeps the same lens through the departure. **Gentle** holds the inlet at a distance. These two starting times set their own lens. **Join the clock** still opens the current world.
+
+In this mode the launcher keeps bookmarks from all six choices in `murmuration/clock` under the same state directory. Include `--returns` with `--latest` to recall a moment from that collection.
+
 ## Inputs
 
 Use Linux x86-64, Python 3.12, Blender 5.3, FFmpeg with libx264 and ffprobe. Unreal capture needs a Vulkan SM6 device, Sway with a headless backend and swaymsg. Use the [Linux Unreal 5.9 source build](../unreal/README.md#build) and review the terms there before obtaining the engine. Build UnrealEditor, UnrealEditor-Cmd and ShaderCompileWorker. Keep engine sources and binaries outside the project.

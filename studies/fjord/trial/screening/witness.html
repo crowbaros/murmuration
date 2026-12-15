@@ -446,6 +446,7 @@
         poster = $('poster'),
         scrub = $('scrub'),
         scene = $('scene')
+      if (options.title) document.title = options.title + ' · The Fjord'
       const keys = Object.keys(content)
       const pad = (n) => String(n).padStart(2, '0')
       const stamp = (n) => pad(Math.floor(n / 3600)) + ':' + pad(Math.floor(n / 60) % 60)
@@ -494,18 +495,17 @@
         const at = film.start + n / film.rate
         const moment = film.moment
         const fixed = camera.locked ? '&locked' : ''
-        const base =
-          camera.cue + '&seed=9801&moment=' + moment + '&from=' + (moment + at).toFixed(9) + fixed
+        const direction = camera.cue ? camera.cue + '&seed=9801&moment=' + moment + '&' : ''
+        const base = direction + 'from=' + (moment + at) + fixed
         $('live').href = 'The%20Fjord.html#' + base
         $('photo').href = best.full
         $('photo').textContent = 'Still at ' + precise(best.n) + ' ↗'
         const args =
-          ' --cue ' +
-          camera.cue +
+          (camera.cue ? ' --cue ' + camera.cue : '') +
           ' --moment ' +
           moment +
           ' --at ' +
-          at.toFixed(9) +
+          at +
           ' --seed 9801' +
           (camera.locked ? ' --locked' : '')
         $('native').textContent = './fjord --adaptive' + args + ' --paused --fullscreen'
@@ -521,7 +521,7 @@
               ' --shutter ' +
               camera.shutter
             : '') +
-          ' --output Witness.png'
+          (camera.cue ? ' --output Witness.png' : ' --output Return.png')
         if (persist) commit()
       }
       function toggleLabel() {

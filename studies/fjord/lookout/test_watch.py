@@ -53,6 +53,65 @@ class Selector(unittest.TestCase):
         with patch.dict(os.environ, XDG_STATE_HOME="relative"):
             self.assertTrue(watch.saved_folder().is_absolute())
 
+    def test_the_two_returns_preview_the_same_visits_as_the_films(self):
+        combined = list(watch.visits(returns=True))
+        self.assertEqual(len({v.poster() for v in combined}), 60)
+        clock = set(combined) - set(watch.visits())
+        self.assertEqual(len(clock), 12)
+        for visit in clock:
+            start, offset = {"The return": (267, 25.25), "Moonlight": (25409, 23.65)}[
+                visit.sky
+            ]
+            plan = watch.launch(visit, "Full screen", "60 fps", False)
+            preview = visit.preview()
+            self.assertEqual(plan.count("--moment"), 1)
+            self.assertEqual(preview.count("--at"), 1)
+            self.assertEqual(preview.count("--moment"), 1)
+            for args in [plan, preview]:
+                self.assertEqual("--cue" in args, visit.motion == "Fixed")
+                self.assertEqual("--locked" in args, visit.motion == "Fixed")
+                self.assertEqual("--gentle" in args, visit.motion == "Gentle")
+                self.assertEqual("--dim" in args, visit.dim)
+                if visit.motion == "Fixed":
+                    self.assertEqual(args[args.index("--cue") + 1], "lookout")
+                self.assertNotIn("profile", args)
+                moment = float(args[args.index("--moment") + 1])
+                at = float(args[args.index("--at") + 1]) if "--at" in args else 0
+                self.assertAlmostEqual(
+                    moment + at, start + (offset if args == preview else 0)
+                )
+            for option in ({"clock": True}, {"replay": "bookmark.json"}):
+                args = watch.launch(visit, "Window", "30 fps", True, **option)
+                for flag in ("--cue", "--moment", "--at"):
+                    self.assertNotIn(flag, args)
+            self.assertEqual(
+                visit.poster(),
+                watch.Visit(visit.sky, "Close", visit.motion, visit.dim).poster(),
+            )
+        self.assertNotEqual(watch.saved_folder(), watch.saved_folder(returns=True))
+
+    def test_the_extended_menu_requires_its_own_previews(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "fjord").write_bytes(b"test")
+            (path / "Fjord.pack").write_bytes(b"scene")
+
+            def paint(cmd, check, timeout):
+                cmd[-1].write_text(" ".join(cmd[3:-2]))
+
+            with (
+                patch.object(watch.subprocess, "run", side_effect=paint),
+                patch("builtins.print"),
+            ):
+                watch.prepare(path, returns=True)
+            watch.verify(path, returns=True)
+            watch.verify(path)
+            poster = path / "views" / watch.Visit("Moonlight").poster()
+            poster.write_bytes(b"different")
+            watch.verify(path)
+            with self.assertRaisesRegex(ValueError, "preview"):
+                watch.verify(path, returns=True)
+
     def test_only_the_latest_saved_file_is_opened_and_paused(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

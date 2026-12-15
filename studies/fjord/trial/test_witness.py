@@ -43,6 +43,47 @@ class Witness(unittest.TestCase):
             (len(names), len(positions), frames, samples), (7, 35, 25740, 245)
         )
 
+    def test_returns_move_on_the_clock_while_shore_keeps_its_ledge(self):
+        args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
+        checks = 0
+        for scene, start in zip(witness.RETURNS, (267, 25409), strict=True):
+            moving, shore = scene.cameras
+            self.assertEqual(moving.marks, shore.marks)
+            self.assertEqual(len(moving.marks), 5)
+            self.assertEqual((moving.key, shore.key), ("flight", "shore"))
+            for view in (moving, shore):
+                plan = scene.shot(view)
+                self.assertEqual((plan["at"], plan["moment"]), (start, 0))
+                self.assertEqual((plan["frames"], plan["fps"]), (3000, 60))
+                self.assertEqual((plan["exposures"], plan["shutter"]), (8, 126))
+                self.assertTrue(set(dict(view.marks)) <= scene.samples)
+                shot = witness.instant(plan, 2999)
+                cmd = capture.native_command(args, shot, picture=Path("wave.png"))
+                self.assertEqual("--cue" in cmd, view is shore)
+                self.assertEqual("--locked" in cmd, view is shore)
+                if view is shore:
+                    self.assertEqual(cmd[cmd.index("--cue") + 1], "lookout")
+                self.assertAlmostEqual(
+                    float(cmd[cmd.index("--at") + 1]), start + 2999 / 60
+                )
+                checks += len(scene.samples)
+        self.assertEqual(checks, 312)
+
+    def test_the_return_page_keeps_the_original_gallery(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(temp)
+            witness.gallery(root, "pack")
+            prior = (root / "The Witness.html").read_bytes()
+            witness.gallery(root, "pack", returns=True)
+            self.assertEqual((root / "The Witness.html").read_bytes(), prior)
+            page = (root / "The Return.html").read_text()
+            self.assertIn("Under the Moon", page)
+            self.assertNotIn("Last Gold", page)
+            self.assertNotIn("__VIEWS__", page)
+
     def test_a_still_uses_world_time_including_the_last_exposure(self):
         args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
         for scene in witness.SCENES:

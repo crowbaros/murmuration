@@ -187,6 +187,19 @@ Open **The Witness.html** with an H.264-capable browser. Try `#sky/6626/flight`,
 
 Place a matching **The Fjord.html** beside the gallery to continue in WebGL. A matching **fjord** and **Fjord.pack** in that directory enable commands for native playback and still capture. Add **README.md** and **CREDITS.txt** for local notices. Run `python -m screening.witness "$OUTPUT" --pack "$PACK" --assemble` to verify stored film and picture records and regenerate the page. This step can use recordings from separate native builds sharing one pack. Each movie keeps its own build digest. A replay takes the time from the selected frame, including on the last picture of a slow take. The world resumes its usual pace.
 
+### The Return
+
+[Long rests](../../FLIGHT.md#a-return-on-the-clock) occasionally bring the Witness close in ordinary flight. Two fifty-second recordings begin before the landing. **The Return** catches a glance over the water. **Under the Moon** follows the bill into the folded wing. Neither moving camera calls a bird. The fixed views set up the ledge at world second zero and jump ahead to the same visit.
+
+```sh
+python -m screening.witness "$OUTPUT" --returns --binary "$PLAYER" --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --returns
+```
+
+Open **The Return.html**. Try `#return/1515/flight` or `#moon/1419/shore`. The films hold the same 60 fps pace as the world. Each frame takes eight samples through a 126° shutter. The four checks cover 12,000 decoded frames and 312 fresh stills. Compare the head turn from both cameras and watch the lens slow down as the feet settle.
+
+The camera names for `--only` are `return`, `return-shore`, `moon` and `moon-shore`. Use `--returns --assemble` with the matching pack to rebuild the page. The ordinary moving links carry just the time to the browser. The fixed links keep the ledge and lens too.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.

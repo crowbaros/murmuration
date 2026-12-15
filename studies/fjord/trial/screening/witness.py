@@ -276,6 +276,112 @@ SCENES = (
 )
 
 
+def return_visit(key, title, start, marks, checks, approach, shore):
+    positions = {0, 2999, *checks, *(n for n, _ in marks)}
+    return Scene(
+        key,
+        title,
+        0,
+        start,
+        3000,
+        60,
+        120,
+        tuple(sorted(positions)),
+        (
+            Camera(key, "flight", "Moving", "", False, marks, approach, 8),
+            Camera(
+                key + "-shore", "shore", "From shore", "lookout", True, marks, shore, 8
+            ),
+        ),
+    )
+
+
+RETURNS = (
+    return_visit(
+        "return",
+        "The Return",
+        267,
+        (
+            (0, "Water"),
+            (882, "Approach"),
+            (1026, "Landing"),
+            (1515, "Glance"),
+            (2018, "Departure"),
+        ),
+        [
+            561,
+            745,
+            946,
+            980,
+            1004,
+            1020,
+            1032,
+            1049,
+            1062,
+            1118,
+            1435,
+            1500,
+            1566,
+            1612,
+            1698,
+            1950,
+            1999,
+            2005,
+            2006,
+            2014,
+            2051,
+            2065,
+            2279,
+            2426,
+            2780,
+        ],
+        "Watch the gap in the mountains. One crow banks into the last light, catches the stone and turns to look back over the water.",
+        "Stay with the stone. Watch the feet reach forward and the tail fan just before the wings close.",
+    ),
+    return_visit(
+        "moon",
+        "Under the Moon",
+        25409,
+        (
+            (0, "Moonrise"),
+            (867, "Near"),
+            (923, "Touch"),
+            (1419, "Preen"),
+            (1934, "Release"),
+        ),
+        [
+            295,
+            541,
+            693,
+            808,
+            890,
+            909,
+            917,
+            943,
+            953,
+            995,
+            1242,
+            1335,
+            1401,
+            1438,
+            1469,
+            1555,
+            1621,
+            1751,
+            1905,
+            1919,
+            1925,
+            1953,
+            2018,
+            2327,
+            2800,
+        ],
+        "As the Moon clears the cloud, the Witness reaches over its shoulder and draws a feather through its bill.",
+        "Watch the shoulder rise under the bill. At takeoff, the legs hang in the air for a moment before the feet tuck away.",
+    ),
+)
+
+
 def instant(plan, n):
     if not 0 <= n < plan["frames"]:
         raise ValueError("Frame is outside this recording")
@@ -413,10 +519,10 @@ def camera(root, scene, view, pack):
     }
 
 
-def gallery(root, pack):
+def gallery(root, pack, *, returns=False):
     (root / "thumbs").mkdir(exist_ok=True)
     data = {}
-    for scene in SCENES:
+    for scene in RETURNS if returns else SCENES:
         data[scene.key] = {
             "moment": scene.moment,
             "start": scene.start,
@@ -433,7 +539,10 @@ def gallery(root, pack):
     )
     if commands and sha(root / "Fjord.pack") != pack:
         raise ValueError("The local player has a different pack")
-    theatre.page(root, "witness.html", "The Witness.html", data, commands=commands)
+    title = "The Return" if returns else "The Witness"
+    theatre.page(
+        root, "witness.html", title + ".html", data, commands=commands, title=title
+    )
 
 
 def main():
@@ -442,10 +551,19 @@ def main():
     cli.add_argument("--pack", type=Path, required=True)
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--codec", choices=["libx264", "h264_nvenc"], default="libx264")
+    cli.add_argument(
+        "--returns",
+        action="store_true",
+        help="Record two visits on the ordinary world clock",
+    )
     mode = cli.add_mutually_exclusive_group()
-    mode.add_argument("--only", choices=[v.name for s in SCENES for v in s.cameras])
+    mode.add_argument("--only", metavar="CAMERA")
     mode.add_argument("--assemble", action="store_true")
     args = cli.parse_args()
+    scenes = RETURNS if args.returns else SCENES
+    cameras = [v.name for s in scenes for v in s.cameras]
+    if args.only is not None and args.only not in cameras:
+        cli.error("Choose a camera from " + ", ".join(cameras))
     args.engine = "native"
     args.output = args.output.resolve()
     args.pack = args.pack.resolve(strict=True)
@@ -456,7 +574,7 @@ def main():
         args.binary = args.binary.resolve(strict=True)
         for directory in ("logs", "films", "stills", "checks"):
             (args.output / directory).mkdir(parents=True, exist_ok=True)
-        for scene in SCENES:
+        for scene in scenes:
             for view in scene.cameras:
                 if args.only and args.only != view.name:
                     continue
@@ -465,7 +583,7 @@ def main():
                 )
                 confirm(args, scene, view)
     if not args.only:
-        gallery(args.output, pack)
+        gallery(args.output, pack, returns=args.returns)
 
 
 if __name__ == "__main__":

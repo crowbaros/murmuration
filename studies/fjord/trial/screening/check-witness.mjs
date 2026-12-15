@@ -6,7 +6,9 @@ import assert from 'node:assert/strict'
 
 const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
 const folder = process.argv[2]
-const file = path.join(folder, 'The Witness.html')
+const returns = process.argv.includes('--returns')
+const title = returns ? 'The Return' : 'The Witness'
+const file = path.join(folder, title + '.html')
 const source = fs.readFileSync(file, 'utf8')
 const present = (n) => fs.existsSync(path.join(folder, n))
 const commands = present('fjord') && present('Fjord.pack')
@@ -15,15 +17,22 @@ assert(!/__VIEWS__|__OPTIONS__|__LINKS__/.test(source))
 const errors = []
 const log = new VirtualConsole()
 log.on('jsdomError', (e) => errors.push(e.message))
-const shots = [
-  ['sky', 'flight', 'sky'],
-  ['sky', 'shore', 'sky-shore'],
-  ['gold', 'flight', 'ember'],
-  ['gold', 'shore', 'ember-shore'],
-  ['stroke', 'flight', 'flight'],
-  ['stroke', 'shore', 'shore'],
-  ['stroke', 'detail', 'detail'],
-]
+const shots = returns
+  ? [
+      ['return', 'flight', 'return'],
+      ['return', 'shore', 'return-shore'],
+      ['moon', 'flight', 'moon'],
+      ['moon', 'shore', 'moon-shore'],
+    ]
+  : [
+      ['sky', 'flight', 'sky'],
+      ['sky', 'shore', 'sky-shore'],
+      ['gold', 'flight', 'ember'],
+      ['gold', 'shore', 'ember-shore'],
+      ['stroke', 'flight', 'flight'],
+      ['stroke', 'shore', 'shore'],
+      ['stroke', 'detail', 'detail'],
+    ]
 const read = (stem) =>
   JSON.parse(fs.readFileSync(path.join(folder, 'films', stem + '.json'), 'utf8')).shot
 const context = (start, reduced, feedback) => {
@@ -81,11 +90,18 @@ function verify(e, chapter, lens, stem, shot, n, paused = true) {
   const at = 1797347401
   const url = new URL(el('live').href)
   const params = new URLSearchParams(url.hash.slice(1))
-  assert(params.has(shot.cue))
-  assert.equal(Number(params.get('seed')), shot.seed)
-  assert.equal(Number(params.get('moment')), shot.moment)
+  assert.equal(w.document.title, title + ' · The Fjord')
+  if (shot.cue) {
+    assert(params.has(shot.cue))
+    assert.equal(Number(params.get('seed')), shot.seed)
+    assert.equal(Number(params.get('moment')), shot.moment)
+  } else {
+    assert.deepEqual([...params.keys()], ['from'])
+    assert(url.hash.startsWith('#from='))
+  }
+  assert.equal(Number(params.get('from')), shot.moment + offset)
   const clock = transport(params, false, at)
-  assert(clock.options.cue)
+  assert.equal(Boolean(clock.options.cue), Boolean(shot.cue))
   assert.equal(clock.options.locked, shot.locked)
   for (const t of [0, 0.75, 782])
     assert(Math.abs(clock.current(at + t) - shot.moment - offset - t) < 1e-6)
@@ -99,10 +115,12 @@ function verify(e, chapter, lens, stem, shot, n, paused = true) {
     const arg = (k) => args[args.indexOf('--' + k) + 1]
     assert.equal(Number(arg('moment')), shot.moment)
     assert.equal(Number(arg('seed')), shot.seed)
-    assert.equal(arg('cue'), shot.cue)
+    if (shot.cue) assert.equal(arg('cue'), shot.cue)
+    else assert(!args.includes('--cue'))
+    assert(!args.includes(''))
     assert.equal(args.includes('--locked'), shot.locked)
-    assert(Math.abs(Number(arg('at')) - offset) < 1e-8)
-    if (id === 'png' && shot.fps === 360) {
+    assert.equal(Number(arg('at')), offset)
+    if (id === 'png' && shot.exposures > 1) {
       for (const k of ['fps', 'exposures', 'shutter']) assert.equal(Number(arg(k)), shot[k])
     } else assert(!args.includes('--exposures'))
   }
@@ -168,15 +186,27 @@ for (const [chapter, lens, stem] of shots) {
     w.close()
   }
 }
-for (const [hash, reduced, expected] of [
-  ['', true, '#sky/0/shore'],
-  ['#unknown/10/deep', false, '#sky/10/flight'],
-  ['#stroke/9000/detail', true, '#stroke/899/detail'],
-]) {
+const links = returns
+  ? [
+      ['', true, '#return/0/shore'],
+      ['#unknown/10/deep', false, '#return/10/flight'],
+      ['#moon/8888/flight', true, '#moon/2999/flight'],
+    ]
+  : [
+      ['', true, '#sky/0/shore'],
+      ['#unknown/10/deep', false, '#sky/10/flight'],
+      ['#stroke/9000/detail', true, '#stroke/899/detail'],
+    ]
+for (const [hash, reduced, expected] of links) {
   const e = context(hash, reduced, true)
   e.meta()
   assert.equal(e.w.location.hash, expected)
   e.w.close()
 }
 assert.deepEqual(errors, [])
-console.log(checks, 'checked frame positions across seven movies and two playback clocks')
+console.log(
+  checks,
+  'checked frame positions across',
+  shots.length,
+  'movies and two playback clocks',
+)
