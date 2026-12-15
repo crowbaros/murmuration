@@ -520,6 +520,20 @@ vec3 scoutPose(vec3 rest, float region, vec3 h, float phaseTime, float beat, flo
     return point;
 }
 #endif
+vec2 flightExtent(vec2 corner, float size, float ventral, vec4 axis,
+                  vec4 beak, vec4 left, vec4 right) {
+    vec2 lead = abs(axis.zw);
+    vec2 rise = abs(beak.zw);
+    vec2 head = 1.15 * max(vec2(0.), corner * axis.zw) + .57 * rise;
+    vec2 tail = 1.05 * max(vec2(0.), corner * axis.xy) + 1.12 * abs(beak.xy) + .12 * rise;
+    vec2 body = max(head, tail) + .124 * size;
+    vec4 joints = max(corner.xyxy * left, corner.xyxy * right);
+    vec2 span = max(vec2(.0), max(joints.xy, joints.zw));
+    float width = max(.185, .054 + .169 * ventral);
+    vec2 wing = span + .15 * lead + .285 * rise + width * size;
+    if (size > 8.) wing = max(wing, span + .46 * lead + .08 * rise + .077 * size);
+    return min(vec2(size * 1.47 + 1.23), max(body, wing) + .625);
+}
 void main() {
     float id = float(gl_InstanceID);
     vec3 h = vec3(rand(vec2(id * .53, uSeed.y)), rand(vec2(uSeed.x, id * .77)),
@@ -700,7 +714,7 @@ void main() {
     tint = vec4(colour, (.97 - .179 * fog - .068 * h.y) * strength);
     joint = vec4(size, ventral, p.y, driving);
     vec2 vertex = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
-    sampleOffset = vertex * (size * 1.47 + 1.23);
+    sampleOffset = vertex * flightExtent(vertex, size, ventral, spine, bill, wingA, wingB);
     gl_Position = vec4((at + sampleOffset / uPixels) * 2. - 1., 0., 1.);
 #endif
 #endif

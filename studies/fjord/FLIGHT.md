@@ -139,6 +139,7 @@ python source/river/gathering_check.py
 python source/river/glide_check.py
 python source/river/wing_check.py
 python source/river/scout_check.py
+python source/river/extent_check.py
 python source/river/panel_check.py
 python source/river/test_record.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
@@ -164,6 +165,10 @@ The gathering check counts the bird centres projected inside the frame before te
 The wing check inspects the tapered wrists and follows both wings through the climb, the bank and The Stillness. It measures the apparent width of the outer primaries as their leading edges lift over the channel. It measures spacing along the trailing edge through the first primary and changes in shaft length across all 46 flight feathers. The outer primaries are free to separate.
 
 The scout check compares the baked mesh with the generated geometry and inspects both eyes on the closer, more detailed bird. It follows every vertex of a scout through 2,886 poses, testing head movement, shoulder attachment, wing reach, folding and tail trim. The motion tests follow two approaches in both cameras. They also check the projected distance from the eye to the tip of the lowered bill in two 4K pictures.
+
+Each distant bird draws inside a rectangle. For each edge the vertex shader takes the furthest projected reach of the head, tail and wings in that direction. It allows for the thickness of each stroke, the spread of the primaries above eight pixels and a little over half a pixel for the soft edge. Fitting the four sides independently saves shading empty sky when the bird banks.
+
+The extent check draws the silhouette in the full reference square. It counts every sample that survives the fragment shader’s coverage test and fails if any lies beyond the fitted edges. It varies heading, bank, pitch, wingbeat, subpixel position, viewing angle and size, including both sides of the changes in feather detail. Run `python source/river/extent_check.py --stress` for 61,440 poses with a wider range of angles. Repeat this check when changing any stroke or wing joint. Inspect moving and still views of the dense bank and its reflection as well.
 
 The Crosswind check follows the moving wing vertices in both directions of flight. It measures how far the feather enters the water and how closely the spray follows it. It measures changes over the water during the descent, compares frames with and without the wake and checks the position of the eye and cyan feather at panel joins in both camera views.
 
