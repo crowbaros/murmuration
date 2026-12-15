@@ -47,3 +47,16 @@ def unreal_build(binary):
         "bridge": sha(binary.with_name("libfjord_unreal.so")),
         "project": digest.hexdigest(),
     }
+
+
+def player_builds(args):
+    result = {
+        "pack": sha(args.pack),
+        "native": sha(args.binary),
+        "godot": sha(args.godot),
+        "bridge": sha(GODOT / "runtime/libfjord_godot.so"),
+        "project": scene_hash(),
+    }
+    if args.unreal:
+        result["unreal"] = unreal_build(args.unreal)
+    return result

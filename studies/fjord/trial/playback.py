@@ -6,13 +6,18 @@ from itertools import product
 from pathlib import Path
 
 import unreal_player
-from builds import GODOT, scene_hash, sha, unreal_build
+from builds import player_builds, sha
 from measure import godot_command, order, players, wayland
 from shots import SHOTS, SIZES
 from windows import configure, review, watch
 
 CUES = ("encounter", "gathering", "passage", "awakening", "eclipse", "landing")
 MOMENTS = {shot.cue: shot.moment for shot in SHOTS if shot.cue in CUES}
+READY = {
+    "godot": "live (",
+    "native": "panel=0 frame=1 ",
+    "unreal": "Fjord window ",
+}
 
 
 def launch(args, engine, cue, output, size="uhd"):
@@ -53,12 +58,18 @@ def launch(args, engine, cue, output, size="uhd"):
     ]
 
 
-def validate(panel, log, cue, warmup, seconds):
+def prepared(log):
     pipelines = re.findall(r"\bpipelines=(\d+)", log)
     if len(pipelines) != 2 or pipelines[0] != pipelines[1] or pipelines[0] == "0":
         raise ValueError("Missing or inconsistent pipeline counts")
-    if "ERROR" in log or "Validation Error" in log or panel["detail"] != ["Full"]:
-        raise ValueError("Unexpected rendering error or detail")
+    if "ERROR" in log or "Validation Error" in log:
+        raise ValueError("Unexpected rendering error")
+    return int(pipelines[0])
+
+
+def validate(panel, log, cue, warmup, seconds):
+    if panel["detail"] != ["Full"]:
+        raise ValueError("Unexpected detail")
     start = MOMENTS[cue] + warmup
     if any(
         abs(measured - expected) > 0.25
@@ -68,7 +79,7 @@ def validate(panel, log, cue, warmup, seconds):
         )
     ):
         raise ValueError("Unexpected stretch of world time")
-    return int(pipelines[0])
+    return prepared(log)
 
 
 def take(args, engine, cue, size):
@@ -79,16 +90,11 @@ def take(args, engine, cue, size):
         folder.mkdir()
     cmd = launch(args, engine, cue, folder, size)
     log = case / "runtime.log"
-    marker = {
-        "godot": "live (",
-        "native": "panel=0 frame=1 ",
-        "unreal": "Fjord window ",
-    }[engine]
     with tempfile.TemporaryDirectory() as tmp, wayland.desktop(Path(tmp), case) as env:
         modes = configure(env, [(*SIZES[size], args.hz, 1)])
         if engine == "unreal":
             env = unreal_player.environment(env)
-        watch(cmd, env, log, [marker], args.seconds + args.warmup)
+        watch(cmd, env, log, [READY[engine]], args.seconds + args.warmup)
     if engine == "unreal":
         unreal_player.verify(log.read_text(), sha(args.pack))
     (panel,) = review(
@@ -125,18 +131,12 @@ def take(args, engine, cue, size):
 def run(args):
     args.output.mkdir(parents=True)
     summary = {
-        "pack": sha(args.pack),
-        "native": sha(args.binary),
-        "godot": sha(args.godot),
-        "bridge": sha(GODOT / "runtime/libfjord_godot.so"),
-        "project": scene_hash(),
+        **player_builds(args),
         "seconds": args.seconds,
         "warmup": args.warmup,
         "hz": args.hz,
         "runs": [],
     }
-    if args.unreal:
-        summary["unreal"] = unreal_build(args.unreal)
     engines = players(args.unreal)
     for i, (size, cue) in enumerate(product(args.sizes, args.cues)):
         for engine in order(engines, i):

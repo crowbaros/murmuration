@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 import unreal_player
-from builds import GODOT, scene_hash, sha, unreal_build
+from builds import GODOT, player_builds, sha
 from measure import godot_command, order, players, wayland
 from windows import configure
 
@@ -165,16 +165,10 @@ def run(args):
     with Image.open(reference) as source:
         target = reduced(source)
     results = {
-        "pack": sha(args.pack),
-        "native": sha(args.binary),
-        "godot": sha(args.godot),
-        "bridge": sha(GODOT / "runtime/libfjord_godot.so"),
-        "project": scene_hash(),
+        **player_builds(args),
         "reference": sha(reference),
         "runs": [],
     }
-    if args.unreal:
-        results["unreal"] = unreal_build(args.unreal)
     engines = players(args.unreal)
     for i in range(args.repeat):
         for engine in order(engines, i):

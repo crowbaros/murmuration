@@ -37,6 +37,18 @@ python3 opening.py "$PLAYER" "$PACK" "$GODOT" "$RUN/opening" --unreal "$GAME"
 
 The starting engine rotates with each repetition. The first launch uses new XDG directories, an empty NVIDIA shader cache directory and a fresh copy of the built scene for Godot or a new user directory for Unreal. The next launch reuses them. Driver behaviour varies and filesystem caches can be warm. Measure from process launch to the beginning of the last black sample and the end of the first landscape sample. These bounds include the overhead of observation. A brief intermediate picture can fall between samples.
 
+### Hold the gaze
+
+Use [the control check](controls.py) with grim and wtype to compare what arrives on a private 1080p Wayland output with the native still renderer.
+
+```sh
+python3 controls.py "$PLAYER" "$PACK" "$GODOT" "$RUN/controls" --unreal "$GAME"
+```
+
+The check pauses The Awakening near eye contact. Each player records the precise world time of its own pause. The test captures the turn, dim light, the fixed camera, ordinary sky and gentle flight. It restores the moving view while paused, resumes, visits four more cues, rejoins the world clock and exits with Escape. The timing log must show a held instant, the right cue transitions and a return to within two seconds of the clock.
+
+The test reduces both the screen and the corresponding still to 240 × 135. It allows a mean RGB error of 1.5 levels and requires fewer than 1% of pixels with any channel off by more than 12. The held picture and the restored settings must each agree with the first capture within 0.15 levels on average. Check the separate full-resolution stills for fine detail.
+
 ## Measure
 
 ```bash
