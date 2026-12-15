@@ -90,6 +90,20 @@ python shoot.py "$UE" "$WORK/stage" "$WORK/pose" --track fixed --at 1.65 \
 python check_motion.py "$WORK/pose/000000.png" "$WORK/pose/000001.png"
 ```
 
+## Test live presentation
+
+This separate path uses a monotonic clock in the Unreal 5.9 Development editor with `-game`. It interpolates the camera, focus and membrane at the time of each draw, advances the skeleton and water, and makes one continuous pass through the action. It saves no screen images. The editor and the [packaged Vulkan player](../unreal/README.md#watch) have different workloads.
+
+Supply the absolute path to **libfjord_unreal.so** from a trusted local [bridge build](../unreal/README.md#build) as `OBSERVER`. Only the live test loads it. The library observes the editor’s Wayland surface on the RHI command stream. It needs a compositor with `wp_presentation`. The harness uses a private headless Sway output at 60 Hz.
+
+```bash
+python live.py "$UE" "$WORK/stage" "$OBSERVER" "$WORK/live" --track moving --threaded
+```
+
+Use a new output directory each time. Prepare the shader cache and make a short capture before measuring. Let other renders and encoders finish. The default is a minute of settling on the first pose, followed by the twelve-second action and a short hold to collect callbacks. Omit `--threaded` for the capture path’s single rendering thread setting. Use `--cap 30` to try a lower cap, `--size 1920x800` for a smaller viewport or `--ambient 10` to sample the first NVIDIA board with nvidia-smi. The latter records ten seconds of baseline before launch and samples once a second during the run. The reading covers the whole board. Power at the display and the wall is outside the test.
+
+**live.json** reports the editor and scene digests, settings, camera, measured head rotation, and separate submission and presentation intervals. **timing/windows.csv** identifies the draws by their shot time. Negative times and times at or after 12 seconds belong to the holds. **timing/feedback.csv** records presentations and discards. The blink counts refer to presented poses where the membrane weight exceeds half. Inspect the recorded views to check its appearance. Virtual compositor timing measures this short shot only. Sustained playback and physical scanout need their own trials.
+
 ## Check and assemble
 
 ```bash

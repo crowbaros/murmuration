@@ -27,6 +27,7 @@ private:
         float Blink;
     };
 
+    TSharedPtr<class FLookoutPlayback> Playback;
     TArray<FSample> Samples;
     FString Folder;
     bool bPrepared = false;
@@ -48,6 +49,8 @@ private:
 
     void ReadSamples();
     bool Prepare();
+    FSample Interpolate(double Time) const;
     void Compose(const FSample& Sample);
+    void Finish();
     void Save(FViewport* Viewport, int32 Number);
 };

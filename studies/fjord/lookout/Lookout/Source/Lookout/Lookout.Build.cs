@@ -8,5 +8,7 @@ public class Lookout : ModuleRules
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "CinematicCamera", "ImageWrapper", "RenderCore", "RHI"
         });
+        PrivateDependencyModuleNames.AddRange(new[] { "ApplicationCore", "Slate", "SlateCore" });
+        AddEngineThirdPartyPrivateStaticDependencies(target, "SDL3");
     }
 }

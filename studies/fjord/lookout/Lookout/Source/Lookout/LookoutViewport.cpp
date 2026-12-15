@@ -1,4 +1,10 @@
 #include "LookoutViewport.h"
+#include "LookoutPlayback.h"
+
+#include "Algo/BinarySearch.h"
+#include "GenericPlatform/GenericWindow.h"
+#include "Misc/CoreDelegates.h"
+#include "Widgets/SWindow.h"
 
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
@@ -59,6 +65,14 @@ bool ULookoutViewport::Prepare()
     FParse::Value(Params, TEXT("LookoutWarmup="), Warmup);
     FParse::Value(Params, TEXT("LookoutSteps="), Steps);
     ReadSamples();
+    FString Observer;
+    if (FParse::Value(Params, TEXT("LookoutObserver="), Observer))
+    {
+        if (Samples[0].Time != 0. || Samples.Last().Time != 12.)
+            UE_LOG(LogTemp, Fatal, TEXT("A live Lookout run requires the whole shot"));
+        Playback = MakeShared<FLookoutPlayback>(Observer, Folder, GetWindow()->GetNativeWindow()->GetOSWindowHandle());
+        FCoreDelegates::OnEnginePreExit.AddUObject(this, &ULookoutViewport::Finish);
+    }
     for (TActorIterator<ACineCameraActor> It(Scene); It; ++It)
         if (It->ActorHasTag(TEXT("Watch"))) Lens = *It;
     for (TActorIterator<ASkeletalMeshActor> It(Scene); It; ++It)
@@ -102,6 +116,25 @@ bool ULookoutViewport::Prepare()
         if (Var) UE_LOG(LogTemp, Display, TEXT("Lookout %s %s"), Key, *Var->GetString());
     }
     return true;
+}
+
+ULookoutViewport::FSample ULookoutViewport::Interpolate(double Time) const
+{
+    if (Time <= Samples[0].Time) return Samples[0];
+    if (Time >= Samples.Last().Time) return Samples.Last();
+    const int32 Index = Algo::UpperBoundBy(Samples, Time, &FSample::Time);
+    const FSample& A = Samples[Index - 1];
+    const FSample& B = Samples[Index];
+    const double Mix = (Time - A.Time) / (B.Time - A.Time);
+    return FSample{Time, FMath::Lerp(A.Eye, B.Eye, Mix), FMath::Lerp(A.Target, B.Target, Mix),
+        FMath::Lerp(A.Focal, B.Focal, float(Mix)), FMath::Lerp(A.Focus, B.Focus, float(Mix)),
+        FMath::Lerp(A.Aperture, B.Aperture, float(Mix)), FMath::Lerp(A.Blink, B.Blink, float(Mix))};
+}
+
+void ULookoutViewport::Finish()
+{
+    bDone = true;
+    Playback.Reset();
 }
 
 void ULookoutViewport::Compose(const FSample& Sample)
@@ -149,6 +182,20 @@ void ULookoutViewport::Save(FViewport* Viewport, int32 Number)
 void ULookoutViewport::Draw(FViewport* Viewport, FCanvas* Canvas)
 {
     if (!bPrepared && !bDone) bPrepared = Prepare();
+    if (bPrepared && !bDone && Playback && Frame >= 0)
+    {
+        const double Time = Playback->Time();
+        const FSample Current = Interpolate(Time);
+        Compose(Current);
+        Super::Draw(Viewport, Canvas);
+        if (Playback->Observe(Viewport->GetSizeXY(), Time, Samples.Last().Time,
+            Bird->GetSocketRotation(TEXT("Gaze")).Yaw, Current.Blink))
+        {
+            Finish();
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (bPrepared && !bDone)
     {
         if (Frame == 1 - Warmup || Frame == -4)

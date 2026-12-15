@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image
@@ -82,7 +83,8 @@ def run(cmd, env, out, prepare):
         check_log(out / "game.log")
 
 
-def film(args):
+@contextmanager
+def display(args, out, *, live=False):
     binary = editor(args.engine)
     build = args.build.resolve()
     project = build / PROJECT
@@ -92,18 +94,11 @@ def film(args):
     ):
         raise ValueError("Build the Lookout project first")
     common = flags(build, args.jobs)
-    if args.warm < 6:
-        raise ValueError("Use at least six warmup frames")
-    out = args.target.resolve()
-    out.mkdir(parents=True)
+    if live and args.threaded:
+        common.remove("-norenderthread")
     w, h = args.size
-    if args.prepare:
-        scene = "/Engine/Maps/Entry"
-    else:
-        scene = "/Game/Vigil/TheShore"
-        shot(
-            out / "exposure.txt", args.track, args.at, args.rate, args.count, args.steps
-        )
+    prepare = not live and args.prepare
+    scene = "/Engine/Maps/Entry" if prepare else "/Game/Vigil/TheShore"
     cmd = [
         binary,
         project,
@@ -114,7 +109,7 @@ def film(args):
         "-sm6",
         "-sdlvideodriver=wayland",
         "-fullscreen",
-        "-NoVSync",
+        *(["-VSync", "-vulkanpresentmode=2"] if live else ["-NoVSync"]),
         "-NoThreadTimeout",
         f"-ResX={w}",
         f"-ResY={h}",
@@ -122,18 +117,9 @@ def film(args):
         "-NoTextureStreaming",
         "-NoTimeouts",
     ]
-    if args.prepare:
-        cmd += ["-ExecCmds=Quit"]
-    else:
-        cmd += [
-            f"-LookoutOutput={out}",
-            f"-LookoutCount={args.count}",
-            f"-LookoutWarmup={args.warm}",
-            f"-LookoutSteps={args.steps}",
-        ]
     profile = settings(build)
     with tempfile.TemporaryDirectory() as tmp, wayland.desktop(Path(tmp), out) as env:
-        windows.configure(env, [(w, h, 60, 1)])
+        modes = windows.configure(env, [(w, h, 60, 1)])
         options = unreal_player.environment(
             {
                 **profile,
@@ -148,7 +134,28 @@ def film(args):
                 },
             }
         )
-        run(cmd, options, out, args.prepare)
+        yield cmd, options, modes
+
+
+def film(args):
+    if args.warm < 6:
+        raise ValueError("Use at least six warmup frames")
+    out = args.target.resolve()
+    out.mkdir(parents=True)
+    if args.prepare:
+        flags = ["-ExecCmds=Quit"]
+    else:
+        shot(
+            out / "exposure.txt", args.track, args.at, args.rate, args.count, args.steps
+        )
+        flags = [
+            f"-LookoutOutput={out}",
+            f"-LookoutCount={args.count}",
+            f"-LookoutWarmup={args.warm}",
+            f"-LookoutSteps={args.steps}",
+        ]
+    with display(args, out) as (cmd, options, _):
+        run([*cmd, *flags], options, out, args.prepare)
     if args.prepare:
         return
     data = verify(out, args.size, args.count)
