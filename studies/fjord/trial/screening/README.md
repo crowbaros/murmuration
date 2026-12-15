@@ -127,6 +127,39 @@ For these multi-exposure films the recorder verifies twelve seconds at a time in
 
 The recorder sets the clock and leaves the cue empty. To keep watching after the first recording, run the native player with `--moment 387108 --at 72`, Unreal with `-FjordMoment=387108 -FjordAt=72` or open the continuous flight at `#from=387180`. For the second recording the next instant is 359118. Keep the same camera and aspect ratio to match the composition. The live players draw one instant at a time and continue beyond the recorded intervals.
 
+### Across the desk
+
+Open **Horizons.html** for five of these moments in ten layouts, from a tall view to three 4K panels across. Choose **The Awakening**, mark the panels with **J** and switch between the centre screen and the entire valley. Choose **The Witness** for the cyan feather. Select a point in the picture to see its pixels, drag to pan and press **Z** to fit. Use left and right for the moment, up and down for the layout, **C** for the camera and **F** for full screen.
+
+Build the gallery with the native player and the matching pack. Run from the trial directory. It needs Python with NumPy, OpenCV and Pillow, a Vulkan device that can draw the views and space for about 2 GiB of PNGs plus a temporary continuous render. The standalone gallery needs no Unreal build.
+
+```sh
+python -m screening.horizons "$OUT" --binary "$PLAYER" --pack "$PACK"
+```
+
+The [gallery builder](horizons.py) checks fifty tiled compositions against single renders using the [same edge tests](../walls.py) as the display study. It records the shots, panel rectangles, build hashes, seam measurements and cyan pixel positions in `displays/world/frames.json`. Rerunning the command checks the picture hashes, settings and build identities. Use a fresh directory to redraw the views with another player or pack.
+
+**Render this view** gives the command to draw the picture again with the same clock, seed and camera. For a single display select it and open **Render just this panel**. That command uses [single-panel capture](../../native/README.md#capture-one-panel-at-its-own-resolution) to write a PNG of the selected rectangle. **Open whole PNG** always opens the complete composition. To use a local launcher, place a trusted executable `Capture` beside the matching `Fjord.pack` in the output folder before building. It must forward its arguments to the native player with that pack.
+
+To include **Two flights.html**, record the films with `screening.visits` in the same folder, then run the command below. Include the matching **The Fjord.html** in that folder before building to offer live WebGL playback. The WebGL links follow the selected camera and time. In Horizons they keep the chosen panel too.
+
+```sh
+python -m screening.horizons "$OUT" --binary "$PLAYER" --pack "$PACK" --films
+```
+
+[Two flights](theatre.py) checks the four recordings, the twenty PNGs, the Unreal build identity and the common pack. Press **Space** to play or pause, use the arrow keys to step through a shot, or choose a marker to inspect a lossless still. **C** changes cameras. The recordings stop at the end. **Continue in Vulkan** gives a command to keep going at the same world time. Release the held frame with **Space**. To go straight to a particular shot, open `Two flights.html#current/2415` for the close pass or `Two flights.html#pines/1331/shore` for the gaze from shore.
+
+### Measure a flat desk
+
+Follow **Measure a desk** in Horizons to open **Sightlines.html**. The first example pairs a 4K display with a QHD display. Each has 600 mm of visible width. With 10 mm between them the second starts at 610 mm. A bird that flies behind the bezels should come out on the same course, with the same apparent size.
+
+1. List the displays in the player’s output order. The player sorts by logical position, first left to right, then top to bottom at the same horizontal position. Give each panel its width and height in pixels after rotation.
+2. Measure the lit width of each panel in millimetres. The page calculates height from the pixel ratio, assuming square pixels. Choose a common origin. Measure from that point to the left and top of each lit area. Negative offsets are fine. Include any space between the active areas.
+3. Select a panel number. **Play across this desk** supplies a command for the native player. It starts at the current world time unless you choose **Start at this moment**. The still command uses the selected instant and that panel’s pixel dimensions. Supply a trusted executable `Fly` beside the matching pack to use it as the playback launcher. It must pass its arguments to the native player.
+4. Check the grid across each join. Layouts matching one of the five examples can also use a native frame from Horizons. Other layouts show a 100 mm grid. With **The Fjord.html** present, **Whole view** and **Live panel** open the flight in WebGL at the selected time. The whole view includes scenery that the gaps hide.
+
+The [calculator](sightlines.html) fits one flat picture to all the measured edges. It starts with the highest pixel density and lowers the common density if necessary to stay within the player’s manual canvas limits of 16,384 per axis and 48 million pixels. It rounds each boundary once. Each output still draws at its own resolution. The examples use invented dimensions. Check the result on the intended desk. Curved or angled displays need a different projection. Recheck the output order after a layout change. The page never reads monitor information or changes a desktop setting.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.
@@ -186,4 +219,13 @@ The optional [viewer test](check.mjs) uses Node with jsdom 31.3.0 in a separate 
 ```sh
 cp screening/check.mjs "$TOOLS/check.mjs"
 node "$TOOLS/check.mjs" "$SHOW"
+```
+
+Use the same tools directory to check [Horizons](check-horizons.mjs), [Sightlines](check-sightlines.mjs) and [Two flights](check-visits.mjs). Run from the trial directory. For the standalone gallery, omit `--films` and the last command.
+
+```sh
+cp screening/check-horizons.mjs screening/check-sightlines.mjs screening/check-visits.mjs "$TOOLS/"
+node "$TOOLS/check-horizons.mjs" "$OUT" --films
+node "$TOOLS/check-sightlines.mjs" "$OUT"
+node "$TOOLS/check-visits.mjs" "$OUT"
 ```

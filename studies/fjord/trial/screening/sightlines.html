@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sightlines · The Fjord</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#e1ebf3;background:#0b1117;font:15px/1.5 system-ui,sans-serif;--soft:#afc0cc;--line:#33414c;--light:#ffe4ba}
+body{width:min(94%,1280px);margin:0 auto;padding:18px 0 48px}
+h1{font:normal clamp(27px,3.5vw,44px)/1.06 Georgia,serif;letter-spacing:-.03em;margin:0}
+p{margin:.5em 0;color:var(--soft)}
+button,input,select{color:inherit;font:inherit;min-width:0}
+input,select,.tab{border:1px solid var(--line);background:#101922;border-radius:6px;padding:6px 9px}
+input{width:100%;font-variant-numeric:tabular-nums;appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none}
+button{cursor:pointer;border:none;background:none;padding:5px 0}
+[aria-pressed=true],button:hover,a:hover,.light{color:var(--light)}
+button:disabled{opacity:.4;cursor:default}
+a{color:inherit;text-underline-offset:.24em;text-decoration-color:#627888}
+:focus-visible{outline:2px solid var(--light);outline-offset:3px}
+.row,nav,footer,.group{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.row,nav,footer{justify-content:space-between}
+nav,.row{margin:12px 0}
+nav{margin-top:0}
+#plane{position:relative;max-width:100%;margin:auto;isolation:isolate}
+#plane img,#mask,#diagram{position:absolute;inset:0;width:100%;height:100%;display:block}
+#plane img[hidden],#diagram[hidden],#mask[hidden],[hidden]{display:none}
+#mat[aria-invalid=true]{opacity:.34;pointer-events:none}
+#mat{background:#060a0e;border-block:1px solid var(--line);overflow:hidden;padding:9px 0}
+#diagram{color:#7fb1c5}
+.crop{position:absolute;outline:1px solid #d6e2eb7d;outline-offset:-1px;box-shadow:inset 0 -48px 38px -32px #03070dcb;border-radius:0}
+.crop[aria-pressed=true]{outline:2px solid var(--light);outline-offset:-2px}
+.crop span{background:#081420ba;color:white;position:absolute;left:8px;bottom:8px;font-weight:600;font-size:13px;padding:1px 7px;border-radius:5px}
+#example,#scene{max-width:100%;cursor:pointer}
+#note,footer,.hint,small{font-size:13px;color:var(--soft)}
+#edit{border-block:1px solid var(--line);padding:12px 0 16px;margin-top:18px}
+#desk{display:grid;gap:10px;margin:8px 0}
+.glass{display:grid;grid-template-columns:.56fr repeat(5,minmax(0,1fr)) .8fr .73fr;align-items:end;gap:14px}
+.glass label span{font-size:12px;color:var(--soft);display:block;padding-bottom:3px}
+.glass button,.glass output{padding-block:6px}
+.glass output{color:var(--soft);font-variant-numeric:tabular-nums}
+#fail{color:#ffc9b0}
+strong{font-weight:550}
+#recipes{margin:20px 0}
+#where{color:var(--light);font-variant-numeric:tabular-nums}
+code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#101922;padding:13px 15px;margin:6px 0 12px;line-height:1.58;font-size:13px;border-radius:5px;user-select:all}
+footer{padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:720px){
+body{font-size:14px}
+.glass{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 11px;border-top:1px solid var(--line);padding-top:8px}
+.glass output{grid-column:span 2}
+.glass output::before{content:"Height   "}
+.row,.group{gap:8px 13px}
+.crop span{left:4px;bottom:4px;padding:0 4px;font-size:11px}
+select,input{padding:5px}
+}
+</style>
+</head>
+<body>
+<nav><h1>Sightlines</h1><a href="Horizons.html">Back to Horizons</a></nav>
+<div class="row">
+<label>Desk <select id="example" aria-label="Example desk">
+<option value="bezel">4K + QHD · 10 mm gap</option>
+<option value="uneven">4K + portrait</option>
+<option value="triple">HD + 4K + HD</option>
+<option value="stacked">Stacked 4K + QHD</option>
+<option value="dual">Two 4K panels</option>
+<option value="custom" disabled>Custom desk</option>
+</select></label>
+<div class="group"><select id="scene" aria-label="Moment"></select><button id="shore" aria-pressed="false">From shore</button><button id="grid" aria-pressed="false">100 mm grid</button></div>
+</div>
+<div id="mat">
+<div id="plane">
+<img id="photo" alt="" hidden>
+<svg id="diagram" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flat panels on a common grid" preserveAspectRatio="none" hidden>
+<defs><pattern id="ruler" patternUnits="userSpaceOnUse" width="100" height="100"><path d="M100 0H0V100" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"/><path d="M50 43V57M43 50H57" stroke="currentColor" opacity=".5" vector-effect="non-scaling-stroke"/></pattern></defs>
+<g id="sheets"></g>
+</svg>
+<div id="mask" role="group" aria-label="Select a panel"></div>
+</div></div>
+<div class="row"><strong id="where"></strong><div class="group"><span id="note"></span><a id="full" hidden>Whole view ↗</a><a id="live" hidden>Live panel ↗</a></div></div>
+<section id="edit">
+<div class="row"><strong>Visible glass</strong><div class="group"><button id="reset">Reset</button><button id="add" class="tab">+ Panel</button></div></div>
+<p>Measure from one common origin to the top left of each lit area. Include the space between screens in the positions. Enter the pixels after rotation and the visible width in millimetres. Height follows from square pixels.</p>
+<div id="desk"></div>
+<p role="alert" id="fail"></p>
+<p class="hint">Use the player’s output order, from left to right and then top to bottom at the same horizontal position. Select a number to inspect that panel. Nothing is read from your desktop or saved.</p>
+</section>
+<section id="recipes">
+<div class="row"><strong>Play across this desk</strong><button id="instant" aria-pressed="false">Start at this moment</button></div>
+<p id="setup">Set PLAYER and PACK to the native player and matching scene pack.</p>
+<code id="play"></code>
+<div class="row"><strong id="panel"></strong><span id="details" class="hint"></span></div>
+<code id="save"></code>
+<p class="hint">Copy a command into a terminal with the matching files. Change the output name to keep an earlier still. Press Esc to exit playback. All panels must be flat and in the same plane. The commands leave desktop settings alone.</p>
+</section>
+<footer><span>Native Vulkan · The Fjord</span><div class="group">__LINKS__</div></footer>
+<script>
+'use strict'
+const { marks, sizes, fps } = __VIEWS__
+const options = __OPTIONS__
+const id = (k) => document.getElementById(k)
+const samples = {
+  bezel: [
+    [3840, 2160, 600, 0, 0],
+    [2560, 1440, 600, 610, 0],
+  ],
+  uneven: [
+    [3840, 2160, 600, 0, 31.25],
+    [1080, 1920, 225, 608.75, 0],
+  ],
+  triple: [
+    [1920, 1080, 600, 0, 0],
+    [3840, 2160, 600, 600, 0],
+    [1920, 1080, 600, 1200, 0],
+  ],
+  stacked: [
+    [3840, 2160, 600, 0, 0],
+    [2560, 1440, 600, 0, 337.5],
+  ],
+  dual: [
+    [3840, 2160, 600, 0, 0],
+    [3840, 2160, 600, 600, 0],
+  ],
+}
+function fit(rows) {
+  if (!rows.length || rows.length > 8) throw Error('Use one to eight panels.')
+  const panels = rows.map(([w, h, width, x, y], i) => {
+    if (
+      ![w, h].every(Number.isSafeInteger) ||
+      Math.min(w, h) < 1 ||
+      Math.max(w, h) > 16384 ||
+      w * h > 48000000
+    )
+      throw Error(
+        'Check the pixel size on panel ' +
+          (i + 1) +
+          '. Use whole numbers up to 16,384 and at most 48 million pixels.'
+      )
+    if (
+      ![width, x, y].every(Number.isFinite) ||
+      width < 1 ||
+      width > 20000 ||
+      Math.max(Math.abs(x), Math.abs(y)) > 50000
+    )
+      throw Error(
+        'Check the measurements on panel ' + (i + 1) + '. Enter width and both positions in millimetres.'
+      )
+    const edge = (mm) => Math.round(mm * 1e6) / 1e6
+    return {
+      x: edge(x),
+      y: edge(y),
+      right: edge(x + width),
+      bottom: edge(y + (width * h) / w),
+      density: w / width,
+    }
+  })
+  for (const [i, a] of panels.entries())
+    for (let j = 0; j < i; j++) {
+      const b = panels[j]
+      if (a.right > b.x && b.right > a.x && a.bottom > b.y && b.bottom > a.y)
+        throw Error(
+          'Panels ' + (j + 1) + ' and ' + (i + 1) + ' overlap. Check their positions and visible widths.'
+        )
+    }
+  const left = Math.min(...panels.map((p) => p.x)),
+    top = Math.min(...panels.map((p) => p.y))
+  const width = Math.max(...panels.map((p) => p.right)) - left,
+    height = Math.max(...panels.map((p) => p.bottom)) - top
+  const limit = Math.max(...panels.map((p) => p.density))
+  let scale = Math.min(limit, 16384 / width, 16384 / height)
+  if (Math.round(width * scale) * Math.round(height * scale) > 48000000) {
+    let low = 0,
+      high = scale
+    for (let i = 0; i < 48; i++) {
+      const mid = (low + high) / 2
+      if (Math.round(width * mid) * Math.round(height * mid) > 48000000) high = mid
+      else low = mid
+    }
+    scale = low
+  }
+  const unit = (n) => Math.round(n * scale)
+  const W = unit(width),
+    H = unit(height)
+  if (W < 1 || H < 1 || W * H > 48000000)
+    throw Error('The desk is too large for this canvas. Check the positions.')
+  const rects = panels.map(({ x, y, right, bottom }) => {
+    const a = unit(x - left),
+      b = unit(y - top)
+    const w = unit(right - left) - a,
+      h = unit(bottom - top) - b
+    if (!w || !h) throw Error('At least one panel is smaller than a pixel on the canvas.')
+    return [a, b, w, h]
+  })
+  return { width, height, extent: [W, H], rects, scale, limited: scale < limit - 1e-8 }
+}
+let sample = 'bezel',
+  target = 0
+const on = (k) => id(k).getAttribute('aria-pressed') === 'true'
+const press = (el, v) => el.setAttribute('aria-pressed', v)
+const fields = ['Pixels wide', 'Pixels high', 'Width mm', 'Left mm', 'Top mm']
+function populate(rows) {
+  id('desk').replaceChildren()
+  target = Math.min(rows.length - 1, target)
+  rows.forEach((row, i) => {
+    const el = document.createElement('div')
+    el.className = 'glass'
+    const choose = document.createElement('button')
+    choose.textContent = 'Panel ' + (i + 1)
+    choose.onclick = () => select(i)
+    el.append(choose)
+    row.forEach((v, k) => {
+      const label = document.createElement('label'),
+        caption = document.createElement('span'),
+        input = document.createElement('input')
+      caption.textContent = fields[k]
+      input.type = 'number'
+      input.step = k < 2 ? '1' : 'any'
+      input.value = v
+      input.setAttribute('aria-label', 'Panel ' + (i + 1) + ' ' + fields[k])
+      input.oninput = () => {
+        id('example').value = 'custom'
+        update()
+      }
+      label.append(caption, input)
+      el.append(label)
+    })
+    const height = document.createElement('output')
+    height.setAttribute('aria-label', 'Panel ' + (i + 1) + ' height in millimetres')
+    const remove = document.createElement('button')
+    remove.textContent = 'Remove'
+    remove.setAttribute('aria-label', 'Remove panel ' + (i + 1))
+    remove.disabled = rows.length === 1
+    remove.onclick = () => {
+      const current = values()
+      current.splice(i, 1)
+      if (i < target) target--
+      id('example').value = 'custom'
+      populate(current)
+    }
+    el.append(height, remove)
+    id('desk').append(el)
+  })
+  update()
+}
+function values() {
+  return [...id('desk').children].map((el) =>
+    [...el.querySelectorAll('input')].map((input) => input.valueAsNumber)
+  )
+}
+function select(n) {
+  target = n
+  update()
+}
+function diagram(layout, key, rows) {
+  const {
+    extent: [W, H],
+    width,
+    height,
+    rects,
+  } = layout
+  const mask = id('mask'),
+    photo = id('photo')
+  mask.replaceChildren()
+  id('sheets').replaceChildren()
+  id('plane').style.aspectRatio = W + '/' + H
+  id('plane').style.width = 'min(100%, ' + (55 * W) / H + 'vh)'
+  const exact = Object.keys(samples).find(
+    (k) =>
+      sizes[k].size[0] === W &&
+      sizes[k].size[1] === H &&
+      JSON.stringify(rects) === JSON.stringify(sizes[k].panels)
+  )
+  const sketch = !exact || on('grid')
+  id('diagram').toggleAttribute('hidden', !sketch)
+  id('diagram').setAttribute('viewBox', '0 0 ' + width + ' ' + height)
+  photo.hidden = sketch
+  if (!sketch) {
+    const file = 'displays/world/' + key + '-' + exact + (on('shore') ? '-shore' : '') + '.png'
+    if (photo.getAttribute('src') !== file) photo.src = file
+    photo.alt = marks[key].text[Number(on('shore'))]
+  }
+  id('note').textContent =
+    (sketch ? '100 mm grid' : 'Native frame') + ' · ' + layout.scale.toFixed(2) + ' canvas px/mm'
+  id('grid').hidden = !exact
+  rects.forEach(([x, y, w, h], i) => {
+    const el = document.createElement('button'),
+      n = document.createElement('span')
+    el.className = 'crop'
+    Object.assign(el.style, {
+      left: (x / W) * 100 + '%',
+      top: (y / H) * 100 + '%',
+      width: (w / W) * 100 + '%',
+      height: (h / H) * 100 + '%',
+    })
+    n.textContent = i + 1
+    el.setAttribute('aria-label', 'Panel ' + (i + 1) + ' at ' + rows[i][0] + ' by ' + rows[i][1])
+    el.append(n)
+    el.onclick = () => {
+      select(i)
+      id('mask').children[i].focus({ preventScroll: true })
+    }
+    press(el, target === i)
+    mask.append(el)
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    for (const [key, v] of Object.entries({
+      x: (x / W) * width,
+      y: (y / H) * height,
+      width: (w / W) * width,
+      height: (h / H) * height,
+      fill: 'url(#ruler)',
+    }))
+      rect.setAttribute(key, v)
+    id('sheets').append(rect)
+  })
+}
+function command(rows, layout, key) {
+  const shot = marks[key],
+    size = layout.extent.join('x'),
+    box = layout.rects[target]
+  const crop = ([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y
+  const scene = ' --moment ' + shot.moment + ' --at ' + shot.frame / fps + ' --seed ' + shot.seed
+  const locked = on('shore') ? ' --locked' : ''
+  const dimensions = ' --size ' + size + ' --panels '
+  const direct = '"$PLAYER" --pack "$PACK"'
+  const play = options.fly ? './Fly' : direct + ' --adaptive'
+  id('play').textContent =
+    play +
+    ' --span' +
+    dimensions +
+    layout.rects.map(crop).join(',') +
+    (on('instant') ? scene : '') +
+    locked
+  const capture = options.capture ? './Capture still' : '"$PLAYER" still --pack "$PACK"'
+  const pixels = rows[target].slice(0, 2).join('x')
+  id('save').textContent =
+    capture +
+    scene +
+    locked +
+    dimensions +
+    crop(box) +
+    ' --panel-size ' +
+    pixels +
+    ' --output ' +
+    key +
+    (on('shore') ? '-shore' : '') +
+    '-panel-' +
+    (target + 1) +
+    '.png'
+  id('panel').textContent = 'Save ' + shot.title + ' on panel ' + (target + 1)
+  id('details').textContent = 'Canvas crop ' + crop(box) + ' · output ' + pixels
+  id('where').textContent =
+    layout.extent.join(' × ') + ' canvas' + (layout.limited ? ' · fitted to the canvas limit' : '')
+  const url = 'The%20Fjord.html#from=' + shot.at.toFixed(7) + (on('shore') ? '&locked' : '') + '&wall='
+  id('full').href = url + [0, 0, ...layout.extent, ...layout.extent].join(',')
+  id('live').href = url + [...box, ...layout.extent].join(',')
+  id('live').textContent = 'Live panel ' + (target + 1) + ' ↗'
+}
+function update() {
+  const rows = values()
+  const key = id('scene').value
+  for (const key of ['play', 'save', 'where', 'note', 'fail']) id(key).textContent = ''
+  for (const key of ['live', 'full']) {
+    id(key).hidden = true
+    id(key).removeAttribute('href')
+  }
+  for (const [i, el] of [...id('desk').children].entries()) {
+    const [w, h, d] = rows[i],
+      v = (d * h) / w
+    el.querySelector('output').textContent = Number.isFinite(v) && v > 0 ? v.toFixed(2) + ' mm' : ''
+    press(el.firstElementChild, i === target)
+  }
+  id('add').disabled = true
+  id('recipes').hidden = true
+  id('mat').setAttribute('aria-invalid', 'true')
+  id('mask').inert = true
+  let layout
+  try {
+    layout = fit(rows)
+  } catch (error) {
+    id('fail').textContent = error.message
+    return
+  }
+  id('add').disabled = rows.length >= 8
+  id('recipes').hidden = false
+  id('mat').removeAttribute('aria-invalid')
+  id('mask').inert = false
+  id('full').hidden = id('live').hidden = !options.live
+  diagram(layout, key, rows)
+  command(rows, layout, key)
+}
+function reset() {
+  target = 0
+  id('example').value = sample
+  populate(samples[sample])
+}
+id('example').onchange = () => {
+  sample = id('example').value
+  reset()
+}
+id('add').onclick = () => {
+  const rows = values()
+  const next = Math.ceil(Math.max(...rows.map((v) => v[2] + v[3]))) + 10
+  rows.push([3840, 2160, 600, next, 0])
+  target = rows.length - 1
+  id('example').value = 'custom'
+  populate(rows)
+}
+id('reset').onclick = reset
+id('photo').onerror = () => {
+  press(id('grid'), true)
+  update()
+  id('fail').textContent = 'Could not open the image. Keep the displays folder with this guide.'
+}
+id('setup').hidden = options.capture && options.fly
+for (const [key, mark] of Object.entries(marks)) id('scene').add(new Option(mark.title, key))
+id('scene').value = 'wings'
+id('scene').onchange = update
+for (const name of ['shore', 'grid', 'instant'])
+  id(name).onclick = () => {
+    press(id(name), !on(name))
+    update()
+  }
+reset()
+</script>
+</body></html>
