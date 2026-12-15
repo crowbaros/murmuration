@@ -119,6 +119,25 @@ python3 plumage.py "$TRIAL_PLAYER" "$TRIAL_PACK" "$PLAYER" "$PACK" "$RUN/feather
 
 `builds.json` identifies the two executables and packs. `plumage.csv` includes the per-run GPU scene times, serial work and completion intervals. Compare within each pair. The 359 intervals per run exclude the first frame, and a serial interval is separate from the gap between displayed pictures.
 
+### Follow the same passing crow
+
+Use the same two pairs of executables and packs as in the [timing test](#the-cost-of-a-closer-crow). Both must use the same paths. The flight working copy supplies the matching baked tracks and sampler.
+
+```sh
+python3 -m screening.glance "$TRIAL_PLAYER" "$TRIAL_PACK" "$PLAYER" "$PACK" "$SCENE" "$RUN/glance"
+```
+
+Open **The glance.html** in the new folder. Start at **The turn**. Compare the brow, eye and bill at the same instant, then use **Play ¼×** or step with the slider. Choose **Full frame** and **Locate the crow** to find the crop on the 4K picture. **Moonlight** follows an ordinary visitor in the moonlit flight. **From shore** shows another bird during The Passage with a fixed camera. The view opens from shore when the browser requests reduced motion. Both views start paused.
+
+[The recorder](screening/glance.py) samples a body point just behind the bill and follows the same bird by its size and time along the path. The crop follows the body so a head turn remains visible. The sampler must find exactly one subject in every frame. Each of the 96 pairs per shot combines two lossless 224 × 144 crops before video compression. The overview is reduced. Four full-size PNGs preserve frame 86. The build and pack hashes, shot settings and crop positions are in `profiles.json`. All frame numbers in that file start at zero.
+
+For the optional [control test](screening/check-glance.mjs), use the [screening tools](screening/README.md) with jsdom installed.
+
+```sh
+cp screening/check-glance.mjs "$TOOLS/check-glance.mjs"
+node "$TOOLS/check-glance.mjs" "$RUN/glance"
+```
+
 ### Hold a panorama
 
 Use [live_wall.py](live_wall.py) with grim and wtype. This check runs separately from the timing trials.

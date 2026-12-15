@@ -1,14 +1,14 @@
 import argparse
 import json
-import math
-import subprocess
 import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
 
-from measure import sha, wayland
+from builds import sha
+from frames import project_point, read_frames, sample_flight
+from shots import Shot
 
 WIDTH, HEIGHT = 7680, 2160
 MIDDLE = WIDTH // 2
@@ -20,37 +20,21 @@ CROP = (MIDDLE - 1280, 128, 2560, 1440)
 
 def project(frame):
     (bird,) = (b for b in frame["cast"] if b["uPassing"][0] == 0)
-    x, y, z, _ = bird["uCentre"]
-    a, b, w, h = frame["common"]["uView"]
-    if y <= 0 or not all(map(math.isfinite, (x, y, z, a, b, w, h))):
-        raise ValueError("Invalid projection")
-    return [
-        WIDTH * (0.5 + (2.85 * x / y - a) / w),
-        HEIGHT * (0.5 + (0.786 + 2.85 * (5.3 - z) / y - b) / h),
-    ]
+    return project_point(bird["uCentre"][:3], frame["common"]["uView"], (WIDTH, HEIGHT))
 
 
 def track(scene, locked):
-    request = {
-        "width": WIDTH,
-        "height": HEIGHT,
-        "view": "encounter",
-        "moment": 691,
-        "seed": 9801,
-        "options": {"locked": locked},
-    }
-    queries = "".join(
-        json.dumps({**request, "time": BEGIN + i / RATE}) + "\n" for i in range(COUNT)
+    shot = Shot(
+        "crossing",
+        "encounter",
+        691,
+        BEGIN,
+        (WIDTH, HEIGHT),
+        locked=locked,
+        fps=RATE,
+        frames=COUNT,
     )
-    data = subprocess.check_output(
-        ["node", scene / "source/river/sampler.mjs"],
-        input=queries,
-        text=True,
-        timeout=90,
-    )
-    frames = [json.loads(line) for line in data.splitlines()]
-    if len(frames) != COUNT:
-        raise ValueError("Missing flight sample")
+    frames = sample_flight(scene, shot)
     locations = [
         project(f) if any(b["uPassing"][0] == 0 for b in f["cast"]) else None
         for f in frames
@@ -96,20 +80,6 @@ def delta(whole, tiled):
     return result
 
 
-def samples(command):
-    with subprocess.Popen(command, stdout=subprocess.PIPE) as player:
-        try:
-            pixels = np.empty((HEIGHT, WIDTH, 4), dtype=np.uint8)
-            for index in range(COUNT):
-                if player.stdout.readinto(pixels) != pixels.nbytes:
-                    raise ValueError(f"Incomplete capture at {index}")
-                yield pixels
-            if player.stdout.read(1) or player.wait(timeout=15):
-                raise RuntimeError("Unexpected recording output")
-        finally:
-            wayland.stop(player)
-
-
 def crossing(args, locked):
     name = "shore" if locked else "moving"
     result = track(args.scene, locked)
@@ -137,7 +107,7 @@ def crossing(args, locked):
         command.append("--locked")
     middle = slice(MIDDLE - 64, MIDDLE + 64)
     with tempfile.TemporaryFile(dir=args.output) as strips:
-        for image in samples(command):
+        for image in read_frames(command, (WIDTH, HEIGHT), COUNT):
             strips.write(image[:, middle].tobytes())
         strips.seek(0)
         tiled = [*command, "--panels", "3840x2160+0+0,3840x2160+3840+0"]
@@ -145,7 +115,7 @@ def crossing(args, locked):
         results = []
         crop = args.output / (name + ".rgba")
         with crop.open("xb") if args.raw else nullcontext() as film:
-            for i, image in enumerate(samples(tiled)):
+            for i, image in enumerate(read_frames(tiled, (WIDTH, HEIGHT), COUNT)):
                 if strips.readinto(strip) != strip.nbytes:
                     raise ValueError("Missing reference strip")
                 try:
