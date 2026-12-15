@@ -57,6 +57,7 @@ class Screening(unittest.TestCase):
             with (
                 patch("screening.images.wayland.desktop"),
                 patch("screening.images.subprocess.run", side_effect=draw),
+                patch("screening.images.run_batch", side_effect=draw),
             ):
                 capture(args, [MOONLIT_STILL])
                 self.assertEqual(len(commands), 2)
@@ -336,15 +337,13 @@ class Screening(unittest.TestCase):
             sink = Mock()
             sink.wait.return_value = 0
             with (Path(tmp) / "log").open("w") as log:
-                with patch("screening.capture.subprocess.run", side_effect=draw):
+                with patch("screening.capture.run_batch", side_effect=draw):
                     write_godot(args, shot, log, {}, sink)
                 self.assertEqual(len(attempts), 2)
                 self.assertEqual(attempts[0], attempts[1])
                 sink.stdin.write.assert_called_once_with(b"good")
                 failure = subprocess.TimeoutExpired("engine", 1)
-                with patch(
-                    "screening.capture.subprocess.run", side_effect=failure
-                ) as run:
+                with patch("screening.capture.run_batch", side_effect=failure) as run:
                     with self.assertRaises(subprocess.TimeoutExpired):
                         write_godot(args, shot, log, {}, sink)
                     self.assertEqual(run.call_count, 2)

@@ -25,7 +25,11 @@ The films sample one instant per frame. Playback and decoding speed in the brows
 
 Work in the [trial directory](../README.md#prepare) with the same environment, players and scene pack. The commands use a new output folder. The two long takes and high-resolution clips can require tens of gigabytes. Keep the results outside Git.
 
-You need FFmpeg and ffprobe with libx264 and the H.264 metadata bitstream filter. Add `--codec h264_nvenc` to the capture commands to use a supported NVIDIA encoder. The Godot export disables the automatic window render loop and vertical sync. A local RenderingDevice draws the requested frames. Godot writes short segments into a temporary directory on `/dev/shm` and feeds each completed segment to the encoder. A segment uses up to a third of available space there, capped at 12 GiB. Use `--scratch DIR` for another location. A timed-out segment is discarded and retried once at the same world time before encoding. Unreal writes RGBA8 frames to a private named pipe. FFmpeg reads it during the flight. Give the test compositor a working Wayland Vulkan backend. Avoid capturing while measuring.
+You need FFmpeg and ffprobe with libx264 and the H.264 metadata bitstream filter. Add `--codec h264_nvenc` to the capture commands to use a supported NVIDIA encoder. The Godot export disables the automatic window render loop and vertical sync. A local RenderingDevice draws the requested frames. Godot writes short segments into a temporary directory on `/dev/shm` and feeds each completed segment to the encoder. A segment uses up to a third of available space there, capped at 12 GiB. Use `--scratch DIR` for another location. A timed-out segment is discarded and retried once at the same world time before encoding.
+
+Godot 4.8 can wait for a Wayland event after finishing an offline batch. The [capture helper](../godot_batch.py) looks for the expected job count and a clean log for that attempt. If the process still waits after two more seconds, the helper switches the private test output to 75 Hz and restores 60 Hz on exit or timeout. It only does this inside the study’s headless Sway configuration. It still requires a successful exit. Live playback and timing runs use their own launch paths.
+
+Unreal writes RGBA8 frames to a private named pipe. FFmpeg reads it during the flight. Give the test compositor a working Wayland Vulkan backend. Avoid capturing while measuring.
 
 ```sh
 mkdir -p "$SHOW"

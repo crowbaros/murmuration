@@ -11,6 +11,7 @@ import numpy as np
 
 import unreal_player
 from builds import sha
+from godot_batch import run_batch
 from measure import godot_command, wayland
 
 reference = importlib.import_module("reference")
@@ -54,18 +55,15 @@ def capture(args):
     dest = args.output / "godot"
     dest.mkdir()
     jobs = args.output / "captures.json"
-    jobs.write_text(json.dumps(list(captures(dest)), indent=2) + "\n")
+    shots = list(captures(dest))
+    jobs.write_text(json.dumps(shots, indent=2) + "\n")
     command = godot_command(args.godot, args.pack, jobs, manual_draw=True)
     with (
         tempfile.TemporaryDirectory() as tmp,
         wayland.desktop(Path(tmp), args.output) as env,
         (args.output / "runtime.log").open("w") as log,
     ):
-        subprocess.run(
-            command, stdout=log, stderr=log, env=env, check=True, timeout=240
-        )
-    if "ERROR" in (args.output / "runtime.log").read_text():
-        raise RuntimeError("RenderingDevice capture failed")
+        run_batch(command, stdout=log, env=env, count=len(shots), timeout=240)
     if args.unreal:
         dest = args.output / "unreal"
         dest.mkdir()

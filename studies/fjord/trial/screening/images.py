@@ -11,6 +11,7 @@ import numpy as np
 
 import unreal_player
 from builds import sha
+from godot_batch import run_batch
 from measure import godot_command, wayland
 
 from .shots import FILMS, MOONLIT_STILL, PLATES, RATE
@@ -187,17 +188,13 @@ def capture(args, plates):
         name = "moonlit" if MOONLIT_STILL in plates else "plates"
         report = args.output / "logs" / (name + ".log")
         with report.open("w") as log:
-            subprocess.run(
+            run_batch(
                 godot_command(args.godot, args.pack, path, manual_draw=True),
                 stdout=log,
-                stderr=log,
+                count=len(jobs),
                 env=env,
-                check=True,
                 timeout=180,
             )
-        text = report.read_text()
-        if "ERROR" in text or f"completed {len(jobs)}" not in text:
-            raise RuntimeError("Incomplete Godot stills")
     if args.cycles:
         (args.output / "films").mkdir(exist_ok=True)
         dest = args.output / "films/cycles.mp4"

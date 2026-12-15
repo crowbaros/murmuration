@@ -10,6 +10,7 @@ from pathlib import Path
 
 import unreal_player
 from builds import GODOT, scene_hash, sha, unreal_build
+from godot_batch import run_batch
 from measure import godot_command, wayland
 
 from .shots import FILMS, LIBRARY, RATE
@@ -232,16 +233,13 @@ def write_godot(args, shot, log, env, sink):
         for part in segments(shot, shutil.disk_usage(tmp).free):
             jobs.write_text(json.dumps([{**part, "raw": str(source)}]))
             for attempt in range(2):
-                log.flush()
-                offset = log.tell()
                 try:
-                    subprocess.run(
+                    run_batch(
                         cmd,
                         env=env,
                         stdout=log,
-                        stderr=log,
+                        count=1,
                         timeout=max(90, part["frames"] * 0.5),
-                        check=True,
                     )
                     break
                 except subprocess.TimeoutExpired:
@@ -249,12 +247,9 @@ def write_godot(args, shot, log, env, sink):
                         raise
                     source.unlink(missing_ok=True)
                     print("Timed out, repeating segment at", part["at"], file=log)
-            with Path(log.name).open("rb") as record:
-                record.seek(offset)
-                report = record.read()
             actual = source.stat().st_size
             expected = part["width"] * part["height"] * 4 * part["frames"]
-            if b"completed 1" not in report or b"ERROR" in report or actual != expected:
+            if actual != expected:
                 raise RuntimeError("Incomplete Godot capture")
             with source.open("rb") as incoming:
                 shutil.copyfileobj(incoming, sink.stdin, 1024 * 1024)
