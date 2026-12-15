@@ -25,6 +25,7 @@
     <div><p id="ordinal" class="eyebrow"></p><h1 id="title">Blue hour</h1></div>
     <div class="tools">
       <label class="select"><span class="sr">Renderer</span><select id="engine" aria-label="Renderer"></select></label>
+      <label class="select" hidden><span class="sr">Visit</span><select id="period"></select></label>
       <button class="outline" id="locked" aria-pressed="false">Fixed camera</button>
       <button class="outline" id="dim" aria-pressed="false" title="Reduce brightness (D)">Dim</button>
       <button class="icon" id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg></button>
@@ -80,7 +81,7 @@
       <span>20:00</span>
     </div>
     <div class="marks" id="moments" aria-label="Moments in the visit"></div>
-    <p>Move through the morning a second at a time. Both views share the weather and light. Choose a picture to join that flight in WebGL and stay past sunrise.</p>
+    <p>Move a second at a time. Both views share the weather and light. Choose a picture to join the flight in WebGL. It continues beyond these twenty minutes.</p>
   </section>
   <div id="message" role="status" hidden></div>
   <div class="details">

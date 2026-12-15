@@ -655,7 +655,58 @@ async function test() {
       b.click()
       assert.equal(where('into').get('from'), String(4880 + Number(b.value)))
     }
+    const returns = Object.entries(meta.clock.returns || {})
+    const visitMenu = $('period')
+    assert.equal(visitMenu.parentElement.hidden, returns.length === 0)
+    assert.deepEqual(
+      [...visitMenu.options].map((o) => o.value),
+      ['first', ...returns.map(([day]) => day)],
+    )
+    for (const [day, scene] of returns) {
+      visit(989)
+      morning.select('period', day)
+      const moment = scene.start + 989
+      assert.equal($('second').value, '989')
+      assert.equal(w.location.hash, '#clock/989/' + day + '/shore/dim')
+      for (const id of ['into', 'without', 'visit', 'plain']) {
+        const t = ['visit', 'plain'].includes(id) ? scene.start : moment
+        assert.equal(where(id).get('from'), String(t))
+        assert.ok(where(id).has('locked') && where(id).has('dim'))
+        assert.equal(where(id).has('natural'), ['without', 'plain'].includes(id))
+      }
+      if (meta.player) {
+        const command = './Watch --moment ' + moment + ' --locked --dim'
+        assert.equal($('command').textContent, command)
+        assert.equal($('natural').textContent, command + ' --natural')
+      }
+      const restored = open(w.location.hash.slice(1))
+      assert.equal(restored.$('period').value, day)
+      assert.equal(restored.$('title').textContent, $('title').textContent)
+      restored.w.close()
+      for (const [camera, id] of [
+        ['shore', 'directed'],
+        ['still', 'ordinarySky'],
+        ['open', 'directed'],
+        ['quiet', 'ordinarySky'],
+      ]) {
+        if (camera === 'open') click('locked')
+        const image = 'clock/' + day + '/' + scene.sheets[camera][65] + '.webp'
+        assert.equal($(id).getAttribute('src'), image)
+        assert.ok(fs.existsSync(fileURLToPath($(id).src)))
+      }
+      click('locked')
+      for (const b of $('moments').children) {
+        b.click()
+        assert.equal(where('into').get('from'), String(scene.start + Number(b.value)))
+      }
+      morning.select('period', 'first')
+      assert.equal(where('into').get('from'), String(4880 + Number($('second').value)))
+    }
+    const unknown = open('clock/84/unavailable/shore')
+    assert.equal(unknown.w.location.hash, '#clock/84/shore')
+    unknown.w.close()
     click('filmTab')
+    assert.ok(visitMenu.parentElement.hidden)
     click('screen')
     assert.equal($('stage').hidden, false)
     assert.equal($('journey').hidden, true)

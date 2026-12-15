@@ -55,6 +55,7 @@ const state = {
   fixed: prefs.matches,
   position: 0,
   second: 84,
+  visit: 'first',
   speed: 1,
   dim: false,
   scale: 1,
@@ -67,6 +68,8 @@ const entry = () => catalog[state.tab][state.index[state.tab]]
 const isFilm = () => state.tab === 'film'
 const isWall = () => state.tab === 'wall'
 const isClock = () => state.tab === 'clock'
+const visit = () => (state.visit === 'first' ? catalog.clock : catalog.clock.returns[state.visit])
+const clockTime = () => visit().start + state.second
 const videos = $('film')
 const stage = $('stage')
 const scope = $('scope')
@@ -103,7 +106,7 @@ function nativeCommand() {
   $('native').hidden = unavailable
   if (unavailable) return
   const parts = ['./Watch']
-  if (isClock()) parts.push('--moment', catalog.clock.start + state.second)
+  if (isClock()) parts.push('--moment', clockTime())
   else {
     const item = entry()
     const at = Number((item.at + (isFilm() ? state.position : 0)).toFixed(8))
@@ -127,12 +130,13 @@ function syncShown() {
   $('live').href = live
   live.hash = ['natural', ...settings].join('&')
   $('ordinary').href = live
-  live.hash = ['from=4880', ...settings].join('&')
+  const opening = 'from=' + (isClock() ? visit().start : 4880)
+  live.hash = [opening, ...settings].join('&')
   $('visit').href = live
-  live.hash = ['from=4880', 'natural', ...settings].join('&')
+  live.hash = [opening, 'natural', ...settings].join('&')
   $('plain').href = live
   if (isClock()) {
-    const start = 'from=' + (catalog.clock.start + state.second)
+    const start = 'from=' + clockTime()
     live.hash = [start, ...settings].join('&')
     $('into').href = live
     live.hash = [start, 'natural', ...settings].join('&')
@@ -142,6 +146,7 @@ function syncShown() {
 let currentHash = location.hash
 function address() {
   const parts = [state.tab, isClock() ? state.second : entry().id]
+  if (isClock() && state.visit !== 'first') parts.push(state.visit)
   if (state.tab === 'plate') parts.push($('engine').value)
   if (!isClock() && !isFilm()) {
     if (state.scale !== 1)
@@ -642,7 +647,9 @@ function timecode(t) {
 }
 function setSecond(t) {
   const clock = catalog.clock
-  const { columns, rows, sheets } = clock
+  const { columns, rows } = clock
+  const { sheets } = visit()
+  const path = state.visit === 'first' ? 'clock/' : 'clock/' + state.visit + '/'
   state.second = clamp(t, 0, clock.seconds - 1)
   const page = Math.floor(state.second / (columns * rows))
   const col = state.second % columns
@@ -657,7 +664,7 @@ function setSecond(t) {
     ['ordinarySky', state.fixed ? sheets.still : sheets.quiet],
   ]) {
     const strip = $(id)
-    const src = 'clock/' + list[page] + '.webp'
+    const src = path + list[page] + '.webp'
     if (strip.getAttribute('src') !== src) {
       strip.hidden = true
       strip.onload = () => (strip.hidden = false)
@@ -676,28 +683,71 @@ function setSecond(t) {
   for (const b of $('moments').children) active(b, Number(b.value) === state.second)
   syncShown()
 }
+const visits = {
+  first: {
+    label: 'First visit',
+    title: 'Moonlight to morning',
+    marks: [
+      [0, 'Night water'],
+      [84, 'The Eclipse'],
+      [660, 'On the ledge'],
+      [842, 'Cloud tops'],
+      [922, 'Great wings'],
+      [1020, 'Over the pass'],
+    ],
+  },
+  day: {
+    label: 'A day later',
+    title: 'Passage by moonlight',
+    marks: [
+      [0, 'Storm on the ridge'],
+      [224, 'Above the clouds'],
+      [411, 'A close pass'],
+      [602, 'The Inversion'],
+      [812, 'On the wing'],
+      [989, 'The Passage'],
+    ],
+  },
+  week: {
+    label: 'A week later',
+    title: 'Through the Narrows',
+    marks: [
+      [0, 'Pale water'],
+      [188, 'A rising plume'],
+      [465, 'The Narrows'],
+      [777, 'The Inversion'],
+      [907, 'On the ledge'],
+      [1110, 'Through the trees'],
+    ],
+  },
+}
+const periods = ['first', ...Object.keys(catalog.clock?.returns || {})]
+for (const key of periods) {
+  const option = element('option', visits[key].label)
+  option.value = key
+  $('period').append(option)
+}
+$('period').onchange = (event) => {
+  state.visit = event.target.value
+  showClock()
+}
 function showClock(mark) {
   if (mark) {
+    state.visit = periods.find((key) => mark.includes(key)) || 'first'
     state.second = Number(mark[0])
     state.fixed = prefs.matches || mark.includes('shore')
     state.dim = mark.includes('dim')
   }
   document.title = 'World clock · The Fjord'
   $('ordinal').textContent = 'Open flight   /   20 minutes'
-  $('title').textContent = 'Moonlight to morning'
+  $('period').value = state.visit
+  $('title').textContent = visits[state.visit].title
   $('locked').disabled = false
   $('locked').title = 'Switch camera (C)'
   active($('locked'), state.fixed)
   $('second').max = catalog.clock.seconds - 1
   $('moments').replaceChildren()
-  for (const [at, name] of [
-    [0, 'Night water'],
-    [84, 'The Eclipse'],
-    [660, 'On the ledge'],
-    [842, 'Cloud tops'],
-    [922, 'Great wings'],
-    [1020, 'Over the pass'],
-  ]) {
+  for (const [at, name] of visits[state.visit].marks) {
     const b = button(name, () => {
       setSecond(at)
       address()
@@ -796,6 +846,7 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   $('spanHelp').hidden = true
   $('locked').hidden = !isClock() && !isFilm()
   $('engine').parentElement.hidden = isClock()
+  $('period').parentElement.hidden = !isClock() || periods.length < 2
   for (const target of [
     stage,
     $('shelf'),
