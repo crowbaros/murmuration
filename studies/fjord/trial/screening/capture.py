@@ -12,7 +12,7 @@ import unreal_player
 from builds import GODOT, scene_hash, sha, unreal_build
 from measure import godot_command, wayland
 
-from .shots import FILMS, RATE
+from .shots import LIBRARY, RATE
 
 SECTION = 120 * RATE
 MP4 = [
@@ -63,7 +63,28 @@ def verify(file, size, frames):
     return data
 
 
-def encode(destination, size, codec, source):
+def input_video(size, source):
+    return [
+        "ffmpeg",
+        "-nostdin",
+        "-n",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "rgba",
+        "-video_size",
+        f"{size[0]}x{size[1]}",
+        "-framerate",
+        str(RATE),
+        "-i",
+        source,
+    ]
+
+
+def output_video(destination, codec):
     compression = (
         [
             "-preset",
@@ -85,26 +106,6 @@ def encode(destination, size, codec, source):
         else ["-crf", "15", "-preset", "medium"]
     )
     return [
-        "ffmpeg",
-        "-nostdin",
-        "-n",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-f",
-        "rawvideo",
-        "-pixel_format",
-        "rgba",
-        "-video_size",
-        f"{size[0]}x{size[1]}",
-        "-framerate",
-        str(RATE),
-        "-i",
-        source,
-        "-filter_threads",
-        "6",
-        "-vf",
-        "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd,format=yuv420p",
         "-c:v",
         codec,
         *compression,
@@ -126,6 +127,42 @@ def encode(destination, size, codec, source):
     ]
 
 
+def conversion(size=""):
+    return f"scale={size}in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd,format=yuv420p"
+
+
+def encode(destination, size, codec, source):
+    return [
+        *input_video(size, source),
+        "-filter_threads",
+        "6",
+        "-vf",
+        conversion(),
+        *output_video(destination, codec),
+    ]
+
+
+def span_encoder(shot, clips, codec):
+    panels = shot["panels"]
+    if len(clips) != len(panels) + 1:
+        raise ValueError("Expected an overview and one file per panel")
+    labels = "".join(f"[src{i}]" for i in range(len(clips)))
+    size = f"{shot['width']}:{shot['height']}:"
+    graph = [f"[0:v]split={len(clips)}{labels}", f"[src0]{conversion(size)}[view0]"]
+    for i, (x, y, w, h) in enumerate(panels, 1):
+        graph.append(f"[src{i}]crop={w}:{h}:{x}:{y},{conversion()}[view{i}]")
+    cmd = [
+        *input_video(shot["canvas"], "pipe:0"),
+        "-filter_complex_threads",
+        "6",
+        "-filter_complex",
+        ";".join(graph),
+    ]
+    for i, clip in enumerate(clips):
+        cmd.extend(["-map", f"[view{i}]", *output_video(clip, codec)])
+    return cmd
+
+
 @contextmanager
 def child(command, **kw):
     with subprocess.Popen(command, **kw) as player:
@@ -136,13 +173,14 @@ def child(command, **kw):
 
 
 def native_command(args, shot):
+    width, height = shot.get("canvas", (shot["width"], shot["height"]))
     cmd = [
         args.binary,
         "record",
         "--pack",
         args.pack,
         "--size",
-        f"{shot['width']}x{shot['height']}",
+        f"{width}x{height}",
         "--stats",
         "--fps",
         str(shot["fps"]),
@@ -157,6 +195,9 @@ def native_command(args, shot):
         "--cue",
         shot["cue"],
     ]
+    if "panels" in shot:
+        panels = ",".join(f"{w}x{h}+{x}+{y}" for x, y, w, h in shot["panels"])
+        cmd.extend(["--panels", panels])
     if shot["locked"]:
         cmd.append("--locked")
     return cmd
@@ -249,6 +290,16 @@ def write_unreal(args, shot, log, clip, env, duration):
         )
 
 
+def pipe_frames(args, shot, log, encoder):
+    with (
+        child(native_command(args, shot), stdout=subprocess.PIPE, stderr=log) as player,
+        child(encoder, stdin=player.stdout, stderr=log) as sink,
+    ):
+        player.stdout.close()
+        if sink.wait(timeout=max(120, shot["frames"] * 1.5)) or player.wait(timeout=30):
+            raise RuntimeError("Error exporting native frames")
+
+
 def render(args, shot, log, clip, env):
     video = (shot["width"], shot["height"])
     duration = max(120, shot["frames"] * 1.5)
@@ -260,19 +311,7 @@ def render(args, shot, log, clip, env):
         ) as sink:
             write_godot(args, shot, log, env, sink)
     else:
-        with (
-            child(
-                native_command(args, shot), stdout=subprocess.PIPE, stderr=log
-            ) as player,
-            child(
-                encode(clip, video, args.codec, "pipe:0"),
-                stdin=player.stdout,
-                stderr=log,
-            ) as sink,
-        ):
-            player.stdout.close()
-            if sink.wait(timeout=duration) or player.wait(timeout=30):
-                raise RuntimeError("Error exporting native frames")
+        pipe_frames(args, shot, log, encode(clip, video, args.codec, "pipe:0"))
 
 
 def finished(file, expected):
@@ -346,7 +385,41 @@ def long_take(args, name, rec, log, clip):
     )
 
 
+def span(args, film, fixed):
+    root = args.output / "films"
+    base = {
+        "engine": "native",
+        "pack": sha(args.pack),
+        "executable": sha(args.binary),
+        "codec": args.codec,
+    }
+    files = {
+        root / (film.stem(view, fixed) + ".mp4"): {
+            **base,
+            "shot": film.shot(fixed, view),
+        }
+        for view in film.windows
+    }
+    pending = {f for f, record in files.items() if not finished(f, record)}
+    name = film.stem("native", fixed)
+    if pending:
+        print(name, "starting", flush=True)
+        with (
+            tempfile.TemporaryDirectory(dir=root) as work,
+            (args.output / "logs" / (name + ".log")).open("w") as log,
+        ):
+            clips = [Path(work) / f.name for f in files]
+            shot = film.shot(fixed)
+            pipe_frames(args, shot, log, span_encoder(shot, clips, args.codec))
+            for (file, rec), clip in zip(files.items(), clips, strict=True):
+                if file in pending:
+                    finish(clip, file, rec)
+    print(name, "verified", len(files), "films", flush=True)
+
+
 def record(args, film, fixed, env):
+    if film.layout:
+        return span(args, film, fixed)
     name = film.stem(args.engine, fixed)
     final = args.output / "films" / (name + ".mp4")
     shot = film.shot(fixed)
@@ -403,7 +476,7 @@ def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("engine", choices=["native", "godot", "unreal"])
     cli.add_argument("output", type=Path)
-    cli.add_argument("--films", nargs="+", choices=[m.name for m in FILMS])
+    cli.add_argument("--films", nargs="+", choices=[m.name for m in LIBRARY])
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--pack", type=Path)
     cli.add_argument("--godot", type=Path)
@@ -414,9 +487,9 @@ def main():
     args = cli.parse_args()
     args.output = args.output.resolve()
     if args.engine != "native" and set(args.films or ()).intersection(
-        {"watch", "crossing"}
+        {m.name for m in LIBRARY if m.key}
     ):
-        cli.error("The joined crop and the twenty-minute take are native recordings")
+        cli.error("The twenty-minute take, join and panoramas are native recordings")
     if args.films != ["crossing"]:
         option = "binary" if args.engine == "native" else args.engine
         if not args.pack or not getattr(args, option):
@@ -435,7 +508,9 @@ def main():
             else nullcontext()
         ) as env,
     ):
-        for film in FILMS:
+        for film in LIBRARY:
+            if film.layout and not args.films:
+                continue
             if args.films and film.name not in args.films:
                 continue
             if args.engine != "native" and film.key:

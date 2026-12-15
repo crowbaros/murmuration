@@ -262,6 +262,10 @@ small {
   width: min(100vw, 177.7777778vh);
   height: min(100vh, 56.25vw);
 }
+#stage:is(:fullscreen, .full) .panorama #aperture {
+  width: 100%;
+  height: 100%;
+}
 #film {
   transform-origin: 0 0;
 }
@@ -275,6 +279,7 @@ small {
 #eye[aria-pressed='true'] {
   color: var(--ink);
 }
+#panorama,
 #crossing {
   white-space: nowrap;
   color: var(--accent);
@@ -415,6 +420,7 @@ input[type='range']::-moz-range-thumb {
   color: var(--accent);
 }
 .caption {
+  flex-wrap: wrap;
   color: var(--mist);
   font-size: 13px;
 }

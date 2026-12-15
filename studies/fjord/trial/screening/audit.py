@@ -13,7 +13,7 @@ from measure import sha
 
 from .build import media
 from .capture import verify
-from .shots import FILMS, RATE, renderers
+from .shots import LIBRARY, RATE, renderers, selected
 
 WIDTH, HEIGHT = 480, 270
 
@@ -62,7 +62,7 @@ def describe(path, count):
 
 
 @contextmanager
-def decode(path):
+def decode(path, width=WIDTH):
     command = [
         "ffmpeg",
         "-nostdin",
@@ -81,7 +81,7 @@ def decode(path):
         "-filter_threads",
         "2",
         "-vf",
-        f"scale={WIDTH}:{HEIGHT}:in_color_matrix=bt709:flags=area:out_range=full,format=rgb24",
+        f"scale={width}:{HEIGHT}:in_color_matrix=bt709:flags=area:out_range=full,format=rgb24",
         "-fps_mode",
         "passthrough",
         "-c:v",
@@ -102,14 +102,25 @@ def decode(path):
                 process.kill()
 
 
+def decoded_frames(streams, count, size, across=1):
+    sizes = [size * across] + [size] * (len(streams) - 1)
+    for index in range(count):
+        frames = []
+        for stream, length in zip(streams, sizes, strict=True):
+            frame = stream.read(length)
+            if len(frame) != length:
+                raise ValueError(f"Incomplete decode at frame {index}")
+            frames.append(frame)
+        yield frames
+    if any(stream.read(1) for stream in streams):
+        raise ValueError("Extra frames after the end of the shot")
+
+
 def compare(streams, count, size=WIDTH * HEIGHT * 3):
     changes = np.empty((count - 1, len(streams)))
     pairs = np.empty((count, len(streams) - 1))
     previous = None
-    for i in range(count):
-        images = [stream.read(size) for stream in streams]
-        if any(len(image) != size for image in images):
-            raise ValueError(f"Incomplete decode at frame {i}")
+    for i, images in enumerate(decoded_frames(streams, count, size)):
         current = np.stack([np.frombuffer(v, dtype=np.uint8) for v in images]).astype(
             np.int16
         )
@@ -117,17 +128,51 @@ def compare(streams, count, size=WIDTH * HEIGHT * 3):
             changes[i - 1] = np.abs(current - previous).mean(axis=1)
         pairs[i] = np.abs(current[0] - current[1:]).mean(axis=1)
         previous = current
-    if any(stream.read(1) for stream in streams):
-        raise ValueError("Extra frames after the end of the shot")
     return changes, pairs
 
 
-def audit(paths, count):
+def compare_windows(streams, count, width=WIDTH, height=HEIGHT):
+    panels = len(streams) - 1
+    if panels < 2:
+        raise ValueError("Missing panel films")
+    size = width * height * 3
+    changes = np.empty((count - 1, len(streams)))
+    pairs = np.empty((count, panels))
+    prior = None
+    for i, frames in enumerate(decoded_frames(streams, count, size, panels)):
+        whole = (
+            np.frombuffer(frames[0], dtype=np.uint8)
+            .reshape(height, panels, width, 3)
+            .transpose(1, 0, 2, 3)
+        )
+        parts = np.frombuffer(b"".join(frames[1:]), dtype=np.uint8).reshape(
+            panels, height, width, 3
+        )
+        current = np.stack([whole, parts]).astype(np.int16)
+        pairs[i] = np.abs(current[0] - current[1]).mean(axis=(1, 2, 3))
+        if prior is not None:
+            delta = np.abs(current - prior)
+            changes[i - 1, 0] = delta[0].mean()
+            changes[i - 1, 1:] = delta[1].mean(axis=(1, 2, 3))
+        prior = current
+    if pairs.max() > 2:
+        raise ValueError(
+            f"Panel differs from overview at frame {pairs.max(axis=1).argmax()}"
+        )
+    return changes, pairs
+
+
+def audit(paths, count, panorama=False):
     print("Checking", *(p.name for p in paths), flush=True)
     rows = [describe(path, count) for path in paths]
     with ExitStack() as stack:
-        streams = [stack.enter_context(decode(path)) for path in paths]
-        changes, pairs = compare(streams, count)
+        across = len(paths) - 1 if panorama else 1
+        streams = [
+            stack.enter_context(decode(path, WIDTH if i else WIDTH * across))
+            for i, path in enumerate(paths)
+        ]
+        inspect = compare_windows if panorama else compare
+        changes, pairs = inspect(streams, count)
     for index, (row, dist) in enumerate(zip(rows, changes.T, strict=True)):
         pair = pairs[:, index - 1] if index else None
         row.update(
@@ -145,18 +190,16 @@ def audit(paths, count):
 
 def review(root, include):
     digests = set()
-    for film in FILMS:
-        if include and film.name not in include:
-            continue
-        engines = renderers(root, film)
+    for film in selected(root, include):
+        variants = film.windows or renderers(root, film)
         for fixed in (False, True):
             paths = [
                 root / media(root, film, engine, fixed, digests)["src"]
-                for engine in engines
+                for engine in variants
             ]
             if len(digests) != 1:
                 raise ValueError("Different scene packs in the film set")
-            yield from audit(paths, film.frames)
+            yield from audit(paths, film.frames, bool(film.layout))
         reference = root / "films/cycles.mp4"
         if film.name == "encounter" and reference.exists():
             verify(reference, (3840, 2160), film.frames)
@@ -167,7 +210,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("screening", type=Path)
     cli.add_argument("csv", type=Path)
-    cli.add_argument("--films", nargs="+", choices=[m.name for m in FILMS])
+    cli.add_argument("--films", nargs="+", choices=[m.name for m in LIBRARY])
     args = cli.parse_args()
     records = list(review(args.screening, args.films))
     with args.csv.open("x", newline="") as dest:

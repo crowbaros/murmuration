@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from crossing import BEGIN, COUNT, CROP, HEIGHT, RATE, WIDTH
+from shots import PANELS
 
 
 @dataclass(frozen=True)
@@ -15,12 +16,24 @@ class Film:
     marks: list
     key: str = ""
     shore_marks: tuple = ()
+    layout: str = ""
 
     @property
     def name(self):
         return self.key or self.cue
 
-    def shot(self, locked):
+    @property
+    def windows(self):
+        if not self.layout:
+            return {}
+        size, panels = PANELS[self.layout]
+        keys = ("left", "right") if len(panels) == 2 else ("left", "middle", "right")
+        return {
+            "native": [0, 0, *size],
+            **{k: list(p) for k, p in zip(keys, panels, strict=True)},
+        }
+
+    def shot(self, locked, window="native"):
         request = {
             "cue": self.cue,
             "moment": self.moment,
@@ -36,6 +49,15 @@ class Film:
             request.update(
                 width=CROP[2], height=CROP[3], crop=list(CROP), canvas=[WIDTH, HEIGHT]
             )
+        if self.layout:
+            windows = self.windows
+            request.update(
+                canvas=windows["native"][2:], panels=list(windows.values())[1:]
+            )
+            if window == "native":
+                request["height"] //= len(request["panels"])
+            else:
+                request["crop"] = windows[window]
         return request
 
     def stem(self, engine, locked):
@@ -192,6 +214,65 @@ FILMS = [
         "crossing",
     ),
 ]
+
+PANORAMAS = [
+    Film(
+        "awakening",
+        "Eyes over the inlet",
+        "The left screen holds the trees and the last light on the water. Watch the eyes take shape over the falls on the right.",
+        1083,
+        13,
+        18 * RATE,
+        "wall-dual",
+        [("The turn", 18.8), ("Eye contact", 22.8), ("Blink", 24.18), ("Release", 29)],
+        "wide-gaze",
+        layout="dual",
+    ),
+    Film(
+        "great",
+        "Wings across the valley",
+        "Follow the coast across three screens as the wing rises above the ridge in the centre.",
+        691,
+        -2,
+        22 * RATE,
+        "wall-triple",
+        [
+            ("The bill", 7.4),
+            ("The eye", 9.6),
+            ("Downstroke", 12.4),
+            ("Unravelling", 16.8),
+        ],
+        "wide-great",
+        layout="triple",
+    ),
+    Film(
+        "encounter",
+        "The crossing in full",
+        "Follow the cyan feather across the centre of the inlet. Choose one screen to inspect the wing at 4K.",
+        691,
+        26.4,
+        12 * RATE,
+        "wide-pass",
+        [("Approach", 31.5), ("Centre", 33.71666667), ("Clear sky", 34.3)],
+        "wide-pass",
+        layout="dual",
+    ),
+]
+LIBRARY = FILMS + PANORAMAS
+
+
+def selected(root, include):
+    for film in LIBRARY:
+        if include:
+            if film.name in include:
+                yield film
+        elif not film.layout or any(
+            (root / "films" / (film.stem(view, fixed) + ".mp4")).is_file()
+            for view in film.windows
+            for fixed in (False, True)
+        ):
+            yield film
+
 
 PLATES = [
     Plate("witness", "The Witness", "encounter", 691, 34.3, 0.754, 0.46),

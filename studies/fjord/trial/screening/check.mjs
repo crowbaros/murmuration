@@ -240,7 +240,7 @@ async function test() {
           '--at',
         ])
         close(Number(command[6]), f.at + offset)
-        assert.equal(command.length, 7)
+        assert.deepEqual(command.slice(7), f.windows ? ['--span'] : [])
       }
       if (f.wall) assert.equal(where().get('wall'), f.wall.join(','))
       for (const engine of Object.keys(f.versions)) {
@@ -249,9 +249,67 @@ async function test() {
         close(movie.currentTime, offset)
         assert.ok(movie.paused)
         assert.equal($('message').hidden, true)
+        if (f.windows) {
+          const crop = f.windows[engine]
+          const extent = f.windows.native.slice(2)
+          assert.equal(where().get('wall'), [...crop, ...extent].join(','))
+          assert.equal($('screen').classList.contains('panorama'), engine === 'native')
+          assert.equal($('direct').getAttribute('href'), f.versions[engine].moving.src)
+          assert.ok(!$('engine').textContent.includes('undefined'))
+        }
       }
     }
     select('engine', 'native')
+    if (f.windows) {
+      assert.ok(!$('panelKeys').hidden)
+      assert.ok(!$('spanHelp').hidden)
+      const press = (key) =>
+        w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true }))
+      const offset = movie.currentTime
+      const ids = Object.keys(f.windows)
+      click('screen')
+      for (const [index, key] of ids.entries()) {
+        press(String(index))
+        assert.equal($('engine').value, key)
+        close(movie.currentTime, offset)
+        assert.ok(!movie.paused)
+      }
+      click('screen')
+      click('locked')
+      assert.equal($('direct').getAttribute('href'), f.versions[ids.at(-1)].fixed.src)
+      const repeat = open(w.location.hash.slice(1))
+      repeat.close(repeat.movie.currentTime, offset)
+      assert.equal(repeat.$('engine').value, ids.at(-1))
+      assert.equal(repeat.$('direct').getAttribute('href'), f.versions[ids.at(-1)].fixed.src)
+      repeat.w.close()
+      press('0')
+      assert.equal($('engine').value, 'native')
+      click('locked')
+      const paired = meta.film.find((item) => item.id === f.cue)
+      if (paired) {
+        choose(paired)
+        const renderer = paired.versions.unreal ? 'unreal' : 'godot'
+        select('engine', renderer)
+        assert.ok($('panelKeys').hidden && $('spanHelp').hidden)
+        assert.ok(!$('panorama').hidden)
+        click('panorama')
+        close(movie.currentTime, 0)
+        click('dim')
+        click('locked')
+        $('marks').children[1].click()
+        select('engine', 'right')
+        const time = where().get('from')
+        click('panorama')
+        assert.ok(movie.paused && movie.src.endsWith(paired.versions[renderer].fixed.src))
+        assert.equal(where().get('from'), time)
+        assert.ok(where().has('dim') && where().has('locked'))
+        click('panorama')
+        assert.equal(where().get('from'), time)
+        assert.ok(movie.paused && movie.src.endsWith(f.versions.native.fixed.src))
+        click('dim')
+        click('locked')
+      }
+    }
     if (f.id === 'watch') {
       const before = movie.currentTime
       click('locked')
@@ -271,7 +329,7 @@ async function test() {
     }
     if (f.centre) {
       click('locked')
-      markers[1].click()
+      $('marks').children[1].click()
       close(movie.currentTime, f.centre[1] / 60)
       click('locked')
     }
@@ -317,6 +375,25 @@ async function test() {
     click('crossing')
     assert.equal($('title').textContent, 'Across the join')
     assert.ok(movie.paused)
+    if (meta.film.some((f) => f.id === 'wide-pass')) {
+      $('marks').children[1].click()
+      const exact = where().get('from')
+      assert.ok(!$('panorama').hidden)
+      click('panorama')
+      assert.ok(movie.paused && movie.src.endsWith('wide-pass.mp4'))
+      assert.equal(where().get('from'), exact)
+    }
+  }
+  for (const shot of meta.film.filter((f) => f.windows)) {
+    const wall = meta.wall.find((w) => w.id === shot.layout && w.cue === shot.cue)
+    if (!wall) continue
+    click('wallTab')
+    choose(wall)
+    const exact = where().get('from')
+    assert.ok(!$('panorama').hidden)
+    click('panorama')
+    assert.equal(where().get('from'), exact)
+    assert.ok(movie.paused && movie.src.endsWith(shot.id + '.mp4'))
   }
   w.close()
   const at = meta.film.find((f) => f.id === 'encounter').turn.peak

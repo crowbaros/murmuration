@@ -8,14 +8,16 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from crossing import BEGIN, COUNT, CROP
 from measure import sha
 from walls import CASES
 
 from . import clock
 from .capture import verify
-from .shots import DISPLAYS, FILMS, PLATES, RATE, renderers
+from .shots import DISPLAYS, LIBRARY, PLATES, RATE, renderers, selected
 
 HERE = Path(__file__).resolve().parent
+POSTER_TIMES = {"crossing": BEGIN + 0.96, "watch": 840, "wide-pass": 34.3}
 
 
 def element(name):
@@ -80,11 +82,12 @@ def check_turn(turn):
                 raise ValueError("Crop outside original picture")
 
 
-def media(root, film, engine, fixed, digests):
-    filename = "films/" + film.stem(engine, fixed) + ".mp4"
+def media(root, film, variant, fixed, digests):
+    filename = "films/" + film.stem(variant, fixed) + ".mp4"
+    engine = "native" if film.layout else variant
     movie = root / filename
     metadata = json.loads(movie.with_suffix(".json").read_text())
-    shot = film.shot(fixed)
+    shot = film.shot(fixed, variant)
     size = (shot["width"], shot["height"])
     if metadata["shot"] != shot or metadata["engine"] != engine:
         raise ValueError("Unexpected flight in " + filename)
@@ -95,13 +98,35 @@ def media(root, film, engine, fixed, digests):
     return {"src": filename, "height": shot["height"]}
 
 
+def crossing_frames(root, film, digests):
+    data = json.loads((root / "crossing/crossing.json").read_text())
+    if (
+        data["pack"] not in digests
+        or data["begin"] != BEGIN
+        or data["fps"] != RATE
+        or data["crop"] != list(CROP)
+    ):
+        raise ValueError("The crossing belongs to a different shot")
+    offset = round((BEGIN - film.start) * RATE)
+    marks = []
+    for view in ("moving", "shore"):
+        index = data[view]["crossing"]
+        if (
+            not isinstance(index, int)
+            or not 0 <= index < COUNT
+            or not 0 <= offset + index < film.frames
+            or data[view]["time"] != BEGIN + index / RATE
+        ):
+            raise ValueError("Unexpected crossing time for " + view)
+        marks.append(offset + index)
+    return marks
+
+
 def reels(root, include, art, digests):
     eyes = json.loads((root / "eyes.json").read_text())
-    for film in FILMS:
-        if include and film.name not in include:
-            continue
+    for film in selected(root, include):
         versions = {}
-        for name in renderers(root, film):
+        for name in film.windows or renderers(root, film):
             versions[name] = {
                 "moving": media(root, film, name, False, digests),
                 "fixed": media(root, film, name, True, digests),
@@ -126,16 +151,19 @@ def reels(root, include, art, digests):
             "marks": film.marks,
             "versions": versions,
         }
-        if film.key:
-            at = 0.96 if film.name == "crossing" else 840
+        if film.layout:
+            row["windows"] = film.windows
+            row["layout"] = film.layout
+        if film.name in POSTER_TIMES:
+            at = round(POSTER_TIMES[film.name] - film.start, 6)
             art[film.poster] = poster(root / versions["native"]["moving"]["src"], at)
         if film.shore_marks:
             row["shoreMarks"] = film.shore_marks
-        if film.name == "crossing":
-            data = json.loads((root / "crossing/crossing.json").read_text())
-            shot = film.shot(False)
-            row["wall"] = shot["crop"] + shot["canvas"]
-            row["centre"] = [data[view]["crossing"] for view in ("moving", "shore")]
+        if film.name in ("crossing", "wide-pass"):
+            row["centre"] = crossing_frames(root, film, digests)
+            if film.name == "crossing":
+                shot = film.shot(False)
+                row["wall"] = shot["crop"] + shot["canvas"]
         if film.name in eyes:
             check_turn(eyes[film.name])
             row["turn"] = eyes[film.name]
@@ -293,6 +321,6 @@ def build(root, include):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("output", type=Path)
-    cli.add_argument("--films", nargs="+", choices=[m.name for m in FILMS])
+    cli.add_argument("--films", nargs="+", choices=[m.name for m in LIBRARY])
     args = cli.parse_args()
     build(args.output, args.films)

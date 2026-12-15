@@ -21,6 +21,9 @@ const names = {
   cycles: 'Blender Cycles',
   whole: 'Whole frame',
   tiled: 'Joined views',
+  left: 'Left',
+  middle: 'Centre',
+  right: 'Right',
 }
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const active = (el, on) => el.setAttribute('aria-pressed', String(on))
@@ -35,6 +38,10 @@ const linkTo = (item, t, fixed, dim) => {
   const parts = [item.cue, 'seed=9801', 'moment=' + item.moment, 'from=' + resolveTime(item, t)]
   if (fixed) parts.push('locked')
   if (dim) parts.push('dim')
+  if (item.windows) {
+    const view = item.windows[state.engine]
+    parts.push('wall=' + [...view, ...item.windows.native.slice(2)].join(','))
+  }
   if (item.wall) parts.push('wall=' + item.wall.join(','))
   if (item.rects) parts.push('wall=0,0,' + [...item.size, ...item.size].join(','))
   return 'The%20Fjord.html#' + parts.join('&')
@@ -43,6 +50,7 @@ const state = {
   tab: 'film',
   index: { film: 0, plate: 0, wall: 0 },
   engine: 'native',
+  renderer: 'native',
   reference: 'cycles',
   fixed: prefs.matches,
   position: 0,
@@ -68,6 +76,7 @@ const notify = (message) => {
 }
 function options(items, value) {
   const select = $('engine')
+  select.setAttribute('aria-label', entry().windows ? 'Panorama or individual display' : 'Renderer')
   select.replaceChildren()
   for (const [id, label] of items) {
     const opt = element('option', label)
@@ -81,9 +90,11 @@ function line(range) {
 }
 function resize() {
   const height = window.innerHeight
+  const region = isFilm() && entry().windows?.[state.engine]
+  const aspect = region ? region[2] / region[3] : 16 / 9
   document
     .querySelector('main')
-    .style.setProperty('--spread', clamp(((height - 254) * 16) / 9, 910, 1760) + 'px')
+    .style.setProperty('--spread', clamp((height - 254) * aspect, 910, 1760) + 'px')
   if (!isFilm() && !isClock()) positionImages()
 }
 function nativeCommand() {
@@ -97,6 +108,7 @@ function nativeCommand() {
     const item = entry()
     const at = Number((item.at + (isFilm() ? state.position : 0)).toFixed(8))
     parts.push('--cue', item.cue, '--moment', item.moment, '--at', at)
+    if (item.windows) parts.push('--span')
   }
   if ((isFilm() || isClock()) && state.fixed) parts.push('--locked')
   if (state.dim) parts.push('--dim')
@@ -245,6 +257,33 @@ function play() {
     playIcon()
   })
 }
+function viewLabel(item, id) {
+  if (item.windows && id === 'native')
+    return 'Panorama · ' + (Object.keys(item.windows).length - 1) + ' screens'
+  return names[id] + ' · ' + (item.versions[id].moving.height === 2160 ? '4K' : '1440p')
+}
+function composeFilm(item) {
+  const crop = item.windows?.[state.engine]
+  const wide = Boolean(crop && state.engine === 'native')
+  if (!crop) state.renderer = state.engine
+  $('panelKeys').hidden = !crop
+  $('spanHelp').hidden = !crop
+  if (crop) {
+    const n = Object.keys(item.windows).length - 1
+    $('panelKeys').textContent =
+      'Press 0 for the panorama. Press 1 through ' +
+      n +
+      ' for individual 4K views from left to right.'
+  }
+  const screen = $('screen')
+  screen.classList.toggle('panorama', wide)
+  screen.style.aspectRatio = wide ? crop[2] + ' / ' + crop[3] : ''
+  const cover = $('cover')
+  cover.style.objectFit = crop && !wide ? 'cover' : 'contain'
+  cover.style.objectPosition =
+    crop && !wide ? (100 * crop[0]) / (item.windows.native[2] - crop[2]) + '% center' : 'center'
+  resize()
+}
 function loadFilm(running = false, open = false) {
   const item = entry()
   const tag = ++state.seekSerial
@@ -266,14 +305,12 @@ function loadFilm(running = false, open = false) {
   if (!eyes) state.close = false
   updateDetail(state.position)
   options(
-    Object.keys(item.versions).map((id) => [
-      id,
-      names[id] + ' · ' + (item.versions[id].moving.height === 2160 ? '4K' : '1440p'),
-    ]),
+    Object.keys(item.versions).map((id) => [id, viewLabel(item, id)]),
     state.engine,
   )
+  composeFilm(item)
   $('direct').href = version.src
-  $('direct').title = item.title + ' · ' + names[state.engine]
+  $('direct').title = item.title + ' · ' + viewLabel(item, state.engine)
   $('direct').textContent = 'Open film ↗'
   $('timeline').max = item.frames - 1
   $('end').textContent = formatTime(item.frames / 60)
@@ -286,8 +323,10 @@ function loadFilm(running = false, open = false) {
       : fixed && item.id === 'watch'
         ? 'Stay on shore as the mist closes in. Watch for the cyan feather when the Witness banks across the inlet.'
         : item.caption
-  $('ordinal').textContent =
-    'Film ' + String(state.index.film + 1).padStart(2, '0') + '   /   60 fps   ·   SDR'
+  const origin = item.windows
+    ? 'Native · ' + (Object.keys(item.windows).length - 1) + ' × 4K'
+    : 'Film ' + String(state.index.film + 1).padStart(2, '0')
+  $('ordinal').textContent = origin + '   /   60 fps   ·   SDR'
   state.position = cap(state.position, item.frames)
   transport()
   playIcon()
@@ -554,6 +593,30 @@ function showClock(mark) {
 $('clockTab').hidden = !catalog.clock
 $('second').oninput = (e) => setSecond(Number(e.target.value))
 $('second').onchange = address
+function companion(item) {
+  const target = catalog.film.findIndex((f) => {
+    if (f.cue !== item.cue || f.moment !== item.moment) return false
+    if (isWall()) return f.layout === item.id
+    if (!isFilm()) return false
+    if (item.windows) return f.id === item.cue
+    return Boolean(f.windows && (item.id === item.cue || item.id === 'crossing'))
+  })
+  const control = $('panorama')
+  control.hidden = target < 0
+  if (control.hidden) return
+  const shot = catalog.film[target]
+  control.textContent = item.windows ? 'Return to ' + shot.title + ' ↗' : 'Watch the panorama ↗'
+  control.onclick = () => {
+    if (isFilm()) frame()
+    const at = item.at + (isFilm() ? state.position : 0) - shot.at
+    const index = Math.round(at * 60)
+    const mark = [index >= 0 && index < shot.frames ? index : 0]
+    if (item.windows) mark.push(state.renderer)
+    if (isFilm() && state.fixed) mark.push('shore')
+    if (state.dim) mark.push('dim')
+    show('film', target, true, mark)
+  }
+}
 function show(tab, index, focusShelf = false, bookmark = null) {
   state.ready = false
   videos.pause()
@@ -569,6 +632,8 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   notify('')
   for (const name of tabNames) active($(name + 'Tab'), name === tab)
   $('journey').hidden = !isClock()
+  $('panelKeys').hidden = true
+  $('spanHelp').hidden = true
   $('locked').hidden = !isClock() && !isFilm()
   $('engine').parentElement.hidden = isClock()
   for (const target of [
@@ -586,11 +651,13 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   const item = entry()
   $('proof').hidden = isFilm()
   $('crossing').hidden = !isWall() || !catalog.film.some((f) => f.id === 'crossing')
+  companion(item)
   $('theatre').hidden = !isFilm()
   $('title').textContent = item.title
   $('resume').firstChild.nodeValue = isFilm() ? 'Continue live from here ' : 'Open live study '
   document.title = item.title + ' · The Fjord'
   if (isFilm()) {
+    state.engine = item.windows ? 'native' : state.renderer
     if (bookmark) {
       const [frame, ...options] = bookmark
       state.position = Number(frame) / 60
@@ -788,7 +855,13 @@ document.addEventListener('keydown', (e) => {
   else if (key === 'z') followEyes()
   else if (isFilm()) {
     if (key === ' ') toggle()
-    else if (['.', ',', 'arrowright', 'arrowleft'].includes(key)) {
+    else if (entry().windows && /^[0-3]$/.test(key)) {
+      const view = Object.keys(entry().windows)[Number(key)]
+      if (!view || view === state.engine) return
+      frame()
+      state.engine = view
+      loadFilm(!videos.paused, true)
+    } else if (['.', ',', 'arrowright', 'arrowleft'].includes(key)) {
       nudge({ arrowright: 2, arrowleft: -2, '.': 1 / 60, ',': -1 / 60 }[key])
     } else return
   } else if (isClock()) {

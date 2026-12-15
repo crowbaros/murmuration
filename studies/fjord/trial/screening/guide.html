@@ -87,17 +87,18 @@
     <div class="marks" id="marks" aria-label="Moments"></div>
     <a href="The%20Fjord.html" id="resume" target="_blank" rel="noopener">Continue live from here <span>↗</span></a>
   </div>
-  <div class="caption"><p id="description"></p><button id="crossing" hidden>Watch the crossing ↗</button><a target="_blank" rel="noopener" id="direct" href="films/encounter.mp4">Open film ↗</a></div>
+  <div class="caption"><p id="description"></p><button id="panorama" hidden>Watch the panorama ↗</button><button id="crossing" hidden>Watch the crossing ↗</button><a target="_blank" rel="noopener" id="direct" href="films/encounter.mp4">Open film ↗</a></div>
   <section id="shelf" aria-label="Select a study"></section>
   <details id="guide">
     <summary>Viewing guide</summary>
     <div class="notes">
-      <section><h2>Watch</h2><p>Press Space to play or pause. Use the arrow keys to move two seconds, or comma and period to step through the 60 frames of a second. Press C for the shore, D to dim and F for fullscreen. Press Z during a crow formation to follow the eyes on the original film. Press again for the full frame. Escape returns to the guide.</p></section>
+      <section><h2>Watch</h2><p>Press Space to play or pause. Use the arrow keys to move two seconds, or comma and period to step through the 60 frames of a second. Press C for the shore, D to dim and F for fullscreen. Press Z during a crow formation to follow the eyes on the original film. Press again for the full frame. Escape returns to the guide.</p><p id="panelKeys" hidden></p></section>
       <section><h2>Compare</h2><p>Pause to bookmark the exact frame, camera and renderer in your browser. Switch renderer or camera to keep the playhead. The Vulkan players share the flight. Blender Cycles has its own flock, light and camera. Compare their feeling at the same time in Blue hour. The wipe in Stills uses the original PNGs. Choose a detail, then drag to pan.</p></section>
       <section><h2>Stay</h2><p>Continue live opens the WebGL 2 study at the same world time. It carries on past the last recorded frame. Live flight visits the inlet as it is now. Press H there for controls.</p><a class="live" id="ordinary" href="The%20Fjord.html#natural" target="_blank" rel="noopener">Live without spectacles <span>↗</span></a></section>
       <section class="visit" id="native" hidden>
         <h2>Continue in Vulkan</h2>
         <p>Run this in the screening folder on Linux with Wayland. The native player joins at the selected time and frames the whole scene for your window.</p>
+        <p id="spanHelp" hidden>The panorama command uses --span to open a fullscreen view on every active output. Leave out --span for one window.</p>
         <code id="command"></code>
         <div id="quietCommand" hidden>Without spectacles<code id="natural"></code></div>
       </section>
