@@ -88,6 +88,104 @@ def transition(scope, projector, name):
     assert fastest < 20, (name, fastest)
 
 
+PANELS = [
+    ((3840, 1350), (0, 0, 2400, 1350)),
+    ((3840, 1350), (1440, 0, 2400, 1350)),
+    ((3840, 2560), (0, 100, 2400, 1350)),
+    ((3840, 2560), (1440, 845, 2400, 1350)),
+    ((5336, 2560), (0, 200, 3840, 2160)),
+    ((7744, 2160), (0, 0, 3840, 2160)),
+    ((7744, 2160), (3904, 0, 3840, 2160)),
+    ((11520, 2160), (3840, 0, 3840, 2160)),
+    ((3840, 4320), (0, 0, 3840, 2160)),
+    ((3840, 6000), (0, 3840, 3840, 2160)),
+    ((9728, 4096), (2304, 608, 5120, 2880)),
+    ((6880, 1440), (0, 0, 3440, 1440)),
+    ((10240, 1440), (0, 0, 5120, 1440)),
+    ((2880, 2560), (0, 0, 1440, 2560)),
+    ((7680, 8640), (0, 0, 3840, 2160)),
+    ((5760, 5760), (1440, 0, 1440, 2560)),
+    ((30720, 2160), (11520, 0, 3840, 2160)),
+    ((30720, 2160), (26880, 0, 3840, 2160)),
+    ((3840, 17280), (0, 0, 3840, 2160)),
+    ((1440, 20480), (0, 0, 1440, 2560)),
+]
+
+
+def entrance(scope):
+    from air_check import AIRSTREAM, Projection, Screen
+    from feathers import OUT, POINT
+
+    raw = (OUT / "ledge.bin").read_bytes()
+    rock = np.frombuffer(raw, POINT, count=int.from_bytes(raw[:4], "little"), offset=8)
+    ledge = Projection(scope.ctx, rock, np.zeros(len(rock), AIRSTREAM))
+    bird = Screen(scope.ctx)
+    coverage = []
+    for size, area in PANELS:
+        scope.size = size
+        normal = (np.array(area) / [*size, *size]).tolist()
+        for seed in (9801, 1, 921):
+            visit = scope.fetch(0, 45694, "lookout", seed, portrait=normal)["visit"]
+            at = visit["at"] - 45694
+            for t in [
+                at - visit["wait"] - visit["approach"] + 0.001,
+                at + visit["approach"] + 3.2 - 0.001,
+            ]:
+                shot = scope.fetch(t, 45694, "lookout", seed, portrait=normal)
+                for subject, model in [("rock", ledge), ("crow", bird)]:
+                    if subject == "crow" and t > 0:
+                        continue
+                    p, _ = model.project(shot)
+                    full = p[(p[:, 1] >= 0) & (p[:, 1] <= 1)]
+                    bound = float(full[:, 0].max()) if len(full) else -1.0
+                    coverage.append((bound, subject, size, area, seed, t))
+    print("Rightmost point at the ends of the shot", max(coverage))
+    assert max(coverage)[0] < -0.001, max(coverage)
+
+
+def panel_checks(scope, projector, checks):
+    from air_check import AIRSTREAM, Projection, margin
+    from landing_check import Surface
+
+    boundary = Surface().boundary
+    rim = Projection(scope.ctx, boundary, np.zeros(len(boundary), AIRSTREAM))
+    overall = []
+    for size, area in PANELS:
+        scope.size = size
+        normal = np.array(area) / [*size, *size]
+        trial = (np.inf,)
+        edge = (np.inf,)
+        for cue in ["lookout", "profile"]:
+            for t in [-8.5, 12.86, 17.37, 26.3]:
+                pair = [
+                    projector.project(
+                        scope.fetch(t + dt, 45694, cue, portrait=normal.tolist())
+                    )[0]
+                    for dt in (-0.00001, 0.00001)
+                ]
+                jump = np.max(abs(pair[1] - pair[0]) * size)
+                assert jump < 0.15, (size, area, cue, t, jump)
+            for option in [{}, {"locked": True}, {"reduced": True}]:
+                for seed in (9801, 1, 921):
+                    for t in checks:
+                        shot = scope.fetch(
+                            t, 45694, cue, seed, portrait=normal.tolist(), **option
+                        )
+                        pts, _ = projector.project(shot)
+                        clearance = margin((pts - normal[:2]) / normal[2:])
+                        trial = min(
+                            trial, (float(clearance.min()), cue, str(option), seed, t)
+                        )
+                        if seed == 9801:
+                            points, _ = rim.project(shot)
+                            bottom = float(points[:, 1].min()) - 1
+                            edge = min(edge, (bottom, cue, str(option), seed, t))
+        print("Framed", size, area, "head", trial, "ledge", edge, flush=True)
+        overall.append((trial, edge))
+    assert min(t[0] for t, _ in overall) > 0.035, min(t for t, _ in overall)
+    assert min(e[0] for _, e in overall) > 0.01, min(e for _, e in overall)
+
+
 def sightlines(scope, river, data):
     kind = data["type"] % 32
     beak = (kind == 11) & (data["where"][:, 0] > 10300)
@@ -144,6 +242,7 @@ def sightlines(scope, river, data):
         34.53,
         34.6,
     ]
+    panel_checks(scope, projector, checks)
     for size in sorted(
         {(512, 1650), (3840, 1600), (5120, 1440), (7680, 4320), *river.ASPECTS, *desks}
     ):
@@ -169,6 +268,7 @@ def main():
     river = importlib.import_module("air_check")
     scope = river.Scope(320, 180)
     try:
+        entrance(scope)
         points, *_, data = read_mesh(river.OUT, "roost")
         kind = data["type"] % 32
         pick = np.arange(len(data)) % 979 == 0

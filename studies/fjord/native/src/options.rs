@@ -46,6 +46,8 @@ pub struct Options {
     pub size: Option<[u32; 2]>,
     #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
     pub panels: Vec<[u32; 4]>,
+    #[arg(long, value_parser=parse_panel, value_name="WxH+X+Y", help="Frame the lookout or profile portrait on one part of a still or recording")]
+    pub portrait_area: Option<[u32; 4]>,
     #[arg(
         long,
         value_parser = parse_size,
@@ -164,6 +166,22 @@ pub fn epoch() -> f64 {
         - 1767225600.
 }
 
+pub fn is_portrait(cue: Option<&str>) -> bool {
+    matches!(cue, Some("lookout" | "profile"))
+}
+
+pub fn check_portrait(size: [u32; 2], cue: Option<&str>, area: [u32; 4]) -> Result<()> {
+    ensure!(
+        is_portrait(cue),
+        "portrait area requires lookout or profile"
+    );
+    ensure!(
+        crate::frame::inside(size, area),
+        "portrait area outside canvas"
+    );
+    Ok(())
+}
+
 impl Options {
     pub fn check(&self) -> Result<()> {
         ensure!(
@@ -212,7 +230,14 @@ impl Options {
                 || (matches!(self.task, Task::Still | Task::Record) && self.panels.len() == 1),
             "--panel-size requires still or record and exactly one crop in --panels"
         );
-        self.layout()?;
+        let layout = self.layout()?;
+        if let Some(area) = self.portrait_area {
+            ensure!(
+                matches!(self.task, Task::Still | Task::Record),
+                "--portrait-area requires still or record"
+            );
+            check_portrait(layout.size, self.cue.as_deref(), area)?;
+        }
         Ok(())
     }
 
@@ -319,6 +344,41 @@ mod tests {
         };
         assert!(parse("queue.csv").is_err());
         assert!(parse("feedback.csv").is_ok());
+    }
+
+    #[test]
+    fn portraits_are_independent_of_capture_crops() {
+        let parse = |task, cue, area| {
+            Options::try_parse_from([
+                "fjord",
+                task,
+                "--cue",
+                cue,
+                "--size",
+                "3840x2560",
+                "--portrait-area",
+                area,
+            ])
+            .unwrap()
+        };
+        let area = "2400x1350+1440+100";
+        for task in ["still", "record"] {
+            for cue in ["profile", "lookout"] {
+                let mut opts = parse(task, cue, area);
+                opts.check().unwrap();
+                opts.panels.push([0, 0, 1440, 2560]);
+                opts.panel_size = Some([720, 1280]);
+                opts.check().unwrap();
+                assert_eq!(opts.portrait_area, Some([1440, 100, 2400, 1350]));
+                for invalid in ["2400x1350+1441+100", "2400x1350+0+1211", "1x1+4294967295+0"] {
+                    assert!(parse(task, cue, invalid).check().is_err());
+                }
+            }
+            assert!(parse(task, "great", area).check().is_err());
+        }
+        for task in ["watch", "track", "bench", "inspect"] {
+            assert!(parse(task, "profile", area).check().is_err());
+        }
     }
 
     #[test]

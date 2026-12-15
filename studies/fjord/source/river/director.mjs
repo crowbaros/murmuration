@@ -246,8 +246,15 @@ function compose(t, width, height, options, sky, events, groups = []) {
       y = mix(y, 0.533 + 0.011 * close, enter)
       zoom = mix(zoom, 1.132 + 0.419 * close, enter)
     }
-    const { left } = placement(ratio, detail)
-    x += (enter * left * Math.min(ratio, 5.41)) / zoom
+    if (options.portrait) {
+      const [left, top, w, h] = options.portrait
+      const height = (enter * Math.min(1, 5.41 / ratio)) / zoom
+      x += (0.5 - left - w * 0.5) * ratio * height
+      y += (0.5 - top - h * 0.5) * height
+    } else {
+      const { left } = placement(ratio, detail)
+      x += (enter * left * Math.min(ratio, 5.41)) / zoom
+    }
   }
   const world = viewfinder({ x, y, zoom }, ratio, inland)
   if (!lock)

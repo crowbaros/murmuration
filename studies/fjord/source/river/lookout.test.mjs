@@ -184,6 +184,77 @@ test('the same pose, focus and optical centre span each view of a desk', () => {
   }
 })
 
+test('the portrait stays on the same panel as the desk is cropped and the bird returns', () => {
+  const width = 3840,
+    height = 2560
+  const panels = [
+    [0, 0, 1440, 2560],
+    [1440, 100, 2400, 1350],
+  ]
+  const portrait = [1440 / width, 100 / height, 2400 / width, 1350 / height]
+  for (const name of names) {
+    const cue = screening(name, base, 9801)
+    for (const mode of [{}, { locked: true }, { reduced: true }]) {
+      const options = { cue, portrait, ...mode }
+      const sample = (t) => picture(base + t, options, width, height)
+      const start = sample(0)
+      const [x, y, w, h] = start.scene.common.uWorld
+      const [cx, cy] = start.pose.uLookLens
+      assert.ok(Math.abs((cx - x) / w + 0.5 - portrait[0] - portrait[2] / 2) < 1e-10)
+      assert.ok(Math.abs((cy - y) / h + 0.5 - portrait[1] - portrait[3] / 2) < 1e-10)
+      for (const time of [0, 5.65, 17.37, 26.3, 34.6, 37, 51]) {
+        const whole = sample(time)
+        for (const panel of panels) {
+          const crop = picture(
+            base + time,
+            { ...options, wall: [...panel, width, height] },
+            panel[2],
+            panel[3]
+          )
+          assert.deepEqual(crop.scene.common.uWorld, whole.scene.common.uWorld)
+          assert.deepEqual(crop.pose, whole.pose)
+          assert.deepEqual(crop.scene.common.uFocus, whole.scene.common.uFocus)
+        }
+      }
+      if (mode.locked) {
+        let returned = false
+        for (let t = 600; t < 5400; t += 4) {
+          const { scene, pose } = sample(t)
+          if (scene.visit.site !== 9801 || !scene.visit.arrive || pose.uDeparture[3] !== 0) continue
+          assert.deepEqual(pose.uCentre, start.pose.uCentre)
+          assert.deepEqual(pose.uLookLens, start.pose.uLookLens)
+          assert.deepEqual(pose.uLookout, [1, 0, start.pose.uLookout[2]])
+          returned = true
+          break
+        }
+        assert.ok(returned)
+      }
+      if (!mode.locked && !mode.reduced) {
+        for (const t of [51, 110, 186]) {
+          assert.deepEqual(sample(t), picture(base + t, { cue }, width, height))
+        }
+      }
+    }
+  }
+})
+
+test('a panel choice leaves ordinary visits and flight alone', () => {
+  for (const cue of [
+    undefined,
+    ...['last', 'roost', 'landing', 'great'].map((name) => screening(name, base, 9801)),
+  ]) {
+    for (const locked of [false, true]) {
+      const opts = { cue, locked }
+      for (const t of [0, 5, 18, 28, 45]) {
+        assert.deepEqual(
+          picture(base + t, opts),
+          picture(base + t, { ...opts, portrait: [0.5, 0, 0.5, 1] })
+        )
+      }
+    }
+  }
+})
+
 test('undirected visits and other shots keep the ordinary lens and materials', () => {
   for (const name of ['roost', 'landing', 'last']) {
     const { pose } = visit(name)(18)

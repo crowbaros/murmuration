@@ -49,6 +49,7 @@ impl Flight {
             reduced: options.gentle,
             dim: options.dim,
             wall: None,
+            portrait_area: options.portrait_area,
             limit,
         };
         Ok(Self {

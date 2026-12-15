@@ -17,6 +17,8 @@ pub struct Shot {
     pub reduced: bool,
     pub dim: bool,
     pub wall: Option<[u32; 6]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub portrait_area: Option<[u32; 4]>,
     pub limit: u32,
 }
 

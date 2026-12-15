@@ -220,6 +220,10 @@ pub struct Layout {
     pub panels: Vec<[u32; 4]>,
 }
 
+pub fn inside([w, h]: [u32; 2], [x, y, a, b]: [u32; 4]) -> bool {
+    a > 0 && b > 0 && a <= w && b <= h && x <= w - a && y <= h - b
+}
+
 impl Layout {
     pub fn new(size: [u32; 2], mut panels: Vec<[u32; 4]>) -> Result<Self> {
         let [w, h] = size;
@@ -232,11 +236,7 @@ impl Layout {
         }
         ensure!(panels.len() <= 8, "at most eight panels");
         for (i, &[x, y, a, b]) in panels.iter().enumerate() {
-            ensure!(
-                a > 0 && b > 0 && a <= w && b <= h && x <= w - a && y <= h - b,
-                "panel {} outside canvas",
-                i + 1
-            );
+            ensure!(inside(size, [x, y, a, b]), "panel {} outside canvas", i + 1);
             for &[u, v, c, d] in &panels[..i] {
                 ensure!(
                     u + c <= x || v + d <= y || x + a <= u || y + b <= v,

@@ -15,6 +15,20 @@ pub struct Wall {
 }
 
 impl Wall {
+    pub fn portrait_area(&self) -> Option<[u32; 4]> {
+        let [width, height] = self.size;
+        self.views
+            .iter()
+            .map(|view| view.rect)
+            .min_by_key(|&[x, y, w, h]| {
+                let aperture = (5 * w).min(12 * h);
+                let dx = u64::from((2 * x + w).abs_diff(width));
+                let dy = u64::from((2 * y + h).abs_diff(height));
+                (std::cmp::Reverse(aperture), dx * dx + dy * dy, x, y, w, h)
+            })
+            .filter(|area| *area != [0, 0, width, height])
+    }
+
     pub fn fit(panels: &[Panel]) -> Result<Self> {
         ensure!(
             !panels.is_empty() && panels.len() <= 8,
@@ -66,7 +80,54 @@ mod tests {
         assert_eq!(wall.views[0].rect, [0, 100, 2400, 1350]);
         assert_eq!(wall.views[1].rect, [2400, 0, 1440, 2560]);
         assert_eq!(wall.views[0].size, [1920, 1080]);
+        assert_eq!(wall.portrait_area(), Some([0, 100, 2400, 1350]));
+        for panels in [[b, a], [a, b]] {
+            assert_eq!(
+                Wall::fit(&panels).unwrap().portrait_area(),
+                wall.portrait_area()
+            );
+        }
+        let reverse = Panel {
+            origin: [1152, 80],
+            ..a
+        };
+        assert_eq!(
+            Wall::fit(&[b, reverse]).unwrap().portrait_area(),
+            Some([1440, 100, 2400, 1350])
+        );
         assert_eq!(Wall::fit(&[a]).unwrap().size, [1920, 1080]);
+    }
+    #[test]
+    fn a_lens_fits_one_panel_and_prefers_the_centre() {
+        let a = Panel {
+            origin: [0, 0],
+            size: [3840, 2160],
+            scale: 1.,
+        };
+        let b = Panel {
+            origin: [3840, 0],
+            ..a
+        };
+        let c = Panel {
+            origin: [7680, 0],
+            ..a
+        };
+        let below = Panel {
+            origin: [0, 2160],
+            ..a
+        };
+        let strip = Panel {
+            origin: [3840, 0],
+            size: [5120, 1080],
+            ..a
+        };
+        let choose = |panels: &[Panel]| Wall::fit(panels).unwrap().portrait_area();
+        assert_eq!(choose(&[a]), None);
+        assert_eq!(choose(&[a, a]), None);
+        assert_eq!(choose(&[c, a, b]), Some([3840, 0, 3840, 2160]));
+        for panels in [[b, a], [below, a], [strip, a]] {
+            assert_eq!(choose(&panels), Some([0, 0, 3840, 2160]));
+        }
     }
     #[test]
     fn rotation_stacks_and_mirrors_are_supported() {
@@ -84,5 +145,6 @@ mod tests {
         assert_eq!(wall.size, [3840, 6000]);
         assert_eq!(wall.views[1].rect, [0, 3840, 3840, 2160]);
         assert_eq!(wall.views[0].rect, wall.views[2].rect);
+        assert_eq!(wall.portrait_area(), Some([0, 3840, 3840, 2160]));
     }
 }

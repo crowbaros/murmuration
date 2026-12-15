@@ -22,6 +22,8 @@ pub struct Bookmark {
     pack: String,
     scene: String,
     canvas: [u32; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    portrait_area: Option<[u32; 4]>,
     cue: Option<String>,
     seed: u32,
     origin_s: Option<String>,
@@ -54,6 +56,7 @@ impl Bookmark {
             pack: pack.into(),
             scene: scene().into(),
             canvas: [picture.width, picture.height],
+            portrait_area: picture.portrait_area,
             cue: picture.cue.clone(),
             seed: picture.seed,
             origin_s: picture.cue.as_ref().map(|_| picture.moment.to_string()),
@@ -114,6 +117,9 @@ impl Bookmark {
             entry.canvas.iter().all(|v| (1..=65536).contains(v)),
             "invalid bookmarked canvas"
         );
+        if let Some(area) = entry.portrait_area {
+            crate::options::check_portrait(entry.canvas, entry.cue.as_deref(), area)?;
+        }
         Ok(entry)
     }
 
@@ -138,7 +144,10 @@ impl Bookmark {
         options.detail = self.detail;
         options.single_sample |= self.single_sample;
         if matches!(options.task, Task::Still | Task::Record) {
-            options.size.get_or_insert(self.canvas);
+            let size = *options.size.get_or_insert(self.canvas);
+            if size == self.canvas && options.portrait_area.is_none() {
+                options.portrait_area = self.portrait_area;
+            }
         }
         Ok(())
     }
@@ -162,6 +171,7 @@ mod tests {
             reduced: true,
             dim: true,
             wall: None,
+            portrait_area: None,
             limit: 16384,
         }
     }
@@ -223,6 +233,38 @@ mod tests {
     }
 
     #[test]
+    fn a_portrait_follows_its_canvas_and_can_be_recomposed() {
+        let mut shot = sample();
+        shot.cue = Some("profile".into());
+        shot.portrait_area = Some([2304, 608, 5120, 2880]);
+        let mark = Bookmark::new(&shot, Detail::Full, false, "pack");
+        let bytes = serde_json::to_vec(&mark).unwrap();
+        for (args, area) in [
+            (vec!["watch", "--span"], None),
+            (vec!["still"], shot.portrait_area),
+            (vec!["record", "--size", "9728x4096"], shot.portrait_area),
+            (vec!["still", "--size", "3840x1600"], None),
+            (
+                vec!["still", "--portrait-area", "2304x4096+0+0"],
+                Some([0, 0, 2304, 4096]),
+            ),
+        ] {
+            let mut opts = Options::try_parse_from(["fjord"].into_iter().chain(args)).unwrap();
+            Bookmark::decode(&bytes, "pack")
+                .unwrap()
+                .restore(&mut opts)
+                .unwrap();
+            opts.check().unwrap();
+            assert_eq!(opts.portrait_area, area);
+        }
+        for invalid in [[0, 0, 0, 1], [u32::MAX, 0, 1, 1], [2305, 1, 7424, 4000]] {
+            shot.portrait_area = Some(invalid);
+            let mark = Bookmark::new(&shot, Detail::Full, false, "pack");
+            assert!(Bookmark::decode(&serde_json::to_vec(&mark).unwrap(), "pack").is_err());
+        }
+    }
+
+    #[test]
     fn incompatible_and_invalid_bookmarks_are_rejected() {
         let mark = Bookmark::new(&sample(), Detail::Full, false, "pack");
         assert!(Bookmark::decode(&serde_json::to_vec(&mark).unwrap(), "wrong").is_err());
@@ -237,6 +279,7 @@ mod tests {
             ("origin_s", serde_json::json!("1e25")),
             ("origin_s", serde_json::Value::Null),
             ("cue", serde_json::Value::Null),
+            ("portrait_area", serde_json::json!([0, 0, 400, 400])),
             ("output", serde_json::json!("image.png")),
         ] {
             let old = record[key].take();

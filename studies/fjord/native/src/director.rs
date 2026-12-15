@@ -54,6 +54,7 @@ impl Director {
             reduced: stage.gentle,
             dim: stage.dim,
             wall: None,
+            portrait_area: None,
             limit: stage.limit.min(16384),
         };
         ensure!(matches!(stage.samples, 1 | 4), "unsupported samples");

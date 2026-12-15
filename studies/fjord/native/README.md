@@ -78,9 +78,9 @@ For a repeatable example, start with an empty `moments` folder or let the player
 ./fjord still --replay moments/Fjord-387148.25-1.json --output wing.png
 ```
 
-The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. The file contains no desktop pixels, paths, monitor identifiers or display positions. Idle previews always dismiss on a key and cannot save bookmarks.
+The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. For a portrait across several screens, the file includes the selected rectangle on the canvas. That can reveal the size and position of one panel. The file omits desktop pixels, paths and monitor identifiers. Idle previews always dismiss on a key and cannot save bookmarks.
 
-The saved time belongs to the last picture submitted to the focused window. The compositor may still be presenting an earlier one. For a precise choice, pause and wait for the picture to settle before pressing **H**. Live replay fits the current displays. `still` and `record` default to the saved canvas as one continuous view. Use `--size` for another framing or [select a panel](#capture-one-panel-at-its-own-resolution). On a different GPU the pixels may vary.
+The saved time belongs to the last picture submitted to the focused window. The compositor may still be presenting an earlier one. For a precise choice, pause and wait for the picture to settle before pressing **H**. Live replay fits the current displays. `still` and `record` default to the saved canvas as one continuous view. They keep a saved portrait rectangle on that canvas. A different canvas size resets the framing. Use `--size` for another framing or [select a panel](#capture-one-panel-at-its-own-resolution). On a different GPU the pixels may vary.
 
 `--at` shifts the saved time in world seconds. Playback runs forward from the chosen instant. The file supplies `--cue`, `--moment`, `--seed` and `--detail`. You can still add `--locked`, `--gentle`, `--dim` or `--natural` when reopening a flight. See the [private Wayland replay check](../trial/README.md#replay-a-bookmark).
 
@@ -106,6 +106,22 @@ For a manual layout, give the full virtual canvas and one crop per monitor in le
 ./fjord still --cue gathering --at 40 --size 5336x2560 \
   --panels 3840x2160+0+200,1440x2560+3896+0 --output mixed.png
 ```
+
+### Frame the Witness across displays
+
+With `--span`, **Z** and **Q** put the portrait on the panel with most room for the 2.4∶1 camera. The player compares the width available at each panel’s height in common canvas units. For a tie, it prefers the panel nearest the centre of the desk, then the one farther left, then the upper one. All outputs use this choice even if only one is ready to draw. The shore and the rest of the flock continue across the desk.
+
+For `still` and `record`, choose the rectangle explicitly with `--portrait-area`. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw. For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
+
+```sh
+./fjord still --cue profile --at 5.65 --size 3840x1350 \
+  --portrait-area 2400x1350+0+0 --output full.png
+./fjord still --cue profile --at 5.65 --size 3840x1350 \
+  --portrait-area 2400x1350+0+0 --panels 1440x900+2400+0 \
+  --panel-size 1440x900 --output landscape.png
+```
+
+Without a selected or bookmarked area the camera composes for the aspect ratio of the whole canvas. A portrait area from a large live wall can exceed the capture limits. For a smaller reproduction, scale the canvas and the rectangle together.
 
 ### Capture one panel at its own resolution
 

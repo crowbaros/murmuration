@@ -87,6 +87,11 @@ function fromStone(t, watch, fixed) {
   return { ...camera, time, fixed }
 }
 
+function portraitWindow([x, y, w, h], panel) {
+  const [left, top, width, height] = panel
+  return [x + w * (left + width / 2 - 0.5), y + h * (top + height / 2 - 0.5), w * width, h * height]
+}
+
 function placement(ratio, detail) {
   const mixed = hill(ratio, 1.85, 2.01, 2.15, 2.36)
   const pair = hill(ratio, 2.61, 3.24, 4.09, 4.82)
@@ -98,11 +103,13 @@ function placement(ratio, detail) {
   return { left, mixed, spread: pair + triple }
 }
 
-function sensor(world, detail, fixed) {
+function sensor(world, detail, fixed, panel) {
   const [x, y, w, h] = world
   const ratio = w / h
-  const { left, mixed, spread } = placement(ratio, detail)
-  const stack = hill(ratio, 0.77, 0.85, 0.938, 1.02)
+  const { left, mixed, spread } = panel
+    ? { left: 0, mixed: 0, spread: 0 }
+    : placement(ratio, detail)
+  const stack = panel ? 0 : hill(ratio, 0.77, 0.85, 0.938, 1.02)
   const up = (0.034 + 0.151 * detail) * stack
   const room = fixed ? 0.836 : 1 - 0.115 * spread
   const width =
@@ -110,7 +117,7 @@ function sensor(world, detail, fixed) {
   return [x - left * w, y - up * h, width]
 }
 
-function perch(view, camera, scene, reduced, attention, turnTo) {
+function perch(view, camera, scene, options, attention, turnTo) {
   const [x, y, z] = view.uCentre
   const {
     enter,
@@ -121,13 +128,15 @@ function perch(view, camera, scene, reduced, attention, turnTo) {
     detail,
     time,
   } = camera
-  const [cx, cy, width] = sensor(scene.uWorld, detail, camera.fixed)
+  const panel = options.portrait
+  const frame = panel ? portraitWindow(scene.uWorld, panel) : scene.uWorld
+  const [cx, cy, width] = sensor(frame, detail, camera.fixed, panel)
   const scale = (width * focal) / 36
   const depth = mix(y, b, enter)
   const left = mix((2.85 * x) / y, (scale * a) / b, enter)
   const down = mix((2.85 * (5.3 - z)) / y, (scale * (5.3 - c)) / b, enter)
   const projection = mix(2.85, scale, enter)
-  const act = reduced ? 0 : hill(time, -8, -0.25, 12.86, 17.37)
+  const act = options.reduced ? 0 : hill(time, -8, -0.25, 12.86, 17.37)
   view.uCentre = [(left * depth) / projection, depth, 5.3 - (down * depth) / projection, 0.545]
   view.uBody = turnTo(view.uBody, rotation, enter)
   view.uLookLens = [cx * enter, mix(0.786, cy, enter), projection]
@@ -137,9 +146,9 @@ function perch(view, camera, scene, reduced, attention, turnTo) {
     Object.assign(view, pose)
     view.uVigil[0] = mix(view.uVigil[0], eye, act)
   }
-  const focus = (0.0054 + 0.0042 * close) * scene.uWorld[3]
+  const focus = (0.0054 + 0.0042 * close) * frame[3]
   scene.uFocus[0] = mix(scene.uFocus[0], focus * attention, enter)
   return view
 }
 
-export { fromStone, placement, perch }
+export { fromStone, placement, portraitWindow, perch }

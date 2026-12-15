@@ -17,7 +17,7 @@ float spec(vec3 n, vec3 v, vec3 l, float falloff) {
 }
 #ifdef ROOST
 uniform sampler2D uRock;
-uniform vec2 uLookout;
+uniform vec3 uLookout;
 uniform vec4 uVigil;
 uniform vec4 uReach;
 uniform vec4 uDeparture;

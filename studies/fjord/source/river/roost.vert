@@ -18,7 +18,7 @@ uniform vec4 uVigil;
 uniform vec4 uGroom;
 uniform vec4 uDrive;
 uniform vec4 uDeparture;
-uniform vec2 uLookout;
+uniform vec3 uLookout;
 uniform vec3 uLookLens;
 uniform vec4 uLookBody;
 uniform vec4 uLookHead;
@@ -92,16 +92,19 @@ void main() {
     vec3 n = aNormal.xyz / 127.;
     if (region == 0 && uLookout.x > .5) lowerBrow(p, n);
     vec2 skirt = vec2(.0);
+    float extension = 0.;
     if (region == 5) {
         vec2 span = vec2(.95846, .65);
         vec2 reach = (p.xy + vec2(.15231, .06539)) / span;
         vec2 bevel = clamp((abs(reach) - .674) / .326, .0, 1.);
         vec2 fall = bevel * bevel * bevel;
-        float depth = max(3.42, 1.68 * uWorld.w / uWorld.z);
-        float slope = depth * (fall.x + fall.y - fall.x * fall.y);
+        float depth = uLookout.z > .0 ? 3.42 : max(3.42, 1.68 * uWorld.w / uWorld.z);
+        float side = fall.x + fall.y - fall.x * fall.y;
+        float slope = depth * side;
+        extension = max(0., uLookout.z - depth) * side;
         vec2 gradient = (3. * depth / .326) * sign(reach) * bevel * bevel / span;
         n.xy += n.z * gradient * (1. - fall.yx);
-        skirt = .317 * slope * reach;
+        skirt = .317 * (slope + extension) * reach;
         p.z -= slope;
         float adjust = .069 * sin(5.41 * p.y) + .053 * p.y;
         float shelf = slope + adjust;
@@ -246,6 +249,7 @@ void main() {
     if (uLookout.y > .0 && region != 5)
         applyPortrait(region, weight, original, originalNormal, p, n);
     vec3 world = uCentre.xyz + spin(uBody, p) * uCentre.w;
+    world.z -= extension * uCentre.w;
     plumeNormal = spin(uBody, n);
     toLens = eye - world;
     dorsal = mix(1., dot(normalize(toLens), spin(uBody, back)), uReach.x);

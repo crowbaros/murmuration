@@ -28,9 +28,9 @@ Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md
 | Fixed | `--cue lookout --locked` | `#lookout&locked` |
 | Detail | `--cue profile` | `#profile` |
 
-The fixed version of the profile leaves extra room above the head for later visits. At other aspect ratios the camera reframes for the desk. [Continue past takeoff](../FLIGHT.md#from-the-ledge) to see how the directed moment gives way to the ongoing flight.
+The fixed version of the profile leaves extra room above the head for later visits. At other aspect ratios the camera reframes for the desk. The [native player](../native/README.md#frame-the-witness-across-displays) can use the actual panel edges to keep the bill, eye and crown together. [Continue past takeoff](../FLIGHT.md#from-the-ledge) to see how the directed moment gives way to the ongoing flight.
 
-After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It checks the geometry. Judge the lighting and materials in the pictures.
+After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
 
 ## Inputs
 

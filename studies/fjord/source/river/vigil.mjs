@@ -1,6 +1,6 @@
 import { random, mix, sun, ease, hill, clamp, weatherAt } from './weather.mjs'
 import { xyz } from './flight.mjs'
-import { fromStone, perch } from './lookout.mjs'
+import { fromStone, portraitWindow, perch } from './lookout.mjs'
 
 const { sin, cos, exp, max, min } = Math
 
@@ -277,10 +277,13 @@ function discover(t, shot, options = {}) {
   const flyIn = event.arrive && !options.reduced
   const fixed = options.locked || options.reduced
   const away = !options.reduced && event.depart
-  const [cx, cy, w, h] = shot.common.uWorld
+  const lookout = event.lookout != null || (fixed && options.cue?.watch?.lookout != null)
+  const panel = lookout && options.portrait
+  const world = shot.common.uWorld
+  const [cx, cy, w, h] = panel ? portraitWindow(world, panel) : world
   const ratio = w / h
   const narrow = 1 - ease(1.29, 1.846, ratio)
-  const pair = ease(2.52, 3.21, ratio) * (1 - ease(3.89, 4.8, ratio))
+  const pair = panel ? 0 : ease(2.52, 3.21, ratio) * (1 - ease(3.89, 4.8, ratio))
   const arrival = fixed ? 1 : ease(-approach, flyIn ? -7.1 : 0, touch)
   const release = event.last?.release ?? 3.2
   const leave = fixed ? 0 : ease(release, release + approach, q)
@@ -304,16 +307,16 @@ function discover(t, shot, options = {}) {
   const privateBay = mix(r(-0.14, -0.096), 0.044, narrow)
   const home = mix(privateBay * h, -w * 0.207, pair)
   const distanceToEdge = event.last ? 0.56 * w + 0.945 * h : w * 0.672 + h * 1.96
-  const sweep = (1 - arrival) * distanceToEdge + leave * (w * 0.633 + h * 1.91)
+  const across = panel ? panel[0] * world[2] : 0
+  const sweep = (1 - arrival) * (distanceToEdge + across) + leave * (w * 0.633 + h * 1.91 + across)
   const left = mix(-min(0.28 * h, 0.15 * w), -w * 0.214, pair)
   const aim = mix(min(0.228 * h, 0.117 * w), -0.159 * w, pair)
   const viewPoint = fixed
     ? mix(min(0.164 * h, 0.094 * w), -0.152 * w, pair)
     : mix(left, aim, follow)
-  const lookout = event.lookout != null || (fixed && options.cue?.watch?.lookout != null)
   const margin = lookout ? 0.051 * (1 - ease(0.32, 0.62, ratio)) : 0
   const spot = mix(home + (0.038 * hold - margin) * h, viewPoint, pull) - sweep
-  const stacked = ease(0.77, 0.85, ratio) * (1 - ease(0.938, 1.02, ratio))
+  const stacked = panel ? 0 : ease(0.77, 0.85, ratio) * (1 - ease(0.938, 1.02, ratio))
   const y =
     cy +
     h *
@@ -379,8 +382,9 @@ function discover(t, shot, options = {}) {
     max(shot.common.uFocus[0], focus * min(1, closest / distance) * attention),
     0,
   ]
+  const skirt = panel ? (1 - panel[1]) * max((2.57 * world[3]) / h, (2.42 * world[3]) / w) : 0
   const view = {
-    uLookout: [lookout ? 1 : 0, 0],
+    uLookout: [lookout ? 1 : 0, 0, skirt],
     uLookLens: [0, 0, 0],
     uCentre: [(x * distance) / 2.85, distance, 5.3 - ((y - 0.786) * distance) / 2.85, 0.545],
     uBody: xyz(0, 0, yaw),
@@ -406,7 +410,7 @@ function discover(t, shot, options = {}) {
     uDeparture: f.uDeparture,
   }
   const camera = fromStone(t, options.cue?.watch, fixed)
-  return camera ? perch(view, camera, shot.common, options.reduced, attention, turnTo) : view
+  return camera ? perch(view, camera, shot.common, options, attention, turnTo) : view
 }
 
 export { discover, held, liftOff, launchTime }
