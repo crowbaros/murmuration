@@ -56,7 +56,7 @@ impl Flight {
             shot,
             schedule,
             start: Instant::now(),
-            paused: false,
+            paused: options.paused,
         })
     }
 

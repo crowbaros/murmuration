@@ -15,6 +15,8 @@ bash build.sh
 
 Omit the cue to join the world clock. Press **1** for blue hour, **2** for the dense bank, **G** for The Great Crow, **O** for The Awakening, **P** for The Passage and **E** for The Eclipse. **Space** pauses. **C** fixes the camera, **M** reduces motion, **D** dims the light and **N** keeps ordinary flight. **0** rejoins the world. **Esc** exits.
 
+For the Witness in moonlight, replace `--cue=encounter` with `--moment=91280 --at=812 --paused`. Press **Space** to fly on. The moment sets the start in world seconds. The offset can be negative and can include a fraction of a second. For a directed shot, combine both with the cue. Add `--locked`, `--gentle`, `--dim` or `--natural` for the corresponding viewing controls. Use the equals sign for options with a value.
+
 Run the build before opening the scene in the editor. It prepares the local shader files and shared library in `runtime/`, writes the extension list on first use and checks the main script without opening a window. The project needs 8192-pixel textures and the default foreground uses four samples. Use a single rendering thread with the main scene. The live window shows one view. Independent presentation, sleep and hotplug are exercised separately in the native trial.
 
 The live view opens on black. It prepares the same set of scene pipelines as the native player before starting the flight clock. See the [opening check](../trial/README.md#first-picture) to compare the first visible landscape with a fresh shader cache and on a second visit. The separate capture path creates pipelines on demand.

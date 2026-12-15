@@ -36,7 +36,7 @@ func _ready() -> void:
 	var info: Dictionary = JSON.parse_string(raw)
 	for key in info.cues:
 		cues[key.to_upper().unicode_at(0)] = info.cues[key]
-	live = args.size() == 1 or args[1].begins_with("--cue=")
+	live = args.size() == 1 or args[1].begins_with("--")
 	device = (
 		RenderingServer.get_rendering_device()
 		if live
@@ -74,20 +74,56 @@ func _ready() -> void:
 	get_tree().quit(0 if passed else 1)
 
 
+func playback_options(args: PackedStringArray) -> Dictionary:
+	var choices := {}
+	for arg in args.slice(1):
+		var parts := arg.trim_prefix("--").split("=", true, 1)
+		var key := parts[0]
+		if not arg.begins_with("--") or choices.has(key):
+			return {}
+		match key:
+			"cue", "feedback":
+				if parts.size() != 2 or (key == "feedback" and parts[1].is_empty()):
+					return {}
+				choices[key] = parts[1]
+			"at", "moment":
+				var valid := parts.size() == 2 and parts[1].is_valid_float()
+				var seconds := parts[1].to_float() if valid else NAN
+				if not is_finite(seconds) or absf(seconds) >= 1e10:
+					return {}
+				choices[key] = seconds
+			"paused", "locked", "dim", "gentle", "natural":
+				if parts.size() != 1:
+					return {}
+				choices[key] = true
+			_:
+				return {}
+	choices.get_or_add("cue", "")
+	return choices
+
+
 func begin_flight(args: PackedStringArray) -> void:
 	print("prepared pipelines=", canvas.pipelines.size())
-	if args.size() > 2:
-		if args.size() != 3 or not args[2].begins_with("--feedback="):
-			push_error("Expected --feedback=DIR after the cue")
-			get_tree().quit(2)
-			return
-		measuring = flight.observe_window(args[2].trim_prefix("--feedback="))
+	var choices := playback_options(args)
+	if choices.is_empty() or not cues.values().has(choices.cue):
+		push_error("Invalid Fjord playback options")
+		get_tree().quit(2)
+		return
+	if choices.has("feedback"):
+		measuring = flight.observe_window(choices.feedback)
 		if not measuring:
 			get_tree().quit(1)
 			return
 	flip_v = true
 	texture = surface
-	choose(args[1].trim_prefix("--cue=") if args.size() > 1 else "")
+	for flag in ["locked", "natural", "dim", "gentle"]:
+		direction[flag] = choices.has(flag)
+	choose(choices.cue, choices)
+	get_viewport().size_changed.connect(wake)
+	set_process(true)
+
+
+func wake() -> void:
 	set_process(true)
 
 
@@ -101,19 +137,27 @@ func _exit_tree() -> void:
 		canvas.clear()
 
 
-func choose(cue: String) -> void:
+func choose(cue: String, choices: Dictionary = {}) -> void:
 	direction.cue = cue
-	base = Time.get_unix_time_from_system() - EPOCH if cue == "" else 0.0
+	direction.erase("moment")
+	if choices.has("moment"):
+		direction.moment = choices.moment
+	elif cue == "":
+		direction.moment = (Time.get_unix_time_from_system() - EPOCH) * live_rate()
+	base = choices.get("at", 0.0)
 	started = Time.get_ticks_usec()
-	held = false
+	held = choices.has("paused")
 	refresh()
+
+
+func live_rate() -> float:
+	return 0.48 if direction.gentle else 1.0
 
 
 func current() -> float:
 	if held:
 		return base
-	var rate := 0.48 if direction.gentle else 1.0
-	return base + rate * (Time.get_ticks_usec() - started) / 1e6
+	return base + live_rate() * (Time.get_ticks_usec() - started) / 1e6
 
 
 func refresh() -> void:
@@ -123,9 +167,7 @@ func refresh() -> void:
 	if direction.width < 1 or direction.height < 1:
 		return
 	var controls: Dictionary = defaults(direction)
-	if controls.cue == "":
-		controls.moment = 0.0
-	if not flight.direct(JSON.stringify(controls)):
+	if not flight.direct(JSON.stringify(controls, "", true, true)):
 		get_tree().quit(1)
 
 

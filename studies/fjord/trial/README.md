@@ -49,6 +49,16 @@ The check pauses The Awakening near eye contact. Each player records the precise
 
 The test reduces both the screen and the corresponding still to 240 × 135. It allows a mean RGB error of 1.5 levels and requires fewer than 1% of pixels with any channel off by more than 12. The held picture and the restored settings must each agree with the first capture within 0.15 levels on average. Check the separate full-resolution stills for fine detail.
 
+### Open on a frame
+
+To [test a bookmark in all three players](rejoin.py), start each window paused. This check uses the same private compositor, grim and wtype as the control check.
+
+```sh
+python3 rejoin.py "$PLAYER" "$PACK" "$GODOT" "$RUN/bookmarks" --unreal "$GAME"
+```
+
+Each 1080p window opens at a specified world time. Six bookmarks cover Moonlit passage, a fractional frame time in The Awakening, a negative offset before The Great Crow, ordinary flight in dim light, a gentle bank and the distant return in The long watch. The first time in the log must agree within a microsecond. The check requires two identical screen captures half a second apart. Against a native still, mean absolute RGB error must stay below 0.6 of 255 and fewer than 1% of pixels may differ by more than 12 in a channel. On release, the next world time must advance by at most 150 ms. The time spent paused stays out of the flight. A separate check opens gentle flight without a bookmark, visits Blue hour and uses **0** to return. Both ends must follow the world clock at 48% of the usual rate.
+
 ## Measure
 
 ```bash

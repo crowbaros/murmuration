@@ -44,7 +44,7 @@ def live(binary, pack, profile, size, cue, hz, feedback=None):
         "-fullscreen",
         "-VSync",
         "-vulkanpresentmode=2",
-        f"-FjordCue={cue}",
+        *([f"-FjordCue={cue}"] if cue else []),
         f"-FjordFPS={hz}",
         *([f"-FjordFeedback={feedback}"] if feedback else []),
     ]

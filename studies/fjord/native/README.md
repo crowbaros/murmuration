@@ -25,6 +25,8 @@ Keep the executable beside its matching pack or supply `--pack PATH`. The decode
 
 Without a cue, the player picks up the inlet clock. A cue sets the light and stages a local event. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
 
+Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moonlight. **Space** releases the hold and lets the flight continue. Add `--locked` to watch from shore. The camera stays there when the birds move.
+
 | Keys | Direction |
 | --- | --- |
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |

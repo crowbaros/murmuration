@@ -49,6 +49,8 @@ pub struct Options {
     pub seed: u32,
     #[arg(long, help = "Hold the camera still")]
     pub locked: bool,
+    #[arg(long, help = "Open on the selected instant and wait for Space")]
+    pub paused: bool,
     #[arg(long, help = "Omit spectacles")]
     pub natural: bool,
     #[arg(long, help = "Use the slower, fixed, reduced-motion choreography")]
@@ -150,7 +152,11 @@ impl Options {
         );
         ensure!(
             self.task == Task::Watch
-                || (!self.fullscreen && !self.span && !self.idle && self.timings.is_none()),
+                || (!self.fullscreen
+                    && !self.span
+                    && !self.idle
+                    && !self.paused
+                    && self.timings.is_none()),
             "window options require watch"
         );
         ensure!(
@@ -226,5 +232,20 @@ mod tests {
         };
         assert!(parse("queue.csv").is_err());
         assert!(parse("feedback.csv").is_ok());
+    }
+
+    #[test]
+    fn hold_the_first_picture_only_in_a_window() {
+        let args =
+            Options::try_parse_from(["fjord", "--paused", "--moment", "91280", "--at", "812.25"])
+                .unwrap();
+        args.check().unwrap();
+        assert!(args.paused);
+        assert!(!args.locked);
+        assert_eq!(args.moment.unwrap() + args.at, 92092.25);
+        for task in ["still", "record", "bench", "track"] {
+            let request = Options::try_parse_from(["fjord", task, "--paused"]).unwrap();
+            assert!(request.check().is_err());
+        }
     }
 }

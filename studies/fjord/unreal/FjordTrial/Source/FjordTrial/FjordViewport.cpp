@@ -8,6 +8,7 @@
 #include <SDL3/SDL.h>
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
+#include "Misc/DefaultValueHelper.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -17,6 +18,11 @@
 
 namespace Fjord
 {
+static bool ReadTime(const FString& Text, double& Seconds)
+{
+    return FDefaultValueHelper::ParseDouble(Text, Seconds) && FMath::Abs(Seconds) < 1.e10;
+}
+
 struct FStream
 {
     TUniquePtr<FScene> Scene;
@@ -38,20 +44,25 @@ struct FStream
     void Choose(const FString& Cue);
     void Press(const FString& Key);
     double Time() const;
+    double Rate() const;
     void Close(FCommands& Commands);
 };
 
+double FStream::Rate() const
+{
+    return Direction->GetBoolField(TEXT("gentle")) ? 0.48 : 1.;
+}
+
 double FStream::Time() const
 {
-    double Rate = Direction->GetBoolField(TEXT("gentle")) ? 0.48 : 1.;
-    return Offset + (Paused ? 0. : (FPlatformTime::Seconds() - Start) * Rate);
+    return Offset + (Paused ? 0. : (FPlatformTime::Seconds() - Start) * Rate());
 }
 
 void FStream::Choose(const FString& Cue)
 {
     Direction->SetStringField(TEXT("cue"), Cue);
     if (Cue.IsEmpty())
-        Direction->SetNumberField(TEXT("moment"), (FDateTime::UtcNow() - FDateTime(2026, 1, 1)).GetTotalSeconds());
+        Direction->SetNumberField(TEXT("moment"), (FDateTime::UtcNow() - FDateTime(2026, 1, 1)).GetTotalSeconds() * Rate());
     else
         Direction->RemoveField(TEXT("moment"));
     Offset = 0.;
@@ -103,12 +114,24 @@ void FStream::Update(FCommands& Commands, FViewport* Window)
             FPlatformMisc::RequestExitWithStatus(false, 2);
             return;
         }
+        Direction->SetBoolField(TEXT("gentle"), FParse::Param(FCommandLine::Get(), TEXT("FjordGentle")));
         Choose(Cue);
-        FParse::Value(FCommandLine::Get(), TEXT("FjordAt="), Offset);
+        FString Origin;
+        FString At;
+        const bool HasOrigin = FParse::Value(FCommandLine::Get(), TEXT("FjordMoment="), Origin);
+        const bool HasAt = FParse::Value(FCommandLine::Get(), TEXT("FjordAt="), At);
+        if ((HasOrigin && !ReadTime(Origin, Moment)) || (HasAt && !ReadTime(At, Offset)))
+        {
+            Failed = true;
+            UE_LOG(LogTemp, Error, TEXT("Expected FjordMoment and FjordAt in world seconds"));
+            FPlatformMisc::RequestExitWithStatus(false, 2);
+            return;
+        }
+        if (HasOrigin) Direction->SetNumberField(TEXT("moment"), Moment);
+        Paused = FParse::Param(FCommandLine::Get(), TEXT("FjordPaused"));
         Direction->SetBoolField(TEXT("locked"), FParse::Param(FCommandLine::Get(), TEXT("FjordLocked")));
         Direction->SetBoolField(TEXT("natural"), FParse::Param(FCommandLine::Get(), TEXT("FjordNatural")));
         Direction->SetBoolField(TEXT("dim"), FParse::Param(FCommandLine::Get(), TEXT("FjordDim")));
-        Direction->SetBoolField(TEXT("gentle"), FParse::Param(FCommandLine::Get(), TEXT("FjordGentle")));
     }
     if (Dirty || Size != Target->GetDesc().Extent)
     {
