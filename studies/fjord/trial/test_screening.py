@@ -8,13 +8,101 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from measure import godot_command, sha
-from screening.build import check_turn, has_player, media
-from screening.capture import encode, record, segments, verify, write_godot
-from screening.images import TURNS, track
-from screening.shots import FILMS, PLATES, RATE, renderers
+from screening.build import check_turn, has_player, media, stills
+from screening.capture import (
+    encode,
+    native_command,
+    record,
+    segments,
+    verify,
+    write_godot,
+)
+from screening.clock import VISITS
+from screening.images import TURNS, capture, track
+from screening.shots import (
+    FILMS,
+    LIBRARY,
+    MOONLIT_STILL,
+    PLATES,
+    RATE,
+    renderers,
+    selected,
+)
 
 
 class Screening(unittest.TestCase):
+    def test_open_flight_still_is_optional_and_never_overwrites_a_picture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            (root / "stills").mkdir()
+            args = SimpleNamespace(
+                output=root, binary="fjord", pack="scene", cycles=None, godot="engine"
+            )
+            with patch("screening.build.images"):
+                self.assertEqual(len(list(stills(root, {}))), len(PLATES))
+            commands = []
+
+            def draw(cmd, **kwargs):
+                commands.append(cmd)
+                if "--output" in cmd:
+                    Path(cmd[-1]).write_bytes(b"native")
+                else:
+                    (job,) = json.loads(Path(cmd[-1]).read_text())
+                    self.assertEqual(job["cue"], "")
+                    self.assertEqual(job["moment"] + job["at"], 92092)
+                    Path(job["png"]).write_bytes(b"godot")
+                    print("completed 1", file=kwargs["stdout"])
+
+            with (
+                patch("screening.images.wayland.desktop"),
+                patch("screening.images.subprocess.run", side_effect=draw),
+            ):
+                capture(args, [MOONLIT_STILL])
+                self.assertEqual(len(commands), 2)
+                self.assertNotIn("--cue", commands[0])
+                with self.assertRaises(FileExistsError):
+                    capture(args, [MOONLIT_STILL])
+                self.assertEqual(len(commands), 2)
+            with patch("screening.build.images"):
+                plate = list(stills(root, {}))[-1]
+                self.assertEqual(plate["id"], "moonlit")
+                self.assertEqual(plate["cue"], "")
+                self.assertEqual(plate["moment"] + plate["at"], 92092)
+                self.assertEqual(set(plate["images"]), {"native", "godot"})
+
+    def test_moonlit_passage_keeps_the_day_flight_in_all_three_players(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "films").mkdir()
+            self.assertEqual(list(selected(root, None)), FILMS)
+            (film,) = selected(root, ["moonlit"])
+            self.assertIn(film, LIBRARY)
+            self.assertEqual(film.cue, "")
+            self.assertEqual(film.moment, VISITS["day"])
+            self.assertEqual(film.frames, 224 * RATE)
+            self.assertEqual(renderers(root, film), ["native", "godot"])
+            for engine in ("native", "godot", "unreal"):
+                for fixed in (True, False):
+                    path = root / "films" / (film.stem(engine, fixed) + ".mp4")
+                    path.touch()
+                    self.assertIn(film, selected(root, None))
+                    self.assertIn(engine, renderers(root, film))
+                    path.unlink()
+            for fixed in (True, False):
+                args = SimpleNamespace(binary="player", pack="pack")
+                shot = film.shot(fixed)
+                self.assertEqual(shot["cue"], "")
+                self.assertEqual(shot["moment"], 91280)
+                self.assertEqual(shot["at"], 788)
+                command = native_command(args, shot)
+                self.assertNotIn("--cue", command)
+                self.assertEqual("--locked" in command, fixed)
+                self.assertEqual(command[command.index("--moment") + 1], "91280")
+                self.assertEqual(command[command.index("--at") + 1], "788")
+            for at in (812, 989):
+                self.assertIn(at, [t for _, t in film.marks])
+
     def test_native_handoff_needs_a_player_and_the_recorded_pack(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

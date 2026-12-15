@@ -14,10 +14,15 @@ from walls import CASES
 
 from . import clock, pacing
 from .capture import verify
-from .shots import DISPLAYS, LIBRARY, PLATES, RATE, renderers, selected
+from .shots import DISPLAYS, LIBRARY, MOONLIT_STILL, PLATES, RATE, renderers, selected
 
 HERE = Path(__file__).resolve().parent
-POSTER_TIMES = {"crossing": BEGIN + 0.96, "watch": 840, "wide-pass": 34.3}
+POSTER_TIMES = {
+    "crossing": BEGIN + 0.96,
+    "watch": 840,
+    "wide-pass": 34.3,
+    "moonlit": 812,
+}
 
 
 def element(name):
@@ -188,7 +193,10 @@ def images(root, files, key, size, art):
 
 
 def stills(root, art):
-    for plate in PLATES:
+    plates = [*PLATES]
+    if any((root / "stills").glob(f"{MOONLIT_STILL.name}-*.png")):
+        plates.append(MOONLIT_STILL)
+    for plate in plates:
         files = {name: f"stills/{plate.name}-{name}.png" for name in renderers(root)}
         cycles = f"stills/{plate.name}-cycles.png"
         if (root / cycles).exists():

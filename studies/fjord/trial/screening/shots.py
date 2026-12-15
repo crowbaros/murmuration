@@ -23,6 +23,10 @@ class Film:
         return self.key or self.cue
 
     @property
+    def native_only(self):
+        return bool(self.layout) or self.name in ("watch", "crossing")
+
+    @property
     def windows(self):
         if not self.layout:
             return {}
@@ -66,7 +70,7 @@ class Film:
 
 
 def renderers(root, film=None):
-    if film and film.key:
+    if film and film.native_only:
         return ["native"]
     engines = ["native", "godot"]
     if any((root / "films").glob("unreal-*.mp4")) or any(
@@ -215,6 +219,18 @@ FILMS = [
     ),
 ]
 
+MOONLIT = Film(
+    "",
+    "Moonlit passage",
+    "A day later, the Witness banks under the Moon. Stay with the empty sky until the flock opens a path through the valley.",
+    91280,
+    788,
+    224 * RATE,
+    "moonlit",
+    [("The Witness", 812), ("The ridge", 922), ("The Passage", 989)],
+    "moonlit",
+)
+
 PANORAMAS = [
     Film(
         "awakening",
@@ -258,7 +274,7 @@ PANORAMAS = [
         layout="dual",
     ),
 ]
-LIBRARY = FILMS + PANORAMAS
+LIBRARY = FILMS + [MOONLIT] + PANORAMAS
 
 
 def selected(root, include):
@@ -266,9 +282,9 @@ def selected(root, include):
         if include:
             if film.name in include:
                 yield film
-        elif not film.layout or any(
+        elif film in FILMS or any(
             (root / "films" / (film.stem(view, fixed) + ".mp4")).is_file()
-            for view in film.windows
+            for view in film.windows or renderers(root, film)
             for fixed in (False, True)
         ):
             yield film
@@ -286,6 +302,8 @@ PLATES = [
     Plate("eclipse", "Totality", "eclipse", 7632, 10.4, 0.663, 0.23),
     Plate("alongside", "The feather", "alongside", 1200, 12.17, 0.406, 0.52),
 ]
+
+MOONLIT_STILL = Plate("moonlit", "Under the Moon", "", MOONLIT.moment, 812, 0.49, 0.44)
 
 DISPLAYS = [
     ("triple", "Triple 4K"),

@@ -40,7 +40,10 @@ class Bookmarks(unittest.TestCase):
             film = films[name]
             command = still_command(args, film, fixed, index, "test.png")
             self.assertEqual("--locked" in command, fixed)
-            self.assertEqual(command[command.index("--cue") + 1], film.cue)
+            if film.cue:
+                self.assertEqual(command[command.index("--cue") + 1], film.cue)
+            else:
+                self.assertNotIn("--cue", command)
             self.assertEqual(float(command[command.index("--moment") + 1]), film.moment)
             self.assertAlmostEqual(
                 float(command[command.index("--at") + 1]), film.start + index / RATE

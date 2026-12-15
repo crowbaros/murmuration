@@ -20,6 +20,10 @@ BOOKMARKS = (
     ("encounter", False, 2058),
     ("landing", False, 1302),
     ("gathering", True, 1050),
+    ("moonlit", False, 1440),
+    ("moonlit", True, 1440),
+    ("moonlit", False, 12060),
+    ("moonlit", True, 12060),
     ("wide-gaze", False, 588),
     ("wide-gaze", True, 588),
     ("wide-great", False, 696),
@@ -39,8 +43,6 @@ def still_command(args, film, fixed, index, path):
         "still",
         "--pack",
         args.pack,
-        "--cue",
-        film.cue,
         "--moment",
         str(film.moment),
         "--at",
@@ -50,6 +52,8 @@ def still_command(args, film, fixed, index, path):
         "--output",
         path,
     ]
+    if film.cue:
+        command.extend(["--cue", film.cue])
     if fixed:
         command.append("--locked")
     if film.layout:

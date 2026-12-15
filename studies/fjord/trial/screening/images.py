@@ -13,7 +13,7 @@ import unreal_player
 from builds import sha
 from measure import godot_command, wayland
 
-from .shots import FILMS, PLATES, RATE
+from .shots import FILMS, MOONLIT_STILL, PLATES, RATE
 
 SIZE = (3840, 2160)
 TURNS = {
@@ -106,11 +106,11 @@ def turns(scene):
         camera.close()
 
 
-def unreal_stills(args):
+def unreal_stills(args, plates):
     folder = args.output / "stills"
     folder.mkdir(exist_ok=True)
     jobs = []
-    for plate in PLATES:
+    for plate in plates:
         picture = folder / (plate.name + "-unreal.png")
         if picture.exists():
             raise FileExistsError(picture.name)
@@ -125,7 +125,8 @@ def unreal_stills(args):
                 "png": str(picture),
             }
         )
-    report = args.output / "logs" / "plates-unreal.log"
+    name = "moonlit" if MOONLIT_STILL in plates else "plates"
+    report = args.output / "logs" / (name + "-unreal.log")
     with (
         tempfile.TemporaryDirectory() as tmp,
         wayland.desktop(Path(tmp), args.output / "logs") as env,
@@ -144,15 +145,21 @@ def unreal_stills(args):
     unreal_player.verify(report.read_text(), sha(args.pack), [1] * len(jobs))
 
 
-def capture(args):
+def capture(args, plates):
     folder = args.output / "stills"
-    folder.mkdir()
+    folder.mkdir(exist_ok=True)
+    for plate in plates:
+        for name in ("native", "godot", "cycles"):
+            path = folder / f"{plate.name}-{name}.png"
+            if path.exists():
+                raise FileExistsError(path.name)
     jobs = []
-    for s in PLATES:
+    for s in plates:
         common = {"cue": s.cue, "moment": s.moment, "at": s.at, "seed": 9801}
         cmd = [args.binary, "still", "--pack", args.pack, "--size", "3840x2160"]
         for field, value in common.items():
-            cmd.extend(["--" + field, str(value)])
+            if value != "":
+                cmd.extend(["--" + field, str(value)])
         subprocess.run(
             [*cmd, "--output", folder / (s.name + "-native.png")],
             check=True,
@@ -177,7 +184,8 @@ def capture(args):
     ):
         path = Path(tmp) / "shots.json"
         path.write_text(json.dumps(jobs))
-        report = args.output / "logs" / "plates.log"
+        name = "moonlit" if MOONLIT_STILL in plates else "plates"
+        report = args.output / "logs" / (name + ".log")
         with report.open("w") as log:
             subprocess.run(
                 godot_command(args.godot, args.pack, path, manual_draw=True),
@@ -206,28 +214,36 @@ def main():
     cli.add_argument("--cycles", type=Path)
     for key in ("binary", "godot", "pack"):
         cli.add_argument("--" + key, type=Path)
+    cli.add_argument(
+        "--moonlit", action="store_true", help="Only the open flight under the Moon"
+    )
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--eyes-only", action="store_true")
     mode.add_argument("--unreal-only", action="store_true")
     args = cli.parse_args()
     args.output = args.output.resolve()
     (args.output / "logs").mkdir(parents=True, exist_ok=True)
+    if args.moonlit and (args.eyes_only or args.cycles):
+        cli.error("The open flight has no eye track or Cycles reference")
+    plates = [MOONLIT_STILL] if args.moonlit else PLATES
     if args.unreal_only:
         if not args.unreal or not args.pack:
             cli.error("Supply --unreal and --pack to draw Unreal stills")
         args.pack = args.pack.resolve()
-        unreal_stills(args)
+        unreal_stills(args, plates)
         return
-    if not args.scene:
+    if not args.scene and not args.moonlit:
         cli.error("Supply --scene to compute eye tracks")
     if not args.eyes_only:
         for key in ("binary", "godot", "pack"):
             if not getattr(args, key):
                 cli.error("Supply --binary, --pack and --godot to draw stills")
             setattr(args, key, getattr(args, key).resolve())
-        capture(args)
+        capture(args, plates)
         if args.unreal:
-            unreal_stills(args)
+            unreal_stills(args, plates)
+    if args.moonlit:
+        return
     data = dict(turns(args.scene.resolve()))
     (args.output / "eyes.json").write_text(
         json.dumps(data, separators=(",", ":")) + "\n"

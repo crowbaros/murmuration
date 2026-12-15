@@ -211,7 +211,7 @@ async function stillToFilm() {
   for (const shot of meta.plate) {
     choose(shot)
     await loaded()
-    const film = meta.film.find((f) => f.id === shot.cue && f.moment === shot.moment)
+    const film = meta.film.find((f) => f.id === (shot.cue || shot.id) && f.moment === shot.moment)
     assert.equal($('match').hidden, !film)
     if (!film) continue
     const frame = Math.round((shot.at - film.at) * 60)
@@ -241,7 +241,7 @@ async function stillToFilm() {
     }
   }
   click('filmTab')
-  for (const item of meta.film.filter((f) => f.id !== f.cue)) {
+  for (const item of meta.film.filter((f) => f.cue && f.id !== f.cue)) {
     choose(item)
     assert.equal($('match').hidden, true)
   }
@@ -376,22 +376,24 @@ async function test() {
         f.centre && mark[0] === 'Centre' ? f.centre[0] / 60 : Math.round((mark[1] - f.at) * 60) / 60
       close(movie.currentTime, offset)
       close(where().get('from'), f.moment + f.at + offset)
-      close(where().get('moment'), f.moment)
-      assert.ok(where().has(f.cue))
-      assert.equal(where().get('seed'), '9801')
+      if (f.cue) {
+        close(where().get('moment'), f.moment)
+        assert.ok(where().has(f.cue))
+        assert.equal(where().get('seed'), '9801')
+      } else assert.deepEqual([...where().keys()], ['from'])
       if (meta.player) {
         assert.ok(!$('native').hidden)
         const command = $('command').textContent.split(' ')
-        assert.deepEqual(command.slice(0, 6), [
+        const start = [
           './Watch',
-          '--cue',
-          f.cue,
+          ...(f.cue ? ['--cue', f.cue] : []),
           '--moment',
           String(f.moment),
           '--at',
-        ])
-        close(Number(command[6]), f.at + offset)
-        assert.deepEqual(command.slice(7), f.windows ? ['--span'] : [])
+        ]
+        assert.deepEqual(command.slice(0, start.length), start)
+        close(Number(command[start.length]), f.at + offset)
+        assert.deepEqual(command.slice(start.length + 1), f.windows ? ['--span'] : [])
       }
       if (f.wall) assert.equal(where().get('wall'), f.wall.join(','))
       for (const engine of Object.keys(f.versions)) {
@@ -517,7 +519,12 @@ async function test() {
       if (meta.player)
         assert.equal(
           $('command').textContent,
-          './Watch --cue ' + shot.cue + ' --moment ' + shot.moment + ' --at ' + shot.at,
+          './Watch' +
+            (shot.cue ? ' --cue ' + shot.cue : '') +
+            ' --moment ' +
+            shot.moment +
+            ' --at ' +
+            shot.at,
         )
       if (mode === 'wall') assert.ok(where().has('wall'))
       assert.ok(fs.existsSync(fileURLToPath($('direct').href)))
@@ -595,6 +602,42 @@ async function test() {
   assert.ok(fixed.where().has('locked'))
   assert.equal(fixed.movie.paused, true)
   fixed.w.close()
+  const moonlit = meta.film.find((f) => f.id === 'moonlit')
+  const day = meta.clock?.returns?.day
+  if (moonlit) {
+    const viewer = open('film/moonlit/1440/godot/shore/dim')
+    const { $, w, movie, click, close, where } = viewer
+    assert.equal($('toClock').hidden, !day)
+    if (day) {
+      for (const fixed of [true, false]) {
+        if (!fixed) click('locked')
+        for (const t of [812, 989, 1011, 788]) {
+          viewer.go(t - moonlit.at + 59 / 60)
+          click('toClock')
+          assert.equal(w.location.hash, '#clock/' + t + '/day' + (fixed ? '/shore' : '') + '/dim')
+          assert.equal($('inFilm').hidden, false)
+          assert.ok($('inFilm').textContent.includes('4K'))
+          click('inFilm')
+          assert.ok(movie.paused)
+          assert.equal($('engine').value, 'godot')
+          close(movie.currentTime, t - moonlit.at)
+          assert.equal(where().has('locked'), fixed)
+          assert.equal(where().has('dim'), true)
+          assert.equal(where().has('moment'), false)
+          close(where().get('from'), day.start + t)
+        }
+      }
+      for (const second of [787, 1012]) {
+        click('toClock')
+        $('second').value = second
+        $('second').dispatchEvent(new w.Event('input'))
+        assert.ok($('inFilm').textContent.includes('13:08'))
+        click('inFilm')
+        close(movie.currentTime, 0)
+      }
+    }
+    w.close()
+  }
   const morning = open('clock/84')
   if (meta.clock) {
     const { w, $, click, movie } = morning
@@ -605,6 +648,7 @@ async function test() {
       $('second').dispatchEvent(new w.Event('change'))
     }
     assert.equal($('clockTab').hidden, false)
+    assert.ok($('inFilm').hidden)
     assert.equal($('journey').hidden, false)
     assert.equal($('stage').hidden, true)
     assert.equal($('elapsed').value, '1:24')
@@ -665,6 +709,7 @@ async function test() {
     for (const [day, scene] of returns) {
       visit(989)
       morning.select('period', day)
+      assert.equal($('inFilm').hidden, !moonlit || day !== 'day')
       const moment = scene.start + 989
       assert.equal($('second').value, '989')
       assert.equal(w.location.hash, '#clock/989/' + day + '/shore/dim')

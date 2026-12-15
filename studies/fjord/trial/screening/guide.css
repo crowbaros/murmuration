@@ -496,8 +496,7 @@ input[type='range']::-moz-range-thumb {
 #journey .marks {
   margin: 16px 0;
 }
-#journey p {
-  color: var(--mist);
+#journey .caption {
   margin-bottom: 32px;
 }
 #guide,

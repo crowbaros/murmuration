@@ -35,7 +35,8 @@ function formatTime(t) {
 const cap = (t, count) => clamp(Math.round(t * 60), 0, count - 1) / 60
 const resolveTime = (item, t = 0) => Math.round((item.moment + item.at + t) * 100000) / 100000
 const linkTo = (item, t, fixed, dim) => {
-  const parts = [item.cue, 'seed=9801', 'moment=' + item.moment, 'from=' + resolveTime(item, t)]
+  const parts = item.cue ? [item.cue, 'seed=9801', 'moment=' + item.moment] : []
+  parts.push('from=' + resolveTime(item, t))
   if (fixed) parts.push('locked')
   if (dim) parts.push('dim')
   if (item.windows) {
@@ -68,7 +69,7 @@ const entry = () => catalog[state.tab][state.index[state.tab]]
 const isFilm = () => state.tab === 'film'
 const isWall = () => state.tab === 'wall'
 const isClock = () => state.tab === 'clock'
-const visit = () => (state.visit === 'first' ? catalog.clock : catalog.clock.returns[state.visit])
+const visit = (key = state.visit) => (key === 'first' ? catalog.clock : catalog.clock.returns[key])
 const clockTime = () => visit().start + state.second
 const videos = $('film')
 const stage = $('stage')
@@ -110,7 +111,8 @@ function nativeCommand() {
   else {
     const item = entry()
     const at = Number((item.at + (isFilm() ? state.position : 0)).toFixed(8))
-    parts.push('--cue', item.cue, '--moment', item.moment, '--at', at)
+    if (item.cue) parts.push('--cue', item.cue)
+    parts.push('--moment', item.moment, '--at', at)
     if (item.windows) parts.push('--span')
   }
   if ((isFilm() || isClock()) && state.fixed) parts.push('--locked')
@@ -681,7 +683,41 @@ function setSecond(t) {
     })
   }
   for (const b of $('moments').children) active(b, Number(b.value) === state.second)
+  offerFilm()
   syncShown()
+}
+function offerFilm() {
+  const control = $('inFilm')
+  const index = catalog.film.findIndex((f) => !f.cue && f.moment === visit().start)
+  control.hidden = index < 0
+  if (control.hidden) return
+  const film = catalog.film[index]
+  const tick = Math.round((state.second - film.at) * 60)
+  const inside = tick >= 0 && tick < film.frames
+  control.textContent = inside
+    ? 'See this second in 4K ↗'
+    : film.title + ' · 4K from ' + timecode(film.at) + ' ↗'
+  control.onclick = () => {
+    const mark = [inside ? tick : 0, state.renderer]
+    if (state.fixed) mark.push('shore')
+    if (state.dim) mark.push('dim')
+    show('film', index, true, mark)
+  }
+}
+function offerClock(item) {
+  const control = $('toClock')
+  control.hidden = true
+  if (!catalog.clock || !isFilm() || item.cue) return
+  const key = periods.find((period) => visit(period).start === item.moment)
+  if (!key) return
+  control.hidden = false
+  control.onclick = () => {
+    frame()
+    state.visit = key
+    state.second = Math.floor(item.at + state.position)
+    show('clock', 0)
+    $('second').focus()
+  }
 }
 const visits = {
   first: {
@@ -770,7 +806,7 @@ function offerMatch(item, fixed) {
   if (isWall() || fixed) return
   if (isFilm()) {
     const stills = catalog.plate.filter(
-      (p) => p.cue === item.id && p.moment === item.moment && p.images[state.engine],
+      (p) => (p.cue || p.id) === item.id && p.moment === item.moment && p.images[state.engine],
     )
     if (!stills.length) return
     link.textContent = 'Nearest 4K still ↗'
@@ -787,7 +823,9 @@ function offerMatch(item, fixed) {
       show('plate', catalog.plate.indexOf(plate), true, mark)
     }
   } else {
-    const index = catalog.film.findIndex((f) => f.id === item.cue && f.moment === item.moment)
+    const index = catalog.film.findIndex(
+      (f) => f.id === (item.cue || item.id) && f.moment === item.moment,
+    )
     if (index < 0) return
     const film = catalog.film[index]
     const tick = Math.round((item.at - film.at) * 60)
@@ -852,7 +890,7 @@ function show(tab, index, focusShelf = false, bookmark = null) {
     $('shelf'),
     $('full'),
     document.querySelector('.details'),
-    document.querySelector('.caption'),
+    $('description').parentElement,
   ])
     target.hidden = isClock()
   if (isClock()) {
@@ -863,6 +901,7 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   $('proof').hidden = isFilm()
   $('crossing').hidden = !isWall() || !catalog.film.some((f) => f.id === 'crossing')
   companion(item)
+  offerClock(item)
   $('theatre').hidden = !isFilm()
   $('title').textContent = item.title
   $('resume').firstChild.nodeValue = isFilm() ? 'Continue live from here ' : 'Open live study '

@@ -12,7 +12,7 @@ import unreal_player
 from builds import GODOT, scene_hash, sha, unreal_build
 from measure import godot_command, wayland
 
-from .shots import LIBRARY, RATE
+from .shots import FILMS, LIBRARY, RATE
 
 SECTION = 120 * RATE
 MP4 = [
@@ -192,9 +192,9 @@ def native_command(args, shot):
         str(shot["moment"]),
         "--at",
         str(shot["at"]),
-        "--cue",
-        shot["cue"],
     ]
+    if shot["cue"]:
+        cmd.extend(["--cue", shot["cue"]])
     if "panels" in shot:
         panels = ",".join(f"{w}x{h}+{x}+{y}" for x, y, w, h in shot["panels"])
         cmd.extend(["--panels", panels])
@@ -487,7 +487,7 @@ def main():
     args = cli.parse_args()
     args.output = args.output.resolve()
     if args.engine != "native" and set(args.films or ()).intersection(
-        {m.name for m in LIBRARY if m.key}
+        {m.name for m in LIBRARY if m.native_only}
     ):
         cli.error("The twenty-minute take, join and panoramas are native recordings")
     if args.films != ["crossing"]:
@@ -509,11 +509,11 @@ def main():
         ) as env,
     ):
         for film in LIBRARY:
-            if film.layout and not args.films:
+            if film not in FILMS and not args.films:
                 continue
             if args.films and film.name not in args.films:
                 continue
-            if args.engine != "native" and film.key:
+            if args.engine != "native" and film.native_only:
                 continue
             for fixed in (False, True):
                 if args.camera != "both" and (args.camera == "fixed") != fixed:
