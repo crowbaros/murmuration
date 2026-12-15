@@ -10,6 +10,7 @@ from PIL import Image
 from screening.build import poster
 from screening.handoff import BOOKMARKS, difference, still_command
 from screening.shots import LIBRARY, RATE
+from walls import CASES
 
 
 class Bookmarks(unittest.TestCase):
@@ -50,13 +51,13 @@ class Bookmarks(unittest.TestCase):
             )
             self.assertEqual("--panels" in command, bool(film.layout))
             if film.layout:
-                count = len(film.windows) - 1
+                (width, height), panels, _, _ = CASES[film.layout]
                 self.assertEqual(
-                    command[command.index("--size") + 1], f"{3840 * count}x2160"
+                    command[command.index("--size") + 1], f"{width}x{height}"
                 )
                 self.assertEqual(
                     command[command.index("--panels") + 1].split(","),
-                    [f"3840x2160+{3840 * i}+0" for i in range(count)],
+                    [f"{w}x{h}+{x}+{y}" for x, y, w, h in panels],
                 )
             for bad in (-1, film.frames):
                 with self.assertRaises(ValueError):

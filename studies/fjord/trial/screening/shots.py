@@ -30,8 +30,14 @@ class Film:
     def windows(self):
         if not self.layout:
             return {}
-        size, panels = PANELS[self.layout]
-        keys = ("left", "right") if len(panels) == 2 else ("left", "middle", "right")
+        layout = "mixed" if self.layout == "landscape-portrait" else self.layout
+        size, panels = PANELS[layout]
+        if layout == "stacked":
+            keys = ("top", "bottom")
+        else:
+            keys = (
+                ("left", "right") if len(panels) == 2 else ("left", "middle", "right")
+            )
         return {
             "native": [0, 0, *size],
             **{k: list(p) for k, p in zip(keys, panels, strict=True)},
@@ -58,10 +64,12 @@ class Film:
             request.update(
                 canvas=windows["native"][2:], panels=list(windows.values())[1:]
             )
+            width, height = windows[window][2:]
             if window == "native":
-                request["height"] //= len(request["panels"])
+                n = len(request["panels"])
+                request.update(width=width // n, height=height // n)
             else:
-                request["crop"] = windows[window]
+                request.update(width=width, height=height, crop=windows[window])
         return request
 
     def stem(self, engine, locked):
@@ -272,6 +280,30 @@ PANORAMAS = [
         [("Approach", 31.5), ("Centre", 33.71666667), ("Clear sky", 34.3)],
         "wide-pass",
         layout="dual",
+    ),
+    Film(
+        "passage",
+        "A door in the sky",
+        "The flock closes overhead. Look down to the lower screen for the first birds coming through the light.",
+        691,
+        3,
+        16 * RATE,
+        "wall-stacked",
+        [("Overhead", 6), ("The opening", 10.36666667), ("Through the gap", 14)],
+        "stacked-pass",
+        layout="stacked",
+    ),
+    Film(
+        "gathering",
+        "The turning tide",
+        "A bank of birds stretches from a wide screen into a tall one. Follow the edge past the narrow gap between them.",
+        590,
+        30,
+        21 * RATE,
+        "mixed-bank",
+        [("Two horizons", 32), ("The turn", 40), ("Along the ridge", 49)],
+        "mixed-bank",
+        layout="landscape-portrait",
     ),
 ]
 LIBRARY = FILMS + [MOONLIT] + PANORAMAS

@@ -34,8 +34,10 @@
   <div id="stage">
     <section id="theatre" aria-label="Film viewer">
       <div id="screen" tabindex="0" role="button" aria-label="Play or pause film">
-        <img alt="" id="cover" draggable="false">
-        <div id="aperture"><video id="film" muted playsinline preload="none" disablepictureinpicture></video></div>
+        <div id="aperture">
+          <img alt="" id="cover" draggable="false">
+          <video id="film" muted playsinline preload="none" disablepictureinpicture></video>
+        </div>
       </div>
       <div class="transport">
         <button class="icon" id="play" title="Play or pause (Space)" aria-label="Play">

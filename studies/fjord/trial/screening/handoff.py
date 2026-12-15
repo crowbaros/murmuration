@@ -30,6 +30,10 @@ BOOKMARKS = (
     ("wide-great", True, 696),
     ("wide-pass", False, 439),
     ("wide-pass", True, 437),
+    ("stacked-pass", False, 442),
+    ("stacked-pass", True, 442),
+    ("mixed-bank", False, 600),
+    ("mixed-bank", True, 600),
 )
 
 

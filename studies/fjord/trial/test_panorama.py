@@ -14,6 +14,7 @@ from screening.audit import compare_windows
 from screening.build import media, reels
 from screening.capture import native_command, span, span_encoder
 from screening.shots import FILMS, PANORAMAS, selected
+from walls import CASES
 
 
 def video(*frames):
@@ -23,34 +24,52 @@ def video(*frames):
 class Panoramas(unittest.TestCase):
     def test_one_stream_carries_every_panel_at_the_same_world_time(self):
         args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
+        self.assertEqual(
+            {film.layout for film in PANORAMAS},
+            {"dual", "triple", "landscape-portrait", "stacked"},
+        )
         for film in PANORAMAS:
+            canvas, panels, _, _ = CASES[film.layout]
+            n = len(panels)
             for fixed in (False, True):
                 shot = film.shot(fixed)
-                n = len(film.windows) - 1
-                self.assertEqual((shot["width"], shot["height"]), (3840, 2160 // n))
-                self.assertEqual(shot["canvas"], [3840 * n, 2160])
-                self.assertEqual(shot["locked"], fixed)
+                expected = [list(p) for p in panels]
                 self.assertEqual(
-                    shot["panels"], [[i * 3840, 0, 3840, 2160] for i in range(n)]
+                    (shot["width"], shot["height"]), tuple(x // n for x in canvas)
                 )
+                self.assertEqual(shot["canvas"], list(canvas))
+                self.assertEqual(shot["locked"], fixed)
+                self.assertEqual(shot["panels"], expected)
                 cmd = native_command(args, shot)
-                self.assertEqual(cmd[cmd.index("--size") + 1], f"{3840 * n}x2160")
+                self.assertEqual(
+                    cmd[cmd.index("--size") + 1], f"{canvas[0]}x{canvas[1]}"
+                )
                 self.assertEqual("--locked" in cmd, fixed)
                 self.assertEqual(
                     cmd[cmd.index("--panels") + 1].split(","),
-                    [f"3840x2160+{i * 3840}+0" for i in range(n)],
+                    [f"{w}x{h}+{x}+{y}" for x, y, w, h in panels],
                 )
                 files = [film.stem(view, fixed) + ".mp4" for view in film.windows]
-                for i, key in enumerate(list(film.windows)[1:]):
+                for key, bounds in zip(list(film.windows)[1:], expected, strict=True):
                     part = film.shot(fixed, key)
                     self.assertEqual(
-                        part, {**shot, "height": 2160, "crop": shot["panels"][i]}
+                        part,
+                        {
+                            **shot,
+                            "width": bounds[2],
+                            "height": bounds[3],
+                            "crop": bounds,
+                        },
                     )
                 for codec in ("libx264", "h264_nvenc"):
                     cmd = span_encoder(shot, files, codec)
                     self.assertEqual(
-                        cmd[cmd.index("-video_size") + 1], f"{3840 * n}x2160"
+                        cmd[cmd.index("-video_size") + 1], f"{canvas[0]}x{canvas[1]}"
                     )
+                    graph = cmd[cmd.index("-filter_complex") + 1]
+                    self.assertIn(f"scale={canvas[0] // n}:{canvas[1] // n}:", graph)
+                    for x, y, w, h in panels:
+                        self.assertIn(f"crop={w}:{h}:{x}:{y}", graph)
                     self.assertEqual(cmd.count("-map"), n + 1)
                     self.assertEqual(cmd.count(codec), n + 1)
                     for i, file in enumerate(files):
@@ -173,8 +192,9 @@ class Panoramas(unittest.TestCase):
         a, b = [2, 12, 42, 104], [3, 14, 43, 110]
         left = ([2, 42], [4, 44])
         right = ([12, 104], [14, 110])
+        views = [(0, 0, 2, 2), (0, 0, 1, 2), (1, 0, 1, 2)]
         change, pairs = compare_windows(
-            [video(a, b), video(*left), video(*right)], 2, 1, 2
+            [video(a, b), video(*left), video(*right)], 2, views
         )
         np.testing.assert_array_equal(pairs, [[0, 0], [1, 0]])
         np.testing.assert_array_equal(change, [[2.5, 2, 4]])
@@ -185,4 +205,28 @@ class Panoramas(unittest.TestCase):
             [video(a, b), video(*left)],
         ):
             with self.assertRaises(ValueError):
-                compare_windows(streams, 2, 1, 2)
+                compare_windows(streams, 2, views)
+
+    def test_panels_follow_their_own_bounds_in_a_gapped_or_vertical_canvas(self):
+        views = [(0, 0, 4, 3), (0, 1, 2, 1), (3, 0, 1, 3)]
+        held = [0, 0, 0, 11, 40, 50, 0, 12, 0, 0, 0, 13]
+        paths = [
+            video(held, held),
+            video([40, 50], [40, 50]),
+            video([11, 12, 13], [11, 12, 13]),
+        ]
+        changes, pairs = compare_windows(paths, 2, views)
+        np.testing.assert_array_equal(changes, [[0, 0, 0]])
+        np.testing.assert_array_equal(pairs, [[0, 0], [0, 0]])
+        for bad in [(1, 1, 2, 1), (0, 0, 2, 1), (-1, 1, 2, 1), (3, 1, 2, 1)]:
+            for stream in paths:
+                stream.seek(0)
+            with self.assertRaises(ValueError):
+                compare_windows(paths, 2, [views[0], bad, views[2]])
+        views = [(0, 0, 2, 4), (0, 0, 2, 2), (0, 2, 2, 2)]
+        whole = [4, 5, 6, 7, 21, 22, 23, 24]
+        top, bottom = whole[:4], whole[4:]
+        _, pairs = compare_windows([video(whole), video(top), video(bottom)], 1, views)
+        np.testing.assert_array_equal(pairs, [[0, 0]])
+        with self.assertRaises(ValueError):
+            compare_windows([video(whole), video(bottom), video(top)], 1, views)

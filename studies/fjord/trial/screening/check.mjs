@@ -407,6 +407,19 @@ async function test() {
           const extent = f.windows.native.slice(2)
           assert.equal(where().get('wall'), [...crop, ...extent].join(','))
           assert.equal($('screen').classList.contains('panorama'), engine === 'native')
+          const ratio = crop[2] / crop[3]
+          close($('screen').style.getPropertyValue('--aspect'), ratio)
+          assert.equal($('screen').classList.contains('tall'), ratio < 1)
+          if (engine !== 'native') {
+            const style = $('cover').style
+            close(parseFloat(style.width) / 100, extent[0] / crop[2])
+            close(parseFloat(style.height) / 100, extent[1] / crop[3])
+            close(parseFloat(style.left) / 100, -crop[0] / crop[2])
+            close(parseFloat(style.top) / 100, -crop[1] / crop[3])
+            if (ratio < 1) assert.ok($('engine').selectedOptions[0].text.includes('1440 × 2560'))
+          }
+          if (f.layout === 'stacked')
+            assert.ok($('panelKeys').textContent.includes('top to bottom'))
           assert.equal($('direct').getAttribute('href'), f.versions[engine].moving.src)
           assert.ok(!$('engine').textContent.includes('undefined'))
         }
@@ -450,7 +463,7 @@ async function test() {
         click('dim')
         click('locked')
         $('marks').children[1].click()
-        select('engine', 'right')
+        select('engine', ids.at(-1))
         const time = where().get('from')
         click('panorama')
         assert.ok(movie.paused && movie.src.endsWith(paired.versions[renderer].fixed.src))
@@ -548,10 +561,10 @@ async function test() {
     if (!wall) continue
     click('wallTab')
     choose(wall)
-    const exact = where().get('from')
+    const exact = Math.round((wall.at - shot.at) * 60) / 60
     assert.ok(!$('panorama').hidden)
     click('panorama')
-    assert.equal(where().get('from'), exact)
+    close(where().get('from'), shot.moment + shot.at + exact)
     assert.ok(movie.paused && movie.src.endsWith(shot.id + '.mp4'))
   }
   w.close()

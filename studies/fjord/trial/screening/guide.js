@@ -24,6 +24,8 @@ const names = {
   left: 'Left',
   middle: 'Centre',
   right: 'Right',
+  top: 'Top',
+  bottom: 'Bottom',
 }
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const active = (el, on) => el.setAttribute('aria-pressed', String(on))
@@ -363,7 +365,10 @@ function play() {
 function viewLabel(item, id) {
   if (item.windows && id === 'native')
     return 'Panorama · ' + (Object.keys(item.windows).length - 1) + ' screens'
-  return names[id] + ' · ' + (item.versions[id].moving.height === 2160 ? '4K' : '1440p')
+  const rect = item.windows?.[id]
+  const size =
+    item.versions[id].moving.height === 2160 ? '4K' : rect ? rect.slice(2).join(' × ') : '1440p'
+  return names[id] + ' · ' + size
 }
 function composeFilm(item) {
   const crop = item.windows?.[state.engine]
@@ -376,15 +381,24 @@ function composeFilm(item) {
     $('panelKeys').textContent =
       'Press 0 for the panorama. Press 1 through ' +
       n +
-      ' for individual 4K views from left to right.'
+      ' for individual screens from ' +
+      (item.layout === 'stacked' ? 'top to bottom.' : 'left to right.')
   }
   const screen = $('screen')
+  const aspect = crop ? crop[2] / crop[3] : 16 / 9
+  screen.style.setProperty('--aspect', aspect)
   screen.classList.toggle('panorama', wide)
-  screen.style.aspectRatio = wide ? crop[2] + ' / ' + crop[3] : ''
+  screen.classList.toggle('tall', aspect < 1)
+  screen.style.aspectRatio = crop ? crop[2] + ' / ' + crop[3] : ''
   const cover = $('cover')
-  cover.style.objectFit = crop && !wide ? 'cover' : 'contain'
-  cover.style.objectPosition =
-    crop && !wide ? (100 * crop[0]) / (item.windows.native[2] - crop[2]) + '% center' : 'center'
+  const panel = crop && !wide
+  Object.assign(cover.style, {
+    objectFit: panel ? 'fill' : 'contain',
+    width: panel ? (100 * item.windows.native[2]) / crop[2] + '%' : '',
+    height: panel ? (100 * item.windows.native[3]) / crop[3] + '%' : '',
+    left: panel ? (-100 * crop[0]) / crop[2] + '%' : '',
+    top: panel ? (-100 * crop[1]) / crop[3] + '%' : '',
+  })
   resize()
 }
 function loadFilm(running = false, open = false) {
@@ -427,9 +441,12 @@ function loadFilm(running = false, open = false) {
       : fixed && item.id === 'watch'
         ? 'Stay on shore as the mist closes in. Watch for the cyan feather when the Witness banks across the inlet.'
         : item.caption
-  const origin = item.windows
-    ? 'Native · ' + (Object.keys(item.windows).length - 1) + ' × 4K'
-    : 'Film ' + String(state.index.film + 1).padStart(2, '0')
+  const origin =
+    item.layout === 'landscape-portrait'
+      ? 'Native · 4K + portrait'
+      : item.windows
+        ? 'Native · ' + (Object.keys(item.windows).length - 1) + ' × 4K'
+        : 'Film ' + String(state.index.film + 1).padStart(2, '0')
   $('ordinal').textContent = origin + '   /   60 fps   ·   SDR'
   state.position = cap(state.position, item.frames)
   transport()

@@ -62,7 +62,7 @@ def describe(path, count):
 
 
 @contextmanager
-def decode(path, width=WIDTH):
+def decode(path, width=WIDTH, height=HEIGHT):
     command = [
         "ffmpeg",
         "-nostdin",
@@ -81,7 +81,7 @@ def decode(path, width=WIDTH):
         "-filter_threads",
         "2",
         "-vf",
-        f"scale={width}:{HEIGHT}:in_color_matrix=bt709:flags=area:out_range=full,format=rgb24",
+        f"scale={width}:{height}:in_color_matrix=bt709:flags=area:out_range=full,format=rgb24",
         "-fps_mode",
         "passthrough",
         "-c:v",
@@ -102,8 +102,7 @@ def decode(path, width=WIDTH):
                 process.kill()
 
 
-def decoded_frames(streams, count, size, across=1):
-    sizes = [size * across] + [size] * (len(streams) - 1)
+def decoded_frames(streams, count, sizes):
     for index in range(count):
         frames = []
         for stream, length in zip(streams, sizes, strict=True):
@@ -120,7 +119,7 @@ def compare(streams, count, size=WIDTH * HEIGHT * 3):
     changes = np.empty((count - 1, len(streams)))
     pairs = np.empty((count, len(streams) - 1))
     previous = None
-    for i, images in enumerate(decoded_frames(streams, count, size)):
+    for i, images in enumerate(decoded_frames(streams, count, [size] * len(streams))):
         current = np.stack([np.frombuffer(v, dtype=np.uint8) for v in images]).astype(
             np.int16
         )
@@ -131,29 +130,29 @@ def compare(streams, count, size=WIDTH * HEIGHT * 3):
     return changes, pairs
 
 
-def compare_windows(streams, count, width=WIDTH, height=HEIGHT):
-    panels = len(streams) - 1
-    if panels < 2:
+def compare_windows(streams, count, views):
+    if len(views) < 3 or len(views) != len(streams):
         raise ValueError("Missing panel films")
-    size = width * height * 3
+    (_, _, width, height), *panels = views
+    for x, y, w, h in panels:
+        if x < 0 or y < 0 or min(w, h) < 1 or x + w > width or y + h > height:
+            raise ValueError("Panel outside canvas")
+    sizes = [w * h * 3 for _, _, w, h in views]
     changes = np.empty((count - 1, len(streams)))
-    pairs = np.empty((count, panels))
+    pairs = np.empty((count, len(panels)))
     prior = None
-    for i, frames in enumerate(decoded_frames(streams, count, size, panels)):
-        whole = (
-            np.frombuffer(frames[0], dtype=np.uint8)
-            .reshape(height, panels, width, 3)
-            .transpose(1, 0, 2, 3)
-        )
-        parts = np.frombuffer(b"".join(frames[1:]), dtype=np.uint8).reshape(
-            panels, height, width, 3
-        )
-        current = np.stack([whole, parts]).astype(np.int16)
-        pairs[i] = np.abs(current[0] - current[1]).mean(axis=(1, 2, 3))
+    for i, frames in enumerate(decoded_frames(streams, count, sizes)):
+        current = [
+            np.frombuffer(frame, dtype=np.uint8).astype(np.int16) for frame in frames
+        ]
+        whole = current[0].reshape(height, width, 3)
+        for j, (x, y, w, h) in enumerate(panels):
+            crop = whole[y : y + h, x : x + w]
+            pairs[i, j] = np.abs(crop - current[j + 1].reshape(h, w, 3)).mean()
         if prior is not None:
-            delta = np.abs(current - prior)
-            changes[i - 1, 0] = delta[0].mean()
-            changes[i - 1, 1:] = delta[1].mean(axis=(1, 2, 3))
+            changes[i - 1] = [
+                np.abs(a - b).mean() for a, b in zip(current, prior, strict=True)
+            ]
         prior = current
     if pairs.max() > 2:
         raise ValueError(
@@ -162,17 +161,22 @@ def compare_windows(streams, count, width=WIDTH, height=HEIGHT):
     return changes, pairs
 
 
-def audit(paths, count, panorama=False):
+def audit(paths, count, windows=None):
     print("Checking", *(p.name for p in paths), flush=True)
     rows = [describe(path, count) for path in paths]
     with ExitStack() as stack:
-        across = len(paths) - 1 if panorama else 1
-        streams = [
-            stack.enter_context(decode(path, WIDTH if i else WIDTH * across))
-            for i, path in enumerate(paths)
-        ]
-        inspect = compare_windows if panorama else compare
-        changes, pairs = inspect(streams, count)
+        if windows:
+            if any(n % 8 for rect in windows.values() for n in rect):
+                raise ValueError("Panel bounds must align at one eighth scale")
+            views = [[n // 8 for n in rect] for rect in windows.values()]
+            streams = [
+                stack.enter_context(decode(path, w, h))
+                for path, (_, _, w, h) in zip(paths, views, strict=True)
+            ]
+            changes, pairs = compare_windows(streams, count, views)
+        else:
+            streams = [stack.enter_context(decode(path)) for path in paths]
+            changes, pairs = compare(streams, count)
     for index, (row, dist) in enumerate(zip(rows, changes.T, strict=True)):
         pair = pairs[:, index - 1] if index else None
         row.update(
@@ -199,7 +203,7 @@ def review(root, include):
             ]
             if len(digests) != 1:
                 raise ValueError("Different scene packs in the film set")
-            yield from audit(paths, film.frames, bool(film.layout))
+            yield from audit(paths, film.frames, film.windows)
         reference = root / "films/cycles.mp4"
         if film.name == "encounter" and reference.exists():
             verify(reference, (3840, 2160), film.frames)

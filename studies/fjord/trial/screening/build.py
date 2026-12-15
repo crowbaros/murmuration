@@ -22,6 +22,7 @@ POSTER_TIMES = {
     "watch": 840,
     "wide-pass": 34.3,
     "moonlit": 812,
+    "mixed-bank": 40,
 }
 
 
