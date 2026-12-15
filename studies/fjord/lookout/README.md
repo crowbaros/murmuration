@@ -1,0 +1,109 @@
+# The Fjord · Lookout
+
+A crow on wet stone tips its bill, turns towards a sound and shifts its weight. In the close view, watch the line of the brow as the pale membrane passes over the eye. Switch to the shore view for the single cyan secondary.
+
+This [Phase II study](../../../ROADMAP.md#ii--prove) asks how much of the Blender reference survives a separate lighting and material treatment in the Unreal editor. The two scenes share a rig, lens positions and gestures. Each renderer lights its own geometry. These twelve-second recordings are offline work. The [continuous flight](../FLIGHT.md) and [Vulkan comparison](../trial/README.md) use a different renderer and clock.
+
+## Watch
+
+Open **Lookout.html** in the generated review directory. The camera buttons keep the selected instant. Choose **Compare** and drag across the picture. Unreal is on the left. **Follow eye** crops both pictures around the same point projected from the moving head. Switch it off to see the original camera.
+
+| View | Lens and movement |
+| --- | --- |
+| Approach | 66 to 84 mm, rising 18.67 cm and advancing 92 cm in depth |
+| Shore | Fixed 66 mm, including the feet and tail |
+| Close | Fixed 98 mm, aimed at the head |
+
+Play or pause with Space. The arrow keys step one frame. **C** changes camera, **V** changes rendering, **E** follows the eye and **F** fills the screen. The movie stops after frame 719. A link such as `Lookout.html#detail/339/split` opens on the turn. The five marks load original 3840 × 1600 pictures. During playback a single decoder reads both views, each 2400 × 1000, in the same frame. For the full-resolution movies, use the links below the player.
+
+## Inputs
+
+Use Linux x86-64, Python 3.12, Blender 5.3, FFmpeg with libx264 and ffprobe. Unreal capture needs a Vulkan SM6 device, Sway with a headless backend and swaymsg. Use the [Linux Unreal 5.9 source build](../unreal/README.md#build) and review the terms there before obtaining the engine. Build UnrealEditor, UnrealEditor-Cmd and ShaderCompileWorker. Keep engine sources and binaries outside the project.
+
+The generated sources come from [One Beat](../README.md#rebuild-the-scene) and the [perched bird](../FLIGHT.md#build). An existing working copy with those assets can supply both. For the smaller set needed here, start in a fresh copy of `studies/fjord` with a virtual environment and the seven checked [Poly Haven inputs](../inputs/files.json). These steps write into the working copy. Visibility baking requires EGL and OpenGL 4.3.
+
+```bash
+uv pip install -r source/river/requirements.txt
+python source/check_inputs.py
+mkdir drafts
+python source/topography.py --fine
+python source/surfaces.py --sky 16384
+python source/spruce.py
+python source/plumage.py
+python source/river/feathers.py
+python source/river/roost.py
+python source/river/visibility.py
+export DRAFTS="$PWD/drafts"
+```
+
+Run the following commands from this directory in the repository. Keep the virtual environment active. Set `UE` to the engine root and `WORK` to an absolute path for working files outside the checkout and engine. Use a fresh directory per build. Allow tens of GiB for the six image sequences in addition to engine and cache space. When the bird and landscape are built separately, add `--river "$RIVER"` to the reference and project builds, pointing at the directory with roost.bin, ledge.bin, their .ao files and rock.webp.
+
+## Build the Cycles reference
+
+```bash
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P reference.py -- "$DRAFTS" "$WORK/reference"
+scene="$WORK/reference/Lookout.blend"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  "$scene" -P render.py -- --verify
+```
+
+Open **Lookout.blend** and use F12. The scene packs the six image textures. The three cameras, blink materials and rig have keyframes. No startup scripts are necessary. Blender frame 1 corresponds to film frame 0. The last pose at Blender frame 721 defines the endpoint. Render the first 720 frames at 60 Hz.
+
+The waterline is 5.3 metres below the local origin. The bird uses centimetres below a scaled parent. The six bones control the anchor, body, head, tail and two wings. The marked flight feather stays on the right. The reference keeps the full landscape, graded sky, moving water, two broad sun lights and five area sources. It uses AgX with Medium High Contrast and +0.1 exposure. A 36 mm sensor width gives both renderers the same horizontal field of view.
+
+```bash
+for track in moving fixed detail
+do
+  blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+    "$scene" -P render.py -- "$WORK/cycles/$track" --track "$track" --samples 96 --gpu-denoise
+done
+```
+
+Replace `--gpu-denoise` with `--cpu` for CPU rendering. To inspect a few pictures first, append `--frames 99 190 339 559 700`. Rerunning the same command without the frame list keeps verified images. The manifest checks the packed source digest, camera, Blender version and render settings.
+
+## Build the Unreal scene
+
+```bash
+python build.py "$UE" "$WORK/stage" "$DRAFTS" --jobs 6
+python shoot.py "$UE" "$WORK/stage" "$WORK/warm" --prepare --size 1440x600
+```
+
+The builder copies the editor module, exports FBX from Blender, prepares the light and surface maps, and uses Unreal Python commandlets to import assets, create materials and save a level. The editor has a separate home directory and local cache for these commands. First-time shader compilation can take many minutes. The log files stay local.
+
+Open **stage/Lookout/Lookout.uproject**. **Vigil/TheShore** contains the camera, lights, terrain, water, stone and skeletal mesh. **Listen** is the twelve-second action. The material parameters for the third eyelid, water and sky and the moving lens are driven by the shot table during capture. **stage/assets/Vigil.blend** contains the transfer rig. Use the packed Cycles scene for the lit Blender reference.
+
+The Unreal level samples eleven ridges and 422 spruces. It uses software Lumen, virtual shadow maps, temporal antialiasing and a fixed exposure. The water shader traces the sky against three precomputed groups of ridge heights and samples three bands of moving wave slopes. It approximates the reflected landscape. The rock and snow materials use separate colour, relief and occlusion channels. The importer preserves those maps as BC7 colour textures. The feather and bill materials add fine surface variation from procedural grain.
+
+```bash
+for track in moving fixed detail
+do
+  python shoot.py "$UE" "$WORK/stage" "$WORK/stage/$track" --track "$track" --count 720
+done
+```
+
+The viewport renders on a private Wayland compositor. By default it holds the first pose for 180 draws and draws two animation samples per saved interval, allowing temporal history to advance. It saves one instant at each frame time. Motion blur is off in both renderers. Each capture needs a new directory. For a short check of the head movement, run the following commands.
+
+```bash
+python shoot.py "$UE" "$WORK/stage" "$WORK/pose" --track fixed --at 1.65 \
+  --rate 0.25 --count 2 --steps 240
+python check_motion.py "$WORK/pose/000000.png" "$WORK/pose/000001.png"
+```
+
+## Check and assemble
+
+```bash
+python -m unittest
+python finish.py "$WORK/review" --unreal "$WORK/stage" --cycles "$WORK/cycles"
+(cd "$WORK/review" && sha256sum -c SHA256SUMS)
+```
+
+Use `--track fixed` to process one pair first. Supplying only one renderer records its individual films. The complete command checks existing movies against their sources, builds missing pairs, verifies timing and decodes every frame. Use the same codec for each invocation. The default is libx264. A working NVENC installation also supports `--codec h264_nvenc`.
+
+The three cameras must share a packed scene, render settings and sampling plan. The full build writes the source digest and checked lighting and sampling settings to **checks/conditions.json**. Each comparison record gives the highest mean absolute difference between the stacked and separate decodes, the lowest and median change between neighbours, the frame with the largest change and the two bright intervals at the projected eye. The measurements use RGB pictures at 960 × 400. The four rows are Unreal, Cycles and the corresponding halves of the paired film. Differences are on an eight-bit scale. A change in brightness alone can distinguish two frames. Inspect the movement as well.
+
+With Node and jsdom available to the test, run `node check-viewer.mjs "$WORK/review"` to check the player controls, assets and saved positions. The test simulates video events. Open the movies in a local H.264-capable browser to check decoding. Keep the whole review directory together.
+
+## Rights
+
+See the [production notes and credits](credits.txt), [source records](../../../art/PROVENANCE.md) and [asset policy](../../../ASSETS.md). Original code and documentation are [MIT licensed](../../../LICENSE). Rendered media, editor projects built from the template, caches and full-resolution sources stay out of Git. Keep the engine, authoring tools and working logs separate from the screening.
