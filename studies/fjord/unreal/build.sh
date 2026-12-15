@@ -10,6 +10,7 @@ root="$(realpath -m "$2")"
 project="$root/FjordTrial"
 uproject="$project/FjordTrial.uproject"
 tools="$engine/Engine/Build/BatchFiles"
+jobs="${FJORD_JOBS:-6}"
 if [[ ! -x "$tools/Linux/Build.sh" || ! -f "$engine/Engine/Build/Build.version" ]]; then
     echo 'Expected a configured Linux Unreal Engine source build' >&2
     exit 2
@@ -33,13 +34,13 @@ build_target() {
     local target="$1"
     shift
     bash "$tools/Linux/Build.sh" "$target" Linux Development -NoUBA -NoXGE -NoDebugInfo \
-        -NoHotReload "-MaxParallelActions=${FJORD_JOBS:-6}" "$@"
+        -NoHotReload "-MaxParallelActions=$jobs" "$@"
 }
 build_target ShaderCompileWorker
 build_target UnrealPak
 build_target FjordTrialEditor "-Project=$uproject"
 build_target FjordTrial "-Project=$uproject"
-Engine/Binaries/Linux/UnrealEditor-Cmd "$uproject" -run=cook -targetplatform=Linux \
+Engine/Binaries/Linux/UnrealEditor-Cmd "$uproject" -run=cook "-corelimit=$jobs" -targetplatform=Linux \
     -map=/Engine/Maps/Entry -SkipZenStore -NoSound -NoAnalytics -NoSplash -NoTraceServer \
     -nullrhi -norenderthread -unattended -NoCrashDialog -NoCrashReports -NoScreenMessages \
     -stdout '-DDC=(Local)' "-LocalDataCachePath=$root/cache"
