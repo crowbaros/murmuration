@@ -39,8 +39,19 @@ class Film:
         return request
 
     def stem(self, engine, locked):
-        prefix = "godot-" if engine == "godot" else ""
+        prefix = "" if engine == "native" else engine + "-"
         return prefix + self.name + ("-shore" if locked else "")
+
+
+def renderers(root, film=None):
+    if film and film.key:
+        return ["native"]
+    engines = ["native", "godot"]
+    if any((root / "films").glob("unreal-*.mp4")) or any(
+        (root / "stills").glob("*-unreal.png")
+    ):
+        engines.append("unreal")
+    return engines
 
 
 @dataclass(frozen=True)

@@ -140,6 +140,13 @@ async function test() {
   select('engine', 'godot')
   close(movie.currentTime, 34.3)
   assert.ok(movie.src.endsWith('godot-encounter-shore.mp4'))
+  if (meta.film.some((item) => item.id === 'encounter' && item.versions.unreal)) {
+    select('engine', 'unreal')
+    close(movie.currentTime, 34.3)
+    assert.ok(movie.src.endsWith('unreal-encounter-shore.mp4'))
+    assert.ok(where().has('locked'))
+    assert.equal(movie.paused, false)
+  }
   if (meta.film.some((item) => item.id === 'encounter' && item.versions.cycles)) {
     select('engine', 'cycles')
     close(movie.currentTime, 34.3)
@@ -198,6 +205,10 @@ async function test() {
       assert.equal(movie.style.transform, previous)
       select('engine', 'godot')
       assert.equal(movie.style.transform, previous)
+      if (f.versions.unreal) {
+        select('engine', 'unreal')
+        assert.equal(movie.style.transform, previous)
+      }
       if (f.versions.cycles) {
         select('engine', 'cycles')
         assert.equal(movie.style.transform, '')
@@ -275,11 +286,22 @@ async function test() {
       assert.ok($('scope').style.aspectRatio)
       click('aOnly')
       assert.equal($('split').value, '100')
+      assert.equal($('direct').href, $('left').src)
       click('bOnly')
       assert.equal($('split').value, '0')
+      assert.equal($('direct').href, $('right').src)
       for (const b of $('marks').children) b.click()
       assert.equal($('split').value, '50')
-      if (mode === 'plate' && shot.images.cycles) select('engine', 'godot')
+      if (mode === 'plate') {
+        for (const id of Object.keys(shot.images).filter((key) => key !== 'native')) {
+          select('engine', id)
+          await new Promise((ok) => setImmediate(ok))
+          assert.equal($('right').getAttribute('src'), shot.images[id])
+          click('bOnly')
+          assert.equal($('direct').href, $('right').src)
+          assert.equal(w.location.hash, '#plate/' + shot.id + '/' + id)
+        }
+      }
       await new Promise((ok) => setImmediate(ok))
       close(where().get('from'), shot.moment + shot.at)
       if (meta.player)
@@ -298,6 +320,18 @@ async function test() {
   }
   w.close()
   const at = meta.film.find((f) => f.id === 'encounter').turn.peak
+  if (meta.film.find((f) => f.id === 'encounter').versions.unreal) {
+    const scene = open('film/encounter/' + at + '/unreal/shore/eyes')
+    scene.close(scene.movie.currentTime, at / 60)
+    assert.ok(scene.movie.src.endsWith('unreal-encounter-shore.mp4'))
+    assert.ok(scene.movie.style.transform.includes('scale('))
+    scene.w.close()
+    const still = open('plate/landing/unreal')
+    await new Promise((ok) => setImmediate(ok))
+    assert.ok(still.$('right').src.endsWith('landing-unreal.png'))
+    assert.equal(still.$('engine').value, 'unreal')
+    still.w.close()
+  }
   const place = open('film/encounter/' + at + '/godot/shore/eyes/dim')
   place.close(place.movie.currentTime, at / 60)
   assert.ok(place.movie.paused && place.movie.src.endsWith('godot-encounter-shore.mp4'))

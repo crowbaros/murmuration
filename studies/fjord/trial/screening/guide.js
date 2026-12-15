@@ -17,6 +17,7 @@ if (catalog.clock) tabNames.push('clock')
 const names = {
   native: 'Native',
   godot: 'Godot',
+  unreal: 'Unreal Engine',
   cycles: 'Blender Cycles',
   whole: 'Whole frame',
   tiled: 'Joined views',
@@ -129,6 +130,7 @@ function syncShown() {
 let currentHash = location.hash
 function address() {
   const parts = [state.tab, isClock() ? state.second : entry().id]
+  if (state.tab === 'plate') parts.push($('engine').value)
   const paused = isFilm() && state.ready && videos.paused
   if (paused) {
     parts.push(Math.round(state.position * 60))
@@ -271,6 +273,7 @@ function loadFilm(running = false, open = false) {
     state.engine,
   )
   $('direct').href = version.src
+  $('direct').title = item.title + ' · ' + names[state.engine]
   $('direct').textContent = 'Open film ↗'
   $('timeline').max = item.frames - 1
   $('end').textContent = formatTime(item.frames / 60)
@@ -360,6 +363,9 @@ function wipe(value) {
   $('split').value = clamp(value, 0, 100)
   scope.style.setProperty('--wipe', $('split').value + '%')
   $('divider').hidden = value <= 0 || value >= 100
+  const side = value >= 100 || (value > 0 && !isWall()) ? 'left' : 'right'
+  $('direct').href = $(side).src
+  $('direct').title = $(side).alt
   line($('split'))
 }
 function positionImages() {
@@ -412,9 +418,9 @@ function zoomButtons() {
 function showProof(keep = false) {
   const item = entry()
   const a = isWall() ? 'whole' : 'native'
-  if (!isWall() && !['cycles', 'godot'].some((k) => item.images[k])) return
-  const b = isWall() ? 'tiled' : item.images[state.reference] ? state.reference : 'godot'
-  const opts = isWall() ? ['tiled'] : ['cycles', 'godot'].filter((k) => item.images[k])
+  const opts = isWall() ? ['tiled'] : ['cycles', 'godot', 'unreal'].filter((k) => item.images[k])
+  if (!opts.length) return
+  const b = opts.includes(state.reference) ? state.reference : opts[0]
   options(
     opts.map((k) => [k, names[a] + ' / ' + names[k]]),
     b,
@@ -624,6 +630,7 @@ function start() {
   }
   const mode = tabNames.includes(tab) ? tab : 'film'
   const index = catalog[mode].findIndex((o) => o.id === key)
+  if (mode === 'plate' && index >= 0 && mark[0]) state.reference = mark[0]
   const valid =
     tab === 'film' &&
     index >= 0 &&
@@ -700,6 +707,7 @@ $('engine').onchange = (e) => {
   } else {
     state.reference = e.target.value
     showProof(true)
+    address()
   }
 }
 $('resume').onclick = () => {

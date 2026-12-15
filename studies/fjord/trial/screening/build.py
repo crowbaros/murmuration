@@ -13,7 +13,7 @@ from walls import CASES
 
 from . import clock
 from .capture import verify
-from .shots import DISPLAYS, FILMS, PLATES, RATE
+from .shots import DISPLAYS, FILMS, PLATES, RATE, renderers
 
 HERE = Path(__file__).resolve().parent
 
@@ -101,7 +101,7 @@ def reels(root, include, art, digests):
         if include and film.name not in include:
             continue
         versions = {}
-        for name in ["native"] if film.key else ["native", "godot"]:
+        for name in renderers(root, film):
             versions[name] = {
                 "moving": media(root, film, name, False, digests),
                 "fixed": media(root, film, name, True, digests),
@@ -155,9 +155,7 @@ def images(root, files, key, size, art):
 
 def stills(root, art):
     for plate in PLATES:
-        files = {
-            name: f"stills/{plate.name}-{name}.png" for name in ("native", "godot")
-        }
+        files = {name: f"stills/{plate.name}-{name}.png" for name in renderers(root)}
         cycles = f"stills/{plate.name}-cycles.png"
         if (root / cycles).exists():
             files["cycles"] = cycles

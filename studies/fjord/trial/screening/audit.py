@@ -13,7 +13,7 @@ from measure import sha
 
 from .build import media
 from .capture import verify
-from .shots import FILMS, RATE
+from .shots import FILMS, RATE, renderers
 
 WIDTH, HEIGHT = 480, 270
 
@@ -104,7 +104,7 @@ def decode(path):
 
 def compare(streams, count, size=WIDTH * HEIGHT * 3):
     changes = np.empty((count - 1, len(streams)))
-    pairs = np.empty(count) if len(streams) == 2 else None
+    pairs = np.empty((count, len(streams) - 1))
     previous = None
     for i in range(count):
         images = [stream.read(size) for stream in streams]
@@ -115,8 +115,7 @@ def compare(streams, count, size=WIDTH * HEIGHT * 3):
         )
         if previous is not None:
             changes[i - 1] = np.abs(current - previous).mean(axis=1)
-        if pairs is not None:
-            pairs[i] = np.abs(current[0] - current[1]).mean()
+        pairs[i] = np.abs(current[0] - current[1:]).mean(axis=1)
         previous = current
     if any(stream.read(1) for stream in streams):
         raise ValueError("Extra frames after the end of the shot")
@@ -129,15 +128,17 @@ def audit(paths, count):
     with ExitStack() as stack:
         streams = [stack.enter_context(decode(path)) for path in paths]
         changes, pairs = compare(streams, count)
-    for row, dist in zip(rows, changes.T, strict=True):
+    for index, (row, dist) in enumerate(zip(rows, changes.T, strict=True)):
+        pair = pairs[:, index - 1] if index else None
         row.update(
             identical=int((dist == 0).sum()),
             mean_change=round(float(dist.mean()), 6),
             peak_change=round(float(dist.max()), 6),
             biggest_step_to=int(dist.argmax()) + 1,
-            mean_pair="" if pairs is None else round(float(pairs.mean()), 6),
-            peak_pair="" if pairs is None else round(float(pairs.max()), 6),
-            pair_step="" if pairs is None else int(pairs.argmax()),
+            paired_to=rows[0]["file"] if index else "",
+            mean_pair="" if pair is None else round(float(pair.mean()), 6),
+            peak_pair="" if pair is None else round(float(pair.max()), 6),
+            pair_step="" if pair is None else int(pair.argmax()),
         )
     return rows
 
@@ -147,7 +148,7 @@ def review(root, include):
     for film in FILMS:
         if include and film.name not in include:
             continue
-        engines = ["native"] if film.key else ["native", "godot"]
+        engines = renderers(root, film)
         for fixed in (False, True):
             paths = [
                 root / media(root, film, engine, fixed, digests)["src"]

@@ -1,12 +1,16 @@
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tempfile
+import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from measure import GODOT, godot_command, scene_hash, sha, wayland
+import unreal_player
+from builds import GODOT, scene_hash, sha, unreal_build
+from measure import godot_command, wayland
 
 from .shots import FILMS, RATE
 
@@ -215,10 +219,42 @@ def write_godot(args, shot, log, env, sink):
             raise RuntimeError("Error encoding Godot frames")
 
 
+def write_unreal(args, shot, log, clip, env, duration):
+    with tempfile.TemporaryDirectory(dir=args.scratch) as tmp:
+        source = Path(tmp).resolve() / "frames.rgba"
+        os.mkfifo(source, mode=0o600)
+        jobs = source.with_suffix(".json")
+        jobs.write_text(json.dumps([{**shot, "raw": str(source)}]))
+        size = (shot["width"], shot["height"])
+        command = unreal_player.capture(args.unreal, args.pack, jobs)
+        with (
+            child(encode(clip, size, args.codec, source), stderr=log) as sink,
+            child(
+                command, env=unreal_player.environment(env), stdout=log, stderr=log
+            ) as player,
+        ):
+            deadline = time.monotonic() + duration
+            while sink.poll() is None and player.poll() is None:
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Unreal capture timed out")
+                try:
+                    player.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    pass
+            if sink.returncode or player.wait(timeout=30) or sink.wait(timeout=90):
+                raise RuntimeError("Error exporting Unreal frames")
+        log.flush()
+        unreal_player.verify(
+            Path(log.name).read_text(), sha(args.pack), [shot["frames"]]
+        )
+
+
 def render(args, shot, log, clip, env):
     video = (shot["width"], shot["height"])
     duration = max(120, shot["frames"] * 1.5)
-    if args.engine == "godot":
+    if args.engine == "unreal":
+        write_unreal(args, shot, log, clip, env, duration)
+    elif args.engine == "godot":
         with child(
             encode(clip, video, args.codec, "pipe:0"), stdin=subprocess.PIPE, stderr=log
         ) as sink:
@@ -330,6 +366,8 @@ def record(args, film, fixed, env):
         rec["pack"] = sha(args.pack)
         if args.engine == "native":
             rec["executable"] = sha(args.binary)
+        elif args.engine == "unreal":
+            rec.update(unreal_build(args.unreal))
         else:
             rec.update(
                 executable=sha(args.godot),
@@ -363,28 +401,28 @@ def record(args, film, fixed, env):
 
 def main():
     cli = argparse.ArgumentParser()
-    cli.add_argument("engine", choices=["native", "godot"])
+    cli.add_argument("engine", choices=["native", "godot", "unreal"])
     cli.add_argument("output", type=Path)
     cli.add_argument("--films", nargs="+", choices=[m.name for m in FILMS])
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--pack", type=Path)
     cli.add_argument("--godot", type=Path)
+    cli.add_argument("--unreal", type=Path)
     cli.add_argument("--scratch", type=Path, default=Path("/dev/shm"))
     cli.add_argument("--camera", choices=["moving", "fixed", "both"], default="both")
     cli.add_argument("--codec", choices=["libx264", "h264_nvenc"], default="libx264")
     args = cli.parse_args()
     args.output = args.output.resolve()
-    if args.engine == "godot" and set(args.films or ()).intersection(
+    if args.engine != "native" and set(args.films or ()).intersection(
         {"watch", "crossing"}
     ):
         cli.error("The joined crop and the twenty-minute take are native recordings")
     if args.films != ["crossing"]:
-        if not args.pack or not (
-            args.binary if args.engine == "native" else args.godot
-        ):
-            cli.error("Supply --pack with --binary or --godot")
+        option = "binary" if args.engine == "native" else args.engine
+        if not args.pack or not getattr(args, option):
+            cli.error(f"Supply --pack with --{option}")
         args.pack = args.pack.resolve()
-    for key in ("binary", "godot"):
+    for key in ("binary", "godot", "unreal"):
         if value := getattr(args, key):
             setattr(args, key, value.resolve())
     for path in ("logs", "films"):
@@ -393,14 +431,14 @@ def main():
         tempfile.TemporaryDirectory() as tmp,
         (
             wayland.desktop(Path(tmp), args.output / "logs")
-            if args.engine == "godot"
+            if args.engine != "native"
             else nullcontext()
         ) as env,
     ):
         for film in FILMS:
             if args.films and film.name not in args.films:
                 continue
-            if args.engine == "godot" and film.key:
+            if args.engine != "native" and film.key:
                 continue
             for fixed in (False, True):
                 if args.camera != "both" and (args.camera == "fixed") != fixed:

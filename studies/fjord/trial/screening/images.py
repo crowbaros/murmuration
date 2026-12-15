@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+import unreal_player
+from builds import sha
 from measure import godot_command, wayland
 
 from .shots import FILMS, PLATES, RATE
@@ -104,6 +106,44 @@ def turns(scene):
         camera.close()
 
 
+def unreal_stills(args):
+    folder = args.output / "stills"
+    folder.mkdir(exist_ok=True)
+    jobs = []
+    for plate in PLATES:
+        picture = folder / (plate.name + "-unreal.png")
+        if picture.exists():
+            raise FileExistsError(picture.name)
+        jobs.append(
+            {
+                "cue": plate.cue,
+                "moment": plate.moment,
+                "at": plate.at,
+                "seed": 9801,
+                "width": SIZE[0],
+                "height": SIZE[1],
+                "png": str(picture),
+            }
+        )
+    report = args.output / "logs" / "plates-unreal.log"
+    with (
+        tempfile.TemporaryDirectory() as tmp,
+        wayland.desktop(Path(tmp), args.output / "logs") as env,
+        report.open("w") as log,
+    ):
+        path = Path(tmp) / "shots.json"
+        path.write_text(json.dumps(jobs))
+        subprocess.run(
+            unreal_player.capture(args.unreal, args.pack, path),
+            stdout=log,
+            stderr=log,
+            env=unreal_player.environment(env),
+            check=True,
+            timeout=180,
+        )
+    unreal_player.verify(report.read_text(), sha(args.pack), [1] * len(jobs))
+
+
 def capture(args):
     folder = args.output / "stills"
     folder.mkdir()
@@ -161,20 +201,33 @@ def capture(args):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("output", type=Path)
-    cli.add_argument("--scene", type=Path, required=True)
+    cli.add_argument("--scene", type=Path)
+    cli.add_argument("--unreal", type=lambda value: Path(value).resolve())
     cli.add_argument("--cycles", type=Path)
     for key in ("binary", "godot", "pack"):
         cli.add_argument("--" + key, type=Path)
-    cli.add_argument("--eyes-only", action="store_true")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--eyes-only", action="store_true")
+    mode.add_argument("--unreal-only", action="store_true")
     args = cli.parse_args()
     args.output = args.output.resolve()
     (args.output / "logs").mkdir(parents=True, exist_ok=True)
+    if args.unreal_only:
+        if not args.unreal or not args.pack:
+            cli.error("Supply --unreal and --pack to draw Unreal stills")
+        args.pack = args.pack.resolve()
+        unreal_stills(args)
+        return
+    if not args.scene:
+        cli.error("Supply --scene to compute eye tracks")
     if not args.eyes_only:
         for key in ("binary", "godot", "pack"):
             if not getattr(args, key):
                 cli.error("Supply --binary, --pack and --godot to draw stills")
             setattr(args, key, getattr(args, key).resolve())
         capture(args)
+        if args.unreal:
+            unreal_stills(args)
     data = dict(turns(args.scene.resolve()))
     (args.output / "eyes.json").write_text(
         json.dumps(data, separators=(",", ":")) + "\n"

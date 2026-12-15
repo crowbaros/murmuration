@@ -11,7 +11,7 @@ from measure import godot_command, sha
 from screening.build import check_turn, has_player, media
 from screening.capture import encode, record, segments, verify, write_godot
 from screening.images import TURNS, track
-from screening.shots import FILMS, PLATES, RATE
+from screening.shots import FILMS, PLATES, RATE, renderers
 
 
 class Screening(unittest.TestCase):
@@ -64,7 +64,7 @@ class Screening(unittest.TestCase):
             if turn := TURNS.get(film.name):
                 begin, end, peak = turn
                 self.assertTrue(0 <= begin < peak < end <= film.frames / RATE)
-            for engine in ("native", "godot"):
+            for engine in ("native", "godot", "unreal"):
                 for fixed in (False, True):
                     key = film.stem(engine, fixed)
                     self.assertNotIn(key, names)
@@ -84,6 +84,19 @@ class Screening(unittest.TestCase):
         self.assertEqual((w, h), (shot["width"], shot["height"]))
         self.assertEqual(x + w / 2, shot["canvas"][0] / 2)
         self.assertLessEqual(y + h, shot["canvas"][1])
+
+    def test_unreal_set_is_optional_and_preserves_native_only_flights(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(renderers(root), ["native", "godot"])
+            for name in ("films/unreal-encounter.mp4", "stills/landing-unreal.png"):
+                path = root / name
+                path.parent.mkdir()
+                path.touch()
+                for film in FILMS:
+                    self.assertEqual("unreal" in renderers(root, film), not film.key)
+                self.assertEqual(renderers(root), ["native", "godot", "unreal"])
+                path.unlink()
 
     def test_fixed_watch_has_its_own_markers_across_the_whole_visit(self):
         watch = next(f for f in FILMS if f.name == "watch")
