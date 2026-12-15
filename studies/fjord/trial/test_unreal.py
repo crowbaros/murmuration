@@ -119,7 +119,7 @@ class StagedFlight(unittest.TestCase):
         os.getenv("FJORD_VULKAN_VALIDATION"),
         "requires the Vulkan validation layer",
     )
-    def test_first_swapchain_image_and_compute_formats(self):
+    def test_vulkan_validation_from_first_image_through_shutdown(self):
         game, pack = (
             Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
         )
@@ -143,7 +143,11 @@ class StagedFlight(unittest.TestCase):
                 )
             text = log.read_text()
             self.assertTrue("Khronos Validation Layer" in text)
-            self.assertTrue("Fjord complete frames=30 " in text)
+            self.assertFalse(
+                "VUID-vkDestroyDevice-device-05137" in text,
+                "Vulkan device closed with live objects",
+            )
+            unreal.verify(text, sha(pack), [30])
             self.assertFalse("SYNC-HAZARD" in text, "Vulkan synchronization hazard")
             self.assertFalse(
                 "StorageImage-FormatMismatch" in text, "Vulkan storage format mismatch"
