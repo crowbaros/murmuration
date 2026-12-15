@@ -17,6 +17,8 @@ Make an offline screening of [The Fjord](../../FLIGHT.md). Open **Murmuration.ht
 - Choose **Continue live from here** to pick up the same flight in the WebGL study. It can continue past the last recording. A browser preference for reduced motion changes the flight. **Live flight** joins the inlet on the current clock. Visit again later to see where the flock has gone. In the viewing guide choose **Live without spectacles** to keep to ordinary flight. For a repeatable live comparison, try **Twenty minutes on the world clock** in the same guide. Both links start at the beginning of the selected visit in World clock or at world second 4880 elsewhere in the guide. Only the second suppresses spectacles. Neither flight stops after twenty minutes.
 - With the [native player](../../native/README.md) included, pause a Vulkan film and open **Viewing guide**. Copy the **Continue in Vulkan** command into a terminal in the screening folder. It starts at the selected world time with your camera and dim setting. The player frames the whole scene for its window. In World clock, use the second command to leave out spectacles. The page never runs a command.
 
+Check **Start paused** in **Continue in Vulkan** to hold the first picture until you press **Space**. Check **Fullscreen** to fill the output. If the [other players](#local-players) are available, use **Live player** to [open the same frame](../README.md#open-on-a-frame) in [Godot](../../godot/README.md#build-and-run) or [Unreal](../../unreal/README.md#watch). Each opens a single view. Displays and moving panoramas keep the native command.
+
 The films sample one instant per frame. Playback and decoding speed in the browser are independent of the [Vulkan measurements](../README.md#measure).
 
 ## Build the screening
@@ -101,6 +103,20 @@ For a smaller comparison, omit the clock and crossing commands and add `--films 
 Native films longer than two minutes keep completed two-minute sections under `segments/`. If interrupted, repeat the same command to resume. Each section retains the cue origin, seed and camera, with an offset from the first frame. FFmpeg joins the original packets without re-encoding. Allow space for both the sections and the finished movie. After checking the assembled film, keep only the final MP4 and its JSON in the viewing copy. The player never reads `segments/`.
 
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `evidence/README.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. To show the Vulkan commands, include a trusted executable `Watch` launcher that forwards arguments to the adjacent `fjord` executable with the matching `Fjord.pack`. The builder checks the pack against the recordings. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
+
+## Local players
+
+To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.
+
+```sh
+PLAYERS="$(dirname "$SHOW")/fjord-players"
+python3 players.py "$PLAYER" "$PACK" "$GODOT" "$PLAYERS" --unreal "$GAME"
+python3 -m screening.build "$SHOW" --players "$PLAYERS"
+```
+
+The [launch script](../play.py) opens Blue hour by default. A world moment without a cue opens the unprompted flight. For example, run `./Unreal --moment 91280 --at 812 --paused` from the launcher folder. Each launcher has `--help`. Native also accepts `--span`.
+
+The launcher directory holds a native executable, the matching pack, the built Godot project and links to locally installed software. The Godot and Unreal programs must remain in place. The files and the separate settings for each player are for local use only. Omit `--unreal` when building without Unreal. The screening stores only relative command paths. The interactive films work independently of the launchers. To prepare a standalone screening, omit `--players`.
 
 ## Inspect a delay in live flight
 

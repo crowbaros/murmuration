@@ -255,7 +255,47 @@ async function stillToFilm() {
   assert.equal(glance.w.location.hash, '#film/encounter/1128/godot/dim')
   glance.w.close()
 }
+function commands() {
+  if (!meta.player) return
+  const { w, $, click, select, choose } = open('film/encounter/2058/native/shore/dim')
+  const flags = ' --cue encounter --moment 691 --at 34.3 --locked --dim'
+  assert.equal($('command').textContent, './Watch' + flags)
+  assert.equal($('player').parentElement.hidden, !meta.launchers)
+  click('hold')
+  assert.equal($('command').textContent, './Watch' + flags + ' --paused')
+  click('fill')
+  assert.equal($('command').textContent, './Watch' + flags + ' --fullscreen --paused')
+  for (const [name, file] of Object.entries(meta.launchers || {})) {
+    fs.accessSync(path.join(root, file), fs.constants.X_OK)
+    select('player', file)
+    assert.ok(!$('launchNote').hidden)
+    assert.equal($('player').selectedOptions[0].textContent, name)
+    assert.equal($('command').textContent, file + flags + ' --fullscreen --paused')
+  }
+  const panorama = meta.film.find((f) => f.windows)
+  if (panorama) {
+    choose(panorama)
+    assert.ok($('player').parentElement.hidden)
+    assert.ok($('command').textContent.startsWith('./Watch '))
+    assert.ok($('command').textContent.includes(' --span'))
+    assert.ok($('fill').parentElement.hidden)
+    assert.ok(!$('command').textContent.includes('--fullscreen'))
+    assert.ok($('command').textContent.endsWith(' --paused'))
+  }
+  if (meta.clock) {
+    click('clockTab')
+    const file = Object.values(meta.launchers || {}).at(-1) || './Watch'
+    assert.ok($('command').textContent.startsWith(file + ' --moment'))
+    assert.ok(!$('fill').parentElement.hidden)
+    assert.ok($('command').textContent.endsWith('--fullscreen --paused'))
+    assert.equal($('natural').textContent, $('command').textContent + ' --natural')
+    click('hold')
+    assert.ok(!$('natural').textContent.includes('--paused'))
+  }
+  w.close()
+}
 async function test() {
+  commands()
   await details()
   await stillToFilm()
   await pacing()

@@ -109,8 +109,14 @@
       <section><h2>Compare</h2><p>Pause to bookmark the frame, camera and renderer. The Vulkan players share the flight. Blender Cycles has its own flock, light and camera. Nearest 4K still shows the closest available still from a moving take. Drag to pan at actual pixels, then bookmark the detail. View in film returns to the time of the still. Show Native alone to open its film.</p></section>
       <section><h2>Stay</h2><p>Continue live opens the WebGL 2 study at the same world time. It carries on past the last recorded frame. Live flight visits the inlet as it is now. Press H there for controls.</p><a class="live" id="ordinary" href="The%20Fjord.html#natural" target="_blank" rel="noopener">Live without spectacles <span>↗</span></a></section>
       <section class="visit" id="native" hidden>
-        <h2>Continue in Vulkan</h2>
-        <p>Run this in the screening folder on Linux with Wayland. The native player joins at the selected time and frames the whole scene for your window.</p>
+        <div class="liveControls">
+          <h2>Continue in Vulkan</h2>
+          <label class="select compact" hidden><span class="sr">Live player</span><select id="player" aria-label="Live player"><option value="./Watch">Native</option></select></label>
+          <label class="hold"><input type="checkbox" id="hold"> Start paused</label>
+          <label class="hold"><input type="checkbox" id="fill"> Fullscreen</label>
+        </div>
+        <p>Run the command in the screening folder on Linux with Wayland. The player frames the scene for your window. Press Space to resume and Esc to close.</p>
+        <p id="launchNote" hidden>This command needs the adjacent launcher folder. The screening includes the native player.</p>
         <p id="spanHelp" hidden>The panorama command uses --span to open a fullscreen view on every active output. Leave out --span for one window.</p>
         <code id="command"></code>
         <div id="quietCommand" hidden>Without spectacles<code id="natural"></code></div>

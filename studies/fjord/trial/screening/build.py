@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -283,7 +284,27 @@ def has_player(root, digest):
     return True
 
 
-def build(root, include, playback=None):
+def companions(root, folder, digest):
+    home, other = root.resolve(), folder.resolve()
+    if (
+        home.parent != other.parent
+        or home == other
+        or not re.fullmatch(r"[a-zA-Z0-9_-]+", other.name)
+    ):
+        raise ValueError("Use an adjacent launcher folder with a simple name")
+    if sha(other / ".players/Fjord.pack") != digest:
+        raise ValueError("Launchers and screening require the same pack")
+    result = {}
+    for name in ("Godot", "Unreal"):
+        file = other / name
+        if file.is_file() and os.access(file, os.X_OK):
+            result[name] = f"../{other.name}/{name}"
+    if not result:
+        raise ValueError("Expected a Godot or Unreal launcher")
+    return result
+
+
+def build(root, include, playback=None, players=None):
     art = {}
     digests = set()
     catalog = {
@@ -295,6 +316,10 @@ def build(root, include, playback=None):
     if playback is not None:
         pacing.attach(catalog["film"], playback, digest)
     catalog["player"] = has_player(root, digest)
+    if players is not None:
+        if not catalog["player"]:
+            raise ValueError("Include the native Watch launcher before adding players")
+        catalog["launchers"] = companions(root, players, digest)
     if (root / "clock").is_dir():
         catalog["clock"] = clock.load(root, digest)
     if not (root / "The Fjord.html").is_file():
@@ -342,5 +367,6 @@ if __name__ == "__main__":
     cli.add_argument(
         "--playback", type=Path, help="4K60 Wayland playback trial directory"
     )
+    cli.add_argument("--players", type=Path, help="Adjacent local launcher directory")
     args = cli.parse_args()
-    build(args.output, args.films, args.playback)
+    build(args.output, args.films, args.playback, args.players)

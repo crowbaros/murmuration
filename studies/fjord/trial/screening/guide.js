@@ -103,12 +103,21 @@ function resize() {
     .style.setProperty('--spread', clamp((height - 254) * aspect, 910, 1760) + 'px')
   if (!isFilm() && !isClock()) positionImages()
 }
-function nativeCommand() {
+for (const [name, path] of Object.entries(catalog.launchers || {})) {
+  const option = element('option', name)
+  option.value = path
+  $('player').append(option)
+}
+for (const id of ['player', 'hold', 'fill']) $(id).onchange = liveCommand
+function liveCommand() {
   if (!catalog.player) return
   const unavailable = isFilm() && (state.engine === 'cycles' || !videos.paused)
   $('native').hidden = unavailable
   if (unavailable) return
-  const parts = ['./Watch']
+  const more = Boolean(catalog.launchers) && !isWall() && !(isFilm() && entry().windows)
+  $('player').parentElement.hidden = !more
+  $('launchNote').hidden = !more || $('player').value === './Watch'
+  const parts = [more ? $('player').value : './Watch']
   if (isClock()) parts.push('--moment', clockTime())
   else {
     const item = entry()
@@ -119,12 +128,16 @@ function nativeCommand() {
   }
   if ((isFilm() || isClock()) && state.fixed) parts.push('--locked')
   if (state.dim) parts.push('--dim')
+  const panoramic = parts.includes('--span')
+  $('fill').parentElement.hidden = panoramic
+  if (!panoramic && $('fill').checked) parts.push('--fullscreen')
+  if ($('hold').checked) parts.push('--paused')
   $('command').textContent = parts.join(' ')
   $('quietCommand').hidden = !isClock()
   if (isClock()) $('natural').textContent = [...parts, '--natural'].join(' ')
 }
 function syncShown() {
-  nativeCommand()
+  liveCommand()
   const fixed = isFilm() && state.fixed && !$('locked').disabled
   if (!isClock())
     $('resume').href = linkTo(entry(), isFilm() ? state.position : 0, fixed, state.dim)
@@ -1060,7 +1073,7 @@ for (const link of ['direct', 'live', 'ordinary', 'visit', 'plain'])
   $(link).onclick = () => videos.pause()
 for (const name of tabNames) $(name + 'Tab').onclick = () => show(name, state.index[name])
 videos.addEventListener('playing', () => {
-  nativeCommand()
+  liveCommand()
   detailFrames()
   reveal()
 })

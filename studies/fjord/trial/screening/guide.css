@@ -612,7 +612,29 @@ summary {
   display: inline-block;
   margin-right: 24px;
 }
+.liveControls,
+.hold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.liveControls {
+  margin-block: 10px;
+}
+.liveControls h2 {
+  margin: 0 auto 0 0;
+}
+.hold {
+  gap: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.hold input {
+  accent-color: var(--accent);
+}
 #native code {
+  overflow-wrap: anywhere;
   display: block;
   font: 13px/1.6 var(--mono);
   background: var(--slate);
