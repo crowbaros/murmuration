@@ -32,6 +32,22 @@ The fixed version of the profile leaves extra room above the head for later visi
 
 After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
 
+## Choose a live view
+
+The optional [GTK 4 launcher](watch.py) opens a native flight. Put the trusted `fjord` executable and its matching `Fjord.pack` in one directory. Use Python 3.11 or newer, with PyGObject and GTK 4 for the window. From this directory run these commands, substituting the player folder for `$PLAYER_DIR`.
+
+```sh
+python3 watch.py "$PLAYER_DIR" --prepare
+python3 watch.py "$PLAYER_DIR" --check
+python3 watch.py "$PLAYER_DIR"
+```
+
+Preparation renders 48 previews into a new `views` directory. Each shows 5.65 world seconds into a 1536 × 640 portrait. The launcher checks the settings and SHA-256 digests of the player, pack and pictures before opening. These checks detect mismatches. Obtain the program and art from a trusted source.
+
+Choose a sky with **1** to **4**. **Watch** begins the selected visit. **Join the clock** or **0** uses the present world time and lets the birds choose their own entrance. **Fixed** holds the shore. **Gentle** keeps the Witness perched in the directed visit and slows the world. **Ordinary flight** leaves out spectacles. These choices, the brightness, the display mode and the frame limit apply when joining the clock too. All live choices allow the player to [adapt detail and pace](../native/README.md#background-detail). The menu closes as the flight opens.
+
+Press **H** in flight to keep a [bookmark](../native/README.md#keep-a-moment) in `murmuration/lookout` beneath `$XDG_STATE_HOME`, normally `~/.local/state`. Keep that folder private. **Last moment** or `python3 watch.py "$PLAYER_DIR" --latest` opens the most recently saved moment paused. Press Space to continue or Esc to close. Keep compatible bookmarks together. The player checks the scene and pack before opening one.
+
 ## Inputs
 
 Use Linux x86-64, Python 3.12, Blender 5.3, FFmpeg with libx264 and ffprobe. Unreal capture needs a Vulkan SM6 device, Sway with a headless backend and swaymsg. Use the [Linux Unreal 5.9 source build](../unreal/README.md#build) and review the terms there before obtaining the engine. Build UnrealEditor, UnrealEditor-Cmd and ShaderCompileWorker. Keep engine sources and binaries outside the project.
