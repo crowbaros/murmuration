@@ -22,6 +22,10 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     drop(pack);
     let layout = options.layout()?;
+    let mut views = layout.views();
+    if let Some(size) = options.panel_size {
+        views[0].size = size;
+    }
     let mut load = crate::quality::Load::default();
     let mut flight = Flight::new(&options, &world, renderer.limit)?;
     let verbose = options.stats || options.task == Task::Bench;
@@ -79,7 +83,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             index
         } as f64
             / options.fps as f64;
-        let plan = flight.plan(&world, &layout, elapsed, options.samples())?;
+        let plan = flight.views(&world, layout.size, &views, elapsed, options.samples())?;
         let planned = Instant::now();
         let mut encoder = renderer.device.create_command_encoder(&Default::default());
         renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;
@@ -122,9 +126,12 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             last = end;
             next = deadline(next, begin, period);
         } else {
-            let image = compose(&renderer, &layout)?;
+            let (size, image) = match options.panel_size {
+                Some(size) => (size, renderer.read(0)?),
+                None => (layout.size, compose(&renderer, &layout)?),
+            };
             if options.task == Task::Still {
-                png(&options.output, layout.size, &image)?;
+                png(&options.output, size, &image)?;
             } else {
                 out.write_all(&image)?;
             }

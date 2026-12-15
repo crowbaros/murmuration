@@ -1,5 +1,5 @@
 use crate::{
-    frame::{Layout, Plan, View},
+    frame::{Plan, View},
     options::{Options, Task, epoch},
     world::{Schedule, Shot, World},
 };
@@ -70,10 +70,6 @@ impl Flight {
 
     pub fn time(&self, elapsed: f64) -> f64 {
         self.shot.time + rate(self.shot.reduced) * elapsed
-    }
-
-    pub fn plan(&self, world: &World, layout: &Layout, elapsed: f64, samples: u32) -> Result<Plan> {
-        self.views(world, layout.size, &layout.views(), elapsed, samples)
     }
 
     pub fn views(

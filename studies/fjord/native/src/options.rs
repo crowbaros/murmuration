@@ -38,6 +38,13 @@ pub struct Options {
     pub panels: Vec<[u32; 4]>,
     #[arg(
         long,
+        value_parser = parse_size,
+        value_name = "WxH",
+        help = "Write just one crop at its output resolution in still or record"
+    )]
+    pub panel_size: Option<[u32; 2]>,
+    #[arg(
+        long,
         help = "Direct a flight, e.g. gathering, awakening, great, alongside or passage"
     )]
     pub cue: Option<String>,
@@ -174,6 +181,11 @@ impl Options {
             !self.adaptive || matches!(self.task, Task::Bench | Task::Watch),
             "--adaptive requires watch or bench"
         );
+        ensure!(
+            self.panel_size.is_none()
+                || (matches!(self.task, Task::Still | Task::Record) && self.panels.len() == 1),
+            "--panel-size requires still or record and exactly one crop in --panels"
+        );
         self.layout()?;
         Ok(())
     }
@@ -207,6 +219,8 @@ mod tests {
         for arg in [
             ["--at", "NaN"],
             ["--size", "0x600"],
+            ["--panel-size", "0x600"],
+            ["--panel-size", "8192x8192"],
             ["--size", "32768x32768"],
             ["--fps", "0"],
             ["--panels", "100x100+1"],
@@ -235,6 +249,43 @@ mod tests {
         };
         assert!(parse("queue.csv").is_err());
         assert!(parse("feedback.csv").is_ok());
+    }
+
+    #[test]
+    fn one_panel_can_have_its_own_capture_resolution() {
+        let parse = |task, panels| {
+            Options::try_parse_from([
+                "fjord",
+                task,
+                "--size",
+                "9728x4096",
+                "--panels",
+                panels,
+                "--panel-size",
+                "1440x2560",
+            ])
+            .unwrap()
+        };
+        for task in ["still", "record"] {
+            let options = parse(task, "2304x4096+7424+0");
+            options.check().unwrap();
+            let layout = options.layout().unwrap();
+            assert_eq!(layout.size, [9728, 4096]);
+            assert_eq!(options.panel_size, Some([1440, 2560]));
+            assert_eq!(layout.panels, [[7424, 0, 2304, 4096]]);
+            assert!(parse(task, "2304x4096+7425+0").check().is_err());
+            assert!(
+                parse(task, "2304x4096+0+0,2304x4096+7424+0")
+                    .check()
+                    .is_err()
+            );
+        }
+        for task in ["watch", "track", "bench", "inspect"] {
+            assert!(parse(task, "2304x4096+0+0").check().is_err());
+        }
+        let missing =
+            Options::try_parse_from(["fjord", "still", "--panel-size", "1440x2560"]).unwrap();
+        assert!(missing.check().is_err());
     }
 
     #[test]

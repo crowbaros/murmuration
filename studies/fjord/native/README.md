@@ -74,6 +74,21 @@ For a manual layout, give the full virtual canvas and one crop per monitor in le
   --panels 3840x2160+0+200,1440x2560+3896+0 --output mixed.png
 ```
 
+### Capture one panel at its own resolution
+
+For a single PNG or RGBA stream, add `--panel-size` to `still` or `record` with one rectangle in `--panels`. The full canvas still directs the camera, clouds and flock. Only that rectangle is drawn to the output image. Specify the panel’s pixel size after rotation. Keep its proportions consistent with the crop. For a movie, give FFmpeg the panel size as its input resolution.
+
+Consider a 5K centre screen at scale 2 between two portrait panels at scale 1.25. Each 1440 × 2560 side screen covers 2304 × 4096 pixels in a 9728 × 4096 canvas. At the same moment, the following commands draw the right panel at 1440 × 2560 and the centre at 5120 × 2880.
+
+```sh
+./fjord still --moment 387108 --at 40.25 --size 9728x4096 \
+  --panels 2304x4096+7424+0 --panel-size 1440x2560 --output right.png
+./fjord still --moment 387108 --at 40.25 --size 9728x4096 \
+  --panels 5120x2880+2304+608 --panel-size 5120x2880 --output centre.png
+```
+
+Without `--panel-size`, a capture keeps the original canvas dimensions, including the black gaps outside the selected rectangles.
+
 ## Capture and measure
 
 The capture path outputs SDR. Recording advances one frame per time step and may take longer than the resulting film. Add `--locked` for a fixed view. For a clean 38.4-second comparison with the Blender shot, use the same seed and time range.

@@ -164,6 +164,8 @@ The test pauses the native player on virtual Wayland outputs, captures each pane
 
 The test compares each captured panel with the corresponding crop. For matching pixel dimensions the mean RGB error must stay below 0.6 of 255. Where one output uses a lower scale, compare both images at one eighth of its output dimensions and allow a mean error below 1.5. In either case, fewer than 1% of compared pixels may differ by more than 12 in any channel. This checks framing and colour after compositing. It cannot establish timing on a moving display.
 
+Add `--native-panels` to also draw each panel directly at its own output size. The [single-panel capture](../native/README.md#capture-one-panel-at-its-own-resolution) keeps the wall dimensions and the camera. This second comparison checks every output pixel, including on displays at a lower scale. A mismatched image size fails the check. The `native` entry for each panel in `summary.json` gives the full-size result. Use a new run directory for a repeat.
+
 ### Compare live players
 
 Use [playback.py](playback.py) for the same full-screen Wayland trial in each player on one private output. Each run uses the same cue, seed, world clock rate, pixel dimensions, full detail and cap. Each process starts independently and follows elapsed time. The first player rotates between shots. The default keeps the first three seconds as warmup, then measures a minute so that the opening of The Passage and the close pass in Blue hour both fall inside their trials.

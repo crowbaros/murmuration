@@ -1,10 +1,11 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
-from live_wall import compare, geometry, held
+from live_wall import compare, geometry, held, panel_reference
 from opening import snapshot
 
 
@@ -44,6 +45,37 @@ class LiveWall(unittest.TestCase):
         for wrong in ((0, 0, 128, 128), (118, 0, 246, 128)):
             with self.assertRaises(ValueError):
                 compare(whole, white, wrong)
+
+    @patch("live_wall.subprocess.run")
+    def test_panel_reference_checks_every_pixel_at_the_output_scale(self, run):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "panel.png"
+            picture = Image.new("RGB", (96, 160), "white")
+            picture.save(target)
+            command = ["fjord", "still", "--size", "608x352", "--locked"]
+            box = (464, 16, 608, 256)
+            metrics = panel_reference(command, target, picture, box)
+            self.assertEqual(
+                run.call_args.args[0],
+                command
+                + [
+                    "--panels",
+                    "144x240+464+16",
+                    "--panel-size",
+                    "96x160",
+                    "--output",
+                    target,
+                ],
+            )
+            self.assertEqual(metrics["compared"], (96, 160))
+            self.assertEqual(metrics["peak"], 0)
+            picture.putpixel((78, 114), (0, 0, 0))
+            self.assertEqual(
+                panel_reference(command, target, picture, box)["peak"], 255
+            )
+            Image.new("RGB", (144, 240), "white").save(target)
+            with self.assertRaisesRegex(ValueError, "resolution"):
+                panel_reference(command, target, picture, box)
 
     def test_only_the_private_compositor_can_be_sampled(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):

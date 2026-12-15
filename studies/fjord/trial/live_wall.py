@@ -85,6 +85,28 @@ def compare(whole, picture, box):
     }
 
 
+def panel_reference(command, path, picture, box):
+    left, top, right, bottom = box
+    width, height = picture.size
+    subprocess.run(
+        [
+            *command,
+            "--panels",
+            f"{right - left}x{bottom - top}+{left}+{top}",
+            "--panel-size",
+            f"{width}x{height}",
+            "--output",
+            path,
+        ],
+        check=True,
+        timeout=90,
+    )
+    with Image.open(path) as reference:
+        if reference.size != picture.size:
+            raise ValueError("Panel reference does not match the output resolution")
+        return compare(reference.convert("RGB"), picture, (0, 0, width, height))
+
+
 def collect(env, runtime, panels, folder, target, log, player):
     def ready():
         if player.poll() is not None:
@@ -183,18 +205,19 @@ def exercise(args, name):
             "--size",
             f"{size[0]}x{size[1]}",
             *flags,
-            "--output",
-            path,
         ]
-        subprocess.run(command, check=True, timeout=90)
+        subprocess.run([*command, "--output", path], check=True, timeout=90)
         result[camera] = []
         with Image.open(path) as image:
             whole = image.convert("RGB")
         for index, box in enumerate(boxes):
             with Image.open(folder / f"{camera}-{index}.png") as image:
-                result[camera].append(
-                    {"output": image.size, **compare(whole, image.convert("RGB"), box)}
-                )
+                picture = image.convert("RGB")
+                check = {"output": picture.size, **compare(whole, picture, box)}
+                if args.native_panels:
+                    panel = folder / f"{camera}-{index}-native.png"
+                    check["native"] = panel_reference(command, panel, picture, box)
+                result[camera].append(check)
         print(name, camera, instant, result[camera], flush=True)
     return result
 
@@ -204,6 +227,11 @@ if __name__ == "__main__":
     for field in ("binary", "pack", "output"):
         cli.add_argument(field, type=lambda value: Path(value).resolve())
     cli.add_argument("--layouts", choices=list(CASES), nargs="+", default=list(CASES))
+    cli.add_argument(
+        "--native-panels",
+        action="store_true",
+        help="Also check each panel against an independent render at its exact output size",
+    )
     options = cli.parse_args()
     options.output.mkdir(parents=True)
     summary = {
