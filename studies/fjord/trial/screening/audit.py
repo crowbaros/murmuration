@@ -81,7 +81,7 @@ def decode(path, width=WIDTH, height=HEIGHT):
         "-filter_threads",
         "2",
         "-vf",
-        f"scale={width}:{height}:in_color_matrix=bt709:flags=area:out_range=full,format=rgb24",
+        f"scale={width}:{height}:in_color_matrix=bt709:flags=area+accurate_rnd+full_chroma_int:out_range=full,format=rgb24",
         "-fps_mode",
         "passthrough",
         "-c:v",

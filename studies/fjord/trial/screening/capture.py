@@ -15,6 +15,7 @@ from measure import godot_command, wayland
 from .shots import FILMS, LIBRARY, RATE
 
 SECTION = {"native": 120 * RATE, "godot": 4 * RATE}
+PANORAMA_RATE = "300M"
 MP4 = [
     "-movflags",
     "+faststart+write_colr",
@@ -159,7 +160,10 @@ def span_encoder(shot, clips, codec):
         ";".join(graph),
     ]
     for i, clip in enumerate(clips):
-        cmd.extend(["-map", f"[view{i}]", *output_video(clip, codec)])
+        cmd.extend(["-map", f"[view{i}]"])
+        if codec == "h264_nvenc":
+            cmd.extend(["-maxrate", PANORAMA_RATE, "-bufsize", PANORAMA_RATE])
+        cmd.extend(output_video(clip, codec))
     return cmd
 
 
@@ -394,6 +398,8 @@ def span(args, film, fixed):
         "executable": sha(args.binary),
         "codec": args.codec,
     }
+    if args.codec == "h264_nvenc":
+        base.update(maxrate=PANORAMA_RATE, bufsize=PANORAMA_RATE)
     files = {
         root / (film.stem(view, fixed) + ".mp4"): {
             **base,

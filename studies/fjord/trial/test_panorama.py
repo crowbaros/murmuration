@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import tempfile
 import unittest
 from dataclasses import replace
@@ -10,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 
 from builds import sha
-from screening.audit import compare_windows
+from screening.audit import compare_windows, decode
 from screening.build import media, reels
 from screening.capture import native_command, span, span_encoder
 from screening.shots import FILMS, PANORAMAS, selected
@@ -22,6 +23,24 @@ def video(*frames):
 
 
 class Panoramas(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ffmpeg"), "Needs FFmpeg")
+    def test_grey_is_the_same_in_an_odd_width_overview_and_both_panel_sizes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "grey.y4m"
+            for width, reduction in ((667, 4), (480, 8), (180, 8)):
+                with self.subTest(width=width):
+                    w, h = width * reduction, 16 * reduction
+                    path.write_bytes(
+                        f"YUV4MPEG2 W{w} H{h} F60:1 Ip A1:1 C420jpeg XCOLORRANGE=LIMITED\n".encode()
+                        + b"FRAME\n"
+                        + bytes([120]) * (w * h)
+                        + bytes([128]) * (w * h // 2)
+                    )
+                    with decode(path, width, 16) as stream:
+                        pixels = stream.read()
+                    self.assertEqual(len(pixels), width * 16 * 3)
+                    self.assertEqual(set(pixels), {round((120 - 16) * 255 / 219)})
+
     def test_one_stream_carries_every_panel_at_the_same_world_time(self):
         args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
         self.assertEqual(
@@ -72,6 +91,13 @@ class Panoramas(unittest.TestCase):
                         self.assertIn(f"crop={w}:{h}:{x}:{y}", graph)
                     self.assertEqual(cmd.count("-map"), n + 1)
                     self.assertEqual(cmd.count(codec), n + 1)
+                    for option in ("-maxrate", "-bufsize"):
+                        values = [
+                            cmd[k + 1] for k, field in enumerate(cmd) if field == option
+                        ]
+                        self.assertEqual(
+                            values, ["300M"] * (n + 1) if codec == "h264_nvenc" else []
+                        )
                     for i, file in enumerate(files):
                         self.assertIn(file, cmd)
                         self.assertIn(f"[view{i}]", cmd)

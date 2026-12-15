@@ -52,7 +52,7 @@ python3 -m screening.capture native "$SHOW" --binary "$PLAYER" --pack "$PACK" \
   --films wide-gaze wide-great wide-pass stacked-pass mixed-bank
 ```
 
-For each take, the native player renders every view on one canvas at the same world time. FFmpeg splits each frame into a reduced overview and one full-resolution film per panel.
+For each take, the native player renders every view on one canvas at the same world time. FFmpeg splits each frame into a reduced overview and one full-resolution film per panel. With NVENC, every panorama stream has a 300 Mbit/s maximum rate and a 300 Mbit buffer. This leaves room for dense crossings. Each recording includes those settings in its JSON file. To repeat a panorama with different settings, use a fresh output directory.
 
 | Take | Canvas | Panels | Overview |
 | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ For a complete decode, run this after capture. Choose a new name for each report
 python3 -m screening.audit "$SHOW" "$SHOW/films.csv"
 ```
 
-The [audit](audit.py) checks the capture records and orders packets by presentation time. It requires a keyframe at the start, an exact 60 Hz timeline and one decoded image per recorded frame. FFmpeg uses software decoding and area scaling to 480 × 270 RGB. Each difference is the mean absolute change across pixels and channels on a scale of 0 to 255. `identical` counts identical successive reductions. `biggest_step_to` names the second frame of the largest change, counting from zero. `pair_step` locates the largest difference between the encoded take and the matched native film in `paired_to`. The Cycles reference, join and long watch have no paired score.
+The [audit](audit.py) checks the capture records and orders packets by presentation time. It requires a keyframe at the start, an exact 60 Hz timeline and one decoded image per recorded frame. FFmpeg uses software decoding and area scaling to 480 × 270 RGB. It interpolates chroma at full output resolution during the BT.709 conversion so that the same grey maps to the same level at even and odd widths. Each difference is the mean absolute change across pixels and channels on a scale of 0 to 255. `identical` counts identical successive reductions. `biggest_step_to` names the second frame of the largest change, counting from zero. `pair_step` locates the largest difference between the encoded take and the matched native film in `paired_to`. The Cycles reference, join and long watch have no paired score.
 
 For panoramas, the audit scales both the canvas and each panel to one eighth of the original width and height. At each frame it compares the corresponding region in the overview with the individual film. A 4K panel becomes 480 × 270. The portrait panel becomes 180 × 320. It rejects a mean difference above two levels on any panel at any frame. The [crossing check](../README.md#prepare) compares the original rendered pixels at the join before encoding.
 
