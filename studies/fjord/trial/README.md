@@ -107,6 +107,18 @@ For a mixed-rate trial, use `--cap` to change the cap without changing the outpu
 python3 windows.py "$PLAYER" "$PACK" "$RUN/portrait72" --layouts portrait --refresh 60 144 --cap 72 --warmup 60 --seconds 300 --feedback
 ```
 
+### The cost of a closer crow
+
+Keep a native executable and its matching pack from each art revision. The comparison needs a Vulkan device with timestamp queries. Run it without any other trial, recording or encoding.
+
+```sh
+python3 plumage.py "$TRIAL_PLAYER" "$TRIAL_PACK" "$PLAYER" "$PACK" "$RUN/feathers"
+```
+
+[The comparison](plumage.py) alternates which build runs first in six pairs per shot. It follows an undirected crossing under the Moon with both cameras and a dense bank in The Gathering. Each process warms up for 120 frames and draws the next 360 measured frames at 3840 × 2160, uncapped, with a 60 Hz world step. The tool requires full detail, the same frame plan for all twelve runs of a shot and one pair of GPU timestamps per measured frame.
+
+`builds.json` identifies the two executables and packs. `plumage.csv` includes the per-run GPU scene times, serial work and completion intervals. Compare within each pair. The 359 intervals per run exclude the first frame, and a serial interval is separate from the gap between displayed pictures.
+
 ### Hold a panorama
 
 Use [live_wall.py](live_wall.py) with grim and wtype. This check runs separately from the timing trials.
