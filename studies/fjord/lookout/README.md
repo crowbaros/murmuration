@@ -32,6 +32,8 @@ The fixed version of the profile leaves extra room above the head for later visi
 
 After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
 
+For the complete departure, [The Witness](../trial/screening/README.md#the-witness) follows the living scene past the portrait. Compare a moving shot with the view from shore, study the first stroke in slow motion or continue in the live player.
+
 ## Choose a live view
 
 The optional [GTK 4 launcher](watch.py) opens a native flight. Put the trusted `fjord` executable and its matching `Fjord.pack` in one directory. Use Python 3.11 or newer, with PyGObject and GTK 4 for the window. From this directory run these commands, substituting the player folder for `$PLAYER_DIR`.

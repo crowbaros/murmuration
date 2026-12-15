@@ -160,6 +160,33 @@ Follow **Measure a desk** in Horizons to open **Sightlines.html**. The first exa
 
 The [calculator](sightlines.html) fits one flat picture to all the measured edges. It starts with the highest pixel density and lowers the common density if necessary to stay within the player’s manual canvas limits of 16,384 per axis and 48 million pixels. It rounds each boundary once. Each output still draws at its own resolution. The examples use invented dimensions. Check the result on the intended desk. Curved or angled displays need a different projection. Recheck the output order after a layout change. The page never reads monitor information or changes a desktop setting.
 
+## The Witness
+
+The native study starts at the [Lookout](../../lookout/README.md) and stays with the same crow through takeoff. The camera can stay on shore. In the long visit a passing flock takes on the shape of the bird. The opening is directed. The later bank follows the inlet clock.
+
+| Choose | Length at 60 fps | What to inspect |
+| --- | --- | --- |
+| A Sky in Its Image | 144 s | The exit from the ledge, the lowered head at 110.43 s and the passer at 126.25 s |
+| Last Gold | 48 s | The eye in profile and the near wing crossing the sky in the fixed camera |
+| The First Stroke | 15 s | The same light, with three views of the flight from 33.75 to 36.25 world seconds |
+
+From the trial directory, use a fresh output directory and the matching [native player and pack](../../native/README.md#build). The recording needs Python with NumPy and Pillow, FFmpeg, ffprobe and a working Vulkan device. It can run without a Wayland session.
+
+```sh
+python -m screening.witness "$OUTPUT" --binary "$PLAYER" --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT"
+```
+
+The encoder defaults to libx264. Add `--codec h264_nvenc` where supported. Each movie uses the same codec throughout. Keep the files in **segments** for recovery at the next section. Try `--only flight` for one moving take of The First Stroke. The other takes are `shore`, `detail`, `sky`, `sky-shore`, `ember` and `ember-shore`. Running the full command again checks the completed movies against their settings, executable and pack, then decodes each take and draws fresh stills. Keep logs, work files and full-size recordings outside Git.
+
+Each 3840 × 1600 movie is a silent offline render. The long takes advance one sixtieth of a second per picture. The First Stroke draws 360 pictures per world second and plays them at one sixth speed. The moving, fixed and close views use 24, 32 and 64 linear-light samples per picture respectively, with a 126° shutter. See [native exposure](../../native/README.md#follow-a-wing-through-an-exposure) for the sampling method.
+
+The check reads all 25,740 frames. It verifies the presentation times, keyframe spacing and length, tests adjacent RGB frames at 768 × 320 for repeats and compares 245 separately drawn pictures, including both sides of every section boundary. Mean absolute error must be below three levels on an eight-bit scale for each comparison. A difference alone cannot establish smooth movement. Inspect the shoulder, wrist, toe clearance and the ends of the feathers. Review the distant flock in motion as well.
+
+Open **The Witness.html** with an H.264-capable browser. Try `#sky/6626/flight`, `#gold/339/shore` or `#stroke/384/detail`. Press **C** to switch camera at the same instant or use the arrows to step a movie frame. Choose a mark to load an original PNG. Pausing saves the chapter, frame and camera in the address. The Node check needs jsdom and simulates the media events.
+
+Place a matching **The Fjord.html** beside the gallery to continue in WebGL. A matching **fjord** and **Fjord.pack** in that directory enable commands for native playback and still capture. Add **README.md** and **CREDITS.txt** for local notices. Run `python -m screening.witness "$OUTPUT" --pack "$PACK" --assemble` to verify stored film and picture records and regenerate the page. This step can use recordings from separate native builds sharing one pack. Each movie keeps its own build digest. A replay takes the time from the selected frame, including on the last picture of a slow take. The world resumes its usual pace.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.

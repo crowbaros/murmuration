@@ -177,11 +177,11 @@ def child(command, **kw):
             wayland.stop(player)
 
 
-def native_command(args, shot):
+def native_command(args, shot, *, picture=None):
     width, height = shot.get("canvas", (shot["width"], shot["height"]))
     cmd = [
         args.binary,
-        "record",
+        "still" if picture is not None else "record",
         "--pack",
         args.pack,
         "--size",
@@ -189,8 +189,6 @@ def native_command(args, shot):
         "--stats",
         "--fps",
         str(shot["fps"]),
-        "--frames",
-        str(shot["frames"]),
         "--seed",
         str(shot["seed"]),
         "--moment",
@@ -198,6 +196,10 @@ def native_command(args, shot):
         "--at",
         str(shot["at"]),
     ]
+    if picture is None:
+        cmd.extend(["--frames", str(shot["frames"])])
+    else:
+        cmd.extend(["--output", picture])
     if shot["cue"]:
         cmd.extend(["--cue", shot["cue"]])
     if "panels" in shot:
@@ -422,13 +424,15 @@ def span(args, film, fixed):
     print(name, "verified", len(files), "films", flush=True)
 
 
-def record(args, film, fixed, env):
+def record(args, film, fixed, env, *, section=None):
     if film.layout:
         return span(args, film, fixed)
     name = film.stem(args.engine, fixed)
     final = args.output / "films" / (name + ".mp4")
     shot = film.shot(fixed)
-    length = SECTION.get(args.engine, shot["frames"])
+    length = SECTION.get(args.engine, shot["frames"]) if section is None else section
+    if length < 1:
+        raise ValueError("At least one frame per section is required")
     if args.engine == "unreal" and shot.get("exposures", 1) > 1:
         length = 12 * RATE
     if args.engine == "native" and shot.get("exposures", 1) > 1:

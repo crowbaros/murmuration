@@ -1,0 +1,182 @@
+import fs from 'node:fs'
+import { JSDOM, VirtualConsole } from 'jsdom'
+import { pathToFileURL, fileURLToPath } from 'node:url'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+
+const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
+const folder = process.argv[2]
+const file = path.join(folder, 'The Witness.html')
+const source = fs.readFileSync(file, 'utf8')
+const present = (n) => fs.existsSync(path.join(folder, n))
+const commands = present('fjord') && present('Fjord.pack')
+const browser = present('The Fjord.html')
+assert(!/__VIEWS__|__OPTIONS__|__LINKS__/.test(source))
+const errors = []
+const log = new VirtualConsole()
+log.on('jsdomError', (e) => errors.push(e.message))
+const shots = [
+  ['sky', 'flight', 'sky'],
+  ['sky', 'shore', 'sky-shore'],
+  ['gold', 'flight', 'ember'],
+  ['gold', 'shore', 'ember-shore'],
+  ['stroke', 'flight', 'flight'],
+  ['stroke', 'shore', 'shore'],
+  ['stroke', 'detail', 'detail'],
+]
+const read = (stem) =>
+  JSON.parse(fs.readFileSync(path.join(folder, 'films', stem + '.json'), 'utf8')).shot
+const context = (start, reduced, feedback) => {
+  const doc = new JSDOM(source, {
+    url: pathToFileURL(file).href + start,
+    pretendToBeVisual: true,
+    runScripts: 'outside-only',
+    virtualConsole: log,
+  })
+  const w = doc.window
+  const el = (id) => w.document.getElementById(id)
+  w.matchMedia = () => ({ matches: reduced })
+  const video = el('movie')
+  video.load = () => {
+    video.currentTime = 0
+  }
+  video.pause = () => {
+    video.running = false
+  }
+  video.play = () => {
+    video.running = true
+    return Promise.resolve()
+  }
+  if (feedback)
+    video.requestVideoFrameCallback = (fn) => {
+      video.tick = fn
+    }
+  const meta = () => {
+    const stem = path.basename(fileURLToPath(video.src), '.mp4')
+    Object.defineProperty(video, 'duration', { value: read(stem).frames / 60, configurable: true })
+    video.onloadedmetadata()
+  }
+  const key = (k) =>
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, cancelable: true }))
+  const go = (n) => {
+    el('scrub').value = n
+    el('scrub').dispatchEvent(new w.Event('input'))
+  }
+  w.eval(w.document.querySelector('script').textContent)
+  return { el, video, w, meta, key, go }
+}
+let checks = 0
+function verify(e, chapter, lens, stem, shot, n, paused = true) {
+  const { el, video, w } = e
+  assert(video.src.endsWith('/films/' + stem + '.mp4'))
+  assert.equal(el('clip').href, video.src)
+  assert.equal(el('status').hidden, true)
+  assert.equal(Number(el('scrub').max), shot.frames - 1)
+  assert.equal(Number(el('scrub').value), n)
+  assert.equal(el('live').hidden, !browser)
+  assert.equal(el('clock').hidden, !browser)
+  assert.equal(el('command').hidden, !commands)
+  if (paused) assert.equal(w.location.hash, '#' + [chapter, n, lens].join('/'))
+  const offset = shot.at + n / shot.fps
+  const at = 1797347401
+  const url = new URL(el('live').href)
+  const params = new URLSearchParams(url.hash.slice(1))
+  assert(params.has(shot.cue))
+  assert.equal(Number(params.get('seed')), shot.seed)
+  assert.equal(Number(params.get('moment')), shot.moment)
+  const clock = transport(params, false, at)
+  assert(clock.options.cue)
+  assert.equal(clock.options.locked, shot.locked)
+  for (const t of [0, 0.75, 782])
+    assert(Math.abs(clock.current(at + t) - shot.moment - offset - t) < 1e-6)
+  for (const [id, head] of [
+    ['native', './fjord --adaptive'],
+    ['png', './fjord still'],
+  ]) {
+    const cmd = el(id).textContent
+    assert(cmd.startsWith(head + ' '))
+    const args = cmd.split(' ')
+    const arg = (k) => args[args.indexOf('--' + k) + 1]
+    assert.equal(Number(arg('moment')), shot.moment)
+    assert.equal(Number(arg('seed')), shot.seed)
+    assert.equal(arg('cue'), shot.cue)
+    assert.equal(args.includes('--locked'), shot.locked)
+    assert(Math.abs(Number(arg('at')) - offset) < 1e-8)
+    if (id === 'png' && shot.fps === 360) {
+      for (const k of ['fps', 'exposures', 'shutter']) assert.equal(Number(arg(k)), shot[k])
+    } else assert(!args.includes('--exposures'))
+  }
+  checks++
+}
+for (const [chapter, lens, stem] of shots) {
+  const shot = read(stem)
+  for (const feedback of [false, true]) {
+    const e = context('#' + chapter + '/0/' + lens, false, feedback)
+    const { meta, w, key, el, go, video } = e
+    meta()
+    const test = (n, paused) => verify(e, chapter, lens, stem, shot, n, paused)
+    test(0)
+    for (const b of el('steps').children) {
+      b.click()
+      const n = Number(el('scrub').value)
+      test(n)
+      assert(!el('poster').hidden)
+      assert.equal(el('photo').href, el('poster').src)
+      assert(el('poster').src.endsWith('/' + stem + '-' + n + '.png'))
+      assert(fs.existsSync(fileURLToPath(el('poster').src)))
+      assert(fs.existsSync(fileURLToPath(b.querySelector('img').src)))
+      assert.equal(b.getAttribute('aria-pressed'), 'true')
+    }
+    for (const n of [1, 17, 63, shot.frames - 2, shot.frames - 1]) {
+      go(n)
+      test(n)
+      assert(Math.abs(video.currentTime * 60 - n) < 0.1)
+    }
+    key('ArrowRight')
+    test(shot.frames - 1)
+    key('ArrowLeft')
+    test(shot.frames - 2)
+    go(55)
+    el('rate').click()
+    el('run').click()
+    assert.equal(video.playbackRate, 0.5)
+    video.currentTime = 89 / 60
+    if (feedback) video.tick(0, { mediaTime: 89 / 60 })
+    else video.ontimeupdate()
+    test(89, false)
+    key('c')
+    meta()
+    assert(video.running)
+    assert.equal(Number(el('scrub').value), 89)
+    const count = el('cameras').children.length
+    for (let i = 1; i < count; i++) {
+      key('c')
+      meta()
+    }
+    assert(video.running)
+    video.currentTime = shot.frames / 60
+    video.onended()
+    test(shot.frames - 1)
+    assert.equal(el('run').textContent, 'Replay')
+    el('run').click()
+    test(0)
+    assert(video.running)
+    video.onerror()
+    assert(!el('status').hidden)
+    el('steps').children[1].click()
+    assert(!el('poster').hidden)
+    w.close()
+  }
+}
+for (const [hash, reduced, expected] of [
+  ['', true, '#sky/0/shore'],
+  ['#unknown/10/deep', false, '#sky/10/flight'],
+  ['#stroke/9000/detail', true, '#stroke/899/detail'],
+]) {
+  const e = context(hash, reduced, true)
+  e.meta()
+  assert.equal(e.w.location.hash, expected)
+  e.w.close()
+}
+assert.deepEqual(errors, [])
+console.log(checks, 'checked frame positions across seven movies and two playback clocks')
