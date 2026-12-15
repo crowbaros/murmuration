@@ -108,6 +108,23 @@ Native films longer than two minutes keep completed two-minute sections under `s
 
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `evidence/README.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. To show the Vulkan commands, include a trusted executable `Watch` launcher that forwards arguments to the adjacent `fjord` executable with the matching `Fjord.pack`. The builder checks the pack against the recordings. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
 
+## Two unprompted flights
+
+These separate Unreal 5.9 recordings follow the world clock at 3840 × 1600, 60 frames a second. They use the [photographic exposure settings](../../unreal/README.md#photograph-a-wing-stroke). Against the Current uses seven samples over 54 degrees for the fast crossing. Into the Pines uses seven over 84 degrees. The regular comparison records one instant per picture.
+
+| Flight | World start | Duration | Look for |
+| --- | ---: | ---: | --- |
+| Against the Current | 387108 | 1:12 | The Great Crow faces right at 0:24.43. At 0:40.25 the Witness crosses to the left. |
+| Into the Pines | 358914 | 3:24 | The face turns at 0:17 and looks out at 0:22.18. The moving camera passes the trees at 2:09. |
+
+Run from the trial directory. Choose a fresh destination for a different build. The command makes twenty PNGs, then four silent films, with the moving camera and the fixed view from shore. Use `--stills-only` to stop after the pictures. Run again with the same options to reuse verified files. The default encoder is libx264. Set `--codec h264_nvenc` to encode on a compatible NVIDIA GPU.
+
+```bash
+python -m screening.visits "$OUT" --pack "$PACK" --unreal "$GAME"
+```
+
+The recorder sets the clock and leaves the cue empty. To keep watching after the first recording, run the native player with `--moment 387108 --at 72`, Unreal with `-FjordMoment=387108 -FjordAt=72` or open the continuous flight at `#from=387180`. For the second recording the next instant is 359118. Keep the same camera and aspect ratio to match the composition. The live players draw one instant at a time and continue beyond the recorded intervals.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.
