@@ -86,6 +86,16 @@ python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/wide" --unreal "$GAME" --si
 
 The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `--hz` to change the refresh and cap together. Choose a new destination for every run. Each case checks the opening and closing pipeline counts, world time, dimensions and detail. Native logs the time of its presentation call. Godot logs when the flight texture is ready for the engine to submit. Unreal uses Vulkan FIFO presentation and logs the end of scene commands before presentation. The client timestamps mark different stages. Compare the **presentation** results, taken from the same Wayland protocol in all three players. Only frames from the flight request feedback. Initial window setup is outside the sample. The compositor must account for every measured request, including discards.
 
+### Power during live playback
+
+Both `playback.py` and `windows.py` accept `--sensors`. Before each flight, the harness sets the output modes and samples the black desktop for a minute. Use `--baseline` for another length in seconds. It starts a second log after the player reports the first picture. Warmup contributes to the flight but stays out of the energy estimate. There can be a small offset between the readiness message and the first logged frame. Check the sample count against the measured seconds. The compositor continues to work during the trial.
+
+For twenty minutes in each player on the same virtual 4K60 output, use the following command. Add `--engine native`, `--engine godot` or `--engine unreal` for a single run. Keep separate output directories. Each flight starts in Blue hour and continues through warmup, so measurement starts one world minute later than in the serial completion test.
+
+```sh
+python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/live" --unreal "$GAME" --cues encounter --warmup 60 --seconds 1200 --sensors
+```
+
 ### Open flight
 
 Use `--moment` to let the world choose the route. The default test stages The Gathering. The following two trials open the same stretch of sky across a pair of 4K outputs. The clock keeps running through warmup. The second flight omits spectacles. Compare the quiet intervals, the gaps at the joins and the shared presentation times across both runs.

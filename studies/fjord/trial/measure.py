@@ -103,13 +103,19 @@ def sensors(path):
         yield sample
 
 
-def baseline(folder, seconds):
-    print("Ambient GPU", seconds, "s", flush=True)
-    with sensors(folder / "ambient.csv") as sample:
+def sample_for(path, seconds, player=None):
+    with sensors(path) as sample:
         start = time.monotonic()
         for index in range(seconds):
-            sample()
+            if player is not None and player.poll() is not None:
+                raise RuntimeError("The player exited during measurement")
+            sample(player.pid if player is not None else None)
             time.sleep(max(0, start + index + 1 - time.monotonic()))
+
+
+def baseline(folder, seconds):
+    print("Ambient GPU", seconds, "s", flush=True)
+    sample_for(folder / "ambient.csv", seconds)
 
 
 def measure(args, job, engine, env):

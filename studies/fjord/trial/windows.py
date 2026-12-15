@@ -3,12 +3,13 @@ import json
 import math
 import subprocess
 import tempfile
+import time
 from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
-from measure import sha, wayland
-from report import cadence, distribution, rows
+from measure import baseline, sample_for, sha, wayland
+from report import cadence, distribution, live_sensors, rows
 
 LAYOUTS = {
     "uhd": (60, [(3840, 2160, 60, 1)], []),
@@ -204,7 +205,21 @@ def direction(moment, natural):
     return flags
 
 
-def watch(cmd, env, log_path, markers, duration):
+def live_options(parser, warmup):
+    parser.add_argument("--seconds", type=int, default=60)
+    parser.add_argument("--warmup", type=int, default=warmup)
+    parser.add_argument("--sensors", action="store_true")
+    parser.add_argument("--baseline", type=int, default=60)
+    args = parser.parse_args()
+    if args.seconds < 1 or args.warmup < 0 or args.baseline < 1:
+        parser.error("Invalid duration")
+    return args
+
+
+def watch(cmd, env, log_path, markers, args):
+    duration = args.warmup + args.seconds
+    if args.sensors:
+        baseline(log_path.parent, args.baseline)
     with (
         log_path.open("w") as log,
         subprocess.Popen(cmd, env=env, stdout=log, stderr=log) as player,
@@ -218,8 +233,11 @@ def watch(cmd, env, log_path, markers, duration):
                 "Missing initial frame",
                 timeout=30,
             )
+            deadline = time.monotonic() + duration + 0.6
+            if args.sensors:
+                sample_for(log_path.parent / "sensors.csv", duration, player)
             try:
-                player.wait(timeout=duration + 0.6)
+                player.wait(timeout=max(0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
                 subprocess.run(
                     ["wtype", "-s", "150", "-k", "Escape", "-s", "150"],
@@ -231,6 +249,9 @@ def watch(cmd, env, log_path, markers, duration):
                 raise RuntimeError("Presentation trial did not close cleanly")
         finally:
             wayland.stop(player)
+    if args.sensors:
+        return live_sensors(log_path.parent, args.warmup, args.seconds)
+    return {}
 
 
 def exercise(args, folder, layout, env, flight):
@@ -255,8 +276,9 @@ def exercise(args, folder, layout, env, flight):
     if feedback:
         cmd.extend(["--feedback", feedback])
     markers = [f"panel={i} frame=1 " for i in range(len(outputs))]
-    watch(cmd, env, log_path, markers, args.seconds + args.warmup)
+    readings = watch(cmd, env, log_path, markers, args)
     return {
+        **readings,
         "cap": cap,
         "extra": extra,
         "panels": review(table, modes, cap, args.warmup, args.seconds, feedback),
@@ -270,16 +292,12 @@ def main():
     parser.add_argument(
         "--layouts", nargs="+", choices=list(LAYOUTS), default=list(LAYOUTS)
     )
-    parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--feedback", action="store_true")
-    parser.add_argument("--warmup", type=int, default=10)
     parser.add_argument(
         "--moment", type=float, help="Start undirected flight at this world time"
     )
     parser.add_argument("--natural", action="store_true", help="Omit spectacles")
-    args = parser.parse_args()
-    if args.seconds < 1 or args.warmup < 0:
-        parser.error("Invalid duration")
+    args = live_options(parser, warmup=10)
     try:
         flight = direction(args.moment, args.natural)
     except ValueError as error:

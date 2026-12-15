@@ -9,7 +9,7 @@ import unreal_player
 from builds import player_builds, sha
 from measure import godot_command, order, players, wayland
 from shots import SHOTS, SIZES
-from windows import configure, review, watch
+from windows import configure, live_options, review, watch
 
 CUES = ("encounter", "gathering", "passage", "awakening", "eclipse", "landing")
 MOMENTS = {shot.cue: shot.moment for shot in SHOTS if shot.cue in CUES}
@@ -94,7 +94,7 @@ def take(args, engine, cue, size):
         modes = configure(env, [(*SIZES[size], args.hz, 1)])
         if engine == "unreal":
             env = unreal_player.environment(env)
-        watch(cmd, env, log, [READY[engine]], args.seconds + args.warmup)
+        readings = watch(cmd, env, log, [READY[engine]], args)
     if engine == "unreal":
         unreal_player.verify(log.read_text(), sha(args.pack))
     (panel,) = review(
@@ -120,6 +120,7 @@ def take(args, engine, cue, size):
         flush=True,
     )
     return {
+        **readings,
         "engine": engine,
         "cue": cue,
         "size": size,
@@ -137,7 +138,7 @@ def run(args):
         "hz": args.hz,
         "runs": [],
     }
-    engines = players(args.unreal)
+    engines = [args.engine] if args.engine else players(args.unreal)
     for i, (size, cue) in enumerate(product(args.sizes, args.cues)):
         for engine in order(engines, i):
             summary["runs"].append(take(args, engine, cue, size))
@@ -159,9 +160,8 @@ if __name__ == "__main__":
         default=CUES[:3],
     )
     parser.add_argument("--hz", type=int, choices=[30, 60, 75, 120, 144], default=60)
-    parser.add_argument("--warmup", type=int, default=3)
-    parser.add_argument("--seconds", type=int, default=60)
-    options = parser.parse_args()
-    if options.seconds < 1 or options.warmup < 0:
-        parser.error("Invalid duration")
+    parser.add_argument("--engine", choices=["native", "godot", "unreal"])
+    options = live_options(parser, warmup=3)
+    if options.engine == "unreal" and not options.unreal:
+        parser.error("--unreal is required for this run")
     run(options)

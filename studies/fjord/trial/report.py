@@ -110,6 +110,14 @@ def sensors(file, start, duration, ambient=None):
     return result
 
 
+def live_sensors(folder, warmup, seconds):
+    ambient = sensors(folder / "ambient.csv", 0, math.inf)
+    active = sensors(folder / "sensors.csv", warmup, seconds, ambient)
+    if not ambient or not active:
+        raise ValueError("Missing ambient or live samples")
+    return {"ambient": ambient, "sensors": active}
+
+
 def summarize(folder, meta, ambient):
     request = meta["shot"]
     fps = request["fps"]
