@@ -1,9 +1,11 @@
 import struct
 
 import numpy as np
-from air_check import ASPECTS, Screen, margin
-from feathers import OUT, POINT
 from scipy.spatial import cKDTree
+
+from air_check import ASPECTS, Projection, Screen, margin
+from extension import AIRSTREAM
+from feathers import OUT, POINT
 from scope import Scope
 
 
@@ -11,7 +13,10 @@ class Surface:
     def __init__(self):
         src = (OUT / "ledge.bin").read_bytes()
         count, _ = struct.unpack_from("<II", src)
-        rock = np.frombuffer(src, POINT, count=count, offset=8)["where"] / 28000
+        vertices = np.frombuffer(src, POINT, count=count, offset=8)
+        xy = vertices["where"][:, :2]
+        self.boundary = vertices[((xy == xy.min(0)) | (xy == xy.max(0))).any(axis=1)]
+        rock = vertices["where"] / 28000
         nx = len(np.unique(rock[:, 0]))
         x, y, self.z = rock.reshape(nx, -1, 3).transpose(2, 0, 1)
         self.x = x[:, 0]
@@ -31,6 +36,36 @@ class Surface:
             a + u * (b - a) + v * (c - a) + np.maximum(0, u + v - 1) * (d - b - c + a)
         )
         return np.where((u >= 0) & (v >= 0) & (u <= 1) & (v <= 1), z - level, np.inf)
+
+
+def edge(source, rock, views):
+    rim = Projection(source.ctx, rock.boundary, np.zeros(len(rock.boundary), AIRSTREAM))
+    original = source.size
+    closest = (np.inf,)
+    for size in [(512, 1650), *ASPECTS]:
+        source.size = size
+        for fixed in (False, True):
+            for view, times in views.items():
+                for t in times:
+                    shot = source.fetch(t, 691, view, locked=fixed)
+                    uv, _ = rim.project(shot)
+                    clearance = float(uv[:, 1].min()) - 1
+                    closest = min(closest, (clearance, view, size, t, fixed))
+    source.size = original
+    print("Rim clearance below the frame", closest, flush=True)
+    assert closest[0] > 0.01, closest
+
+
+def shoreline(source, rock):
+    edge(
+        source,
+        rock,
+        {
+            "landing": (1.1, 7.12, 9.6, 16.7, 27.4, 29.2),
+            "roost": (1.0, 11.0, 18.4, 22.6),
+            "last": (19.6, 23.6, 30.8, 35.4),
+        },
+    )
 
 
 def shadows(rock):
@@ -184,6 +219,7 @@ def main():
     try:
         test = Screen(source.ctx)
         rock = Surface()
+        shoreline(source, rock)
         grip(rock)
         shadows(rock)
         low, seeds, times = contact(source, test, rock, SEEDS)

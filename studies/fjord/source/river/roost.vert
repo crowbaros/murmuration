@@ -39,6 +39,29 @@ void main() {
     kind = tag % 32;
     vec3 p = aLocation.xyz / 28000.;
     vec3 n = aNormal.xyz / 127.;
+    vec2 skirt = vec2(.0);
+    if (region == 5) {
+        vec2 span = vec2(.95846, .65);
+        vec2 reach = (p.xy + vec2(.15231, .06539)) / span;
+        vec2 bevel = clamp((abs(reach) - .674) / .326, .0, 1.);
+        vec2 fall = bevel * bevel * bevel;
+        float depth = max(3.42, 1.68 * uWorld.w / uWorld.z);
+        float slope = depth * (fall.x + fall.y - fall.x * fall.y);
+        vec2 gradient = (3. * depth / .326) * sign(reach) * bevel * bevel / span;
+        n.xy += n.z * gradient * (1. - fall.yx);
+        skirt = .317 * slope * reach;
+        p.z -= slope;
+        float adjust = .069 * sin(5.41 * p.y) + .053 * p.y;
+        float shelf = slope + adjust;
+        float ridge = smoothstep(.319, .447, shelf) + .55 * smoothstep(.89, 1.13, shelf);
+        float crack = 4.91 * slope + 3.6 * p.y;
+        float drift = .299 * reach.x - .097;
+        float flake = slope * drift + .048 * (sin(crack) - sin(3.6 * p.y));
+        p.x += flake + .177 * reach.x * ridge;
+        n.x /= 1. + (slope * .299 + .177 * ridge) / span.x;
+        n.z += n.x * (drift + .236 * cos(crack));
+        n = normalize(n);
+    }
     vec3 original = p;
     float weight = aBend.y / 127.;
     float head = aBend.x / 127.;
@@ -166,7 +189,7 @@ void main() {
     toLens = eye - world;
     dorsal = mix(1., dot(normalize(toLens), spin(uBody, back)), uReach.x);
     exposure = mix(aLight / 63., vec2(.7995), region == 3 ? uReach.x * .81 : .0);
-    signal = aBarb / 16384.;
+    signal = aBarb / 16384. + skirt;
     vane = vec3(aBend.w, aSpread.w, aNormal.w) / 127.;
     localPosition = original;
     vec2 xy = raster(project(world)) * 2. - 1.;

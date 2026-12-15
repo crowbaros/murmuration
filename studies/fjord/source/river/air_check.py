@@ -2,17 +2,45 @@ import struct
 
 import moderngl as gl
 import numpy as np
+
 from extension import AIRSTREAM
 from feathers import OUT, POINT
 from scope import Scope, shader
 
 
-class Screen:
-    def __init__(self, ctx, collar=False):
+class Projection:
+    def __init__(self, ctx, attrs, shape):
         program = ctx.program(
             vertex_shader=shader("roost.vert"), varyings=["gl_Position", "toLens"]
         )
         self.program = program
+        self.count = len(attrs)
+        points = ctx.buffer(attrs)
+        target = ctx.buffer(shape)
+        self.va = ctx.vertex_array(
+            program,
+            [
+                (points, "4i2 8x 4i1 4x", "aLocation", "aBend"),
+                (target, "3i2 4x", "aLift"),
+            ],
+        )
+        self.buf = ctx.buffer(reserve=self.count * 28)
+        self.fb = ctx.empty_framebuffer((8, 8))
+        self.fb.use()
+
+    def project(self, shot):
+        for k, v in {**shot["common"], **shot["vigil"]}.items():
+            if k in self.program:
+                self.program[k].value = v
+        self.va.transform(self.buf, mode=gl.POINTS, vertices=self.count)
+        a = np.frombuffer(self.buf.read(), "f").reshape(-1, 7)
+        assert np.isfinite(a).all() and a[:, 3].min() > 0.25
+        uv = a[:, :2] / a[:, 3:4] * [0.5, -0.5] + 0.5
+        return uv, a[:, 4:7]
+
+
+class Screen(Projection):
+    def __init__(self, ctx, collar=False):
         src = (OUT / "roost.bin").read_bytes()
         count, _ = struct.unpack_from("<II", src)
         attrs = np.frombuffer(src, POINT, count=count, offset=8)
@@ -41,29 +69,7 @@ class Screen:
         self.fingers = kind[chosen] == 18
         self.wings = region[chosen] == 3
         self.tail = region[chosen] == 2
-        self.count = np.count_nonzero(chosen)
-        points = ctx.buffer(attrs[chosen].copy())
-        target = ctx.buffer(shape[chosen].copy())
-        self.va = ctx.vertex_array(
-            program,
-            [
-                (points, "4i2 8x 4i1 4x", "aLocation", "aBend"),
-                (target, "3i2 4x", "aLift"),
-            ],
-        )
-        self.buf = ctx.buffer(reserve=self.count * 28)
-        self.fb = ctx.empty_framebuffer((8, 8))
-        self.fb.use()
-
-    def project(self, shot):
-        for k, v in {**shot["common"], **shot["vigil"]}.items():
-            if k in self.program:
-                self.program[k].value = v
-        self.va.transform(self.buf, mode=gl.POINTS, vertices=self.count)
-        a = np.frombuffer(self.buf.read(), "f").reshape(-1, 7)
-        assert np.isfinite(a).all() and a[:, 3].min() > 0.25
-        uv = a[:, :2] / a[:, 3:4] * [0.5, -0.5] + 0.5
-        return uv, a[:, 4:7]
+        super().__init__(ctx, attrs[chosen], shape[chosen])
 
 
 def margin(p):
