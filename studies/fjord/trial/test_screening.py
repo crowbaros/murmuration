@@ -13,6 +13,7 @@ from screening.capture import (
     encode,
     native_command,
     record,
+    sections,
     segments,
     verify,
     write_godot,
@@ -103,6 +104,34 @@ class Screening(unittest.TestCase):
                 self.assertEqual(command[command.index("--at") + 1], "788")
             for at in (812, 989):
                 self.assertIn(at, [t for _, t in film.marks])
+
+    def test_the_shutter_preserves_the_sampling_clock_through_each_section(self):
+        args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
+        shot = {
+            "cue": "lookout",
+            "moment": 45694,
+            "at": 33.75,
+            "seed": 9801,
+            "width": 3840,
+            "height": 1600,
+            "fps": 360,
+            "frames": 900,
+            "locked": True,
+        }
+        self.assertNotIn("--exposures", native_command(args, shot))
+        shot.update(exposures=24, shutter=168)
+        count = 0
+        for part in sections(shot, 120):
+            command = native_command(args, part)
+            for key, value in [
+                ("fps", 360),
+                ("exposures", 24),
+                ("shutter", 168),
+                ("at", 33.75 + count / 360),
+            ]:
+                self.assertEqual(command[command.index(f"--{key}") + 1], str(value))
+            count += part["frames"]
+        self.assertEqual(count, shot["frames"])
 
     def test_native_handoff_needs_a_player_and_the_recorded_pack(self):
         with tempfile.TemporaryDirectory() as tmp:

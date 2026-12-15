@@ -205,6 +205,10 @@ def native_command(args, shot):
         cmd.extend(["--panels", panels])
     if shot["locked"]:
         cmd.append("--locked")
+    if shot.get("exposures", 1) > 1:
+        cmd.extend(["--exposures", str(shot["exposures"])])
+        if "shutter" in shot:
+            cmd.extend(["--shutter", str(shot["shutter"])])
     return cmd
 
 
@@ -294,7 +298,8 @@ def pipe_frames(args, shot, log, encoder):
         child(encoder, stdin=player.stdout, stderr=log) as sink,
     ):
         player.stdout.close()
-        if sink.wait(timeout=max(120, shot["frames"] * 1.5)) or player.wait(timeout=30):
+        work = shot["frames"] * shot.get("exposures", 1)
+        if sink.wait(timeout=max(120, work * 1.5)) or player.wait(timeout=30):
             raise RuntimeError("Error exporting native frames")
 
 
@@ -426,6 +431,8 @@ def record(args, film, fixed, env):
     length = SECTION.get(args.engine, shot["frames"])
     if args.engine == "unreal" and shot.get("exposures", 1) > 1:
         length = 12 * RATE
+    if args.engine == "native" and shot.get("exposures", 1) > 1:
+        length = min(length, 2 * RATE)
     rec = {"engine": args.engine, "shot": shot, "codec": args.codec}
     if film.name == "crossing":
         folder = args.output / "crossing"

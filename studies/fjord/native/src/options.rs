@@ -78,6 +78,14 @@ pub struct Options {
     pub dim: bool,
     #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u32).range(1..=360),help="Frame cap or fixed capture rate")]
     pub fps: u32,
+    #[arg(long, default_value_t = 1, value_parser=clap::value_parser!(u32).range(1..=256), help="Instants of linear light per picture in still or record")]
+    pub exposures: u32,
+    #[arg(
+        long,
+        value_name = "DEGREES",
+        help = "Shutter angle for multiple exposures, default 168"
+    )]
+    pub shutter: Option<f64>,
     #[arg(long, help = "Serial completion trial without frame pacing")]
     pub uncapped: bool,
     #[arg(long,default_value_t=300,value_parser=clap::value_parser!(u32).range(1..),help="Frames in a recording or measured trial")]
@@ -230,6 +238,17 @@ impl Options {
                 || (matches!(self.task, Task::Still | Task::Record) && self.panels.len() == 1),
             "--panel-size requires still or record and exactly one crop in --panels"
         );
+        ensure!(
+            self.exposures == 1 || matches!(self.task, Task::Still | Task::Record),
+            "--exposures requires still or record"
+        );
+        if let Some(angle) = self.shutter {
+            ensure!(self.exposures > 1, "--shutter requires multiple exposures");
+            ensure!(
+                angle > 0. && angle <= 360.,
+                "shutter angle must be greater than zero and at most 360 degrees"
+            );
+        }
         let layout = self.layout()?;
         if let Some(area) = self.portrait_area {
             ensure!(
@@ -344,6 +363,45 @@ mod tests {
         };
         assert!(parse("queue.csv").is_err());
         assert!(parse("feedback.csv").is_ok());
+    }
+
+    #[test]
+    fn only_stills_and_recordings_can_hold_the_shutter_open() {
+        for bad in ["0", "257", "-1"] {
+            assert!(Options::try_parse_from(["fjord", "still", "--exposures", bad]).is_err());
+        }
+        for task in ["watch", "bench", "track", "inspect"] {
+            let options = Options::try_parse_from(["fjord", task, "--exposures", "7"]).unwrap();
+            assert!(options.check().is_err());
+        }
+        for task in ["still", "record"] {
+            for angle in ["0", "360.001", "NaN", "inf"] {
+                let options = Options::try_parse_from([
+                    "fjord",
+                    task,
+                    "--exposures",
+                    "7",
+                    "--shutter",
+                    angle,
+                ])
+                .unwrap();
+                assert!(options.check().is_err());
+            }
+            for count in ["2", "7", "256"] {
+                let options = Options::try_parse_from([
+                    "fjord",
+                    task,
+                    "--exposures",
+                    count,
+                    "--shutter",
+                    "360",
+                ])
+                .unwrap();
+                options.check().unwrap();
+            }
+            let bare = Options::try_parse_from(["fjord", task, "--shutter", "84"]).unwrap();
+            assert!(bare.check().is_err());
+        }
     }
 
     #[test]

@@ -4,6 +4,7 @@ use crate::{
     gpu::Renderer,
     options::{Options, Task},
     pack::Pack,
+    shutter::{self, Shutter},
     timing::{Timer, deadline, ms},
     world::World,
 };
@@ -26,6 +27,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     if let Some(size) = options.panel_size {
         views[0].size = size;
     }
+    let mut shutter = None;
     let mut load = crate::quality::Load::default();
     let mut flight = Flight::new(&options, &world, renderer.limit)?;
     let verbose = options.stats || options.task == Task::Bench;
@@ -83,15 +85,42 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             index
         } as f64
             / options.fps as f64;
-        let picture = flight.picture(layout.size, elapsed);
-        let plan = flight.views(&world, &picture, &views, options.samples())?;
-        let planned = Instant::now();
-        let mut encoder = renderer.device.create_command_encoder(&Default::default());
-        renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;
-        if let Some(t) = &timer {
-            t.capture(&mut encoder);
-        }
-        renderer.queue.submit([encoder.finish()]);
+        let mut tap = 0;
+        let (plan, planned) = loop {
+            let time = if options.exposures == 1 {
+                elapsed
+            } else {
+                elapsed
+                    + shutter::offset(
+                        tap,
+                        options.exposures,
+                        options.shutter.unwrap_or(168.),
+                        options.fps,
+                    )
+            };
+            let picture = flight.picture(layout.size, time);
+            let plan = flight.views(&world, &picture, &views, options.samples())?;
+            let planned = Instant::now();
+            let mut encoder = renderer.device.create_command_encoder(&Default::default());
+            renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;
+            let last = tap + 1 == options.exposures;
+            if options.exposures > 1 {
+                shutter
+                    .get_or_insert_with(|| Shutter::new(&renderer.device, &views))
+                    .add(&renderer, &mut encoder, tap, last);
+            }
+            if let Some(t) = &timer {
+                t.capture(&mut encoder);
+            }
+            renderer.queue.submit([encoder.finish()]);
+            if last {
+                break (plan, planned);
+            }
+            tap += 1;
+            if tap % 32 == 0 {
+                renderer.device.poll(wgpu::PollType::wait_indefinitely())?;
+            }
+        };
         let submitted = Instant::now();
         if trial {
             let gpu = if let Some(t) = &timer {

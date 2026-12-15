@@ -159,6 +159,28 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 - `track` evaluates the same course functions in a compute pass. A sample contains the instance index, world XYZ, normalized screen XY and an identity check. Pair the index with its band seed. Counts describe flock centres inside the panels before opacity, terrain, overlap and occlusion. The near articulated cast and reflected copies are excluded.
 - The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
 
+### Follow a wing through an exposure
+
+A still or recording normally draws one instant per frame. `--exposures` asks for 2 to 256 instants and `--shutter` sets the angle in degrees, greater than zero and at most 360. The default angle for multiple samples is 168 degrees. The [shutter](src/shutter.rs) draws the entire flight at the midpoint of each equal slice of the exposure, centred on the requested time. It averages [linear light](src/shutter.wgsl) on the GPU and reads back one sRGB picture. It costs two extra RGBA32F textures per output, or 32 bytes per rendered pixel. Check available graphics memory before a large recording.
+
+The duration in seconds is `angle / (360 × fps)`. At 60 frames per second a 90° shutter covers 1/240 second. Gentle mode advances the world at 48% speed within that interval. The first sample can precede the selected time. The foreground antialiasing setting is independent. The live view and benchmark draw one instant per frame.
+
+Watch the push from the stone at one sixth speed. The player samples 360 pictures per world second. FFmpeg presents them at 60 per second. The result runs for fifteen seconds. For the fixed camera add `--locked` and use 32 exposures. For the close view add `--locked`, choose `--cue profile` and use 64 exposures.
+
+```sh
+./fjord record --size 3840x1600 --cue lookout --moment 45694 --at 33.75 \
+  --fps 360 --frames 900 --exposures 24 --shutter 126 |
+  ffmpeg -f rawvideo -pixel_format rgba -video_size 3840x1600 -framerate 60 -i pipe:0 \
+    -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p' \
+    -c:v libx264 -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 stroke.mp4
+```
+
+The [shutter check](../trial/test_shutter.py) records the constituent instants at a higher sampling rate and computes the expected light independently in NumPy. It covers the first downstroke, gentle motion, gaps between panels and a resampled crop. Run it from the trial directory with absolute paths.
+
+```sh
+FJORD_NATIVE="$PLAYER" FJORD_PACK="$PACK" python3 -m unittest test_shutter
+```
+
 ## Check a build
 
 The [engine trial](../trial/README.md) compares the three Vulkan renderers under the same conditions. Build a [screening](../trial/screening/README.md) to compare films and stills with Blender and inspect display joins.
