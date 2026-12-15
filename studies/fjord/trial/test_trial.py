@@ -8,7 +8,7 @@ from pathlib import Path
 from measure import order, players
 from report import cadence, distribution, report, sensors
 from shots import series
-from windows import direction, review
+from windows import direction, review, settings
 
 
 class Trial(unittest.TestCase):
@@ -158,6 +158,24 @@ class Trial(unittest.TestCase):
         for moment in (-1e10, 1e10, math.inf, math.nan):
             with self.assertRaises(ValueError):
                 direction(moment, True)
+
+    def test_rate_overrides_keep_each_output_and_its_scale(self):
+        cap, outputs, flags = settings("portrait", 72, [60, 144])
+        self.assertEqual(cap, 72)
+        self.assertEqual(outputs, [(3840, 2160, 60, 1.5), (1440, 2560, 144, 1.25)])
+        self.assertEqual(flags, ["--adaptive"])
+        self.assertEqual(settings("portrait")[1][1][2], 60)
+        self.assertEqual(settings("mixed144", 72)[1][1][2], 144)
+        self.assertEqual(settings("pair", refresh=[60, 120])[0], 60)
+        for cap, rates in [
+            (361, None),
+            (0, None),
+            (60, [60]),
+            (60, [0, 144]),
+            (60, [60, 361]),
+        ]:
+            with self.assertRaises(ValueError):
+                settings("pair", cap, rates)
 
     def test_mode_and_cap(self):
         table = self.root / "windows.csv"

@@ -75,6 +75,12 @@ The report checks the requested builds, pack digests, recording lengths and worl
 
 `--feedback` also records Wayland presentation feedback. For each frame queued in the measured window, the compositor must report a timestamp or a discard. The presentation interval includes the time lost to any intervening discards. For shared submissions with multiple successful reports, skew is the difference between the earliest and latest presentation in the group. The player stays open briefly after measurement to collect pending answers. Omit this option on a compositor without `wp_presentation`. A virtual output has no physical scanout.
 
+For a mixed-rate trial, use `--cap` to change the cap without changing the output modes. Use `--refresh` to set one rate per panel in layout order. Each panel keeps its own budget based on the lower of its rate and the cap. The following command exercises a 4K display at scale 1.5 and a portrait 1440 × 2560 display at scale 1.25. Both use the same clock. Omit both overrides for the standard suite.
+
+```sh
+python3 windows.py "$PLAYER" "$PACK" "$RUN/portrait72" --layouts portrait --refresh 60 144 --cap 72 --warmup 60 --seconds 300 --feedback
+```
+
 ### Hold a panorama
 
 Use [live_wall.py](live_wall.py) with grim and wtype. This check runs separately from the timing trials.

@@ -254,8 +254,26 @@ def watch(cmd, env, log_path, markers, args):
     return {}
 
 
-def exercise(args, folder, layout, env, flight):
-    cap, outputs, extra = LAYOUTS[layout]
+def settings(layout, cap=None, refresh=None):
+    default_cap, outputs, extra = LAYOUTS[layout]
+    if cap is None:
+        cap = default_cap
+    if not 1 <= cap <= 360:
+        raise ValueError("Use a frame cap of 1 to 360 fps")
+    if refresh is not None:
+        if len(refresh) != len(outputs) or not all(1 <= hz <= 360 for hz in refresh):
+            raise ValueError(
+                f"Use one refresh rate of 1 to 360 Hz per output in {layout}"
+            )
+        outputs = [
+            (w, h, hz, scale)
+            for (w, h, _, scale), hz in zip(outputs, refresh, strict=True)
+        ]
+    return cap, outputs, extra
+
+
+def exercise(args, folder, layout, env, flight, *, cap=None, refresh=None):
+    cap, outputs, extra = settings(layout, cap, refresh)
     modes = configure(env, outputs, layout == "stacked")
     table = folder / "windows.csv"
     feedback = folder / "feedback.csv" if args.feedback else None
@@ -293,6 +311,10 @@ def main():
         "--layouts", nargs="+", choices=list(LAYOUTS), default=list(LAYOUTS)
     )
     parser.add_argument("--feedback", action="store_true")
+    parser.add_argument("--cap", type=int, help="Override the player cap in fps")
+    parser.add_argument(
+        "--refresh", type=int, nargs="+", help="Virtual refresh rates in panel order"
+    )
     parser.add_argument(
         "--moment", type=float, help="Start undirected flight at this world time"
     )
@@ -300,6 +322,8 @@ def main():
     args = live_options(parser, warmup=10)
     try:
         flight = direction(args.moment, args.natural)
+        for layout in args.layouts:
+            settings(layout, args.cap, args.refresh)
     except ValueError as error:
         parser.error(str(error))
     args.binary = args.binary.resolve()
@@ -322,7 +346,9 @@ def main():
             tempfile.TemporaryDirectory() as tmp,
             wayland.desktop(Path(tmp), folder) as env,
         ):
-            run = exercise(args, folder, layout, env, flight)
+            run = exercise(
+                args, folder, layout, env, flight, cap=args.cap, refresh=args.refresh
+            )
         result["layouts"][layout] = run
         for panel in run["panels"]:
             print(
