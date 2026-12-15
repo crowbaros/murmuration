@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "Category": "Rendering",
+  "Description": "The Fjord · Murmuration",
+  "DisableEnginePluginsByDefault": true,
+  "Plugins": [
+    { "Name": "ACLPlugin", "Enabled": true },
+    { "Name": "Cascade", "Enabled": true, "TargetAllowList": ["Editor"] }
+  ],
+  "Modules": [
+    { "Name": "FjordTrial", "Type": "Runtime", "LoadingPhase": "PostConfigInit" }
+  ],
+  "TargetPlatforms": ["Linux"]
+}

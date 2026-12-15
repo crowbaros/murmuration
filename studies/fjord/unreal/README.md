@@ -1,0 +1,58 @@
+# The Fjord in Unreal Engine 5.9
+
+A Linux [Phase II study](../../../ROADMAP.md#ii--prove) with a playable Wayland window and a separate fixed-step capture path. The packaged game runs the same flight as [native](../native/README.md) and [Godot](../godot/README.md). It contains a C++ viewport, a Rust shared library and Vulkan shaders. No Unreal Engine code or binaries are included in this repository.
+
+## Build
+
+Use a Linux x86-64 source build of [Unreal Engine 5.9.0](https://github.com/UnrealEngine/UnrealEngine/tree/3eff67728f3af055923319b71972e86b39cc77bd). Read the [licence for this revision](https://github.com/UnrealEngine/UnrealEngine/blob/3eff67728f3af055923319b71972e86b39cc77bd/LICENSE.md) before obtaining it. Follow [Epic's source guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/downloading-source-code-in-unreal-engine) and prepare the dependencies and bundled Linux toolchain. The trial uses v26 with Clang 20.1.8 and the bundled .NET SDK. Allow several hundred GiB for source, dependencies, builds and caches.
+
+Use the [native build tools and asset pack](../native/README.md#build), plus spirv-as. Set `UE` to the configured engine root, `PACK` to the generated Fjord.pack and `BUILD` to a separate directory dedicated to this project. Use absolute paths. Run from this directory.
+
+```bash
+bash "$UE/Engine/Build/BatchFiles/BuildUBT.sh" quiet
+bash build.sh "$UE" "$BUILD"
+export GAME="$BUILD/FjordTrial/Saved/StagedBuilds/Linux/FjordTrial/Binaries/Linux/FjordTrial"
+```
+
+The script copies the project template to the build directory. It builds the bridge, shaders, ShaderCompileWorker, UnrealPak, editor and Linux Development game. It cooks the Engine Entry map with NullRHI and a local filesystem cache, then stages the game and runtime files together. Set `FJORD_JOBS` to limit concurrent engine compilation jobs. The default is six. Keep the staged tree intact. Use a fresh build directory after removing or renaming source files. Build with checks enabled. The trial uses Development assertions for the shader interface, file writes and capture contract.
+
+The editor target enables Cascade for the renderer settings needed by the cooker. The game target omits Cascade and disables Unreal Trace TCP control. Use the staged game to see the flight. The project does not place the birds as actors in the editor. The [Blender and flight sources](../FLIGHT.md#build) remain the editable scene. Rebuild after changes to the pack, shader sources or choreography.
+
+## Watch
+
+Use a Vulkan device with four-sample colour and depth targets and 8192-pixel textures. The renderer opens one ordinary SDL3 Wayland window. A Wayland session and a trusted local scene pack are required.
+
+```bash
+"$GAME" -sdlvideodriver=wayland -vulkan -sm5 -NoSound -NoAnalytics -NoTraceServer \
+  -NoSplash -NoLoadingScreen -NoScreenMessages -fullscreen -VSync -vulkanpresentmode=2 \
+  "-FjordPack=$PACK" -FjordCue=encounter -FjordFPS=60
+```
+
+Omit `-FjordCue` to join the world clock. Use `-FjordAt=34.3` to advance to the Witness in Blue hour. **1** starts Blue hour, **2** The Gathering, **G** The Great Crow, **O** The Awakening, **E** The Eclipse and **P** The Passage. **Space** freezes the shot. **Esc** closes the game. **0** returns to the clock. The camera, motion, light and spectacle controls are **C**, **M**, **D** and **N**, or `-FjordLocked`, `-FjordGentle`, `-FjordDim` and `-FjordNatural` at launch. Freezing the shot keeps drawing the held picture.
+
+For a [presentation trial](../trial/README.md#compare-live-players), supply `-FjordFeedback=DIR` with a new directory on a compositor supporting `wp_presentation`. The bridge observes SDL's Wayland surface on the RHI thread and records the end of the scene commands in windows.csv. The compositor supplies presentation timestamps or discards in feedback.csv. The window has no desktop privileges or lock integration.
+
+## Capture and check
+
+Use the [same JSON jobs](../godot/README.md#capture) as Godot. Give absolute paths to trusted files only. A job can overwrite its outputs. PNG contains the last measured frame. Raw output is top-first RGBA8 and can go to a named pipe. A batch blocks the game thread while the render thread steps the clock. Use the [trial harness](../trial/README.md) for time limits and a private Wayland compositor.
+
+```bash
+python3 -m unittest
+FJORD_PACK="$PACK" cargo test --manifest-path bridge/Cargo.toml --release --locked -- --include-ignored
+cd ../trial
+FJORD_GAME="$GAME" FJORD_PACK="$PACK" python3 -m unittest test_unreal
+```
+
+The shared director sends meshes, texture data, draw lists and uniforms into the viewport. The shader compiler maps the common GLSL to the descriptor sets, vertex formats and entry points used by the Vulkan RHI. The game builds its own graphics pipelines, runs the shared scene passes, resolves the foreground, generates mip levels and blits the image to the back buffer. The comparison measures this rendering path. It does not exercise Lumen, Nanite or an Unreal material recreation of the fjord.
+
+The fixed-step trial waits for each GPU submission. A Vulkan query pool brackets the scene commands and converts ticks using the device timestamp period. The RHI completion query serves only as a fence. Saving video includes readback and transfer costs, so record motion separately from the timing trials.
+
+## Credits and use
+
+*The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [scene and input credits](../FLIGHT.md#credits). Vulkan viewport and comparison tools assisted by OpenAI GPT-6.3-astra in Codex. Original code and documentation under [MIT](../../../LICENSE).
+
+Murmuration uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+
+Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
+
+Epic's terms and third-party notices apply separately. The local screening contains rendered media. Keep the engine, object code and staged game outside the viewing copy. Review the terms for seats, distribution, the language bridge and any authoring tools before publishing a build.

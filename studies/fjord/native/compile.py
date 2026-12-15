@@ -175,7 +175,7 @@ def survey(out, block):
     stage(out / "survey.comp", code)
 
 
-def program(out, name, block, *, flip_y=True):
+def program(out, name, block, *, flip_y=True, vertex_input=input_cast):
     vert, frag, define = STAGES[name]
     header = shared_header()
     parts = {
@@ -203,7 +203,7 @@ def program(out, name, block, *, flip_y=True):
     used = set()
     for ext, text in parts.items():
         text = UNIFORM.sub("", text)
-        text = INPUT.sub(input_cast, text)
+        text = INPUT.sub(vertex_input, text)
 
         def location(m, ext=ext):
             attachment = ext == "frag" and m[0].startswith("out ")
