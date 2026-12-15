@@ -55,7 +55,11 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 `--detail full` is the default. Medium increases the cloud sampling stride by one pixel and scales the reflection dimensions to 75%. Low increases the stride by two, halves the reflection dimensions and scales the distant buffer to 80% per axis. The population, near geometry, output dimensions and foreground samples stay the same.
 
-`--adaptive` enables a load trial in watch and bench. It steps down after two consecutive seconds of frame budgets above 93% load and up after eight below 57%. Live playback compares CPU preparation and GPU scene timestamps when available, using the longer time. It shares the budget among recently active windows. Without timestamps it uses CPU preparation alone. Bench uses serial work through GPU completion. The detail column records the setting for each frame. These thresholds exercise the control and do not set a power policy. Sustained overload at low detail still needs a lower frame cap.
+With `--adaptive`, two consecutive seconds of frame budgets above 93% load lower detail by one step. Eight below 57% raise it again. Live playback compares CPU preparation with GPU scene time when timestamps are available and uses the longer time. Recently active windows share the budget. The benchmark measures serial work through GPU completion and keeps its requested rate. The detail column records each frame’s setting.
+
+If low detail still exceeds that threshold, live playback doubles the shortest frame interval, down to 30 fps. A slower requested rate or panel keeps its own limit. To step back up, the work must fit within 76% of the *faster* budget for eight consecutive seconds. The player restores cadence before detail. A change to the fastest available rate resets the interval limit. The world clock keeps running throughout. These thresholds are experimental. They do not set a power policy.
+
+Use `--stats` to see `target_ms` per panel. The [load and recovery check](../trial/README.md#load-and-recovery) changes the cost of a frame during a single flight.
 
 ## Compose
 

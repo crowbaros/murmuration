@@ -78,7 +78,10 @@ pub struct Options {
         help = "Cloud, reflection and distant flock detail"
     )]
     pub detail: crate::quality::Detail,
-    #[arg(long, help = "Adjust background detail under sustained load")]
+    #[arg(
+        long,
+        help = "Adjust distant detail and live frame rate under sustained load"
+    )]
     pub adaptive: bool,
     #[arg(
         long,

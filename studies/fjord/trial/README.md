@@ -59,6 +59,16 @@ python3 rejoin.py "$PLAYER" "$PACK" "$GODOT" "$RUN/bookmarks" --unreal "$GAME"
 
 Each 1080p window opens at a specified world time. Six bookmarks cover Moonlit passage, a fractional frame time in The Awakening, a negative offset before The Great Crow, ordinary flight in dim light, a gentle bank and the distant return in The long watch. The first time in the log must agree within a microsecond. The check requires two identical screen captures half a second apart. Against a native still, mean absolute RGB error must stay below 0.6 of 255 and fewer than 1% of pixels may differ by more than 12 in a channel. On release, the next world time must advance by at most 150 ms. The time spent paused stays out of the flight. A separate check opens gentle flight without a bookmark, visits Blue hour and uses **0** to return. Both ends must follow the world clock at 48% of the usual rate.
 
+### Load and recovery
+
+Run [the native adaptation check](adaptive.py) on its own. It needs wtype, Wayland presentation feedback and a renderer with enough memory for the 8K view.
+
+```sh
+python3 adaptive.py "$PLAYER" "$PACK" "$RUN/adaptive"
+```
+
+One virtual output starts at 7680 × 4320 and changes to 1280 × 720. It stays at 180 Hz to put the first view under load and leave time to spare in the second. The check looks for a lower frame cap only at low detail, then a return to full speed and detail. The [native thresholds](../native/README.md#background-detail) use the shared frame budget. The first frame and every sixtieth frame report the target. The summary checks world time against elapsed time and measures presentation between those samples. It omits the intervals at the transitions. The experiment needs both overload and recovery to occur on the tested hardware.
+
 ## Measure
 
 ```bash

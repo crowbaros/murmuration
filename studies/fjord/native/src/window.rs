@@ -371,16 +371,31 @@ impl Player {
         let mut images = Vec::new();
         let mut views = Vec::new();
         let begin = Instant::now();
-        for (i, win) in self.windows.iter_mut().enumerate() {
-            if !std::mem::take(&mut win.ready) || !win.visible() {
-                continue;
-            }
+        for win in self.windows.iter_mut().filter(|win| win.visible()) {
             let refresh = win
                 .monitor
                 .as_ref()
                 .and_then(MonitorHandle::refresh_rate_millihertz)
                 .or_else(|| win.window.current_monitor()?.refresh_rate_millihertz());
             win.period = panel_period(self.period, refresh);
+        }
+        if let Some(adaptive) = &mut self.monitor
+            && let Some(fastest) = self
+                .windows
+                .iter()
+                .filter(|win| win.visible())
+                .map(|win| win.period)
+                .min()
+        {
+            let limit = adaptive.limit(fastest);
+            for win in &mut self.windows {
+                win.period = win.period.max(limit);
+            }
+        }
+        for (i, win) in self.windows.iter_mut().enumerate() {
+            if !std::mem::take(&mut win.ready) || !win.visible() {
+                continue;
+            }
             win.next = panel_deadline(self.start, begin, win.period);
             if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
                 images.push((wall.views[i], image));
@@ -462,13 +477,14 @@ impl Player {
             peer.frames = id.frame;
             if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
                 eprintln!(
-                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2}",
+                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5}",
                     view.id,
                     peer.frames,
                     self.flight.time(elapsed),
                     plan.paths,
                     ms(now - peer.last.unwrap_or(now)),
-                    ms(now - self.start)
+                    ms(now - self.start),
+                    ms(peer.period)
                 );
             }
             if let Some(log) = &mut self.timings {

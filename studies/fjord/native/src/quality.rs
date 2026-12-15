@@ -1,7 +1,7 @@
 use crate::{gpu::Renderer, timing::Timer, world::Scene};
 use anyhow::Result;
 use clap::ValueEnum;
-use std::sync::mpsc;
+use std::{sync::mpsc, time::Duration};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
 pub enum Detail {
@@ -39,11 +39,30 @@ pub struct Load {
     work: f64,
     budget: f64,
     streak: i8,
+    periods: Vec<Duration>,
 }
 
 impl Load {
+    fn limit(&mut self, fastest: Duration) -> Duration {
+        if self.periods.first() != Some(&fastest) {
+            self.periods.clear();
+            self.periods.push(fastest);
+            self.work = 0.;
+            self.budget = 0.;
+            self.streak = 0;
+        }
+        *self.periods.last().unwrap()
+    }
+
+    fn recover_below(&self) -> f64 {
+        match self.periods.as_slice() {
+            [.., previous, current] => 0.76 * previous.div_duration_f64(*current),
+            _ => 0.57,
+        }
+    }
+
     pub fn observe(&mut self, detail: &mut Detail, work_ms: f64, budget_ms: f64) -> bool {
-        if !work_ms.is_finite() || budget_ms <= 0.0 {
+        if !work_ms.is_finite() || !budget_ms.is_finite() || work_ms < 0. || budget_ms <= 0. {
             return false;
         }
         self.work += work_ms;
@@ -56,24 +75,36 @@ impl Load {
         self.budget = 0.;
         self.streak = if share > 0.93 {
             self.streak.max(0) + 1
-        } else if share < 0.57 {
+        } else if share < self.recover_below() {
             self.streak.min(0) - 1
         } else {
             0
         };
         let before = *detail;
         if self.streak >= 2 {
+            self.streak = 0;
+            let slowest = Duration::from_secs_f64(1. / 30.);
+            if before == Detail::Low
+                && let Some(&current) = self.periods.last()
+                && current < slowest
+            {
+                self.periods.push((current * 2).min(slowest));
+                return true;
+            }
             *detail = match before {
                 Detail::Full => Detail::Medium,
                 _ => Detail::Low,
             };
-            self.streak = 0;
         } else if self.streak <= -8 {
+            self.streak = 0;
+            if self.periods.len() > 1 {
+                self.periods.pop();
+                return true;
+            }
             *detail = match before {
                 Detail::Low => Detail::Medium,
                 _ => Detail::Full,
             };
-            self.streak = 0;
         }
         before != *detail
     }
@@ -103,6 +134,10 @@ impl Monitor {
             receiver,
             load: Load::default(),
         }
+    }
+
+    pub fn limit(&mut self, fastest: Duration) -> Duration {
+        self.load.limit(fastest)
     }
 
     pub fn begin(&mut self, renderer: &Renderer, detail: &mut Detail) -> Result<Option<Timer>> {
@@ -171,6 +206,69 @@ mod tests {
             load.observe(&mut detail, 3., 10.);
         }
         assert_eq!(detail, Detail::Full);
+    }
+
+    fn run(
+        load: &mut Load,
+        detail: &mut Detail,
+        work: f64,
+        frames: usize,
+        requested: Duration,
+    ) -> Duration {
+        for _ in 0..frames {
+            let period = load.limit(requested);
+            load.observe(detail, work, period.as_secs_f64() * 1000.);
+        }
+        load.limit(requested)
+    }
+
+    #[test]
+    fn lower_detail_before_pacing_and_recover_without_oscillation() {
+        let mut load = Load::default();
+        let mut detail = Detail::Full;
+        let fast = Duration::from_millis(5);
+        let slower = fast * 2;
+        assert_eq!(run(&mut load, &mut detail, 6., 400, fast), fast);
+        assert_eq!(detail, Detail::Medium);
+        assert_eq!(run(&mut load, &mut detail, 6., 400, fast), fast);
+        assert_eq!(detail, Detail::Low);
+        assert_eq!(run(&mut load, &mut detail, 6., 399, fast), fast);
+        assert_eq!(run(&mut load, &mut detail, 6., 1, fast), slower);
+        assert_eq!(run(&mut load, &mut detail, 5., 1600, fast), slower);
+        assert_eq!(detail, Detail::Low);
+        assert_eq!(run(&mut load, &mut detail, 3., 799, fast), slower);
+        assert_eq!(run(&mut load, &mut detail, 3., 1, fast), fast);
+        assert_eq!(detail, Detail::Low);
+        assert_eq!(run(&mut load, &mut detail, 2., 3200, fast), fast);
+        assert_eq!(detail, Detail::Full);
+    }
+
+    #[test]
+    fn cadence_tracks_the_fastest_panel_and_respects_lower_caps() {
+        let mut load = Load::default();
+        let mut detail = Detail::Low;
+        let at = |hz: f64| Duration::from_secs_f64(1. / hz);
+        let limit = run(&mut load, &mut detail, 20., 288, at(144.));
+        assert_eq!(limit, at(144.) * 2);
+        assert_eq!(crate::timing::panel_period(limit, Some(60_000)), at(60.));
+        assert_eq!(run(&mut load, &mut detail, 40., 500, at(144.)), at(30.));
+        assert_eq!(load.limit(at(60.)), at(60.));
+        assert_eq!(run(&mut load, &mut detail, 50., 240, at(60.)), at(30.));
+        assert_eq!(run(&mut load, &mut detail, 80., 240, at(24.)), at(24.));
+    }
+
+    #[test]
+    fn invalid_samples_cannot_poison_the_budget() {
+        let mut load = Load::default();
+        let mut detail = Detail::Full;
+        for bad in [f64::INFINITY, f64::NAN, -100.] {
+            load.observe(&mut detail, bad, 10.);
+            load.observe(&mut detail, 10., bad);
+        }
+        for _ in 0..200 {
+            load.observe(&mut detail, 10., 10.);
+        }
+        assert_eq!(detail, Detail::Medium);
     }
 
     #[test]
