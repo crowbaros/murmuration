@@ -8,27 +8,34 @@ from pathlib import Path
 from windows import measured_panels, presented_frames
 
 
-def overlap(left, right):
-    for frames in (left, right):
+def overlap(*tracks):
+    if len(tracks) < 2:
+        raise ValueError("Choose at least two panels")
+    for frames in tracks:
         if len(frames) < 2 or any(a[0] >= b[0] for a, b in pairwise(frames)):
             raise ValueError("Expected increasing presentation times on each panel")
-    a = b = 0
-    while a + 1 < len(left) and b + 1 < len(right):
-        start = max(left[a][0], right[b][0])
-        end_a, end_b = left[a + 1][0], right[b + 1][0]
-        end = min(end_a, end_b)
+    streams = [iter(frames) for frames in tracks]
+    visible = [next(stream) for stream in streams]
+    upcoming = [next(stream) for stream in streams]
+    start = max(frame[0] for frame in visible)
+    while True:
+        end = min(frame[0] for frame in upcoming)
         if start < end:
-            yield end - start, left[a], right[b]
-        if end_a <= end_b:
-            a += 1
-        if end_b <= end_a:
-            b += 1
+            yield end - start, *visible
+            start = end
+        for i, frame in enumerate(upcoming):
+            if frame[0] == end:
+                visible[i] = frame
+                upcoming[i] = next(streams[i], None)
+                if upcoming[i] is None:
+                    return
 
 
-def separation(left, right):
+def separation(*tracks):
     holds = Counter()
-    for length, a, b in overlap(left, right):
-        gap = round(abs(a[1] - b[1]) * 1000, 7)
+    for length, *pictures in overlap(*tracks):
+        times = [picture[1] for picture in pictures]
+        gap = round((max(times) - min(times)) * 1000, 7)
         holds[gap] += length
     if not holds:
         raise ValueError("The panels have no common presentation interval")
@@ -49,8 +56,6 @@ def separation(left, right):
 
 
 def measure(folder, modes, warmup, seconds):
-    if len(modes) != 2:
-        raise ValueError("Choose a two-panel layout")
     windows, _, callbacks = measured_panels(
         folder / "windows.csv", modes, warmup, seconds, folder / "feedback.csv"
     )
