@@ -19,6 +19,12 @@ def project_point(point, view, size):
 
 
 def sample_flight(scene, shot):
+    return sample_times(
+        scene, shot, [shot.at + i / shot.fps for i in range(shot.frames)]
+    )
+
+
+def sample_times(scene, shot, times):
     width, height = shot.size
     request = {
         "width": width,
@@ -28,10 +34,7 @@ def sample_flight(scene, shot):
         "seed": shot.seed,
         "options": {"locked": shot.locked, "reduced": shot.gentle},
     }
-    queries = "".join(
-        json.dumps({**request, "time": shot.at + i / shot.fps}) + "\n"
-        for i in range(shot.frames)
-    )
+    queries = "".join(json.dumps({**request, "time": t}) + "\n" for t in times)
     data = subprocess.check_output(
         ["node", scene / "source/river/sampler.mjs"],
         input=queries,
@@ -39,7 +42,7 @@ def sample_flight(scene, shot):
         timeout=90,
     )
     frames = [json.loads(line) for line in data.splitlines()]
-    if len(frames) != shot.frames:
+    if len(frames) != len(times):
         raise ValueError("Missing flight sample")
     return frames
 

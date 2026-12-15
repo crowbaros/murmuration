@@ -110,6 +110,17 @@ python3 separation.py "$RUN/portrait72" portrait
 
 [Compare the two visible world times](separation.py) for any two-panel trial with feedback. The script holds each picture from its presentation timestamp until the next one on that panel. A discarded frame leaves the last picture in place. It measures only the time covered by both logs, including pictures submitted separately. The reported gap is the absolute difference between the world times of the two visible pictures. `same_pct` is the percentage of elapsed time with matching world times. Each percentile gives the smallest gap covering at least that fraction of the measured time. A brief gap counts less than a long one even if both involve the same number of frames. Compare the gap with the speed of the bird crossing the join.
 
+### A moving join in real time
+
+Run [the live crossing](live_crossing.py) with a matching sampler and pack. Each camera follows the same Witness as the fixed-step join test. The output is a directory for one pair of rates. The default is two 4K60 views with three passes per camera.
+
+```sh
+python3 live_crossing.py "$PLAYER" "$PACK" "$SCENE" "$RUN/join60"
+python3 live_crossing.py "$PLAYER" "$PACK" "$SCENE" "$RUN/join144" --refresh 60 144 --cap 60
+```
+
+Each flight warms up for five seconds and records two. The sampler projects the centre of the Witness at the world time of each presented picture from 33.25 to 34.25 seconds in Blue hour. It uses the last visible picture on each side until the next presentation. If the right panel crosses first, both halves briefly contain the centre. If the left crosses first, neither does. The report gives the duration and largest distance in pixels between the two projected centres during that interval. The fields `left_s` and `right_s` give the offsets into Blue hour at the largest separation. For a simultaneous handoff they identify the first crossing frames. This is a prediction from the flight path and compositor feedback. The feathers can span both views throughout. The separate [moving seam test](crossing.py) checks actual rendered pixels at matching instants.
+
 ### The cost of a closer crow
 
 Keep a native executable and its matching pack from each art revision. The comparison needs a Vulkan device with timestamp queries. Run it without any other trial, recording or encoding.
