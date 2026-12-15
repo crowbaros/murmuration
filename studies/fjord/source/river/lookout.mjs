@@ -86,8 +86,31 @@ function fromStone(t, watch, fixed) {
   return { ...lens(enter, close, detail), time, fixed }
 }
 
+function quietVisit(watch) {
+  return watch && !watch.last && watch.wait >= (watch.arrive ? 14 : 13)
+}
+
+function paired(ratio) {
+  return hill(ratio, 2.61, 3.24, 4.09, 4.82)
+}
+
+function approachView(t, events, ratio) {
+  const width = paired(ratio)
+  if (!width) return 0
+  let lead = 0
+  for (const { watch, cue } of events) {
+    if (cue || !quietVisit(watch)) continue
+    const { at, wait, approach } = watch
+    const q = t - at
+    const pan = hill(q, -wait - approach - 17, -wait - 2.3, 2.7, approach + 20)
+    const shift = mix(0.704, 1, ease(-wait + 1, -1.9, q))
+    lead = Math.max(lead, pan * shift)
+  }
+  return lead * width
+}
+
 function linger(t, watch) {
-  if (!watch || watch.last || watch.wait < (watch.arrive ? 14 : 13)) return null
+  if (!quietVisit(watch)) return null
   const { seed, at, wait, arrive } = watch
   const r = random(seed, 6137)
   const alert = wait < 14.53 || r() < 0.53
@@ -122,7 +145,7 @@ function portraitWindow([x, y, w, h], panel) {
 
 function placement(ratio, detail) {
   const mixed = hill(ratio, 1.85, 2.01, 2.15, 2.36)
-  const pair = hill(ratio, 2.61, 3.24, 4.09, 4.82)
+  const pair = paired(ratio)
   const triple = ease(4.81, 5.29, ratio)
   const left =
     (0.107 + 0.052 * detail) * mixed +
@@ -180,4 +203,4 @@ function perch(view, camera, scene, options, attention, turnTo) {
   return view
 }
 
-export { fromStone, linger, placement, portraitWindow, perch }
+export { approachView, fromStone, linger, placement, portraitWindow, perch }

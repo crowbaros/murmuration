@@ -101,9 +101,9 @@ Try `#lookout&seed=9801&moment=387022` and stay for two and a half minutes. Watc
 
 ### A return on the clock
 
-A long rest can bring the camera closer during ordinary playback. If the bird flies in, the feet settle before the lens moves. The watch determines how long the camera stays, how near it comes and whether the crow looks out or tends the folded wing. The camera gives the bird space before departure. Short stops and The Last Bird keep their own framing.
+A long rest can bring the camera closer during ordinary playback. Across a 32∶9 screen or a pair of 16∶9 screens the camera pans early, putting the outstretched wings against the break between the headlands. If the bird flies in, the feet settle before the camera draws closer. The watch determines how long the camera stays, how near it comes and whether the crow looks out or tends the folded wing. The camera gives the bird space before departure. Short stops and The Last Bird keep their own framing.
 
-Try `#from=267` and look for the landing after seventeen seconds. Around world second 292 the brow turns towards the light. Open `#from=25409` for a different visit in moonlight. Watch the bill pass through the feathers around second 25433. Neither address requests an event.
+Try `#from=267` and look for the landing after seventeen seconds. Around world second 292 the brow turns towards the light. Open `#from=25409` for a different visit in moonlight. Watch the bill pass through the feathers around second 25433. Neither address requests an event. Try the same visit across two windows with `#left&from=267` and `#right&from=267`, using a [shared starting time](#a-shared-horizon).
 
 For a fixed view from the rock use `#lookout&locked&moment=0&seed=9801&from=267` or change the last number to `25409`. This sets up the ledge before the bird arrives. The camera stays there as the world goes on. The same head turn, blink and shoulder movement are visible from both views. Without a directed ledge, locked and gentle views stay at the inlet.
 

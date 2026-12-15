@@ -1,6 +1,6 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
-import { placement } from './lookout.mjs'
+import { approachView, placement } from './lookout.mjs'
 import { settle, viewfinder } from './framing.mjs'
 import { coastline } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
@@ -238,22 +238,24 @@ function compose(t, width, height, options, sky, events, groups = []) {
   }
   const flight = options.divide
   const inland = flight && !flight.fixed ? highCountry(flight, 12) : 0
-  const portrait = options.portraitLens
-  if (portrait?.enter) {
-    const { enter, close, detail } = portrait
-    if (!lock) {
+  const { enter = 0, close = 0, detail = 0 } = options.portraitLens ?? {}
+  const advance = lock ? 0 : approachView(t, events, ratio)
+  const lead = mix(advance, 1, enter)
+  if (lead) {
+    if (enter && !lock) {
       x = mix(x, -0.14 - 0.097 * close, enter)
       y = mix(y, 0.533 + 0.011 * close, enter)
       zoom = mix(zoom, 1.132 + 0.419 * close, enter)
     }
+    y -= 0.08 * advance * (1 - enter)
     if (options.portrait) {
       const [left, top, w, h] = options.portrait
-      const height = (enter * Math.min(1, 5.41 / ratio)) / zoom
-      x += (0.5 - left - w * 0.5) * ratio * height
-      y += (0.5 - top - h * 0.5) * height
+      const span = Math.min(1, 5.41 / ratio)
+      x += (0.5 - left - w * 0.5) * ratio * ((lead * span) / zoom)
+      y += (0.5 - top - h * 0.5) * ((enter * span) / zoom)
     } else {
       const { left } = placement(ratio, detail)
-      x += (enter * left * Math.min(ratio, 5.41)) / zoom
+      x += (lead * left * Math.min(ratio, 5.41)) / zoom
     }
   }
   const world = viewfinder({ x, y, zoom }, ratio, inland)

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { procession, score, screening } from './currents.mjs'
+import { compose } from './director.mjs'
 import { discover } from './vigil.mjs'
 
 function study(t, options = {}, width = 3840, height = 1600) {
@@ -80,6 +81,71 @@ test('the close view is continuous at the lens changes and follows the chosen pa
         [t, last, now]
       )
     last = now
+  }
+})
+
+test('the Witness lands and lifts against the open inlet on a wide desk', () => {
+  const { at, wait } = watch(1)
+  for (const options of [{}, { portrait: [0, 0, 0.5, 1] }]) {
+    for (const t of [at - wait - 0.18, at - wait, at + 0.14]) {
+      const { scene, bird } = study(t, options, 7680, 2160)
+      const [x, y, z] = bird.uCentre
+      const [cx, , width] = scene.common.uWorld
+      const east = (2.85 * x) / y
+      const down = 0.786 + (2.85 * (5.3 - z)) / y
+      assert.ok(east > -0.26 && east < 0.15, String(east))
+      assert.ok(down < 0.722, String(down))
+      assert.ok((east - cx) / width < -0.12)
+      const other = study(t, { ...options, natural: true }, 7680, 2160)
+      assert.deepEqual(other.scene.common.uWorld, scene.common.uWorld)
+      assert.deepEqual(other.bird.uHeading, bird.uHeading)
+    }
+  }
+})
+
+test('the pan starts before the landing and releases both sides of the desk smoothly', () => {
+  const event = procession(1)[0]
+  const { at, wait, approach } = event.watch
+  const start = at - wait - approach
+  const end = at + approach
+  const view = (t, left, cue) =>
+    compose(t, 7680, 2160, { portrait: [left, 0, 0.5, 1] }, {}, [{ ...event, cue }]).world
+  for (const [left, direction] of [
+    [0, 1],
+    [0.5, -1],
+  ]) {
+    const shift = (t) => direction * (view(t, left, false)[0] - view(t, left, true)[0])
+    assert.equal(Math.abs(shift(start - 20)), 0)
+    assert.ok(shift(start) > 0.15)
+    assert.ok(shift(at) > 0.67)
+    assert.equal(Math.abs(shift(end + 23)), 0)
+    let last = 0
+    for (let t = start - 20; t < end + 23; t += 1 / 30) {
+      const delta = shift(t)
+      assert.ok(Math.abs(delta - last) < 0.003, [t, last, delta].join(' '))
+      last = delta
+    }
+  }
+})
+
+test('short rests, directed visits and other aspect ratios keep their framing', () => {
+  const event = procession(1)[0]
+  const { at, wait } = event.watch
+  const fixed = { locked: true }
+  const t = at - wait
+  const view = (options, width, watch, cue) =>
+    compose(t, width, 2160, options, {}, [{ ...event, watch, cue }]).world
+  for (const [mode, width] of [
+    [fixed, 7680],
+    [{ reduced: true }, 7680],
+    [{}, 3840],
+    [{}, 5184],
+    [{}, 11520],
+  ]) {
+    assert.deepEqual(view(mode, width, event.watch, false), view(mode, width, event.watch, true))
+  }
+  for (const w of [undefined, { ...event.watch, wait: 12 }, { ...event.watch, last: {} }]) {
+    assert.deepEqual(view({}, 7680, w, false), view({}, 7680, w, true))
   }
 })
 
