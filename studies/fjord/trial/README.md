@@ -77,6 +77,12 @@ Use Bash for this example. The optional `--sensors` switch requires `nvidia-smi`
 
 Each engine starts in a new process for each shot. The first engine rotates with each shot. To balance repeated matrix runs, use `--rotation 1` and `--rotation 2` in fresh output folders for the next two passes. Each Godot and Unreal job gets a private compositor. Godot draws on its local device with automatic rendering disabled. Unreal runs the same requests on the render thread with engine timeouts disabled for long batches. The runner limits the process lifetime. A timed-out Godot job stays in `incomplete/` and is tried once more with a fresh compositor. [Shot definitions](shots.py) include the seed, start time, frame count, output pixels, panel crops and sample count. The matrix runs uncapped at fixed world-time steps. The sustained tests use 4K at 60 fps, warm for one minute, then restart the shot for three five-minute trials and one twenty-minute trial per engine. The encounter leads into ordinary generative playback. Run no capture or video encoding in parallel.
 
+The short `reflections` suite plays world seconds 1331 through 1361 at 4K60 after two seconds of warmup. The reflection target changes size during this turn. Use it to check memory use in fixed-step rendering. Compare the resulting CSV with the full `thermal` run. Video readback and live presentation use separate paths.
+
+```sh
+measure_fjord_trial retirement reflections --engine unreal --sensors
+```
+
 The power suite compares a one-minute bank at 60 fps, the same flight at 30 fps, and a slower, smaller flock at 30 fps, with one minute of warmup each. Gentle mode also fixes the camera and covers less world time. Use the first two trials to isolate cadence.
 
 The report checks the requested builds, pack digests, recording lengths and world times. A frame signature compares path counts, draws, detail and internal buffer sizes across engines. Quantiles use linear interpolation over ordered observations. The interval statistics exclude the first frame, include the actual gaps between subsequent completions, count intervals over one and 1.25 budgets, and list those exceeding two budgets. Work time spans the start of a frame to GPU completion. CPU time covers planning and submission, separate from the wait. GPU timestamps cover scene draws when available. CPU submission can include different amounts of graphics work in each engine. Unreal dispatches work to another thread. Its submission timer ends at dispatch and its GPU timer uses Vulkan timestamps on that thread.

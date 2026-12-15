@@ -6,6 +6,7 @@
 
 namespace Fjord
 {
+class FBatch;
 struct FStream;
 }
 
@@ -22,6 +23,9 @@ public:
 
 private:
     TSharedPtr<Fjord::FStream, ESPMode::ThreadSafe> Stream;
+    TSharedPtr<Fjord::FBatch, ESPMode::ThreadSafe> Batch;
+    uint64 LastRecordingFrame = MAX_uint64;
     bool bFinished = false;
+    void Record();
     void Finish();
 };

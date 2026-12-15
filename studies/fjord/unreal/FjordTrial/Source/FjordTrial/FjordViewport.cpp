@@ -177,6 +177,7 @@ void FStream::Close(FCommands& Commands)
 void UFjordViewport::Draw(FViewport* Window, FCanvas* Canvas)
 {
     if (bFinished || !GIsRunning) return;
+    if (Batch) return Record();
     if (Stream)
     {
         ENQUEUE_RENDER_COMMAND(FjordFrame)([State = Stream, Window](FRHICommandListImmediate& Commands)
@@ -193,29 +194,22 @@ void UFjordViewport::Draw(FViewport* Window, FCanvas* Canvas)
         FPlatformMisc::RequestExitWithStatus(false, 2);
         return;
     }
-    FString Batch;
-    if (FParse::Value(FCommandLine::Get(), TEXT("FjordJob="), Batch))
+    FString JobFile;
+    if (FParse::Value(FCommandLine::Get(), TEXT("FjordJob="), JobFile))
     {
-        bFinished = true;
         FString Text;
         TArray<TSharedPtr<FJsonValue>> Jobs;
-        if (!FFileHelper::LoadFileToString(Text, *Batch) ||
+        if (!FFileHelper::LoadFileToString(Text, *JobFile) ||
             !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Jobs) || Jobs.IsEmpty())
         {
+            bFinished = true;
             UE_LOG(LogTemp, Error, TEXT("Supply -FjordJob with a nonempty JSON array of shots"));
             FPlatformMisc::RequestExitWithStatus(false, 2);
             return;
         }
-        ENQUEUE_RENDER_COMMAND(FjordBatch)([Pack, Jobs](FRHICommandListImmediate& Commands)
-        {
-            Fjord::FScene Scene;
-            Scene.Open(Commands, Pack);
-            for (const auto& Job : Jobs) Fjord::Run(Commands, Scene, Job->AsObject());
-            Commands.SubmitAndBlockUntilGPUIdle();
-        });
-        FlushRenderingCommands();
-        FPlatformMisc::RequestExit(false);
-        return;
+        Batch = MakeShared<Fjord::FBatch, ESPMode::ThreadSafe>(Pack, MoveTemp(Jobs));
+        FCoreDelegates::OnEnginePreExit.AddUObject(this, &UFjordViewport::Finish);
+        return Record();
     }
     Stream = MakeShared<Fjord::FStream, ESPMode::ThreadSafe>();
     Stream->Pack = Pack;
@@ -261,13 +255,32 @@ bool UFjordViewport::InputKey(const FInputKeyEventArgs& EventArgs)
     return Super::InputKey(EventArgs);
 }
 
+void UFjordViewport::Record()
+{
+    constexpr uint64 StartupFrames = 16;
+    if (GFrameCounter < StartupFrames || LastRecordingFrame == GFrameCounter) return;
+    LastRecordingFrame = GFrameCounter;
+    bool Complete = false;
+    ENQUEUE_RENDER_COMMAND(FjordRecord)([State = Batch, &Complete](FRHICommandListImmediate& Commands)
+    {
+        Complete = State->Advance(Commands);
+    });
+    FlushRenderingCommands();
+    if (Complete)
+    {
+        Finish();
+        FPlatformMisc::RequestExit(false);
+    }
+}
+
 void UFjordViewport::Finish()
 {
-    if (!Stream) return;
+    if (!Stream && !Batch) return;
     bFinished = true;
-    ENQUEUE_RENDER_COMMAND(FjordClose)([State = MoveTemp(Stream)](FRHICommandListImmediate& Commands)
+    ENQUEUE_RENDER_COMMAND(FjordClose)([State = MoveTemp(Stream), Recording = MoveTemp(Batch)](FRHICommandListImmediate& Commands)
     {
-        State->Close(Commands);
+        if (State) State->Close(Commands);
+        if (Recording) Recording->Close(Commands);
     });
     FlushRenderingCommands();
 }

@@ -36,7 +36,7 @@ For a [presentation trial](../trial/README.md#compare-live-players), supply `-Fj
 
 ## Capture and check
 
-Use the [same JSON jobs](../godot/README.md#capture) as Godot. Give absolute paths to trusted files only. A job can overwrite its outputs. PNG contains the last measured frame. Raw output is top-first RGBA8 and can go to a named pipe. A batch blocks the game thread while the render thread steps the clock. Use the [trial harness](../trial/README.md) for time limits and a private Wayland compositor.
+Use the [same JSON jobs](../godot/README.md#capture) as Godot. Give absolute paths to trusted files only. A job can overwrite its outputs. PNG contains the last measured frame. Raw output is top-first RGBA8 and can go to a named pipe. Capture waits for 16 engine frames at startup, outside the shot clock. The render thread then records up to 24 simulation steps per engine frame. Between groups the engine can retire render targets and staging buffers. The shot clock, CSV and video stream continue across those boundaries. Use the [trial harness](../trial/README.md) for time limits and a private Wayland compositor.
 
 ```bash
 python3 -m unittest
@@ -46,6 +46,8 @@ FJORD_GAME="$GAME" FJORD_PACK="$PACK" python3 -m unittest test_unreal
 ```
 
 The shared director sends meshes, texture data, draw lists and uniforms into the viewport. The shader compiler maps the common GLSL to the descriptor sets, vertex formats and entry points used by the Vulkan RHI. The game builds its own graphics pipelines, runs the shared scene passes, resolves the foreground, generates mip levels and blits the image to the back buffer. The comparison measures this rendering path. It does not exercise Lumen, Nanite or an Unreal material recreation of the fjord.
+
+The project sets `r.Vulkan.CpuWaitForFence=1` so the CPU waits for the swapchain image before the first write. The flight supplies its own lighting and movement, so the project disables static lighting and the engine physics field. With the Khronos validation layer available, set `FJORD_VULKAN_VALIDATION=1` for the staged test above to check synchronization during the first capture. Inspect engine startup and shutdown messages separately.
 
 The fixed-step trial waits for each GPU submission. A Vulkan query pool brackets the scene commands and converts ticks using the device timestamp period. The RHI completion query serves only as a fence. Saving video includes readback and transfer costs, so record motion separately from the timing trials.
 

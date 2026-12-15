@@ -134,6 +134,17 @@ def series(suite):
             )
             for i in range(3)
         ]
+    if suite == "reflections":
+        return [
+            replace(
+                OPENING,
+                name="reflections",
+                at=640,
+                paced=True,
+                warmup=120,
+                frames=1800,
+            )
+        ]
     if suite == "thermal":
         return [replace(OPENING, name="thermal", paced=True, warmup=3600, frames=72000)]
     raise ValueError(suite)

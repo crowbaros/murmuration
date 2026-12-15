@@ -1,6 +1,8 @@
+import csv
 import itertools
 import json
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -113,6 +115,119 @@ class UnrealTrial(unittest.TestCase):
     "requires staged Unreal game and pack",
 )
 class StagedFlight(unittest.TestCase):
+    @unittest.skipUnless(
+        os.getenv("FJORD_VULKAN_VALIDATION"),
+        "requires the Vulkan validation layer",
+    )
+    def test_first_swapchain_image_and_compute_formats(self):
+        game, pack = (
+            Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            job = folder / "flight.json"
+            log = folder / "runtime.log"
+            job.write_text('[{"width":640,"height":360,"frames":30}]')
+            with wayland.desktop(folder, folder) as env, log.open("wb") as out:
+                subprocess.run(
+                    [
+                        *unreal.capture(game, pack, job),
+                        "-vulkandebug",
+                        "-vulkandebugsync",
+                    ],
+                    env=unreal.environment(env),
+                    timeout=90,
+                    stdout=out,
+                    stderr=out,
+                    check=True,
+                )
+            text = log.read_text()
+            self.assertTrue("Khronos Validation Layer" in text)
+            self.assertTrue("Fjord complete frames=30 " in text)
+            self.assertFalse("SYNC-HAZARD" in text, "Vulkan synchronization hazard")
+            self.assertFalse(
+                "StorageImage-FormatMismatch" in text, "Vulkan storage format mismatch"
+            )
+
+    def test_recording_yields_engine_frames_without_losing_world_time(self):
+        game, pack = (
+            Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            job = folder / "flight.json"
+            log = folder / "runtime.log"
+            table = folder / "flight.csv"
+            final = folder / "last.png"
+            still = folder / "direct.png"
+            base = {
+                "width": 640,
+                "height": 360,
+                "moment": 691,
+                "cue": "encounter",
+                "fps": 60,
+            }
+            job.write_text(
+                json.dumps(
+                    [
+                        dict(base, at=649, png=str(still)),
+                        dict(
+                            base,
+                            at=647,
+                            warmup=7,
+                            frames=121,
+                            csv=str(table),
+                            png=str(final),
+                        ),
+                    ]
+                )
+            )
+            with wayland.desktop(folder, folder) as env, log.open("wb") as out:
+                subprocess.run(
+                    unreal.capture(game, pack, job),
+                    env=unreal.environment(env),
+                    timeout=60,
+                    stdout=out,
+                    stderr=out,
+                    check=True,
+                )
+            text = log.read_text()
+            unreal.verify(text, sha(pack), [1, 121])
+            with table.open() as output:
+                rows = list(csv.DictReader(output))
+            self.assertEqual(len(rows), 121)
+            for index, row in enumerate(rows):
+                self.assertEqual(int(row["frame"]), index)
+                self.assertAlmostEqual(float(row["world_s"]), 1338 + index / 60)
+            self.assertEqual(sha(final), sha(still))
+            frames = re.findall(r"\[\s*(\d+)\]LogTemp: Display: Fjord complete ", text)
+            self.assertEqual(len(frames), 2)
+            self.assertGreaterEqual(int(frames[1]) - int(frames[0]), 6)
+
+    def test_a_held_sky_is_identical_in_separate_recordings(self):
+        game, pack = (
+            Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            job = folder / "flight.json"
+            log = folder / "runtime.log"
+            shot = next(f for f in FILMS if f.cue == "landing").shot(False)
+            shot.update(at=21.7 + 23 / 60, frames=1, width=960, height=540)
+            pictures = [folder / f"{i}.png" for i in range(16)]
+            job.write_text(json.dumps([dict(shot, png=str(p)) for p in pictures]))
+            with wayland.desktop(folder, folder) as env, log.open("wb") as out:
+                subprocess.run(
+                    unreal.capture(game, pack, job),
+                    env=unreal.environment(env),
+                    timeout=60,
+                    stdout=out,
+                    stderr=out,
+                    check=True,
+                )
+            unreal.verify(log.read_text(), sha(pack), [1] * len(pictures))
+            self.assertEqual(len({sha(p) for p in pictures}), 1)
+
     def test_streamed_frames_match_the_last_png_and_preserve_orientation(self):
         game, pack = (
             Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
@@ -125,9 +240,15 @@ class StagedFlight(unittest.TestCase):
             job = folder / "flight.json"
             shot = next(f for f in FILMS if f.cue == "landing").shot(False)
             shot.update(
-                at=21.7, frames=5, width=960, height=540, raw=str(raw), png=str(png)
+                at=21.7, frames=51, width=960, height=540, raw=str(raw), png=str(png)
             )
-            job.write_text(json.dumps([shot]))
+            checks = {}
+            for i in (23, 24, 47, 48):
+                marker = dict(shot, at=shot["at"] + i / 60, frames=1)
+                del marker["raw"]
+                marker["png"] = str(folder / f"frame-{i}.png")
+                checks[i] = marker
+            job.write_text(json.dumps([shot, *checks.values()]))
             log = folder / "runtime.log"
             with (
                 wayland.desktop(folder, folder) as env,
@@ -147,10 +268,11 @@ class StagedFlight(unittest.TestCase):
                     self.assertEqual(stream.wait(timeout=10), 0)
                 finally:
                     wayland.stop(stream)
-            unreal.verify(log.read_text(), sha(pack), [5])
-            images = np.fromfile(folder / "copy", np.uint8).reshape((5, 540, 960, 4))
+            unreal.verify(log.read_text(), sha(pack), [51, 1, 1, 1, 1])
+            images = np.fromfile(folder / "copy", np.uint8).reshape((51, 540, 960, 4))
             self.assertTrue(all(np.any(a != b) for a, b in itertools.pairwise(images)))
-            with Image.open(png) as target:
-                np.testing.assert_array_equal(
-                    images[-1, :, :, :3], np.asarray(target.convert("RGB"))
-                )
+            for frame, request in {**checks, -1: shot}.items():
+                with Image.open(request["png"]) as target:
+                    np.testing.assert_array_equal(
+                        images[frame, :, :, :3], np.asarray(target.convert("RGB"))
+                    )
