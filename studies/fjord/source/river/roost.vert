@@ -173,8 +173,14 @@ void main() {
             }
             vec3 v = p - centre;
             if (region == 4) {
-                v.x += (.073 * retract + .051 * uVigil.z) * (1. - weight);
-                v.z -= .092 * sin(pi * retract) * (1. - weight);
+                if (uVigil.w > .0) {
+                    vec2 ankle = vec2(p.y < .0 ? -.06 : -.108, .18) - centre.xz;
+                    v.xz = ankle + tilt(v.xz - ankle, -uVigil.w);
+                    n.xz = tilt(n.xz, -uVigil.w);
+                } else {
+                    v.x += (.073 * retract + .051 * uVigil.z) * (1. - weight);
+                    v.z -= .092 * sin(pi * retract) * (1. - weight);
+                }
             }
             p = mix(v, dest, align);
             n = mix(n, normal * (dot(normal, n) < 0. ? -1. : 1.), align);

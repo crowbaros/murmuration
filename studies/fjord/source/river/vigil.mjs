@@ -174,7 +174,6 @@ function alight(q, seed, yaw) {
     head,
     spread,
     reach,
-    brake,
   }
 }
 
@@ -230,7 +229,7 @@ function liftOff(q, seed) {
   const push = hill(t, -0.37, -0.203, -0.137, -0.016)
   const extension = ease(-0.193, 0.064, t)
   const body = ease(-0.123, 0.195, t)
-  const feet = ease(0.027, 0.337, t)
+  const feet = ease(0.027, 0.288, t)
   const start = ease(-0.0001, 0.046, t)
   const speed = r(9.13, 10.85)
   const ankle = r(1.91, 2.12)
@@ -257,6 +256,7 @@ function liftOff(q, seed) {
   const surge = 0.009 * push + 0.024 * ease(-0.125, 0.023, t)
   const v = body * 0.014 * cos(beat - 0.214)
   return {
+    trail: 0.543 * ease(0, 0.052, s) + 1.021 * ease(0.018, 0.134, s),
     uReach: [wing, body, feet, start],
     uHeading: xyz(roll, pitch, heading),
     uDrive: flight,
@@ -396,7 +396,7 @@ function discover(t, shot, options = {}) {
       scan.lift * still,
     ],
     uGroom: grooming,
-    uVigil: [eyes, f.spread ?? 0, f.reach ?? 0, f.brake ?? 0],
+    uVigil: [eyes, f.spread ?? 0, f.reach ?? 0, f.trail ?? 0],
     uPassing: [0, 1, wind.clearing * 0.62, 0],
     uReach: f.uReach,
     uHeading: f.uHeading,

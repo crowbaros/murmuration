@@ -166,6 +166,27 @@ def framing(source, test, locked, seeds):
     return margins, eye_margin, seam, offset
 
 
+def toe_path(source, test, rock, seeds):
+    times = np.linspace(0.02, 0.68, 67)
+    for seed in seeds:
+        path = []
+        for t in times:
+            shot = source.fetch(18.4 + t, 691, "roost", seed)
+            _, xyz = test.project(shot)
+            local = relative(xyz, shot)
+            foot = local[test.ground]
+            grip = rock.distance(foot).min()
+            assert grip > (0.012 if t >= 0.05 else -0.0035), (seed, t, grip)
+            centre = np.array(shot["vigil"]["uDeparture"][:3]) + [-0.016, 0, 0.308]
+            toes = local[test.toes] - centre
+            path.append(toes.mean(axis=0))
+        x, _, z = np.array(path).T
+        assert x.max() < 0.025, (seed, x.max())
+        assert x[times >= 0.23].max() < -0.084, (seed, x[times >= 0.23].max())
+        assert z[-1] > -0.113, (seed, z[-1])
+        assert np.abs(np.diff(x)).max() < 0.026, (seed, np.abs(np.diff(x)).max())
+
+
 def contact(source, test, rock, seeds):
     low = np.full(3, np.inf)
     when = np.zeros(3)
@@ -226,6 +247,7 @@ def main():
         print("clearance", low, seeds, times, flush=True)
         assert np.isfinite(low).all()
         assert low[0] > 0.002 and low[1] > 0.004 and -0.0035 < low[2] < 0
+        toe_path(source, test, rock, SEEDS)
         preen(source, test)
         for size in ASPECTS:
             source.size = size
