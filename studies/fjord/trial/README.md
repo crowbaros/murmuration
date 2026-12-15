@@ -105,7 +105,10 @@ For a mixed-rate trial, use `--cap` to change the cap without changing the outpu
 
 ```sh
 python3 windows.py "$PLAYER" "$PACK" "$RUN/portrait72" --layouts portrait --refresh 60 144 --cap 72 --warmup 60 --seconds 300 --feedback
+python3 separation.py "$RUN/portrait72" portrait
 ```
+
+[Compare the two visible world times](separation.py) for any two-panel trial with feedback. The script holds each picture from its presentation timestamp until the next one on that panel. A discarded frame leaves the last picture in place. It measures only the time covered by both logs, including pictures submitted separately. The reported gap is the absolute difference between the world times of the two visible pictures. `same_pct` is the percentage of elapsed time with matching world times. Each percentile gives the smallest gap covering at least that fraction of the measured time. A brief gap counts less than a long one even if both involve the same number of frames. Compare the gap with the speed of the bird crossing the join.
 
 ### The cost of a closer crow
 

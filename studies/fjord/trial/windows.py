@@ -98,12 +98,8 @@ def feedback_log(path, submitted):
     return answered, groups
 
 
-def presentation(window, hz, feedback):
-    answered, groups = feedback
-    presented = []
-    refresh = set()
-    flags = Counter()
-    skew = []
+def presented_frames(window, feedback):
+    answered, _ = feedback
     for row in window:
         key = (int(row["panel"]), int(row["frame"]), int(row["submission"]))
         if key not in answered:
@@ -112,10 +108,20 @@ def presentation(window, hz, feedback):
         if result is None:
             continue
         time, period, kind = result
-        presented.append((key[1], time))
+        yield row, time, period, kind
+
+
+def presentation(window, hz, feedback):
+    _, groups = feedback
+    presented = []
+    refresh = set()
+    flags = Counter()
+    skew = []
+    for row, tick, period, kind in presented_frames(window, feedback):
+        presented.append((int(row["frame"]), tick))
         refresh.add(period)
         flags[kind] += 1
-        peers = groups[key[2]]
+        peers = groups[int(row["submission"])]
         if len(peers) > 1:
             skew.append((max(peers) - min(peers)) / 1e6)
     intervals = [
@@ -133,7 +139,7 @@ def presentation(window, hz, feedback):
     }
 
 
-def review(stamps, modes, cap, warmup, seconds, feedback=None):
+def measured_panels(stamps, modes, warmup, seconds, feedback):
     panels = [[] for _ in modes]
     times = {}
     shares = Counter()
@@ -165,7 +171,7 @@ def review(stamps, modes, cap, warmup, seconds, feedback=None):
         raise ValueError("No frames for one or more views")
     start = max(float(p[0]["elapsed_ms"]) for p in panels) + 1000 * warmup
     end = start + seconds * 1000
-    results = []
+    measured = []
     callbacks = feedback_log(feedback, submitted) if feedback else None
     for i, panel in enumerate(panels):
         window = [r for r in panel if start <= float(r["elapsed_ms"]) < end]
@@ -173,13 +179,23 @@ def review(stamps, modes, cap, warmup, seconds, feedback=None):
             raise ValueError(f"Incomplete interval on panel {i}")
         sizes = sorted({(int(r["width"]), int(r["height"])) for r in window})
         mode = modes[i]["current_mode"]
-        hz = mode["refresh"] / 1000
         if sizes != [(mode["width"], mode["height"])]:
             raise ValueError(f"Panel {i} rendered at unexpected size")
+        measured.append(window)
+    return measured, shares, callbacks
+
+
+def review(stamps, modes, cap, warmup, seconds, feedback=None):
+    measured, shares, callbacks = measured_panels(
+        stamps, modes, warmup, seconds, feedback
+    )
+    results = []
+    for mode, window in zip(modes, measured, strict=True):
+        hz = mode["current_mode"]["refresh"] / 1000
         intervals = [(int(r["frame"]), float(r["interval_ms"])) for r in window[1:]]
         results.append(
             {
-                "mode": modes[i],
+                "mode": mode,
                 "shared_frames": sum(shares[int(r["submission"])] > 1 for r in window),
                 "detail": sorted({r["detail"] for r in window}),
                 "maximum_paths": max(int(r["paths"]) for r in window),
