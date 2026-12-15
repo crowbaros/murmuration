@@ -70,6 +70,18 @@ For panoramas, the audit scales the overview to 480 × 270 per panel and checks 
 
 Use these measurements to choose moments to inspect at full resolution. Fast flight, compression and a keyframe can all raise the score. A small mean can hide a visible local error. Check the eye, the tips of the primaries and the skyline in motion.
 
+## From film to live flight
+
+After building the screening, test the transition from a paused film back to the native scene. Use a new folder for the stills and summary.
+
+```sh
+python3 -m screening.handoff "$SHOW" "$RUN/handoff" --binary "$PLAYER" --pack "$PACK"
+```
+
+The [handoff check](handoff.py) renders selected bookmarks using the same cue, time and camera as the viewing guide. It compares the native still with the corresponding frames of the available Vulkan films. A panorama uses a single canvas with the recorded panel layout. The check crops the still to compare each 4K panel separately. It skips the scaled overview and the independent Cycles take.
+
+FFmpeg seeks to the preceding whole second, selects the requested frame and interpolates chroma at full resolution when converting BT.709 video to RGB. The check reduces both 4K images to 960 × 540 by area and requires mean absolute RGB error below two levels of 255 and fewer than 2% of pixels above 12 in any channel. Look at the full-size still for fine detail. This test cannot establish what frame reaches a physical screen after a new process opens.
+
 ## Check the controls
 
 The optional [viewer test](check.mjs) uses Node with jsdom 31.3.0 in a separate tools directory. Run it on a locally built screening that includes Blue hour. It opens the page in a simulated document, supplies media events and checks the selected frames, camera choices, comparisons and live links. Check decoding and motion separately on a video player.

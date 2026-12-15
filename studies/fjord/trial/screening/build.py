@@ -39,7 +39,9 @@ def photo(image):
     return [preview(thumb), preview(image)]
 
 
-def poster(movie, second):
+def frame_at(movie, index):
+    second, offset = divmod(index, RATE)
+    scale = "scale=iw:ih:in_color_matrix=bt709:out_range=full:flags=lanczos+accurate_rnd+full_chroma_int"
     raw = subprocess.check_output(
         [
             "ffmpeg",
@@ -53,7 +55,7 @@ def poster(movie, second):
             "-frames:v",
             "1",
             "-vf",
-            "scale=iw:ih:in_color_matrix=bt709",
+            f"select='eq(n,{offset})',{scale},format=rgb24",
             "-c:v",
             "png",
             "-f",
@@ -63,7 +65,11 @@ def poster(movie, second):
         timeout=45,
     )
     with Image.open(io.BytesIO(raw)) as image:
-        return photo(image)
+        return image.convert("RGB")
+
+
+def poster(movie, second):
+    return photo(frame_at(movie, round(second * RATE)))
 
 
 def check_turn(turn):
