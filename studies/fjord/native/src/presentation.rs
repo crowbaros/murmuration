@@ -37,7 +37,7 @@ pub struct Timing {
     pub paths: usize,
 }
 
-pub struct Timings(BufWriter<File>);
+pub struct Timings<W: Write = File>(BufWriter<W>);
 
 impl Timings {
     pub fn new(path: &Path) -> Result<Self> {
@@ -48,11 +48,13 @@ impl Timings {
         )?;
         Ok(Self(file))
     }
+}
 
+impl<W: Write> Timings<W> {
     pub fn record(&mut self, id: Frame, time: Timing, detail: impl Display) -> Result<()> {
         writeln!(
             self.0,
-            "{},{},{},{:.7},{:.5},{:.5},{},{},{},{}",
+            "{},{},{},{},{:.5},{:.5},{},{},{},{}",
             id.panel,
             id.frame,
             id.submission,
@@ -221,5 +223,40 @@ impl<D: HasDisplayHandle> Feedback<D> {
 impl<D> Drop for Feedback<D> {
     fn drop(&mut self) {
         self.protocol.destroy();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_logged_picture_keeps_the_world_instant() {
+        let mut bytes = Vec::new();
+        let id = Frame {
+            panel: 0,
+            frame: 60,
+            submission: 60,
+        };
+        let instants = [701.416126984, 387108. + 1466. / 60., 358914. + 1331. / 60.];
+        {
+            let mut log = Timings(BufWriter::new(&mut bytes));
+            for world_s in instants {
+                let timing = Timing {
+                    world_s,
+                    elapsed: Duration::from_secs(1),
+                    interval: Duration::from_nanos(16_666_667),
+                    size: [3840, 2160],
+                    paths: 100_000,
+                };
+                log.record(id, timing, "Full").unwrap();
+            }
+        }
+        let text = std::str::from_utf8(&bytes).unwrap();
+        let times: Vec<f64> = text
+            .lines()
+            .map(|line| line.split(',').nth(3).unwrap().parse().unwrap())
+            .collect();
+        assert_eq!(times, instants);
     }
 }
