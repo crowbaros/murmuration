@@ -4,11 +4,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from awakening import visage
-from birds import far
-from leviathan import shoal
 from path import build_order, enter, leave
 from shape import C, N
+
+from awakening import visage
+from leviathan import shoal
+from scouts import scout
 from silhouette import landmark
 
 out = Path(__file__).resolve().parents[2] / "drafts/river"
@@ -26,7 +27,7 @@ assert birds.shape == (38170, 20)
 birds.tofile(out / "school.bin")
 print("Great Crow, Leviathan and Awakening", len(birds), "individuals")
 
-vertices, triangles = far()
+vertices, triangles = scout()
 with (out / "scouts.bin").open("wb") as file:
     np.uint32([len(vertices), len(triangles)]).tofile(file)
     np.float32(vertices).tofile(file)

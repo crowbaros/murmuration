@@ -462,7 +462,7 @@ function visible(centre, span, view) {
   return !cuts(x * 2.85, cx, w) && !cuts((5.3 - z) * 2.85, cy - 0.786, h)
 }
 
-function companion(path, time, phase, span, weight, warm, common, partner) {
+function companion(path, time, phase, span, weight, warm, common, partner, glance = 0) {
   const dt = 0.021
   const centre = path(time)
   if (!weight || (!partner && !visible(centre, span, common.uView))) return null
@@ -477,8 +477,8 @@ function companion(path, time, phase, span, weight, warm, common, partner) {
   const trim = 0.36 * sin(time * 2.05 + phase)
   const head = [
     -0.746 * bank,
-    -0.383 * pitch + 0.043 * cos(phase + time * 1.76),
-    -0.12 * bank + 0.082 * sin(phase + 0.716 * time) + (partner?.look ?? 0),
+    -0.383 * pitch + 0.043 * cos(phase + time * 1.76) + 0.424 * abs(glance),
+    -0.12 * bank + 0.082 * sin(phase + 0.716 * time) + (partner?.look ?? 0) + glance,
   ]
   const gesture = pose(
     time * (partner?.tempo ?? 1) + phase,
@@ -546,7 +546,10 @@ function escort(gate, common, cast) {
       hill(time, -8.14, -4.85, 7.16, 9.17) *
       hill(q, -7.33, -4.38, 0.206, 0.59) *
       ease(2.8, 4.37, path(q)[1])
-    const item = companion(path, q, phase, scale, strength, 0.59 * common.uShaft[1], common)
+    const lead = q + 0.29 * cos(phase)
+    const glance = sign * (0.34 + 0.18 * sin(phase)) * hill(lead, -1.46, -0.53, 0.22, 1.06)
+    const warmth = 0.59 * common.uShaft[1]
+    const item = companion(path, q, phase, scale, strength, warmth, common, null, glance)
     if (item) cast.push(item)
   }
   for (let i = 0; i < 5; i++) {

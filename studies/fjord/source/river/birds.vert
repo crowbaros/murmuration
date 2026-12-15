@@ -474,6 +474,52 @@ vec2 spreadWing(vec3 unitSide, vec3 up, vec3 fore, float sign_, float angle, flo
     vec3 tip = unitSide * (sign_ * cos(wrist)) + up * sin(wrist) - fore * flex;
     return (elbow + .515 * tip).xz * size;
 }
+void wingBeat(float beat, float driving, out float stroke, out float wrist, out float fold) {
+    stroke = .113 + driving * sin(beat);
+    wrist = stroke - .425 * driving * cos(beat + .21) - .147;
+    fold = .072 + driving * .379 * smoothstep(-.51, 1., cos(beat + .13));
+}
+#ifdef SMALL_GROUP
+vec3 scoutPose(vec3 rest, float region, vec3 h, float phaseTime, float beat, float driving,
+               float bank, float stroke, float wrist, float fold) {
+    float span = abs(rest.z);
+    float shoulder = min(.405, max(0., span - .063));
+    float hand = max(0., span - .468);
+    float sideSign = sign(rest.z);
+    float amplitude = .935 + .13 * h.y;
+    float balance = .051 * sin(phaseTime * 2.18 + turn * h.z) + .073 * bank;
+    float elbow = amplitude * stroke + sideSign * balance;
+    float outer = amplitude * wrist + sideSign * balance;
+    float sweep = fold * (.89 + .56 * h.z);
+    float recovery = driving * cos(beat - .36);
+    float curl = recovery * .54 * hand;
+    float pitch = .099 - recovery * (.16 + .675 * span) + .038 * sin(beat);
+    vec3 point = rest.xzy;
+    if (region > .5) {
+        float root = min(.063, span);
+        vec2 section = rotate2(vec2(point.x - .087, point.z - .041), pitch * smoothstep(.04, .32, span));
+        vec2 reach = vec2(shoulder * cos(elbow), shoulder * sin(elbow));
+        reach += hand * vec2(cos(outer - curl) * cos(sweep), sin(outer - curl));
+        vec2 thickness = rotate2(vec2(0., section.y), mix(elbow, outer, smoothstep(.354, .562, span)));
+        point.x = .087 + section.x + .048 * span * cos(beat - .85) - sin(sweep) * cos(outer - curl) * hand;
+        point.y = sideSign * (root + reach.x + thickness.x);
+        point.z = .041 + reach.y + thickness.y;
+        point = mix(rest.xzy, point, smoothstep(.04, .138, span));
+    } else if (region < -.5) {
+        float trim = smoothstep(.19, .57, -point.x);
+        point.z += trim * (.038 * (driving * sin(beat + 1.23) - .71) + .26 * bank * point.y);
+        point.y *= 1. + trim * (.64 * abs(bank) - .31 * driving);
+    } else {
+        float gaze = smoothstep(.121, .26, point.x);
+        float yaw = .17 * sin(phaseTime * 1.46 + h.x * turn) + .14 * bank;
+        float nod = -.031 - .062 * sin(phaseTime * 1.87 + h.z * turn);
+        point.xy = vec2(.142, 0.) + rotate2(point.xy - vec2(.142, 0.), yaw * gaze);
+        point.xz = vec2(.142, .044) + rotate2(point.xz - vec2(.142, .044), nod * gaze);
+    }
+    point.z -= .034 * driving * sin(beat - .2);
+    return point;
+}
+#endif
 void main() {
     float id = float(gl_InstanceID);
     vec3 h = vec3(rand(vec2(id * .53, uSeed.y)), rand(vec2(uSeed.x, id * .77)),
@@ -535,9 +581,8 @@ void main() {
         driving *= 1. - .767 * lift;
         beat += 2.76 * aFirst.w / 5500.;
     }
-    float stroke = .113 + driving * sin(beat);
-    float wrist = stroke - .425 * driving * cos(beat + .21) - .147;
-    float fold = .072 + driving * .379 * smoothstep(-.51, 1., cos(beat + .13));
+    float stroke, wrist, fold;
+    wingBeat(beat, driving, stroke, wrist, fold);
     wingA = vec4(spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, false),
                  spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, true));
     wingB = vec4(spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, false),
@@ -639,21 +684,16 @@ void main() {
         colour += light * bell((t + 1.24 + 2.16 * aFirst.x / 5500.) / .317) * (.11 + .63 * h.y);
     }
 #ifdef SMALL_GROUP
-    float span = abs(aVertex.z);
-    float shoulder = min(span, .465);
-    float hand = max(0., span - shoulder);
-    float tip = hand * hand * driving * .435 * cos(beat - .35);
-    vec3 point = aVertex.xzy;
-    if (aFeather.x > .5) {
-        point.y = sign(aVertex.z) * (cos(stroke) * shoulder + cos(wrist) * hand * cos(fold));
-        point.z += sin(stroke) * shoulder + sin(wrist) * hand - tip;
-        point.x += .043 * span * cos(beat - .85) - fold * hand;
-    } else if (aFeather.y > .86)
-        point.z -= .054 * driving * sin(beat);
-    point.z -= .037 * driving * sin(beat - .2);
+    vec3 point = scoutPose(aVertex, aFeather.x, h, phaseTime, beat, driving, bank, stroke, wrist,
+                           fold);
     vec3 world = p + body * point * frameSize;
     vec2 xy = raster(project(world)) * 2. - 1.;
-    natural = vec4(colour * (.864 + .493 * aFeather.y), world.y);
+    float vane = aFeather.y;
+    float edge = smoothstep(.34, .76, vane) * (.58 + .42 * sheen);
+    edge *= .77 + .23 * cos(phaseTime + h.x * turn);
+    vec3 rim = mix(vec3(.049, .064, .097), vec3(.081, .062, .044), uLight.x);
+    vec3 velvet = colour * (.56 + .98 * vane);
+    natural = vec4(velvet + rim * edge * (1. - .45 * uLight.y), world.y);
     translucence = strength;
     gl_Position = vec4(xy * world.y, world.y * .997 - 4., world.y);
 #else

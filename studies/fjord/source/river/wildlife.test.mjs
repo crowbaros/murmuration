@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { score, screening } from './currents.mjs'
-import { flight } from './flight.mjs'
+import { flight, rotate } from './flight.mjs'
 import { families, crossing } from './kin.mjs'
 import { readFileSync } from 'node:fs'
 
@@ -101,4 +101,37 @@ test('neighbours keep wing clearance through a turn, dive or climb', () => {
   }
   assert.ok(sampled.size > 2100)
   assert.deepEqual(plans, new Set(['wheel', 'skim', 'climb', 'pair']))
+})
+
+test('a close crow turns and lowers its bill through the opening in either camera', () => {
+  for (const locked of [false, true]) {
+    for (const [instant, cue, side] of [
+      [91280 + 788 + 11947 / 60, undefined, 1],
+      [691 + 8.85, screening('passage', 691, 9801), -1],
+    ]) {
+      const views = (dt) => flight(tracks, score(instant + dt, 3840, 2160, { cue, locked }))
+      const approaching = views(0).filter(
+        (b) => b.uPassing[0] === 1 && b.uCentre[1] < 10 && Math.abs(b.uPassing[3]) < 1 / 60
+      )
+      assert.equal(approaching.length, 1)
+      const span = approaching[0].uCentre[3]
+      const arrival = approaching[0].uPassing[3]
+      let last
+      for (let i = -120; i <= 0; i++) {
+        const dt = i / 60
+        const crow = views(dt).find(
+          (b) => b.uCentre[3] === span && Math.abs(b.uPassing[3] - arrival - dt) < 1e-7
+        )
+        assert.ok(crow && !crow.quality && crow.uPassing[0] === 1)
+        const bill = rotate(crow.uJoints.slice(8, 12), [1, 0, 0])
+        if (last) assert.ok(Math.hypot(...bill.map((v, k) => v - last[k])) < 0.024)
+        if (i === -120) assert.ok(Math.abs(bill[1]) < 0.12)
+        if (!i) {
+          assert.ok(bill[1] * side > 0.28 && bill[1] * side < 0.5)
+          assert.ok(bill[2] < -0.08 && bill[2] > -0.2)
+        }
+        last = bill
+      }
+    }
+  }
 })

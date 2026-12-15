@@ -91,3 +91,28 @@ for (const [width, height] of [
     framing(width, height, true)
   })
 }
+
+test('two approaching profiles show a clear eye and a lowered bill at 4K', () => {
+  for (const [time, locked, cue] of [
+    [91280 + 982 + 307 / 60, false, undefined],
+    [691 + 8.85, true, screening('passage', 691, 9801)],
+  ]) {
+    const s = score(time, 3840, 2160, { cue, locked })
+    const [cx, cy, w, h] = s.common.uView
+    const pixel = ([x, y, z]) => [
+      3840 * (0.5 + ((2.85 * x) / y - cx) / w),
+      2160 * (0.5 + (0.786 - (2.85 * (z - 5.3)) / y - cy) / h),
+    ]
+    const visitors = flight(tracks, s).filter((bird) => {
+      if (bird.uPassing[0] !== 1) return false
+      const [x, y] = pixel(bird.uCentre)
+      return x > 3000 && x < 3600 && y > 200 && y < 500
+    })
+    assert.equal(visitors.length, 1)
+    const bird = visitors[0]
+    const [x, y] = pixel(apply(bird, 1, [0.274, -0.071, 0.069]))
+    const [tip, height] = pixel(apply(bird, 1, [0.4857, 0, 0.0356]))
+    assert.ok(tip - x > 36 && tip - x < 60)
+    assert.ok(height > y && height - y < 20)
+  }
+})

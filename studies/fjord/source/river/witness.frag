@@ -95,7 +95,7 @@ vec3 iris(vec3 n, vec3 v) {
         float horizonLine = signal.y + .113 * v.z - .116 + .37 * signal.x * signal.x;
         float slope = smoothstep(-.081, .116, horizonLine);
         float reflection = .21 * sky + slope * (.537 - .291 * r);
-        vec2 glintSize = vec2(.164, .117);
+        vec2 glintSize = uPassing.x == 1. ? vec2(.203, .149) : vec2(.164, .117);
         vec2 width = fwidth(signal);
         vec2 extent = sqrt(glintSize * glintSize + .241 * width * width);
         float energy = glintSize.x * glintSize.y / (extent.x * extent.y);
@@ -407,6 +407,51 @@ void main() {
          sat(.48 + rim + .42 * n.z);
     c = mix(c, vec3(.486, .594, .718) * (.54 - .26 * uLight.y), fog);
 #ifndef ROOST
+    if (uPassing.x == 1.) {
+        float reach = 1. - smoothstep(12., 42., distance);
+        vec3 sky = mix(vec3(.205, .289, .391), vec3(.314, .241, .181), uLight.x);
+        float underwing = sat(.328 - .672 * n.z);
+        float frost = pow(rim, 1.26) * sat(.43 + .54 * n.z + .143 * n.x);
+        float glow = spec(n, v, vec3(uBeam.x, .68, .461), 8.);
+        float fill = spec(n, v, vec3(-.429, -.61, .884), 11.);
+        float shine = .067 * underwing + .263 * fill + .371 * glow + .477 * frost;
+        if (kind >= 18) {
+            float shaft = smoothstep(.67, .99, abs(vane.y));
+            shine *= .387 + .659 * shaft + .41 * vane.x;
+            shine += .128 * shaft * sat(.57 - .4 * n.z);
+            shine += (.036 + .093 * pow(sat(vane.x), 1.4)) * (1. - sat(n.z));
+        } else if (kind >= 11 && kind <= 15) {
+            shine += .374 * square(sat(n.z)) + .143 * rim;
+            float tip = 1. - smoothstep(.444, .486, localPosition.x);
+            shine += .127 * tip * (.38 + .62 * sat(n.z));
+            if (kind == 12 || kind == 13) shine *= .287;
+        } else if (kind == 5 || kind == 6) {
+            c += max(vec3(0.), c - .037) * (1.59 * reach);
+            shine = 0.;
+        } else if (kind >= 7 && kind <= 10) {
+            shine *= .18;
+        } else {
+            float throat = smoothstep(.0, .227, localPosition.x) * (1. - smoothstep(.25, .339, localPosition.x));
+            vec3 flow = localPosition * vec3(1.42, 5.91, 5.48);
+            flow.z -= 1.42 * localPosition.x;
+            float feather = textureLod(uWeather, flow, .0).g;
+            float layers = 1. - smoothstep(.002, .008, length(fwidth(localPosition)));
+            float fibres = (.381 + 1.32 * feather) * (.718 + .523 * field.r);
+            shine += .086 + .292 * sat(.45 + .55 * n.z) + .146 * throat;
+            shine *= mix(1., fibres, layers);
+            vec2 brow = localPosition.xz - vec2(.274, .069);
+            brow.y += .262 * brow.x;
+            float arch = ellipse((brow - vec2(-.004, .014)) / vec2(.054, .009));
+            float hollow = ellipse((brow + vec2(.006, .001)) / vec2(.038, .016));
+            float mantle = smoothstep(.033, .066, abs(localPosition.y));
+            float ridge = mantle * (.284 * arch - .227 * hollow);
+            shine = max(.0, shine + ridge);
+            c *= 1. - .481 * hollow * mantle;
+            if (kind == 4) shine += .146 * sat(.26 + n.z);
+            if (kind == 2 || kind == 3) shine *= .961;
+        }
+        c += sky * shine * (.59 + .41 * open) * grain * reach * (1. - .47 * uLight.y);
+    }
     if (kind == 21 && uPassing.x < .5) {
         float cyan = smoothstep(.08, .57, dorsal) * smoothstep(.503, .883, vane.x);
         c += vec3(.005, .142, .204) * cyan * (.291 + .56 * sat(n.z + .19) + .182 * rim) *

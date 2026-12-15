@@ -165,8 +165,10 @@ def outlying(name, material, h, w):
         return 23, min(w, 13), 1.0
     if material == "Covert" and h > 15:
         return 5, 3, 1.0
-    if material == "Cornea":
-        return 8, 13, 1.0
+    if material in {"Cornea", "Iris", "Orbital ring", "Waterline", "Lore", "Lid"}:
+        return min(h, 9), min(w, 15), 1.0
+    if material == "Brow" and h > 6:
+        return 3, 3, 0.076
     if material == "Covert" and h >= 14:
         return 5, 3, 0.54
     if material == "Crown" and h > 6:
