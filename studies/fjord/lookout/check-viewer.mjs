@@ -8,7 +8,7 @@ const directory = process.argv[2]
 const checkFiles = !process.argv.includes('--template')
 const file = path.join(directory, 'Lookout.html')
 const content = readFileSync(file, 'utf8')
-assert(!/__MARKS__|__PLAYER__|__CROPS__/u.test(content))
+assert(!/__MARKS__|__PLAYER__|__CROPS__|__PAIRS__/u.test(content))
 const failures = []
 const vc = new VirtualConsole()
 vc.on('jsdomError', (error) => failures.push(error.message))
@@ -90,7 +90,17 @@ function visit(hash = '', useCallback = true) {
     assert(url.endsWith('/' + suffix), url)
     if (checkFiles) assert(existsSync(fileURLToPath(url)), url)
   }
-  const check = (camera, n, mode, playing = false) => {
+  const check = (camera, n, mode, playing = false, duet = 'both') => {
+    const [left, right] = duet === 'both' ? ['unreal', 'cycles'] : duet.split('-')
+    assert.equal(id('pair').value, duet)
+    assert.equal(id('first').dataset.mode, left)
+    assert.equal(id('second').dataset.mode, right)
+    assert.ok(
+      id('slide')
+        .getAttribute('aria-label')
+        .toLowerCase()
+        .includes(left + ' on the left and ' + right + ' on the right'),
+    )
     inspections++
     assert.equal(id('position').value, String(n))
     assert.equal(id('time').textContent, (n / 60).toFixed(2) + ' s · ' + String(n).padStart(3, '0'))
@@ -103,13 +113,17 @@ function visit(hash = '', useCallback = true) {
       all('#marks button[aria-pressed=true]').length,
       Number(!playing && cues.includes(n)),
     )
-    link(movie().src, 'films/both-' + camera + '.mp4')
-    link(id('linkU').href, 'films/unreal-' + camera + '.mp4')
-    link(id('linkB').href, 'films/cycles-' + camera + '.mp4')
+    link(movie().src, 'films/' + duet + '-' + camera + '.mp4')
+    link(id('linkU').href, 'films/' + left + '-' + camera + '.mp4')
+    link(id('linkB').href, 'films/' + right + '-' + camera + '.mp4')
     const thumbs = all('#marks img')
     assert.equal(thumbs.length, cues.length)
     thumbs.forEach((im, i) => link(im.src, 'stills/' + camera + '-' + cues[i] + '.webp'))
-    if (!playing) assert.equal(w.location.hash, '#' + camera + '/' + n + '/' + mode)
+    if (!playing)
+      assert.equal(
+        w.location.hash,
+        '#' + camera + '/' + n + '/' + mode + (duet === 'both' ? '' : '/' + duet),
+      )
   }
   return {
     id,
@@ -222,6 +236,63 @@ for (const camera of tracks)
   p.load()
   p.check('moving', 52, 'split')
   p.close()
+}
+
+{
+  const sample = visit('#detail/190/split/__proto__')
+  sample.load()
+  sample.check('detail', 190, 'split')
+  const expanded = sample.all('#pair option').length === 3
+  assert.equal(sample.id('pair').hidden, !expanded)
+  if (process.argv.includes('--native')) assert.ok(expanded)
+  sample.close()
+  if (expanded) {
+    for (const camera of tracks) {
+      for (const key of ['native-unreal', 'native-cycles']) {
+        const [left, right] = key.split('-')
+        const p = visit('#' + camera + '/339/split/' + key)
+        p.load()
+        p.check(camera, 339, 'split', false, key)
+        p.press('ArrowRight', p.id('pair'))
+        await new Promise((resolve) => setImmediate(resolve))
+        p.link(p.id('stillU').href, 'stills/' + left + '-' + camera + '-339.png')
+        p.link(p.id('stillB').href, 'stills/' + right + '-' + camera + '-339.png')
+        p.id('first').click()
+        p.check(camera, 339, left, false, key)
+        p.id('second').click()
+        p.check(camera, 339, right, false, key)
+        p.press('KeyV')
+        p.check(camera, 339, left, false, key)
+        p.press('KeyV')
+        p.press('KeyE')
+        p.press('Space')
+        p.frame(523)
+        const stale = p.movie()
+        p.drag('pair', 'both')
+        p.load()
+        stale.onended()
+        p.check(camera, 523, 'split', true)
+        assert.equal(p.id('follow').getAttribute('aria-pressed'), 'true')
+        p.press('Space')
+        for (const n of cues) {
+          p.find('[data-frame="' + n + '"]').click()
+          p.drag('pair', 'both')
+          p.drag('pair', key)
+          p.load()
+          await new Promise((resolve) => setImmediate(resolve))
+          p.check(camera, n, 'split', false, key)
+          assert.equal(p.id('screen').width, 3840)
+          p.link(p.id('stillU').href, 'stills/' + left + '-' + camera + '-' + n + '.png')
+          p.link(p.id('stillB').href, 'stills/' + right + '-' + camera + '-' + n + '.png')
+        }
+        p.id('first').click()
+        p.drag('pair', 'both')
+        p.load()
+        p.check(camera, 700, 'unreal')
+        p.close()
+      }
+    }
+  }
 }
 assert.deepEqual(failures, [])
 console.log(inspections, 'playback states checked')

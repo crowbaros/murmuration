@@ -13,17 +13,19 @@
 body{margin:0 auto;background:var(--bg);color:var(--paper);width:min(94%,196vh);max-width:2880px;font:15px/1.45 system-ui,sans-serif}
 h1{margin:0;font:normal clamp(24px,2.78vw,39px)/1.2 var(--serif);letter-spacing:-.035em}
 h1 small{font:500 11px/1.5 system-ui,sans-serif;letter-spacing:.17em;color:var(--mist);margin-right:1.6em;vertical-align:middle;text-transform:uppercase}
-button,input,a,summary{font:inherit;cursor:pointer;touch-action:manipulation}
+button,input,a,summary,select{font:inherit;cursor:pointer;touch-action:manipulation}
 a,button{color:inherit;background:none;border:0;padding:0}
 a{text-decoration-color:#506172;text-underline-offset:4px}
 button{min-height:34px}
 button:hover,a:hover,summary:hover{color:#fff}
-button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--lit);outline-offset:4px}
+select:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--lit);outline-offset:4px}
 header,nav,.row,footer,.tracks,.modes,.trim,.footnote,.transport,.downloads{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 header,footer,.row,.footnote{justify-content:space-between}
 header{padding:clamp(12px,2vh,24px) 0}
 nav,.tracks,.modes{column-gap:16px;row-gap:6px}
 nav{font-size:14px;gap:clamp(18px,3vw,44px);color:var(--mist)}
+#pair{color:var(--mist);background:#101922;border:1px solid var(--edge);padding:.32em .63em;min-height:34px;border-radius:8px;font-size:13px}
+#pair:hover{color:var(--paper)}
 .tracks button{border-bottom:1px solid transparent}
 .tracks [aria-pressed=true]{border-color:var(--lit);color:var(--paper)}
 .modes{gap:3px}
@@ -63,6 +65,7 @@ footer{padding:14px 0 8px;border-top:1px solid var(--edge);align-items:baseline;
 @media(max-width:900px){
   body{width:95%}
   header{gap:9px}
+  #pair{font-size:12px}
   nav{width:100%;justify-content:space-between;gap:6px}
   .tracks{gap:10px}
   .modes button{padding-inline:7px}
@@ -102,6 +105,7 @@ footer{padding:14px 0 8px;border-top:1px solid var(--edge);align-items:baseline;
 }
 @media(max-width:335px){
   .tracks,.modes{width:100%;justify-content:space-between}
+  #pair{padding-inline:3px;font-size:11px}
   .transport{display:grid;grid-template-columns:auto 1fr auto}
   #position{grid-column:1/-1;width:100%}
   .trim{justify-content:center}
@@ -112,9 +116,10 @@ footer{padding:14px 0 8px;border-top:1px solid var(--edge);align-items:baseline;
 <body>
 <header>
 <h1><small>The Fjord</small>Lookout</h1>
+<select id="pair" aria-label="Left and right renderers" hidden></select>
 <nav aria-label="Camera and renderer">
 <div class="tracks" role="group" aria-label="Camera"><button data-track="moving">Approach</button><button data-track="fixed">Shore</button><button data-track="detail">Close</button></div>
-<div class="modes" role="group" aria-label="Rendering"><button data-mode="unreal">Unreal</button><button data-mode="split">Compare</button><button data-mode="cycles">Cycles</button></div>
+<div class="modes" role="group" aria-label="Rendering"><button id="first" data-mode="unreal">Unreal</button><button data-mode="split">Compare</button><button id="second" data-mode="cycles">Cycles</button></div>
 </nav>
 </header>
 <main>

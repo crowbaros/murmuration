@@ -3,7 +3,10 @@ const marks = __MARKS__
 const crops = __CROPS__
 let follow = false
 const tracks = ['moving', 'fixed', 'detail']
-const modes = ['unreal', 'split', 'cycles']
+const pairs = __PAIRS__
+const names = { unreal: 'Unreal', cycles: 'Cycles', native: 'Native' }
+const releases = { unreal: 'Unreal 5.9', cycles: 'Blender Cycles', native: 'Native Vulkan' }
+let duet, modes
 const titles = {
   moving: 'The camera crosses the rock and settles at eye level.',
   fixed: 'Keep an eye on the wing against the distant shore.',
@@ -41,7 +44,7 @@ function status(text = '') {
   get('status').textContent = text
 }
 function note() {
-  lastKey = '#' + [track, frame, mode].join('/')
+  lastKey = '#' + [track, frame, mode].join('/') + (duet === 'both' ? '' : '/' + duet)
   if (location.hash !== lastKey) location.replace(lastKey)
 }
 function output(n) {
@@ -67,7 +70,7 @@ function draw() {
     canvas.height = h
   }
   const cut =
-    mode === 'unreal' ? w : mode === 'cycles' ? 0 : Math.round((w * Number(slide.value)) / 100)
+    mode === modes[0] ? w : mode === modes[2] ? 0 : Math.round((w * Number(slide.value)) / 100)
   const [x, y, s] = follow ? crops[track][frame] : [0, 0, 1]
   if (cut) ctx.drawImage(held ? held[0] : player, x * w, y * h, cut * s, h * s, 0, 0, cut, h)
   if (cut < w)
@@ -85,7 +88,7 @@ function draw() {
 }
 function divide() {
   get('mat').style.setProperty('--cut', slide.value + '%')
-  slide.setAttribute('aria-valuetext', slide.value + '% Unreal')
+  slide.setAttribute('aria-valuetext', slide.value + '% ' + names[modes[0]])
   slide.hidden = mode !== 'split'
   get('bar').hidden = slide.hidden || ['0', '100'].includes(slide.value)
   draw()
@@ -104,7 +107,7 @@ function release() {
 function originals(n) {
   if (!(n in marks)) return
   const ticket = version
-  const pair = ['unreal', 'cycles'].map((renderer) => {
+  const pair = pairs[duet].map((renderer) => {
     const image = new Image()
     image.src = 'stills/' + renderer + '-' + track + '-' + n + '.png'
     return image
@@ -167,8 +170,12 @@ function swap(key, n = frame, resume = playing) {
   for (const b of get('marks').querySelectorAll('button')) {
     b.querySelector('img').src = 'stills/' + track + '-' + b.dataset.frame + '.webp'
   }
-  get('linkU').href = 'films/unreal-' + key + '.mp4'
-  get('linkB').href = 'films/cycles-' + key + '.mp4'
+  for (const [link, renderer] of [
+    ['linkU', modes[0]],
+    ['linkB', modes[2]],
+  ]) {
+    get(link).href = 'films/' + renderer + '-' + key + '.mp4'
+  }
   const movie = document.createElement('video')
   player = movie
   if (old) {
@@ -231,7 +238,7 @@ function swap(key, n = frame, resume = playing) {
       }
       requestAnimationFrame(animate)
     }
-  movie.src = 'films/both-' + key + '.mp4'
+  movie.src = 'films/' + duet + '-' + key + '.mp4'
   movie.load()
   hold(n)
   if (resume) start()
@@ -243,11 +250,44 @@ function full() {
   if (!task) status('Full screen is unavailable here.')
   else task.catch(() => status('Full screen is unavailable here.'))
 }
+function setPair(value) {
+  duet = Object.hasOwn(pairs, value) ? value : 'both'
+  get('pair').value = duet
+  const [left, right] = pairs[duet]
+  modes = [left, 'split', right]
+  for (const [button, link, original, renderer] of [
+    ['first', 'linkU', 'stillU', left],
+    ['second', 'linkB', 'stillB', right],
+  ]) {
+    get(button).dataset.mode = renderer
+    get(button).textContent = get(original).textContent = names[renderer]
+    get(link).textContent = releases[renderer]
+  }
+  slide.setAttribute(
+    'aria-label',
+    'Show ' + names[left] + ' on the left and ' + names[right] + ' on the right',
+  )
+}
 function restore() {
-  const [camera, at, render] = location.hash.slice(1).split('/')
-  mode = modes.includes(render) ? render : 'unreal'
+  const [camera, at, render, chosenPair] = location.hash.slice(1).split('/')
+  setPair(chosenPair)
+  mode = modes.includes(render) ? render : modes[0]
   const n = /^[0-9]{1,3}$/.test(at || '') ? limit(Number(at)) : 0
   swap(tracks.includes(camera) ? camera : 'detail', n, false)
+  choose(mode)
+}
+for (const [key, sides] of Object.entries(pairs)) {
+  const option = document.createElement('option')
+  option.value = key
+  option.textContent = sides.map((renderer) => names[renderer]).join('  /  ')
+  get('pair').append(option)
+}
+get('pair').hidden = Object.keys(pairs).length === 1
+get('pair').onchange = () => {
+  const before = modes.indexOf(mode)
+  setPair(get('pair').value)
+  if (!modes.includes(mode)) mode = modes[before]
+  swap(track)
   choose(mode)
 }
 for (const [n, title] of Object.entries(marks)) {
@@ -295,6 +335,7 @@ document.addEventListener('visibilitychange', () => {
 })
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || (e.repeat && e.code === 'Space')) return
+  if (e.target instanceof HTMLSelectElement) return
   const control = e.target instanceof HTMLInputElement
   if (control && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
   if (

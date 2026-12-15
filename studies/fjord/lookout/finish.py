@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 import gaze
+import native_take
 from check_motion import check
 from choreography import CAMERAS, FPS, SECONDS, samples
 from engine import HERE, treatment
@@ -20,9 +21,14 @@ from builds import sha
 from screening import audit, capture
 
 STEPS = FPS * SECONDS
-SIZE = (3840, 1600)
+SIZE = native_take.SIZE
 DUET = (2400, 1000)
 VIEWS = ("unreal", "cycles")
+PAIRS = {
+    "both": VIEWS,
+    "native-cycles": ("native", "cycles"),
+    "native-unreal": ("native", "unreal"),
+}
 MARKS = {99: "Listen", 190: "Blink", 339: "Turn", 559: "Shift", 700: "Release"}
 
 
@@ -36,8 +42,8 @@ def save(path, body):
         fp.write("\n")
 
 
-def conditions(unreal, cycles):
-    record = None
+def conditions(unreal, cycles, native=None):
+    recipe = None
     for track in CAMERAS:
         game = read(unreal / track / "pictures.json")
         reference = read(cycles / track / "render.json")
@@ -52,10 +58,14 @@ def conditions(unreal, cycles):
                 for key in ("source", "device", "gpu_denoising", "blender", "samples")
             },
         }
-        if record is not None and details != record:
+        if native is not None:
+            details["native"] = native_take.settings(
+                read(native / track / "native.json"), track
+            )
+        if recipe is not None and details != recipe:
             raise ValueError("The cameras use different settings")
-        record = details
-    return record
+        recipe = details
+    return recipe
 
 
 def source(folder, renderer, track):
@@ -83,7 +93,10 @@ def source(folder, renderer, track):
             rows, expected, atol=1e-9, rtol=0
         ):
             raise ValueError("Unmatched exposure table")
-    else:
+    elif renderer == "native":
+        data = read(folder / "native.json")
+        native_take.settings(data, track)
+    elif renderer == "cycles":
         data = read(folder / "render.json")
         if (
             data["camera"] != track
@@ -91,6 +104,8 @@ def source(folder, renderer, track):
             or (data["width"], data["height"]) != SIZE
         ):
             raise ValueError("Unmatched Cycles take")
+    else:
+        raise ValueError("Unknown renderer")
     for i in range(STEPS):
         file = image(i)
         digest = sha(file)
@@ -102,6 +117,8 @@ def source(folder, renderer, track):
         if hashes and hashes[-1] == digest:
             raise ValueError(f"Repeated source at frame {i}")
         hashes.append(digest)
+    if renderer == "native" and native_take.fingerprint(hashes) != data["sequence"]:
+        raise ValueError("Unmatched native pictures")
     if track == "fixed":
         check(image(99), image(339))
     return hashes
@@ -261,29 +278,33 @@ def take(output, track, renderer, folder, codec):
     return path, hashes
 
 
-def pair(output, track, unreal, cycles, codec):
-    folders = [unreal / track, cycles / track]
-    separate = []
-    sources = []
-    for key, folder in zip(VIEWS, folders, strict=True):
-        file, hashes = take(output, track, key, folder, codec)
-        separate.append(file)
-        sources.append(hashes)
-    print("Pairing", track, flush=True)
-    file = movie(output, folders, sources, "both-" + track, codec)
+def pair_report(output, track, name):
+    stem = "compare" if name == "both" else "compare-" + name
+    return output / "checks" / f"{stem}-{track}.json"
+
+
+def pair(output, track, name, roots, takes, codec):
+    keys = PAIRS[name]
+    folders = [roots[k] / track for k in keys]
+    separate = [takes[k][0] for k in keys]
+    sources = [takes[k][1] for k in keys]
+    print("Pairing", track, *keys, flush=True)
+    file = movie(output, folders, sources, f"{name}-{track}", codec)
     data = compare([*separate, file], STEPS, track)
-    path = output / "checks" / f"compare-{track}.json"
+    path = pair_report(output, track, name)
     if path.exists():
         if read(path) != data:
             raise ValueError("Inconsistent decode")
     else:
         save(path, data)
-    print("Matched", track, STEPS, "pictures")
+    print("Matched", track, STEPS, "pictures", flush=True)
 
 
-def gallery(output):
+def gallery(output, native=False):
     template = (HERE / "lookout.html").read_text()
     program = (HERE / "viewer.js").read_text().replace("__MARKS__", json.dumps(MARKS))
+    pairs = PAIRS if native else {"both": VIEWS}
+    program = program.replace("__PAIRS__", json.dumps(pairs))
     crops = json.dumps(gaze.windows(), separators=(",", ":"))
     page = template.replace("__PLAYER__", program.replace("__CROPS__", crops))
     (output / "Lookout.html").write_text(page)
@@ -291,16 +312,17 @@ def gallery(output):
     shutil.copyfile(HERE.parents[2] / "LICENSE", output / "LICENSE")
 
 
-def assemble(output):
+def assemble(output, native=False):
     for track in CAMERAS:
-        if not (output / "checks" / f"compare-{track}.json").is_file():
-            raise ValueError(f"Missing {track}")
+        for name in PAIRS if native else ["both"]:
+            if not pair_report(output, track, name).is_file():
+                raise ValueError(f"Missing {track} for {name}")
         for n in MARKS:
             with Image.open(output / "stills" / f"unreal-{track}-{n}.png") as frame:
                 frame.resize((576, 240), Image.Resampling.LANCZOS).save(
                     output / "stills" / f"{track}-{n}.webp", "WEBP", quality=91
                 )
-    gallery(output)
+    gallery(output, native)
     manifest = output / "SHA256SUMS"
     files = sorted(p for p in output.rglob("*") if p.is_file() and p != manifest)
     manifest.write_text(
@@ -313,14 +335,16 @@ def main():
     cli.add_argument("output", type=Path)
     cli.add_argument("--unreal", type=Path)
     cli.add_argument("--cycles", type=Path)
+    cli.add_argument("--native", type=Path)
     cli.add_argument("--track", choices=CAMERAS)
     cli.add_argument("--codec", choices=["libx264", "h264_nvenc"], default="libx264")
     args = cli.parse_args()
-    if not args.unreal and not args.cycles:
+    roots = {k: getattr(args, k) for k in (*VIEWS, "native") if getattr(args, k)}
+    if not roots:
         cli.error("Specify at least one recording directory")
     prepare(args.output)
     if args.cycles and args.unreal and not args.track:
-        recipe = conditions(args.unreal, args.cycles)
+        recipe = conditions(args.unreal, args.cycles, args.native)
         settings = args.output / "checks" / "conditions.json"
         if settings.exists():
             if read(settings) != recipe:
@@ -328,14 +352,15 @@ def main():
         else:
             save(settings, recipe)
     for track in [args.track] if args.track else CAMERAS:
-        if args.unreal and args.cycles:
-            pair(args.output, track, args.unreal, args.cycles, args.codec)
-        elif args.unreal:
-            take(args.output, track, "unreal", args.unreal / track, args.codec)
-        else:
-            take(args.output, track, "cycles", args.cycles / track, args.codec)
+        takes = {
+            key: take(args.output, track, key, folder / track, args.codec)
+            for key, folder in roots.items()
+        }
+        for name, keys in PAIRS.items():
+            if all(key in takes for key in keys):
+                pair(args.output, track, name, roots, takes, args.codec)
     if args.cycles and args.unreal and not args.track:
-        assemble(args.output)
+        assemble(args.output, bool(args.native))
 
 
 if __name__ == "__main__":

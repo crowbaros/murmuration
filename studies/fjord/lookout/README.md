@@ -6,7 +6,7 @@ This [Phase II study](../../../ROADMAP.md#ii--prove) asks how much of the Blende
 
 ## Watch
 
-Open **Lookout.html** in the generated review directory. The camera buttons keep the selected instant. Choose **Compare** and drag across the picture. Unreal is on the left. **Follow eye** crops both pictures around the same point projected from the moving head. Switch it off to see the original camera.
+Open **Lookout.html** in the generated review directory. The camera buttons keep the selected instant. Choose **Compare** and drag across the picture. The default pair has Unreal on the left and Cycles on the right. If the native recording is present, use the menu beside the title to compare any two treatments. The first name is on the left. **Follow eye** crops both pictures around the same point projected from the moving head. Switch it off to see the original camera.
 
 | View | Lens and movement |
 | --- | --- |
@@ -15,6 +15,8 @@ Open **Lookout.html** in the generated review directory. The camera buttons keep
 | Close | Fixed 98 mm, aimed at the head |
 
 Play or pause with Space. The arrow keys step one frame. **C** changes camera, **V** changes rendering, **E** follows the eye and **F** fills the screen. The movie stops after frame 719. A link such as `Lookout.html#detail/339/split` opens on the turn. The five marks load original 3840 × 1600 pictures. During playback a single decoder reads both views, each 2400 × 1000, in the same frame. For the full-resolution movies, use the links below the player.
+
+The optional third treatment uses Rust, wgpu and the Vulkan flight shaders. Open `Lookout.html#detail/339/split/native-cycles` or `Lookout.html#moving/190/split/native-unreal` to inspect it. The frames line up by time, camera and gesture. Look for differences at the brow and along the bill, in the sharpness of moving plumage and in the effect of light from the inlet. Expect different skies, backgrounds and grades.
 
 ## Continue the visit
 
@@ -118,6 +120,16 @@ Use a new output directory each time. Prepare the shader cache and make a short 
 
 **live.json** reports the editor and scene digests, settings, camera, measured head rotation, and separate submission and presentation intervals. **timing/windows.csv** identifies the draws by their shot time. Negative times and times at or after 12 seconds belong to the holds. **timing/feedback.csv** records presentations and discards. The blink counts refer to presented poses where the membrane weight exceeds half. Inspect the recorded views to check its appearance. Virtual compositor timing measures this short shot only. Sustained playback and physical scanout need their own trials.
 
+## Record the native cameras
+
+With the [native player and pack](../native/README.md#build) built from the same sources, set `PLAYER` to the path of the executable and `PACK` to the path of Fjord.pack.
+
+```bash
+python native_take.py "$WORK/native" --binary "$PLAYER" --pack "$PACK"
+```
+
+The player draws one sample per frame at moment 387108 plus the frame index divided by 60. It uses seed 9801 and the default four foreground samples per pixel. FFmpeg strips alpha and writes top-first RGB PNGs. Each camera directory appears after 720 distinct pictures have been checked. A second run checks the sequence and both input digests before reusing a take. The recording clock measures no live performance.
+
 ## Check and assemble
 
 ```bash
@@ -126,11 +138,13 @@ python finish.py "$WORK/review" --unreal "$WORK/stage" --cycles "$WORK/cycles"
 (cd "$WORK/review" && sha256sum -c SHA256SUMS)
 ```
 
-Use `--track fixed` to process one pair first. Supplying only one renderer records its individual films. The complete command checks existing movies against their sources, builds missing pairs, verifies timing and decodes every frame. Use the same codec for each invocation. The default is libx264. A working NVENC installation also supports `--codec h264_nvenc`.
+For the three-way screening, add `--native "$WORK/native"` to the full command. Choose a fresh review directory when changing the set of renderers. This version writes nine full-size films and nine synchronised comparisons.
 
-The three cameras must share a packed scene, render settings and sampling plan. The full build writes the source digest and checked lighting and sampling settings to **checks/conditions.json**. Each comparison record gives the highest mean absolute difference between the stacked and separate decodes, the lowest and median change between neighbours, the frame with the largest change and the two bright intervals at the projected eye. The measurements use RGB pictures at 960 × 400. The four rows are Unreal, Cycles and the corresponding halves of the paired film. Differences are on an eight-bit scale. A change in brightness alone can distinguish two frames. Inspect the movement as well.
+Use `--track fixed` to process one camera first. Supplying only one renderer records its individual films. The complete command checks existing movies against their sources, builds missing pairs, verifies timing and decodes every frame. Use the same codec for each invocation. The default is libx264. A working NVENC installation also supports `--codec h264_nvenc`.
 
-With Node and jsdom available to the test, run `node check-viewer.mjs "$WORK/review"` to check the player controls, assets and saved positions. The test simulates video events. Open the movies in a local H.264-capable browser to check decoding. Keep the whole review directory together.
+The three cameras must share a packed scene, render settings and sampling plan. The full build writes the source digest and checked lighting and sampling settings to **checks/conditions.json**. Each comparison record gives the highest mean absolute difference between the stacked and separate decodes, the lowest and median change between neighbours, the frame with the largest change and the two bright intervals at the projected eye. The measurements use RGB pictures at 960 × 400. The four rows are the first renderer, the second renderer and the corresponding halves of the paired film. In the default comparison these are Unreal and Cycles. In the optional comparisons the filenames give the order. Differences are on an eight-bit scale. A change in brightness alone can distinguish two frames. Inspect the movement as well.
+
+With Node and jsdom available to the test, run `node check-viewer.mjs "$WORK/review"` to check the player controls, assets and saved positions. Add `--native` to require all three pairs. The test simulates video events. Open the movies in a local H.264-capable browser to check decoding. Keep the whole review directory together.
 
 ## Rights
 
