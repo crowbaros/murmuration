@@ -260,6 +260,7 @@ def write_godot(args, shot, log, env, sink):
 
 
 def write_unreal(args, shot, log, clip, env, duration):
+    start = log.tell()
     with tempfile.TemporaryDirectory(dir=args.scratch) as tmp:
         source = Path(tmp).resolve() / "frames.rgba"
         os.mkfifo(source, mode=0o600)
@@ -283,10 +284,8 @@ def write_unreal(args, shot, log, clip, env, duration):
                     pass
             if sink.returncode or player.wait(timeout=30) or sink.wait(timeout=90):
                 raise RuntimeError("Error exporting Unreal frames")
-        log.flush()
-        unreal_player.verify(
-            Path(log.name).read_text(), sha(args.pack), [shot["frames"]]
-        )
+        log.seek(start)
+        unreal_player.verify(log.read(), sha(args.pack), [shot["frames"]])
 
 
 def pipe_frames(args, shot, log, encoder):
@@ -339,11 +338,10 @@ def finish(clip, final, rec):
     clip.replace(final)
 
 
-def long_take(args, name, rec, log, clip, env):
+def long_take(args, name, rec, log, clip, env, length):
     folder = args.output / "segments" / name
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
-    length = SECTION[args.engine]
     for index, shot in enumerate(sections(rec["shot"], length)):
         dest = folder / f"{index:04}.mp4"
         info = {**rec, "shot": shot}
@@ -425,6 +423,9 @@ def record(args, film, fixed, env):
     name = film.stem(args.engine, fixed)
     final = args.output / "films" / (name + ".mp4")
     shot = film.shot(fixed)
+    length = SECTION.get(args.engine, shot["frames"])
+    if args.engine == "unreal" and shot.get("exposures", 1) > 1:
+        length = 12 * RATE
     rec = {"engine": args.engine, "shot": shot, "codec": args.codec}
     if film.name == "crossing":
         folder = args.output / "crossing"
@@ -456,7 +457,7 @@ def record(args, film, fixed, env):
     size = (shot["width"], shot["height"])
     with tempfile.TemporaryDirectory(dir=final.parent) as scratch:
         clip = Path(scratch) / "take.mp4"
-        with (args.output / "logs" / (name + ".log")).open("w") as log:
+        with (args.output / "logs" / (name + ".log")).open("w+") as log:
             if film.name == "crossing":
                 if raw.stat().st_size != size[0] * size[1] * 4 * shot["frames"]:
                     raise ValueError("Unexpected size of raw crop")
@@ -466,8 +467,8 @@ def record(args, film, fixed, env):
                     check=True,
                     timeout=300,
                 )
-            elif args.engine in SECTION and shot["frames"] > SECTION[args.engine]:
-                long_take(args, name, rec, log, clip, env)
+            elif shot["frames"] > length:
+                long_take(args, name, rec, log, clip, env, length)
             else:
                 render(args, shot, log, clip, env)
         finish(clip, final, rec)

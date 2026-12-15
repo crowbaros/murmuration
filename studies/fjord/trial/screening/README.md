@@ -123,6 +123,8 @@ Run from the trial directory. Choose a fresh destination for a different build. 
 python -m screening.visits "$OUT" --pack "$PACK" --unreal "$GAME"
 ```
 
+For these multi-exposure films the recorder verifies twelve seconds at a time in `segments/`. It advances the shot offset by the number of pictures already drawn divided by the frame rate. It keeps the original world start, camera and shutter. If a recording stops, repeat the command with the same build, pack and encoder. It checks each completed section against its receipt, records the missing sections and joins them without another encode. The ordinary Unreal comparison and the live player do not use these sections.
+
 The recorder sets the clock and leaves the cue empty. To keep watching after the first recording, run the native player with `--moment 387108 --at 72`, Unreal with `-FjordMoment=387108 -FjordAt=72` or open the continuous flight at `#from=387180`. For the second recording the next instant is 359118. Keep the same camera and aspect ratio to match the composition. The live players draw one instant at a time and continue beyond the recorded intervals.
 
 ## Local players
