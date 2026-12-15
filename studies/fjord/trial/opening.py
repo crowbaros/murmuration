@@ -35,7 +35,7 @@ def landscape(pixels, reference):
     return round(error, 5)
 
 
-def grab(env, runtime):
+def snapshot(env, runtime, output=1, scale=None):
     display = Path(env["WAYLAND_DISPLAY"])
     if (
         env.get("WLR_BACKENDS") != "headless"
@@ -44,10 +44,17 @@ def grab(env, runtime):
         or not (runtime / display).is_socket()
     ):
         raise ValueError("Expected the private compositor")
+    options = ["-s", str(scale)] if scale is not None else []
     data = subprocess.check_output(
-        ["grim", "-t", "ppm", "-o", "HEADLESS-1", "-"], env=env, timeout=5
+        ["grim", "-t", "ppm", "-o", f"HEADLESS-{output}", *options, "-"],
+        env=env,
+        timeout=10,
     )
-    with Image.open(io.BytesIO(data)) as image:
+    return Image.open(io.BytesIO(data))
+
+
+def grab(env, runtime):
+    with snapshot(env, runtime) as image:
         return reduced(image)
 
 

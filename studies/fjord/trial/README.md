@@ -75,6 +75,18 @@ The report checks the requested builds, pack digests, recording lengths and worl
 
 `--feedback` also records Wayland presentation feedback. For each frame queued in the measured window, the compositor must report a timestamp or a discard. The presentation interval includes the time lost to any intervening discards. For shared submissions with multiple successful reports, skew is the difference between the earliest and latest presentation in the group. The player stays open briefly after measurement to collect pending answers. Omit this option on a compositor without `wp_presentation`. A virtual output has no physical scanout.
 
+### Hold a panorama
+
+Use [live_wall.py](live_wall.py) with grim and wtype. This check runs separately from the timing trials.
+
+```sh
+python3 live_wall.py "$PLAYER" "$PACK" "$RUN/held"
+```
+
+The test pauses the native player on virtual Wayland outputs, captures each panel at its output scale, switches to the fixed camera and captures each again. It checks the initial window sizes and requires all the held frames to have the same world time. It renders a single panorama from that instant for each camera. The pair pauses near the moment the Witness crosses the join. Other views include three 4K panels, a vertical join, a rotated panel and fractional scales.
+
+The test compares each captured panel with the corresponding crop. For matching pixel dimensions the mean RGB error must stay below 0.6 of 255. Where one output uses a lower scale, compare both images at one eighth of its output dimensions and allow a mean error below 1.5. In either case, fewer than 1% of compared pixels may differ by more than 12 in any channel. This checks framing and colour after compositing. It cannot establish timing on a moving display.
+
 ### Compare live players
 
 Use [playback.py](playback.py) for the same full-screen Wayland trial in each player on one private output. Each run uses the same cue, seed, world clock rate, pixel dimensions, full detail and cap. Each process starts independently and follows elapsed time. The first player rotates between shots. The default keeps the first three seconds as warmup, then measures a minute so that the opening of The Passage and the close pass in Blue hour both fall inside their trials.
