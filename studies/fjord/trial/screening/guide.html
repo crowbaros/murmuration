@@ -89,6 +89,13 @@
   </div>
   <div class="caption"><p id="description"></p><button id="panorama" hidden>Watch the panorama ↗</button><button id="crossing" hidden>Watch the crossing ↗</button><a target="_blank" rel="noopener" id="direct" href="films/encounter.mp4">Open film ↗</a></div>
   <section id="shelf" aria-label="Select a study"></section>
+  <details id="pacing" hidden>
+    <summary>Live frame times <small>4K · 60 Hz</small></summary>
+    <p>Each bar shows the longest gap between pictures in a quarter second of live flight on a virtual Wayland output. Amber marks gaps above 20.83 ms. Blank stretches fall outside the measured flight.</p>
+    <div id="lanes"></div>
+    <p id="gap" role="status"></p>
+    <p>Choose a bar or a peak to pause the moving camera near that instant. The films show what the player drew. Their fixed cadence leaves out live delays.</p>
+  </details>
   <details id="guide">
     <summary>Viewing guide</summary>
     <div class="notes">

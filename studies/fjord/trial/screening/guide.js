@@ -177,6 +177,94 @@ function cueButtons() {
     marks.append(b)
   }
 }
+function inspectGap(engine, sample) {
+  const [index, ms] = sample
+  if (!state.fixed && state.engine === engine) seek(index / 60)
+  else {
+    videos.pause()
+    state.position = index / 60
+    state.fixed = false
+    state.engine = engine
+    loadFilm(false, true)
+  }
+  const note =
+    names[engine] +
+    ' · ' +
+    formatTime(state.position) +
+    ' · ' +
+    ms.toFixed(2) +
+    ' ms between pictures'
+  $('gap').textContent = note
+  if (stage.getBoundingClientRect().top < 0) window.scrollTo(0, 0)
+}
+function showPacing() {
+  const data = isFilm() && entry().pacing
+  $('pacing').hidden = !data
+  const lanes = $('lanes')
+  lanes.replaceChildren()
+  $('gap').textContent = ''
+  if (!data) return
+  const ceiling = Math.max(
+    30,
+    ...Object.values(data).flatMap((r) => r.bars.map((p) => p?.[1] || 0)),
+  )
+  const limit = 1250 / 60
+  lanes.style.setProperty('--limit', (100 * limit) / ceiling + '%')
+  for (const [engine, sample] of Object.entries(data)) {
+    const row = element('div')
+    const title = element('div', names[engine])
+    title.append(element('small', 'p99 ' + sample.p99.toFixed(2) + ' ms'))
+    const highest = sample.bars.filter(Boolean).reduce((a, b) => (a[1] >= b[1] ? a : b))
+    const jump = button('Peak ' + highest[1].toFixed(2) + ' ms ↗', () =>
+      inspectGap(engine, highest),
+    )
+    jump.setAttribute(
+      'aria-label',
+      'Show ' + names[engine] + ' peak at ' + formatTime(highest[0] / 60),
+    )
+    jump.append(element('small', sample.over + ' over · ' + sample.intervals + ' gaps'))
+    const ribbon = element('div')
+    ribbon.className = 'ribbon'
+    ribbon.setAttribute('role', 'group')
+    ribbon.setAttribute('aria-label', names[engine] + ' frame times')
+    const targets = []
+    for (const bar of sample.bars) {
+      if (!bar) {
+        ribbon.append(element('i'))
+        continue
+      }
+      const [index, gap] = bar
+      const item = button(null, () => inspectGap(engine, bar))
+      item.title = names[engine] + ' · ' + formatTime(index / 60) + ' · ' + gap.toFixed(2) + ' ms'
+      item.setAttribute('aria-label', item.title)
+      item.style.setProperty('--height', (100 * gap) / ceiling + '%')
+      item.classList.toggle('late', gap > limit)
+      item.tabIndex = bar === highest ? 0 : -1
+      const spot = targets.length
+      targets.push(item)
+      item.onpointerenter = () => {
+        $('gap').textContent = item.title
+      }
+      item.onfocus = () => {
+        $('gap').textContent = item.title
+        for (const target of targets) target.tabIndex = item === target ? 0 : -1
+      }
+      item.onkeydown = (e) => {
+        const move = { ArrowLeft: -1, ArrowRight: 1, Home: -targets.length, End: targets.length }[
+          e.key
+        ]
+        if (!move) return
+        e.preventDefault()
+        e.stopPropagation()
+        targets[clamp(spot + move, 0, targets.length - 1)].focus()
+      }
+      ribbon.append(item)
+    }
+    if (entry().frames % 15) ribbon.lastElementChild.style.flexGrow = (entry().frames % 15) / 15
+    row.append(title, ribbon, jump)
+    lanes.append(row)
+  }
+}
 function transport() {
   const item = entry()
   if (!isFilm()) return
@@ -185,6 +273,8 @@ function transport() {
     'aria-valuetext',
     formatTime(state.position) + ' · frame ' + (1 + Math.round(state.position * 60)),
   )
+  if (item.pacing)
+    $('lanes').style.setProperty('--head', (6000 * state.position) / item.frames + '%')
   $('now').textContent = formatTime(state.position)
   line($('timeline'))
   syncShown()
@@ -631,6 +721,7 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   state.index[tab] = index
   notify('')
   for (const name of tabNames) active($(name + 'Tab'), name === tab)
+  showPacing()
   $('journey').hidden = !isClock()
   $('panelKeys').hidden = true
   $('spanHelp').hidden = true

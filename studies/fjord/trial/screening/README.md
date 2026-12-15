@@ -56,6 +56,18 @@ Native films longer than two minutes keep completed two-minute sections under `s
 
 The builder verifies the scene pack identity across films, camera and timing requests, MP4 digests, frame counts, colour tags and PNG sizes. It places small WebP previews and the comparison controls in the HTML. It uses the local MP4 and PNG files for review. Include `RESTART.md`, `evidence/README.md`, `CREDITS.txt` and `SHA256SUMS.txt` in the folder before building to link them in the footer. To show the Vulkan commands, include a trusted executable `Watch` launcher that forwards arguments to the adjacent `fjord` executable with the matching `Fjord.pack`. The builder checks the pack against the recordings. Update checksums after the build. Check [rights and credits](../../../../ASSETS.md) before sharing any work.
 
+## Inspect a delay in live flight
+
+To link the films with a [4K60 playback trial](../README.md#compare-live-players), supply its directory with the raw timing tables, logs and summary when building the screening.
+
+```sh
+python3 -m screening.build "$SHOW" --playback "$RUN/playback"
+```
+
+Open **Live frame times** below the matching films. Each bar gives the longest interval between pictures presented by the virtual compositor in a quarter second of the film. Amber marks an interval above 1.25 frame budgets. The white line follows the film position. Select a bar or **Peak** to pause the moving camera on the nearest recorded frame. With a bar focused, use the arrow keys, Home or End, then press Enter. The film shows the scene at the end of the gap. Its fixed cadence leaves out the delay.
+
+The [builder](pacing.py) checks the pack, cue origin, actual mode, detail, pipeline counts and summary against the trial logs. It keeps intervals with both presentations inside the measured window and the film. A discarded frame can lengthen a gap. The p99 and counts use every retained interval, before grouping into bars. Their range can be shorter than the full playback trial. Blanks have no measurement. The display compares the same scene time across separate runs. It cannot measure decoding speed or physical scanout.
+
 ## Check the films
 
 For a complete decode, run this after capture. Choose a new name for each report. The optional `--films` selection works as it does for the builder.

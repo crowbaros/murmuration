@@ -107,7 +107,48 @@ function open(hash, reduced = false) {
   }
   return { w, d, $, movie, choose, select, click, where, close, go }
 }
+async function pacing() {
+  const { w, $, movie, choose, click, where, close } = open('film/encounter')
+  for (const item of meta.film) {
+    choose(item)
+    assert.equal($('pacing').hidden, !item.pacing)
+    if (!item.pacing) {
+      assert.equal($('lanes').children.length, 0)
+      continue
+    }
+    $('pacing').open = true
+    const rows = [...$('lanes').children]
+    assert.equal(rows.length, Object.keys(item.pacing).length)
+    for (const [i, [key, sample]] of Object.entries(item.pacing).entries()) {
+      const targets = [...rows[i].querySelectorAll('.ribbon button')]
+      const active = sample.bars.filter(Boolean)
+      const peak = active.reduce((a, b) => (a[1] >= b[1] ? a : b))
+      assert.equal(targets.length, active.length)
+      assert.equal(targets.filter((t) => t.tabIndex === 0).length, 1)
+      click('locked')
+      click('screen')
+      assert.ok(!movie.paused)
+      rows[i].lastElementChild.click()
+      assert.ok(movie.paused && movie.src.endsWith(item.versions[key].moving.src))
+      assert.ok(!where().has('locked'))
+      close(movie.currentTime, peak[0] / 60)
+      assert.ok($('gap').textContent.includes(peak[1].toFixed(2) + ' ms'))
+      const first = targets[0]
+      first.focus()
+      first.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+      assert.equal(w.document.activeElement, targets.at(-1))
+      targets.at(-1).click()
+      close(movie.currentTime, active.at(-1)[0] / 60)
+      close(where().get('from'), item.moment + item.at + active.at(-1)[0] / 60)
+    }
+  }
+  click('plateTab')
+  assert.ok($('pacing').hidden)
+  await new Promise((ok) => setImmediate(ok))
+  w.close()
+}
 async function test() {
+  await pacing()
   const { w, $, movie, choose, select, click, where, close, go } = open('film/encounter')
   assert.equal($('title').textContent, 'Blue hour')
   assert.equal($('native').hidden, !meta.player)

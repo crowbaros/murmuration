@@ -12,7 +12,7 @@ from crossing import BEGIN, COUNT, CROP
 from measure import sha
 from walls import CASES
 
-from . import clock
+from . import clock, pacing
 from .capture import verify
 from .shots import DISPLAYS, LIBRARY, PLATES, RATE, renderers, selected
 
@@ -274,7 +274,7 @@ def has_player(root, digest):
     return True
 
 
-def build(root, include):
+def build(root, include, playback=None):
     art = {}
     digests = set()
     catalog = {
@@ -283,6 +283,8 @@ def build(root, include):
         "wall": list(walls(root, art)),
     }
     (digest,) = digests
+    if playback is not None:
+        pacing.attach(catalog["film"], playback, digest)
     catalog["player"] = has_player(root, digest)
     if (root / "clock").is_dir():
         catalog["clock"] = clock.load(root, digest)
@@ -328,5 +330,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("output", type=Path)
     cli.add_argument("--films", nargs="+", choices=[m.name for m in LIBRARY])
+    cli.add_argument(
+        "--playback", type=Path, help="4K60 Wayland playback trial directory"
+    )
     args = cli.parse_args()
-    build(args.output, args.films)
+    build(args.output, args.films, args.playback)

@@ -500,10 +500,97 @@ input[type='range']::-moz-range-thumb {
   margin-bottom: 32px;
 }
 #guide,
+#pacing,
 footer {
   border-top: 1px solid var(--edge);
   color: var(--mist);
   font-size: 13px;
+}
+#pacing small {
+  color: var(--mist);
+  font: 12px/1.6 var(--mono);
+}
+#pacing summary small {
+  color: var(--accent);
+  margin-inline-start: 10px;
+}
+#pacing p {
+  margin: 0 0 18px;
+  max-width: 86ch;
+}
+#pacing #gap {
+  color: var(--accent);
+  font-family: var(--mono);
+  min-height: 1.5em;
+  margin: 12px 0 4px;
+}
+#lanes > div {
+  display: grid;
+  grid-template-columns: 114px 1fr 155px;
+  gap: 16px;
+  color: var(--ink);
+  align-items: center;
+  margin-block: 8px;
+}
+#lanes small {
+  display: block;
+}
+#lanes > div > button {
+  text-align: right;
+  color: var(--accent);
+}
+.ribbon {
+  height: 52px;
+  position: relative;
+  background: var(--slate);
+  display: flex;
+}
+.ribbon > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ribbon button {
+  display: flex;
+  align-items: end;
+}
+.ribbon button::after {
+  content: '';
+  height: var(--height);
+  width: 100%;
+  margin-right: min(1px, 12%);
+  background: #63939d;
+}
+.ribbon button.late::after {
+  background: #ecb474;
+}
+.ribbon button:is(:hover, :focus-visible)::after {
+  background: white;
+}
+.ribbon::before,
+.ribbon::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+.ribbon::before {
+  inset: auto 0 var(--limit);
+  border-top: 1px dashed #e9f3f480;
+}
+.ribbon::after {
+  inset: 0 auto 0 var(--head);
+  border-left: 1px solid white;
+}
+@media (max-width: 780px) {
+  #lanes > div {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-block: 15px;
+  }
+  .ribbon {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 summary {
   cursor: pointer;
