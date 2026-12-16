@@ -278,6 +278,92 @@ class Witness(unittest.TestCase):
                         scene.frames,
                     )
 
+    def test_the_awakening_and_open_sky_share_one_undirected_turn(self):
+        for key in ("awakening", "awakening-desk"):
+            _, scenes = witness.PROGRAMMES[key]
+            self.assertEqual([s.key for s in scenes], ["gaze", "open"])
+            for scene in scenes:
+                self.assertEqual(scene.frames, 32 * 60)
+                self.assertEqual(scene.natural, scene.key == "open")
+                self.assertEqual([v.key for v in scene.cameras], ["flight", "shore"])
+                for view in scene.cameras:
+                    shot = scene.shot(view)
+                    self.assertEqual(shot["cue"], "lookout" if view.fixed else "")
+                    self.assertEqual(shot["moment"], 0)
+                    self.assertAlmostEqual(shot["at"], 386529.55)
+                    self.assertEqual(shot["fps"], 60)
+                    self.assertEqual(view.fixed, view.key == "shore")
+                    self.assertEqual(shot.get("natural", False), scene.natural)
+                    self.assertEqual(list(dict(view.marks)), [0, 705, 840, 922, 1194])
+                    self.assertTrue(set(dict(view.marks)) <= scene.samples)
+                    self.assertAlmostEqual(witness.instant(shot, 840)["at"], 386543.55)
+                    if key == "awakening-desk":
+                        self.assertEqual(scene.size, (3424, 2560))
+                        self.assertEqual(shot["portrait_area"], [0, 1480, 1920, 1080])
+                        self.assertEqual(
+                            shot["panels"],
+                            [[0, 1480, 1920, 1080], [1984, 0, 1440, 2560]],
+                        )
+                    else:
+                        self.assertEqual(scene.size, (3840, 1600))
+                        self.assertNotIn("portrait_area", shot)
+                        self.assertNotIn("panels", shot)
+                    for segment in capture.sections(shot, scene.section):
+                        start = round((segment["at"] - scene.start) * scene.rate)
+                        if start:
+                            self.assertTrue({start - 1, start} <= scene.samples)
+                        self.assertEqual(segment["shutter"], 126)
+                        self.assertEqual(
+                            segment["exposures"], 16 if 600 <= start < 1200 else 8
+                        )
+
+    def test_the_canvas_dimensions_alone_do_not_select_a_screen_layout(self):
+        for wide in (witness.AWAKENING_DESK[0], witness.PAIRS[0]):
+            single = replace(witness.RETURNS[0], size=wide.size)
+            self.assertEqual(len(wide.panels), 2)
+            self.assertEqual(single.panels, [])
+            self.assertNotIn("panels", single.shot(single.cameras[0]))
+
+    def test_the_awakening_links_the_same_evening_in_both_compositions(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(tmp)
+            (root / "Twenty minutes.html").touch()
+            witness.gallery(root, "pack", "awakening")
+            screen = root / "The Awakening.html"
+            self.assertIn('"companion": null', screen.read_text())
+            witness.gallery(root, "pack", "awakening-desk")
+            witness.gallery(root, "pack", "awakening")
+            desk = root / "The Awakening Across Displays.html"
+            for path, link in [(screen, desk), (desk, screen)]:
+                data = path.read_text()
+                self.assertIn('"matched": true', data)
+                self.assertIn(f'"companion": "{link.name}"', data)
+                self.assertIn('"visit": null', data)
+                self.assertNotIn("Twenty%20minutes.html", data)
+
+    def test_uneven_screen_checks_detect_a_difference_on_either_panel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "turn.png"
+            desk = witness.AWAKENING_DESK[0]
+            size = desk.size
+            Image.new("RGB", size, (18, 39, 55)).save(path)
+            decoded = np.full((512, 684, 3), (18, 39, 55), np.uint8)
+            self.assertEqual(
+                witness.compare(path, decoded, size, desk.panels),
+                [0, 0, sha(path), 0, 0],
+            )
+            for ys, xs in [
+                (slice(296, 512), slice(384)),
+                (slice(512), slice(397, 684)),
+            ]:
+                broken = decoded.copy()
+                broken[ys, xs] += 4
+                with self.assertRaisesRegex(ValueError, "Frame differs"):
+                    witness.compare(path, broken, size, desk.panels)
+
     def test_the_stillness_offers_a_second_orientation_only_when_present(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -416,7 +502,7 @@ class Witness(unittest.TestCase):
             wide = witness.PAIRS[0]
             Image.new("RGB", wide.size, (18, 39, 55)).save(path)
             decoded = np.full((216, 768, 3), (18, 39, 55), np.uint8)
-            detail = witness.compare(path, decoded, wide.size)
+            detail = witness.compare(path, decoded, wide.size, wide.panels)
             self.assertEqual(detail, [0, 0, sha(path), 0, 0])
             info = witness.picture(root, "pair", 5, "Light", detail[2], wide.size)
             with Image.open(root / info["thumb"]) as thumb:
@@ -427,7 +513,7 @@ class Witness(unittest.TestCase):
                 broken = decoded.copy()
                 broken[:, part : part + 384] += 4
                 with self.assertRaisesRegex(ValueError, "Frame differs"):
-                    witness.compare(path, broken, wide.size)
+                    witness.compare(path, broken, wide.size, wide.panels)
             with self.assertRaisesRegex(ValueError, "size"):
                 witness.compare(path, decoded)
 

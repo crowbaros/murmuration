@@ -292,13 +292,19 @@
         }
       }
       #scene video,
-      #scene img {
+      #scene img,
+      .steps img {
         position: absolute;
-        top: 0;
+        top: var(--offset-y);
         left: var(--offset);
         width: var(--coverage);
-        height: 100%;
+        height: var(--coverage-y);
         object-fit: contain;
+      }
+      #desk {
+        font-size: 0.9em;
+        color: var(--muted-foreground);
+        margin-bottom: 0.8em;
       }
       #scene:fullscreen {
         border-radius: 0;
@@ -372,11 +378,11 @@
         gap: 4px;
         flex-wrap: wrap;
       }
-      .steps img {
+      .steps .still {
+        position: relative;
         width: 100%;
+        overflow: hidden;
         aspect-ratio: var(--aspect);
-        object-fit: cover;
-        object-position: var(--edge);
         border-radius: calc(0.7 * var(--radius));
         opacity: 0.86;
       }
@@ -384,12 +390,12 @@
       .steps :is(button, a):hover {
         color: var(--foreground);
       }
-      .steps button[aria-pressed='true'] img {
+      .steps button[aria-pressed='true'] .still {
         outline: 2px solid var(--primary);
         outline-offset: 2px;
         opacity: 1;
       }
-      .steps :is(button, a):hover img {
+      .steps :is(button, a):hover .still {
         opacity: 1;
       }
       .steps time {
@@ -477,6 +483,10 @@
         <a class="spec" id="companion" href="#" hidden></a>
         <span class="spec" id="spec"></span>
       </div>
+      <p id="desk" hidden>
+        The landscape screen sits low on the left. The dark gap is outside both screens. Choose
+        Portrait to follow the flock above the falls.
+      </p>
       <div id="scene" tabindex="0" role="button" aria-label="Play or pause">
         <div id="frame">
           <video playsinline muted preload="metadata" id="movie"></video>
@@ -599,15 +609,21 @@
         $('panels').hidden = $('panelKey').hidden = $('pairHelp').hidden = !pair
         $('soloHelp').hidden = pair
         for (const button of panels) active(button, button.dataset.panel === side)
-        const [x, , width, height] = crop(film)
+        const [x, y, width, height] = crop(film)
+        const uneven = pair && film.panels.some((rect) => rect[3] !== film.size[1])
+        $('desk').hidden = !uneven || !!side
+        panels[0].textContent = uneven ? 'Both screens' : 'Panorama'
+        panels[1].textContent = uneven ? 'Landscape' : 'Left'
+        panels[2].textContent = uneven ? 'Portrait' : 'Right'
         document.body.classList.toggle('pair', pair)
         document.body.classList.toggle('single', width / height <= 16 / 9)
         document.body.classList.toggle('portrait', width < height)
         const style = document.body.style
         style.setProperty('--aspect', width / height)
-        style.setProperty('--edge', side || 'center')
         style.setProperty('--offset', (-100 * x) / width + '%')
+        style.setProperty('--offset-y', (-100 * y) / height + '%')
         style.setProperty('--coverage', (100 * film.size[0]) / width + '%')
+        style.setProperty('--coverage-y', (100 * film.size[1]) / height + '%')
         geometry = width < height ? '&wall=' + [...crop(film), ...film.size].join(',') : ''
         capture = ' --size ' + film.size.join('x')
         if (pair) {
@@ -770,6 +786,7 @@
       }
       function thumbnail(item, p) {
         const img = document.createElement('img'),
+          still = document.createElement('div'),
           span = document.createElement('span'),
           time = document.createElement('time')
         img.alt = ''
@@ -777,7 +794,9 @@
         img.src = p.thumb
         time.textContent = precise(p.n)
         span.append(p.name, time)
-        item.append(img, span)
+        still.className = 'still'
+        still.append(img)
+        item.append(still, span)
         item.setAttribute('aria-label', p.name + ' at ' + precise(p.n))
       }
       function change(key, index, position, run = false, panel = side) {

@@ -319,6 +319,26 @@ The 126° shutter takes 64 samples per frame from 8 to 10 seconds and 14 to 16 s
 
 For `--only`, choose `stillness`, `stillness-shore`, `stillness-open` or `stillness-open-shore`. Append `-portrait` to any of these for the upright composition. Both formats record silent 60 fps video. The checks decode all 11,520 frames at 768 × 432 or 432 × 768 and compare fresh pictures on both sides of each recording boundary.
 
+### The Awakening
+
+Start in the last amber light. A dark bank rises above the ridge. Look for the first eye at 00:11.75. At 00:14 the bill tips down and the flock faces the shore. Both eyes blink just over a second later. Follow the birds out of the cheek as the shape comes apart.
+
+The 32-second film begins at `#from=386529.55` on the [continuous flight](../../FLIGHT.md#watch). Place a matching **The Fjord.html** in the output directory before assembly for the live links. Use a fresh folder and the [native player and pack](../../native/README.md#build).
+
+```sh
+python -m screening.witness "$OUTPUT" --awakening --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --awakening-desk --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --awakening --assemble --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --awakening
+node screening/check-witness.mjs "$OUTPUT" --awakening-desk
+```
+
+Open **The Awakening.html** at `#gaze/0/flight`. Use **C** to watch from the rock or **S** for the same evening in **Open Sky**. At frame 840, choose **Across displays**. The link keeps the instant, sky and camera. Use **P** to step through both screens, the landscape on the left and the portrait on the right. Try `#gaze/922/shore/right` for the blink.
+
+The single picture is 3840 × 1600. In **The Awakening Across Displays.html** a 1920 × 1080 screen starts 1480 pixels down the left side. A gap of 64 pixels separates it from a 1440 × 2560 screen. The flock turns high over the falls. The dark area outside the screens belongs to neither view. **Continue live** opens the selected crop in WebGL or restores the whole 3424 × 2560 landscape when both screens are selected. The live clock keeps going beyond the film. The [native launcher](../../lookout/README.md#watch-the-flock-gather) opens this visit with **9** and fits it to the current displays.
+
+Each camera uses eight samples across a 126° shutter and sixteen from 00:10 to 00:20. The checks decode 15,360 frames across the eight films and compare 48 fresh stills per film, including both sides of each recording boundary. For the uneven pair, the check measures each panel separately as well as the whole image. [Follow the birds through the turn](../README.md#keep-the-flock-on-one-screen) and compare single instants from all three Vulkan players. The films show the composition. Live presentation timing needs a separate test.
+
 ## Full span
 
 The left screen ends at the trees. The right screen reaches the water. In **The Great Crow**, follow the light under the brow as the flock lifts a wing. In **The Stillness**, follow the tips of the feathers beneath the cyan one.

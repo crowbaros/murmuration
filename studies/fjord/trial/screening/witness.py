@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from builds import sha
+from shots import DESK_PANELS, DESK_SIZE
 from visit_trace import STEP
 
 from . import audit, capture, theatre
@@ -51,6 +52,7 @@ class Scene:
     sampling: tuple[tuple[int, int, int], ...] = ()
     later: tuple[tuple[int, str], ...] = ()
     later_exposures: int | None = None
+    screens: tuple[tuple[int, int, int, int], ...] = ()
 
     def later_shots(self, view):
         plan = self.shot(view)
@@ -64,10 +66,7 @@ class Scene:
 
     @property
     def panels(self):
-        if self.size != PAIR_SIZE:
-            return []
-        w, h = self.size
-        return [[x, 0, w // 2, h] for x in (0, w // 2)]
+        return [list(area) for area in self.screens]
 
     @property
     def samples(self):
@@ -423,6 +422,7 @@ PAIRS = tuple(
     replace(
         scene,
         size=PAIR_SIZE,
+        screens=((0, 0, 1920, 1080), (1920, 0, 1920, 1080)),
         cameras=tuple(
             replace(view, name="pair-" + view.name) for view in scene.cameras
         ),
@@ -511,6 +511,7 @@ UHD_RETURN = tuple(
     replace(
         scene,
         size=(3840, 2160),
+        screens=(),
         cameras=tuple(replace(view, name=view.name + "-4k") for view in scene.cameras),
         sampling=((720, 1200, 128), (1200, 1920, 32), (1920, 2160, 128)),
         later_exposures=128,
@@ -586,8 +587,65 @@ def stillness(visit, portrait=False):
     )
 
 
+def awakening(natural, desk=False):
+    if natural:
+        key, title, stem = "open", "Open Sky", "awakening-open"
+        labels = ("The bank", "In the light", "Crosswind", "Dispersal")
+        moving = "Follow the loose edge of the flock as it crosses the last light of the evening."
+        fixed = "Stay on the rock and watch the birds scatter above the water."
+    else:
+        key, title, stem = "gaze", "The Awakening", "awakening"
+        labels = ("First eye", "The gaze", "Blink", "Release")
+        moving = "One eye catches the light. Watch the bill lower as the other eye turns towards you. The birds keep flying through the blink."
+        fixed = "Wait by the stone. As the flock turns away, follow the streams of birds leaving the far cheek."
+    marks = ((0, "Dusk"), *zip((705, 840, 922, 1194), labels, strict=True))
+    if desk:
+        stem += "-desk"
+    views = (
+        Camera(stem, "flight", "Moving", "", False, marks, moving, 8),
+        Camera(
+            stem + "-shore", "shore", "From shore", "lookout", True, marks, fixed, 8
+        ),
+    )
+    checks = {
+        0,
+        1919,
+        *dict(marks),
+        384,
+        577,
+        660,
+        763,
+        815,
+        879,
+        899,
+        938,
+        965,
+        1005,
+        1054,
+        1370,
+        1581,
+    }
+    return Scene(
+        key=key,
+        title=title,
+        moment=0,
+        start=386529.55,
+        frames=1920,
+        rate=60,
+        section=120,
+        checks=tuple(sorted(checks)),
+        cameras=views,
+        size=DESK_SIZE if desk else SIZE,
+        screens=DESK_PANELS if desk else (),
+        natural=natural,
+        sampling=((600, 1200, 16),),
+    )
+
+
 STILLNESS = tuple(stillness(scene) for scene in UHD_RETURN)
 PORTRAIT = tuple(stillness(scene, True) for scene in UHD_RETURN)
+AWAKENING = tuple(awakening(natural) for natural in (False, True))
+AWAKENING_DESK = tuple(awakening(natural, desk=True) for natural in (False, True))
 PROGRAMMES = {
     "witness": ("The Witness", SCENES),
     "returns": ("The Return", RETURNS),
@@ -596,12 +654,16 @@ PROGRAMMES = {
     "long-return-4k": ("The Long Return 4K", UHD_RETURN),
     "stillness": ("The Stillness", STILLNESS),
     "stillness-portrait": ("The Stillness Portrait", PORTRAIT),
+    "awakening": ("The Awakening", AWAKENING),
+    "awakening-desk": ("The Awakening Across Displays", AWAKENING_DESK),
 }
 COMPANIONS = {
     "long-return": ("long-return-4k", "One screen · 4K"),
     "long-return-4k": ("long-return", "Two screens · Panorama"),
     "stillness": ("stillness-portrait", "Portrait"),
     "stillness-portrait": ("stillness", "Landscape"),
+    "awakening": ("awakening-desk", "Across displays"),
+    "awakening-desk": ("awakening", "One screen"),
 }
 
 
@@ -622,14 +684,18 @@ def motion(frames):
     return result
 
 
-def compare(path, decoded, size=SIZE):
+def compare(path, decoded, size=SIZE, panels=()):
     reduced = scaled(size, 5)
     with Image.open(path) as picture:
         if picture.size != size or decoded.shape != (*reversed(reduced), 3):
             raise ValueError(f"Wrong picture size at {path.name}")
         original = picture.convert("RGB").resize(reduced, Image.Resampling.LANCZOS)
         delta = np.abs(np.array(original, dtype=np.int16) - decoded)
-    regions = np.hsplit(delta, 2) if size == PAIR_SIZE else []
+    regions = []
+    for x, y, w, h in panels:
+        left, right = (round(u * reduced[0] / size[0]) for u in (x, x + w))
+        top, bottom = (round(v * reduced[1] / size[1]) for v in (y, y + h))
+        regions.append(delta[top:bottom, left:right])
     means = [round(float(region.mean()), 5) for region in (delta, *regions)]
     if max(means) >= 3:
         raise ValueError(f"Frame differs at {path.name}")
@@ -680,7 +746,7 @@ def confirm(args, scene, view):
 
         for n, decoded in stills.items():
             new = render(n, instant(plan, n))
-            proof["parts"][str(n)] = compare(new, decoded, scene.size)
+            proof["parts"][str(n)] = compare(new, decoded, scene.size, scene.panels)
         if scene.later:
             proof["later"] = {
                 str(n): sha(render(n, shot))
@@ -807,7 +873,10 @@ def gallery(root, pack, programme="witness"):
     visit = None
     if programme.startswith("long-return"):
         related.append(("One and Many.html", "One and Many"))
-    if programme in COMPANIONS and (root / TIMELINE).is_file():
+    if (
+        programme.startswith(("long-return", "stillness"))
+        and (root / TIMELINE).is_file()
+    ):
         related.append((TIMELINE, "Twenty minutes"))
         visit = {
             "file": TIMELINE,
@@ -854,6 +923,8 @@ def main():
         ),
         ("stillness", "Follow the Witness through the suspended flock at 3840 × 2160"),
         ("stillness-portrait", "Frame the same pass on a 2160 × 3840 screen"),
+        ("awakening", "Watch the flock turn towards the shore at dusk"),
+        ("awakening-desk", "Follow the gaze across a landscape and a portrait screen"),
     ):
         selection.add_argument(
             "--" + name,
