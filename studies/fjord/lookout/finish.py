@@ -12,7 +12,7 @@ from PIL import Image
 import gaze
 import native_take
 from check_motion import check
-from choreography import CAMERAS, FPS, SECONDS, samples
+from choreography import CAMERAS, FPS, MARKS, SECONDS, samples
 from engine import HERE, treatment
 from shoot import verify
 
@@ -29,7 +29,6 @@ PAIRS = {
     "native-cycles": ("native", "cycles"),
     "native-unreal": ("native", "unreal"),
 }
-MARKS = {99: "Listen", 190: "Blink", 339: "Turn", 559: "Shift", 700: "Release"}
 
 
 def read(path):

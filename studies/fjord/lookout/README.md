@@ -143,6 +143,25 @@ python shoot.py "$UE" "$WORK/stage" "$WORK/pose" --track fixed --at 1.65 \
 python check_motion.py "$WORK/pose/000000.png" "$WORK/pose/000001.png"
 ```
 
+## Edit the shots in Unreal Sequencer
+
+Build the Unreal scene first. The [shot builder](author.py) makes an independent project in a new directory. It needs the Sequencer Scripting and Level Sequence Editor plugins for the same engine build. It copies the project module and content, leaving the capture stage and the original films intact.
+
+```bash
+python author.py "$UE" "$WORK/stage" "$WORK/cut" --scrub
+"$UE/Engine/Binaries/Linux/UnrealEditor" "$WORK/cut/Lookout/Lookout.uproject"
+```
+
+Open **Content → Vigil → Shots**. Double-click **Approach** for the moving portrait, **Shore** for the fixed camera or **Close** for the eye. In Sequencer, lock the viewport to **Camera Cuts** and scrub the ruler. Use a 2.4∶1 viewport for the reference composition. Duplicate a sequence before experimenting.
+
+- **Watch** carries the transform. Expand its camera component for focal length, manual focus distance and aperture. The [curve builder](timeline.py) fits the camera to a small set of keys with editable tangents.
+- **Perch** carries the **Listen** skeletal animation and the **Blink** track on the eye material. Try frames 190 and 515. At 339 the head has turned into the light.
+- **Horizon** and **Firth** have separate **Elapsed** curves for sky and water. The light sources belong to the level.
+
+Each take lasts twelve seconds at 60 fps. The five marks correspond to the stills in the comparison player. The builder reopens the saved assets in a second process, resolves their bindings in **TheShore** and samples the lens, pose of the camera and material curves every half frame. With `--scrub` it also opens all three timelines in an offscreen editor, visits the two blinks, checks the actual camera and material values and returns to earlier poses. These checks run without rendering pixels.
+
+To repeat the checks on an untouched copy, append `--check` to the first command. The checks compare with the authored performance. The recording commands use the original [choreography](choreography.py) and do not pick up edits to the copy. Keep the editor project and the local logs outside the screening.
+
 ## Test live presentation
 
 This separate path uses a monotonic clock in the Unreal 5.9 Development editor with `-game`. It interpolates the camera, focus and membrane at the time of each draw, advances the skeleton and water, and makes one continuous pass through the action. It saves no screen images. The editor and the [packaged Vulkan player](../unreal/README.md#watch) have different workloads.

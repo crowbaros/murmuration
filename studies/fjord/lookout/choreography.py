@@ -4,6 +4,7 @@ from typing import NamedTuple
 FPS = 60
 SECONDS = 12
 CAMERAS = ("fixed", "moving", "detail")
+MARKS = {99: "Listen", 190: "Blink", 339: "Turn", 559: "Shift", 700: "Release"}
 
 
 def ease(t, a, b):
