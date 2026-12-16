@@ -462,7 +462,7 @@
         <span id="info"></span>
         <span
           >Space to play · ← → one frame · C camera<span id="panelKey" hidden> · P panel</span>
-          · F full screen</span
+          <span id="skyKey" hidden> · S sky</span> · F full screen</span
         >
         <span id="related"
           ><a id="clock" hidden href="The%20Fjord.html">Join the clock</a>__LINKS__</span
@@ -565,10 +565,13 @@
         )
 
         const at = film.start + n / film.rate
+        const span = camera.sampling.find(([first, stop]) => n >= first && n < stop)
+        const samples = span ? span[2] : camera.samples
         const moment = film.moment
         const fixed = camera.locked ? '&locked' : ''
         const direction = camera.cue ? camera.cue + '&seed=9801&moment=' + moment + '&' : ''
-        const base = direction + 'from=' + (moment + at) + fixed
+        const base =
+          direction + 'from=' + (moment + at) + fixed + (film.natural ? '&natural' : '')
         $('live').href = 'The%20Fjord.html#' + base + geometry
         $('photo').href = best.full
         $('photo').textContent = (side ? 'Panorama at ' : 'Still at ') + precise(best.n) + ' ↗'
@@ -579,20 +582,16 @@
           ' --at ' +
           at +
           ' --seed 9801' +
-          (camera.locked ? ' --locked' : '')
+          (camera.locked ? ' --locked' : '') +
+          (film.natural ? ' --natural' : '')
         $('native').textContent =
           './fjord --adaptive' + args + ' --paused ' + (geometry ? '--span' : '--fullscreen')
         $('png').textContent =
           './fjord still' +
           args +
           capture +
-          (camera.samples > 1
-            ? ' --fps ' +
-              film.rate +
-              ' --exposures ' +
-              camera.samples +
-              ' --shutter ' +
-              camera.shutter
+          (samples > 1
+            ? ' --fps ' + film.rate + ' --exposures ' + samples + ' --shutter ' + camera.shutter
             : '') +
           (geometry
             ? ' --output Panorama.png'
@@ -685,11 +684,15 @@
         Array.from($('chapters').children).forEach((b, i) => active(b, keys[i] === key))
         $('description').textContent = c.caption
         $('clip').href = c.movie
+        const counts = [c.samples, ...c.sampling.map((span) => span[2])]
+        const label = c.sampling.length
+          ? Math.min(...counts) + '–' + Math.max(...counts)
+          : c.samples
         $('info').textContent =
           'Vulkan · ' +
           film.size.join(' × ') +
           ' · 60 fps' +
-          (c.samples > 1 ? ' · ' + c.samples + ' samples · ' + c.shutter + '° shutter' : '')
+          (c.samples > 1 ? ' · ' + label + ' samples · ' + c.shutter + '° shutter' : '')
         const cameras = $('cameras')
         cameras.replaceChildren()
         film.cameras.forEach((cam, i) =>
@@ -698,10 +701,11 @@
             i === index,
           ),
         )
+        const pace = film.natural ? 'Without spectacles' : 'Natural speed'
         $('spec').textContent =
           film.rate === 360
             ? 'One sixth speed  ·  360 pictures per second'
-            : 'Natural speed  ·  ' + stamp(film.frames)
+            : pace + '  ·  ' + stamp(film.frames)
         const steps = $('steps')
         steps.replaceChildren()
         for (const p of c.stills) {
@@ -747,10 +751,15 @@
         }
       $('clock').hidden = $('live').hidden = !options.live
       $('command').hidden = !options.commands
+      $('skyKey').hidden = !options.matched
       for (const key of keys)
-        makeButton($('chapters'), content[key].title, () =>
-          change(key, Math.min(angle, content[key].cameras.length - 1), 0),
-        )
+        makeButton($('chapters'), content[key].title, () => {
+          if (options.matched) {
+            if (key === chapter) return
+            readTime()
+            change(key, angle, n, playing)
+          } else change(key, Math.min(angle, content[key].cameras.length - 1), 0)
+        })
       for (const link of document.links) link.addEventListener('click', pause)
       $('command').ontoggle = () => {
         if ($('command').open) pause()
@@ -830,6 +839,10 @@
             panels[
               (panels.findIndex((b) => b.dataset.panel === side) + 1) % panels.length
             ].click()
+            break
+          case 's':
+            if (!options.matched || e.repeat) return
+            $('chapters').children[1 - keys.indexOf(chapter)].click()
             break
           case 'f':
             if (!document.fullscreenEnabled) return

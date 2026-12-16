@@ -213,7 +213,26 @@ Open **Into the light.html**. Try `#return/1026/flight`, `#moon/1419/shore/left`
 
 The four silent 3840 × 1080 films use the pace and shutter of The Return. The check reads all 12,000 frames at 768 × 216. For each of 312 independent pictures, the mean absolute error must stay below three levels in the whole picture and on each panel. The check records the two panel means after the full mean, peak and PNG digest. A single movie cannot measure the timing of two monitors. Use the [playback trials](../README.md#compare-live-players) to check delivery.
 
-Use `--pair --assemble` to rebuild this page. The camera names for `--only` are `pair-return`, `pair-return-shore`, `pair-moon` and `pair-moon-shore`. The three galleries use distinct filenames and can share one folder.
+Use `--pair --assemble` to rebuild this page. The camera names for `--only` are `pair-return`, `pair-return-shore`, `pair-moon` and `pair-moon-shore`. The galleries use distinct filenames and can share one folder.
+
+### The Long Return
+
+Stay for three minutes. A single crow settles on the stone and looks across the inlet. After the bird leaves, watch the mist drift over the water. Look up again when the flock clears the pines.
+
+```sh
+python -m screening.witness "$OUTPUT" --long-return --binary "$PLAYER" --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --long-return
+```
+
+Open **The Long Return.html**. The moving camera starts on the ordinary clock at second 267. **From shore** holds the ledge in the foreground. Neither camera calls up The Great Crow. At 2:16.23 look for the shape of the Witness in the flock. Then watch the wings come apart.
+
+Press **S** to switch between the two skies at the same frame. **Open Sky** plays the same three minutes without spectacles. The moving camera follows a different course. Choose the shore to hold the background still. **C** changes cameras and **P** cycles through the full width and either panel. Try `#return/8174/flight` and `#open/8174/shore`. **Continue live** and the native commands keep the choice of sky. Let the world run from the last frame to see what follows.
+
+Each of the four silent 3840 × 1080 views runs for 10,800 frames at 60 fps. The first fifty seconds of the main pair keep the timing and framing of **Into the light**. The 126° shutter takes 64 samples per frame from 14 to 18 seconds and 128 from 32 to 36 seconds. At 18 and 36 seconds the recorder returns to eight. This smooths the fast wing tips in the recording. Live flight still draws one instant per frame.
+
+The checks decode all 43,200 frames and compare 896 independently rendered pictures, including both sides of every two-second join. They use the same whole-picture and per-panel limits as **Into the light**.
+
+Use `--long-return --assemble` to rebuild the page. Choose `long-return`, `long-return-shore`, `open-sky` or `open-sky-shore` with `--only` to record one view.
 
 ## Local players
 

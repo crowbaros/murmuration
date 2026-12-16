@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager, nullcontext
+from itertools import pairwise
 from pathlib import Path
 
 import unreal_player
@@ -178,6 +179,8 @@ def child(command, **kw):
 
 
 def native_command(args, shot, *, picture=None):
+    if shot.get("sampling"):
+        raise ValueError("Select a section or still with a single exposure count")
     width, height = shot.get("canvas", (shot["width"], shot["height"]))
     cmd = [
         args.binary,
@@ -210,6 +213,8 @@ def native_command(args, shot, *, picture=None):
         cmd.extend(["--portrait-area", f"{w}x{h}+{x}+{y}"])
     if shot["locked"]:
         cmd.append("--locked")
+    if shot.get("natural"):
+        cmd.append("--natural")
     if shot.get("exposures", 1) > 1:
         cmd.extend(["--exposures", str(shot["exposures"])])
         if "shutter" in shot:
@@ -225,13 +230,29 @@ def segments(shot, free):
     yield from sections(shot, limit)
 
 
+def interval(shot, first, stop):
+    if not 0 <= first < stop <= shot["frames"]:
+        raise ValueError("Frame is outside this recording")
+    part = dict(shot, at=shot["at"] + first / shot["fps"], frames=stop - first)
+    previous = 0
+    for a, b, samples in part.pop("sampling", ()):
+        if not previous <= a < b <= shot["frames"] or not 2 <= samples <= 256:
+            raise ValueError("Invalid exposure window")
+        previous = b
+        if first < b and stop > a:
+            if first < a or stop > b:
+                raise ValueError("Split the recording at the change of exposure count")
+            part["exposures"] = samples
+    return part
+
+
 def sections(shot, limit):
-    for index in range(0, shot["frames"], limit):
-        yield {
-            **shot,
-            "at": shot["at"] + index / shot["fps"],
-            "frames": min(limit, shot["frames"] - index),
-        }
+    cuts = set(range(0, shot["frames"], limit))
+    cuts.add(shot["frames"])
+    for first, stop, _ in shot.get("sampling", ()):
+        cuts.update((first, stop))
+    for first, stop in pairwise(sorted(cuts)):
+        yield interval(shot, first, stop)
 
 
 def write_godot(args, shot, log, env, sink):
@@ -352,6 +373,7 @@ def long_take(args, name, rec, log, clip, env, length):
     folder = args.output / "segments" / name
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
+    frames = 0
     for index, shot in enumerate(sections(rec["shot"], length)):
         dest = folder / f"{index:04}.mp4"
         info = {**rec, "shot": shot}
@@ -359,9 +381,8 @@ def long_take(args, name, rec, log, clip, env, length):
             temp = clip.parent / dest.name
             render(args, shot, log, temp, env)
             finish(temp, dest, info)
-        print(
-            name, "verified through frame", index * length + shot["frames"], flush=True
-        )
+        frames += shot["frames"]
+        print(name, "verified through frame", frames, flush=True)
         lines.append(f"file {dest.name}\n")
     playlist = folder / "sections.ffconcat"
     playlist.write_text("".join(lines))
@@ -481,7 +502,7 @@ def record(args, film, fixed, env, *, section=None):
                     check=True,
                     timeout=300,
                 )
-            elif shot["frames"] > length:
+            elif shot["frames"] > length or shot.get("sampling"):
                 long_take(args, name, rec, log, clip, env, length)
             else:
                 render(args, shot, log, clip, env)

@@ -46,6 +46,8 @@ class Scene:
     checks: tuple[int, ...]
     cameras: tuple[Camera, ...]
     size: tuple[int, int] = SIZE
+    natural: bool = False
+    sampling: tuple[tuple[int, int, int], ...] = ()
 
     @property
     def panels(self):
@@ -57,8 +59,12 @@ class Scene:
     @property
     def samples(self):
         positions = set(self.checks)
-        for n in range(self.section, self.frames, self.section):
-            positions.update((n - 1, n))
+        cuts = set(range(self.section, self.frames, self.section))
+        for first, stop, _ in self.sampling:
+            cuts.update((first, stop))
+        for n in cuts:
+            if 0 < n < self.frames:
+                positions.update((n - 1, n))
         return positions
 
     def shot(self, view):
@@ -73,6 +79,10 @@ class Scene:
             "fps": self.rate,
             "frames": self.frames,
         }
+        if self.natural:
+            result["natural"] = True
+        if self.sampling:
+            result["sampling"] = [list(window) for window in self.sampling]
         if panels := self.panels:
             result.update(panels=panels, portrait_area=panels[0])
         if view.exposures > 1:
@@ -408,10 +418,73 @@ PAIRS = tuple(
 )
 
 
+def long_return(natural):
+    visit = PAIRS[0]
+    if natural:
+        key, title, stem = "open", "Open Sky", "open-sky"
+        reveal = "Free flight"
+        approach = "Without the transformation the camera takes a different course. Follow the long ribbon of birds above the ridge."
+        shore = "The stone stays in the foreground. Watch the flock bank over the ridge and stretch out above the trees."
+    else:
+        key, title, stem = "return", "The Long Return", "long-return"
+        reveal = "The Great Crow"
+        approach = "The Witness leaves the stone. Stay with the quiet water until the flock rises out of the trees. Watch the line of the bill."
+        shore = "Keep the stone in view. As the flock crosses the inlet, look for the same low brow against the bright sky."
+    marks = (
+        (0, "Water"),
+        (1026, "Landing"),
+        (1515, "Glance"),
+        (2018, "Departure"),
+        (8174, reveal),
+    )
+    frames = 180 * visit.rate
+    checks = (
+        3253,
+        4319,
+        5165,
+        6631,
+        7410,
+        7807,
+        7969,
+        8043,
+        8174,
+        8301,
+        8427,
+        8594,
+        8901,
+        9334,
+        9773,
+        10157,
+        10441,
+        frames - 1,
+    )
+    moving, fixed = visit.cameras
+    return replace(
+        visit,
+        key=key,
+        title=title,
+        frames=frames,
+        checks=visit.checks + checks,
+        cameras=(
+            replace(moving, name=stem, marks=marks, caption=approach),
+            replace(fixed, name=stem + "-shore", marks=marks, caption=shore),
+        ),
+        natural=natural,
+        sampling=((840, 1080, 64), (1920, 2160, 128)),
+    )
+
+
+LONG_RETURN = (long_return(False), long_return(True))
+PROGRAMMES = {
+    "witness": ("The Witness", SCENES),
+    "returns": ("The Return", RETURNS),
+    "pair": ("Into the light", PAIRS),
+    "long-return": ("The Long Return", LONG_RETURN),
+}
+
+
 def instant(plan, n):
-    if not 0 <= n < plan["frames"]:
-        raise ValueError("Frame is outside this recording")
-    return dict(plan, frames=1, at=plan["at"] + n / plan["fps"])
+    return capture.interval(plan, n, n + 1)
 
 
 def motion(frames):
@@ -551,28 +624,22 @@ def camera(root, scene, view, pack):
             for n, label in view.marks
         ],
         "samples": view.exposures,
+        "sampling": scene.sampling,
         "shutter": shot.get("shutter", 0),
     }
 
 
-def programme(returns, pair):
-    if pair:
-        return "Into the light", PAIRS
-    if returns:
-        return "The Return", RETURNS
-    return "The Witness", SCENES
-
-
-def gallery(root, pack, *, returns=False, pair=False):
+def gallery(root, pack, programme="witness"):
     (root / "thumbs").mkdir(exist_ok=True)
     data = {}
-    title, scenes = programme(returns, pair)
+    title, scenes = PROGRAMMES[programme]
     for scene in scenes:
         data[scene.key] = {
             "moment": scene.moment,
             "start": scene.start,
             "frames": scene.frames,
             "rate": scene.rate,
+            "natural": scene.natural,
             "title": scene.title,
             "size": scene.size,
             "panels": scene.panels,
@@ -588,7 +655,13 @@ def gallery(root, pack, *, returns=False, pair=False):
     if commands and sha(root / "Fjord.pack") != pack:
         raise ValueError("The local player has a different pack")
     theatre.page(
-        root, "witness.html", title + ".html", data, commands=commands, title=title
+        root,
+        "witness.html",
+        title + ".html",
+        data,
+        commands=commands,
+        title=title,
+        matched=programme == "long-return",
     )
 
 
@@ -598,22 +671,28 @@ def main():
     cli.add_argument("--pack", type=Path, required=True)
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--codec", choices=["libx264", "h264_nvenc"], default="libx264")
+    cli.set_defaults(programme="witness")
     selection = cli.add_mutually_exclusive_group()
-    selection.add_argument(
-        "--pair",
-        action="store_true",
-        help="Record two visits across a pair of 1920 × 1080 panels",
-    )
-    selection.add_argument(
-        "--returns",
-        action="store_true",
-        help="Record two visits on the ordinary world clock",
-    )
+    for name, help_text in (
+        ("pair", "Record two visits across a pair of 1920 × 1080 panels"),
+        ("returns", "Record two visits on the ordinary world clock"),
+        (
+            "long-return",
+            "Follow one visit for three minutes with and without spectacles",
+        ),
+    ):
+        selection.add_argument(
+            "--" + name,
+            dest="programme",
+            action="store_const",
+            const=name,
+            help=help_text,
+        )
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--only", metavar="CAMERA")
     mode.add_argument("--assemble", action="store_true")
     args = cli.parse_args()
-    _, scenes = programme(args.returns, args.pair)
+    _, scenes = PROGRAMMES[args.programme]
     cameras = [v.name for s in scenes for v in s.cameras]
     if args.only is not None and args.only not in cameras:
         cli.error("Choose a camera from " + ", ".join(cameras))
@@ -636,7 +715,7 @@ def main():
                 )
                 confirm(args, scene, view)
     if not args.only:
-        gallery(args.output, pack, returns=args.returns, pair=args.pair)
+        gallery(args.output, pack, args.programme)
 
 
 if __name__ == "__main__":

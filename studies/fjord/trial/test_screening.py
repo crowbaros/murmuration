@@ -133,6 +133,32 @@ class Screening(unittest.TestCase):
             count += part["frames"]
         self.assertEqual(count, shot["frames"])
 
+    def test_more_samples_follow_the_wing_only_while_it_is_moving_fast(self):
+        shot = {
+            "at": 267,
+            "fps": 60,
+            "frames": 312,
+            "exposures": 8,
+            "shutter": 126,
+            "sampling": [[53, 137, 64], [251, 312, 128]],
+        }
+        parts = list(sections(shot, 120))
+        cursor = 0
+        for part in parts:
+            self.assertNotIn("sampling", part)
+            self.assertEqual(part["at"], 267 + cursor / 60)
+            self.assertEqual(part["shutter"], 126)
+            self.assertLessEqual(part["frames"], 120)
+            for n in range(cursor, cursor + part["frames"]):
+                count = 64 if 53 <= n < 137 else 128 if n >= 251 else 8
+                self.assertEqual(part["exposures"], count)
+            cursor += part["frames"]
+        self.assertEqual(cursor, 312)
+        self.assertEqual(shot["exposures"], 8)
+        for invalid in ([[20, 35, 4], [30, 80, 32]], [[-1, 5, 64]], [[300, 315, 32]]):
+            with self.assertRaises(ValueError):
+                list(sections(dict(shot, sampling=invalid), 120))
+
     def test_native_handoff_needs_a_player_and_the_recorded_pack(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

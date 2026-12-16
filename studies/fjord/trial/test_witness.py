@@ -109,6 +109,65 @@ class Witness(unittest.TestCase):
                     )
         self.assertEqual(len(seen), 4)
 
+    def test_the_long_return_keeps_the_original_flight_and_a_quiet_alternative(self):
+        short = witness.PAIRS[0]
+        full, quiet = witness.LONG_RETURN
+        args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
+        names = {
+            v.name
+            for s in witness.PAIRS + witness.RETURNS + witness.SCENES
+            for v in s.cameras
+        }
+        self.assertEqual(full.samples, quiet.samples)
+        self.assertEqual(full.frames, 10800)
+        self.assertTrue(short.samples <= full.samples)
+        self.assertEqual(full.section, 120)
+        for n in range(120, full.frames, 120):
+            self.assertTrue({n - 1, n} <= full.samples)
+        self.assertTrue({8174, 10799} <= full.samples)
+        self.assertLess(max(full.samples), full.frames)
+        for old, main, free in zip(
+            short.cameras, full.cameras, quiet.cameras, strict=True
+        ):
+            shot = full.shot(main)
+            self.assertEqual(shot, json.loads(json.dumps(shot)))
+            sampling = shot["sampling"]
+            self.assertEqual(
+                shot, dict(short.shot(old), frames=10800, sampling=sampling)
+            )
+            self.assertEqual(quiet.shot(free), dict(shot, natural=True))
+            self.assertEqual(len(sampling), 2)
+            self.assertGreater(witness.instant(shot, 1026)["exposures"], 8)
+            self.assertGreater(witness.instant(shot, 2018)["exposures"], 8)
+            self.assertEqual(witness.instant(shot, 1515)["exposures"], 8)
+            with self.assertRaises(ValueError):
+                capture.native_command(args, shot)
+            first = list(capture.sections(shot, 120))[:25]
+            for index, prior in enumerate(capture.sections(short.shot(old), 120)):
+                part = first[index]
+                self.assertEqual(dict(part, exposures=8), prior)
+                for offset in (0, 119):
+                    self.assertEqual(
+                        witness.instant(shot, 120 * index + offset),
+                        dict(part, at=267 + (120 * index + offset) / 60, frames=1),
+                    )
+            for scene, camera in ((full, main), (quiet, free)):
+                self.assertNotIn(camera.name, names)
+                names.add(camera.name)
+                self.assertEqual(list(dict(camera.marks)), [0, 1026, 1515, 2018, 8174])
+                for picture in (None, Path("still.png")):
+                    plan = scene.shot(camera)
+                    plan = (
+                        witness.instant(plan, 8174)
+                        if picture
+                        else next(capture.sections(plan, 120))
+                    )
+                    cmd = capture.native_command(args, plan, picture=picture)
+                    self.assertEqual("--natural" in cmd, scene is quiet)
+                    self.assertEqual("--locked" in cmd, old.fixed)
+                    self.assertEqual("--cue" in cmd, old.fixed)
+                    self.assertNotIn("great", cmd)
+
     def test_a_panorama_checks_each_side_and_preserves_its_shape(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -141,18 +200,26 @@ class Witness(unittest.TestCase):
             root = Path(temp)
             witness.gallery(root, "pack")
             prior = (root / "The Witness.html").read_bytes()
-            witness.gallery(root, "pack", returns=True)
+            witness.gallery(root, "pack", "returns")
             self.assertEqual((root / "The Witness.html").read_bytes(), prior)
             page = (root / "The Return.html").read_text()
             self.assertIn("Under the Moon", page)
             self.assertNotIn("Last Gold", page)
             self.assertNotIn("__VIEWS__", page)
-            witness.gallery(root, "pack", pair=True)
+            witness.gallery(root, "pack", "pair")
             self.assertEqual((root / "The Return.html").read_text(), page)
             panorama = (root / "Into the light.html").read_text()
             self.assertIn('"size": [3840, 1080]', panorama)
             self.assertIn('"portrait": [0, 0, 1920, 1080]', panorama)
             self.assertNotIn('"size": [3840, 1080]', page)
+            witness.gallery(root, "pack", "long-return")
+            self.assertEqual((root / "Into the light.html").read_text(), panorama)
+            longer = (root / "The Long Return.html").read_text()
+            self.assertIn("Open Sky", longer)
+            self.assertEqual(longer.count('"frames": 10800'), 2)
+            self.assertEqual(longer.count('"natural": true'), 1)
+            self.assertIn('"matched": true', longer)
+            self.assertNotIn('"matched": true', panorama)
 
     def test_a_still_uses_world_time_including_the_last_exposure(self):
         args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
