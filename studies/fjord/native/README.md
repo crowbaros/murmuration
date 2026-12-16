@@ -103,6 +103,8 @@ Use `--stats` to see `target_ms` per panel. The [load and recovery check](../tri
 
 ## Compose
 
+With `--fullscreen`, the compositor chooses the display for one window. If the desktop has one output or all available outputs share a size and scale, the player uses that geometry for its first picture, including rotation and fractional scale. If the outputs disagree or the geometry is unavailable, the requested window size is the starting point until the compositor configures the surface.
+
 `--span` opens a fullscreen view per advertised output. Before the first frame it reads the active modes, orientations and logical output sizes. It estimates the initial scales in 120ths from the longer axis. If the compositor omits the logical size, the integer output scale is the fallback. Surface scale changes take precedence as soon as they arrive. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Each has a deadline based on its reported refresh rate and the playback cap. Views ready at the same instant share one set of distant birds, shadows and reflections. The view with the shortest frame budget goes to the compositor first. When a display leaves, the remaining windows keep their frame counters and flight clock. Each requests fullscreen on its own output again, and the player fits the panorama to the surviving views. The study has no physical monitor calibration or independent worlds.
 
 For a manual layout, give the full virtual canvas and one crop per monitor in left-to-right order, then top-to-bottom for equal horizontal positions. Coordinates start at the upper left. Uncovered areas stay black in a capture. A changed monitor count falls back to automatic layout.

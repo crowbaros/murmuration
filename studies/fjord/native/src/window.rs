@@ -37,8 +37,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         .as_ref()
         .map(|path| Feedback::new(events.owned_display_handle(), path))
         .transpose()?;
-    let outputs = options
-        .span
+    let outputs = (options.span || options.fullscreen)
         .then(|| Outputs::new(events.owned_display_handle()))
         .transpose()?;
     let instance = w::Instance::default();
@@ -125,9 +124,10 @@ impl PanelWindow {
         monitor: Option<MonitorHandle>,
     ) -> Result<Self> {
         let [w, h] = player.options.layout()?.size;
-        let geometry = monitor
-            .as_ref()
-            .and_then(|m| player.outputs.as_ref()?.geometry(m));
+        let geometry = player.outputs.as_ref().and_then(|outputs| match &monitor {
+            Some(m) => outputs.geometry(m),
+            None => outputs.shared_geometry(events.available_monitors()),
+        });
         let size = geometry
             .map(|(pixels, _)| pixels)
             .or_else(|| monitor.as_ref().map(MonitorHandle::size))

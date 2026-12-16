@@ -64,6 +64,16 @@ impl Outputs {
         Ok(())
     }
 
+    pub fn shared_geometry(
+        &self,
+        mut monitors: impl Iterator<Item = MonitorHandle>,
+    ) -> Option<(PhysicalSize<u32>, f64)> {
+        let first = self.geometry(&monitors.next()?)?;
+        monitors
+            .all(|monitor| self.geometry(&monitor) == Some(first))
+            .then_some(first)
+    }
+
     pub fn geometry(&self, monitor: &MonitorHandle) -> Option<(PhysicalSize<u32>, f64)> {
         let outputs = &self.state.outputs;
         let info = outputs

@@ -257,6 +257,31 @@ def exercise(binary, pack, dest, env):
             stop(player)
     print("controls, dismissal and compositor recovery passed", flush=True)
 
+    for output in json.loads(command("swaymsg", "-t", "get_outputs", "-r")):
+        if output["active"] and output["name"] != "HEADLESS-1":
+            sway(f"output {output['name']} disable")
+    sway("output HEADLESS-1 mode 3840x2160@60Hz transform 90 scale 1.25")
+    path = dest / "portrait.log"
+    times = dest / "portrait.csv"
+    with path.open("w") as log:
+        player = subprocess.Popen(
+            [*common, "--fullscreen", "--timings", times], env=env, stderr=log
+        )
+        try:
+            wait(
+                lambda: visible() == 1 and "frame=60 " in reports(), "portrait opening"
+            )
+            press("Escape")
+            assert player.wait(timeout=4) == 0
+        finally:
+            stop(player)
+    with times.open() as stamps:
+        opening = list(csv.DictReader(stamps))
+    assert opening[0]["frame"] == "1"
+    sizes = {(row["width"], row["height"]) for row in opening}
+    assert sizes == {("2160", "3840")}, ("fullscreen composition changed", sizes)
+    print("fullscreen portrait from the first frame passed", flush=True)
+
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
