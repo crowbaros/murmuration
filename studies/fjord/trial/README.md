@@ -146,6 +146,12 @@ python3 plumage.py "$TRIAL_PLAYER" "$TRIAL_PACK" "$PLAYER" "$PACK" "$RUN/feather
 
 `builds.json` identifies the two executables and packs. `plumage.csv` includes the per-run GPU scene times, serial work and completion intervals. Compare within each pair. The 359 intervals per run exclude the first frame, and a serial interval is separate from the gap between displayed pictures.
 
+For a change to the perched bird, add `--lookout` to compare the [three camera moves](../lookout/README.md#continue-the-visit). Each run warms for 120 frames and draws the entire twelve-second turn at 3840 × 1600. The camera names are `moving`, `fixed` and `detail`. The first two use the Lookout cue and the last uses the profile. The action starts at world second 387108 with seed 9801. Each run measures 720 pictures and 719 completion intervals. Keep the two builds and use a fresh directory.
+
+```sh
+python3 plumage.py "$TRIAL_PLAYER" "$TRIAL_PACK" "$PLAYER" "$PACK" "$RUN/lookout" --lookout
+```
+
 ### Follow the same passing crow
 
 Use the same two pairs of executables and packs as in the [timing test](#the-cost-of-a-closer-crow). Both must use the same paths. The flight working copy supplies the matching baked tracks and sampler.

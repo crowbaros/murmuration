@@ -13,6 +13,19 @@ SHOTS = (
     Shot("shore", "", 91280, 984.5, locked=True, warmup=120),
     Shot("bank", "gathering", 590, 38, warmup=120),
 )
+LOOKOUT = tuple(
+    Shot(
+        name,
+        "profile" if name == "detail" else "lookout",
+        387108,
+        0,
+        size=(3840, 1600),
+        locked=name == "fixed",
+        frames=720,
+        warmup=120,
+    )
+    for name in ("moving", "fixed", "detail")
+)
 PAIRS = 6
 
 
@@ -35,8 +48,8 @@ def check(shot, row, expected):
     return row["sequence"]
 
 
-def compare(folder, builds):
-    for shot in SHOTS:
+def compare(folder, builds, shots=SHOTS):
+    for shot in shots:
         expected = None
         for pair, name in order():
             binary, pack = builds[name]
@@ -88,6 +101,11 @@ def main():
     parser = argparse.ArgumentParser()
     for name in ("trial", "trial_pack", "feathered", "feathered_pack", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument(
+        "--lookout",
+        action="store_true",
+        help="follow the turn through all three lenses",
+    )
     args = parser.parse_args()
     builds = {
         "trial": (args.trial, args.trial_pack),
@@ -96,7 +114,7 @@ def main():
     before = identifiers(builds)
     args.output.mkdir(parents=True)
     (args.output / "builds.json").write_text(json.dumps(before, indent=2) + "\n")
-    records = list(compare(args.output, builds))
+    records = list(compare(args.output, builds, LOOKOUT if args.lookout else SHOTS))
     if before != identifiers(builds):
         raise ValueError("Player or pack changed during the run")
     with (args.output / "plumage.csv").open("x", newline="") as output:
