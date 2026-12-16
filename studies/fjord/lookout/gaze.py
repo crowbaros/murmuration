@@ -5,6 +5,7 @@ from choreography import BLINKS, CAMERAS, FPS, SECONDS, framing
 from plumage import BONES, SIZE, pose
 
 CORNEA = np.array([11.404, -3.178, 32.825])
+LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 
 def project(t, track):
@@ -63,7 +64,7 @@ def eye(image, position):
     d = int(np.ceil(radius))
     patch = image[y - d : y + d + 1, x - d : x + d + 1]
     mask = np.hypot(*np.mgrid[-d : d + 1, -d : d + 1]) <= radius
-    return float(np.median(patch[mask] @ np.array([0.2126, 0.7152, 0.0722])))
+    return float(np.median(patch[mask] @ LUMA))
 
 
 def blinks(levels):

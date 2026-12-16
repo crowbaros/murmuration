@@ -20,7 +20,7 @@ The optional third treatment uses Rust, wgpu and the Vulkan flight shaders. Open
 
 ## Continue the visit
 
-Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. A shader shapes the brow, the reflection on the cornea, the third eyelid and the light on the folded wing. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
+Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. The camera catches a narrow break in the clouds on the cornea. The reflection moves as the bird turns under its low brow. The shader softens scratches on the bill as the camera draws back and picks out the overlapping tips along the nape. The third eyelid passes over the eye twice. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
 
 | Camera at 3840 × 1600 | Native options | WebGL fragment |
 | --- | --- | --- |
@@ -33,6 +33,13 @@ The fixed version of the profile leaves extra room above the head for later visi
 After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
 
 The camera can also find the Witness during [a long rest](../FLIGHT.md#a-return-on-the-clock). In those shots the bird keeps its own movements. The flight check projects the eye, bill and crown and tests whether the ledge reaches the lower edge of the frame during seven such moments.
+
+### Check the light
+
+Run `python lookout/check_light.py` in the same working copy. This renders each of the three camera paths at 1920 × 800 and 3840 × 1600. It follows the cornea using the rig, finds both blinks and leaves the moving membrane out of the brightness checks. The measurements use weighted red, green and blue levels in the eight-bit image. They describe this exposure and shot.
+
+- Look for a dark brow and a moving reflection. The median difference between the average inner eye and brow must exceed five levels. The median peak inside the eye must exceed 80 and every open-eye peak must stay below 240. A change of ten levels in the average inner eye between adjacent open frames calls for inspection.
+- Check both [ordinary visits](../FLIGHT.md#a-return-on-the-clock) as the feet reach the rock and as they lift off. The check draws each moment with and without the bird on a 1920 × 540 panorama and in both panel positions. It measures how much brighter the uncovered sky is across the half containing the bird. The mean positive difference must exceed one level, including the unchanged pixels. Look at the outline against the ridges as well.
 
 For the complete departure, [The Witness](../trial/screening/README.md#the-witness) follows the living scene past the portrait. Compare a moving shot with the view from shore, study the first stroke in slow motion or continue in the live player.
 

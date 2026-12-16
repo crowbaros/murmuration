@@ -31,25 +31,74 @@ vec3 eyeSky(vec3 n, vec3 v) {
         vec3(.012, .015, .022) + vec3(.117, .079, .048) * ring * spokes * (.47 - .654 * signal.y);
     vec3 ray = reflect(-v, n);
     vec3 footprint = max(fwidth(ray), vec3(.022));
-    float sky = smoothstep(.43, .87, ray.z) * (1. - smoothstep(.73, .986, radius));
-    vec2 scale = vec2(.438, .32);
-    vec2 pane = (ray.xy + vec2(.486, .403)) / (scale + .31 * footprint.xy);
-    float cloud = 1. - smoothstep(.679, 1.071, max(abs(pane.x), abs(pane.y)));
-    vec2 opening = (ray.xy - vec2(.387, -.425)) / (vec2(.262, .161) + .239 * footprint.xy);
-    float lake = 1. - smoothstep(.68, 1.16, max(abs(opening.x), abs(opening.y)));
-    float window = (.361 * cloud + .41 * lake) * sky;
-    vec2 lens = vec2(.066, .129);
-    vec2 width = sqrt(lens * lens + .19 * footprint.xz * footprint.xz);
-    vec2 light = (ray.xz - vec2(-.576, .466)) / width;
-    float sunlit = ellipse(light) * (.00851 / (width.x * width.y));
-    float turn = smoothstep(.422, .617, ray.y);
-    float catchlight = window + .082 * sky + .087 * turn * smoothstep(.13, .66, ray.z);
-    vec3 gleam = vec3(1., .827, .613) * sunlit * turn * (1.018 + .14 * uSun.z);
-    float bough = bell((radius - .857) / .084) * smoothstep(.344, .947, -signal.y);
+    float ridge = .51 + .112 * sin(8.13 * ray.x + 1.86 * ray.z) - .044 * sin(23. * ray.x);
+    float blur = .062 + .63 * footprint.z;
+    float sky = smoothstep(ridge - blur, ridge + blur, ray.z);
+    vec2 pane = (ray.xy + vec2(.39, .5)) / (vec2(.361, .246) + .25 * footprint.xy);
+    vec2 inlet = (ray.xy - vec2(.374, -.518)) / (vec2(.244, .151) + .25 * footprint.xy);
+    float cloud = 1. - smoothstep(.596, 1.157, max(abs(pane.x), abs(pane.y)));
+    float water = 1. - smoothstep(.523, 1.18, max(abs(inlet.x), abs(inlet.y)));
+    float catchlight = (.067 + .438 * cloud + .519 * water) * sky *
+                       (1. - smoothstep(.694, .984, radius));
+    vec2 lens = vec2(.147, .209);
+    vec2 width = sqrt(lens * lens + .16 * footprint.xz * footprint.xz);
+    vec2 light = (ray.xz - vec2(-.503 + .096 * (ray.z - .47), .47)) / width;
+    float sunlit = ellipse(light) * lens.x * lens.y / (width.x * width.y);
+    float turn = smoothstep(.301, .542, ray.y);
+    vec3 gleam = mix(vec3(.731, .846, 1.), vec3(1., .863, .711), 1. - uLight.y);
+    gleam *= sunlit * turn * (.878 + .067 * uSun.z);
+    float bough = bell((radius - .88) / .063) * smoothstep(.21, .89, -signal.y);
     float wet = spec(n, v, vec3(.739, -.683, .99), 221.);
     float ambient = 1. - .63 * uLight.y + .19 * uMoon.z;
-    return (pupil + gleam + vec3(.723, .855, 1.) * (catchlight + .083 * bough + .108 * wet)) *
+    return (pupil + gleam + vec3(.723, .855, 1.) * (catchlight + .136 * bough + .154 * wet)) *
            ambient;
+}
+
+vec3 eyeRim(vec3 color, vec3 n, vec3 v, vec3 cool, float air) {
+    float moisture = spec(n, v, vec3(.313, -.83, .62), 12.);
+    float ice = spec(n, v, vec3(-.477, -.75, .763), 64.);
+    float inlet = spec(n, v, vec3(-.691, -.547, .915), 13.);
+    float ridge = spec(n, v, vec3(.858, -.391, .731), 34.);
+    float amber = spec(n, v, vec3(-.704, .73, .419), 121.);
+    color *= vec3(.392, .495, .6);
+    color += cool * (.036 + .279 * moisture + 1.968 * ice + .46 * inlet + .357 * ridge);
+    return color + vec3(.361, .282, .215) * amber * air;
+}
+
+vec3 billLight(vec3 color, vec3 n, vec3 v, vec3 cool, float sky) {
+    vec3 grain = localPosition;
+    grain.z += (.089 + .481 * grain.x) * grain.x;
+    vec3 growth = grain * vec3(1.69, 9.3, 12.9);
+    vec3 scuff = localPosition * vec3(13.7, 9.6, 12.1);
+    vec2 bands = textureLod(uWeather, growth, 0.).rg - .5;
+    vec2 pits = textureLod(uWeather, scuff, 0.).rg - .5;
+    float clarity = 1. - smoothstep(.61, 2.73, 96. * length(fwidth(growth)));
+    float sharp = 1. - smoothstep(.39, 1.63, 96. * length(fwidth(scuff)));
+    float chip = smoothstep(.146, .346, pits.y + .214 * bands.y) * sharp;
+    float marks = (.098 * bands.x + .167 * bands.y) * clarity +
+                  (.241 * pits.x + .229 * pits.y) * sharp + .172 * chip;
+    color *= vec3(.437, .545, .691) * (.916 + marks);
+    if (kind == 12) return color * .377;
+    if (kind == 15) return color * .829 + cool * (.751 + .319 * marks);
+    float shadow = smoothstep(.242, .289, localPosition.x);
+    float tip = smoothstep(.304, .391, localPosition.x);
+    float lift = smoothstep(.163, .83, n.z);
+    float shine = spec(n, v, vec3(-.341, -.552, .471), 18.);
+    float light = spec(n, v, vec3(.41, -.71, .546), 23.);
+    float inlet = (.24 + .451 * shine) * (.398 + .602 * shadow);
+    float crest = spec(n, v, vec3(.717, .439, .81), 9.);
+    float upper = .559 - .337 * lift + .166 * sky + .226 * crest;
+    float lower = .148 + .211 * smoothstep(-.43, .11, n.z);
+    float polish = kind == 11 ? upper : lower;
+    color *= .736 + .387 * shadow - .229 * tip;
+    color += cool * max(0., inlet + polish + .213 * light + marks * (.747 + .39 * shine));
+    if (kind == 13) {
+        float wear = textureLod(uWeather, grain * vec3(24.3, 5., 11.7), 0.).g;
+        float scratch = smoothstep(.653, .864, wear + .257 * bands.x) * sharp;
+        color += cool * scratch * (.183 + .618 * sky);
+        color *= .587 + .517 * smoothstep(-.623, .197, n.z);
+    }
+    return color * (.676 + .324 * shadow);
 }
 
 vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
@@ -58,37 +107,8 @@ vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
     float sky = sat(.48 + .55 * n.z);
     vec3 cool = vec3(.109, .162, .211) * air;
     if (kind == 5 || kind == 6) return eyeSky(n, v);
-    if (kind == 7 || kind == 8 || kind == 10) {
-        float moisture = spec(n, v, vec3(.313, -.83, .62), 12.);
-        return color * vec3(.516, .637, .766) + cool * (.047 + .512 * moisture);
-    }
-    if (kind >= 11 && kind <= 15) {
-        vec3 grain =
-            vec3(localPosition.x, localPosition.y, localPosition.z + .21 * localPosition.x);
-        vec2 stripe = textureLod(uWeather, grain * vec3(2.3, 24., 16.), 0.).rg - .5;
-        float chip = textureLod(uWeather, grain * vec3(23., 29., 37.), 0.).r;
-        float wear = smoothstep(.627, .923, chip + stripe.g * .187);
-        float edge = spec(n, v, vec3(.4, -.71, .573), 25.);
-        float polish = (.862 + .144 * stripe.x + .128 * stripe.y + .134 * wear);
-        float shadow = smoothstep(.242, .289, localPosition.x);
-        color *= vec3(.73, .902, 1.064) * polish;
-        if (kind == 11) {
-            float shine = spec(n, v, vec3(.306, -.579, .676), 19.);
-            color *= .709 + .237 * shadow;
-            color += cool * shine * (.512 + .313 * wear) * (.413 + .587 * shadow);
-        }
-        if (kind == 12) return color * .41;
-        if (kind == 13) {
-            float lift = smoothstep(.23, .68, n.z + .42);
-            color += cool * (.175 + .158 * lift) * (.963 + .734 * stripe.g);
-            float scratch = textureLod(uWeather, grain * vec3(41., 5., 13.), 0.).g;
-            color += cool * smoothstep(.64, .86, scratch + .36 * stripe.x) * (.073 + .3 * lift);
-        }
-        if (kind == 15) return color * .789 + cool * .697;
-        color += cool * (.109 + .236 * sky + .191 * edge + wear * .057);
-        color += vec3(.069, .087, .093) * air * wear * (.224 + .31 * edge);
-        return color * (.736 + .264 * shadow);
-    }
+    if (kind == 7 || kind == 8 || kind == 10) return eyeRim(color, n, v, cool, air);
+    if (kind >= 11 && kind <= 15) return billLight(color, n, v, cool, sky);
     if (kind == 21 || kind == 22) {
         vec3 glint = vec3(.023, .226, .291) * (.33 + .67 * sky) * (.54 + .46 * open);
         float shaft = exp(-5.1 * abs(vane.y)) * smoothstep(.6, .81, vane.x);
@@ -116,11 +136,32 @@ vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
             float form = sat(.39 + .457 * sky + .264 * spec(n, v, vec3(.19, -.53, .73), 12.));
             color += cool * (.189 + .485 * form) * (.45 + .93 * open);
             float shine = spec(n, v, vec3(.427, -.576, .726), 26.);
-            color += vec3(.166, .207, .261) * shine * open * air;
+            float angle = 18. * signal.x + 9.91 * vane.z;
+            float fine = 1. - smoothstep(.61, 3.14, fwidth(angle));
+            float bristle = .5 + .5 * sin(angle) * fine;
+            float glint = spec(n, v, vec3(-.391, -.581, .724), 18.);
+            color *= .716 + .412 * bristle;
+            color += vec3(.194, .229, .296) * (shine + .792 * glint) * open * air;
         }
         float silver = rim * sat(.38 + .62 * n.x + .41 * n.z);
         color += vec3(.083, .137, .244) * silver * open * uMoon.z * (1. - recess);
-        if (kind == 4) color *= .659;
+        if (kind >= 1 && kind <= 4) {
+            float tip = smoothstep(.233, .899, vane.x);
+            float barb = .749 + .423 * vane.z - .191 * abs(vane.y);
+            float glint = spec(n, v, vec3(-.481, -.762, .739), 17.);
+            float overlap = (.213 + .787 * tip) * (.477 + .523 * open) * (1. - .761 * recess);
+            float nape = (1. - smoothstep(.072, .196, localPosition.x)) * crown;
+            float depth = sat(.52 + .537 * (vane.z - .5) + .612 * (open - .68));
+            float contrast = mix(.546, .94, crown);
+            float tips = (.261 + .819 * depth) * overlap * barb * contrast;
+            vec3 frost = vec3(.12, .142, .17) * (.163 + .504 * glint);
+            vec3 copper = mix(vec3(.1, .104, .166), vec3(.441, .321, .25), uSun.z);
+            float back = (.374 + .626 * rim) * nape * (.083 + 1.174 * edge);
+            float cheek = kind == 3 ? .273 : .0;
+            color *= .552 + .288 * depth + .122 * tip + cheek;
+            color += air * tips * (frost + copper * back);
+        }
+        if (kind == 4) color *= .578;
         if (kind == 3) color += cool * (.13 + .15 * sky) * open * rim;
         return color * (1. - (kind == 16 ? .04 : .163) * nose);
     }
