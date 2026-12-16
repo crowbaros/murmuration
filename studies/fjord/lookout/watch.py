@@ -22,6 +22,11 @@ RATES = {"30 fps": "30", "60 fps": "60", "120 fps": "120"}
 PREVIEW = "1536x640"
 HOLD = "5.65"
 RETURNS = {"The return": (267, 25.25), "Moonlight": (25409, 23.65)}
+FORMATIONS = {
+    "Great Crow": (267 + 8174 / 60 - 15, 15),
+    "Stillness": (267 + 67351 / 60 - 12, 12),
+}
+VISITS = RETURNS | FORMATIONS
 
 
 @dataclass(frozen=True)
@@ -34,8 +39,8 @@ class Visit:
     def options(self, clock=False, *, preview=False):
         result = []
         if not clock:
-            if self.sky in RETURNS:
-                start, offset = RETURNS[self.sky]
+            if self.sky in VISITS:
+                start, offset = VISITS[self.sky]
                 if self.motion == "Fixed":
                     result.extend(["--cue", "lookout"])
                 result.extend(
@@ -53,15 +58,31 @@ class Visit:
             result.append("--dim")
         return result
 
-    def preview(self):
-        return ["still", "--size", PREVIEW, *self.options(preview=True)]
+    def quiet_preview(self, natural):
+        return natural and self.sky in FORMATIONS and self.motion != "Gentle"
 
-    def poster(self):
-        if self.sky in RETURNS:
+    def preview(self, natural=False):
+        args = ["still", "--size", PREVIEW, *self.options(preview=True)]
+        if self.quiet_preview(natural):
+            args.append("--natural")
+        return args
+
+    def poster(self, natural=False):
+        if self.sky in FORMATIONS:
+            name = f"{self.sky.lower().replace(' ', '-')}-{self.motion.lower()}"
+            if self.quiet_preview(natural):
+                name += "-ordinary"
+        elif self.sky in RETURNS:
             name = f"{RETURNS[self.sky][0]}-{self.motion.lower()}"
         else:
             name = f"{SKIES[self.sky]}-{LENSES[self.lens]}-{self.motion.lower()}"
         return name + ("-dim" if self.dim else "") + ".png"
+
+
+def names(returns=False, formations=False):
+    if formations:
+        return [*RETURNS, *SKIES, *FORMATIONS]
+    return [*RETURNS, *SKIES] if returns else list(SKIES)
 
 
 def visits(returns=False):
@@ -70,6 +91,17 @@ def visits(returns=False):
             yield Visit(sky, motion=motion, dim=dim)
     for choice in product(SKIES, LENSES, MOTION, (False, True)):
         yield Visit(*choice)
+
+
+def pictures(returns=False, formations=False):
+    for visit in visits(returns or formations):
+        yield visit, False
+    if formations:
+        for sky, motion, dim in product(FORMATIONS, MOTION, (False, True)):
+            visit = Visit(sky, motion=motion, dim=dim)
+            yield visit, False
+            if visit.quiet_preview(True):
+                yield visit, True
 
 
 def launch(visit, display, rate, natural, *, clock=False, saved=None, replay=None):
@@ -101,7 +133,7 @@ def digest(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def prepare(folder, returns=False):
+def prepare(folder, returns=False, formations=False):
     target = folder / "views"
     if target.exists():
         raise FileExistsError("Use a fresh directory for the preview pictures")
@@ -111,9 +143,9 @@ def prepare(folder, returns=False):
         path = Path(tmp) / "views"
         path.mkdir()
         manifest = {}
-        for visit in visits(returns):
-            image = path / visit.poster()
-            args = visit.preview()
+        for visit, quiet in pictures(returns, formations):
+            image = path / visit.poster(quiet)
+            args = visit.preview(quiet)
             subprocess.run([*cmd, *args, "--output", image], check=True, timeout=120)
             manifest[image.name] = {"arguments": args, "sha256": digest(image)}
             print(image.name, flush=True)
@@ -156,14 +188,17 @@ NOTES = {
     "Moonrise": "Look for silver light on the brow and the edge of the bill.",
     "The return": "Watch the ridge. In seventeen seconds a crow folds its wings on the rock.",
     "Moonlight": "The Witness lands in silver light. Wait for the turn into the feathers.",
+    "Great Crow": "Watch the gap above the ridge. In fifteen seconds the flock takes the shape of a crow.",
+    "Stillness": "In twelve seconds the Witness banks through a flock suspended in midair.",
 }
 
 
-def saved_folder(returns=False):
+def saved_folder(returns=False, formations=False):
     state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     if not state.is_absolute():
         state = Path.home() / ".local/state"
-    return state / "murmuration" / ("clock" if returns else "lookout")
+    collection = "clock" if returns else "lookout"
+    return state / "murmuration" / ("live" if formations else collection)
 
 
 def latest(folder):
@@ -178,36 +213,39 @@ def latest(folder):
     return max(choices, default=(0, None))[1]
 
 
-def verify(folder, returns=False):
+def verify(folder, returns=False, formations=False):
     path = folder / "views"
     data = json.loads((path / "pictures.json").read_text())
     if data.get("sources") != {
         name: digest(folder / name) for name in ("fjord", "Fjord.pack")
     }:
         raise ValueError("The previews belong to another player or pack")
-    for visit in visits(returns):
-        name = visit.poster()
+    for visit, quiet in pictures(returns, formations):
+        name = visit.poster(quiet)
         expected = {
-            "arguments": visit.preview(),
+            "arguments": visit.preview(quiet),
             "sha256": digest(path / name),
         }
         if data["views"].get(name) != expected:
             raise ValueError(f"Check the preview for {name}")
 
 
-def open_window(folder, returns=False):
+def open_window(folder, returns=False, formations=False):
     import gi
 
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     from gi.repository import Gdk, Gio, Gtk
 
+    extended = returns or formations
     app = Gtk.Application(flags=Gio.ApplicationFlags.NON_UNIQUE)
 
     def show(application):
         window = Gtk.ApplicationWindow(
             application=application,
-            title="Murmuration · The Fjord" if returns else "Murmuration · The Witness",
+            title="Murmuration · The Fjord"
+            if extended
+            else "Murmuration · The Witness",
         )
         window.set_default_size(1016, 768)
         style = Gtk.CssProvider()
@@ -255,9 +293,9 @@ def open_window(folder, returns=False):
             layout.set_property("margin-" + side, 22)
         scroll.set_child(layout)
         head = Gtk.Box(spacing=17)
-        head.append(label("The Fjord" if returns else "The Witness", "heading"))
+        head.append(label("The Fjord" if extended else "The Witness", "heading"))
         space(head)
-        saved = saved_folder(returns)
+        saved = saved_folder(returns, formations)
         prior = latest(saved)
         replay = Gtk.Button(label="Last moment")
         replay.set_tooltip_text("Return to the most recent bookmark and wait for Space")
@@ -265,7 +303,7 @@ def open_window(folder, returns=False):
             head.append(replay)
         else:
             credit = label(
-                "MURMURATION" if returns else "MURMURATION    /    THE FJORD", "title"
+                "MURMURATION" if extended else "MURMURATION    /    THE FJORD", "title"
             )
             credit.set_wrap(True)
             credit.set_justify(Gtk.Justification.RIGHT)
@@ -280,19 +318,19 @@ def open_window(folder, returns=False):
         frame.set_size_request(-1, 128)
         frame.set_child(image)
         layout.append(frame)
-        names = [*RETURNS, *SKIES] if returns else list(SKIES)
+        choices = names(returns, formations)
         left = Gtk.Box(homogeneous=True)
-        right = Gtk.Box(homogeneous=True) if returns else left
-        layout.append(pair(left, right) if returns else left)
+        right = Gtk.Box(homogeneous=True) if extended else left
+        layout.append(pair(left, right) if extended else left)
         buttons = {}
-        for number, name in enumerate(names, 1):
+        for number, name in enumerate(choices, 1):
             button = Gtk.ToggleButton(label=name)
             button.add_css_class("sky")
             button.set_tooltip_text(f"{name}  ·  {number}")
             if buttons:
                 button.set_group(next(iter(buttons.values())))
             buttons[name] = button
-            row = left if number <= len(names) // 2 else right
+            row = left if number <= len(choices) // 2 else right
             row.append(button)
         next(iter(buttons.values())).set_active(True)
         story = label("", "story")
@@ -353,7 +391,7 @@ def open_window(folder, returns=False):
             if not any(button.get_active() for button in buttons.values()):
                 return
             view = current()
-            automatic = view.sky in RETURNS
+            automatic = view.sky in VISITS
             lens.set_visible(not automatic)
             auto.set_visible(automatic)
             if automatic:
@@ -364,7 +402,7 @@ def open_window(folder, returns=False):
                         "Gentle": "Open water",
                     }[view.motion]
                 )
-            pic = folder / "views" / view.poster()
+            pic = folder / "views" / view.poster(natural.get_active())
             image.set_filename(str(pic))
             if automatic and view.motion == "Gentle":
                 sentence = "A quiet view over the inlet. The camera holds still and the birds stay distant."
@@ -372,6 +410,8 @@ def open_window(folder, returns=False):
                 sentence = (
                     "The crow stays on the rock. The water and weather keep moving."
                 )
+            elif view.quiet_preview(natural.get_active()):
+                sentence = "Watch the flock follow the wind over the inlet. The birds keep flying throughout."
             elif view.sky == "Evening" and natural.get_active():
                 sentence = "The bird leaves the rock. The flock turns over the water."
             else:
@@ -440,6 +480,11 @@ def main():
         action="store_true",
         help="Include the two visits on the ordinary clock and keep their bookmarks separately",
     )
+    cli.add_argument(
+        "--formations",
+        action="store_true",
+        help="Include both landings and the two flock formations with their own bookmarks",
+    )
     action = cli.add_mutually_exclusive_group()
     action.add_argument(
         "--check",
@@ -461,10 +506,10 @@ def main():
     if not all((folder / name).is_file() for name in ("fjord", "Fjord.pack")):
         cli.error("Place the native player and its pack in the chosen directory")
     if args.prepare:
-        prepare(folder, args.returns)
+        prepare(folder, args.returns, args.formations)
         return
     if args.latest:
-        saved = saved_folder(args.returns)
+        saved = saved_folder(args.returns, args.formations)
         prior = latest(saved)
         if not prior:
             cli.error("No saved moment yet. Press H during a flight to keep one.")
@@ -472,12 +517,12 @@ def main():
         options = launch(Visit(), "Window", "60 fps", False, saved=saved, replay=prior)
         os.execv(program[0], [*program, *options])
     try:
-        verify(folder, args.returns)
+        verify(folder, args.returns, args.formations)
     except (OSError, ValueError, KeyError, AttributeError) as error:
         cli.error(f"Check the prepared views. {error}")
     if args.check:
         return
-    return open_window(folder, args.returns)
+    return open_window(folder, args.returns, args.formations)
 
 
 if __name__ == "__main__":

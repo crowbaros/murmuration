@@ -90,6 +90,77 @@ class Selector(unittest.TestCase):
             )
         self.assertNotEqual(watch.saved_folder(), watch.saved_folder(returns=True))
 
+    def test_formations_reach_the_two_film_marks_on_a_continuing_clock(self):
+        for name, frame, lead in [
+            ("Great Crow", 8174, 15),
+            ("Stillness", 67351, 12),
+        ]:
+            for motion in watch.MOTION:
+                view = watch.Visit(name, motion=motion)
+                for ordinary in (False, True):
+                    start = watch.launch(view, "Span displays", "60 fps", ordinary)
+                    art = view.preview(ordinary)
+                    for args, delta in [(start, lead), (art, 0)]:
+                        self.assertEqual(args[args.index("--moment") + 1], "0")
+                        self.assertAlmostEqual(
+                            float(args[args.index("--at") + 1]) + delta,
+                            267 + frame / 60,
+                        )
+                        self.assertEqual("--locked" in args, motion == "Fixed")
+                        self.assertEqual("--cue" in args, motion == "Fixed")
+                        self.assertEqual("--gentle" in args, motion == "Gentle")
+                        if motion != "Gentle":
+                            self.assertEqual("--natural" in args, ordinary)
+                    self.assertIn("--span", start)
+                    self.assertNotIn("--span", art)
+                    for opt in ({"clock": True}, {"replay": Path("saved.json")}):
+                        args = watch.launch(view, "Window", "30 fps", ordinary, **opt)
+                        for flag in ("--at", "--moment", "--cue"):
+                            self.assertNotIn(flag, args)
+                self.assertEqual(
+                    view.poster(True) == view.poster(False), motion == "Gentle"
+                )
+                self.assertNotEqual(
+                    view.poster(), watch.Visit(name, motion=motion, dim=True).poster()
+                )
+
+    def test_live_gallery_has_quiet_previews_for_both_formations(self):
+        photos = list(watch.pictures(formations=True))
+        self.assertEqual(len(photos), 80)
+        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 80)
+        self.assertEqual(len({v for v, quiet in photos if quiet}), 8)
+        self.assertEqual(watch.saved_folder(formations=True).name, "live")
+        self.assertEqual(
+            list(watch.names(formations=True))[:6], list(watch.names(returns=True))
+        )
+        self.assertEqual(
+            list(watch.names(formations=True))[6:], ["Great Crow", "Stillness"]
+        )
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "fjord").write_bytes(b"test")
+            (path / "Fjord.pack").write_bytes(b"scene")
+
+            def paint(cmd, check, timeout):
+                cmd[-1].write_text(" ".join(cmd[3:-2]))
+
+            with (
+                patch.object(watch.subprocess, "run", side_effect=paint),
+                patch("builtins.print"),
+            ):
+                watch.prepare(path, formations=True)
+            watch.verify(path, formations=True)
+            watch.verify(path, returns=True)
+            (path / "views" / watch.Visit("Stillness").poster(True)).write_bytes(
+                b"other"
+            )
+            watch.verify(path, returns=True)
+            with self.assertRaisesRegex(ValueError, "preview"):
+                watch.verify(path, formations=True)
+            (path / "views" / watch.Visit("Great Crow").poster()).unlink()
+            with self.assertRaises(FileNotFoundError):
+                watch.verify(path, formations=True)
+
     def test_the_extended_menu_requires_its_own_previews(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp)

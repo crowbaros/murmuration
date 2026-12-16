@@ -69,6 +69,17 @@ Add `--returns` to each of the three launcher commands in a fresh folder. This p
 
 In this mode the launcher keeps bookmarks from all six choices in `murmuration/clock` under the same state directory. Include `--returns` with `--latest` to recall a moment from that collection.
 
+### Watch the flock gather
+
+Use `--formations` on the prepare, check and launch commands in a new player folder for all eight visits. The first six keys keep their order. The launcher prepares eighty pictures, including quiet alternatives to the two spectacles.
+
+- **7 · Great Crow** opens fifteen seconds before the face above the ridge at [02:16.23 in The Long Return](../trial/screening/README.md#the-long-return). Watch the brow and the angle of the bill.
+- **8 · Stillness** opens twelve seconds before the bank at [18:42.52](../trial/screening/README.md#the-stillness). Find the single cyan secondary on the moving wing.
+
+Both starts use the same flight as the landing. The clock continues through the rest of the visit. **Follow** moves with the camera and **Fixed** watches from shore. Select **Ordinary flight** to see a preview and play the same moment without a formation. **Gentle** already omits the formations. **Span displays** fits the live scene to the current layout. The menu previews use one wide frame.
+
+Bookmarks in this edition stay in `murmuration/live` under the user state directory. Use `--formations --latest` for the last held moment. **0** always joins the present weather.
+
 ## Inputs
 
 Use Linux x86-64, Python 3.12, Blender 5.3, FFmpeg with libx264 and ffprobe. Unreal capture needs a Vulkan SM6 device, Sway with a headless backend and swaymsg. Use the [Linux Unreal 5.9 source build](../unreal/README.md#build) and review the terms there before obtaining the engine. Build UnrealEditor, UnrealEditor-Cmd and ShaderCompileWorker. Keep engine sources and binaries outside the project.
