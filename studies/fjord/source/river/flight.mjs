@@ -11,21 +11,34 @@ import { upriver } from './narrows.mjs'
 import { ascent } from './treeline.mjs'
 
 const { cos, sin, tan, atan2, max, min, exp, abs, tanh, PI } = Math
-const add = (a, b) => a.map((v, i) => v + b[i])
-const scaled = (a, k) => a.map((v) => v * k)
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 const blend = (a, b, w) => a.map((v, i) => mix(v, b[i], w))
-const cross = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const rotate = (q, p) => add(p, scaled(cross(q, add(cross(q, p), scaled(p, q[3]))), 2))
-const multiply = ([a, b, c, d], [x, y, z, w]) => [
-  w * a + x * d + b * z - c * y,
-  w * b + y * d + c * x - a * z,
-  w * c + z * d + a * y - b * x,
-  w * d - a * x - b * y - c * z,
-]
+function rotate(q, p) {
+  const x = q[0],
+    y = q[1],
+    z = q[2],
+    w = q[3]
+  const a = y * p[2] - z * p[1] + p[0] * w
+  const b = z * p[0] - x * p[2] + p[1] * w
+  const c = x * p[1] - y * p[0] + p[2] * w
+  return [p[0] + 2 * (y * c - z * b), p[1] + 2 * (z * a - x * c), p[2] + 2 * (x * b - y * a)]
+}
+function multiply(left, right) {
+  const a = left[0],
+    b = left[1],
+    c = left[2],
+    d = left[3]
+  const x = right[0],
+    y = right[1],
+    z = right[2],
+    w = right[3]
+  return [
+    w * a + x * d + b * z - c * y,
+    w * b + y * d + c * x - a * z,
+    w * c + z * d + a * y - b * x,
+    w * d - a * x - b * y - c * z,
+  ]
+}
 function xyz(x, y, z) {
   const a = sin(x * 0.5),
     b = sin(y * 0.5),
@@ -53,17 +66,23 @@ const pivots = [
   [[-0.031, 0.246, 0.034], 7],
   [[0.105, 0.461, 0.032], 8],
   [[-0.006, 0.721, 0.023], 9],
-]
+].map(([pivot, parent]) => ({ pivot, parent }))
 function joints(rotations) {
-  const translations = [[0, 0, 0]]
+  const translations = [[0, 0, 0, 0]]
   const bones = [...identity, 0, 0, 0, 0]
-  for (let i = 1; i < 11; i++) {
-    const [pivot, parent] = pivots[i]
-    const at = add(rotate(rotations[parent], pivot), translations[parent])
+  for (let i = 1; i < pivots.length; i++) {
+    const { pivot, parent } = pivots[i]
+    const inherited = rotate(rotations[parent], pivot)
+    const offset = translations[parent]
     const r = rotations[i]
-    const v = add(at, scaled(rotate(r, pivot), -1))
-    translations.push(v)
-    bones.push(...r, ...scaled(multiply([...v, 0], r), 0.5))
+    const local = rotate(r, pivot)
+    const x = inherited[0] + offset[0] - local[0]
+    const y = inherited[1] + offset[1] - local[1]
+    const z = inherited[2] + offset[2] - local[2]
+    const translation = [x, y, z, 0]
+    translations.push(translation)
+    const dual = multiply(translation, r)
+    bones.push(r[0], r[1], r[2], r[3], 0.5 * dual[0], 0.5 * dual[1], 0.5 * dual[2], 0.5 * dual[3])
   }
   return bones
 }
@@ -657,14 +676,14 @@ function suspendedFlock(hold, common, cast) {
         abs(y - down) < 0.39 * scale
       )
         continue
-      if (perches.every(([a, b, span]) => Math.hypot(x - a, y - b) > 0.483 * (size + span))) break
+      if (perches.every((p) => Math.hypot(x - p.x, y - p.y) > 0.483 * (size + p.size))) break
     }
     if (
       abs(x - pathX) < min(0.29 * scale + 0.14 * size, ratio * 0.378) &&
       abs(y - down) < 0.39 * scale
     )
       continue
-    perches.push([x, y, size])
+    perches.push({ x, y, size })
     const drift = side * (r() > 0.28 ? 1 : -1)
     const phase = r(0, sun)
     const waver = r(0.78, 1.82)
