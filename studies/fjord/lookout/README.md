@@ -20,7 +20,7 @@ The optional third treatment uses Rust, wgpu and the Vulkan flight shaders. Open
 
 ## Continue the visit
 
-Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. The camera catches a narrow break in the clouds on the cornea. The reflection moves as the bird turns under its low brow. The shader softens scratches on the bill as the camera draws back and picks out the overlapping tips along the nape. The third eyelid passes over the eye twice. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
+Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. Look for the warm point of light and the broken line of sky reflected in the dark eye. The [flight shader](../source/river/witness.frag) models the reflection with a ridge profile, two openings and a band of cloud. As the crow turns, the reflection moves across the iris and a narrow highlight follows the rim of the lid. The bill catches more light along its cutting edge. Wear on the bill and the fine barbs over the nostril soften with distance. The third eyelid passes over the eye twice. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
 
 | Camera at 3840 × 1600 | Native options | WebGL fragment |
 | --- | --- | --- |

@@ -24,34 +24,42 @@ uniform vec4 uDeparture;
 
 vec3 eyeSky(vec3 n, vec3 v) {
     float radius = length(signal);
-    float angle = atan(signal.y, signal.x);
-    float spokes = .86 + .106 * sin(34. * angle) + .134 * cos(61. * angle);
-    float ring = smoothstep(.555, .697, radius) * (1. - smoothstep(.836, .976, radius));
-    vec3 pupil =
-        vec3(.012, .015, .022) + vec3(.117, .079, .048) * ring * spokes * (.47 - .654 * signal.y);
+    vec2 spoke = signal / max(.32, radius);
+    float angle = atan(signal.y, radius < .12 ? .12 : signal.x);
+    float spread = length(fwidth(spoke));
+    vec2 fibre = textureLod(uWeather, vec3(spoke * .174, radius * .088), 0.).rg - .5;
+    float ring = smoothstep(.529, .631, radius) * (1. - smoothstep(.831, .984, radius));
+    float bars = .22 * sin(39. * angle + 3.1 * fibre.x) + .14 * cos(59. * angle + 2.9 * fibre.y);
+    float grain = .971 + (bars + .86 * fibre.x) * (1. - smoothstep(.04, .139, spread));
+    vec3 iris = vec3(.131, .098, .086) * ring * grain * (.46 - .622 * signal.y);
+    vec3 pupil = vec3(.012, .016, .026) + iris;
+
     vec3 ray = reflect(-v, n);
-    vec3 footprint = max(fwidth(ray), vec3(.022));
-    float ridge = .51 + .112 * sin(8.13 * ray.x + 1.86 * ray.z) - .044 * sin(23. * ray.x);
-    float blur = .062 + .63 * footprint.z;
+    vec3 footprint = max(fwidth(ray), vec3(.019));
+    float bearing = ray.x + .23 * ray.y;
+    float ridge = .51 + .17 * sin(7.7 * bearing + 1.32) + .059 * sin(18.7 * bearing);
+    float fringe = 1. - smoothstep(.03, .16, fwidth(bearing));
+    ridge += fringe * (.037 * sin(47. * bearing) + .025 * cos(75. * bearing));
+    float blur = .019 + .51 * footprint.z + .12 * footprint.x;
     float sky = smoothstep(ridge - blur, ridge + blur, ray.z);
-    vec2 pane = (ray.xy + vec2(.39, .5)) / (vec2(.361, .246) + .25 * footprint.xy);
-    vec2 inlet = (ray.xy - vec2(.374, -.518)) / (vec2(.244, .151) + .25 * footprint.xy);
-    float cloud = 1. - smoothstep(.596, 1.157, max(abs(pane.x), abs(pane.y)));
-    float water = 1. - smoothstep(.523, 1.18, max(abs(inlet.x), abs(inlet.y)));
-    float catchlight = (.067 + .438 * cloud + .519 * water) * sky *
-                       (1. - smoothstep(.694, .984, radius));
-    vec2 lens = vec2(.147, .209);
-    vec2 width = sqrt(lens * lens + .16 * footprint.xz * footprint.xz);
-    vec2 light = (ray.xz - vec2(-.503 + .096 * (ray.z - .47), .47)) / width;
-    float sunlit = ellipse(light) * lens.x * lens.y / (width.x * width.y);
-    float turn = smoothstep(.301, .542, ray.y);
-    vec3 gleam = mix(vec3(.731, .846, 1.), vec3(1., .863, .711), 1. - uLight.y);
-    gleam *= sunlit * turn * (.878 + .067 * uSun.z);
-    float bough = bell((radius - .88) / .063) * smoothstep(.21, .89, -signal.y);
+    float inlet = bell((ray.x + .397) / .382) + .905 * bell((ray.x - .409) / .323);
+    float band = ray.z + .096 * ray.x - .74;
+    float cloud = 1. - smoothstep(.103, .215 + blur, abs(band));
+    float light = (.078 + .499 * inlet * cloud) * sky * smoothstep(.0, .416, -ray.y);
+    float glass = 1. - smoothstep(.677, .976, radius);
+
+    vec2 lens = vec2(.148, .201);
+    vec2 width = sqrt(lens * lens + .117 * footprint.xz * footprint.xz);
+    vec2 sun = (ray.xz - vec2(-.503 + .096 * (ray.z - .47), .47)) / width;
+    float sunlit = ellipse(sun) * lens.x * lens.y / (width.x * width.y);
+    float lit = smoothstep(.301, .542, ray.y) * sunlit;
+    vec3 gleam = mix(vec3(.731, .846, 1.), vec3(1., .891, .774), 1. - uLight.y);
+    gleam *= lit * (.88 + .055 * uSun.z);
+    float bough = bell((radius - .884) / .063) * smoothstep(.21, .89, -signal.y);
     float wet = spec(n, v, vec3(.739, -.683, .99), 221.);
     float ambient = 1. - .63 * uLight.y + .19 * uMoon.z;
-    return (pupil + gleam + vec3(.723, .855, 1.) * (catchlight + .136 * bough + .154 * wet)) *
-           ambient;
+    vec3 reflected = vec3(.767, .874, 1.) * (light * glass + .111 * bough + .117 * wet);
+    return (pupil + reflected + gleam) * ambient;
 }
 
 vec3 eyeRim(vec3 color, vec3 n, vec3 v, vec3 cool, float air) {
@@ -60,8 +68,17 @@ vec3 eyeRim(vec3 color, vec3 n, vec3 v, vec3 cool, float air) {
     float inlet = spec(n, v, vec3(-.691, -.547, .915), 13.);
     float ridge = spec(n, v, vec3(.858, -.391, .731), 34.);
     float amber = spec(n, v, vec3(-.704, .73, .419), 121.);
-    color *= vec3(.392, .495, .6);
-    color += cool * (.036 + .279 * moisture + 1.968 * ice + .46 * inlet + .357 * ridge);
+    color *= vec3(.39, .464, .55);
+    color += cool * (.024 + .196 * moisture + 1.43 * ice + .42 * inlet + .283 * ridge);
+    if (kind == 10) {
+        float crest = vane.z > .5 ? .09 : -.18;
+        float width = sqrt(.067 + .27 * square(fwidth(signal.y)));
+        float line = bell((signal.y - crest) / width) * (.291 / width);
+        float corner = 1. - smoothstep(.61, .962, abs(signal.x));
+        float pool = bell((signal.x + .384) / .481) + .47 * bell((signal.x - .31) / .328);
+        float glimmer = .191 * sin(signal.x * 27.) + .121 * sin(signal.x * 45.);
+        color += cool * line * corner * (.169 + 1.554 * pool + glimmer) * (.54 + .46 * n.z);
+    }
     return color + vec3(.361, .282, .215) * amber * air;
 }
 
@@ -74,31 +91,69 @@ vec3 billLight(vec3 color, vec3 n, vec3 v, vec3 cool, float sky) {
     vec2 pits = textureLod(uWeather, scuff, 0.).rg - .5;
     float clarity = 1. - smoothstep(.61, 2.73, 96. * length(fwidth(growth)));
     float sharp = 1. - smoothstep(.39, 1.63, 96. * length(fwidth(scuff)));
-    float chip = smoothstep(.146, .346, pits.y + .214 * bands.y) * sharp;
-    float marks = (.098 * bands.x + .167 * bands.y) * clarity +
-                  (.241 * pits.x + .229 * pits.y) * sharp + .172 * chip;
-    color *= vec3(.437, .545, .691) * (.916 + marks);
-    if (kind == 12) return color * .377;
-    if (kind == 15) return color * .829 + cool * (.751 + .319 * marks);
-    float shadow = smoothstep(.242, .289, localPosition.x);
+    float chip = smoothstep(.183, .331, pits.y + .214 * bands.y) * sharp;
+    float marks = (.135 * bands.x + .154 * bands.y) * clarity +
+                  (.274 * pits.x + .247 * pits.y) * sharp + .164 * chip;
+    color *= vec3(.457, .551, .653) * (.928 + marks);
+    if (kind == 12) return color * .318;
+    if (kind == 15) {
+        float polish = spec(n, v, vec3(.09, -.42, .73), 11.);
+        return (color * .82 + cool * (.792 + .513 * polish)) * (.914 + .711 * marks);
+    }
+    float shadow = smoothstep(.23, .308, localPosition.x);
     float tip = smoothstep(.304, .391, localPosition.x);
     float lift = smoothstep(.163, .83, n.z);
     float shine = spec(n, v, vec3(-.341, -.552, .471), 18.);
     float light = spec(n, v, vec3(.41, -.71, .546), 23.);
     float inlet = (.24 + .451 * shine) * (.398 + .602 * shadow);
     float crest = spec(n, v, vec3(.717, .439, .81), 9.);
-    float upper = .559 - .337 * lift + .166 * sky + .226 * crest;
-    float lower = .148 + .211 * smoothstep(-.43, .11, n.z);
+    float upper = .522 - .303 * lift + .146 * sky + .238 * crest;
+    float lower = .128 + .41 * smoothstep(-.442, .11, n.z);
     float polish = kind == 11 ? upper : lower;
     color *= .736 + .387 * shadow - .229 * tip;
     color += cool * max(0., inlet + polish + .213 * light + marks * (.747 + .39 * shine));
-    if (kind == 13) {
-        float wear = textureLod(uWeather, grain * vec3(24.3, 5., 11.7), 0.).g;
-        float scratch = smoothstep(.653, .864, wear + .257 * bands.x) * sharp;
-        color += cool * scratch * (.183 + .618 * sky);
-        color *= .587 + .517 * smoothstep(-.623, .197, n.z);
+    if (kind == 11 || kind == 13) {
+        float side = abs(vane.y);
+        float lip = smoothstep(.67, .968, side);
+        float burnish = smoothstep(.63, .994, side) * (1. - smoothstep(.12, .643, vane.x));
+        vec3 curve = vec3(grain.x + .036 * grain.z, grain.y, grain.z);
+        vec3 cut = (curve + .002 * vec3(bands.y, .0, bands.x)) * vec3(42.2, 18.4, 12.2);
+        vec2 wear = textureLod(uWeather, cut, 0.).rg - .5;
+        float focus = 1. - smoothstep(.42, 1.92, 81. * length(fwidth(cut)));
+        float scratch = smoothstep(.186, .347, wear.g + .22 * bands.x);
+        float etched = smoothstep(.21, .321, wear.r + .17 * wear.g);
+        float grainLight = (.181 * wear.r + .253 * scratch + .252 * etched) * focus;
+        color += cool * (grainLight * (.12 + .19 * sky + .97 * lip) + .19 * burnish);
+        color += vec3(.025, .019, .014) * uSun.z * shadow * (1. - tip) * sky;
     }
-    return color * (.676 + .324 * shadow);
+    if (kind == 13) {
+        float flake = smoothstep(.129, .314, pits.g + .13 * pits.r + .309 * bands.g);
+        color += cool * sharp * flake * (.151 + .179 * sky);
+        color *= .564 + .583 * smoothstep(-.659, .243, n.z);
+    }
+    return color * (.69 + .31 * shadow) * vec3(.931, .89, .901);
+}
+
+vec3 coastalBarbs(vec3 color, vec3 n, vec3 v, float air, float highlights) {
+    float direction = .724 + .641 * vane.x + .472 * vane.z;
+    float line = signal.x - direction * abs(signal.y);
+    line += .00054 * sin(7.54 * vane.x + .93 * vane.y + 13.4 * vane.z);
+    vec2 fibres = vec2(line, signal.y) * vec2(12.72, 9.67);
+    vec2 band = textureLod(uWeather, vec3(fibres, 3.77 * vane.z), .0).rg - .5;
+    float clarity = 1. - smoothstep(.389, 1.28, 96. * length(fwidth(fibres)));
+    float crest = bell(vane.y / .203) * (1. - smoothstep(.54, .94, vane.x));
+    float fringe = smoothstep(.695, .976, abs(vane.y));
+    float tips = smoothstep(.143, .86, vane.x);
+    float barb = sin(line * 2771. + .82 * band.r + 4.03 * vane.z);
+    float fine = 1. - smoothstep(1.24, 3.06, 2771. * fwidth(line));
+    float softness = (.51 * band.r + .614 * band.g) * clarity + .081 * barb * fine;
+    float glint = spec(n, v, vec3(-.619, -.734, .718), 9.);
+    float cover = .907 + .074 * tips + .052 * crest - .051 * fringe;
+    vec3 silk = mix(vec3(.034, .049, .066), vec3(.057, .075, .095), vane.z);
+    silk *= .174 + .44 * glint;
+    float shine = mix(.59, 1.31, smoothstep(-.081, .671, n.z));
+    vec3 plumage = color * cover + silk * (tips + .721 * crest) * highlights * air * shine;
+    return plumage * (.981 + .68 * softness);
 }
 
 vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
@@ -136,12 +191,15 @@ vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
             float form = sat(.39 + .457 * sky + .264 * spec(n, v, vec3(.19, -.53, .73), 12.));
             color += cool * (.189 + .485 * form) * (.45 + .93 * open);
             float shine = spec(n, v, vec3(.427, -.576, .726), 26.);
-            float angle = 18. * signal.x + 9.91 * vane.z;
-            float fine = 1. - smoothstep(.61, 3.14, fwidth(angle));
-            float bristle = .5 + .5 * sin(angle) * fine;
+            float density = .694 + .524 * (vane.z - .45) + .317 * vane.x;
+            float crest = 1. - smoothstep(.02, .95, abs(vane.y + .19));
+            float grain = textureLod(uWeather, vec3(.8 * signal.x, 4.13 * signal.y, vane.z), 0.).x;
+            float shaft = (.064 + .883 * crest + .186 * grain) * smoothstep(.14, .51, vane.x);
             float glint = spec(n, v, vec3(-.391, -.581, .724), 18.);
-            color *= .716 + .412 * bristle;
-            color += vec3(.194, .229, .296) * (shine + .792 * glint) * open * air;
+            float barb = (1671. + 1847. * vane.z) * signal.x + 2.3 * grain;
+            float relief = (1. - smoothstep(1.281, 3.092, fwidth(barb))) * sin(barb);
+            color *= density * (.503 + .713 * shaft) * (1. + .077 * relief);
+            color += vec3(.169, .193, .233) * (shine + .814 * glint) * shaft * open * air;
         }
         float silver = rim * sat(.38 + .62 * n.x + .41 * n.z);
         color += vec3(.083, .137, .244) * silver * open * uMoon.z * (1. - recess);
@@ -156,10 +214,17 @@ vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
             float tips = (.261 + .819 * depth) * overlap * barb * contrast;
             vec3 frost = vec3(.12, .142, .17) * (.163 + .504 * glint);
             vec3 copper = mix(vec3(.1, .104, .166), vec3(.441, .321, .25), uSun.z);
-            float back = (.374 + .626 * rim) * nape * (.083 + 1.174 * edge);
-            float cheek = kind == 3 ? .273 : .0;
+            float back = (.373 + .627 * rim) * nape * (.12 + 2.11 * edge);
+            float cheek = kind == 3 ? .223 : .0;
             color *= .552 + .288 * depth + .122 * tip + cheek;
             color += air * tips * (frost + copper * back);
+            float flank = ellipse((orbit - vec2(-1.68, -.51)) / vec2(1.71, 1.31));
+            float highlights = (1. - .893 * recess) * (.42 + .58 * open) * crown;
+            color += cool * (.477 * flank + .024 * nape) * (1. - recess);
+            color = coastalBarbs(color, n, v, air, highlights);
+            float shade = (.56 + .44 * smoothstep(.063, .354, orbit.y)) * (1. - .63 * nape);
+            color *= mix(vec3(1.), vec3(.963, .887, .859), shade);
+            color *= mix(vec3(1.), vec3(.942, .92, .86), nape);
         }
         if (kind == 4) color *= .578;
         if (kind == 3) color += cool * (.13 + .15 * sky) * open * rim;
