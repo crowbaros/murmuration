@@ -72,6 +72,13 @@ A longer landing or rest can become a close view on the [ordinary clock](../FLIG
 ./fjord --cue lookout --locked --moment 0 --at 267
 ```
 
+For [The Awakening](../../../SPECTACLES.md#the-awakening) in amber light, start fourteen seconds before the flock turns to look at the shore. Use the second command to watch from the rock. Add `--span` to follow the birds across the desk, or `--natural` for the same evening without the transformation.
+
+```sh
+./fjord --moment 386529.55
+./fjord --cue lookout --locked --moment 0 --at 386529.55
+```
+
 ### Keep a moment
 
 Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is 14.4 world seconds in gentle mode. **0** rejoins the current world clock.
@@ -85,7 +92,7 @@ For a repeatable example, start with an empty `moments` folder or let the player
 ./fjord still --replay moments/Fjord-387148.25-1.json --output wing.png
 ```
 
-The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. When a view uses the selected panel to frame the Witness or The Great Crow, the file includes that rectangle on the canvas. That can reveal the size and position of one panel. The file omits desktop pixels, paths and monitor identifiers. Idle previews always dismiss on a key and cannot save bookmarks.
+The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. When a view uses the selected panel to frame the Witness or a flock formation, the file includes that rectangle on the canvas. That can reveal the size and position of one panel. The file omits desktop pixels, paths and monitor identifiers. Idle previews always dismiss on a key and cannot save bookmarks.
 
 The saved time belongs to the last picture submitted to the focused window. The compositor may still be presenting an earlier one. For a precise choice, pause and wait for the picture to settle before pressing **H**. Live replay fits the current displays. `still` and `record` default to the saved canvas as one continuous view. They keep a saved portrait rectangle on that canvas. A different canvas size resets the framing. Use `--size` for another framing or [select a panel](#capture-one-panel-at-its-own-resolution). On a different GPU the pixels may vary.
 
@@ -124,7 +131,7 @@ With `--span`, spontaneous close views, **Z** and **Q** put the portrait on the 
 
 For `still`, `record` and `track`, choose the rectangle explicitly with `--portrait-area`. It can frame a scheduled visit at any point in a recording, even long after a directed shot ends. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw or count.
 
-The Great Crow turns with its eye and bill in the sky above the ridge. On an uneven pair, if the wider panel starts below the flight, the flock can take the high line on the tall side. On a stack with a gap the flock takes the upper sky. The Witness banks on the selected panel in The Stillness. The camera can stay fixed during either passage. Birds still cross from panel to panel as they enter and leave. A bookmark keeps the panel for the whole affected flight, including the approach and departure.
+The Great Crow turns with its eye and bill in the sky above the ridge. In The Awakening the flock adjusts its distance and height to keep both eyes, the brow and the bill together. On an uneven pair, if the wider panel starts below the flight, the flock can take the high line on the tall side. On a stack with a gap the flock takes the upper sky. The Witness banks on the selected panel in The Stillness. The camera can stay fixed through all three passages. Birds still cross from panel to panel as they enter and leave. A bookmark keeps the panel for the whole affected flight, including the approach and departure.
 
 For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
 
@@ -174,6 +181,7 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 - `bench` times serial submissions with completion readback. It repeats the opening after warmup. The first interval is measured from trial start. GPU timestamps span the first to last scene pass where supported. Planning and submission times cover CPU work before waiting for completion. The uncapped trial still samples world time at the specified fps.
 - `--timings` records per-window calls to present, in session-relative milliseconds. The separate `world_s` field keeps the exact world time used to draw that picture. To render it again, keep the same cue and moment and use their elapsed world seconds (`world_s` minus `--moment`) for `--at`. `--feedback` requests presentation times from a Wayland compositor supporting `wp_presentation`. Use a separate new file for each stream. Match the panel, frame and submission fields. The compositor may discard frames or return the reports out of order. A frame still pending at exit can have no answer. Presentation times use nanoseconds relative to the first answer. The protocol also reports refresh in nanoseconds and [presentation flags](https://wayland.app/protocols/presentation-time#wp_presentation_feedback:enum:kind). A zero refresh means no prediction. A virtual compositor cannot establish physical scanout.
 - `track` evaluates the same course functions in a compute pass. A sample contains the instance index, world XYZ, normalized screen XY and an identity check. Pair the index with its band seed. Counts describe flock centres inside the panels before opacity, terrain, overlap and occlusion. The near articulated cast and reflected copies are excluded.
+- In The Awakening, the band with `kind` 8 includes `gaze.world`, the camera rectangle, and counts in `gaze.total` and `gaze.views`. Each counts the two eyes separately, the brows together and the whole bill. The views follow the order of `--panels`. A centre in a gap contributes only to the total. The [dusk check](../trial/README.md#keep-the-flock-on-one-screen) follows those birds through the turn and blink.
 - The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
 
 ### Follow a wing through an exposure

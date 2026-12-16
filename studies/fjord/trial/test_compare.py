@@ -1,10 +1,59 @@
 import unittest
 from pathlib import Path
 
-from compare import captures, reference
+import numpy as np
+
+from compare import awakening_captures, captures, compare_picture, reference
 
 
 class Comparisons(unittest.TestCase):
+    def test_dusk_players_use_the_same_instants_and_portrait_as_the_films(self):
+        jobs = list(awakening_captures(Path("frames")))
+        names = {Path(job["png"]).stem: job for job in jobs}
+        self.assertEqual(len(names), 24)
+        self.assertEqual(len(names), len(jobs))
+        for name, job in names.items():
+            self.assertEqual(job["frames"], 1)
+            self.assertEqual(job["fps"], 60)
+            self.assertNotIn("shutter", job)
+            self.assertNotIn("sampling", job)
+            self.assertNotIn("exposures", job)
+            self.assertEqual(job["moment"], 0)
+            self.assertEqual(job["cue"], "lookout" if job["locked"] else "")
+            self.assertEqual(job["locked"], "shore" in name)
+            self.assertEqual(bool(job.get("natural")), "open" in name)
+            frame = int(name.split("-")[-1])
+            self.assertIn(frame, [840] if "open" in name else [840, 922])
+            self.assertAlmostEqual(job["at"], 386529.55 + frame / 60)
+            desk = "desk" in name
+            expected = (
+                [[0, 1480, 1920, 1080], [1984, 0, 1440, 2560]]
+                if desk
+                else [[0, 0, 1729, 1600], [1729, 0, 2111, 1600]]
+            )
+            if desk:
+                self.assertEqual(job["portrait_area"], expected[0])
+            else:
+                self.assertNotIn("portrait_area", job)
+            if name.startswith("pair-"):
+                self.assertEqual(job["panels"], expected)
+                plain = names[name[5:]]
+                self.assertEqual(job, dict(plain, png=job["png"], panels=expected))
+            else:
+                self.assertNotIn("panels", job)
+
+    def test_a_small_panel_cannot_hide_behind_unused_canvas_in_an_engine_comparison(
+        self,
+    ):
+        first = np.zeros((100, 200, 3), np.uint8)
+        second = first.copy()
+        second[0:10, 0:10] = 32
+        self.assertLess(compare_picture(first, second, (200, 100), [])["mean"], 0.6)
+        with self.assertRaises(AssertionError):
+            compare_picture(first, second, (200, 100), [[0, 0, 10, 10]])
+        with self.assertRaises(ValueError):
+            compare_picture(first, second, (100, 200), [])
+
     def test_landings_use_the_native_portrait_on_the_whole_view_and_both_panels(self):
         folder = Path("stills")
         jobs = list(captures(folder))

@@ -49,6 +49,42 @@ The check pauses The Awakening near eye contact. Each player records the precise
 
 The test reduces both the screen and the corresponding still to 240 × 135. It allows a mean RGB error of 1.5 levels and requires fewer than 1% of pixels with any channel off by more than 12. The held picture and the restored settings must each agree with the first capture within 0.15 levels on average. Check the separate full-resolution stills for fine detail.
 
+### Keep the flock on one screen
+
+Follow the [dusk turn](screening/README.md#the-awakening) from frame 638 through 1004 at 60 frames per second. The [gaze check](gaze_panels.py) uses the world clock, both cameras from the films and a fixed view of the inlet without the rock. It compares the whole canvas with the same layout framed for the panels. Each pass samples 367 instants in the native Vulkan player.
+
+```sh
+python3 gaze_panels.py "$RUN/gaze" --binary "$PLAYER" --pack "$PACK"
+python3 gaze_panels.py "$RUN/gaze" --check-only
+```
+
+For each of sixteen layouts, the check follows all 820 birds in each eye, 2,120 across the brows and 6,680 in the bill. It checks the band seed and twelve sampled identities across all three cameras and both framing choices. It saves the raw [projection counts](../native/README.md#capture-and-measure) as JSON lines, a CSV summary and a record of the geometry, timing and file digests. Use a fresh directory for each run.
+
+The moving and fixed inlet cameras must each keep the same sequence of landscape rectangles across framing choices. The camera on the rock can shift to keep the perch on its panel. Both stationary cameras must hold one rectangle throughout each pass. The table gives the number of distinct rectangles in `camera_frames` and a digest of the sequence in `camera_sha256`.
+
+In the table, `whole_panel` is the one-based index of a panel that holds all 10,440 centres for the entire interval. Zero means no panel did. A split across screens counts as an incomplete frame. Only the centres that miss every screen count as lost. Offline verification repeats the count, checks the digests of the table and raw samples and compares the recorded layouts and times with the study. It does not need the player or pack.
+
+This is a projection test. Compare the [join check](../source/river/join_check.py) for clearance over the mountains, and inspect both films for the expression, the light on the eyes and the passage of individual wings through the turn.
+
+To check the pictures in all three Vulkan players, sample both cameras at frame 840 in each sky and at frame 922 during the blink. The comparison uses the instant at the centre of the shutter. The films integrate several samples around that instant.
+
+```sh
+python3 compare.py "$RUN/dusk" --awakening --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME"
+python3 compare.py "$RUN/dusk" --awakening --check-only
+```
+
+The 3840 × 1600 view splits at column 1729. The 3424 × 2560 layout uses the two rectangles and gap from the film. Each player draws twelve whole views and their twelve tiled counterparts. Check the seams within each player, then compare the engines on the full images and on each covered panel separately. The same limits apply as in [the 1080p comparison](#prepare). The separate EGL reference belongs to the 1080p set.
+
+To time the turn on Wayland, start the clock a minute before the film. `desk` sets the same sizes, positions and gap as the film. `odd4k` places a 3841 × 2160 output beside a 3839 × 2160 output. `5k` uses 5120 × 2880 pixels at 125% scale. The harness checks the compositor’s modes and layout before it starts the player.
+
+```sh
+python3 windows.py "$PLAYER" "$PACK" "$RUN/dusk-live" \
+  --layouts desk odd4k 5k ultrawide --moment 386469.55 \
+  --warmup 60 --seconds 300 --feedback --sensors
+```
+
+Each layout gets a separate idle baseline and warmup. For the [sustained run](../../../PERFORMANCE.md#repeatable-run), use a fresh directory and `--seconds 1200` for each finalist.
+
 ### Open on a frame
 
 To [test a bookmark in all three players](rejoin.py), start each window paused. This check uses the same private compositor, grim and wtype as the control check.

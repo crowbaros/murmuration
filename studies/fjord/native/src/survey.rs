@@ -1,6 +1,6 @@
 use crate::{
     flight::Flight,
-    frame::{Block, UNIFORM_BYTES},
+    frame::{Block, Layout, UNIFORM_BYTES},
     gpu::Renderer,
     mesh,
     options::Options,
@@ -8,6 +8,7 @@ use crate::{
     world::{Shot, World},
 };
 use anyhow::{Result, ensure};
+use serde::Serialize;
 use serde_json::json;
 use std::{
     io::{self, BufWriter, Write},
@@ -139,10 +140,66 @@ impl Survey {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Feature {
+    Eye(usize),
+    Brow,
+    Bill,
+}
+
+fn feature(bird: &[u8; 40]) -> Option<Feature> {
+    let tone = f32::from(i16::from_le_bytes([bird[38], bird[39]])) / 32000.;
+    if tone > 0.54 {
+        let side = i16::from_le_bytes([bird[34], bird[35]]);
+        Some(Feature::Eye(usize::from(side > 0)))
+    } else if tone < -0.2 {
+        Some(Feature::Brow)
+    } else if tone > 0.25 && tone < 0.53 {
+        Some(Feature::Bill)
+    } else {
+        None
+    }
+}
+
+#[derive(Clone, Default, Serialize)]
+struct Face {
+    eyes: [u32; 2],
+    brows: u32,
+    bill: u32,
+}
+
+impl Face {
+    fn count(&mut self, part: Feature) {
+        match part {
+            Feature::Eye(side) => self.eyes[side] += 1,
+            Feature::Brow => self.brows += 1,
+            Feature::Bill => self.bill += 1,
+        }
+    }
+}
+
+fn panel_at(point: &[f32; 8], layout: &Layout) -> Option<usize> {
+    if point[6] < 0.3 {
+        return None;
+    }
+    let x = point[4] * layout.size[0] as f32;
+    let y = point[5] * layout.size[1] as f32;
+    layout.panels.iter().position(|&[a, b, w, h]| {
+        x >= a as f32 && x < (a + w) as f32 && y >= b as f32 && y < (b + h) as f32
+    })
+}
+
 pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> Result<()> {
     let flight = Flight::new(options, world, gpu.limit)?;
     let layout = options.layout()?;
     let survey = Survey::new(&gpu.device, pack)?;
+    let features: Vec<_> = pack
+        .get("school.bin")?
+        .as_chunks::<40>()
+        .0
+        .iter()
+        .map(feature)
+        .collect();
     let mut output = BufWriter::new(io::stdout().lock());
     for frame in 0..options.frames {
         let time = flight.time(frame as f64 / options.fps as f64);
@@ -160,18 +217,22 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
             let count = band["number"].as_u64().unwrap() as u32;
             let records = survey.read(gpu, &common.with(band), count)?;
             let mut inside = 0;
-            for point in &records {
+            let mut gaze = (band["uWind"][1].as_u64() == Some(8))
+                .then(|| vec![Face::default(); layout.panels.len()]);
+            let mut face = Face::default();
+            for (id, point) in records.iter().enumerate() {
                 ensure!(point.iter().all(|f| f.is_finite()), "non-finite trajectory");
-                if point[6] < 0.3 {
-                    continue;
+                let panel = panel_at(point, &layout);
+                if let Some(index) = panel {
+                    inside += 1;
+                    panels[index] += 1;
                 }
-                let x = point[4] * layout.size[0] as f32;
-                let y = point[5] * layout.size[1] as f32;
-                for (panel, &[a, b, w, h]) in layout.panels.iter().enumerate() {
-                    if x >= a as f32 && x < (a + w) as f32 && y >= b as f32 && y < (b + h) as f32 {
-                        inside += 1;
-                        panels[panel] += 1;
-                        break;
+                if let Some(views) = &mut gaze
+                    && let Some(part) = features[id]
+                {
+                    face.count(part);
+                    if let Some(index) = panel {
+                        views[index].count(part);
                     }
                 }
             }
@@ -183,14 +244,58 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
                 .step_by(records.len().div_ceil(12))
                 .map(|(id, p)| json!([id, p[0], p[1], p[2], p[4], p[5], p[7]]))
                 .collect::<Vec<_>>();
-            bands.push(
-                json!({"seed":band["uSeed"],"kind":band["uWind"][1],"shape":band["uShape"][0],
-                "count":count,"centres":inside,"samples":traces}),
-            );
+            let mut summary = json!({"seed":band["uSeed"],"kind":band["uWind"][1],"shape":band["uShape"][0],
+                "count":count,"centres":inside,"samples":traces});
+            if let Some(views) = gaze {
+                summary["gaze"] = json!({
+                    "world":scene.common["uWorld"], "total":face, "views":views
+                });
+            }
+            bands.push(summary);
         }
         let line = json!({"frame":frame,"time":time,"paths":total,"centres":centres,"views":panels,"bands":bands});
         writeln!(output, "{line}")?;
     }
     output.flush()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eyes_brows_and_both_mandibles_are_counted_separately_from_the_ruff() {
+        let mut face = Face::default();
+        for (side, tone) in [
+            (-1i16, 0.61),
+            (1, 0.79),
+            (1, -0.27),
+            (1, 0.29),
+            (-1, 0.5),
+            (1, 0.21),
+        ] {
+            let mut bird = [0; 40];
+            bird[34..36].copy_from_slice(&side.to_le_bytes());
+            bird[38..40].copy_from_slice(&((tone * 32000.) as i16).to_le_bytes());
+            if let Some(part) = feature(&bird) {
+                face.count(part);
+            }
+        }
+        assert_eq!(face.eyes, [1, 1]);
+        assert_eq!(face.brows, 1);
+        assert_eq!(face.bill, 2);
+    }
+
+    #[test]
+    fn a_gap_and_the_space_above_the_lower_screen_have_no_panel() {
+        let layout = Layout::new([64, 64], vec![[0, 32, 32, 32], [36, 0, 28, 64]]).unwrap();
+        let at = |x: f32, y: f32, z| panel_at(&[0., 0., 0., 0., x / 64., y / 64., z, 0.], &layout);
+        assert_eq!(at(0., 32., 1.), Some(0));
+        assert_eq!(at(16., 31., 1.), None);
+        assert_eq!(at(32., 42., 1.), None);
+        assert_eq!(at(36., 0., 1.), Some(1));
+        assert_eq!(at(36., 0., -1.), None);
+        assert_eq!(at(64., 0., 1.), None);
+    }
 }
