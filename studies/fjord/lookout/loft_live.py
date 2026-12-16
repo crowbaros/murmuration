@@ -12,7 +12,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from check_loft import CAMERAS, vector
-from choreography import FPS, SECONDS, framing, membrane
+from choreography import BLINKS, FPS, SECONDS, framing, membrane
 from live import delivery
 from loft_take import flags, verify_log
 from plumage import pose
@@ -23,7 +23,7 @@ sys.path.append(str(HERE.parent / "trial"))
 from builds import sha
 from measure import baseline, sample_for, wayland
 from report import live_sensors, rows
-from windows import configure, measured_panels
+from windows import configure, measured_panels, presented_frames
 
 
 def prepare(project, observer, destination):
@@ -100,6 +100,15 @@ def motion(track, events, readings):
     }
 
 
+def lid_samples(clip, readings, feedback):
+    times = [
+        float(row["world_s"])
+        for row, *_ in presented_frames(clip, feedback)
+        if readings[int(row["frame"]) - 1][5] > 0.5
+    ]
+    return [sum(abs(t - c) < 0.15 for t in times) for c in BLINKS]
+
+
 def check_surface(text, mode):
     size = f"{mode['width']}x{mode['height']}"
     reports = [line for line in text.splitlines() if line.startswith("Window ")]
@@ -131,11 +140,14 @@ def review(directory, modes, camera, settle, cap):
             or int(row["paths"]) != 0
         ):
             raise ValueError(f"Inconsistent Godot frame {n}")
-    performance = motion(
-        CAMERAS[camera], events, json.loads((directory / "gesture.json").read_text())
-    )
+    readings = json.loads((directory / "gesture.json").read_text())
+    performance = motion(CAMERAS[camera], events, readings)
     clip = [row for row in events if 0 <= float(row["world_s"]) < SECONDS]
-    return {"gesture": performance, **delivery(clip, cap, answers)}
+    return {
+        "gesture": performance,
+        "presented_lid_samples": lid_samples(clip, readings, answers),
+        **delivery(clip, cap, answers),
+    }
 
 
 def observe(cmd, env, output, settle, ambient):

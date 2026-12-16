@@ -158,6 +158,30 @@ class GodotPortrait(unittest.TestCase):
             loft_gallery.copy(src, self.root / "backup", expected)
         self.assertEqual(dst.read_bytes(), b"revised frame")
 
+    def test_visible_lid_samples_use_the_interpolated_pose_after_discards(self):
+        timestamps = (3.15, 3.16, 8.59, 8.61, 8.6469, 8.72)
+        keys = np.arange(FPS * SECONDS + 1) / FPS
+        levels = np.interp(timestamps, keys, [membrane(t) for t in keys])
+        readings = [
+            [t, 0, 0, 0, 1, level] for t, level in zip(timestamps, levels, strict=True)
+        ]
+        events = [
+            {"world_s": str(t), "panel": "0", "frame": str(i), "submission": str(i)}
+            for i, t in enumerate(timestamps, 1)
+        ]
+        feedback = {
+            (0, i, i): None if i == 1 else (i * 16_666_666, 0, 0) for i in range(1, 7)
+        }
+        self.assertGreater(membrane(timestamps[4]), 0.5)
+        self.assertLess(levels[4], 0.5)
+        self.assertEqual(
+            loft_live.lid_samples(events, readings, (feedback, {})), [1, 2]
+        )
+        feedback[(0, 2, 2)] = None
+        self.assertEqual(
+            loft_live.lid_samples(events, readings, (feedback, {})), [0, 2]
+        )
+
     def test_live_gesture_must_match_presentation_stamps(self):
         stamps = [-1, 0, 1.65, 190 / 60, 5.65, 559 / 60, 700 / 60, 12, 12.4]
         events = [{"world_s": str(at)} for at in stamps]
