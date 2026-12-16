@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src file: 'self'; media-src file: 'self'; script-src 'unsafe-inline';style-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>One and Many · The Fjord</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 14px/1.42 var(--font-sans);
+        color: var(--foreground);
+        font-variant-numeric: tabular-nums;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      button,
+      a,
+      input {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      a {
+        text-underline-offset: 4px;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 35px;
+        font-size: 13px;
+        font-weight: 515;
+        line-height: 1.22;
+        padding: 5px 10px;
+        border: 1px solid transparent;
+        border-radius: calc(var(--radius) * 0.78);
+        background: transparent;
+      }
+      button:hover {
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+      }
+      button[aria-pressed='true'] {
+        background: var(--card);
+        color: var(--card-foreground);
+        border-color: var(--border);
+      }
+      :focus-visible {
+        outline-offset: 3px;
+        outline: 2px solid var(--ring);
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.66;
+      }
+      #images {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        cursor: pointer;
+        align-items: center;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: var(--radius);
+        background: #121921;
+      }
+      figcaption,
+      .tools,
+      .camera,
+      .playback,
+      #buttons,
+      #centre,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tools,
+      figcaption,
+      footer {
+        justify-content: space-between;
+      }
+      figcaption {
+        margin: 0 0 7px;
+        font-size: 14px;
+        font-weight: 570;
+      }
+      time {
+        font-weight: 430;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      #buttons {
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .playback {
+        flex: 1;
+        min-width: 145px;
+      }
+      input {
+        width: 100%;
+        min-width: 30px;
+        height: 26px;
+        accent-color: var(--foreground);
+      }
+      #start {
+        white-space: nowrap;
+        min-width: 94px;
+        flex-shrink: 0;
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+      #start:hover {
+        filter: brightness(0.93);
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #start svg {
+        fill: currentColor;
+        stroke: none;
+        width: 12px;
+        height: 12px;
+      }
+      #centre {
+        border-color: var(--border);
+      }
+      #expand {
+        padding: 6px;
+      }
+      .camera {
+        gap: 1px;
+        border-radius: var(--radius);
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+        padding: 2px;
+      }
+      .camera button {
+        min-height: 30px;
+        font-size: 12px;
+      }
+      .tools,
+      footer {
+        flex-wrap: wrap;
+        margin-top: 9px;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      #label {
+        margin-right: 3px;
+      }
+      #images:fullscreen {
+        background: #060b11;
+        gap: 2px;
+        height: 100%;
+        width: 100%;
+        place-content: center;
+      }
+      #images:fullscreen figcaption {
+        display: none;
+      }
+      #images:fullscreen figure {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100%;
+        min-height: 0;
+        max-width: 100%;
+      }
+      #images:fullscreen canvas {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        border-radius: 0;
+        object-fit: contain;
+      }
+      #issue {
+        color: var(--warning);
+        margin: 10px 0 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 550px) {
+        #images {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 11px;
+        }
+        #images:fullscreen {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+        #buttons {
+          gap: 6px;
+        }
+        .playback {
+          min-width: 100%;
+          gap: 8px;
+        }
+        #expand {
+          margin-left: auto;
+        }
+        figcaption {
+          margin-bottom: 5px;
+          font-size: 13px;
+        }
+        .tools {
+          gap: 6px;
+        }
+        .tools span {
+          display: none;
+        }
+        .camera {
+          flex: 1;
+        }
+        .camera button {
+          flex: 1;
+        }
+      }
+
+      :root {
+        color-scheme: dark;
+        --primary: #f1d1a5;
+        --primary-foreground: #181818;
+        --foreground: #e4ecf3;
+        --muted-foreground: #adbac6;
+        --background: #0a1118;
+        --secondary: #1a2530;
+        --secondary-foreground: #cbd3db;
+        --ring: #85e3ed;
+        --border: #415262;
+        --card: #2a3a44;
+        --card-foreground: #f6dfbf;
+        --warning: #ffd29c;
+        --radius: 6px;
+        --font-sans: system-ui, sans-serif;
+        background: var(--background);
+        font-size: 16px;
+      }
+      body {
+        max-width: 2640px;
+        width: 94%;
+        padding: 26px 0 48px;
+        margin: 0 auto;
+      }
+      header,
+      nav,
+      .title,
+      .sub {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 10px 24px;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 18px;
+        margin-bottom: 28px;
+        color: var(--muted-foreground);
+      }
+      header b {
+        font-weight: 540;
+        letter-spacing: 0.19em;
+        font-size: 11px;
+      }
+      header a,
+      nav a,
+      footer a {
+        color: var(--primary);
+        text-underline-offset: 5px;
+        text-decoration-thickness: 1px;
+      }
+      h1 {
+        font:
+          400 clamp(32px, 3.12vw, 54px)/1.1 Georgia,
+          serif;
+        color: var(--foreground);
+        margin: 0;
+      }
+      .title {
+        align-items: baseline;
+        padding-bottom: 24px;
+      }
+      .title p {
+        max-width: 60ch;
+        color: var(--muted-foreground);
+        font-size: 15px;
+        line-height: 1.45;
+        margin: 0;
+      }
+      figcaption {
+        font-weight: 475;
+        font-size: clamp(15px, 1.25vw, 23px);
+        margin-bottom: 10px;
+      }
+      figcaption time {
+        font-size: 14px;
+      }
+      .tools,
+      footer {
+        font-size: 14px;
+      }
+      #buttons {
+        margin-top: 18px;
+      }
+      .sub {
+        border-top: 1px solid var(--border);
+        padding-top: 18px;
+        margin-top: 24px;
+      }
+      .sub p {
+        margin: 0;
+        max-width: 67ch;
+        color: var(--muted-foreground);
+        font:
+          17px/1.5 Georgia,
+          serif;
+      }
+      nav {
+        gap: 12px 22px;
+      }
+      footer {
+        margin-top: 20px;
+        font-size: 13px;
+        gap: 12px;
+      }
+      #images:not(:fullscreen) {
+        gap: clamp(12px, 1.26vw, 32px);
+      }
+      @media (min-width: 900px) {
+        body {
+          width: min(94%, 215vh);
+        }
+      }
+      @media (max-width: 650px) {
+        body {
+          padding-top: 16px;
+        }
+        header {
+          margin-bottom: 18px;
+          padding-bottom: 13px;
+        }
+        .title {
+          padding-bottom: 19px;
+        }
+        .title p {
+          font-size: 14px;
+        }
+        .tools {
+          font-size: 12px;
+        }
+        .sub p {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b>MURMURATION &nbsp; / &nbsp; THE FJORD</b
+        ><a href="The%20Long%20Return.html">The Long Return</a>
+      </header>
+      <div class="title">
+        <h1>One and Many</h1>
+        <p>
+          Follow the line above the eye. The crow on the ledge turns to look across the inlet. A
+          minute and fifty-one seconds later, the sky returns the look.
+        </p>
+      </div>
+      <section id="images" tabindex="0" role="button" aria-label="Play the two views together">
+        <figure>
+          <figcaption>The Witness <time id="solo"></time></figcaption>
+          <canvas
+            id="crow"
+            width="1280"
+            height="720"
+            role="img"
+            aria-label="Light under the brow of the single crow on the stone"
+          ></canvas>
+        </figure>
+        <figure>
+          <figcaption>The Great Crow <time id="group"></time></figcaption>
+          <canvas
+            id="flight"
+            width="1280"
+            height="720"
+            role="img"
+            aria-label="A low brow and bill formed by thousands of birds"
+          ></canvas>
+        </figure>
+      </section>
+      <div id="buttons">
+        <div class="playback">
+          <button id="start">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path id="shape" d="M2 1L15 8 2 15Z" /></svg
+            ><span id="word">Play both</span>
+          </button>
+          <input
+            type="range"
+            min="0"
+            step="1"
+            id="scrub"
+            aria-label="Time in both views"
+            value="0"
+          />
+        </div>
+        <button id="centre">
+          <svg aria-hidden="true" viewBox="0 0 18 18">
+            <path d="M2 7V3H6 M12 3H16V7 M16 11V15H12 M6 15H2V11" />
+            <circle cx="9" cy="9" r="2.6" /></svg
+          >The glance
+        </button>
+        <button id="slow" aria-pressed="false" title="Half speed">½ speed</button>
+        <button id="expand" aria-label="Full screen" title="Full screen">
+          <svg viewBox="0 0 19 19" aria-hidden="true">
+            <path d="M2 7V2H7 M12 2H17V7 M17 12V17H12 M7 17H2V12" />
+          </svg>
+        </button>
+      </div>
+      <div class="tools">
+        <div role="group" class="camera" aria-label="Camera">
+          <button id="moving" aria-pressed="true">Moving</button
+          ><button id="fixed" aria-pressed="false">From shore</button>
+        </div>
+        <span>8 seconds · C camera · ← → one frame</span>
+      </div>
+      <p role="status" id="issue" hidden>
+        Motion is unavailable here. Both cameras still show the glance.
+      </p>
+      <video hidden id="source" preload="auto" playsinline muted></video>
+      <div class="sub">
+        <p>
+          Both views follow the head. Pause anywhere to step back into the full scene at either
+          moment.
+        </p>
+        <nav aria-label="Open the full panorama">
+          <a id="earlier" href="The%20Long%20Return.html#return/1515/flight">On the ledge</a
+          ><a id="later" href="The%20Long%20Return.html#return/8174/flight">Over the inlet</a
+          ><a id="open" href="The%20Long%20Return.html#open/8174/flight">Without the shape</a>
+        </nav>
+      </div>
+      <footer>
+        <span>Two excerpts · 60 fps · Silent · 1280 × 720 each</span>
+        <nav id="details"><a href="checks/one-and-many.json">Camera tracks</a></nav>
+      </footer>
+    </main>
+    <script>
+      'use strict'
+      const data = __VIEWS__,
+        $ = (id) => document.getElementById(id)
+      const options = __OPTIONS__
+      for (const [ok, title, path] of [
+        [options.guide, 'Guide', 'README.md'],
+        [options.credits, 'Credits', 'CREDITS.txt'],
+      ]) {
+        if (!ok) continue
+        const link = document.createElement('a')
+        link.textContent = title
+        link.href = path
+        $('details').append(link)
+      }
+      const video = $('source'),
+        scrub = $('scrub'),
+        stage = $('images'),
+        start = $('start')
+      const views = [$('crow'), $('flight')].map((c) => c.getContext('2d', { alpha: false }))
+      const shot = new Image()
+      const last = data.frames - 1,
+        mid = data.mid
+      let still = true,
+        lens = +matchMedia('(prefers-reduced-motion: reduce)').matches,
+        n = mid
+      let running = false,
+        ready = false,
+        intent = n,
+        fault = false,
+        rate = 1,
+        version = 0,
+        raf = 0
+      scrub.max = last
+      function mark(el, key) {
+        $(el).setAttribute('aria-pressed', String(!!key))
+      }
+      const two = (x) => ('0' + x).slice(-2)
+      function timecode(f) {
+        return (
+          two(Math.floor(f / 3600)) +
+          ':' +
+          two(Math.floor(f / 60) % 60) +
+          '.' +
+          two(Math.floor(((f % 60) * 100) / 60))
+        )
+      }
+      function labels(frame) {
+        n = Math.min(last, Math.max(0, frame))
+        scrub.value = n
+        const a = data.starts[0] + n,
+          b = data.starts[1] + n
+        $('solo').textContent = timecode(a)
+        $('group').textContent = timecode(b)
+        scrub.setAttribute('aria-valuetext', timecode(a) + ' and ' + timecode(b))
+        const link = $('earlier'),
+          camera = lens ? 'shore' : 'flight'
+
+        const url = 'The%20Long%20Return.html#return/'
+        link.href = url + a + '/' + camera
+        $('later').href = url + b + '/' + camera
+        $('open').href = 'The%20Long%20Return.html#open/' + b + '/' + camera
+      }
+      function draw() {
+        const photo = still || fault
+        const frame = photo ? shot : video
+        if (
+          photo
+            ? !shot.complete || !shot.naturalWidth
+            : !ready || video.readyState < 2 || video.seeking
+        )
+          return
+        const w = (photo ? shot.naturalWidth : video.videoWidth) / 2
+        const h = (photo ? shot.naturalHeight : video.videoHeight) / 2
+        views.forEach((ctx, i) =>
+          ctx.drawImage(frame, w * i, h * lens, w, h, 0, 0, ctx.canvas.width, ctx.canvas.height),
+        )
+      }
+      function change(i) {
+        lens = i
+        mark('moving', !lens)
+        mark('fixed', lens)
+        labels(n)
+        draw()
+      }
+      function state(active) {
+        running = active
+        $('word').textContent = running
+          ? 'Pause'
+          : still
+            ? 'Play both'
+            : n === last
+              ? 'Replay'
+              : 'Play'
+        $('shape').setAttribute('d', running ? 'M2 1H6V15H2ZM10 1H14V15H10Z' : 'M2 1L15 8 2 15Z')
+        stage.setAttribute(
+          'aria-label',
+          running ? 'Pause the views' : 'Play the two views together',
+        )
+      }
+      function target() {
+        if (!fault && ready && intent !== null) {
+          video.currentTime = (intent + 0.1) / 60
+          intent = null
+        }
+      }
+      function pictureAt(time) {
+        return Math.round(time * 60)
+      }
+      function update(frame) {
+        if (video.seeking || still || !running || fault || video.readyState < 2) return
+        labels(frame)
+        draw()
+      }
+      function present(_, meta) {
+        update(pictureAt(meta.mediaTime))
+        video.requestVideoFrameCallback(present)
+      }
+      function fallback() {
+        if (!running) return
+        update(Math.floor(video.currentTime * 60 + 0.0001))
+        raf = requestAnimationFrame(fallback)
+      }
+      function stop() {
+        ++version
+        video.pause()
+        cancelAnimationFrame(raf)
+        state(false)
+      }
+      function seek(frame, poster = false) {
+        if (fault) return
+        stop()
+        still = poster
+        labels(frame)
+        intent = n
+        target()
+        draw()
+        state(false)
+      }
+      async function play() {
+        if (fault) return
+        if (running) {
+          stop()
+          return
+        }
+        if (still || video.ended || n === last) seek(0)
+        const id = ++version
+        state(true)
+        if (!video.requestVideoFrameCallback) raf = requestAnimationFrame(fallback)
+        try {
+          await video.play()
+        } catch (e) {
+          if (id === version && e.name !== 'AbortError') failure()
+        }
+      }
+      function failure() {
+        fault = still = true
+        labels(mid)
+        stop()
+        draw()
+        $('issue').hidden = false
+        scrub.disabled = start.disabled = $('slow').disabled = $('centre').disabled = true
+      }
+      shot.onload = draw
+      shot.src = data.poster
+      video.onerror = failure
+      video.onloadedmetadata = () => {
+        if (
+          Math.abs(video.duration - data.frames / 60) > 0.04 ||
+          video.videoWidth !== views[0].canvas.width * 2 ||
+          video.videoHeight !== views[0].canvas.height * 2
+        )
+          return failure()
+        ready = true
+        video.playbackRate = rate
+        target()
+      }
+      video.onseeked = draw
+      video.onloadeddata = draw
+      video.onended = () => {
+        labels(last)
+        draw()
+        stop()
+      }
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(present)
+      for (const link of document.links) link.addEventListener('click', stop)
+      $('centre').onclick = () => seek(mid, true)
+      $('moving').onclick = () => change(0)
+      $('fixed').onclick = () => change(1)
+      $('slow').onclick = () => {
+        rate = rate === 1 ? 0.5 : 1
+        video.playbackRate = rate
+        mark('slow', rate !== 1)
+      }
+      start.onclick = stage.onclick = play
+      scrub.oninput = () => seek(+scrub.value)
+      $('expand').hidden = !document.fullscreenEnabled
+      $('expand').onclick = () =>
+        stage.requestFullscreen().catch(() => {
+          $('expand').hidden = true
+        })
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && running) stop()
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.altKey || e.ctrlKey || e.defaultPrevented) return
+        if (e.key.toLowerCase() === 'c' && !e.repeat) change(1 - lens)
+        else if (
+          (e.key === ' ' && !e.target.matches('a,button,input')) ||
+          (e.key === 'Enter' && e.target === stage)
+        )
+          play()
+        else if (e.key === 'ArrowRight' && e.target !== scrub) seek(n + 1)
+        else if (e.key === 'ArrowLeft' && e.target !== scrub) seek(n - 1)
+        else return
+        e.preventDefault()
+      })
+      change(lens)
+      state(false)
+      video.src = data.movie
+    </script>
+  </body>
+</html>

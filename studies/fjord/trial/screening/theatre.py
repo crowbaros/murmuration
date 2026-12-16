@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 from PIL import Image
 
@@ -21,12 +22,16 @@ CAPTIONS = {
 }
 
 
-def page(output, template, name, data, **flags):
+def page(output, template, name, data, *, related=(), **flags):
     source = Path(__file__).with_name(template).read_text()
     options = dict(live=(output / "The Fjord.html").is_file(), **flags)
     links = [
-        f'<a href="{filename}">{label}</a>'
-        for filename, label in (("README.md", "Guide"), ("CREDITS.txt", "Credits"))
+        f'<a href="{quote(filename)}">{label}</a>'
+        for filename, label in (
+            *related,
+            ("README.md", "Guide"),
+            ("CREDITS.txt", "Credits"),
+        )
         if (output / filename).is_file()
     ]
     source = source.replace("__LINKS__", " · ".join(links))

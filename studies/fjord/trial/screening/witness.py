@@ -795,6 +795,9 @@ def gallery(root, pack, programme="witness"):
         "witness.html",
         title + ".html",
         data,
+        related=(("One and Many.html", "One and Many"),)
+        if programme.startswith("long-return")
+        else (),
         commands=commands,
         title=title,
         matched=programme in COMPANIONS,

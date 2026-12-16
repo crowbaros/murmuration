@@ -300,6 +300,21 @@ class Witness(unittest.TestCase):
             self.assertIn('"companion": "The Stillness.html"', tall.read_text())
             self.assertIn('"companionLabel": "Landscape', tall.read_text())
 
+    def test_only_the_long_return_links_to_the_two_glances_when_present(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(tmp)
+            href = 'href="One%20and%20Many.html"'
+            witness.gallery(root, "pack", "long-return")
+            self.assertNotIn(href, (root / "The Long Return.html").read_text())
+            (root / "One and Many.html").touch()
+            for name, (title, _) in witness.PROGRAMMES.items():
+                witness.gallery(root, "pack", name)
+                page = (root / (title + ".html")).read_text()
+                self.assertEqual(page.count(href), int(name.startswith("long-return")))
+
     def test_later_flight_offers_the_recorded_pass_when_present(self):
         with (
             tempfile.TemporaryDirectory() as tmp,

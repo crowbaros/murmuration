@@ -236,6 +236,24 @@ The checks decode all 43,200 frames and compare 896 independently rendered pictu
 
 Use `--long-return --assemble` to rebuild the page. Choose `long-return`, `long-return-shore`, `open-sky` or `open-sky-shore` with `--only` to record one view.
 
+#### One and Many
+
+Compare the glance on the rock with the return of the same expression across the sky. **C** changes both cameras together. Press **The glance** for the two matching stills, then move one frame at a time with the arrow keys. Follow **On the ledge** or **Over the inlet** to see either picture in its full panorama.
+
+Build the panorama first. Use its player, pack and the corresponding flight study working copy with the exported meshes and tracks. Allow 6 GiB for temporary pictures and the video. The [camera study](profiles.py) uses EGL to project the face, the native player for the exposures and FFmpeg with libx264 to record them. Build into a folder without an existing copy of this study.
+
+```sh
+python -m screening.profiles "$OUTPUT" --scene "$SCENE" --binary "$PLAYER" --pack "$PACK"
+node screening/check-profiles.mjs "$OUTPUT"
+python -m screening.witness "$OUTPUT" --long-return --assemble --pack "$PACK"
+```
+
+Open **One and Many.html**. Reassemble the 4K page as well to include the link there. The [controls check](#check-the-controls) simulates both motion preferences and follows the three links through all 480 frames.
+
+The camera measures the near eye and bill on the perched mesh and the birds carrying those features in the formation. It follows twelve seconds of positions around each glance. The central eight seconds appear in the film. At the midpoint the eye is 38% across and 41% down each picture. The cameras match the eye-to-bill distance within 0.2% of the frame width. Both views track the head even when the underlying camera stays on shore.
+
+One 2560 × 1440 frame holds all four 1280 × 720 views at 60 fps. The top row moves with the camera. The bottom row uses the shore camera. Each column has its own starting time in the visit. The recorder checks 44 independent still renders against the tracked crops, checks the encoded views against the same frames and decodes the whole film for repeated neighbours. The positions and comparisons are in `checks/one-and-many.json`.
+
 #### One 4K screen
 
 The same visit also has a 16:9 composition. Watch the crow come down over the water at 00:17, then look at how much sky the flock occupies at 02:16.23. The player renders all 3840 × 2160 pixels as one view. It uses the same sky, time and camera cues as the panorama. The approach and departure use 128 samples per frame from 12 to 20 seconds and 32 to 36 seconds. On the ledge between them, 32 samples keep the feather edges steady as the camera moves. Other frames use eight. The shutter still covers 126° of each frame.
