@@ -85,7 +85,7 @@ For a repeatable example, start with an empty `moments` folder or let the player
 ./fjord still --replay moments/Fjord-387148.25-1.json --output wing.png
 ```
 
-The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. For a portrait across several screens, the file includes the selected rectangle on the canvas. That can reveal the size and position of one panel. The file omits desktop pixels, paths and monitor identifiers. Idle previews always dismiss on a key and cannot save bookmarks.
+The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. When a view uses the selected panel to frame the Witness or The Great Crow, the file includes that rectangle on the canvas. That can reveal the size and position of one panel. The file omits desktop pixels, paths and monitor identifiers. Idle previews always dismiss on a key and cannot save bookmarks.
 
 The saved time belongs to the last picture submitted to the focused window. The compositor may still be presenting an earlier one. For a precise choice, pause and wait for the picture to settle before pressing **H**. Live replay fits the current displays. `still` and `record` default to the saved canvas as one continuous view. They keep a saved portrait rectangle on that canvas. A different canvas size resets the framing. Use `--size` for another framing or [select a panel](#capture-one-panel-at-its-own-resolution). On a different GPU the pixels may vary.
 
@@ -118,7 +118,11 @@ For a manual layout, give the full virtual canvas and one crop per monitor in le
 
 With `--span`, spontaneous close views, **Z** and **Q** put the portrait on the panel with most room for the 2.4∶1 camera. The player compares the width available at each panel’s height in common canvas units. For a tie, it prefers the panel nearest the centre of the desk, then the one farther left, then the upper one. All outputs use this choice even if only one is ready to draw. The shore and the rest of the flock continue across the desk.
 
-For `still` and `record`, choose the rectangle explicitly with `--portrait-area`. It can frame a scheduled visit at any point in a recording, even long after a directed shot ends. It only affects portraits. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw. For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
+For `still`, `record` and `track`, choose the rectangle explicitly with `--portrait-area`. It can frame a scheduled visit at any point in a recording, even long after a directed shot ends. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw or count.
+
+The Great Crow turns with its eye and bill in the sky above the ridge. On an uneven pair, if the wider panel starts below the flight, the flock can take the high line on the tall side. On a stack with a gap the flock takes the upper sky. The Witness banks on the selected panel in The Stillness. The camera can stay fixed during either passage. Birds still cross from panel to panel as they enter and leave. A bookmark keeps the panel for the whole affected flight, including the approach and departure.
+
+For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
 
 ```sh
 ./fjord still --cue profile --at 5.65 --size 3840x1350 \
@@ -157,6 +161,8 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 ./fjord bench --size 3840x2160 --cue gathering --at 36 --warmup 120 \
   --frames 480 --uncapped > bank.csv
 ./fjord track --size 3840x2160 --cue gathering --at 36 --frames 480 > paths.jsonl
+./fjord track --size 3424x2560 --cue great --moment 691 --at 8.6 --fps 12 --frames 25 \
+  --panels 1920x1080+0+1480,1440x2560+1984+0 --portrait-area 1920x1080+0+1480 > joined.jsonl
 ./fjord --cue encounter --stats --timings windows.csv
 ./fjord --span --timings queue.csv --feedback presented.csv
 ```

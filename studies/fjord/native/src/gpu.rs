@@ -379,6 +379,7 @@ mod tests {
             for strait in [0, 1] {
                 let scene = Scene {
                     cloud_step: 0,
+                    framed: false,
                     common: json!({
                         "uPixels": [1920, 1080], "uFilm": [0, 0, 1920, 1080],
                         "uBuffer": [1920, 1080], "uMirrorPixels": [640, 360],

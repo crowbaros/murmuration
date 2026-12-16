@@ -2,6 +2,7 @@ import struct
 
 import moderngl as gl
 import numpy as np
+
 from air_check import ASPECTS, margin
 from feathers import OUT, POINT
 from scope import Scope, shader
@@ -22,6 +23,7 @@ class Silhouette:
         visible |= attrs["where"][:, 0] > 11200
         visible |= (kind == 23) & (np.arange(n) % 13 == 0)
         self.eye = (kind[visible] == 5) & (attrs["where"][visible, 1] < 0)
+        self.bill = (kind[visible] == 11) & (attrs["where"][visible, 0] > 13200)
         self.ice = kind[visible] == 21
         self.parts = attrs["type"][visible]
         self.count = np.count_nonzero(visible)

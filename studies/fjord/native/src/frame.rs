@@ -334,10 +334,11 @@ impl Plan {
         }
         let draws = passes.iter().map(|p| p.draws.len()).sum();
         Ok(Self {
-            portrait: scene
-                .vigil
-                .as_ref()
-                .is_some_and(|v| v["uLookout"][0].as_f64() == Some(1.)),
+            portrait: scene.framed
+                || scene
+                    .vigil
+                    .as_ref()
+                    .is_some_and(|v| v["uLookout"][0].as_f64() == Some(1.)),
             passes,
             paths,
             draws,
@@ -573,6 +574,29 @@ fn padded(view: &mut Block, limit: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn bookmarks_keep_the_panel_for_a_close_portrait_or_a_flight_that_uses_it() {
+        for (framed, close, keep) in [
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+            (false, false, false),
+        ] {
+            let scene: Scene = serde_json::from_value(json!({
+                "common": {"uBuffer": [3840, 1350], "uWorld": [0, 0.5, 2.84, 1]},
+                "cast": [],
+                "flocks": [],
+                "framed": framed,
+                "vigil": {"uLookout": [u8::from(close), 0, 0, 0]}
+            }))
+            .unwrap();
+            let plan = Plan::new(&scene, &[], 1, 8192).unwrap();
+            assert_eq!(plan.portrait, keep);
+        }
+    }
+
     #[test]
     fn layouts_support_gaps_and_portrait_but_reject_overflow() {
         let panels = vec![[0, 200, 3840, 2160], [3896, 0, 1440, 2560]];

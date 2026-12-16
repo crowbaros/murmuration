@@ -46,7 +46,7 @@ pub struct Options {
     pub size: Option<[u32; 2]>,
     #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
     pub panels: Vec<[u32; 4]>,
-    #[arg(long, value_parser=parse_panel, value_name="WxH+X+Y", help="Frame directed and spontaneous portraits on one part of a still or recording")]
+    #[arg(long, value_parser=parse_panel, value_name="WxH+X+Y", help="Choose a panel for portraits and flight paths in still, record or track")]
     pub portrait_area: Option<[u32; 4]>,
     #[arg(
         long,
@@ -244,8 +244,8 @@ impl Options {
         let layout = self.layout()?;
         if let Some(area) = self.portrait_area {
             ensure!(
-                matches!(self.task, Task::Still | Task::Record),
-                "--portrait-area requires still or record"
+                matches!(self.task, Task::Still | Task::Record | Task::Track),
+                "--portrait-area requires still, record or track"
             );
             check_portrait(layout.size, area)?;
         }
@@ -440,7 +440,17 @@ mod tests {
             parse(task, "great", area).check().unwrap();
             assert!(parse(task, "great", "2400x1350+1441+100").check().is_err());
         }
-        for task in ["watch", "track", "bench", "inspect"] {
+        let mut tracking = parse("track", "great", area);
+        tracking.panels.push([1440, 0, 2400, 1350]);
+        tracking.check().unwrap();
+        assert!(
+            parse("track", "great", "2400x1350+1441+100")
+                .check()
+                .is_err()
+        );
+        tracking.panel_size = Some([1200, 675]);
+        assert!(tracking.check().is_err());
+        for task in ["watch", "bench", "inspect"] {
             assert!(parse(task, "profile", area).check().is_err());
         }
     }

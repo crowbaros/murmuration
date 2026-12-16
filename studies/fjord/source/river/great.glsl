@@ -5,7 +5,7 @@ vec2 socket(vec2 point) {
 }
 
 float greatScale() {
-    return clamp(uWorld.z / uWorld.w * .62, .18, 1.);
+    return clamp(uWorld.z / uWorld.w * .62, .18, 1.) * uShape.w;
 }
 
 float greatWingspan(float size) {
@@ -57,7 +57,8 @@ vec2 browShift(vec2 point, vec2 d) {
     float line = q.y + .384 * q.x + .0041;
     float ridge = .0089 - .402 * across - 1.76 * across * across;
     float taper = 1. - smoothstep(.014, .057, abs(across + .001));
-    float below = ridge - .034 * taper;
+    float opening = .034 + .013 * smoothstep(.15, .52, 1. - uShape.w * uShape.w);
+    float below = ridge - opening * taper;
     float upper = ridge + .316 * line;
     float lower = below + .683 * (line + .01 * bell(q.x / .021));
     vec2 stream = vec2(across, line < .0 ? lower : upper);
@@ -190,13 +191,16 @@ vec3 greatCrow(float t, vec3 h) {
     p.x += trail * (10.72 * sin(1.07 * wind + .865 * finger + 4.64 * fold) - 27.2 * reach);
     p.z += trail * (11.7 * sin(ripple - 2.68 * side) + 13.6 * sin(.957 * wind + 4.271 * fold));
     float pace = t - .341 * 8.23 * atan(t / 8.23);
+    p.xz *= uShape.w;
+    p.y *= .5 + .5 * uShape.w;
     p.y += depth / greatScale();
     p.x += pace * uBand.z + depth * .021;
     float descent = -uFlow.x * envelope(t - .94 * key.x + .41 * side, 2.18, 16.55, 26., 49.);
     float headway = min(.117 * depth, max(0., 20.6 - uBand.z) * 10.78);
     p.x += descent * headway;
-    p.z += eye.z + (.379 * p.y - .174 * descent * depth) / lens;
-    float offset = portrait * uWorld.x - .121 * uBand.w * mixedPanels(aspect);
+    p.z += eye.z + (uWind.x * p.y - .174 * descent * depth) / lens;
+    float pair = mixedPanels(aspect) * (1. - smoothstep(.0, .055, 1. - uShape.w * uShape.w));
+    float offset = portrait * uWorld.x - .121 * uBand.w * pair + uShape.z;
     p.x = uBand.w * p.x + offset * p.y / lens;
     vec2 orbit = socket(bird.xy);
     float spacing = 1. - .49 * hold * bell(length(orbit) / 1.91);

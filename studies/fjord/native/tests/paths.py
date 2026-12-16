@@ -77,6 +77,46 @@ def test(args, cue, start, count, kind, gentle=False):
     )
 
 
+def uneven_pair(args):
+    for name, size, panel, other in (
+        ("top", "5568x3072", "3840x2160+0+0", "1728x3072+3840+0"),
+        ("bottom", "3424x2560", "1920x1080+0+1480", "1440x2560+1984+0"),
+    ):
+        command = [
+            args.binary.resolve(),
+            "track",
+            "--pack",
+            args.pack,
+            "--cue",
+            "great",
+            "--moment",
+            "691",
+            "--at",
+            "8.6",
+            "--size",
+            size,
+            "--panels",
+            f"{panel},{other}",
+            "--portrait-area",
+            panel,
+            "--fps",
+            "12",
+            "--frames",
+            "25",
+        ]
+        output = subprocess.check_output(command, text=True, timeout=45)
+        (args.output / f"joined-{name}.jsonl").write_text(output)
+        frames = [json.loads(row) for row in output.splitlines()]
+        assert len(frames) == 25
+        for frame in frames:
+            (band,) = [b for b in frame["bands"] if b["kind"] == 1]
+            assert band["count"] == band["centres"] > 30000
+            assert sum(frame["views"]) == frame["centres"]
+            selected = frame["views"][int(name == "bottom")]
+            assert selected >= band["count"]
+        print(name, len(frames), "views with all formation centres on screen")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for name in ("binary", "pack", "output"):
@@ -87,3 +127,4 @@ if __name__ == "__main__":
     test(options, "gathering", 38, 23000, 0, True)
     test(options, "great", 5.6, 38170, 1)
     test(options, "awakening", 18.8, 38170, 8)
+    uneven_pair(options)

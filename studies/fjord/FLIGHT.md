@@ -65,7 +65,7 @@ In *The Leviathan*, the flock turns broadside and a humpback takes shape under t
 
 For *The Great Crow*, start with `#great&seed=9801&moment=691&from=681`. Watch the forward edge of the flock. The bill closes and tips down. A sliver of sky opens beneath the brow and a few birds catch the light inside the dark eye. The head holds steady while the far wing rises above the ridge and the near wing sweeps low over the water. Follow the outer feathers as they unravel into separate streams.
 
-Add `&locked` to watch from shore. A replay saved during the approach includes the lead into the turn. Use `#from=378` for an unprompted visit from the other side. Watch the mist darken at the headland before the first birds clear the trees. Try `#from=8199` to see the bill pass below the Moon. The small reflection in the eye follows the available moonlight and fades under cloud. Tall views place the flock farther out over the water for the whole crossing. Joined panels use the shape of the full view to set this distance.
+Add `&locked` to watch from shore. A replay saved during the approach includes the lead into the turn. Use `#from=378` for an unprompted visit from the other side. Watch the mist darken at the headland before the first birds clear the trees. Try `#from=8199` to see the bill pass below the Moon. The small reflection in the eye follows the available moonlight and fades under cloud. Tall views place the flock farther out over the water for the whole crossing. A pair of equal panels shares the distance of the full view. On an uneven desk, the flock can turn over the wider panel. If that panel begins below the flight, look up the tall side. The birds take a higher line there. The distance and spacing change together so the sliver of sky under the brow stays open. The flock holds its course through the approach, turn and departure.
 
 The wind at the crossing shapes the stroke. In light air or a following wind the near wing reaches forward and the downstroke comes later. Watch the outer birds start their turn early on a fast glide. In a gust the wing draws in, the tail opens and the bill dips a little lower. The eye stays on course. All panels follow the same wind.
 
@@ -115,7 +115,7 @@ A single wide window frames the whole inlet. Several windows can share one world
 
 - Use `#left` and `#right` for two equal 16∶9 panels. Use `#third=1`, `#third=2` and `#third=3` for three.
 - For a custom layout, `#wall=x,y,w,h,W,H` gives the upper-left corner and size of a panel in a common rectangle of width W and height H. Count a bezel as a gap. For example, `#wall=0,200,3840,2160,5344,2560` and `#wall=3904,0,1440,2560,5344,2560` leave a gap of 64 units.
-- To keep a close view on one panel, append `&portrait=x,y,w,h` to **every** window, using the same area in canvas units. For the two rectangles above use `&portrait=0,200,3840,2160` on both. This frames the head on the landscape panel. The second window still draws its own crop. A replay link remembers both rectangles. The camera uses the whole panorama when the portrait area is missing or falls outside the canvas.
+- To keep a close view on one panel, append `&portrait=x,y,w,h` to **every** window, using the same area in canvas units. For the two rectangles above use `&portrait=0,200,3840,2160` on both. This frames the close portrait on the landscape panel. It also gives the flock a line above the ridge in The Great Crow and the Witness space to bank in The Stillness. Each window draws its own crop. A replay link remembers both rectangles. The camera uses the whole panorama when the portrait area is missing or falls outside the canvas.
 - Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&from=372&sync=T` for ordinary playback from a shared starting point or `&encounter&seed=9801&sync=T` for a directed review. Replace T with the same Unix time in seconds for each panel. Without a shared start, a cue or replay starts when the file opens. Keyboard controls affect one window.
 - `#native` disables adaptive downscaling. The graphics device limits and a drawing buffer ceiling of 26.6 million pixels still apply. The renderer does not control window placement, panel calibration or presentation timing.
 
@@ -158,6 +158,7 @@ python source/river/great_check.py
 python source/river/awakening_check.py
 python source/river/gathering_check.py
 python source/river/glide_check.py
+python source/river/join_check.py
 python source/river/wing_check.py
 python source/river/scout_check.py
 python source/river/extent_check.py
@@ -202,6 +203,8 @@ The Narrows check measures clearance from the channel banks, the crowns of the t
 The cove check follows the tips of the wings and tail above the waves and rocks. It tests the eye and marked feather at panel joins during the low bank, clearance around the bird and the position of the shore as it enters and leaves the frame. It checks for jumps at the wrap points of the rain and waves.
 
 The Last Bird check follows the profile under the jaw and measures how far the roots of throat feathers move relative to the skin as the head turns. It compares three exposures of the same eye to check that the inner eyelid sweeps back from the bill. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
+
+The [join check](source/river/join_check.py) follows the eye and bill on mixed and stacked pairs. It checks the centres of the birds against the visible rectangles and the profile against the baked mountain silhouette. During The Stillness it tests sampled vertices of the banked Witness against the same rectangles. The tests cover the reveal. A bird can enter or leave the view and pass through a gap at other times. Test a desk with its own positions, scales and physical bezels before drawing conclusions about that setup.
 
 The landing check measures the distance from each claw and toe pad to the triangles of the ledge. It checks shadows under both feet, measures wing and tail clearance and follows the tip of the bill near the wing coverts. The glide check projects sampled mesh vertices in eleven layouts. It checks the clearance around the bird and the positions of the eye and marked feather at joins between equal panels. Check the full composition, both ends of the bank, foreground focus, the feather in motion and the still view. Compare the same flight at wide and tall aspect ratios. The offline checks do not measure browser speed, thermal behaviour or physical display synchronisation.
 

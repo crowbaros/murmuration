@@ -26,6 +26,7 @@ pub struct Shot {
 pub struct Scene {
     #[serde(skip)]
     pub cloud_step: u32,
+    pub framed: bool,
     pub common: Value,
     pub flocks: Vec<Value>,
     pub cast: Vec<Value>,

@@ -576,7 +576,14 @@ function escort(gate, common, cast) {
   }
 }
 
-function lonePass(data, entry, common) {
+function leadRoom({ across, down, scale }) {
+  if (scale < 1) return 0
+  if (down !== 0) return 0.109
+  return across !== 0 ? 0.14 : 0
+}
+
+function lonePass(data, entry, common, hold) {
+  const { across, down, scale } = hold.lane
   const { q, seed } = entry
   const [cx, cy, w, h] = common.uWorld
   const r = random(seed, 893)
@@ -588,14 +595,18 @@ function lonePass(data, entry, common) {
     pace * q + (1 - pace) * Math.sign(q) * (2.79 * k * k * k * (1 - 0.5 * k) + max(0, a - 3.27))
   const [x, y, z, roll, pitch, yaw, nod, raise, look] = readTrack(data, u, 0)
   const [x0, y0, z0] = readTrack(data, 0, 0)
-  const room = max(4.08 / h, 2.78 / w)
+  const room = max(4.08 / (h * scale), 2.78 / w)
   const pair = ease(2.56, 3.14, w / h) * (1 - ease(4.13, 4.98, w / h))
-  const offset = mix(-0.022 * min(w, h), 0.077 * w, pair)
+  const offset = mix(-0.022 * min(w, h), 0.077 * w, pair) - h * leadRoom(hold.lane)
   const depth = room + (y - y0) * 0.631
-  const px = sign * ((x - x0) * 0.965 + (offset * room) / 2.85) + (cx * depth) / 2.85
+  const px = sign * ((x - x0) * 0.965 + (offset * room) / 2.85) + ((cx + across * h) * depth) / 2.85
   const lift = (z - z0) * 0.635 + (cy - 0.786) * (depth - room) * 0.109
-  const centre = [px, depth, 5.3 + ((0.786 - cy - 0.006 * h) * depth) / 2.85 + lift]
-  const opacity = hill(q, -15.2, -10.41, 3.86, 6.54)
+  const centre = [
+    px,
+    depth,
+    5.3 + ((0.786 - cy - (down + 0.006 * scale) * h) * depth) / 2.85 + lift,
+  ]
+  const opacity = hold.solo
   if (!opacity || !visible(centre, 0.535, common.uView)) return null
   const view = hill(u, -0.389, -0.091, 0.183, 0.527)
   const bank = mix(roll, 1.036 + 0.084 * sin(4.16 * u + 0.43), view)
@@ -620,9 +631,10 @@ function lonePass(data, entry, common) {
 }
 
 function suspendedFlock(hold, common, cast) {
-  const { time, seed } = hold
-  if (abs(time) > 14) return
+  const { time, seed, weight } = hold
+  if (!weight) return
   const [cx, cy, w, h] = hold.frame
+  const { across, down, scale } = hold.lane
   const ratio = w / h
   const flow = random(seed, 425)
   const side = flow() < 0.5 ? -1 : 1
@@ -630,6 +642,7 @@ function suspendedFlock(hold, common, cast) {
   const perches = []
   const middle = -(random(seed, 893)() < 0.71 ? 1 : -1) * 0.024
   const lane = ratio > 3.14 && ratio < 4.13 ? 0.078 * ratio : 0
+  const pathX = middle - Math.sign(middle) * (lane - leadRoom(hold.lane)) + across
   for (let i = 0; i < count; i++) {
     const r = random(seed, 18870 + i)
     const factor = r()
@@ -640,15 +653,15 @@ function suspendedFlock(hold, common, cast) {
       x = r(-0.524, 0.524) * ratio
       y = r(-0.524, 0.531)
       if (
-        abs(x - middle + Math.sign(middle) * lane) < min(0.304 + 0.21 * size, ratio * 0.394) &&
-        abs(y) < 0.39
+        abs(x - pathX) < min(0.304 * scale + 0.21 * size, ratio * 0.394) &&
+        abs(y - down) < 0.39 * scale
       )
         continue
       if (perches.every(([a, b, span]) => Math.hypot(x - a, y - b) > 0.483 * (size + span))) break
     }
     if (
-      abs(x - middle + Math.sign(middle) * lane) < min(0.29 + 0.14 * size, ratio * 0.378) &&
-      abs(y) < 0.39
+      abs(x - pathX) < min(0.29 * scale + 0.14 * size, ratio * 0.378) &&
+      abs(y - down) < 0.39 * scale
     )
       continue
     perches.push([x, y, size])
@@ -671,7 +684,6 @@ function suspendedFlock(hold, common, cast) {
       const d = depth + radius * sweep + 1.37 * turn
       return [x0 + drift * speed * v, d, max(1.4, z)]
     }
-    const weight = hill(time, -13.96, -7.62, 7.38, 13.87)
     const bird = companion(path, q, phase, frame, weight, 0.046, common)
     if (bird) cast.push(bird)
   }
@@ -720,7 +732,7 @@ function riverBirds(g, common, result, visibility) {
 function flight(data, shot) {
   const result = shot.passes
     .map((entry) =>
-      entry.still ? lonePass(data, entry, shot.common) : cast(data, entry, shot.common)
+      entry.still ? lonePass(data, entry, shot.common, shot.hold) : cast(data, entry, shot.common)
     )
     .filter(Boolean)
   if (shot.gate) escort(shot.gate, shot.common, result)
