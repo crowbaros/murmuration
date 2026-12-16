@@ -137,11 +137,8 @@ def bird_vertex():
 def survey(out, block):
     source = bird_vertex()
     functions = source[source.index("float envelope(") : source.index("void main()")]
-    flight = source[
-        source.index("    vec3 h = vec3(rand(") : source.index(
-            "#ifdef PENUMBRA", source.index("void main()")
-        )
-    ]
+    main = source.split("    float id = float(gl_InstanceID);", 1)[1]
+    flight = main.split("#ifdef PENUMBRA", 1)[0]
     if "absolutePosition" not in flight:
         raise ValueError("Incomplete survey")
     header = shared_header()

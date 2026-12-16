@@ -70,6 +70,7 @@ def assemble():
         "vigil",
         "transport",
         "unpack",
+        "course",
         "inlet",
     ]:
         source = (HERE / (k + ".mjs")).read_text()

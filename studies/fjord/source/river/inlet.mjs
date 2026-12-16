@@ -3,6 +3,7 @@ import { score } from './currents.mjs'
 import { transport, cues } from './transport.mjs'
 import { flight } from './flight.mjs'
 import { unpackField } from './unpack.mjs'
+import { pathCache } from './course.mjs'
 import { discover } from './vigil.mjs'
 
 const stage = document.querySelector('#stage')
@@ -172,6 +173,7 @@ async function decode(limit) {
 }
 
 function shader(gl, type, name, variant = '') {
+  if (name === 'birds.vert') variant += '\n#define FLIGHT_KEYS'
   const pass = gl.createShader(type)
   gl.shaderSource(pass, shaderSources.header + '\n' + variant + '\n' + shaderSources[name])
   gl.compileShader(pass)
@@ -471,6 +473,14 @@ function artist(gl, data, limit) {
   const witness = pipeline(gl, 'witness.vert', 'witness.frag')
   const settled = pipeline(gl, 'roost.vert', 'witness.frag', '#define ROOST')
   const focus = pipeline(gl, 'screen.vert', 'focus.frag')
+  const paths = pathCache(
+    (values) => gpuBuffer(gl, values),
+    (buffer) => gl.deleteBuffer(buffer)
+  )
+  function bindFlight(buffer) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    input(gl, 7, 3, gl.FLOAT, 0, 0, 1)
+  }
   const birds = gpuBuffer(gl, data.school)
   const flock = schoolArray(gl, birds)
   const scouts = schoolArray(gl, birds, data.scouts)
@@ -692,6 +702,7 @@ function artist(gl, data, limit) {
   function paint(t, width, height) {
     options.limit = limit
     const shot = score(t, width, height, options)
+    const keys = paths(shot.flocks)
     const common = shot.common
     const vigil = discover(t, shot, options)
     const cast = flight(data.tracks, shot)
@@ -731,6 +742,7 @@ function artist(gl, data, limit) {
       pass.select(sky)
       for (const band of shot.flocks) {
         if (band.number <= 500 || band.uFlow[3] >= (pass === shadow ? 0.5 : 2)) continue
+        bindFlight(keys.get(band))
         pass.apply(band)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, band.number)
       }
@@ -757,6 +769,7 @@ function artist(gl, data, limit) {
     gl.bindVertexArray(scouts.array)
     for (const band of shot.flocks) {
       if (band.number > 500 && band.uFlow[3] < 2) continue
+      bindFlight(keys.get(band))
       small.apply(band)
       gl.drawElementsInstanced(gl.TRIANGLES, scouts.count, gl.UNSIGNED_SHORT, 0, band.number)
     }

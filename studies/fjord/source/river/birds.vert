@@ -3,6 +3,9 @@ layout(location = 1) in vec4 aFirst;
 layout(location = 2) in vec4 aLast;
 layout(location = 5) in vec4 aWhale;
 layout(location = 6) in vec4 aFace;
+#ifdef FLIGHT_KEYS
+layout(location = 7) in vec3 aVariation;
+#endif
 #ifdef SMALL_GROUP
 layout(location = 3) in vec3 aVertex;
 layout(location = 4) in vec2 aFeather;
@@ -536,8 +539,12 @@ vec2 flightExtent(vec2 corner, float size, float ventral, vec4 axis,
 }
 void main() {
     float id = float(gl_InstanceID);
+#ifdef FLIGHT_KEYS
+    vec3 h = aVariation;
+#else
     vec3 h = vec3(rand(vec2(id * .53, uSeed.y)), rand(vec2(uSeed.x, id * .77)),
                   rand(vec2(.731 * id, uSeed.z)));
+#endif
     float t = uBand.x;
     if (int(uWind.y) == 4) {
         float wave = .517 * aFirst.x / 5500. + .128 * h.x - .491;
