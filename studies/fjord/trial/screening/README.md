@@ -339,6 +339,37 @@ The single picture is 3840 × 1600. In **The Awakening Across Displays.html** a 
 
 Each camera uses eight samples across a 126° shutter and sixteen from 00:10 to 00:20. The checks decode 15,360 frames across the eight films and compare 48 fresh stills per film, including both sides of each recording boundary. For the uneven pair, the check measures each panel separately as well as the whole image. [Follow the birds through the turn](../README.md#keep-the-flock-on-one-screen) and compare single instants from all three Vulkan players. The films show the composition. Live presentation timing needs a separate test.
 
+### Inside the gaze
+
+A point of light under the heavy brow breaks into hundreds of moving wings. Follow it to the other eye as the flock blinks. The three cameras share seconds 10 through 20 of [The Awakening](#the-awakening), played over half a minute.
+
+Open **Inside the gaze.html**. Press **C** to change camera without losing a frame. **Space** pauses and the arrow keys move one picture at a time. A reduced motion preference starts on shore. **Continue live** opens the same instant in the wide WebGL study at ordinary speed. The live flight continues after the flock has dispersed.
+
+| View | Bookmark | Look for |
+| --- | --- | --- |
+| Both eyes | `#turn/720/brow` | The bill drops and the two eyes meet the camera. |
+| Catchlight | `#turn/966/glint` | Both eyes go dark. The crows keep flying through the blink. |
+| Catchlight | `#turn/1095/glint` | Light returns on the far side of the face. |
+| From shore | `#turn/1362/shore` | The head turns against the ridge. The camera stays still. |
+
+The close views use a new projection for each exposure. The [camera](iris.py) tracks the median positions of the 820 birds in each eye. A smoothed path keeps individual wingbeats from shaking the lens. The offline renderer draws the 38,170 birds in this bank as articulated meshes. The tips of the flight feathers reflect the sky while the heads stay dark. The water keeps the softer distant reflection.
+
+Prepare the [continuous scene](../../FLIGHT.md#build), including its Python environment, Node.js and a working OpenGL 4.3 EGL driver. Set `SCENE` to the prepared scene and `OUTPUT` to a new directory. Run from the trial directory. The copy of **The Fjord.html** supplies the optional live links.
+
+```sh
+mkdir -p "$OUTPUT"
+cp "$SCENE/The Fjord.html" "$OUTPUT/"
+for angle in brow glint shore; do
+  python -m screening.iris "$SCENE" "$OUTPUT" --angle "$angle" || exit 1
+done
+python -m screening.iris_gallery "$OUTPUT" --scene "$SCENE"
+node screening/check-witness.mjs "$OUTPUT" --iris
+```
+
+The [controls check](#check-the-controls) uses jsdom. The default H.264 take uses libx264 at 3840 × 1600 and 60 fps. Use `--codec h264_nvenc` for a supported hardware encoder. For a smaller study, use `--width 1920 --samples 4` for all three cameras. The full take samples sixteen instants in linear light across a 144° shutter. The world advances by 1/180 second per frame.
+
+Each take decodes 1,800 pictures. The check renders 40 independent stills, reduces each to a fifth of its width and height and requires a closer match to its own frame than to either available neighbour. Seven stills per camera are kept at full size. The [gallery](iris_gallery.py) checks the eye paths, exposures, recording hashes and stills across cameras. Pass `--scene` to verify the recorded sources and assets against the prepared scene too. These are offline SDR films. See the [engine trial](../README.md) for real-time results.
+
 ## Full span
 
 The left screen ends at the trees. The right screen reaches the water. In **The Great Crow**, follow the light under the brow as the flock lifts a wing. In **The Stillness**, follow the tips of the feathers beneath the cyan one.

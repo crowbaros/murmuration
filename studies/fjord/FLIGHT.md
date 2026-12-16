@@ -166,6 +166,7 @@ python source/river/scout_check.py
 python source/river/extent_check.py
 python source/river/panel_check.py
 python source/river/test_record.py
+python source/river/test_close.py
 python source/river/scope.py review/moving --view encounter --moment 691 --at 0 18.8 34.3 120 600
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```

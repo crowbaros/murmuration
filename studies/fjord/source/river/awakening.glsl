@@ -168,6 +168,12 @@ vec3 dawnPlumage(vec3 colour, float t, vec3 h, float ventral, float sheen) {
         float wet = body < .67 ? .001 + .127 * ring : .091 + .161 * smoothstep(.761, .857, body);
         float lid = smoothstep(-.31, .43, 2.98 * close - 1.31 - disk.x * sign(face.y));
         float glint = flash * ray * (3.12 + .48 * sheen);
+#ifdef SMALL_GROUP
+        float vane = smoothstep(.227, .618, aFeather.y);
+        float span = smoothstep(.217, .541, abs(aVertex.z));
+        float reflectance = aFeather.x > .5 ? mix(.58, 1.19, span) : .072;
+        glint *= .037 + 3.22 * reflectance * vane;
+#endif
         silver = mix(wet + glint, .148 + .14 * h.y, lid);
         colour *= mix(1., .26, appear * (1. - close));
     }

@@ -14,11 +14,13 @@ const names = {
   'long-return-4k': 'The Long Return 4K',
   stillness: 'The Stillness',
   'stillness-portrait': 'The Stillness Portrait',
+  iris: 'Inside the gaze',
   awakening: 'The Awakening',
   'awakening-desk': 'The Awakening Across Displays',
 }
 const programme = Object.keys(names).find((k) => process.argv.includes('--' + k)) || 'witness'
 const title = names[programme]
+const iris = programme === 'iris'
 const portrait = programme === 'stillness-portrait'
 const stillness = portrait || programme === 'stillness'
 const uhd = programme === 'long-return-4k'
@@ -41,7 +43,7 @@ const otherFile = names[other] + '.html'
 const file = path.join(folder, title + '.html')
 const source = fs.readFileSync(file, 'utf8')
 const present = (n) => fs.existsSync(path.join(folder, n))
-const commands = present('fjord') && present('Fjord.pack')
+const commands = !iris && present('fjord') && present('Fjord.pack')
 const browser = present('The Fjord.html')
 assert(!/__VIEWS__|__OPTIONS__|__LINKS__/.test(source))
 const errors = []
@@ -55,6 +57,7 @@ function cameras(chapter, stem) {
   ]
 }
 function programmeShots() {
+  if (iris) return ['brow', 'glint', 'shore'].map((view) => ['turn', view, view])
   if (awakening) {
     const suffix = desk ? '-desk' : ''
     return [
@@ -77,8 +80,25 @@ function programmeShots() {
   ]
 }
 const shots = programmeShots()
-const read = (stem) =>
-  JSON.parse(fs.readFileSync(path.join(folder, 'films', stem + '.json'), 'utf8')).shot
+function read(stem) {
+  const record = (subfolder) =>
+    JSON.parse(fs.readFileSync(path.join(folder, subfolder, stem + '.json'), 'utf8'))
+  if (!iris) return record('films').shot
+  const report = record('checks')
+  assert.equal(report.angle, stem)
+  assert.equal(report.frames, 1800)
+  assert.equal(report.start, 386539.55)
+  assert.equal(report.speed, 1 / 3)
+  return {
+    width: report.format.width,
+    height: report.format.height,
+    moment: 0,
+    at: report.start,
+    locked: stem === 'shore',
+    fps: 60 / report.speed,
+    frames: report.frames,
+  }
+}
 const context = (start, reduced, feedback) => {
   const doc = new JSDOM(source, {
     url: pathToFileURL(file).href + start,
@@ -205,6 +225,7 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     assert.equal(Number(params.get('moment')), shot.moment)
   } else {
     const keys = ['from']
+    if (shot.locked) keys.push('locked')
     if (shot.natural) keys.push('natural')
     if (pair) keys.push('wall', 'portrait')
     if (portrait) keys.push('wall')
@@ -277,6 +298,15 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   }
   for (const t of [0, 0.75, 782])
     assert(Math.abs(clock.current(at + t) - shot.moment - offset - t) < 1e-6)
+  if (iris) {
+    assert(el('command').hidden)
+    assert(el('info').textContent.startsWith('OpenGL · EGL'))
+    assert.equal(el('spec').textContent, 'One third speed  ·  10 seconds of flight')
+    assert.equal(el('cameras').children.length, 3)
+    assert.equal(el('steps').children.length, 7)
+    checks++
+    return
+  }
   for (const [id, head] of [
     ['native', './fjord --adaptive'],
     ['png', './fjord still'],
@@ -455,6 +485,13 @@ for (const [chapter, lens, stem] of shots) {
 function replayLinks() {
   const first = shots[0][0]
   const shore = ['', true, '#' + first + '/0/shore']
+  if (iris)
+    return [
+      shore,
+      ['#turn/720/glint', true, '#turn/720/glint'],
+      ['#unknown/966/detail', false, '#turn/966/brow'],
+      ['#turn/1800/shore', false, '#turn/1799/shore'],
+    ]
   if (matched) {
     const last = awakening ? 1920 : stillness ? 1440 : 10800
     const peak = awakening ? 922 : stillness ? 720 : 8174

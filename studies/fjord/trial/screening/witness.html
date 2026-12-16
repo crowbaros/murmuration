@@ -216,6 +216,7 @@
       }
       .cameras {
         display: flex;
+        flex-wrap: wrap;
         gap: 5px;
         align-items: center;
       }
@@ -353,6 +354,15 @@
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: clamp(5px, 1.15vw, 15px);
+      }
+      #steps:has(> :nth-child(7)) {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      @media (max-width: 880px) {
+        #steps:has(> :nth-child(7)) {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          row-gap: 14px;
+        }
       }
       .steps :is(button, a) {
         min-width: 0;
@@ -594,7 +604,8 @@
         const id = keys.includes(key) ? key : keys[0]
         const cams = content[id].cameras
         let index = cams.findIndex((c) => c.key === view)
-        if (index < 0) index = reduced ? Math.min(cams.length - 1, 1) : 0
+        if (index < 0 && reduced) index = cams.findIndex((cam) => cam.locked)
+        if (index < 0) index = 0
         return [id, index, /^\d{1,8}$/.test(pos) ? Number(pos) : 0, false, panel || '']
       }
       function crop(film) {
@@ -819,7 +830,8 @@
           ? Math.min(...counts) + '–' + Math.max(...counts)
           : c.samples
         $('info').textContent =
-          'Vulkan · ' +
+          (options.renderer || 'Vulkan') +
+          ' · ' +
           film.size.join(' × ') +
           ' · 60 fps' +
           (c.samples > 1 ? ' · ' + label + ' samples · ' + c.shutter + '° shutter' : '')
@@ -835,7 +847,9 @@
         $('spec').textContent =
           film.rate === 360
             ? 'One sixth speed  ·  360 pictures per second'
-            : pace + '  ·  ' + stamp(film.frames)
+            : film.rate === 180
+              ? 'One third speed  ·  10 seconds of flight'
+              : pace + '  ·  ' + stamp(film.frames)
         const steps = $('steps')
         steps.replaceChildren()
         for (const p of c.stills) {
@@ -890,6 +904,7 @@
           show(n, !playing)
         }
       $('clock').hidden = $('live').hidden = !options.live
+      if (options.liveLabel) $('live').textContent = options.liveLabel
       $('command').hidden = !options.commands
       $('skyKey').hidden = !options.matched
       if (options.companion) {

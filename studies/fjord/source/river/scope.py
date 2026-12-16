@@ -597,7 +597,13 @@ class Scope:
                 mesh.render(gl.TRIANGLES)
             ctx.disable(gl.DEPTH_TEST | gl.BLEND)
 
-    def paint(self, picture, mode="all"):
+    def silhouettes(self, program, stream, flocks, cutoff):
+        for batch in flocks:
+            if batch["number"] > 500 and batch["uFlow"][3] < cutoff:
+                self.tune(program, batch)
+                stream.render(gl.TRIANGLE_STRIP, vertices=4, instances=batch["number"])
+
+    def paint(self, picture, mode="all", *, close_flock=False):
         ctx = self.ctx
         ctx.disable(gl.DEPTH_TEST | gl.BLEND | gl.CULL_FACE)
         common = picture["common"]
@@ -639,15 +645,13 @@ class Scope:
                 ctx.enable(gl.BLEND)
                 ctx.blend_func = gl.ONE, blend
                 self.tune(program, sky)
-                for batch in picture["flocks"]:
-                    if batch["number"] <= 500 or batch["uFlow"][3] >= cutoff:
-                        continue
-                    self.tune(program, batch)
-                    stream.render(
-                        gl.TRIANGLE_STRIP, vertices=4, instances=batch["number"]
-                    )
-                ctx.disable(gl.BLEND)
+                self.silhouettes(program, stream, picture["flocks"], cutoff)
             surface.build_mipmaps()
+            if close_flock and program is self.group and mode not in ("quiet", "alone"):
+                target.clear()
+                distant = (b for b in picture["flocks"] if b["uWind"][1] != 8)
+                self.silhouettes(program, stream, distant, cutoff)
+            ctx.disable(gl.BLEND)
             surface.use(unit)
         ctx.blend_func = gl.ONE, gl.ONE_MINUS_SRC_ALPHA
         reflections = (
@@ -681,7 +685,8 @@ class Scope:
             ctx.enable(gl.BLEND)
             self.tune(self.scouts, background)
             for batch in picture["flocks"]:
-                if batch["number"] > 500 and batch["uFlow"][3] < 2:
+                close = close_flock and batch["uWind"][1] == 8
+                if not close and batch["number"] > 500 and batch["uFlow"][3] < 2:
                     continue
                 self.tune(self.scouts, batch)
                 self.ordinary.render(gl.TRIANGLES, instances=batch["number"])
