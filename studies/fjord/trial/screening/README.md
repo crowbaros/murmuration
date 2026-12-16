@@ -230,7 +230,9 @@ Press **S** to switch between the two skies at the same frame. **Open Sky** play
 
 Each of the four silent 3840 × 1080 views runs for 10,800 frames at 60 fps. The first fifty seconds of the main pair keep the timing and framing of **Into the light**. The 126° shutter takes 64 samples per frame from 14 to 20 seconds and 128 from 32 to 36 seconds. At 20 and 36 seconds the recorder returns to eight. The extra samples keep the wing tips smooth as the bird lands, folds its wings and takes off. Live flight still draws one instant per frame.
 
-The checks decode all 43,200 frames and compare 896 independently rendered pictures, including both sides of every two-second join. They use the same whole-picture and per-panel limits as **Into the light**.
+Open **Beyond the film** for five glimpses of the next seventeen minutes. When `The Fjord.html` is in the same folder at assembly time, each picture takes you into live flight twelve seconds before the moment shown. The links follow the selected camera, sky and panel. Try **The Passage** at 15:21 from the moving camera, then press **S** in the gallery and open the same moment in **Open Sky**. Without the WebGL file each link opens the full-size still.
+
+The checks decode all 43,200 frames and compare 896 independently rendered pictures, including both sides of every two-second join. They use the same whole-picture and per-panel limits as **Into the light**. The twenty pictures beyond the film have their own hashes and do not count towards these comparisons.
 
 Use `--long-return --assemble` to rebuild the page. Choose `long-return`, `long-return-shore`, `open-sky` or `open-sky-shore` with `--only` to record one view.
 

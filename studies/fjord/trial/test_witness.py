@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -243,6 +244,24 @@ class Witness(unittest.TestCase):
             witness.gallery(root, "pack", "long-return-4k")
             self.assertIn('"companion": "The Long Return.html"', screen.read_text())
 
+    def test_later_stills_keep_the_camera_and_sky_off_the_film_timeline(self):
+        times = [20505, 30629, 43795, 55295, 67351]
+        for scene in witness.SCENES + witness.PAIRS + witness.RETURNS:
+            self.assertFalse(scene.later)
+        for scene in witness.LONG_RETURN + witness.UHD_RETURN:
+            self.assertEqual([n for n, _ in scene.later], times)
+            self.assertTrue(set(times).isdisjoint(scene.samples))
+            self.assertEqual(len(scene.samples), 224)
+            self.assertEqual(
+                "The Passage" in dict(scene.later).values(), not scene.natural
+            )
+            for view in scene.cameras:
+                first = witness.instant(scene.shot(view), 0)
+                for n, shot in scene.later_shots(view).items():
+                    self.assertEqual(shot, dict(first, at=267 + n / 60))
+                    with self.assertRaises(ValueError):
+                        witness.instant(scene.shot(view), n)
+
     def test_a_panorama_checks_each_side_and_preserves_its_shape(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -254,11 +273,11 @@ class Witness(unittest.TestCase):
             decoded = np.full((216, 768, 3), (18, 39, 55), np.uint8)
             detail = witness.compare(path, decoded, wide.size)
             self.assertEqual(detail, [0, 0, sha(path), 0, 0])
-            info = witness.picture(
-                root, "pair", 5, "Light", {"parts": {"5": detail}}, wide.size
-            )
+            info = witness.picture(root, "pair", 5, "Light", detail[2], wide.size)
             with Image.open(root / info["thumb"]) as thumb:
                 self.assertEqual(thumb.size, (960, 270))
+            with self.assertRaisesRegex(ValueError, "Still differs"):
+                witness.picture(root, "pair", 5, "Light", "wrong digest", wide.size)
             for part in (0, 384):
                 broken = decoded.copy()
                 broken[:, part : part + 384] += 4
@@ -349,6 +368,54 @@ class Witness(unittest.TestCase):
             Image.new("RGB", size).save(path)
             with self.assertRaisesRegex(ValueError, "size"):
                 witness.compare(path, decoded)
+
+    def test_the_later_images_have_their_own_checks(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.capture.finished", return_value=True),
+        ):
+            root = Path(tmp)
+            for name in ("checks", "stills", "thumbs"):
+                (root / name).mkdir()
+            scene = replace(witness.UHD_RETURN[0], size=(80, 44))
+            view = scene.cameras[0]
+
+            def still(n):
+                path = root / "stills" / f"{view.name}-{n}.png"
+                Image.new("RGB", scene.size, (6, 12, n % 256)).save(path)
+                return sha(path)
+
+            parts = {str(n): [0.1, 4, "unused"] for n in scene.samples}
+            for n, _ in view.marks:
+                parts[str(n)][2] = still(n)
+            proof = {
+                "file": view.name + ".mp4",
+                "sha256": "film",
+                "frames": scene.frames,
+                "repeated": [],
+                "max_gop_frames": 60,
+                "parts": parts,
+            }
+
+            def load():
+                receipt = root / "checks" / (view.name + ".json")
+                receipt.write_text(json.dumps(proof))
+                return witness.camera(root, scene, view, "shore")
+
+            self.assertEqual(load()["later"], [])
+            proof["later"] = {str(n): still(n) for n, _ in scene.later}
+            data = load()
+            self.assertEqual([p["n"] for p in data["stills"]], list(dict(view.marks)))
+            for p, (n, label) in zip(data["later"], scene.later, strict=True):
+                self.assertEqual((p["n"], p["name"]), (n, label))
+                self.assertTrue((root / p["thumb"]).is_file())
+                self.assertEqual(sha(root / p["full"]), proof["later"][str(n)])
+            proof["later"]["55295"] = parts["1515"][2]
+            with self.assertRaisesRegex(ValueError, "Still differs"):
+                load()
+            proof["later"].popitem()
+            with self.assertRaisesRegex(ValueError, "pictures"):
+                load()
 
     def test_gallery_requires_a_matching_film_and_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:

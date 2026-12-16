@@ -166,6 +166,29 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   assert.equal(clock.options.locked, shot.locked)
   assert.equal(clock.options.natural, Boolean(shot.natural))
   assert.equal(Boolean(shot.natural), chapter === 'open')
+  const following = long ? [20505, 30629, 43795, 55295, 67351] : []
+  const later = [...el('later').children]
+  assert.equal(el('beyond').hidden, !long)
+  assert.equal(later.length, following.length)
+  for (const [i, link] of later.entries()) {
+    const name = stem + '-' + following[i]
+    assert(link.querySelector('img').src.endsWith('/thumbs/' + name + '.webp'))
+    assert(present('thumbs/' + name + '.webp') && present('stills/' + name + '.png'))
+    if (i === 3) assert.equal(link.textContent.includes('The Passage'), !shot.natural)
+    if (browser) {
+      const destination = new URL(link.href)
+      assert.equal(destination.pathname, url.pathname)
+      const next = new URLSearchParams(destination.hash.slice(1))
+      const start = shot.moment + shot.at + following[i] / 60 - 12
+      assert.equal(Number(next.get('from')), start)
+      const visit = transport(next, false, at)
+      assert(Math.abs(visit.current(at + 12) - start - 12) < 1e-6)
+      next.set('from', params.get('from'))
+      assert.equal(next.toString(), params.toString())
+    } else {
+      assert(link.href.endsWith('/stills/' + name + '.png'))
+    }
+  }
   for (const t of [0, 0.75, 782])
     assert(Math.abs(clock.current(at + t) - shot.moment - offset - t) < 1e-6)
   for (const [id, head] of [

@@ -306,7 +306,7 @@
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: clamp(5px, 1.15vw, 15px);
       }
-      .steps button {
+      .steps :is(button, a) {
         min-width: 0;
         border: 0;
         border-radius: 0;
@@ -323,14 +323,14 @@
         align-content: start;
         background: transparent;
       }
-      .steps button span {
+      .steps span {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
         gap: 4px;
         flex-wrap: wrap;
       }
-      .steps button img {
+      .steps img {
         width: 100%;
         aspect-ratio: var(--aspect);
         object-fit: cover;
@@ -339,7 +339,7 @@
         opacity: 0.86;
       }
       .steps button[aria-pressed='true'],
-      .steps button:hover {
+      .steps :is(button, a):hover {
         color: var(--foreground);
       }
       .steps button[aria-pressed='true'] img {
@@ -347,13 +347,22 @@
         outline-offset: 2px;
         opacity: 1;
       }
-      .steps button:hover img {
+      .steps :is(button, a):hover img {
         opacity: 1;
       }
       .steps time {
         font-size: 0.87em;
         font-variant-numeric: tabular-nums;
         color: var(--muted-foreground);
+      }
+      #later {
+        margin-top: 16px;
+      }
+      #later a {
+        text-decoration: none;
+      }
+      #later a:is(:hover, :focus-visible) span {
+        text-decoration: underline;
       }
       #status {
         font-size: 0.94em;
@@ -384,14 +393,21 @@
         .steps {
           gap: 7px;
         }
-        .steps time {
+        #steps time {
           display: none;
+        }
+        #later {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          row-gap: 14px;
+        }
+        #later a {
+          font-size: 13px;
         }
         .choices {
           gap: 7px;
           margin-bottom: 11px;
         }
-        .steps button {
+        .steps :is(button, a) {
           gap: 6px;
           font-size: clamp(10px, 3vw, 12px);
           line-height: 1.25;
@@ -441,6 +457,14 @@
         <a id="photo" target="_blank" rel="noopener">Open still ↗</a>
         <a id="clip" target="_blank" rel="noopener">Original film ↗</a>
       </div>
+      <details id="beyond" hidden>
+        <summary>Beyond the film</summary>
+        <p id="lead">
+          Five moments from the next seventeen minutes. Each opens in live flight twelve seconds
+          before the time shown.
+        </p>
+        <div class="steps" id="later"></div>
+      </details>
       <details id="command" hidden>
         <summary>Return to this instant in the native player</summary>
         <p id="soloHelp">
@@ -550,6 +574,21 @@
             ' --panels ' + areas.map(rect).join(',') + ' --portrait-area ' + rect(film.portrait)
           if (side) capture += ' --panel-size ' + width + 'x' + height
         }
+        for (const [i, link] of Array.from($('later').children).entries()) {
+          const p = current().later[i]
+          link.href = options.live ? flight(film.start + p.n / film.rate - 12) : p.full
+        }
+      }
+      function flight(at) {
+        const film = content[chapter],
+          camera = current()
+        const fixed = camera.locked ? '&locked' : ''
+        const direction = camera.cue
+          ? camera.cue + '&seed=9801&moment=' + film.moment + '&'
+          : ''
+        const base =
+          direction + 'from=' + (film.moment + at) + fixed + (film.natural ? '&natural' : '')
+        return 'The%20Fjord.html#' + base + geometry
       }
       function show(k, persist = false) {
         const film = content[chapter],
@@ -569,11 +608,7 @@
         const span = camera.sampling.find(([first, stop]) => n >= first && n < stop)
         const samples = span ? span[2] : camera.samples
         const moment = film.moment
-        const fixed = camera.locked ? '&locked' : ''
-        const direction = camera.cue ? camera.cue + '&seed=9801&moment=' + moment + '&' : ''
-        const base =
-          direction + 'from=' + (moment + at) + fixed + (film.natural ? '&natural' : '')
-        $('live').href = 'The%20Fjord.html#' + base + geometry
+        $('live').href = flight(at)
         if (options.companion)
           $('companion').href = options.companion + '#' + [chapter, n, camera.key].join('/')
         $('photo').href = best.full
@@ -671,6 +706,18 @@
         target.append(btn)
         return btn
       }
+      function thumbnail(item, p) {
+        const img = document.createElement('img'),
+          span = document.createElement('span'),
+          time = document.createElement('time')
+        img.alt = ''
+        if (item.tagName === 'A') img.loading = 'lazy'
+        img.src = p.thumb
+        time.textContent = precise(p.n)
+        span.append(p.name, time)
+        item.append(img, span)
+        item.setAttribute('aria-label', p.name + ' at ' + precise(p.n))
+      }
       function change(key, index, position, run = false, panel = side) {
         const version = ++sourceVersion
         video.pause()
@@ -679,7 +726,6 @@
         playing = run
         chapter = key
         angle = index
-        frame(panel)
         $('status').hidden = true
         const film = content[chapter],
           c = current()
@@ -716,16 +762,18 @@
             pause()
             seek(p.n)
           })
-          const img = document.createElement('img'),
-            span = document.createElement('span'),
-            time = document.createElement('time')
-          img.alt = ''
-          img.src = p.thumb
-          time.textContent = precise(p.n)
-          span.append(p.name, time)
-          b.append(img, span)
-          b.setAttribute('aria-label', p.name + ' at ' + precise(p.n))
+          thumbnail(b, p)
         }
+        const later = $('later')
+        later.replaceChildren()
+        $('beyond').hidden = !c.later.length
+        $('lead').hidden = !options.live
+        for (const p of c.later) {
+          const link = document.createElement('a')
+          thumbnail(link, p)
+          later.append(link)
+        }
+        frame(panel)
         video.poster = c.stills[0].thumb
         video.onloadedmetadata = () => {
           if (version !== sourceVersion) return

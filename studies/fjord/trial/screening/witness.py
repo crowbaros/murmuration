@@ -48,6 +48,15 @@ class Scene:
     size: tuple[int, int] = SIZE
     natural: bool = False
     sampling: tuple[tuple[int, int, int], ...] = ()
+    later: tuple[tuple[int, str], ...] = ()
+
+    def later_shots(self, view):
+        plan = self.shot(view)
+        plan.pop("sampling", None)
+        return {
+            n: dict(plan, at=self.start + n / self.rate, frames=1)
+            for n, _ in self.later
+        }
 
     @property
     def panels(self):
@@ -471,6 +480,13 @@ def long_return(natural):
         ),
         natural=natural,
         sampling=((840, 1200, 64), (1920, 2160, 128)),
+        later=(
+            (20505, "Above the mist"),
+            (30629, "The eddy" if natural else "The Feather"),
+            (43795, "High country"),
+            (55295, "Sunset" if natural else "The Passage"),
+            (67351, "The crossing" if natural else "The Stillness"),
+        ),
     )
 
 
@@ -558,16 +574,27 @@ def confirm(args, scene, view):
     )
     proof["parts"] = {}
     with tempfile.TemporaryDirectory(dir=root / "stills") as tmp:
-        for n, decoded in stills.items():
+
+        def render(n, shot):
             dest = root / "stills" / f"{view.name}-{n}.png"
             new = Path(tmp) / dest.name
-            command = capture.native_command(args, instant(plan, n), picture=new)
+            command = capture.native_command(args, shot, picture=new)
             with (root / "logs" / f"{dest.stem}.log").open("w") as log:
                 subprocess.run(command, stderr=log, stdout=log, check=True, timeout=120)
-            detail = compare(new, decoded, scene.size)
-            if dest.exists() and sha(dest) != detail[2]:
+            return new
+
+        for n, decoded in stills.items():
+            new = render(n, instant(plan, n))
+            proof["parts"][str(n)] = compare(new, decoded, scene.size)
+        if scene.later:
+            proof["later"] = {
+                str(n): sha(render(n, shot))
+                for n, shot in scene.later_shots(view).items()
+            }
+        for new in Path(tmp).glob("*.png"):
+            dest = root / "stills" / new.name
+            if dest.exists() and sha(dest) != sha(new):
                 raise ValueError(f"Existing picture differs at {dest.name}")
-            proof["parts"][str(n)] = detail
         for new in Path(tmp).glob("*.png"):
             new.replace(root / "stills" / new.name)
     dest = root / "checks" / (view.name + ".json")
@@ -582,10 +609,10 @@ def confirm(args, scene, view):
     )
 
 
-def picture(root, name, frame, label, proof, size):
+def picture(root, name, frame, label, digest, size):
     source = root / "stills" / f"{name}-{frame}.png"
     small = root / "thumbs" / f"{source.stem}.webp"
-    if sha(source) != proof["parts"][str(frame)][2]:
+    if sha(source) != digest:
         raise ValueError(f"Still differs at {source.name}")
     with Image.open(source) as image:
         if image.size != size:
@@ -616,6 +643,9 @@ def camera(root, scene, view, pack):
         or proof["repeated"]
         or not 0 < proof["max_gop_frames"] <= RATE
         or set(proof["parts"]) != {str(n) for n in scene.samples}
+        or (
+            "later" in proof and set(proof["later"]) != {str(n) for n, _ in scene.later}
+        )
         or any(
             len(entry) != 3 + len(scene.panels)
             or any(not 0 <= error < 3 for error in (entry[0], *entry[3:]))
@@ -631,9 +661,15 @@ def camera(root, scene, view, pack):
         "cue": view.cue,
         "movie": str(movie.relative_to(root)),
         "stills": [
-            picture(root, view.name, n, label, proof, scene.size)
+            picture(root, view.name, n, label, proof["parts"][str(n)][2], scene.size)
             for n, label in view.marks
         ],
+        "later": [
+            picture(root, view.name, n, label, proof["later"][str(n)], scene.size)
+            for n, label in scene.later
+        ]
+        if "later" in proof
+        else [],
         "samples": view.exposures,
         "sampling": scene.sampling,
         "shutter": shot.get("shutter", 0),
