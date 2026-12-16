@@ -280,6 +280,28 @@ The 126° shutter takes 64 samples per frame from 8 to 10 seconds and 14 to 16 s
 
 For `--only`, choose `stillness`, `stillness-shore`, `stillness-open` or `stillness-open-shore`. Append `-portrait` to any of these for the upright composition. Both formats record silent 60 fps video. The checks decode all 11,520 frames at 768 × 432 or 432 × 768 and compare fresh pictures on both sides of each recording boundary.
 
+## Full span
+
+The left screen ends at the trees. The right screen reaches the water. In **The Great Crow**, follow the light under the brow as the flock lifts a wing. In **The Stillness**, follow the tips of the feathers beneath the cyan one.
+
+The [comparison](span.py) uses two [native players](../../native/README.md) with the same pack. Set `WINDWARD` to a separate build of revision `33f62af18b054422a97f59b241e516ae4e7c9549` and `PLAYER` to the current executable. Start with an empty output directory. To continue live, place the current [WebGL flight](../../FLIGHT.md) there as **The Fjord.html** before assembly. Add **CREDITS.txt** there to include a credit link.
+
+```sh
+python -m screening.span "$OUTPUT" --windward "$WINDWARD" --binary "$PLAYER" --pack "$PACK"
+cp screening/check-span.mjs "$TOOLS/"
+node "$TOOLS/check-span.mjs" "$OUTPUT"
+```
+
+Use `--codec h264_nvenc` for a compatible hardware encoder. The default uses libx264. To rebuild just the guide after adding the browser player or credits, run `python -m screening.span "$OUTPUT" --assemble --pack "$PACK"`. Assembly checks that each set of four films came from one player. The two players must differ and all eight films must use the same pack. If the directory contains **fjord** or **Fjord.pack**, those have to match the Full span player and pack. The [controls check](#check-the-controls) uses jsdom.
+
+Open **Full span.html** and try the following views.
+
+- `#great/480/flight/span/desk` opens at the turn. Press **B** for the earlier framing. Try **Whole canvas** to see what falls below the landscape screen. The film draws the entire 2784 × 1536 rectangle. **Both screens** shows the 1920 × 1080 left region and the 864 × 1536 right region aligned at the top. A narrow line marks their join. **Landscape** and **Portrait** isolate the individual views.
+- `#still/210/shore/span/desk` shows the bank from shore. **C** changes camera at the same instant. **From start** plays the approach. **R** returns to the turn. Step with the arrow keys and pause to bookmark the current frame. A reduced motion preference starts on shore unless a bookmark selects the camera.
+- **Continue live** keeps the time and camera. **Both screens** opens in a continuous WebGL canvas. An individual screen keeps its crop. **Before** uses the current browser renderer with no panel selected for the turn. **Full span** supplies the left screen for framing. **Open Sky** keeps the clock and lets the birds fly freely. Reduced motion can change that flight.
+
+The Great Crow lasts 16 seconds and The Stillness lasts seven. Their middle frames coincide with frames 8,174 and 67,351 of [the same visit](#the-long-return). Both cameras use the world clock with no opening cue. Each film runs at 60 fps with eight exposures over 126° of shutter. The Stillness uses 64 exposures in the second before and after the central two seconds, which use 128. The check decodes every frame and compares 216 fresh pictures across the eight films. A film can show where a wing goes at a join. Check live presentation timing separately on the intended displays.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.

@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Full span · The Fjord</title>
+  <style>
+    :root { color-scheme:dark; font:15px/1.45 system-ui,sans-serif; color:#eef1f2; background:#091016; --ice:#98e2e7; --mute:#abbbc6; --edge:#33414d; --dawn:#f6d4af; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    main { width:min(94%,max(950px,134vh),2260px); margin:clamp(14px,2vh,32px) auto 36px; }
+    header, nav, footer, .rail, .views, .clock, .end { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; }
+    header,.views,footer { justify-content:space-between; }
+    header { margin-bottom:16px; }
+    header div { display:flex; gap:15px; align-items:baseline; flex-wrap:wrap; }
+    header span { letter-spacing:.23em; font-size:11px; font-weight:650; text-transform:uppercase; color:var(--mute); }
+    h1, h2 { font:normal clamp(28px,3.4vw,49px)/1.07 Georgia,serif; letter-spacing:-.02em; margin:0; }
+    button, select, input { font:inherit; color:inherit; accent-color:var(--ice); cursor:pointer; }
+    button, select { min-height:38px; background:transparent; border:1px solid var(--edge); font-size:14px; padding:6px 13px; border-radius:5px; }
+    button:hover, select:hover { border-color:var(--mute); }
+    button[aria-pressed=true] { color:#c2f2f4; background:#1a333e; border-color:#5996a0; }
+    option { background:#14232e; }
+    a { color:var(--dawn); text-underline-offset:4px; text-decoration-thickness:1px; }
+    :focus-visible { outline:2px solid var(--ice); outline-offset:4px; }
+    nav { gap:6px; }
+    [hidden] { display:none !important; }
+    figure { margin:0; }
+    #stage { display:grid; place-items:center; background:#05090d; }
+    #crop { --ratio:calc(29 / 16); width:100%; position:relative; overflow:hidden; aspect-ratio:var(--ratio); }
+    #stage[data-view=wide] #crop { --ratio:calc(16 / 9); }
+    #stage[data-view=tall] #crop { --ratio:calc(9 / 16); max-width:42vh; }
+    #stage:fullscreen { width:100vw; height:100vh; background:#000; }
+    #stage:fullscreen #crop { width:min(100vw,calc(100vh * var(--ratio))); max-width:none; }
+    #image { position:absolute; inset:0; cursor:pointer; }
+    #image img, #image video { width:100%; height:100%; position:absolute; inset:0; object-fit:fill; }
+    #stage[data-view=wide] #image { width:145%; height:calc(100% * 64 / 45); }
+    #stage[data-view=tall] #image { left:auto; width:calc(100% * 29 / 9); }
+    #stage[data-view=desk] #image { clip-path:polygon(0 0,100% 0,100% 100%,calc(100% * 20 / 29) 100%,calc(100% * 20 / 29) 70.3125%,0 70.3125%); }
+    #stage[data-view=desk] #image::after { content:""; position:absolute; inset:0 auto 0 calc(100% * 20 / 29 - 1px); width:3px; background:#05090d; }
+    #stage:not(:fullscreen)[data-view=desk] { background:transparent; }
+    #stage:fullscreen + figcaption { display:none; }
+    figure { position:relative; }
+    figcaption { padding:18px 0 4px; }
+    h2 { font-size:clamp(24px,2.72vw,46px); color:var(--dawn); }
+    p { color:var(--mute); max-width:58ch; margin:8px 0 0; }
+    @media(min-width:850px) {
+      #stage[data-view=desk] + figcaption { position:absolute; bottom:0; left:0; padding:0 22px 0 0; width:66%; height:29.6875%; display:flex; flex-direction:column; justify-content:center; }
+      figcaption p { font-size:clamp(15px,1.15vw,22px); }
+    }
+    .rail { padding:14px 0; border-bottom:1px solid var(--edge); }
+    .rail input { width:100px; flex:1; margin:0; min-height:36px; }
+    button:disabled, select:disabled, input:disabled { opacity:.55; cursor:default; }
+    #play { background:var(--dawn); color:#111a22; border-color:var(--dawn); min-width:86px; font-weight:600; }
+    .clock { color:var(--mute); font:13px ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+    .clock output { color:#eff5fa; }
+    .views { margin:16px 0; }
+    .end { gap:8px; }
+    .end select { min-width:138px; }
+    footer { margin-top:15px; padding:14px 0 0; border-top:1px solid var(--edge); color:var(--mute); font-size:14px; }
+    footer nav { gap:12px 20px; }
+    #notice { margin:0; color:var(--dawn); }
+    details { font-size:14px; color:var(--mute); max-width:76ch; margin-top:18px; }
+    details p { max-width:inherit; }
+    summary { cursor:pointer; color:var(--ice); }
+    @media(min-width:850px) and (max-height:790px) {
+      main { width:min(94%,max(790px,calc((100vh - 212px) * 29 / 16))); }
+      header { margin-bottom:10px; }
+      .views { margin:10px 0; }
+    }
+    @media(max-width:660px) {
+      main { width:93%; }
+      header { gap:14px; }
+      button, select { font-size:13px; padding:6px 10px; }
+      .rail { gap:8px; }
+      .rail input { flex-basis:100%; order:-1; }
+      .clock { margin-left:auto; }
+      .clock span { display:none; }
+      #play { min-width:68px; }
+      .clock { order:2; width:100%; }
+      footer nav { gap:12px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Full span</h1><span>The Fjord</span></div>
+    <nav aria-label="Passage">
+      <button data-scene="great">The Great Crow</button>
+      <button data-scene="still">The Stillness</button>
+    </nav>
+  </header>
+  <figure>
+    <div id="stage" data-view="desk">
+      <div id="crop">
+        <div id="image"><img id="poster" alt=""></div>
+      </div>
+    </div>
+    <figcaption>
+      <h2 id="name"></h2>
+      <p id="note"></p>
+    </figcaption>
+  </figure>
+  <div class="rail">
+    <button id="play">Play</button>
+    <button id="start">From start</button>
+    <input type="range" id="position" aria-label="Frame" min="0" value="0">
+    <div class="clock"><output for="position" id="frame"></output><span>60 fps</span></div>
+    <button id="turn">The turn</button>
+    <button id="full">Full screen</button>
+  </div>
+  <div class="views">
+    <nav aria-label="Framing">
+      <button data-build="original">Before</button>
+      <button data-build="span">Full span</button>
+    </nav>
+    <nav aria-label="Camera">
+      <button data-camera="flight">In flight</button>
+      <button data-camera="shore">From shore</button>
+    </nav>
+    <div class="end">
+      <select id="view" aria-label="Visible area">
+        <option value="desk">Both screens</option>
+        <option value="wide">Landscape</option>
+        <option value="tall">Portrait</option>
+        <option value="canvas">Whole canvas</option>
+      </select>
+      <select id="rate" aria-label="Playback speed">
+        <option value="1">1×</option>
+        <option value="0.5">½×</option>
+        <option value="0.25">¼×</option>
+      </select>
+    </div>
+  </div>
+  <p id="notice" role="status"></p>
+  <footer>
+    <nav id="stream" aria-label="Live flight">
+      <a id="live" target="_blank" rel="noopener">Continue live ↗</a>
+      <a id="open" target="_blank" rel="noopener">Open Sky ↗</a>
+    </nav>
+    <nav aria-label="Files">
+      <a id="picture" target="_blank" rel="noopener">Turn still</a>
+      <a id="movie" target="_blank" rel="noopener">Film</a>
+      <a href="checks/span.json">Shot record</a>
+      __LINKS__
+    </nav>
+  </footer>
+  <details>
+    <summary>How to watch</summary>
+    <p>The two screens share a top edge. The space under the wide one has no display. Choose Whole canvas to see what would fall into that space.</p>
+    <p>Use B to compare the flight paths at the same instant. C changes camera. Space plays or pauses. Use the arrow keys for single frames, R for the turn and F for full screen. Pause to bookmark a frame.</p>
+    <p id="how">Continue live follows the same moment in WebGL. Both screens open as one uninterrupted canvas. Landscape and Portrait open their own crop. Open Sky leaves out the transformations. Your browser’s reduced motion setting can change the live flight.</p>
+  </details>
+</main>
+<script>
+  const clips = __VIEWS__
+  const options = __OPTIONS__
+  const id = (name) => document.getElementById(name)
+  id('stream').hidden = id('how').hidden = !options.live
+  const image = id('image')
+  const poster = id('poster')
+  const position = id('position')
+  const choices = {
+    scene: ['great', 'still'],
+    camera: ['flight', 'shore'],
+    build: ['span', 'original'],
+    view: ['desk', 'wide', 'tall', 'canvas'],
+  }
+  const fixed = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const wall = {
+    desk: '0,0,2784,1536',
+    canvas: '0,0,2784,1536',
+    wide: '0,0,1920,1080',
+    tall: '1920,0,864,1536',
+  }
+  const notes = {
+    great: {
+      span: 'Follow the bill towards the light. A sliver of sky appears under the lowered brow as the wing sweeps over the trees.',
+      original: 'Follow the low wing as it reaches the bottom of the wide screen. Choose Whole canvas to see the rest of the stroke.',
+      canvas: 'The bill passes over the ridge. Look at the low wing against the mountain, then choose Both screens to see how much disappears.',
+      tall: 'The right screen looks across the lake to a waterfall. Watch for the first birds to reach this side of the valley.',
+    },
+    still: {
+      span: 'Watch the single cyan feather as the Witness banks. Keep an eye on a distant crow as the flock begins to move again.',
+      original: 'Watch the tips of the long feathers. As the Witness banks, they disappear below the wide screen.',
+      canvas: 'The Witness banks at the centre of the picture. Compare the long feathers below the cyan one with the view on Both screens.',
+      tall: 'The right screen holds the other crows in the air. Watch for the first wings to move as the Witness passes on the left.',
+    },
+  }
+  let state, clip, video, frame, stored, playing = false, pending = false
+  let attempt = 0, loaded = false, failed = false
+  function caption() {
+    const { scene, view, build } = state
+    const text = notes[scene]
+    const detail = view === 'tall' ? 'tall' : view === 'canvas' && build === 'original' ? 'canvas' : build
+    id('note').textContent = poster.alt = text[detail]
+  }
+  function read() {
+    const [scene, at, camera, build, view] = location.hash.slice(1).split('/')
+    const select = (key, value, fallback) => choices[key].includes(value) ? value : fallback
+    return {
+      scene: select('scene', scene, 'great'),
+      camera: select('camera', camera, fixed ? 'shore' : 'flight'),
+      build: select('build', build, 'span'),
+      view: select('view', view, 'desk'),
+      at: /^\d+$/.test(at) ? Number(at) : null,
+    }
+  }
+  function remember() {
+    stored = '#' + [state.scene, frame, state.camera, state.build, state.view].join('/')
+    if (location.hash !== stored) location.replace(stored)
+  }
+  function show(n) {
+    frame = Math.min(clip.frames - 1, Math.max(0, n))
+    position.value = frame
+    id('frame').value = (frame / 60).toFixed(2) + ' s'
+    position.setAttribute('aria-valuetext', 'Frame ' + frame + ', ' + (frame / 60).toFixed(2) + ' seconds')
+    poster.hidden = playing || frame !== clip.peak
+    if (!options.live) return
+    const area = '&wall=' + wall[state.view] + ',2784,1536'
+    const focus = state.build === 'span' ? '&portrait=0,0,1920,1080' : ''
+    const lock = state.camera === 'shore' ? '&locked' : ''
+    const url = 'The%20Fjord.html#from=' + (clip.start + frame / 60).toFixed(8) + area + focus + lock
+    id('live').href = url
+    id('open').href = url + '&natural'
+  }
+  function pause() {
+    attempt++
+    pending = playing = false
+    video.pause()
+    id('play').textContent = frame === clip.frames - 1 ? 'Replay' : 'Play'
+    show(frame)
+    remember()
+  }
+  function fallback(message) {
+    failed = true
+    show(clip.peak)
+    pause()
+    for (const name of ['play', 'start', 'position', 'turn', 'rate']) id(name).disabled = true
+    id('notice').textContent = message
+  }
+  function seek(n) {
+    if (failed) return
+    show(n)
+    if (loaded) video.currentTime = (frame + 0.06) / 60
+    if (!playing) pause()
+  }
+  function play() {
+    if (failed) return
+    if (frame === clip.frames - 1) seek(0)
+    id('play').textContent = 'Pause'
+    if (!loaded) {
+      pending = true
+      return
+    }
+    id('notice').textContent = ''
+    playing = true
+    poster.hidden = true
+    video.playbackRate = Number(id('rate').value)
+    const ticket = ++attempt
+    video.play().catch(() => {
+      if (ticket !== attempt) return
+      pause()
+      id('notice').textContent = 'Playback paused. Try Play again or open Film in a local player.'
+    })
+  }
+  function toggle() {
+    if (playing || pending) pause()
+    else play()
+  }
+  function readTime(time) {
+    if (playing && !video.seeking && Number.isFinite(time))
+      show(Math.floor(time * 60 + 0.0001))
+  }
+  function change(next, resume = false) {
+    if (video) {
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+      video.remove()
+    }
+    loaded = failed = playing = false
+    for (const name of ['play', 'start', 'position', 'turn', 'rate']) id(name).disabled = false
+    state = next
+    const { scene, camera, build, view, at } = state
+    clip = clips[[build, scene, camera].join('-')]
+    position.max = clip.frames - 1
+    id('name').textContent = scene === 'great' ? 'The Great Crow' : 'The Stillness'
+    caption()
+    id('stage').dataset.view = view
+    id('view').value = view
+    for (const key of ['camera', 'scene', 'build']) {
+      for (const b of document.querySelectorAll('[data-' + key + ']'))
+        b.setAttribute('aria-pressed', String(b.dataset[key] === state[key]))
+    }
+    id('notice').textContent = ''
+    id('movie').href = clip.film
+    id('picture').href = clip.still
+    poster.src = clip.poster
+    const target = document.createElement('video')
+    target.playsInline = target.muted = true
+    target.preload = 'auto'
+    target.setAttribute('aria-label', id('name').textContent + ', ' + (camera === 'shore' ? 'fixed camera' : 'moving camera'))
+    video = target
+    image.prepend(video)
+    show(at ?? clip.peak)
+    pause()
+    target.onloadedmetadata = () => {
+      if (target !== video || failed) return
+      if (!Number.isFinite(video.duration) || Math.abs(video.duration - clip.frames / 60) > 0.02) {
+        fallback('The film length differs from its shot record. Showing the turn still.')
+        return
+      }
+      loaded = true
+      const start = pending
+      seek(frame)
+      if (start) play()
+    }
+    target.onerror = () => {
+      if (video !== target) return
+      fallback('This browser could not load the local H.264 film. Showing the turn still. Open Film in a local player.')
+    }
+    target.onended = () => {
+      if (video !== target) return
+      show(clip.frames - 1)
+      pause()
+    }
+    if (target.requestVideoFrameCallback) {
+      const update = (_, data) => {
+        if (target !== video) return
+        if (Math.abs(video.currentTime - data.mediaTime) < 0.25) readTime(data.mediaTime)
+        target.requestVideoFrameCallback(update)
+      }
+      target.requestVideoFrameCallback(update)
+    } else target.ontimeupdate = () => {
+      if (video === target) readTime(video.currentTime)
+    }
+    video.src = clip.film
+    video.load()
+    if (resume) play()
+  }
+  function choose(key, value) {
+    if (value === state[key]) return
+    const resume = playing || pending
+    change({ ...state, [key]: value, at: key === 'scene' ? (resume ? 0 : null) : frame }, resume)
+  }
+  for (const key of ['camera', 'scene', 'build']) {
+    for (const b of document.querySelectorAll('[data-' + key + ']'))
+      b.onclick = () => choose(key, b.dataset[key])
+  }
+  id('view').onchange = (e) => {
+    state.view = id('stage').dataset.view = e.target.value
+    caption()
+    show(frame)
+    remember()
+  }
+  id('rate').onchange = (e) => { video.playbackRate = Number(e.target.value) }
+  id('play').onclick = image.onclick = toggle
+  id('start').onclick = () => {
+    pause()
+    seek(0)
+    play()
+  }
+  id('turn').onclick = () => { pause(); seek(clip.peak) }
+  position.oninput = () => {
+    const next = Number(position.value)
+    pause()
+    seek(next)
+  }
+  for (const a of document.links) a.addEventListener('click', pause)
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await id('stage').requestFullscreen()
+    } catch {
+      id('notice').textContent = 'Full screen is unavailable in this window.'
+    }
+  }
+  id('full').onclick = fullscreen
+  document.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.target.matches?.('input, select, summary') || (event.key === ' ' && event.target.matches?.('button'))) return
+    const key = event.key.toLowerCase()
+    if (key === ' ') toggle()
+    else if (key === 'b') choose('build', state.build === 'span' ? 'original' : 'span')
+    else if (key === 'c') choose('camera', state.camera === 'flight' ? 'shore' : 'flight')
+    else if (key === 'f') fullscreen()
+    else if (key === 'r') id('turn').click()
+    else if (key === 'arrowright' || key === 'arrowleft') {
+      pause()
+      seek(frame + (key === 'arrowright' ? 1 : -1))
+    } else return
+    event.preventDefault()
+  })
+  window.onhashchange = () => { if (location.hash !== stored) change(read()) }
+  change(read())
+</script>
+</body>
+</html>
