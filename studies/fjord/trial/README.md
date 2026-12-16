@@ -110,6 +110,19 @@ python3 separation.py "$RUN/portrait72" portrait
 
 [Compare the visible world times](separation.py) for any trial with feedback on two or more panels. The script holds each picture from its presentation timestamp until the next one on that panel. A discarded frame leaves the last picture in place. Measurement starts when every panel has presented a picture and ends at the earliest final presentation. This includes pictures submitted separately. The gap runs from the earliest to the latest world time on display. `same_pct` is the percentage of that interval for which every panel shows the same instant. Each percentile gives the smallest gap covering at least that fraction of the measured time. A brief gap counts less than a long one even if both involve the same number of frames. Compare the gap with the speed of the bird crossing the join.
 
+To inspect a particular movement, set a window in world seconds. These commands follow the bank in The Stillness from one second before the turn to one second after.
+
+```sh
+python3 windows.py "$PLAYER" "$PACK" "$RUN/bank" --layouts pair --moment 1329.5166666666667 --warmup 30 --seconds 60 --feedback
+python3 separation.py "$RUN/bank" pair --window 1388.5166667 1390.5166667 --gap-ms 8
+```
+
+The first panel defines both boundaries. Each falls on the first presentation at or beyond the given world time. The interval includes the first boundary and excludes the last. The other panels keep their own presentation times, including a picture already on screen at the start. Choose times inside the common measured period.
+
+With `--gap-ms`, `apart_pct` counts only time when the difference between poses exceeds the chosen threshold. A hold lasts until the difference returns to or below the threshold, even if the pictures change. The report counts holds, counts those longer than 16 ms and gives the longest duration. The 8 ms example is roughly half a frame at 60 fps. Neither value is a visibility limit.
+
+`longest_picture` gives the first set of unchanged pictures held longest above the threshold. The timestamps are in nanoseconds on the feedback clock. Use each panel’s `world_s` with the same layout, seed, pack, camera and settings to render the two poses separately. A reconstruction from the log cannot show when a physical display changed.
+
 ### A moving join in real time
 
 Run [the live crossing](live_crossing.py) with a matching sampler and pack. Each camera follows the same Witness as the fixed-step join test. The output is a directory for one pair of rates. The default is two 4K60 views with three passes per camera.

@@ -1,14 +1,17 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from separation import measure, separation
+from separation import from_trial, measure, separation, visible_gaps, world_window
 
 
 class PanelTime(unittest.TestCase):
     def test_split_submissions_and_a_discard_preserve_the_last_picture(self):
         with tempfile.TemporaryDirectory() as folder:
-            work = Path(folder)
+            root = Path(folder)
+            work = root / "pair"
+            work.mkdir()
             (work / "windows.csv").write_text(
                 "panel,frame,elapsed_ms,interval_ms,width,height,paths,detail,world_s,submission\n"
                 + "".join(
@@ -35,6 +38,19 @@ class PanelTime(unittest.TestCase):
             self.assertAlmostEqual(result["mean_ms"], (2 * 24 + 12 * 7 + 8 * 6) / 37)
             self.assertEqual(result["p95_ms"], 12)
             self.assertEqual(result["maximum_ms"], 12)
+            summary = {
+                "layouts": {"pair": {"panels": [{"mode": mode}] * 2}},
+                "warmup": 0.01,
+                "seconds": 0.05,
+            }
+            (root / "summary.json").write_text(json.dumps(summary))
+            self.assertEqual(from_trial(root, "pair"), result)
+            detail = from_trial(root, "pair", bounds=(0.03, 0.05), threshold_ms=6)
+            self.assertEqual(detail["gaps"]["holds"], 2)
+            self.assertAlmostEqual(detail["gaps"]["apart_pct"], 30)
+            self.assertEqual(
+                detail["gaps"]["longest_picture"]["world_s"], [0.03, 0.022]
+            )
             feedback.write_text(feedback.read_text().replace(events[3], ""))
             with self.assertRaisesRegex(ValueError, "Missing presentation"):
                 measure(work, [mode, mode], 0.01, 0.05)
@@ -105,3 +121,80 @@ class PanelTime(unittest.TestCase):
         ):
             with self.subTest(other=other), self.assertRaises(ValueError):
                 separation(first, other)
+
+    def test_a_gap_can_persist_across_several_changes_of_picture(self):
+        left = [(0, 11), (2, 11.012), (5, 11.020), (9, 11.034), (17, 11.04)]
+        right = [(1, 11), (7, 11.020), (11, 11.034), (12, 11.049), (16, 11.05)]
+        gaps = visible_gaps(left, right, threshold_ms=8)
+        self.assertEqual(gaps["holds"], 3)
+        self.assertAlmostEqual(gaps["apart_pct"], 1100 / 15)
+        self.assertAlmostEqual(gaps["longest_ms"], 5e-6)
+        self.assertEqual(gaps["over_16ms"], 0)
+        self.assertEqual(
+            gaps["longest_picture"],
+            {
+                "from_ns": 12,
+                "until_ns": 16,
+                "gap_ms": 15,
+                "world_s": [11.034, 11.049],
+            },
+        )
+
+    def test_window_follows_first_panels_presentations_and_clips_the_hold(self):
+        a = [(0, 1), (10, 1.02), (20, 1.04), (32, 1.06), (48, 1.08)]
+        b = [(1, 1), (15, 1.02), (22, 1.06), (42, 1.08), (50, 1.1)]
+        c = [(4, 1), (14, 1.02), (35, 1.04), (39, 1.06), (53, 1.08)]
+        region = world_window(a, b, c, bounds=(1.015, 1.06))
+        self.assertEqual(separation(*region)["duration_s"], 22e-9)
+        gaps = visible_gaps(*region, threshold_ms=20)
+        self.assertAlmostEqual(gaps["apart_pct"], 1000 / 22)
+        self.assertEqual(gaps["longest_picture"]["world_s"], [1.04, 1.06, 1.02])
+        self.assertEqual(gaps["longest_picture"]["from_ns"], 22)
+        self.assertEqual(gaps["longest_picture"]["until_ns"], 32)
+        self.assertEqual(gaps["threshold_ms"], 20)
+        high = visible_gaps(*region, threshold_ms=40)
+        self.assertEqual(high["holds"], 0)
+        self.assertEqual(high["longest_ms"], 0)
+        self.assertIsNone(high["longest_picture"])
+        for bounds in [
+            (1, 1.06),
+            (0.98, 1.02),
+            (1.01, 1.018),
+            (1.075, 1.2),
+            (1.06, 1.06),
+            (1.04, 1.02),
+            (float("nan"), 1.08),
+        ]:
+            with self.subTest(bounds=bounds), self.assertRaises(ValueError):
+                world_window(a, b, c, bounds=bounds)
+
+    def test_strict_thresholds_do_not_count_equal_clocks_or_roundoff(self):
+        a = [
+            (0, 267.0),
+            (16_000_000, 267.024),
+            (32_000_000, 267.047),
+            (60_000_000, 267.056),
+        ]
+        b = [
+            (0, 267.008),
+            (16_000_000, 267.034),
+            (32_000_000, 267.047),
+            (60_000_000, 267.056),
+        ]
+        gaps = visible_gaps(a, b, threshold_ms=8)
+        self.assertEqual(
+            (gaps["holds"], gaps["longest_ms"], gaps["over_16ms"]), (1, 16, 0)
+        )
+        whole = visible_gaps(a, b, threshold_ms=0)
+        self.assertEqual(
+            (whole["holds"], whole["longest_ms"], whole["over_16ms"]), (1, 32, 1)
+        )
+        self.assertEqual(whole["longest_picture"]["from_ns"], 0)
+        self.assertEqual(visible_gaps(a, a, threshold_ms=0)["apart_pct"], 0)
+        for threshold in (-1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                visible_gaps(a, b, threshold_ms=threshold)
+        with self.assertRaises(ValueError):
+            visible_gaps(a, [(60_000_000, 1), (70_000_000, 2)], threshold_ms=0)
+        with self.assertRaises(ValueError):
+            world_window(a, [(0, 1), (1, 0.9)], bounds=(267, 267.02))
