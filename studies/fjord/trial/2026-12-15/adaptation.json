@@ -1,0 +1,143 @@
+{
+  "executable": "e796555cf37b1232885414616bc0471be4c3d246a7b8343c5f3acffb437e741b",
+  "pack": "9e772dbce3afeb49de4cc1548375f4bd1b402f322382ea14bcadfbd8ab5c18d7",
+  "refresh": 180,
+  "windows": [
+    {
+      "size": [
+        7680,
+        4320
+      ],
+      "detail": "Full",
+      "target_fps": 180.0,
+      "first": 1,
+      "last": 360,
+      "elapsed_s": 3.24402,
+      "world_s": 3.27648,
+      "observed_at_s": 0.0,
+      "presented": 359,
+      "discarded": 1,
+      "average_fps": 110.83131120548292,
+      "p99_ms": 9.93467
+    },
+    {
+      "size": [
+        7680,
+        4320
+      ],
+      "detail": "Medium",
+      "target_fps": 180.0,
+      "first": 420,
+      "last": 720,
+      "elapsed_s": 2.69781,
+      "world_s": 2.69844,
+      "observed_at_s": 3.81265,
+      "presented": 301,
+      "discarded": 0,
+      "average_fps": 111.20102541846049,
+      "p99_ms": 9.6777
+    },
+    {
+      "size": [
+        7680,
+        4320
+      ],
+      "detail": "Low",
+      "target_fps": 180.0,
+      "first": 780,
+      "last": 1080,
+      "elapsed_s": 2.58663,
+      "world_s": 2.58684,
+      "observed_at_s": 7.02981,
+      "presented": 301,
+      "discarded": 0,
+      "average_fps": 115.96492882089485,
+      "p99_ms": 10.88074
+    },
+    {
+      "size": [
+        7680,
+        4320
+      ],
+      "detail": "Low",
+      "target_fps": 90.0,
+      "first": 1140,
+      "last": 1440,
+      "elapsed_s": 3.33327,
+      "world_s": 3.33332,
+      "observed_at_s": 10.27519,
+      "presented": 301,
+      "discarded": 0,
+      "average_fps": 89.9929677065224,
+      "p99_ms": 11.78251
+    },
+    {
+      "size": [
+        1280,
+        720
+      ],
+      "detail": "Low",
+      "target_fps": 90.0,
+      "first": 1500,
+      "last": 2160,
+      "elapsed_s": 7.33327,
+      "world_s": 7.33336,
+      "observed_at_s": 14.28628,
+      "presented": 661,
+      "discarded": 0,
+      "average_fps": 89.98100957337029,
+      "p99_ms": 12.17862
+    },
+    {
+      "size": [
+        1280,
+        720
+      ],
+      "detail": "Low",
+      "target_fps": 180.0,
+      "first": 2220,
+      "last": 3600,
+      "elapsed_s": 7.66721,
+      "world_s": 7.66672,
+      "observed_at_s": 21.96958,
+      "presented": 1381,
+      "discarded": 0,
+      "average_fps": 180.02348620057538,
+      "p99_ms": 6.64828
+    },
+    {
+      "size": [
+        1280,
+        720
+      ],
+      "detail": "Medium",
+      "target_fps": 180.0,
+      "first": 3660,
+      "last": 5040,
+      "elapsed_s": 7.66624,
+      "world_s": 7.66669,
+      "observed_at_s": 29.96959,
+      "presented": 1381,
+      "discarded": 0,
+      "average_fps": 180.01056115701073,
+      "p99_ms": 6.20905
+    },
+    {
+      "size": [
+        1280,
+        720
+      ],
+      "detail": "Full",
+      "target_fps": 180.0,
+      "first": 5100,
+      "last": 5520,
+      "elapsed_s": 2.33342,
+      "world_s": 2.33336,
+      "observed_at_s": 37.96958,
+      "presented": 421,
+      "discarded": 0,
+      "average_fps": 179.9952111245536,
+      "p99_ms": 6.24673
+    }
+  ]
+}

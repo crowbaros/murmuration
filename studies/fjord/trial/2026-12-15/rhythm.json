@@ -1,0 +1,142 @@
+{
+  "days": [
+    {
+      "free": 166,
+      "great": 29,
+      "plume": 77,
+      "passage": 27,
+      "still": 49,
+      "eclipse": 20,
+      "inversion": 40,
+      "leviathan": 6,
+      "awakening": 2
+    },
+    {
+      "free": 163,
+      "great": 23,
+      "plume": 85,
+      "passage": 29,
+      "still": 37,
+      "eclipse": 15,
+      "inversion": 51,
+      "leviathan": 10,
+      "awakening": 2
+    },
+    {
+      "free": 155,
+      "great": 23,
+      "plume": 87,
+      "passage": 32,
+      "still": 42,
+      "eclipse": 14,
+      "inversion": 48,
+      "leviathan": 11,
+      "awakening": 4
+    },
+    {
+      "free": 152,
+      "great": 29,
+      "plume": 82,
+      "passage": 25,
+      "still": 50,
+      "eclipse": 14,
+      "inversion": 50,
+      "leviathan": 8,
+      "awakening": 7
+    },
+    {
+      "free": 142,
+      "great": 23,
+      "plume": 84,
+      "passage": 32,
+      "still": 52,
+      "eclipse": 20,
+      "inversion": 50,
+      "leviathan": 8,
+      "awakening": 4
+    },
+    {
+      "free": 158,
+      "great": 28,
+      "plume": 87,
+      "passage": 21,
+      "still": 47,
+      "eclipse": 12,
+      "inversion": 47,
+      "leviathan": 13,
+      "awakening": 3
+    },
+    {
+      "free": 162,
+      "great": 23,
+      "plume": 79,
+      "passage": 29,
+      "still": 52,
+      "eclipse": 12,
+      "inversion": 44,
+      "leviathan": 12,
+      "awakening": 3
+    }
+  ],
+  "counts": {
+    "free": 1098,
+    "great": 178,
+    "plume": 581,
+    "passage": 195,
+    "still": 329,
+    "eclipse": 107,
+    "inversion": 330,
+    "leviathan": 68,
+    "awakening": 25
+  },
+  "distinctSeeds": 7238,
+  "signature": [
+    "great",
+    "passage",
+    "eclipse",
+    "leviathan",
+    "awakening"
+  ],
+  "signatures": 573,
+  "gapSeconds": {
+    "shortest": 535.2799639768782,
+    "median": 1009.7966426187195,
+    "longest": 2949.8721877481876
+  },
+  "openFlight": {
+    "start": 4880,
+    "end": 6080,
+    "anchors": [
+      {
+        "at": 4963.545594714156,
+        "motif": "eclipse",
+        "seed": 3841600544
+      },
+      {
+        "at": 5220.401161219147,
+        "motif": "free",
+        "seed": 70697709
+      },
+      {
+        "at": 5425.097627889246,
+        "motif": "free",
+        "seed": 3041221318
+      },
+      {
+        "at": 5610.767721138922,
+        "motif": "free",
+        "seed": 417296733
+      },
+      {
+        "at": 5803.780532528064,
+        "motif": "great",
+        "seed": 3849862316
+      },
+      {
+        "at": 6047.1909275087855,
+        "motif": "plume",
+        "seed": 1843820947
+      }
+    ]
+  }
+}
