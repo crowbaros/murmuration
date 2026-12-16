@@ -55,18 +55,21 @@ def separation(*tracks):
     return result
 
 
-def measure(folder, modes, warmup, seconds):
+def presented_tracks(folder, modes, warmup, seconds):
     windows, _, callbacks = measured_panels(
         folder / "windows.csv", modes, warmup, seconds, folder / "feedback.csv"
     )
-    tracks = [
+    return [
         [
             (time, float(row["world_s"]))
             for row, time, _, _ in presented_frames(w, callbacks)
         ]
         for w in windows
     ]
-    return separation(*tracks)
+
+
+def measure(folder, modes, warmup, seconds):
+    return separation(*presented_tracks(folder, modes, warmup, seconds))
 
 
 def from_trial(root, layout):

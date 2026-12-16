@@ -220,6 +220,40 @@ python3 minute_pairs.py "$PLAYER" "$PACK" "$RUN/minutes.json" "$RUN/shore-minute
 
 Each minute includes an initial frame for measuring movement and 60 further frames, one per second. Compare hashes of the 60 full-size RGBA pictures at matching offsets. Reduce RGB to one tenth of each dimension by area. Measure the root mean square difference between the pictures and between their one-second changes. A constant brightness shift can affect the first measure while leaving the second at zero. The contact sheets show seconds 1, 30 and 60 of both minutes.
 
+### Twenty minutes across two displays
+
+To follow [The Long Return](screening/README.md#the-long-return) past the end of the film, start a minute earlier for warmup. The measured visit starts near world second 267. It uses two adjacent 4K60 virtual outputs. Start with the same pack and player for all four runs.
+
+```bash
+measure_long_return() {
+  python3 windows.py "$PLAYER" "$PACK" "$RUN/visit-$1" \
+    --layouts pair --moment 207 --warmup 60 --seconds 1200 \
+    --feedback --sensors --baseline 60 --cap "$2" "${@:3}"
+}
+measure_long_return full-60 60
+measure_long_return quiet-30 30 --natural
+measure_long_return full-30 30
+measure_long_return quiet-60 60 --natural
+```
+
+Use Bash for the commands above. Run each visit separately and keep rendering and encoding jobs idle. The 30 fps cap gives the same wingbeat fewer pictures. Compare visible world times on the two outputs, frame intervals, quality changes and the board energy above each idle baseline. `--natural` suppresses spectacles while keeping the world clock and the moving camera.
+
+Run [the trace reader](visit_trace.py) after the trials. It divides a paired run with presentation feedback and power readings into ten-second intervals. Change `full-60` to read a different visit.
+
+```bash
+python3 visit_trace.py "$RUN/visit-full-60" > "$RUN/full-60.csv"
+```
+
+Agreement starts at the first instant both panels have shown a measured picture. A discarded submission leaves the prior picture visible. The trace splits each hold across the intervals it overlaps. `common_ns` counts the shared time, `same_ns` counts the time on matching poses and `different_pct` gives the share on different poses. Each frame gap goes to the interval of its later presentation. The outer intervals include any presentations beyond the shared range. `peak_ms` is the longest gap on either panel, blank if no gap ends in the interval. `outside` counts gaps over 1.25 frame budgets on the two panels together. Each panel uses the lower of its refresh rate and the player cap. Power readings use a separate clock from the end of warmup, so their alignment to a picture is approximate.
+
+To see the middle of a ten-second interval, add five to `begin_s` and use that many seconds into the visit. This example renders a single sample at 02:15 on the visit clock. Add `--natural` for Open Sky.
+
+```bash
+"$PLAYER" still --pack "$PACK" --moment 0 --at "$((267 + 135))" \
+  --size 7680x2160 --panels 3840x2160+0+0,3840x2160+3840+0 \
+  --portrait-area 3840x2160+0+0 --output "$RUN/visit-135.png"
+```
+
 ### Density
 
 Use an isolated copy for the [density trial](density.py). The [trial patch](density.patch) adds an input to the shared QuickJS director and leaves the shaders and original flight intact. It applies only to this build. One bank has the original three streams, with 100,000 paths between them. Each additional bank draws the same turn with three new seeds. The scouts and foreground cast keep their paths. This measures the cost of paths with heavy overlap, including planning and draw calls. It cannot tell us how many birds a person can distinguish.
