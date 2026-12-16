@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from builds import sha
+from visit_trace import STEP
 
 from . import audit, capture, theatre
 from .shots import RATE
@@ -494,6 +495,18 @@ def long_return(natural):
 
 
 LONG_RETURN = (long_return(False), long_return(True))
+TIMELINE = "Twenty minutes.html"
+VISIT_MARKS = (
+    LONG_RETURN[0].cameras[0].marks[2][0],
+    LONG_RETURN[0].cameras[0].marks[-1][0],
+    *(n for n, _ in LONG_RETURN[0].later),
+)
+
+
+def visit_offset(scene):
+    return round((scene.start - LONG_RETURN[0].start) * scene.rate)
+
+
 UHD_RETURN = tuple(
     replace(
         scene,
@@ -790,14 +803,25 @@ def gallery(root, pack, programme="witness"):
         if (root / name).is_file():
             companion = name
     crossing = PROGRAMMES["stillness"][0] + ".html"
+    related = []
+    visit = None
+    if programme.startswith("long-return"):
+        related.append(("One and Many.html", "One and Many"))
+    if programme in COMPANIONS and (root / TIMELINE).is_file():
+        related.append((TIMELINE, "Twenty minutes"))
+        visit = {
+            "file": TIMELINE,
+            "origin": visit_offset(scenes[0]),
+            "marks": VISIT_MARKS,
+            "step": STEP * scenes[0].rate,
+        }
     theatre.page(
         root,
         "witness.html",
         title + ".html",
         data,
-        related=(("One and Many.html", "One and Many"),)
-        if programme.startswith("long-return")
-        else (),
+        related=related,
+        visit=visit,
         commands=commands,
         title=title,
         matched=programme in COMPANIONS,

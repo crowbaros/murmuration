@@ -254,6 +254,27 @@ The camera measures the near eye and bill on the perched mesh and the birds carr
 
 One 2560 × 1440 frame holds all four 1280 × 720 views at 60 fps. The top row moves with the camera. The bottom row uses the shore camera. Each column has its own starting time in the visit. The recorder checks 44 independent still renders against the tracked crops, checks the encoded views against the same frames and decodes the whole film for repeated neighbours. The positions and comparisons are in `checks/one-and-many.json`.
 
+#### Twenty minutes
+
+Follow the flock long after the three-minute film ends. Choose **The Passage** at 15:21. Press **S** to keep the time and see Open Sky. Choose **From shore** to watch the birds against a fixed horizon, or **Enter live flight** to follow them. Both links need the matching WebGL study in the folder at assembly time.
+
+Drag across the graph or step through it with the arrow keys. Every ten seconds a full 7680 × 2160 panorama shows the midpoint of that interval. The seven named moments use the panorama film’s shutter and composition. Their live links start twelve seconds before the picture. Bookmark a view to keep its sky, moment and measurement. Try `#return/8174/poses` and `#open/67351/power`.
+
+When a film covers the selected instant, its link above the picture shows the time in the visit. Open **4K at 02:16** for the low brow or **Portrait at 18:42** for the bank. The film pauses on the same frame in the selected sky. A reduced motion preference chooses the shore camera. Outside the recorded passages, the film links return to the start of that sky.
+
+From any of these films, choose **Twenty minutes** to inspect the ten seconds around the paused frame. The graph keeps the measurement you selected, even if you switched between the panorama and 4K or between landscape and portrait. It shows the midpoint of that interval. At a named moment it shows that exact instant in the panorama.
+
+Build the panorama and record [the four visits](../README.md#twenty-minutes-across-two-displays) with its player and pack. The [reader](timeline.py) expects `visit-full-60`, `visit-quiet-30`, `visit-full-30` and `visit-quiet-60` under `$RUN`. To prepare the pictures separately before measuring, run the first command with `--stills-only` in place of `--runs "$RUN"`. Keep the renderer idle during each measured flight.
+
+```sh
+python -m screening.timeline "$OUTPUT" --binary "$PLAYER" --pack "$PACK" --runs "$RUN"
+python -m screening.witness "$OUTPUT" --long-return --assemble --pack "$PACK"
+cp screening/check-timeline.mjs "$TOOLS/"
+node "$TOOLS/check-timeline.mjs" "$OUTPUT"
+```
+
+Open **Twenty minutes.html**. Reassemble each available film page with `--long-return-4k`, `--stillness` or `--stillness-portrait` in place of `--long-return`. Run the timeline command again after adding films. The [controls check](#check-the-controls) follows each picture and all three measurements in both skies. The pictures are separate renders at corresponding times. The graph uses presentation feedback and power samples from the live runs. See `checks/trace.csv` for the ten-second readings and `checks/visit.json` for the render hashes.
+
 #### One 4K screen
 
 The same visit also has a 16:9 composition. Watch the crow come down over the water at 00:17, then look at how much sky the flock occupies at 02:16.23. The player renders all 3840 × 2160 pixels as one view. It uses the same sky, time and camera cues as the panorama. The approach and departure use 128 samples per frame from 12 to 20 seconds and 32 to 36 seconds. On the ledge between them, 32 samples keep the feather edges steady as the camera moves. Other frames use eight. The shutter still covers 126° of each frame.

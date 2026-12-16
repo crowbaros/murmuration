@@ -124,6 +124,17 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   assert.equal(el('live').hidden, !browser)
   assert.equal(el('clock').hidden, !browser)
   assert.equal(el('command').hidden, !commands)
+  const visit = Array.from(el('related').querySelectorAll('a')).find((a) =>
+    a.pathname.endsWith('/Twenty%20minutes.html'),
+  )
+  assert.equal(!!visit, matched && present('Twenty minutes.html'))
+  if (visit) {
+    const frame = n + (stillness ? 66631 : 0)
+    const point = [1515, 8174, 67351].includes(frame)
+      ? frame
+      : Math.floor(frame / 600) * 600 + 300
+    assert.equal(visit.hash, '#' + [shot.natural ? 'open' : 'return', point, 'power'].join('/'))
+  }
   if (paused)
     assert.equal(
       w.location.hash,
@@ -438,6 +449,21 @@ for (const [hash, reduced, expected] of links) {
   e.meta()
   assert.equal(e.w.location.hash, expected)
   e.w.close()
+}
+if (matched && present('Twenty minutes.html')) {
+  for (const mode of ['power', 'poses', 'gap', 'other']) {
+    const n = stillness ? 720 : 8174
+    const e = context('?metric=' + mode + '#open/' + n, true, true)
+    e.meta()
+    const metric = mode === 'other' ? 'power' : mode
+    const search = metric === 'power' ? '' : '?metric=' + metric
+    const link = e.el('related').querySelector('a[href*="Twenty%20minutes.html"]')
+    assert.equal(link.hash, '#open/' + (stillness ? 67351 : n) + '/' + metric)
+    if (present(otherFile)) assert.equal(e.el('companion').search, search)
+    if (long && present('The Stillness.html')) assert.equal(e.el('pass').search, search)
+    assert.equal(e.el('live').search, '')
+    e.w.close()
+  }
 }
 assert.deepEqual(errors, [])
 console.log(

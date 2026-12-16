@@ -542,6 +542,11 @@
       const content = __VIEWS__
       const options = __OPTIONS__
       const $ = (id) => document.getElementById(id)
+      const visit = options.visit
+      const timeline = visit && $('related').querySelector(`a[href="${encodeURI(visit.file)}"]`)
+      const metric = new URLSearchParams(location.search).get('metric')
+      const reading = timeline && ['poses', 'gap'].includes(metric) ? metric : 'power'
+      const query = reading === 'power' ? '' : '?metric=' + reading
       const video = $('movie'),
         poster = $('poster'),
         scrub = $('scrub'),
@@ -653,8 +658,17 @@
         const samples = span ? span[2] : camera.samples
         const moment = film.moment
         $('live').href = flight(at)
+        if (timeline) {
+          const frame = visit.origin + n
+          const point = visit.marks.includes(frame)
+            ? frame
+            : (Math.floor(frame / visit.step) + 0.5) * visit.step
+          const hash = '#' + [film.natural ? 'open' : 'return', point, reading].join('/')
+          if (timeline.hash !== hash) timeline.hash = hash
+        }
         if (options.companion)
-          $('companion').href = options.companion + '#' + [chapter, n, camera.key].join('/')
+          $('companion').href =
+            options.companion + query + '#' + [chapter, n, camera.key].join('/')
         $('photo').href = best.full
         $('photo').textContent = (side ? 'Panorama at ' : 'Still at ') + precise(best.n) + ' ↗'
         const args =
@@ -819,7 +833,7 @@
         if (options.crossing) {
           const sky = film.natural ? 'open' : 'still'
           $('crossing').hidden = false
-          $('pass').href = options.crossing + '#' + [sky, 0, c.key].join('/')
+          $('pass').href = options.crossing + query + '#' + [sky, 0, c.key].join('/')
           $('pass').textContent =
             (film.natural ? 'Watch the crossing in Open Sky' : 'Watch The Stillness') +
             ' in 4K · 24 seconds ↗'

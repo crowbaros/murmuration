@@ -300,20 +300,51 @@ class Witness(unittest.TestCase):
             self.assertIn('"companion": "The Stillness.html"', tall.read_text())
             self.assertIn('"companionLabel": "Landscape', tall.read_text())
 
-    def test_only_the_long_return_links_to_the_two_glances_when_present(self):
+    def test_only_films_from_the_same_visit_link_to_available_studies(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch("screening.witness.camera", return_value={}),
         ):
             root = Path(tmp)
-            href = 'href="One%20and%20Many.html"'
-            witness.gallery(root, "pack", "long-return")
-            self.assertNotIn(href, (root / "The Long Return.html").read_text())
-            (root / "One and Many.html").touch()
-            for name, (title, _) in witness.PROGRAMMES.items():
-                witness.gallery(root, "pack", name)
-                page = (root / (title + ".html")).read_text()
-                self.assertEqual(page.count(href), int(name.startswith("long-return")))
+            glances = 'href="One%20and%20Many.html"'
+            timeline = 'href="Twenty%20minutes.html"'
+            for study in (None, "Twenty minutes.html", "One and Many.html"):
+                if study:
+                    (root / study).touch()
+                for name, (title, _) in witness.PROGRAMMES.items():
+                    witness.gallery(root, "pack", name)
+                    page = (root / (title + ".html")).read_text()
+                    long = name.startswith("long-return")
+                    matched = long or name.startswith("stillness")
+                    self.assertEqual(
+                        page.count(timeline), int(matched and study is not None)
+                    )
+                    settings = json.loads(
+                        page.split("const options = ")[1].splitlines()[0]
+                    )
+                    if matched and study is not None:
+                        self.assertEqual(
+                            settings["visit"],
+                            {
+                                "file": "Twenty minutes.html",
+                                "origin": 0 if long else 66631,
+                                "step": 600,
+                                "marks": [
+                                    1515,
+                                    8174,
+                                    20505,
+                                    30629,
+                                    43795,
+                                    55295,
+                                    67351,
+                                ],
+                            },
+                        )
+                    else:
+                        self.assertIsNone(settings["visit"])
+                    self.assertEqual(
+                        page.count(glances), int(long and study == "One and Many.html")
+                    )
 
     def test_later_flight_offers_the_recorded_pass_when_present(self):
         with (
