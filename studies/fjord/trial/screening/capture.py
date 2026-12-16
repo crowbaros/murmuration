@@ -205,6 +205,9 @@ def native_command(args, shot, *, picture=None):
     if "panels" in shot:
         panels = ",".join(f"{w}x{h}+{x}+{y}" for x, y, w, h in shot["panels"])
         cmd.extend(["--panels", panels])
+    if "portrait_area" in shot:
+        x, y, w, h = shot["portrait_area"]
+        cmd.extend(["--portrait-area", f"{w}x{h}+{x}+{y}"])
     if shot["locked"]:
         cmd.append("--locked")
     if shot.get("exposures", 1) > 1:

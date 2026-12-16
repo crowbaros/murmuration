@@ -6,8 +6,9 @@ import assert from 'node:assert/strict'
 
 const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
 const folder = process.argv[2]
-const returns = process.argv.includes('--returns')
-const title = returns ? 'The Return' : 'The Witness'
+const pair = process.argv.includes('--pair')
+const returns = pair || process.argv.includes('--returns')
+const title = pair ? 'Into the light' : returns ? 'The Return' : 'The Witness'
 const file = path.join(folder, title + '.html')
 const source = fs.readFileSync(file, 'utf8')
 const present = (n) => fs.existsSync(path.join(folder, n))
@@ -33,6 +34,7 @@ const shots = returns
       ['stroke', 'shore', 'shore'],
       ['stroke', 'detail', 'detail'],
     ]
+if (pair) for (const shot of shots) shot[2] = 'pair-' + shot[2]
 const read = (stem) =>
   JSON.parse(fs.readFileSync(path.join(folder, 'films', stem + '.json'), 'utf8')).shot
 const context = (start, reduced, feedback) => {
@@ -62,7 +64,10 @@ const context = (start, reduced, feedback) => {
     }
   const meta = () => {
     const stem = path.basename(fileURLToPath(video.src), '.mp4')
-    Object.defineProperty(video, 'duration', { value: read(stem).frames / 60, configurable: true })
+    Object.defineProperty(video, 'duration', {
+      value: read(stem).frames / 60,
+      configurable: true,
+    })
     video.onloadedmetadata()
   }
   const key = (k) =>
@@ -75,7 +80,7 @@ const context = (start, reduced, feedback) => {
   return { el, video, w, meta, key, go }
 }
 let checks = 0
-function verify(e, chapter, lens, stem, shot, n, paused = true) {
+function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   const { el, video, w } = e
   assert(video.src.endsWith('/films/' + stem + '.mp4'))
   assert.equal(el('clip').href, video.src)
@@ -85,7 +90,19 @@ function verify(e, chapter, lens, stem, shot, n, paused = true) {
   assert.equal(el('live').hidden, !browser)
   assert.equal(el('clock').hidden, !browser)
   assert.equal(el('command').hidden, !commands)
-  if (paused) assert.equal(w.location.hash, '#' + [chapter, n, lens].join('/'))
+  if (paused)
+    assert.equal(
+      w.location.hash,
+      '#' + [chapter, n, lens, panel].filter((x) => x !== '').join('/'),
+    )
+  assert.equal(el('panels').hidden, !pair)
+  assert(el('info').textContent.includes(shot.width + ' × ' + shot.height))
+  if (pair) {
+    assert.equal(el('scene').dataset.panel, panel)
+    const active = el('panels').querySelectorAll('[aria-pressed="true"]')
+    assert.equal(active.length, 1)
+    assert.equal(active[0].dataset.panel, panel)
+  }
   const offset = shot.at + n / shot.fps
   const at = 1797347401
   const url = new URL(el('live').href)
@@ -96,11 +113,24 @@ function verify(e, chapter, lens, stem, shot, n, paused = true) {
     assert.equal(Number(params.get('seed')), shot.seed)
     assert.equal(Number(params.get('moment')), shot.moment)
   } else {
-    assert.deepEqual([...params.keys()], ['from'])
+    assert.deepEqual([...params.keys()], pair ? ['from', 'wall', 'portrait'] : ['from'])
     assert(url.hash.startsWith('#from='))
   }
   assert.equal(Number(params.get('from')), shot.moment + offset)
   const clock = transport(params, false, at)
+  const crop =
+    panel === 'left'
+      ? shot.panels[0]
+      : panel === 'right'
+        ? shot.panels[1]
+        : [0, 0, shot.width, shot.height]
+  if (pair) {
+    assert.deepEqual(clock.options.wall, [...crop, shot.width, shot.height])
+    assert.deepEqual(clock.options.portrait, [0, 0, 0.5, 1])
+  } else {
+    assert.equal(clock.options.wall, undefined)
+    assert.equal(clock.options.portrait, undefined)
+  }
   assert.equal(Boolean(clock.options.cue), Boolean(shot.cue))
   assert.equal(clock.options.locked, shot.locked)
   for (const t of [0, 0.75, 782])
@@ -120,6 +150,24 @@ function verify(e, chapter, lens, stem, shot, n, paused = true) {
     assert(!args.includes(''))
     assert.equal(args.includes('--locked'), shot.locked)
     assert.equal(Number(arg('at')), offset)
+    if (id === 'png') {
+      assert.equal(arg('size'), shot.width + 'x' + shot.height)
+      assert.equal(args.includes('--panels'), pair)
+      assert.equal(args.includes('--portrait-area'), pair)
+      assert.equal(args.includes('--panel-size'), !!panel)
+      if (pair) {
+        const format = ([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y
+        assert.equal(arg('panels'), (panel ? [crop] : shot.panels).map(format).join(','))
+        assert.equal(arg('portrait-area'), format(shot.portrait_area))
+        if (panel) assert.equal(arg('panel-size'), '1920x1080')
+      }
+    } else {
+      assert(args.includes('--paused'))
+      assert.equal(args.includes('--span'), pair)
+      assert.equal(args.includes('--fullscreen'), !pair)
+      assert(!args.includes('--portrait-area'))
+      assert(!args.includes('--panels'))
+    }
     if (id === 'png' && shot.exposures > 1) {
       for (const k of ['fps', 'exposures', 'shutter']) assert.equal(Number(arg(k)), shot[k])
     } else assert(!args.includes('--exposures'))
@@ -134,6 +182,31 @@ for (const [chapter, lens, stem] of shots) {
     meta()
     const test = (n, paused) => verify(e, chapter, lens, stem, shot, n, paused)
     test(0)
+    if (pair) {
+      const views = ['', 'left', 'right']
+      go(1515)
+      const progress = video.currentTime
+      for (const i of [1, 2, 0]) {
+        el('panels').children[i].click()
+        verify(e, chapter, lens, stem, shot, 1515, true, views[i])
+        assert.equal(video.currentTime, progress)
+      }
+      el('run').click()
+      key('p')
+      assert(video.running)
+      verify(e, chapter, lens, stem, shot, 1515, false, 'left')
+      key('c')
+      meta()
+      assert.equal(el('scene').dataset.panel, 'left')
+      key('c')
+      meta()
+      el('run').click()
+      verify(e, chapter, lens, stem, shot, 1515, true, 'left')
+      key('p')
+      verify(e, chapter, lens, stem, shot, 1515, true, 'right')
+      key('p')
+      test(1515)
+    }
     for (const b of el('steps').children) {
       b.click()
       const n = Number(el('scrub').value)
@@ -197,6 +270,12 @@ const links = returns
       ['#unknown/10/deep', false, '#sky/10/flight'],
       ['#stroke/9000/detail', true, '#stroke/899/detail'],
     ]
+links.push([
+  '#moon/1419/shore/right',
+  false,
+  pair ? '#moon/1419/shore/right' : returns ? '#moon/1419/shore' : '#sky/1419/shore',
+])
+if (pair) links.push(['#return/112/flight/centre', false, '#return/112/flight'])
 for (const [hash, reduced, expected] of links) {
   const e = context(hash, reduced, true)
   e.meta()

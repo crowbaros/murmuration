@@ -234,15 +234,27 @@
         overflow: hidden;
         cursor: pointer;
         margin: 0;
-        aspect-ratio: 2.4;
         border-radius: var(--radius);
         background: #080d12;
+      }
+      #frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: var(--aspect);
+        overflow: hidden;
+      }
+      body.pair {
+        width: min(94%, 235vh);
+      }
+      body.cropped {
+        width: min(94%, 130vh);
       }
       #scene video,
       #scene img {
         position: absolute;
-        inset: 0;
-        width: 100%;
+        top: 0;
+        left: var(--offset);
+        width: var(--coverage);
         height: 100%;
         object-fit: contain;
       }
@@ -250,6 +262,10 @@
         border-radius: 0;
         display: flex;
         align-items: center;
+        justify-content: center;
+      }
+      #scene:fullscreen #frame {
+        width: min(100%, calc(100vh * var(--aspect)));
       }
       .tools {
         gap: 13px;
@@ -316,8 +332,9 @@
       }
       .steps button img {
         width: 100%;
-        aspect-ratio: 2.4;
+        aspect-ratio: var(--aspect);
         object-fit: cover;
+        object-position: var(--edge);
         border-radius: calc(0.7 * var(--radius));
         opacity: 0.86;
       }
@@ -394,11 +411,18 @@
     <main>
       <div class="choices">
         <div class="cameras" id="cameras" role="group" aria-label="Camera"></div>
+        <div class="cameras" id="panels" role="group" aria-label="Visible area" hidden>
+          <button data-panel="">Panorama</button>
+          <button data-panel="left">Left</button>
+          <button data-panel="right">Right</button>
+        </div>
         <span class="spec" id="spec"></span>
       </div>
       <div id="scene" tabindex="0" role="button" aria-label="Play or pause">
-        <video playsinline muted preload="metadata" id="movie"></video>
-        <img id="poster" alt="The Witness on the ledge" />
+        <div id="frame">
+          <video playsinline muted preload="metadata" id="movie"></video>
+          <img id="poster" alt="The Witness on the ledge" />
+        </div>
       </div>
       <div id="status" role="alert" hidden></div>
       <div class="tools">
@@ -418,20 +442,28 @@
       </div>
       <details id="command" hidden>
         <summary>Return to this instant in the native player</summary>
-        <p>
+        <p id="soloHelp">
           Run in this folder. Press Space to let the flight continue. Use <code>--span</code> in
-          place of <code>--fullscreen</code> to watch across displays. Time returns to its ordinary
-          pace when a slow shot opens in the living scene.
+          place of <code>--fullscreen</code> to watch across displays. Time returns to its
+          ordinary pace when a slow shot opens in the living scene.
+        </p>
+        <p id="pairHelp" hidden>
+          Run in this folder to span your displays. Press Space to continue. The player fits the
+          picture to your desk. The browser and PNG keep the selected part of the film.
         </p>
         <pre id="native"></pre>
         <p>
-          To keep the selected frame in the film’s original composition, choose an unused PNG name.
+          To keep the selected frame in the film’s original composition, choose an unused PNG
+          name.
         </p>
         <pre id="png"></pre>
       </details>
       <footer id="fine">
         <span id="info"></span>
-        <span>Space to play · ← → one frame · C camera · F full screen</span>
+        <span
+          >Space to play · ← → one frame · C camera<span id="panelKey" hidden> · P panel</span>
+          · F full screen</span
+        >
         <span id="related"
           ><a id="clock" hidden href="The%20Fjord.html">Join the clock</a>__LINKS__</span
         >
@@ -455,7 +487,11 @@
       const end = () => content[chapter].frames
       const maxFrame = () => end() - 1
       const active = (item, on) => item.setAttribute('aria-pressed', String(on))
+      const panels = Array.from($('panels').children)
       let chapter = keys[0],
+        side = '',
+        geometry = '',
+        capture = '',
         angle = 0,
         n = 0,
         playing = false,
@@ -466,17 +502,53 @@
         stored = ''
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       function commit() {
-        const hash = '#' + [chapter, n, current().key].join('/')
+        const hash = '#' + [chapter, n, current().key].join('/') + (side ? '/' + side : '')
         stored = hash
         if (location.hash !== hash) location.replace(hash)
       }
       function read() {
-        const [key, pos, view] = location.hash.slice(1).split('/')
+        const [key, pos, view, panel] = location.hash.slice(1).split('/')
         const id = keys.includes(key) ? key : keys[0]
         const cams = content[id].cameras
         let index = cams.findIndex((c) => c.key === view)
         if (index < 0) index = reduced ? Math.min(cams.length - 1, 1) : 0
-        return [id, index, /^\d{1,8}$/.test(pos) ? Number(pos) : 0]
+        return [id, index, /^\d{1,8}$/.test(pos) ? Number(pos) : 0, false, panel || '']
+      }
+      function crop(film) {
+        if (side) return film.panels[side === 'left' ? 0 : 1]
+        return [0, 0, ...film.size]
+      }
+      function frame(panel) {
+        const film = content[chapter]
+        const pair = film.panels.length === 2
+        side = pair && ['left', 'right'].includes(panel) ? panel : ''
+        scene.dataset.panel = side
+        $('panels').hidden = $('panelKey').hidden = $('pairHelp').hidden = !pair
+        $('soloHelp').hidden = pair
+        for (const button of panels) active(button, button.dataset.panel === side)
+        const [x, , width, height] = crop(film)
+        document.body.classList.toggle('pair', pair)
+        document.body.classList.toggle('cropped', Boolean(side))
+        const style = document.body.style
+        style.setProperty('--aspect', width / height)
+        style.setProperty('--edge', side || 'center')
+        style.setProperty('--offset', (-100 * x) / width + '%')
+        style.setProperty('--coverage', (100 * film.size[0]) / width + '%')
+        geometry = ''
+        capture = ' --size ' + film.size.join('x')
+        if (pair) {
+          const rect = ([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y
+          const view = crop(film)
+          const areas = side ? [view] : film.panels
+          geometry =
+            '&wall=' +
+            [...view, ...film.size].join(',') +
+            '&portrait=' +
+            film.portrait.join(',')
+          capture +=
+            ' --panels ' + areas.map(rect).join(',') + ' --portrait-area ' + rect(film.portrait)
+          if (side) capture += ' --panel-size ' + width + 'x' + height
+        }
       }
       function show(k, persist = false) {
         const film = content[chapter],
@@ -497,9 +569,9 @@
         const fixed = camera.locked ? '&locked' : ''
         const direction = camera.cue ? camera.cue + '&seed=9801&moment=' + moment + '&' : ''
         const base = direction + 'from=' + (moment + at) + fixed
-        $('live').href = 'The%20Fjord.html#' + base
+        $('live').href = 'The%20Fjord.html#' + base + geometry
         $('photo').href = best.full
-        $('photo').textContent = 'Still at ' + precise(best.n) + ' ↗'
+        $('photo').textContent = (side ? 'Panorama at ' : 'Still at ') + precise(best.n) + ' ↗'
         const args =
           (camera.cue ? ' --cue ' + camera.cue : '') +
           ' --moment ' +
@@ -508,11 +580,12 @@
           at +
           ' --seed 9801' +
           (camera.locked ? ' --locked' : '')
-        $('native').textContent = './fjord --adaptive' + args + ' --paused --fullscreen'
+        $('native').textContent =
+          './fjord --adaptive' + args + ' --paused ' + (geometry ? '--span' : '--fullscreen')
         $('png').textContent =
           './fjord still' +
           args +
-          ' --size 3840x1600' +
+          capture +
           (camera.samples > 1
             ? ' --fps ' +
               film.rate +
@@ -521,7 +594,11 @@
               ' --shutter ' +
               camera.shutter
             : '') +
-          (camera.cue ? ' --output Witness.png' : ' --output Return.png')
+          (geometry
+            ? ' --output Panorama.png'
+            : camera.cue
+              ? ' --output Witness.png'
+              : ' --output Return.png')
         if (persist) commit()
       }
       function toggleLabel() {
@@ -592,7 +669,7 @@
         target.append(btn)
         return btn
       }
-      function change(key, index, frame, run = false) {
+      function change(key, index, position, run = false, panel = side) {
         const version = ++sourceVersion
         video.pause()
         loaded = false
@@ -600,6 +677,7 @@
         playing = run
         chapter = key
         angle = index
+        frame(panel)
         $('status').hidden = true
         const film = content[chapter],
           c = current()
@@ -608,7 +686,9 @@
         $('description').textContent = c.caption
         $('clip').href = c.movie
         $('info').textContent =
-          'Vulkan · 3840 × 1600 · 60 fps' +
+          'Vulkan · ' +
+          film.size.join(' × ') +
+          ' · 60 fps' +
           (c.samples > 1 ? ' · ' + c.samples + ' samples · ' + c.shutter + '° shutter' : '')
         const cameras = $('cameras')
         cameras.replaceChildren()
@@ -657,9 +737,14 @@
         }
         video.src = c.movie
         scrub.max = maxFrame()
-        seek(frame)
+        seek(position)
         video.load()
       }
+      for (const button of panels)
+        button.onclick = () => {
+          frame(button.dataset.panel)
+          show(n, !playing)
+        }
       $('clock').hidden = $('live').hidden = !options.live
       $('command').hidden = !options.commands
       for (const key of keys)
@@ -739,6 +824,12 @@
             break
           case 'c':
             camera((angle + 1) % content[chapter].cameras.length)
+            break
+          case 'p':
+            if ($('panels').hidden) return
+            panels[
+              (panels.findIndex((b) => b.dataset.panel === side) + 1) % panels.length
+            ].click()
             break
           case 'f':
             if (!document.fullscreenEnabled) return

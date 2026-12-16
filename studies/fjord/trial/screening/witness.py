@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -14,8 +14,12 @@ from builds import sha
 from . import audit, capture, theatre
 from .shots import RATE
 
-CHECK_SIZE = 768, 320
 SIZE = 3840, 1600
+PAIR_SIZE = 3840, 1080
+
+
+def scaled(size, divisor):
+    return tuple(x // divisor for x in size)
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,14 @@ class Scene:
     section: int
     checks: tuple[int, ...]
     cameras: tuple[Camera, ...]
+    size: tuple[int, int] = SIZE
+
+    @property
+    def panels(self):
+        if self.size != PAIR_SIZE:
+            return []
+        w, h = self.size
+        return [[x, 0, w // 2, h] for x in (0, w // 2)]
 
     @property
     def samples(self):
@@ -54,13 +66,15 @@ class Scene:
             "cue": view.cue,
             "moment": self.moment,
             "at": self.start,
-            "width": SIZE[0],
-            "height": SIZE[1],
+            "width": self.size[0],
+            "height": self.size[1],
             "seed": 9801,
             "locked": view.fixed,
             "fps": self.rate,
             "frames": self.frames,
         }
+        if panels := self.panels:
+            result.update(panels=panels, portrait_area=panels[0])
         if view.exposures > 1:
             result.update(exposures=view.exposures, shutter=126)
         return result
@@ -382,6 +396,18 @@ RETURNS = (
 )
 
 
+PAIRS = tuple(
+    replace(
+        scene,
+        size=PAIR_SIZE,
+        cameras=tuple(
+            replace(view, name="pair-" + view.name) for view in scene.cameras
+        ),
+    )
+    for scene in RETURNS
+)
+
+
 def instant(plan, n):
     if not 0 <= n < plan["frames"]:
         raise ValueError("Frame is outside this recording")
@@ -401,19 +427,22 @@ def motion(frames):
     return result
 
 
-def compare(path, decoded):
+def compare(path, decoded, size=SIZE):
+    reduced = scaled(size, 5)
     with Image.open(path) as picture:
-        if picture.size != SIZE:
+        if picture.size != size or decoded.shape != (*reversed(reduced), 3):
             raise ValueError(f"Wrong picture size at {path.name}")
-        original = picture.convert("RGB").resize(CHECK_SIZE, Image.Resampling.LANCZOS)
+        original = picture.convert("RGB").resize(reduced, Image.Resampling.LANCZOS)
         delta = np.abs(np.array(original, dtype=np.int16) - decoded)
-    if delta.mean() >= 3:
+    regions = np.hsplit(delta, 2) if size == PAIR_SIZE else []
+    means = [round(float(region.mean()), 5) for region in (delta, *regions)]
+    if max(means) >= 3:
         raise ValueError(f"Frame differs at {path.name}")
-    return [round(float(delta.mean()), 5), int(delta.max()), sha(path)]
+    return [means[0], int(delta.max()), sha(path), *means[1:]]
 
 
 def sample(movie, scene, stills):
-    width, height = CHECK_SIZE
+    width, height = scaled(scene.size, 5)
     positions = scene.samples
     with audit.decode(movie, width, height) as stream:
         frames = audit.decoded_frames([stream], scene.frames, [width * height * 3])
@@ -429,6 +458,8 @@ def confirm(args, scene, view):
     movie = root / "films" / (view.name + ".mp4")
     plan = scene.shot(view)
     proof = audit.describe(movie, scene.frames)
+    if proof["pixels"] != f"{scene.size[0]}x{scene.size[1]}":
+        raise ValueError(f"Wrong recording size for {movie.name}")
     if proof["max_gop_frames"] > RATE:
         raise ValueError(f"Keyframes more than a second apart in {movie.name}")
     stills = {}
@@ -449,7 +480,7 @@ def confirm(args, scene, view):
             command = capture.native_command(args, instant(plan, n), picture=new)
             with (root / "logs" / f"{dest.stem}.log").open("w") as log:
                 subprocess.run(command, stderr=log, stdout=log, check=True, timeout=120)
-            detail = compare(new, decoded)
+            detail = compare(new, decoded, scene.size)
             if dest.exists() and sha(dest) != detail[2]:
                 raise ValueError(f"Existing picture differs at {dest.name}")
             proof["parts"][str(n)] = detail
@@ -467,15 +498,15 @@ def confirm(args, scene, view):
     )
 
 
-def picture(root, name, frame, label, proof):
+def picture(root, name, frame, label, proof, size):
     source = root / "stills" / f"{name}-{frame}.png"
     small = root / "thumbs" / f"{source.stem}.webp"
     if sha(source) != proof["parts"][str(frame)][2]:
         raise ValueError(f"Still differs at {source.name}")
     with Image.open(source) as image:
-        if image.size != SIZE:
+        if image.size != size:
             raise ValueError(f"Unexpected size for {source.name}")
-        image.convert("RGB").resize((960, 400), Image.Resampling.LANCZOS).save(
+        image.convert("RGB").resize(scaled(size, 4), Image.Resampling.LANCZOS).save(
             small, quality=93, method=6
         )
     return {
@@ -501,7 +532,11 @@ def camera(root, scene, view, pack):
         or proof["repeated"]
         or not 0 < proof["max_gop_frames"] <= RATE
         or set(proof["parts"]) != {str(n) for n in scene.samples}
-        or any(not 0 <= entry[0] < 3 for entry in proof["parts"].values())
+        or any(
+            len(entry) != 3 + len(scene.panels)
+            or any(not 0 <= error < 3 for error in (entry[0], *entry[3:]))
+            for entry in proof["parts"].values()
+        )
     ):
         raise ValueError(f"Check the recording and pictures for {view.name}")
     return {
@@ -512,23 +547,36 @@ def camera(root, scene, view, pack):
         "cue": view.cue,
         "movie": str(movie.relative_to(root)),
         "stills": [
-            picture(root, view.name, n, label, proof) for n, label in view.marks
+            picture(root, view.name, n, label, proof, scene.size)
+            for n, label in view.marks
         ],
         "samples": view.exposures,
         "shutter": shot.get("shutter", 0),
     }
 
 
-def gallery(root, pack, *, returns=False):
+def programme(returns, pair):
+    if pair:
+        return "Into the light", PAIRS
+    if returns:
+        return "The Return", RETURNS
+    return "The Witness", SCENES
+
+
+def gallery(root, pack, *, returns=False, pair=False):
     (root / "thumbs").mkdir(exist_ok=True)
     data = {}
-    for scene in RETURNS if returns else SCENES:
+    title, scenes = programme(returns, pair)
+    for scene in scenes:
         data[scene.key] = {
             "moment": scene.moment,
             "start": scene.start,
             "frames": scene.frames,
             "rate": scene.rate,
             "title": scene.title,
+            "size": scene.size,
+            "panels": scene.panels,
+            "portrait": scene.panels[0] if scene.panels else None,
             "cameras": [camera(root, scene, view, pack) for view in scene.cameras],
         }
     player = root / "fjord"
@@ -539,7 +587,6 @@ def gallery(root, pack, *, returns=False):
     )
     if commands and sha(root / "Fjord.pack") != pack:
         raise ValueError("The local player has a different pack")
-    title = "The Return" if returns else "The Witness"
     theatre.page(
         root, "witness.html", title + ".html", data, commands=commands, title=title
     )
@@ -551,7 +598,13 @@ def main():
     cli.add_argument("--pack", type=Path, required=True)
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--codec", choices=["libx264", "h264_nvenc"], default="libx264")
-    cli.add_argument(
+    selection = cli.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--pair",
+        action="store_true",
+        help="Record two visits across a pair of 1920 × 1080 panels",
+    )
+    selection.add_argument(
         "--returns",
         action="store_true",
         help="Record two visits on the ordinary world clock",
@@ -560,7 +613,7 @@ def main():
     mode.add_argument("--only", metavar="CAMERA")
     mode.add_argument("--assemble", action="store_true")
     args = cli.parse_args()
-    scenes = RETURNS if args.returns else SCENES
+    _, scenes = programme(args.returns, args.pair)
     cameras = [v.name for s in scenes for v in s.cameras]
     if args.only is not None and args.only not in cameras:
         cli.error("Choose a camera from " + ", ".join(cameras))
@@ -583,7 +636,7 @@ def main():
                 )
                 confirm(args, scene, view)
     if not args.only:
-        gallery(args.output, pack, returns=args.returns)
+        gallery(args.output, pack, returns=args.returns, pair=args.pair)
 
 
 if __name__ == "__main__":

@@ -69,6 +69,70 @@ class Witness(unittest.TestCase):
                 checks += len(scene.samples)
         self.assertEqual(checks, 312)
 
+    def test_the_pair_keeps_one_clock_and_one_portrait_across_the_join(self):
+        args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
+        names = {
+            view.name for s in witness.RETURNS + witness.SCENES for view in s.cameras
+        }
+        seen = set()
+        for wide, single in zip(witness.PAIRS, witness.RETURNS, strict=True):
+            self.assertEqual(wide.samples, single.samples)
+            self.assertEqual(wide.size, (3840, 1080))
+            self.assertEqual(single.size, (3840, 1600))
+            for view, source in zip(wide.cameras, single.cameras, strict=True):
+                self.assertNotIn(view.name, names | seen)
+                seen.add(view.name)
+                self.assertEqual(view.marks, source.marks)
+                plan = wide.shot(view)
+                self.assertEqual(plan, json.loads(json.dumps(plan)))
+                self.assertEqual(
+                    plan,
+                    dict(
+                        single.shot(source),
+                        height=1080,
+                        portrait_area=[0, 0, 1920, 1080],
+                        panels=[[0, 0, 1920, 1080], [1920, 0, 1920, 1080]],
+                    ),
+                )
+                for cmd in (
+                    capture.native_command(args, plan),
+                    capture.native_command(
+                        args, witness.instant(plan, 1026), picture=Path("pair.png")
+                    ),
+                ):
+                    self.assertEqual(cmd[cmd.index("--size") + 1], "3840x1080")
+                    self.assertEqual(
+                        cmd[cmd.index("--portrait-area") + 1], "1920x1080+0+0"
+                    )
+                    self.assertEqual(
+                        cmd[cmd.index("--panels") + 1], "1920x1080+0+0,1920x1080+1920+0"
+                    )
+        self.assertEqual(len(seen), 4)
+
+    def test_a_panorama_checks_each_side_and_preserves_its_shape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("stills", "thumbs"):
+                (root / name).mkdir()
+            path = root / "stills/pair-5.png"
+            wide = witness.PAIRS[0]
+            Image.new("RGB", wide.size, (18, 39, 55)).save(path)
+            decoded = np.full((216, 768, 3), (18, 39, 55), np.uint8)
+            detail = witness.compare(path, decoded, wide.size)
+            self.assertEqual(detail, [0, 0, sha(path), 0, 0])
+            info = witness.picture(
+                root, "pair", 5, "Light", {"parts": {"5": detail}}, wide.size
+            )
+            with Image.open(root / info["thumb"]) as thumb:
+                self.assertEqual(thumb.size, (960, 270))
+            for part in (0, 384):
+                broken = decoded.copy()
+                broken[:, part : part + 384] += 4
+                with self.assertRaisesRegex(ValueError, "Frame differs"):
+                    witness.compare(path, broken, wide.size)
+            with self.assertRaisesRegex(ValueError, "size"):
+                witness.compare(path, decoded)
+
     def test_the_return_page_keeps_the_original_gallery(self):
         with (
             tempfile.TemporaryDirectory() as temp,
@@ -83,6 +147,12 @@ class Witness(unittest.TestCase):
             self.assertIn("Under the Moon", page)
             self.assertNotIn("Last Gold", page)
             self.assertNotIn("__VIEWS__", page)
+            witness.gallery(root, "pack", pair=True)
+            self.assertEqual((root / "The Return.html").read_text(), page)
+            panorama = (root / "Into the light.html").read_text()
+            self.assertIn('"size": [3840, 1080]', panorama)
+            self.assertIn('"portrait": [0, 0, 1920, 1080]', panorama)
+            self.assertNotIn('"size": [3840, 1080]', page)
 
     def test_a_still_uses_world_time_including_the_last_exposure(self):
         args = SimpleNamespace(binary="fjord", pack="Fjord.pack")

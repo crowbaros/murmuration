@@ -200,6 +200,21 @@ Open **The Return.html**. Try `#return/1515/flight` or `#moon/1419/shore`. The f
 
 The camera names for `--only` are `return`, `return-shore`, `moon` and `moon-shore`. Use `--returns --assemble` with the matching pack to rebuild the page. The ordinary moving links carry just the time to the browser. The fixed links keep the ledge and lens too.
 
+### Into the light
+
+Watch the same two visits across a pair of 1920 × 1080 panels. The camera frames the eye and bill on the left as the Witness comes in to land. Water and distant flight continue to the right. The two halves share one clock. The view from shore holds the camera still.
+
+```sh
+python -m screening.witness "$OUTPUT" --pair --binary "$PLAYER" --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --pair
+```
+
+Open **Into the light.html**. Try `#return/1026/flight`, `#moon/1419/shore/left` or `#return/2018/flight/right`. Press **P** to see the panorama or either half without interrupting playback. Press **C** to change camera. A bookmark keeps the selected half. **Continue live** carries that view into the [browser](../../FLIGHT.md#a-return-on-the-clock) and the PNG command draws the same part of the picture. The original film and the five stills for each camera always show both halves. The native playback command spans the current displays and fits the camera to their layout.
+
+The four silent 3840 × 1080 films use the pace and shutter of The Return. The check reads all 12,000 frames at 768 × 216. For each of 312 independent pictures, the mean absolute error must stay below three levels in the whole picture and on each panel. The check records the two panel means after the full mean, peak and PNG digest. A single movie cannot measure the timing of two monitors. Use the [playback trials](../README.md#compare-live-players) to check delivery.
+
+Use `--pair --assemble` to rebuild this page. The camera names for `--only` are `pair-return`, `pair-return-shore`, `pair-moon` and `pair-moon-shore`. The three galleries use distinct filenames and can share one folder.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.
