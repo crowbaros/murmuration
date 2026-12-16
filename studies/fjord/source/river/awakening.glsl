@@ -53,7 +53,8 @@ vec3 awaken(float t, vec3 h) {
     float portrait = 1. - smoothstep(.71, 1.43, aspect);
     float dual = smoothstep(2.52, 3.1, aspect) * (1. - smoothstep(4.1, 4.85, aspect));
     float stacked = smoothstep(.64, .846, aspect) * (1. - smoothstep(.937, 1.17, aspect));
-    float span = clamp(aspect / .998, .356, 1.) * (1. - .19 * stacked);
+    bool framed = uShape.w > .0;
+    float span = framed ? uShape.w : clamp(aspect / .998, .356, 1.) * (1. - .19 * stacked);
     float mixed = mixedPanels(aspect);
     float scale = (2.27 + .13 * phase) * span;
     vec3 orbit = look(vec3(.0087, .0623 * side, -.0033), pitchAngle, yaw, tilt);
@@ -100,7 +101,8 @@ vec3 awaken(float t, vec3 h) {
     float west = .382 * along + .086 * sin(1.76 * wave) + .038 * key.y;
     float air = .239 + .093 * sin(wave) + .076 * cos(.191 * t + 1.48 * along) + .031 * strand.y;
     float folds = .162 * sin(3.09 * along - .179 * t) + .103 * strand.x + .017 * key.w;
-    vec3 flight = vec3(west, folds, air - .245) * span + vec3(.0, .0, .245 + .121 * stacked);
+    float approach = framed ? uWind.x - .212 * span : .245 + .121 * stacked;
+    vec3 flight = vec3(west, folds, air - .245) * span + vec3(.0, .0, approach);
     float sweep = 2.21 * head.y + .216 * key.x + .289 * (h.z - .5);
     float form = smoothstep(-12.76, -1.38, t - sweep);
     float stream = .5 + .5 * sin(149.5 * head.y + 39. * head.x + 16.1 * head.z);
@@ -111,7 +113,8 @@ vec3 awaken(float t, vec3 h) {
     float release = smoothstep(-.417, 8.39, t - delay);
     flight.z += release * span * (.174 * sin(8.1 * head.y + wave * .71) + .026 * strand.x);
     flight.y += .137 * span * release * tanh(2.1 * key.y);
-    float height = .457 + .017 * cos(.385 * t - .092) + .059 * dual + .121 * stacked;
+    float nod = .017 * cos(.385 * t - .092);
+    float height = framed ? uWind.x + span * nod : .457 + nod + .059 * dual + .121 * stacked;
     vec3 target = p * scale;
     target.z += height * (1. + target.y / lens);
     target.x += release * span * .112;
@@ -121,8 +124,8 @@ vec3 awaken(float t, vec3 h) {
     float pace = t - (1. - .611) * 8.61 * atan(t / 8.61);
     float pan = pace * uBand.z * lens / depth + .018 * span;
     float hold = envelope(t, -14., -3.1, 3.4, 14.);
-    float anticipate = .189 * portrait * span * yaw + .158 * mixed * yaw;
-    float offset = .611 * dual + portrait * uView.x - uBand.w * hold * anticipate;
+    float anticipate = framed ? .16 * span * yaw : .189 * portrait * span * yaw + .158 * mixed * yaw;
+    float offset = (framed ? uShape.z : .611 * dual + portrait * uView.x) - uBand.w * hold * anticipate;
     flock.x = uBand.w * (flock.x + pan) + offset * (1. + flock.y / lens);
     flock *= depth / lens;
     flock.y += depth;

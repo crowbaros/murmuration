@@ -3,7 +3,8 @@ from itertools import product
 import cv2 as cv
 import numpy as np
 
-from awakening_check import Tracks, socket, tip
+from awakening_check import Tracks, bill, brow, eye, mandibles, socket, tip
+from awakening_check import y as cheek
 from glide_check import Silhouette
 from scope import DRAFTS, Scope
 
@@ -115,6 +116,62 @@ def check_layouts(camera, tracks, bird):
             assert min(margins) > 0.02
 
 
+def gaze_layouts():
+    yield from layouts()
+    for width, height, cut in [
+        (1920, 1080, 817),
+        (7680, 2160, 3840),
+        (10240, 1440, 5120),
+    ]:
+        x = cut / width
+        yield (width, height), [x, 0, 1 - x, 1], [0, 0, x, 1]
+    yield (1080, 3840), [0, 0, 1, 0.5], [0, 0.5, 1, 0.5]
+
+
+def gaze_shots(camera, panel):
+    times = (-2.95, -2.45, -1.5, -0.5, 0.43, 1.78, 2.51, 3.15)
+    for seed, locked, t in product((4, 9, 13, 134, 243, 9801), (False, True), times):
+        yield (
+            (seed, locked, t),
+            camera.fetch(
+                22.4 + t, 1083, "awakening", seed, locked=locked, portrait=panel
+            ),
+        )
+    for view, t in product((None, "lookout", "profile"), times):
+        yield (
+            ("dusk", view, t),
+            camera.fetch(
+                386543.1333717696 + t, 0, view, locked=view is not None, portrait=panel
+            ),
+        )
+
+
+def check_gaze(camera, tracks):
+    camera.back.use()
+    ridge = skyline()
+    features = eye | brow | mandibles
+    assert features.sum() == 10440
+    for size, panel, other in gaze_layouts():
+        camera.size = size
+        margins = []
+        held = {}
+        for identity, shot in gaze_shots(camera, panel):
+            (band,) = [g for g in shot["flocks"] if g["uWind"][1] == 8]
+            uv, depth = tracks.positions(shot["common"], band)
+            face = uv[features]
+            area = max((panel, other), key=lambda box: clearance(face, box))
+            case = size, panel, identity
+            assert (depth[features] > 0.3).all(), case
+            assert inside(face, area).all(), case
+            assert held.setdefault(identity[:2], area) == area, case
+            margins.append(clearance(uv[eye | bill], area))
+            for side in (-1, 1):
+                pupil = np.median(uv[eye & (side * cheek > 0)], axis=0, keepdims=True)
+                assert sky_gap(pupil, shot["common"]["uWorld"], ridge) > 0.02, case
+        print("awakening", size, panel[:2], round(min(margins), 4), flush=True)
+        assert min(margins) > 0.02
+
+
 def motion(camera, tracks):
     camera.back.use()
     readings = []
@@ -146,6 +203,7 @@ def main():
     try:
         tracks = Tracks(camera)
         check_layouts(camera, tracks, Silhouette(camera.ctx))
+        check_gaze(camera, tracks)
         motion(camera, tracks)
     finally:
         camera.close()

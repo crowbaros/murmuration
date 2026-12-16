@@ -114,6 +114,9 @@ class LiveBookmarks(unittest.TestCase):
     def test_mixed_desktop_omits_panel_geometry_in_open_water(self):
         self.mixed_visit(["--moment", "140"], False)
 
+    def test_mixed_desktop_keeps_the_awakening_on_its_flight_path(self):
+        self.mixed_visit(["--moment", "386543.55"], True)
+
     def mixed_visit(self, shot, portrait):
         binary, pack = (
             Path(os.environ[k]).resolve() for k in ("FJORD_NATIVE", "FJORD_PACK")

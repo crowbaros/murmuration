@@ -1,4 +1,5 @@
 import numpy as np
+
 from air_check import ASPECTS
 from gathering_check import Tracks
 from scope import DRAFTS, Scope
@@ -7,7 +8,8 @@ atlas = np.fromfile(DRAFTS / "school.bin", "<i2").reshape(-1, 20)
 x, y, z, part = (atlas[:, 16:] / [120000, 120000, 120000, 32000]).T
 eye = part > 0.54
 brow = part < -0.2
-bill = (x > 0.171) & (part > 0.25) & (part < 0.53)
+mandibles = (part > 0.25) & (part < 0.53)
+bill = (x > 0.171) & mandibles
 crow = atlas[:, :4] / 28000
 socket = (crow[:, 3] < 0.17) & (
     np.sum(((crow[:, :2] - [0.274, 0.0689]) / [0.0217, 0.0158]) ** 2, axis=1) < 1

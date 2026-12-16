@@ -18,7 +18,7 @@ import { falls, alongRiver, riverEye, liftTime } from './falls.mjs'
 import { shoreAt } from './promontory.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
-import { flightLane, greatFlight } from './framing.mjs'
+import { flightLane, greatFlight, gazeFlight } from './framing.mjs'
 import { fromStone, linger } from './lookout.mjs'
 import { lastBird, alone, tide } from './last.mjs'
 import { diveTime, followTurn, narrows, visitNarrows, straitAt, reachAt } from './narrows.mjs'
@@ -817,6 +817,19 @@ function score(t, width, height, options = {}) {
       band.uShape[3] = spread
       band.uWind[0] = altitude
       if (offset !== 0 || spread !== 1) framed = true
+    }
+    if (kind === motifs.awakening) {
+      const turn = !fixed && options.portrait && events.find((e) => e.motif === 'awakening')
+      const reference = turn
+        ? compose(turn.at, span, rise, { ...options, aspect }, sky, [turn]).world
+        : world
+      const gaze = gazeFlight(options.portrait, aspect, reference, portraitLens?.fixed)
+      band.uShape[3] = gaze?.spread ?? 0
+      if (gaze) {
+        band.uShape[2] = gaze.offset
+        band.uWind[0] = gaze.altitude
+        framed = true
+      }
     }
     if (kind === 1 || kind === 2 || kind === 7)
       band.number = Math.round(band.number * Math.pow(scale, 0.51))

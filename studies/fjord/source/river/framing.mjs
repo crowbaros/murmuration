@@ -13,8 +13,12 @@ function settle(value, lo, hi, room) {
   return value
 }
 
+function frameHeight(ratio) {
+  return Math.min(1, 5.41 / ratio)
+}
+
 function viewfinder({ x, y, zoom }, ratio, inland = 0) {
-  const h = Math.min(1, 5.41 / ratio) / zoom
+  const h = frameHeight(ratio) / zoom
   const w = ratio * h
   const east = settle(x, -2.825 + w * 0.5, 2.825 - w * 0.5, 0.061)
   const low = settle(y, -0.06 + h * 0.5, 1.06 - h * 0.5, 0.037)
@@ -74,4 +78,40 @@ function greatFlight({ across, scale, width, opposite, skyTop }, heading) {
   }
 }
 
-export { settle, viewfinder, flightLane, greatFlight }
+function gazeFlight(panel, ratio, world, fromRock) {
+  if (!panel) return
+  let [left, top, w, h] = panel
+  const right = 1 - left - w
+  if (w === 1 && h === 1) return
+  const dual = h === 1 && w === 0.5 && ratio >= 3.1 && ratio <= 4.1
+  const stack = w === 1 && h === 0.5 && ratio >= 0.846 && ratio <= 0.937
+  const centred = h === 1 && Math.abs(left - right) < 0.001 && w * ratio > 1.3
+  if (!fromRock && (dual || stack || (centred && ratio >= 4.85 && ratio <= 5.41))) return
+
+  const side = Math.max(left, right)
+  if (top > 0.225 && side * ratio > 0.45) {
+    w = side
+    left = left > right ? 0 : 1 - w
+    top = 0
+    h = 1
+  } else if (w === 1 && top >= h) top = 0
+
+  const height = frameHeight(ratio)
+  const width = w * ratio * height
+  const east = fromRock ? world[0] : (1 - ease(0.71, 1.43, ratio)) * world[0]
+  const centre = east + (left + w * 0.5 - 0.5) * ratio * height
+  const ceiling = (fromRock ? world[1] : 0.5) + (top - 0.5) * height
+  const bottom = ceiling + h * height
+  const ridge = centre < 0 && centre + width * 0.5 > 0.14 ? 0.41 : 0.33
+  const spread = clamp(
+    Math.min((width - 0.11) / 1.03, (h * height - 0.05) / 0.67, (ridge - ceiling) / 0.27),
+    Math.min(0.28, 0.69 * width),
+    1
+  )
+  const room = Math.max(0, width * 0.5 - 0.51 * spread - 0.042 / height)
+  const offset = clamp(-0.051, centre - room, centre + room)
+  const y = clamp(0.268, ceiling + 0.037 + 0.193 * spread, bottom - 0.034 - 0.384 * spread)
+  return { offset, spread, altitude: 0.786 - y }
+}
+
+export { settle, viewfinder, flightLane, greatFlight, gazeFlight }
