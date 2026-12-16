@@ -10,10 +10,14 @@ from pathlib import Path
 
 from measure import baseline, sample_for, sha, wayland
 from report import cadence, distribution, live_sensors, rows
+from shots import DESK_PANELS, SIZES
 
 LAYOUTS = {
     "uhd": (60, [(3840, 2160, 60, 1)], []),
+    "5k": (60, [(*SIZES["5k"], 60, 1.25)], ["--adaptive"]),
     "pair": (60, [(3840, 2160, 60, 1), (3840, 2160, 60, 1)], ["--adaptive"]),
+    "odd4k": (60, [(3841, 2160, 60, 1), (3839, 2160, 60, 1)], ["--adaptive"]),
+    "desk": (60, [(w, h, 60, 1) for _, _, w, h in DESK_PANELS], ["--adaptive"]),
     "mixed": (120, [(1920, 1080, 60, 1), (1440, 900, 75, 1.25)], ["--adaptive"]),
     "fast": (120, [(1920, 1080, 120, 1)], []),
     "solo144": (144, [(1440, 900, 144, 1.25)], ["--adaptive"]),
@@ -29,7 +33,7 @@ LAYOUTS = {
 }
 
 
-def configure(env, outputs, stacked=False):
+def configure(env, outputs, *, layout=None):
     def sway(*args):
         data = subprocess.check_output(["swaymsg", "-r", *args], env=env, timeout=5)
         return json.loads(data)
@@ -40,11 +44,13 @@ def configure(env, outputs, stacked=False):
     left = top = 0
     positions = []
     for i, (w, h, hz, scale) in enumerate(outputs, 1):
+        if layout == "desk":
+            left, top = DESK_PANELS[i - 1][:2]
         positions.append((left, top))
         cmd = f"output HEADLESS-{i} mode {w}x{h}@{hz}Hz scale {scale} pos {left} {top}"
         if not all(r["success"] for r in sway("-t", "command", "--", cmd)):
             raise RuntimeError(cmd)
-        if stacked:
+        if layout == "stacked":
             top += round(h / scale)
         else:
             left += round(w / scale)
@@ -290,7 +296,7 @@ def settings(layout, cap=None, refresh=None):
 
 def exercise(args, folder, layout, env, flight, *, cap=None, refresh=None):
     cap, outputs, extra = settings(layout, cap, refresh)
-    modes = configure(env, outputs, layout == "stacked")
+    modes = configure(env, outputs, layout=layout)
     table = folder / "windows.csv"
     feedback = folder / "feedback.csv" if args.feedback else None
     log_path = folder / "runtime.log"

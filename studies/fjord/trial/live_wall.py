@@ -168,7 +168,7 @@ def exercise(args, name):
         tempfile.TemporaryDirectory() as tmp,
         wayland.desktop(Path(tmp), folder) as env,
     ):
-        configure(env, outputs, name == "stacked")
+        configure(env, outputs, layout=name)
         if name == "rotated":
             subprocess.run(
                 ["swaymsg", "-q", "output HEADLESS-2 transform 90"],

@@ -4,11 +4,12 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from measure import order, players
 from report import cadence, distribution, report, sensors
 from shots import series
-from windows import direction, review, settings
+from windows import configure, direction, review, settings
 
 
 class Trial(unittest.TestCase):
@@ -167,6 +168,7 @@ class Trial(unittest.TestCase):
         self.assertEqual(settings("portrait")[1][1][2], 60)
         self.assertEqual(settings("mixed144", 72)[1][1][2], 144)
         self.assertEqual(settings("pair", refresh=[60, 120])[0], 60)
+        self.assertEqual(settings("5k")[1], [(5120, 2880, 60, 1.25)])
         for cap, rates in [
             (361, None),
             (0, None),
@@ -176,6 +178,43 @@ class Trial(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 settings("pair", cap, rates)
+
+    @patch("windows.subprocess.check_output")
+    def test_the_staggered_desk_matches_the_film_and_the_odd_join_keeps_every_column(
+        self, command
+    ):
+        for name, rects in (
+            ("desk", [(0, 1480, 1920, 1080), (1984, 0, 1440, 2560)]),
+            ("odd4k", [(0, 0, 3841, 2160), (3841, 0, 3839, 2160)]),
+        ):
+            cap, outputs, extra = settings(name, refresh=[60, 75])
+            self.assertEqual((cap, extra), (60, ["--adaptive"]))
+            records = [
+                {
+                    "active": True,
+                    "rect": {"x": x, "y": y, "width": w, "height": h},
+                    "current_mode": {"width": w, "height": h, "refresh": hz * 1000},
+                    "scale": 1,
+                    "transform": "normal",
+                }
+                for (x, y, w, h), hz in zip(rects, (60, 75), strict=True)
+            ]
+
+            def responses(records):
+                return ['[{"success":true}]'] * 2 + [json.dumps(records[::-1])]
+
+            command.reset_mock()
+            command.side_effect = responses(records)
+            configure({}, outputs, layout=name)
+            for i, (x, y, w, h) in enumerate(rects):
+                self.assertEqual(
+                    command.call_args_list[i].args[0][-1],
+                    f"output HEADLESS-{i + 1} mode {w}x{h}@{(60, 75)[i]}Hz scale 1 pos {x} {y}",
+                )
+            records[0]["rect"]["y"] += 1
+            command.side_effect = responses(records)
+            with self.assertRaisesRegex(ValueError, "apply layout"):
+                configure({}, outputs, layout=name)
 
     def test_mode_and_cap(self):
         table = self.root / "windows.csv"
