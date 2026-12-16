@@ -242,13 +242,18 @@ for (const camera of tracks)
   const sample = visit('#detail/190/split/__proto__')
   sample.load()
   sample.check('detail', 190, 'split')
-  const expanded = sample.all('#pair option').length === 3
+  const options = sample.all('#pair option').map((item) => item.value)
+  const expanded = options.length > 1
+  assert.ok([1, 3, 6].includes(options.length))
+  if (process.argv.includes('--godot')) {
+    assert.deepEqual(options.slice(3), ['godot-cycles', 'godot-unreal', 'godot-native'])
+  }
   assert.equal(sample.id('pair').hidden, !expanded)
   if (process.argv.includes('--native')) assert.ok(expanded)
   sample.close()
   if (expanded) {
     for (const camera of tracks) {
-      for (const key of ['native-unreal', 'native-cycles']) {
+      for (const key of options.slice(1)) {
         const [left, right] = key.split('-')
         const p = visit('#' + camera + '/339/split/' + key)
         p.load()

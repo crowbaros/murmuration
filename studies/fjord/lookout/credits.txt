@@ -5,11 +5,14 @@ https://github.com/crowbaros/murmuration
 
 A twelve-second lighting and motion study. A single crow listens above the water. Its right wing carries one cyan secondary. The close lens stays still as the bird turns. The shore lens holds the whole body. The moving camera advances from that position.
 
-The sources in studies/fjord/lookout build two independent scenes. Both use the same six-bone action, camera coordinates and blink times. The Blender 5.3 reference uses Cycles and AgX. Unreal Engine 5.9 uses its own skeletal mesh, materials, software Lumen, virtual shadow maps and temporal antialiasing. A water shader reflects the sky through three groups of ridge heights. The editor shot is captured offline. Its images and playback rate cannot establish real-time performance.
+The Cycles and Unreal scenes in studies/fjord/lookout use the same six-bone action, camera coordinates and blink times. The Blender 5.3 reference uses Cycles and AgX. Unreal Engine 5.9 uses its own skeletal mesh, materials, software Lumen, virtual shadow maps and temporal antialiasing. A water shader reflects the sky through three groups of ridge heights. The editor shot is captured offline. Its images and playback rate cannot establish real-time performance.
 
 The individual films are silent H.264 at 3840 × 1600 and 60 fps. The viewer decodes each pair as one movie, with two 2400 × 1000 views in every frame. Use the five pictures below the film to load the corresponding full-resolution PNGs. The default comparison places Unreal on the left and Cycles on the right. When a menu of pairs is visible, the first name always refers to the left. Use the engine links for the full-size movies. Each recording stops at its end.
 
 The optional third recording uses the native Rust and wgpu player with Vulkan. It adapts the same action to the model on the ledge in The Fjord · A continuous study. The light, sky, brow, bill surface, eyelid, feathers and lens are drawn in the flight renderer. The clock advances one step per picture. These films show appearance and movement. Live frame delivery requires a separate test.
+
+An optional fourth treatment uses Godot 4.8 Forward+ with Vulkan. Godot imports the original Blender exports, animates the six bones and lenses, and lights the ledge and Witness with its own shaders. These films are offline recordings. The Godot licence and third-party notices apply separately to the engine.
+https://godotengine.org/license/
 
 The flight study uses the CGI Moon Kit by Ernie Wright at NASA’s Scientific Visualization Studio. The LROC WAC Color Mosaic is from Arizona State University. Lunar Orbiter Laser Altimeter data are from NASA Goddard Space Flight Center. Albedo and elevation have been resampled and adjusted for the apparent distance. NASA does not endorse this project.
 https://svs.gsfc.nasa.gov/4720/

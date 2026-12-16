@@ -1,8 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use fjord::{
-    presentation::{Feedback, Frame, Timing, Timings},
-    world::Shot,
-};
+use fjord::presentation::{Feedback, Frame, Timing, Timings};
 use godot::{classes::Engine, prelude::*};
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WaylandDisplayHandle,
@@ -86,7 +83,9 @@ impl Observer {
         })
     }
 
-    pub fn mark(&mut self, shot: &Shot, at: f64, paths: i64) -> Result<()> {
+    pub fn mark(&mut self, world_s: f64, size: [u32; 2], paths: i64) -> Result<()> {
+        ensure!(world_s.is_finite() && !size.contains(&0), "invalid view");
+        let paths = paths.try_into()?;
         self.feedback.dispatch()?;
         self.frame += 1;
         let id = Frame {
@@ -97,11 +96,11 @@ impl Observer {
         self.feedback.watch(&self.window.surface()?, id)?;
         let now = Instant::now();
         let time = Timing {
-            world_s: shot.moment + at,
+            world_s,
             elapsed: now - self.start,
             interval: now - self.last.unwrap_or(now),
-            size: [shot.width, shot.height],
-            paths: paths.try_into()?,
+            size,
+            paths,
         };
         self.last = Some(now);
         self.log.record(id, time, "Full")

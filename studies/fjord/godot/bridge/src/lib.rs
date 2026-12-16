@@ -82,7 +82,17 @@ impl FjordFlight {
         checked((|| {
             let director = self.director.as_ref().context("missing flight")?;
             let observer = self.observer.as_mut().context("missing observer")?;
-            observer.mark(&director.shot, at, paths)?;
+            let shot = &director.shot;
+            observer.mark(shot.moment + at, [shot.width, shot.height], paths)?;
+            Ok(true)
+        })())
+    }
+
+    #[func]
+    fn mark_camera(&mut self, at: f64, size: Vector2i) -> bool {
+        checked((|| {
+            let observer = self.observer.as_mut().context("missing observer")?;
+            observer.mark(at, [size.x.try_into()?, size.y.try_into()?], 0)?;
             Ok(true)
         })())
     }

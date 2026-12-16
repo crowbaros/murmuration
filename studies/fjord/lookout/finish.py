@@ -299,10 +299,12 @@ def pair(output, track, name, roots, takes, codec):
     print("Matched", track, STEPS, "pictures", flush=True)
 
 
-def gallery(output, native=False):
+def gallery(output, native=False, extra=None):
     template = (HERE / "lookout.html").read_text()
     program = (HERE / "viewer.js").read_text().replace("__MARKS__", json.dumps(MARKS))
     pairs = PAIRS if native else {"both": VIEWS}
+    if extra:
+        pairs = pairs | extra
     program = program.replace("__PAIRS__", json.dumps(pairs))
     crops = json.dumps(gaze.windows(), separators=(",", ":"))
     page = template.replace("__PLAYER__", program.replace("__CROPS__", crops))
@@ -311,9 +313,11 @@ def gallery(output, native=False):
     shutil.copyfile(HERE.parents[2] / "LICENSE", output / "LICENSE")
 
 
-def assemble(output, native=False):
+def assemble(output, native=False, extra=None):
+    names = list(PAIRS) if native else ["both"]
+    names.extend(extra or {})
     for track in CAMERAS:
-        for name in PAIRS if native else ["both"]:
+        for name in names:
             if not pair_report(output, track, name).is_file():
                 raise ValueError(f"Missing {track} for {name}")
         for n in MARKS:
@@ -321,7 +325,7 @@ def assemble(output, native=False):
                 frame.resize((576, 240), Image.Resampling.LANCZOS).save(
                     output / "stills" / f"{track}-{n}.webp", "WEBP", quality=91
                 )
-    gallery(output, native)
+    gallery(output, native, extra)
     manifest = output / "SHA256SUMS"
     files = sorted(p for p in output.rglob("*") if p.is_file() and p != manifest)
     manifest.write_text(

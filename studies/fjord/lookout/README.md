@@ -2,7 +2,7 @@
 
 A crow on wet stone tips its bill, turns towards a sound and shifts its weight. In the close view, watch the line of the brow as the pale membrane passes over the eye. Switch to the shore view for the single cyan secondary.
 
-This [Phase II study](../../../ROADMAP.md#ii--prove) asks how much of the Blender reference survives a separate lighting and material treatment in the Unreal editor. The two scenes share a rig, lens positions and gestures. Each renderer lights its own geometry. These twelve-second recordings are offline work. The [continuous flight](../FLIGHT.md) and [Vulkan comparison](../trial/README.md) draw the inlet with a different renderer.
+This [Phase II study](../../../ROADMAP.md#ii--prove) asks how much of the Blender reference survives separate lighting and material treatments in Unreal and [Godot](#direct-the-same-shot-in-godot). The three scenes share a rig, lens positions and gestures. Each renderer lights its own geometry. These twelve-second recordings are offline work. The [continuous flight](../FLIGHT.md) and [Vulkan comparison](../trial/README.md) draw the inlet with a different renderer.
 
 ## Watch
 
@@ -222,6 +222,63 @@ Use `--track fixed` to process one camera first. Supplying only one renderer rec
 The three cameras must share a packed scene, render settings and sampling plan. The full build writes the source digest and checked lighting and sampling settings to **checks/conditions.json**. Each comparison record gives the highest mean absolute difference between the stacked and separate decodes, the lowest and median change between neighbours, the frame with the largest change and the two bright intervals at the projected eye. The measurements use RGB pictures at 960 × 400. The four rows are the first renderer, the second renderer and the corresponding halves of the paired film. In the default comparison these are Unreal and Cycles. In the optional comparisons the filenames give the order. Differences are on an eight-bit scale. A change in brightness alone can distinguish two frames. Inspect the movement as well.
 
 With Node and jsdom available to the test, run `node check-viewer.mjs "$WORK/review"` to check the player controls, assets and saved positions. Add `--native` to require all three pairs. The test simulates video events. Open the movies in a local H.264-capable browser to check decoding. Keep the whole review directory together.
+
+## Direct the same shot in Godot
+
+Godot 4.8 stable can open an editable Forward+ version of Lookout on Linux. The [flight player](../godot/README.md) uses RenderingDevice and a Rust extension. This scene uses Godot’s scene tree, AnimationPlayer, lights and spatial shaders. It has no extension or Unreal dependency.
+
+Use the [inputs](#inputs) above. Set `GODOT` to the absolute path of the Godot 4.8 stable executable. Use the `assets` directory from the [Blender export](sculpt.py) if available. To make an independent set from the prepared landscape, set `RIVER` to the working directory containing the ledge, roost, visibility and rock files. Start with a new destination.
+
+```bash
+assets="$WORK/transfer"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P sculpt.py -- "$RIVER" "$assets"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P shore.py -- "$DRAFTS" "$assets"
+python air.py "$DRAFTS" "$RIVER" "$assets"
+python loft.py "$GODOT" "$assets" "$WORK/godot"
+"$GODOT" --editor --path "$WORK/godot/Lookout" res://Lookout.tscn
+```
+
+The builder copies five FBX files and eight maps. It imports them with the built-in ufbx importer, keeps the animated keys, and saves a scene, five meshes, twelve materials and three takes. It refuses an existing destination. Keep a separate working copy for edits. The builder opens the scene in a fresh headless process, checks all six bones, both blinks, lens, focus and the water and cloud clocks at 60 Hz, then seeks between the five marks out of order. The errors in `check.json` compare those samples with the analytic gesture. Blender keys every other frame and interpolates the in-between frames.
+
+On first launch, the editor opens Cinematic Preview with **Takes** selected. Choose **Approach**, **Shore** or **Close** in the Animation panel. Enter 5.65 in the time field to reach the **Turn** marker at frame 339. If the editor layout changes, select **Lens**, turn on **Preview**, then select **Takes** again. Try moving **LastBreak** to see how the light travels along the nape. The shared **Eye** material drives the third eyelid. The two fixed cameras have a single lens key each. All three takes have their own copies of the body movement.
+
+Press F6 to play. **1**, **2** and **3** switch views at the same frame. **Space** pauses or resumes. Use the arrows for one frame and Page Up or Page Down for the next marked gesture in either direction. Home and End hold the first or last picture. **R** starts the selected view again. Esc closes the player.
+
+### Compare four treatments
+
+Start with the [three-way screening](#check-and-assemble), an unchanged Godot scene, FFmpeg, Vulkan, Sway with its headless backend, and swaymsg. Use a new folder for each take. The capture uses a private compositor and streams at most four raw pictures at a time via the temporary directory. Allow space for four full-size frames, the movies, the marked stills and a copy of the earlier screening. Capture time does not measure live frame delivery.
+
+```bash
+for shot in Approach Shore Close
+do
+  python loft_take.py "$GODOT" "$WORK/godot/Lookout" "$WORK/takes/$shot" "$shot"
+done
+python loft_gallery.py "$WORK/review" "$WORK/takes" "$WORK/four"
+node check-viewer.mjs "$WORK/four" --native --godot
+```
+
+Both tools default to libx264. For a supported NVIDIA encoder, append `--codec h264_nvenc` to the Python commands. The gallery checks the original files against their manifest, preserves the full-resolution recordings and adds three pairs per camera. The new pairs come from the individual encoded movies. Each pair is decoded and checked for motion, left and right image agreement and the timing of both blinks.
+
+Open `Lookout.html#detail/339/split/godot-cycles`. Change the menu to compare Godot with Unreal or native Vulkan. **Follow eye** keeps the crop on the same spot on both sides. Use the still links for fine detail in the cornea and the small feathers above it.
+
+### Measure the live Godot camera
+
+Use the same Linux and Wayland tools as for [live presentation](#test-live-presentation). Build the [Rust extension](../godot/README.md#build-and-run) with the player’s build tools. The observer uses the main window’s Wayland surface. Keep the instrumented copy separate from the project used for editing or recording.
+
+```bash
+cargo build --manifest-path ../godot/bridge/Cargo.toml --locked --release \
+  --target-dir "$WORK/observer"
+python loft_live.py prepare "$WORK/godot/Lookout" \
+  "$WORK/observer/release/libfjord_godot.so" "$WORK/test"
+python loft_live.py trial "$GODOT" "$WORK/test" "$WORK/first-look" \
+  --camera Approach --size 3840x1600 --cap 60 --settle 60 --ambient 30
+```
+
+Run once with a short settling period and no sensors to check the setup. Use fresh output directories for the measured runs. Stop all other rendering and encoding. For the other views choose **Shore** or **Close**. The cap can be 30 or 60 fps. The virtual output stays at 60 Hz. The optional `--ambient` argument requests a baseline in seconds and samples the board during the run.
+
+Before timing begins, the observer checks the window and Vulkan texture dimensions against the virtual output. The study holds the first pose during settling, seeks the animation from a monotonic clock for twelve seconds and holds the last pose while collecting presentation feedback. The report checks the head rotation, eyelid, water, focus, lens angle and position at each draw. Match `timing/windows.csv` to `timing/feedback.csv` by panel, frame and submission. The gesture samples describe the values sent to the renderer. Inspect the films for visible movement. This test runs the scene in Forward+ with one rendering thread and no frame capture. It does not measure the shared flock renderer or an exported game.
 
 ## Rights
 

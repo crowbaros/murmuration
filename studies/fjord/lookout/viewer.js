@@ -4,8 +4,13 @@ const crops = __CROPS__
 let follow = false
 const tracks = ['moving', 'fixed', 'detail']
 const pairs = __PAIRS__
-const names = { unreal: 'Unreal', cycles: 'Cycles', native: 'Native' }
-const releases = { unreal: 'Unreal 5.9', cycles: 'Blender Cycles', native: 'Native Vulkan' }
+const names = { unreal: 'Unreal', cycles: 'Cycles', native: 'Native', godot: 'Godot' }
+const releases = {
+  unreal: 'Unreal 5.9',
+  cycles: 'Blender Cycles',
+  native: 'Native Vulkan',
+  godot: 'Godot 4.8',
+}
 let duet, modes
 const titles = {
   moving: 'The camera crosses the rock and settles at eye level.',
