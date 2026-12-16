@@ -230,9 +230,10 @@ def verify(folder, returns=False, formations=False):
             raise ValueError(f"Check the preview for {name}")
 
 
-def open_window(folder, returns=False, formations=False):
+def open_window(folder, returns=False, formations=False, saved=None):
     import gi
 
+    saved = saved or saved_folder(returns, formations)
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     from gi.repository import Gdk, Gio, Gtk
@@ -295,7 +296,6 @@ def open_window(folder, returns=False, formations=False):
         head = Gtk.Box(spacing=17)
         head.append(label("The Fjord" if extended else "The Witness", "heading"))
         space(head)
-        saved = saved_folder(returns, formations)
         prior = latest(saved)
         replay = Gtk.Button(label="Last moment")
         replay.set_tooltip_text("Return to the most recent bookmark and wait for Space")
@@ -485,6 +485,12 @@ def main():
         action="store_true",
         help="Include both landings and the two flock formations with their own bookmarks",
     )
+    cli.add_argument(
+        "--bookmarks",
+        type=Path,
+        metavar="DIRECTORY",
+        help="Keep and recall moments in a directory for this edition",
+    )
     action = cli.add_mutually_exclusive_group()
     action.add_argument(
         "--check",
@@ -508,8 +514,8 @@ def main():
     if args.prepare:
         prepare(folder, args.returns, args.formations)
         return
+    saved = args.bookmarks or saved_folder(args.returns, args.formations)
     if args.latest:
-        saved = saved_folder(args.returns, args.formations)
         prior = latest(saved)
         if not prior:
             cli.error("No saved moment yet. Press H during a flight to keep one.")
@@ -522,7 +528,7 @@ def main():
         cli.error(f"Check the prepared views. {error}")
     if args.check:
         return
-    return open_window(folder, args.returns, args.formations)
+    return open_window(folder, args.returns, args.formations, saved)
 
 
 if __name__ == "__main__":

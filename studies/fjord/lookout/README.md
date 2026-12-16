@@ -80,6 +80,8 @@ Both starts use the same flight as the landing. The clock continues through the 
 
 Bookmarks in this edition stay in `murmuration/live` under the user state directory. Use `--formations --latest` for the last held moment. **0** always joins the present weather.
 
+When keeping several builds, give each its own private directory with `--bookmarks DIRECTORY`. Use the same option with the menu, `--latest` and any direct launch of that player. A bookmark belongs to the scene and pack that made it. Keep the matching build to revisit it.
+
 ## Inputs
 
 Use Linux x86-64, Python 3.12, Blender 5.3, FFmpeg with libx264 and ffprobe. Unreal capture needs a Vulkan SM6 device, Sway with a headless backend and swaymsg. Use the [Linux Unreal 5.9 source build](../unreal/README.md#build) and review the terms there before obtaining the engine. Build UnrealEditor, UnrealEditor-Cmd and ShaderCompileWorker. Keep engine sources and binaries outside the project.

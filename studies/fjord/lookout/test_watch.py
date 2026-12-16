@@ -183,6 +183,34 @@ class Selector(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "preview"):
                 watch.verify(path, returns=True)
 
+    def test_menu_and_last_moment_share_the_chosen_bookmark_directory(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("fjord", "Fjord.pack"):
+                (root / name).touch()
+            saved = root / "evening"
+            saved.mkdir()
+            kept = saved / "Fjord-26-2.json"
+            kept.write_text("{}")
+            argv = ["watch.py", str(root), "--formations", "--bookmarks", str(saved)]
+            with (
+                patch("sys.argv", argv),
+                patch.object(watch, "verify"),
+                patch.object(watch, "open_window") as opened,
+            ):
+                watch.main()
+                opened.assert_called_once_with(root, False, True, saved)
+            with (
+                patch("sys.argv", [*argv, "--latest"]),
+                patch.object(watch.os, "execv", side_effect=SystemExit) as execute,
+                self.assertRaises(SystemExit),
+            ):
+                watch.main()
+            _, options = execute.call_args.args
+            self.assertEqual(options[options.index("--replay") + 1], str(kept))
+            self.assertEqual(options[options.index("--bookmarks") + 1], str(saved))
+            self.assertIn("--paused", options)
+
     def test_only_the_latest_saved_file_is_opened_and_paused(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
