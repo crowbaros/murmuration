@@ -10,6 +10,7 @@ STAGES = {
     "coast": ("screen", "coast", ""),
     "nimbus": ("screen", "nimbus", ""),
     "focus": ("screen", "focus", ""),
+    "trim": ("screen", "trim", ""),
     "birds": ("birds", "birds", ""),
     "shadow": ("birds", "penumbra", "PENUMBRA"),
     "scouts": ("birds", "scouts", "SMALL_GROUP"),

@@ -9,6 +9,12 @@ import numpy as np
 from shots import PAIR, PANELS, UHD
 
 CASES = {
+    "offset": (
+        (1920, 1080),
+        ((0, 0, 817, 1080), (817, 0, 1103, 523), (823, 529, 1097, 551)),
+        "profile",
+        3.1666666666666665,
+    ),
     "uhd": (UHD, ((0, 0, 1920, 2160), (1920, 0, 1920, 2160)), "great", 9.6),
     "dual": (*PANELS["dual"], "awakening", 22.8),
     "triple": (*PANELS["triple"], "great", 9.6),

@@ -116,6 +116,8 @@ For a manual layout, give the full virtual canvas and one crop per monitor in le
   --panels 3840x2160+0+200,1440x2560+3896+0 --output mixed.png
 ```
 
+At native scale, shaders sample neighbouring pixels in groups of two by two. A crop starting an odd number of columns from the left or rows from the bottom can change which pixels share a group. The player draws an extra column or row on those edges, then removes it before display. A panel at the texture limit skips the extra pixel on that axis. Panels with different pixel densities keep their own sampling grids.
+
 ### Frame the Witness across displays
 
 With `--span`, spontaneous close views, **Z** and **Q** put the portrait on the panel with most room for the 2.4∶1 camera. The player compares the width available at each panel’s height in common canvas units. For a tie, it prefers the panel nearest the centre of the desk, then the one farther left, then the upper one. All outputs use this choice even if only one is ready to draw. The shore and the rest of the flock continue across the desk.

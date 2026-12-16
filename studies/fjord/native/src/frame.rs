@@ -96,6 +96,7 @@ pub fn playback_pipelines(samples: u32) -> Vec<Pipeline> {
         ("canopy", Mode::Over, true, samples),
         ("canopy", Mode::Transparent, true, samples),
         ("focus", Mode::Screen, true, samples),
+        ("trim", Mode::Screen, false, 1),
     ];
     if samples != 1 {
         variants.extend([
@@ -440,6 +441,20 @@ fn reflections<'a>(
 }
 
 impl View {
+    fn aligned(&self, canvas: [u32; 2], limit: u32) -> Self {
+        let [x, y, w, h] = self.rect;
+        if self.size != [w, h] || !inside(canvas, self.rect) {
+            return *self;
+        }
+        let left = if w < limit { x % 2 } else { 0 };
+        let bottom = if h < limit {
+            (canvas[1] - y - h) % 2
+        } else {
+            0
+        };
+        Self::native(self.id, [x - left, y, w + left, h + bottom])
+    }
+
     fn compose(
         &self,
         frame: &Block,
@@ -451,12 +466,13 @@ impl View {
     ) -> Result<()> {
         let i = self.id;
         let first = passes.len();
-        let [w, h] = self.size;
         let [fw, fh] = pair(&scene.common["uPixels"]);
-        let mut view = self.crop(frame, [fw, fh])?;
+        let aligned = self.aligned([fw, fh], limit);
+        let [w, h] = aligned.size;
+        let mut view = aligned.crop(frame, [fw, fh])?;
         let mut bg = view.clone();
         if let Some(lens) = &scene.lens {
-            if self.rect == [0, 0, fw, fh] && self.size == [fw, fh] {
+            if aligned.rect == [0, 0, fw, fh] && aligned.size == [fw, fh] {
                 bg.fill(lens)
             } else {
                 padded(&mut bg, limit);
@@ -503,6 +519,16 @@ impl View {
         }
         image.actors(&view, &near);
         image.foreground(scene, &view, focus);
+        if aligned.size != self.size {
+            image.name = "uOverscan";
+            passes.push(image);
+            image = Pass::new("output", self.size, false, 1, false);
+            view.set(
+                "uBorder",
+                &[(w - self.size[0]) as f32, (h - self.size[1]) as f32],
+            );
+            image.add("trim", "screen", Mode::Screen, view);
+        }
         passes.push(image);
         for pass in &mut passes[first..] {
             pass.panel = Some(i);
@@ -609,5 +635,64 @@ mod tests {
         assert!(Layout::new([5320, 2560], panels).is_err());
         assert!(Layout::new([800, 600], vec![[u32::MAX, 0, 300, 300]]).is_err());
         assert!(Layout::new([800, 600], vec![[0, 0, 500, 500], [300, 0, 400, 400]]).is_err());
+    }
+
+    #[test]
+    fn panel_fragments_share_the_whole_canvas_pixel_pairs() {
+        let scene: Scene = serde_json::from_value(json!({
+            "common": {
+                "uBuffer": [1920, 1080], "uPixels": [1920, 1080],
+                "uFilm": [0, 0, 1920, 1080], "uView": [0, 0.5, 1.77, 1]
+            },
+            "cast": [], "flocks": [], "framed": false
+        }))
+        .unwrap();
+        for left in [816, 817] {
+            for bottom in [428, 429] {
+                let view = View::native(3, [left, 133, 1920 - left, 947 - bottom]);
+                let plan = Plan::new(&scene, &[view], 4, 8192).unwrap();
+                let mut layers = plan.passes.iter().rev();
+                let output = layers.next().unwrap();
+                assert_eq!(output.name, "output");
+                assert_eq!(output.size, view.size);
+                assert_eq!(output.panel, Some(3));
+                let image = if left == 816 && bottom == 428 {
+                    output
+                } else {
+                    assert_eq!((output.samples, output.depth), (1, false));
+                    let trim = &output.draws[0];
+                    assert_eq!(trim.shader, "trim");
+                    assert_eq!(
+                        trim.block.get("uBorder"),
+                        [(left % 2) as f32, (bottom % 2) as f32]
+                    );
+                    layers.next().unwrap()
+                };
+                assert_eq!(image.panel, Some(3));
+                assert_eq!((image.samples, image.depth), (4, true));
+                assert_eq!(image.size, [1104, 519]);
+                assert_eq!(
+                    image.draws[0].block.get("uFilm"),
+                    [816., 428., 1920., 1080.]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn alignment_respects_texture_limits_and_scaled_panels() {
+        let view = View::native(1, [1, 0, 8192, 8191]);
+        let canvas = [8193, 8192];
+        assert_eq!(
+            view.aligned(canvas, 8192),
+            View::native(1, [1, 0, 8192, 8192])
+        );
+        let scaled = View {
+            size: [4096, 4096],
+            ..view
+        };
+        assert_eq!(scaled.aligned(canvas, 8192), scaled);
+        let outside = View::native(1, [1, 1, 640, 480]);
+        assert_eq!(outside.aligned([640, 480], 8192), outside);
     }
 }

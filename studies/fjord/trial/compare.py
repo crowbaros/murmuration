@@ -10,6 +10,7 @@ import cv2 as cv
 import numpy as np
 
 import unreal_player
+import walls
 from builds import sha
 from godot_batch import run_batch
 from measure import godot_command, wayland
@@ -55,6 +56,31 @@ def check(folder, engine="godot"):
     (folder / f"{engine}-metrics.json").write_text(json.dumps(results, indent=2) + "\n")
     worst = max(results, key=lambda n: results[n]["mean"])
     print(engine, "highest mean RGB difference", worst, results[worst]["mean"])
+
+
+def check_panels(folder, engine):
+    pictures = folder if engine == "native" else folder / engine
+    results = {}
+    for shot in captures(pictures):
+        if "panels" not in shot:
+            continue
+        tiled = Path(shot["png"])
+        whole = tiled.with_name(tiled.name.removeprefix("pair-"))
+        try:
+            results[whole.stem] = walls.compare(
+                cv.imread(str(whole)),
+                cv.imread(str(tiled)),
+                (1920, 1080),
+                shot["panels"],
+            )
+        except (AssertionError, ValueError) as error:
+            raise AssertionError(f"{engine} {whole.name}: {error}") from error
+    (folder / f"{engine}-panels.json").write_text(json.dumps(results, indent=2) + "\n")
+    print(
+        engine,
+        "highest channel difference at the join",
+        max(r["edge"] for r in results.values()),
+    )
 
 
 def capture(args):
@@ -111,6 +137,9 @@ if __name__ == "__main__":
         args.output.mkdir(parents=True)
         args.pack = args.pack.resolve()
         capture(args)
+    check_panels(args.output, "native")
     check(args.output)
+    check_panels(args.output, "godot")
     if args.unreal or (args.output / "unreal").is_dir():
         check(args.output, "unreal")
+        check_panels(args.output, "unreal")

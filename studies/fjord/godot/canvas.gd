@@ -311,6 +311,7 @@ func _allocate(spec: Dictionary) -> Dictionary:
 		"texture": image,
 		"samples": samples,
 		"size": size,
+		"depth": spec.depth,
 		"resources": resources,
 		"chain": chain,
 		"base": base,
@@ -329,6 +330,7 @@ func _prepare_targets(passes: Array) -> void:
 			targets.has(key)
 			and targets[key].size == Vector2i(spec.size[0], spec.size[1])
 			and targets[key].samples == int(spec.samples)
+			and targets[key].depth == spec.depth
 		):
 			removed.erase(key)
 		else:

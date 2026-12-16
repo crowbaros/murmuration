@@ -373,7 +373,10 @@ mod tests {
 
     #[test]
     fn playback_covers_reflections_and_every_foreground_pass() {
-        let view = View::native(0, [0, 0, 1920, 1080]);
+        let views = [
+            View::native(0, [0, 0, 817, 1080]),
+            View::native(1, [817, 0, 1103, 1080]),
+        ];
         for samples in [1, 4] {
             let mut needed = HashSet::new();
             for strait in [0, 1] {
@@ -396,7 +399,7 @@ mod tests {
                     lens: Some(json!({})),
                     vigil: Some(json!({})),
                 };
-                let plan = Plan::new(&scene, &[view], samples, 8192).unwrap();
+                let plan = Plan::new(&scene, &views, samples, 8192).unwrap();
                 for pass in plan.passes {
                     for draw in pass.draws {
                         needed.insert((draw.shader, draw.mode, pass.depth, pass.samples));

@@ -249,7 +249,9 @@ impl Target {
     }
 
     pub fn matches(&self, pass: &Pass) -> bool {
-        self.texture.size() == extent(pass.size) && self.samples == pass.samples
+        self.texture.size() == extent(pass.size)
+            && self.samples == pass.samples
+            && self.depth.is_some() == pass.depth
     }
 
     pub fn colour(&self) -> w::RenderPassColorAttachment<'_> {

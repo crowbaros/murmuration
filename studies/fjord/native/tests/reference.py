@@ -98,7 +98,8 @@ def verify(args):
             }
             print(name, results[name], flush=True)
             assert error < 0.6 and fraction < 0.01, name
-            assert edge.mean() < 0.25 and np.mean(seams > 5) < 0.001, name
+            assert edge.mean() < 0.25 and np.mean(edge > 5) < 0.001, name
+            assert np.mean(seams > 5) < 0.001, name
     finally:
         camera.close()
     (args.output / "reference.json").write_text(json.dumps(results, indent=2) + "\n")
