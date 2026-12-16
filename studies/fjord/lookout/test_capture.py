@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
+import check_startup
 import engine
 import finish
 import shoot
@@ -28,6 +29,26 @@ class Capture(unittest.TestCase):
         (cascade,) = [p for p in project["Plugins"] if p["Name"] == "Cascade"]
         self.assertTrue(cascade["Enabled"])
         self.assertIn("Editor", cascade["TargetAllowList"])
+
+    def test_graphics_need_the_binary_before_the_normal_plugin_startup(self):
+        load = "LogModuleManager: InternalLoadLibrary: "
+        startup = [
+            load + "'Lookout'",
+            load + "'CascadeRuntime'",
+            "LogInit: XR: Instanced Stereo Rendering is Disabled",
+            load + "'CascadeRuntime'",
+            "LogEngine: Initializing Engine...",
+            "LogLoad: (Engine Initialization) Total time: 9.50 seconds",
+        ]
+        check_startup.verify("\n".join(startup))
+        for missing in (1, 3, 5):
+            with self.assertRaises(ValueError):
+                check_startup.verify(
+                    "\n".join(startup[:missing] + startup[missing + 1 :])
+                )
+        startup[1], startup[2] = startup[2], startup[1]
+        with self.assertRaises(ValueError):
+            check_startup.verify("\n".join(startup))
 
     def test_profile_stays_out_of_the_desktop(self):
         with patch.dict(

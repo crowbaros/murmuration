@@ -32,6 +32,7 @@ def prepare(stage, root):
         entry.update(Enabled=True, TargetAllowList=["Editor"])
     root.mkdir(parents=True)
     project.parent.mkdir()
+    shutil.copyfile(HERE / "first_light.py", root / "first_light.py")
     for name in ("Binaries", "Config", "Content", "Source"):
         shutil.copytree(source.parent / name, project.parent / name)
     project.write_text(json.dumps(data, indent=2) + "\n")

@@ -149,10 +149,15 @@ Build the Unreal scene first. The [shot builder](author.py) makes an independent
 
 ```bash
 python author.py "$UE" "$WORK/stage" "$WORK/cut" --scrub
-"$UE/Engine/Binaries/Linux/UnrealEditor" "$WORK/cut/Lookout/Lookout.uproject"
+FJORD_LENS=Approach "$UE/Engine/Binaries/Linux/UnrealEditor" \
+  "$WORK/cut/Lookout/Lookout.uproject" -vulkan -sm6 -nop4 -NoAnalytics \
+  '-ini:EditorPerProjectUserSettings:[/Script/UnrealEd.EditorLoadingSavingSettings]:RestoreOpenAssetTabsOnRestart=NeverRestore' \
+  "-ExecCmds=py $WORK/cut/first_light.py"
 ```
 
-Open **Content → Vigil → Shots**. Double-click **Approach** for the moving portrait, **Shore** for the fixed camera or **Close** for the eye. In Sequencer, lock the viewport to **Camera Cuts** and scrub the ruler. Use a 2.4∶1 viewport for the reference composition. Duplicate a sequence before experimenting.
+Use a path without spaces for the console command. The [opening script](first_light.py) waits for the editor, opens the timeline on frame 339 and locks the view to the original 2.4∶1 frame. It turns on Game View to hide the grid and actor icons. Set `FJORD_LENS` to **Approach** for the moving portrait, **Shore** for the fixed camera or **Close** for the eye.
+
+To open a shot by hand, find **Content → Vigil → Shots**, double-click a sequence and lock the viewport to **Camera Cuts**. Scrub the ruler to follow the turn. Duplicate a sequence before experimenting.
 
 - **Watch** carries the transform. Expand its camera component for focal length, manual focus distance and aperture. The [curve builder](timeline.py) fits the camera to a small set of keys with editable tangents.
 - **Perch** carries the **Listen** skeletal animation and the **Blink** track on the eye material. Try frames 190 and 515. At 339 the head has turned into the light.
@@ -172,7 +177,9 @@ Supply the absolute path to **libfjord_unreal.so** from a trusted local [bridge 
 python live.py "$UE" "$WORK/stage" "$OBSERVER" "$WORK/live" --track moving --threaded
 ```
 
-The Linux game launch loads the Cascade runtime binary before the render thread starts. The plugin still initializes in its usual phase. This keeps its graphics resources out of a race between the Linux loader and the first render heartbeat. Rebuild the project module and keep the matching project descriptor when testing a different revision.
+Both the graphical Linux editor and the game load the Cascade runtime binary before the render thread starts. The plugin still initializes in its usual phase. This keeps its graphics resources out of a race between the Linux loader and the first render heartbeat. Rebuild the project module and keep the matching project descriptor when testing a different revision.
+
+For a Development build, run `python check_startup.py "$WORK/cut/Lookout/Saved/Logs/Lookout.log" "$WORK/live/game.log"` after closing the editor and completing a live test. The [check](check_startup.py) looks for both loads in order and for completed engine initialization. Use a single launch per log. Commandlets and offscreen timeline checks with `-nullrhi` do not exercise this path.
 
 Use a new output directory each time. Prepare the shader cache and make a short capture before measuring. Let other renders and encoders finish. The default is a minute of settling on the first pose, followed by the twelve-second action and a short hold to collect callbacks. Omit `--threaded` for the capture path’s single rendering thread setting. Use `--cap 30` to try a lower cap, `--size 1920x800` for a smaller viewport or `--ambient 10` to sample the first NVIDIA board with nvidia-smi. The latter records ten seconds of baseline before launch and samples once a second during the run. The reading covers the whole board. Power at the display and the wall is outside the test.
 

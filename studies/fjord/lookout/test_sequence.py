@@ -138,6 +138,10 @@ class Sequencer(unittest.TestCase):
             copy = root / "edit"
             path = author.prepare(stage, copy)
             self.assertEqual(path, copy / "Lookout/Lookout.uproject")
+            self.assertEqual(
+                (copy / "first_light.py").read_bytes(),
+                (author.HERE / "first_light.py").read_bytes(),
+            )
             active = {
                 p["Name"]
                 for p in json.loads(path.read_text())["Plugins"]

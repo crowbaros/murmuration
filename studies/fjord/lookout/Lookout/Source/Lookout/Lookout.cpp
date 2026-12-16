@@ -1,12 +1,12 @@
 #include "Modules/ModuleManager.h"
-#include "Misc/CoreMisc.h"
+#include "Misc/App.h"
 
 class FLookoutModule final : public FDefaultGameModuleImpl
 {
 public:
     void StartupModule() override
     {
-        if (IsRunningGame())
+        if (FApp::CanEverRender())
         {
             FModuleManager::Get().LoadModuleBinaryOnly(TEXT("CascadeRuntime"));
         }
