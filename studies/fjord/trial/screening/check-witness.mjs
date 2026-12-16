@@ -353,8 +353,24 @@ for (const [chapter, lens, stem] of shots) {
     }
     key('ArrowRight')
     test(shot.frames - 1)
+    assert.equal(el('run').textContent, 'Replay')
+    assert.equal(el('scene').getAttribute('aria-label'), 'Replay the film')
+    el('run').click()
+    assert(video.running)
+    test(0, false)
+    video.currentTime = (shot.frames - 0.75) / 60
+    key('c')
+    meta()
+    assert(!video.running)
+    assert.equal(el('run').textContent, 'Replay')
+    for (let i = 1; i < el('cameras').children.length; i++) {
+      key('c')
+      meta()
+    }
+    test(shot.frames - 1)
     key('ArrowLeft')
     test(shot.frames - 2)
+    assert.equal(el('run').textContent, 'Play')
     go(55)
     el('rate').click()
     el('run').click()

@@ -686,8 +686,9 @@
         if (persist) commit()
       }
       function toggleLabel() {
-        $('run').textContent = playing ? 'Pause' : finished ? 'Replay' : 'Play'
-        scene.setAttribute('aria-label', playing ? 'Pause the film' : 'Play the film')
+        const action = playing ? 'Pause' : n === maxFrame() ? 'Replay' : 'Play'
+        $('run').textContent = action
+        scene.setAttribute('aria-label', action + ' the film')
       }
       function present(k) {
         const exact = current().stills.find((p) => p.n === k)
@@ -735,7 +736,7 @@
           pause()
           return
         }
-        if (finished || video.ended) seek(0)
+        if (n === maxFrame()) seek(0)
         playing = true
         toggleLabel()
         start()
@@ -770,7 +771,7 @@
         video.pause()
         loaded = false
         finished = false
-        playing = run
+        playing = run && position < content[key].frames - 1
         chapter = key
         angle = index
         $('status').hidden = true
