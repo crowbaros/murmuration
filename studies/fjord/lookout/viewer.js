@@ -4,6 +4,7 @@ const crops = __CROPS__
 let follow = false
 const tracks = ['moving', 'fixed', 'detail']
 const pairs = __PAIRS__
+const flight = __FLIGHT__
 const names = { unreal: 'Unreal', cycles: 'Cycles', native: 'Native', godot: 'Godot' }
 const releases = {
   unreal: 'Unreal 5.9',
@@ -29,6 +30,7 @@ const canvas = get('screen')
 const ctx = canvas.getContext('2d', { alpha: false })
 const slide = get('slide')
 const range = get('position')
+const live = get('live')
 const overview = get('note').textContent
 const limit = (n) => Math.min(719, Math.max(0, Math.round(n)))
 const pad = (n) => String(n).padStart(3, '0')
@@ -58,6 +60,12 @@ function output(n) {
   range.value = frame
   range.setAttribute('aria-valuetext', second(frame) + ' seconds, frame ' + frame)
   get('time').textContent = second(frame) + ' s · ' + pad(frame)
+  if (flight) {
+    const { cue, moment, seed, rate, locked } = flight[track]
+    const from = moment + frame / rate
+    live.href = `The%20Fjord.html#${cue}&seed=${seed}&moment=${moment}&from=${from}${locked ? '&locked' : ''}`
+    live.hidden = false
+  }
   get('play').textContent = playing ? 'Pause' : frame === 719 ? 'Replay' : 'Play'
   if (before !== frame || !playing) {
     get('caption').textContent = playing ? titles[track] : captions[frame] || titles[track]
@@ -315,6 +323,7 @@ slide.oninput = divide
 range.oninput = () => hold(+range.value, false)
 range.onchange = note
 get('play').onclick = toggle
+live.onclick = () => hold(frame)
 get('back').onclick = () => hold(frame - 1)
 get('next').onclick = () => hold(frame + 1)
 get('full').onclick = full

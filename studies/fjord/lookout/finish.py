@@ -23,6 +23,7 @@ from screening import audit, capture
 STEPS = FPS * SECONDS
 SIZE = native_take.SIZE
 DUET = (2400, 1000)
+FLIGHT = "The Fjord.html"
 VIEWS = ("unreal", "cycles")
 PAIRS = {
     "both": VIEWS,
@@ -299,15 +300,35 @@ def pair(output, track, name, roots, takes, codec):
     print("Matched", track, STEPS, "pictures", flush=True)
 
 
+def copy_checked(source, dest, expected=None):
+    digest = sha(source)
+    if expected is not None and digest != expected:
+        raise ValueError(f"Source does not match manifest for {source.name}")
+    if dest.exists():
+        if sha(dest) != digest:
+            raise FileExistsError(dest.name)
+    else:
+        with source.open("rb") as src, dest.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+
+
+def viewer(output, pairs):
+    program = (HERE / "viewer.js").read_text().replace("__MARKS__", json.dumps(MARKS))
+    shots = None
+    if (output / FLIGHT).is_file():
+        shots = {track: native_take.shot(track) for track in CAMERAS}
+    program = program.replace("__FLIGHT__", json.dumps(shots))
+    program = program.replace("__PAIRS__", json.dumps(pairs))
+    crops = json.dumps(gaze.windows(), separators=(",", ":"))
+    return program.replace("__CROPS__", crops)
+
+
 def gallery(output, native=False, extra=None):
     template = (HERE / "lookout.html").read_text()
-    program = (HERE / "viewer.js").read_text().replace("__MARKS__", json.dumps(MARKS))
     pairs = PAIRS if native else {"both": VIEWS}
     if extra:
         pairs = pairs | extra
-    program = program.replace("__PAIRS__", json.dumps(pairs))
-    crops = json.dumps(gaze.windows(), separators=(",", ":"))
-    page = template.replace("__PLAYER__", program.replace("__CROPS__", crops))
+    page = template.replace("__PLAYER__", viewer(output, pairs))
     (output / "Lookout.html").write_text(page)
     shutil.copyfile(HERE / "credits.txt", output / "Credits.txt")
     shutil.copyfile(HERE.parents[2] / "LICENSE", output / "LICENSE")
@@ -339,6 +360,7 @@ def main():
     cli.add_argument("--unreal", type=Path)
     cli.add_argument("--cycles", type=Path)
     cli.add_argument("--native", type=Path)
+    cli.add_argument("--flight", type=Path, help="include the matching WebGL study")
     cli.add_argument("--track", choices=CAMERAS)
     cli.add_argument("--codec", choices=["libx264", "h264_nvenc"], default="libx264")
     args = cli.parse_args()
@@ -346,6 +368,8 @@ def main():
     if not roots:
         cli.error("Specify at least one recording directory")
     prepare(args.output)
+    if args.flight:
+        copy_checked(args.flight, args.output / FLIGHT)
     if args.cycles and args.unreal and not args.track:
         recipe = conditions(args.unreal, args.cycles, args.native)
         settings = args.output / "checks" / "conditions.json"

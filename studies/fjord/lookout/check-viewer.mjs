@@ -8,7 +8,9 @@ const directory = process.argv[2]
 const checkFiles = !process.argv.includes('--template')
 const file = path.join(directory, 'Lookout.html')
 const content = readFileSync(file, 'utf8')
-assert(!/__MARKS__|__PLAYER__|__CROPS__|__PAIRS__/u.test(content))
+assert(!/__MARKS__|__PLAYER__|__CROPS__|__PAIRS__|__FLIGHT__/u.test(content))
+const flight = existsSync(path.join(directory, 'The Fjord.html'))
+if (process.argv.includes('--flight')) assert(flight)
 const failures = []
 const vc = new VirtualConsole()
 vc.on('jsdomError', (error) => failures.push(error.message))
@@ -104,6 +106,14 @@ function visit(hash = '', useCallback = true) {
     inspections++
     assert.equal(id('position').value, String(n))
     assert.equal(id('time').textContent, (n / 60).toFixed(2) + ' s · ' + String(n).padStart(3, '0'))
+    assert.equal(id('live').hidden, !flight)
+    if (flight) {
+      const url = new URL(id('live').href)
+      assert.equal(fileURLToPath(url), path.resolve(directory, 'The Fjord.html'))
+      const cue = camera === 'detail' ? 'profile' : 'lookout'
+      const fixed = camera === 'fixed' ? '&locked' : ''
+      assert.equal(url.hash, `#${cue}&seed=9801&moment=387108&from=${387108 + n / 60}${fixed}`)
+    } else assert(!id('live').hasAttribute('href'))
     assert.equal(movie().state, playing)
     assert.equal(id('play').textContent, playing ? 'Pause' : n === 719 ? 'Replay' : 'Play')
     assert.equal(find('[data-track][aria-pressed=true]').dataset.track, camera)
@@ -297,6 +307,24 @@ for (const camera of tracks)
         p.close()
       }
     }
+  }
+}
+if (flight) {
+  for (const camera of tracks) {
+    const p = visit('#' + camera + '/0/split')
+    p.load()
+    p.press('KeyE')
+    p.id('slow').click()
+    p.press('Space')
+    p.frame(431)
+    p.check(camera, 431, 'split', true)
+    const live = p.id('live')
+    const href = live.href
+    live.addEventListener('click', (event) => event.preventDefault())
+    live.click()
+    p.check(camera, 431, 'split')
+    assert.equal(live.href, href)
+    p.close()
   }
 }
 assert.deepEqual(failures, [])

@@ -57,6 +57,8 @@ canvas{width:100%;height:100%;display:block}
 #marks [aria-pressed=true]{color:var(--lit)}
 .row{margin:17px 0 12px}
 #caption{font:clamp(17px,1.46vw,24px)/1.38 var(--serif);margin:0}
+#live{color:var(--lit);font-size:14px;font-weight:500;text-decoration-color:currentColor}
+#live:hover{color:#fff}
 #held,.downloads,.footnote{font-size:13px;color:var(--mist)}
 #held a{margin-left:8px}
 footer{padding:14px 0 8px;border-top:1px solid var(--edge);align-items:baseline;color:var(--mist);font-size:13px}
@@ -139,7 +141,7 @@ footer{padding:14px 0 8px;border-top:1px solid var(--edge);align-items:baseline;
 </div>
 <p id="status" role="status" hidden></p>
 <div id="marks" role="group" aria-label="Hold an original frame"></div>
-<div class="row"><p id="caption"></p><span id="held" hidden>Original PNGs <a id="stillU">Unreal</a><a id="stillB">Cycles</a></span></div>
+<div class="row"><p id="caption"></p><span id="held" hidden>Original PNGs <a id="stillU">Unreal</a><a id="stillB">Cycles</a></span><a id="live" hidden>Continue live from here →</a></div>
 </main>
 <footer>
 <div class="downloads"><span>3840 × 1600 · 60 fps · 12 s</span><a id="linkU">Unreal 5.9</a><a id="linkB">Blender Cycles</a></div>

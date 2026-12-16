@@ -1,5 +1,4 @@
 import argparse
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -67,17 +66,6 @@ def add_pair(folder, track, key, sources, codec):
     print("Compared", key, track, flush=True)
 
 
-def copy(source, dest, expected):
-    if finish.sha(source) != expected:
-        raise ValueError(f"Source does not match manifest for {source.name}")
-    if dest.exists():
-        if finish.sha(dest) != expected:
-            raise FileExistsError(dest.name)
-    else:
-        with source.open("rb") as src, dest.open("xb") as dst:
-            shutil.copyfileobj(src, dst)
-
-
 def prior(review, folder):
     index = {}
     for line in (review / "SHA256SUMS").read_text().splitlines():
@@ -86,6 +74,8 @@ def prior(review, folder):
             raise ValueError("Repeated manifest entry")
         index[name] = digest
     files = {"checks/conditions.json"}
+    if finish.FLIGHT in index:
+        files.add(finish.FLIGHT)
     for track in CAMERAS.values():
         for renderer in ("cycles", "unreal", "native"):
             files.add(f"checks/{renderer}-{track}.json")
@@ -96,7 +86,7 @@ def prior(review, folder):
             files.add(f"films/{pair}-{track}.mp4")
             files.add(str(finish.pair_report(Path("."), track, pair)))
     for name in sorted(files):
-        copy(review / name, folder / name, index[name])
+        finish.copy_checked(review / name, folder / name, index[name])
 
 
 def build(review, takes, folder, codec):
@@ -116,8 +106,8 @@ def build(review, takes, folder, codec):
             raise ValueError(f"Missing pose checks for {title}")
         name = f"godot-{track}.mp4"
         movie = folder / "films" / name
-        copy(source / name, movie, check["sha256"])
-        copy(
+        finish.copy_checked(source / name, movie, check["sha256"])
+        finish.copy_checked(
             source / "check.json",
             folder / "checks" / f"godot-{track}.json",
             finish.sha(source / "check.json"),
@@ -126,7 +116,7 @@ def build(review, takes, folder, codec):
             raise ValueError("Changed film format")
         for i in MARKS:
             name = f"godot-{track}-{i}.png"
-            copy(
+            finish.copy_checked(
                 source / f"{title}-{i:03d}.png",
                 folder / "stills" / name,
                 check["stills"][str(i)],

@@ -148,14 +148,14 @@ class GodotPortrait(unittest.TestCase):
         dst = self.root / "copy"
         src.write_bytes(b"source frame")
         expected = loft_gallery.finish.sha(src)
-        loft_gallery.copy(src, dst, expected)
-        loft_gallery.copy(src, dst, expected)
+        loft_gallery.finish.copy_checked(src, dst, expected)
+        loft_gallery.finish.copy_checked(src, dst, expected)
         dst.write_bytes(b"revised frame")
         with self.assertRaises(FileExistsError):
-            loft_gallery.copy(src, dst, expected)
+            loft_gallery.finish.copy_checked(src, dst, expected)
         src.write_bytes(b"other frame")
         with self.assertRaises(ValueError):
-            loft_gallery.copy(src, self.root / "backup", expected)
+            loft_gallery.finish.copy_checked(src, self.root / "backup", expected)
         self.assertEqual(dst.read_bytes(), b"revised frame")
 
     def test_visible_lid_samples_use_the_interpolated_pose_after_discards(self):
@@ -232,7 +232,7 @@ class GodotPortrait(unittest.TestCase):
         copy = self.root / "screening"
         for folder in (source, copy):
             loft_gallery.finish.prepare(folder)
-        files = {"checks/conditions.json"}
+        files = {"checks/conditions.json", "The Fjord.html"}
         for track in check_loft.CAMERAS.values():
             for renderer in ("native", "unreal", "cycles"):
                 files.update(f"stills/{renderer}-{track}-{i}.png" for i in MARKS)

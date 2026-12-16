@@ -232,7 +232,11 @@ Use `--track fixed` to process one camera first. Supplying only one renderer rec
 
 The three cameras must share a packed scene, render settings and sampling plan. The full build writes the source digest and checked lighting and sampling settings to **checks/conditions.json**. Each comparison record gives the highest mean absolute difference between the stacked and separate decodes, the lowest and median change between neighbours, the frame with the largest change and the two bright intervals at the projected eye. The measurements use RGB pictures at 960 × 400. The four rows are the first renderer, the second renderer and the corresponding halves of the paired film. In the default comparison these are Unreal and Cycles. In the optional comparisons the filenames give the order. Differences are on an eight-bit scale. A change in brightness alone can distinguish two frames. Inspect the movement as well.
 
-With Node and jsdom available to the test, run `node check-viewer.mjs "$WORK/review"` to check the player controls, assets and saved positions. Add `--native` to require all three pairs. The test simulates video events. Open the movies in a local H.264-capable browser to check decoding. Keep the whole review directory together.
+To carry on beyond the recording, add `--flight "$DRAFTS/../The Fjord.html"` to the complete `finish.py` command, pointing to a trusted [WebGL build](../FLIGHT.md#build) from the same scene. The builder includes that page in the screening and its checksum list. The four-renderer gallery carries the same page forward. Use a fresh directory to change the flight.
+
+Choose **Continue live from here** during playback or on a still. The browser opens the flight renderer at the selected frame’s world time and lens. Shore keeps the camera fixed. Close follows the profile. The comparison crop, split and slow motion stay in the viewer. The weather and birds keep moving after the twelve seconds are up. The live lighting comes from the WebGL study, whichever two recordings were on screen.
+
+With Node and jsdom available to the test, run `node check-viewer.mjs "$WORK/review"` to check the player controls, assets and saved positions. Add `--native` to require all three pairs and `--flight` to require the live links. The test simulates video events. Open the movies in a local H.264-capable browser to check decoding. Keep the whole review directory together.
 
 ## Direct the same shot in Godot
 

@@ -22,6 +22,29 @@ class Capture(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
 
+    def test_flight_is_optional_and_stays_with_its_screening(self):
+        output = self.folder / "review"
+        finish.prepare(output)
+        player = output / "The Fjord.html"
+        with patch.object(finish.gaze, "windows", return_value={}):
+            finish.gallery(output)
+            self.assertIn("const flight = null", (output / "Lookout.html").read_text())
+            source = self.folder / "world.html"
+            source.write_text("first world")
+            finish.copy_checked(source, player)
+            finish.copy_checked(source, player)
+            finish.gallery(output)
+            page = (output / "Lookout.html").read_text()
+            line = next(s for s in page.splitlines() if s.startswith("const flight = "))
+            plan = json.loads(line.removeprefix("const flight = "))
+            self.assertEqual(set(plan), {"moving", "fixed", "detail"})
+            for track, camera in plan.items():
+                self.assertEqual(camera, finish.native_take.shot(track))
+            source.write_text("second world")
+            with self.assertRaises(FileExistsError):
+                finish.copy_checked(source, player)
+            self.assertEqual(player.read_text(), "first world")
+
     def test_game_module_can_preload_cascade_before_the_render_thread(self):
         project = json.loads((engine.HERE / engine.PROJECT).read_bytes())
         modules = {v["Name"]: v["LoadingPhase"] for v in project["Modules"]}
