@@ -25,6 +25,7 @@ RETURNS = {"The return": (267, 25.25), "Moonlight": (25409, 23.65)}
 FORMATIONS = {
     "Great Crow": (267 + 8174 / 60 - 15, 15),
     "Stillness": (267 + 67351 / 60 - 12, 12),
+    "Awakening": (386529.55, 14),
 }
 VISITS = RETURNS | FORMATIONS
 
@@ -190,6 +191,7 @@ NOTES = {
     "Moonlight": "The Witness lands in silver light. Wait for the turn into the feathers.",
     "Great Crow": "Watch the gap above the ridge. In fifteen seconds the flock takes the shape of a crow.",
     "Stillness": "In twelve seconds the Witness banks through a flock suspended in midair.",
+    "Awakening": "In fourteen seconds the flock looks straight at you. Watch for both eyes to blink.",
 }
 
 
@@ -267,16 +269,16 @@ def open_window(folder, returns=False, formations=False, saved=None):
         def space(row):
             row.append(Gtk.Box(hexpand=True))
 
-        def pair(left, right):
+        def flow(*cells):
             group = Gtk.FlowBox(
                 homogeneous=True,
                 min_children_per_line=1,
-                max_children_per_line=2,
+                max_children_per_line=len(cells),
                 row_spacing=12,
                 column_spacing=12,
                 selection_mode=Gtk.SelectionMode.NONE,
             )
-            for cell in (left, right):
+            for cell in cells:
                 item = Gtk.FlowBoxChild(focusable=False)
                 item.set_child(cell)
                 group.append(item)
@@ -319,9 +321,9 @@ def open_window(folder, returns=False, formations=False, saved=None):
         frame.set_child(image)
         layout.append(frame)
         choices = names(returns, formations)
-        left = Gtk.Box(homogeneous=True)
-        right = Gtk.Box(homogeneous=True) if extended else left
-        layout.append(pair(left, right) if extended else left)
+        per_group = 3 if extended else len(choices)
+        groups = [Gtk.Box(homogeneous=True) for _ in choices[::per_group]]
+        layout.append(flow(*groups) if extended else groups[0])
         buttons = {}
         for number, name in enumerate(choices, 1):
             button = Gtk.ToggleButton(label=name)
@@ -330,15 +332,14 @@ def open_window(folder, returns=False, formations=False, saved=None):
             if buttons:
                 button.set_group(next(iter(buttons.values())))
             buttons[name] = button
-            row = left if number <= len(choices) // 2 else right
-            row.append(button)
+            groups[(number - 1) // per_group].append(button)
         next(iter(buttons.values())).set_active(True)
         story = label("", "story")
         story.set_wrap(True)
         layout.append(story)
         camera = Gtk.Box(spacing=12, homogeneous=True)
         screen = Gtk.Box(spacing=12, homogeneous=True)
-        layout.append(pair(camera, screen))
+        layout.append(flow(camera, screen))
 
         def field(row, title, values, index=0):
             group = column(6)
@@ -362,7 +363,7 @@ def open_window(folder, returns=False, formations=False, saved=None):
         rate = field(screen, "Limit", RATES, 1)
         comfort = Gtk.Box(spacing=14)
         actions = Gtk.Box(spacing=14)
-        layout.append(pair(comfort, actions))
+        layout.append(flow(comfort, actions))
         dim = Gtk.CheckButton(label="Dim light")
         natural = Gtk.CheckButton(label="Ordinary flight")
         natural.set_tooltip_text("Leave out the impossible formations")
@@ -483,7 +484,7 @@ def main():
     cli.add_argument(
         "--formations",
         action="store_true",
-        help="Include both landings and the two flock formations with their own bookmarks",
+        help="Include both landings and three flock formations with their own bookmarks",
     )
     cli.add_argument(
         "--bookmarks",

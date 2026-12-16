@@ -71,12 +71,13 @@ In this mode the launcher keeps bookmarks from all six choices in `murmuration/c
 
 ### Watch the flock gather
 
-Use `--formations` on the prepare, check and launch commands in a new player folder for all eight visits. The first six keys keep their order. The launcher prepares eighty pictures, including quiet alternatives to the two spectacles.
+Use `--formations` on the prepare, check and launch commands in a new player folder for all nine visits. The first six keys keep their order. The launcher prepares ninety pictures, including quiet alternatives to the three spectacles.
 
 - **7 · Great Crow** opens fifteen seconds before the face above the ridge at [02:16.23 in The Long Return](../trial/screening/README.md#the-long-return). Watch the brow and the angle of the bill.
 - **8 · Stillness** opens twelve seconds before the bank at [18:42.52](../trial/screening/README.md#the-stillness). Find the single cyan secondary on the moving wing.
+- **9 · Awakening** opens fourteen seconds before the flock looks straight at you in the last amber light. Watch both eyes blink. In the [browser flight](../FLIGHT.md#watch) start at `#from=386529.55`.
 
-Both starts use the same flight as the landing. The clock continues through the rest of the visit. **Follow** moves with the camera and **Fixed** watches from shore. Select **Ordinary flight** to see a preview and play the same moment without a formation. **Gentle** already omits the formations. **Span displays** fits the live scene to the current layout. The menu previews use one wide frame.
+The first two turns follow the landing. The third happens on another evening. All three visits continue on the world clock. **Follow** moves with the camera and **Fixed** watches from shore. Select **Ordinary flight** to see a preview and play the same moment without a formation. **Gentle** already omits the formations. **Span displays** fits the live scene to the current layout. The menu previews use one wide frame.
 
 Bookmarks in this edition stay in `murmuration/live` under the user state directory. Use `--formations --latest` for the last held moment. **0** always joins the present weather.
 

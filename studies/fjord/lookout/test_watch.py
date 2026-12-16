@@ -90,10 +90,11 @@ class Selector(unittest.TestCase):
             )
         self.assertNotEqual(watch.saved_folder(), watch.saved_folder(returns=True))
 
-    def test_formations_reach_the_two_film_marks_on_a_continuing_clock(self):
-        for name, frame, lead in [
-            ("Great Crow", 8174, 15),
-            ("Stillness", 67351, 12),
+    def test_formations_reach_the_preview_on_a_continuing_clock(self):
+        for name, instant, lead in [
+            ("Great Crow", 267 + 8174 / 60, 15),
+            ("Stillness", 267 + 67351 / 60, 12),
+            ("Awakening", 386543.55, 14),
         ]:
             for motion in watch.MOTION:
                 view = watch.Visit(name, motion=motion)
@@ -104,7 +105,7 @@ class Selector(unittest.TestCase):
                         self.assertEqual(args[args.index("--moment") + 1], "0")
                         self.assertAlmostEqual(
                             float(args[args.index("--at") + 1]) + delta,
-                            267 + frame / 60,
+                            instant,
                         )
                         self.assertEqual("--locked" in args, motion == "Fixed")
                         self.assertEqual("--cue" in args, motion == "Fixed")
@@ -124,17 +125,18 @@ class Selector(unittest.TestCase):
                     view.poster(), watch.Visit(name, motion=motion, dim=True).poster()
                 )
 
-    def test_live_gallery_has_quiet_previews_for_both_formations(self):
+    def test_live_gallery_has_quiet_previews_for_all_three_formations(self):
         photos = list(watch.pictures(formations=True))
-        self.assertEqual(len(photos), 80)
-        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 80)
-        self.assertEqual(len({v for v, quiet in photos if quiet}), 8)
+        self.assertEqual(len(photos), 90)
+        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 90)
+        self.assertEqual(len({v for v, quiet in photos if quiet}), 12)
         self.assertEqual(watch.saved_folder(formations=True).name, "live")
         self.assertEqual(
             list(watch.names(formations=True))[:6], list(watch.names(returns=True))
         )
         self.assertEqual(
-            list(watch.names(formations=True))[6:], ["Great Crow", "Stillness"]
+            list(watch.names(formations=True))[6:],
+            ["Great Crow", "Stillness", "Awakening"],
         )
         with TemporaryDirectory() as tmp:
             path = Path(tmp)
