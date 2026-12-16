@@ -46,6 +46,22 @@ def geometry(panels, stacked):
     return (max(b[2] for b in boxes), max(b[3] for b in boxes)), boxes
 
 
+def reference_flags(size, boxes):
+    width, height = size
+
+    def order(box):
+        x, y, right, bottom = box
+        aperture = min(5 * (right - x), 12 * (bottom - y))
+        distance = (x + right - width) ** 2 + (y + bottom - height) ** 2
+        return -aperture, distance, box
+
+    flags = ["--size", f"{width}x{height}"]
+    x, y, right, bottom = min(boxes, key=order)
+    if (x, y, right, bottom) != (0, 0, width, height):
+        flags.extend(["--portrait-area", f"{right - x}x{bottom - y}+{x}+{y}"])
+    return flags
+
+
 def held(log, frames, count):
     starts = re.findall(r"paused=true .*? submissions=(\d+)", log)
     if len(starts) != 2:
@@ -202,8 +218,7 @@ def exercise(args, name):
             *flight,
             "--at",
             str(instant - moment),
-            "--size",
-            f"{size[0]}x{size[1]}",
+            *reference_flags(size, boxes),
             *flags,
         ]
         subprocess.run([*command, "--output", path], check=True, timeout=90)

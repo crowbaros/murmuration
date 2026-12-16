@@ -5,11 +5,31 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from live_wall import compare, geometry, held, panel_reference
+from live_wall import compare, geometry, held, panel_reference, reference_flags
 from opening import snapshot
 
 
 class LiveWall(unittest.TestCase):
+    def test_reference_gives_the_flock_the_same_panel_as_live_flight(self):
+        mixed = [(1920, 1080, 60, 1), (1440, 900, 75, 1.25)]
+        size, boxes = geometry(mixed, False)
+        for order in (boxes, boxes[::-1]):
+            self.assertEqual(
+                reference_flags(size, order),
+                ["--size", "3840x1350", "--portrait-area", "2400x1350+0+0"],
+            )
+        uhd = (3840, 2160, 60, 1)
+        for count, stacked, target in [
+            (1, False, ["--size", "3840x2160"]),
+            (2, True, ["--size", "3840x4320", "--portrait-area", "3840x2160+0+0"]),
+            (3, False, ["--size", "11520x2160", "--portrait-area", "3840x2160+3840+0"]),
+        ]:
+            self.assertEqual(reference_flags(*geometry([uhd] * count, stacked)), target)
+        self.assertEqual(
+            reference_flags((6720, 2160), [(0, 0, 3360, 800), (3360, 0, 6720, 2160)]),
+            ["--size", "6720x2160", "--portrait-area", "3360x2160+3360+0"],
+        )
+
     def test_same_logical_horizon_across_mixed_scales_and_a_vertical_join(self):
         portrait = [(3840, 2160, 60, 1.5), (1440, 2560, 60, 1.25)]
         self.assertEqual(
