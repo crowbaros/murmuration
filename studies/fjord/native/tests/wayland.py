@@ -96,7 +96,6 @@ def exercise(binary, pack, dest, env):
         command("wtype", "-s", "150", "-k", key, "-s", "150")
 
     common = [binary, "--pack", pack, "--stats", "--cue", "gathering", "--at", "28"]
-    path = dest / "span.log"
     times = dest / "span.csv"
 
     def reports():
@@ -111,6 +110,44 @@ def exercise(binary, pack, dest, env):
             assert spans == ["1920x1080"], (action, spans)
         print(action, outputs, "visible", flush=True)
 
+    path = dest / "held.log"
+    held = dest / "held.csv"
+    with path.open("w") as log:
+        player = subprocess.Popen(
+            [*common, "--span", "--paused", "--timings", held], env=env, stderr=log
+        )
+        try:
+            wait(
+                lambda: (
+                    visible() == 2
+                    and all(f"panel={n} frame=1 " in reports() for n in (0, 1))
+                ),
+                "paused opening",
+            )
+            time.sleep(0.6)
+            for top in (120, 520, 0):
+                trial(
+                    f"output HEADLESS-2 pos 1920 {top}",
+                    2,
+                    lambda text, top=top: (
+                        f"rect: [2400, {top * 5 // 4}, 1440, 900]" in text
+                    ),
+                )
+                time.sleep(0.6)
+            press("Escape")
+            assert player.wait(timeout=4) == 0
+        finally:
+            stop(player)
+    with held.open() as stamps:
+        pictures = list(csv.DictReader(stamps))
+    assert len({row["world_s"] for row in pictures}) == 1
+    for panel in ("0", "1"):
+        order = [int(r["frame"]) for r in pictures if r["panel"] == panel]
+        assert 4 <= len(order) <= 7 and order == list(range(1, len(order) + 1)), order
+    assert reports().count("outputs=2") == 1
+    print("paused picture follows output position without advancing", flush=True)
+
+    path = dest / "span.log"
     with path.open("w") as log:
         launched = time.monotonic()
         player = subprocess.Popen(

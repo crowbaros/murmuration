@@ -297,6 +297,9 @@ impl Player {
             outputs.refresh(changed)?;
         }
         if !changed {
+            if self.flight.paused && self.windows.iter().any(PanelWindow::visible) {
+                self.layout()?;
+            }
             return Ok(());
         }
         let mut old = std::mem::take(&mut self.windows);
