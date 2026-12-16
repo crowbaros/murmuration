@@ -174,6 +174,10 @@ def check_gaze(camera, tracks):
 
 def arrival_layouts():
     yield from gaze_layouts()
+    for gap in (0, 96):
+        size = (4 * 2160 + 3 * gap, 2160)
+        w = 2160 / size[0]
+        yield size, *([i * (2160 + gap) / size[0], 0, w, 1] for i in (1, 2, 0, 3))
     for size, boxes in [
         ((7680, 2160), [(0, 0, 3841, 2160), (3841, 0, 3839, 2160)]),
         ((10304, 1440), [(0, 0, 5120, 1440), (5184, 0, 5120, 1440)]),

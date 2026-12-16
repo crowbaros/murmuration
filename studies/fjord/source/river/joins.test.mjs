@@ -290,6 +290,31 @@ test('a tall view holds the turn when its neighbour ends far below it', () => {
   }
 })
 
+test('the Witness banks inside a narrow column even when the full wall resembles a pair', () => {
+  for (const [count, w, h] of [
+    [4, 2160, 2160],
+    [6, 1080, 1920],
+  ]) {
+    for (const gap of [0, 96]) {
+      const width = count * w + (count - 1) * gap
+      for (const panel of [count / 2 - 1, count / 2]) {
+        const x = panel * (w + gap)
+        const portrait = [x / width, 0, w / width, 1]
+        for (const at of [267 + 67351 / 60, 15592.467113552171]) {
+          for (const t of [-0.25, 0, 0.25]) {
+            const frame = score(at + t, width, h, { portrait })
+            const [east, , span] = frame.common.uWorld
+            const solo = flight(tracks, frame).find((bird) => bird.uPassing[0] === 0)
+            const [a, depth] = solo.uCentre
+            const u = (width * (0.5 + ((2.85 * a) / depth - east) / span) - x) / w
+            assert.ok(u > 0.3 && u < 0.7, String(u))
+          }
+        }
+      }
+    }
+  }
+})
+
 test('the Great Crow has open sky above a low centre screen flanked by portrait panels', () => {
   const size = [4960, 2560]
   const portrait = [1520 / 4960, 1480 / 2560, 1920 / 4960, 1080 / 2560]
