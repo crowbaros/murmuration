@@ -92,6 +92,57 @@ test('wall layout rejects invalid rectangles', () => {
   }
 })
 
+test('a custom wall keeps the same portrait on every panel and in every bookmark', () => {
+  const left = 'wall=0,100,2400,1350,3840,2560'
+  const right = 'wall=2400,0,1440,2560,3840,2560'
+  const area = 'portrait=0,100,2400,1350'
+  const portrait = [0, 100 / 2560, 2400 / 3840, 1350 / 2560]
+  for (const query of ['from=292.25', 'lookout&from=387113.65', 'profile&locked']) {
+    const source = launch([left, area, query].join('&'))
+    const other = launch([right, area, query].join('&'))
+    const t = source.current(start)
+    const full = { ...source.options, portrait, wall: undefined }
+    const reference = score(t, 3840, 2560, full)
+    const head = discover(t, reference, full)
+    assert.equal(head.uLookout[0], 1)
+    for (const clock of [source, other]) {
+      assert.deepEqual(clock.options.portrait, portrait)
+      const replay = launch(clock.bookmark(start + 30))
+      near(replay.current(start), t)
+      for (const options of [clock.options, replay.options]) {
+        const [, , w, h] = options.wall
+        assert.deepEqual(options.portrait, portrait)
+        const shot = score(t, w, h, options)
+        assert.deepEqual(shot.common.uWorld, reference.common.uWorld)
+        assert.deepEqual(discover(t, shot, options), head)
+      }
+    }
+  }
+})
+
+test('a portrait must fit the common canvas and can lie outside the current crop', () => {
+  const area = 'portrait=0,0,3840,2160'
+  assert.deepEqual(launch('right&' + area).options.portrait, [0, 0, 0.5, 1])
+  assert.deepEqual(launch('third=1&portrait=3840,0,3840,2160').options.portrait, [
+    1 / 3, 0, 1 / 3, 1,
+  ])
+  for (const invalid of [
+    area,
+    'wall=0,0,0,0,7680,2160&' + area,
+    'left&portrait=1,0,7680,2160',
+    'right&portrait=0,0,3840,2161',
+    'left&portrait=0,0,3840,0',
+    'left&portrait=,0,3840,2160',
+    'left&portrait=-1,0,3840,2160',
+    'left&portrait=0,0,3840.5,2160',
+    'left&portrait=0,0,3840,2160,1',
+  ]) {
+    const clock = launch(invalid)
+    assert.equal(clock.options.portrait, undefined, invalid)
+    assert.ok(!clock.bookmark(start).includes('portrait'))
+  }
+})
+
 test('a moment in the unscripted flight replays on any panel even after a late start', () => {
   for (const [from, reduced] of [
     [372, false],

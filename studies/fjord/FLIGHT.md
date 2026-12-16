@@ -113,8 +113,11 @@ A single wide window frames the whole inlet. Several windows can share one world
 
 - Use `#left` and `#right` for two equal 16∶9 panels. Use `#third=1`, `#third=2` and `#third=3` for three.
 - For a custom layout, `#wall=x,y,w,h,W,H` gives the upper-left corner and size of a panel in a common rectangle of width W and height H. Count a bezel as a gap. For example, `#wall=0,200,3840,2160,5344,2560` and `#wall=3904,0,1440,2560,5344,2560` leave a gap of 64 units.
+- To keep a close view on one panel, append `&portrait=x,y,w,h` to **every** window, using the same area in canvas units. For the two rectangles above use `&portrait=0,200,3840,2160` on both. This frames the head on the landscape panel. The second window still draws its own crop. A replay link remembers both rectangles. The camera uses the whole panorama when the portrait area is missing or falls outside the canvas.
 - Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&from=372&sync=T` for ordinary playback from a shared starting point or `&encounter&seed=9801&sync=T` for a directed review. Replace T with the same Unix time in seconds for each panel. Without a shared start, a cue or replay starts when the file opens. Keyboard controls affect one window.
 - `#native` disables adaptive downscaling. The graphics device limits and a drawing buffer ceiling of 26.6 million pixels still apply. The renderer does not control window placement, panel calibration or presentation timing.
+
+For a matched view of the [native player’s paired desk](native/README.md#frame-the-witness-across-displays), use `#left&from=267&portrait=0,0,3840,2160` and `#right&from=267&portrait=0,0,3840,2160` with the same `sync` time. To inspect both halves together in one window, use `#wall=0,0,7680,2160,7680,2160&portrait=0,0,3840,2160&from=267`.
 
 The clock is fictional. Light, weather, gusts, stars and lunar phase evolve on different timescales. The sky includes a cloud layer sampled through its depth towards the Sun or Moon. As the banks open, slanting light can reach the mist below. A flock beyond the frame can cast a shadow across the inlet before a bird appears.
 

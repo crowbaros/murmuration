@@ -47,6 +47,10 @@ const light = {
   landing: 1275,
 }
 
+function fits([x, y, w, h], width, height) {
+  return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height
+}
+
 function rectangle(params) {
   const wide = [3840, 2160]
   if (params.has('left')) return [0, 0, ...wide, 7680, 2160]
@@ -58,19 +62,31 @@ function rectangle(params) {
   if (!params.has('wall')) return undefined
   const layout = params.get('wall').split(',').map(Number)
   if (layout.length !== 6 || !layout.every(Number.isSafeInteger)) return undefined
-  const [x, y, w, h, W, H] = layout
-  if (x < 0 || y < 0 || w < 1 || h < 1 || W > 65536 || H > 65536 || x + w > W || y + h > H)
-    return undefined
+  const [, , , , width, height] = layout
+  if (width > 65536 || height > 65536 || !fits(layout, width, height)) return undefined
   return layout
 }
 
+function portraitArea(params, wall) {
+  const value = params.get('portrait')
+  if (!wall || !value || !/^\d+(,\d+){3}$/.test(value)) return
+  const region = value.split(',').map(Number)
+  if (fits(region, wall[4], wall[5])) return region
+}
+
 function transport(params, preference, stamp) {
+  const wall = rectangle(params)
+  const portrait = portraitArea(params, wall)
   const options = {
-    wall: rectangle(params),
+    wall,
     locked: params.has('locked'),
     dim: params.has('dim'),
     natural: params.has('natural'),
     reduced: params.has('gentle') || preference,
+  }
+  if (portrait) {
+    const [x, y, w, h] = portrait
+    options.portrait = [x / wall[4], y / wall[5], w / wall[4], h / wall[5]]
   }
   let selection = null
   let offset = 0,
@@ -145,7 +161,8 @@ function transport(params, preference, stamp) {
       query.set('moment', selection.base)
     }
     query.set('from', selection ? Math.max(selection.begin, earlier) : earlier)
-    if (options.wall) query.set('wall', options.wall.join(','))
+    if (wall) query.set('wall', wall.join(','))
+    if (portrait) query.set('portrait', portrait.join(','))
     for (const key of ['locked', 'natural', 'dim']) if (options[key]) query.set(key, '')
     if (options.reduced) query.set('gentle', '')
     if (params.has('native')) query.set('native', '')
