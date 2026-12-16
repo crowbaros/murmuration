@@ -137,7 +137,10 @@ class Witness(unittest.TestCase):
             )
             self.assertEqual(quiet.shot(free), dict(shot, natural=True))
             self.assertEqual(len(sampling), 2)
-            self.assertGreater(witness.instant(shot, 1026)["exposures"], 8)
+            for n in (840, 1026, 1080, 1092, 1199):
+                self.assertEqual(witness.instant(shot, n)["exposures"], 64)
+            for n in (839, 1200, 1919, 2160):
+                self.assertEqual(witness.instant(shot, n)["exposures"], 8)
             self.assertGreater(witness.instant(shot, 2018)["exposures"], 8)
             self.assertEqual(witness.instant(shot, 1515)["exposures"], 8)
             with self.assertRaises(ValueError):
@@ -167,6 +170,78 @@ class Witness(unittest.TestCase):
                     self.assertEqual("--locked" in cmd, old.fixed)
                     self.assertEqual("--cue" in cmd, old.fixed)
                     self.assertNotIn("great", cmd)
+
+    def test_the_4k_flight_uses_the_whole_screen_at_the_same_moments(self):
+        args = SimpleNamespace(binary="fjord", pack="Fjord.pack")
+        names = [
+            v.name
+            for _, scenes in witness.PROGRAMMES.values()
+            for scene in scenes
+            for v in scene.cameras
+        ]
+        self.assertEqual(len(names), len(set(names)))
+        for pair, solo in zip(witness.LONG_RETURN, witness.UHD_RETURN, strict=True):
+            self.assertEqual(solo.size, (3840, 2160))
+            self.assertEqual(solo.panels, [])
+            self.assertEqual(pair.samples, solo.samples)
+            self.assertEqual(pair.key, solo.key)
+            for a, b in zip(pair.cameras, solo.cameras, strict=True):
+                self.assertEqual((a.key, a.marks), (b.key, b.marks))
+                expected = pair.shot(a)
+                del expected["panels"], expected["portrait_area"]
+                expected["height"] = 2160
+                plan = solo.shot(b)
+                self.assertEqual(
+                    plan["sampling"],
+                    [[720, 1200, 128], [1200, 1920, 32], [1920, 2160, 128]],
+                )
+                self.assertEqual(plan, dict(expected, sampling=plan["sampling"]))
+                for n in (
+                    0,
+                    719,
+                    720,
+                    839,
+                    1026,
+                    1080,
+                    1199,
+                    1200,
+                    1515,
+                    1919,
+                    1920,
+                    2018,
+                    2160,
+                    8174,
+                    10799,
+                ):
+                    at = witness.instant(plan, n)
+                    self.assertGreaterEqual(
+                        at["exposures"], witness.instant(expected, n)["exposures"]
+                    )
+                    cmd = capture.native_command(args, at, picture=Path("still.png"))
+                    self.assertEqual(cmd[cmd.index("--size") + 1], "3840x2160")
+                    self.assertNotIn("--panels", cmd)
+                    self.assertNotIn("--portrait-area", cmd)
+
+    def test_gallery_offers_the_other_framing_only_when_assembled(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(tmp)
+            wide = root / "The Long Return.html"
+            screen = root / "The Long Return 4K.html"
+            witness.gallery(root, "pack", "long-return-4k")
+            self.assertFalse(wide.exists())
+            content = screen.read_text()
+            self.assertIn('"matched": true', content)
+            self.assertNotIn('"portrait": [', content)
+            self.assertEqual(content.count('"size": [3840, 2160]'), 2)
+            self.assertNotIn('"companion": "The Long Return.html"', content)
+            witness.gallery(root, "pack", "long-return")
+            self.assertIn('"companion": "The Long Return 4K.html"', wide.read_text())
+            self.assertEqual(screen.read_text(), content)
+            witness.gallery(root, "pack", "long-return-4k")
+            self.assertIn('"companion": "The Long Return.html"', screen.read_text())
 
     def test_a_panorama_checks_each_side_and_preserves_its_shape(self):
         with tempfile.TemporaryDirectory() as tmp:

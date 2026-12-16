@@ -6,11 +6,12 @@ import assert from 'node:assert/strict'
 
 const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
 const folder = process.argv[2]
-const long = process.argv.includes('--long-return')
-const pair = long || process.argv.includes('--pair')
-const returns = pair || process.argv.includes('--returns')
+const uhd = process.argv.includes('--long-return-4k')
+const long = uhd || process.argv.includes('--long-return')
+const pair = (long && !uhd) || process.argv.includes('--pair')
+const returns = long || pair || process.argv.includes('--returns')
 const title = long
-  ? 'The Long Return'
+  ? 'The Long Return' + (uhd ? ' 4K' : '')
   : pair
     ? 'Into the light'
     : returns
@@ -49,6 +50,8 @@ const shots = long
         ['stroke', 'detail', 'detail'],
       ]
 if (pair && !long) for (const shot of shots) shot[2] = 'pair-' + shot[2]
+if (uhd) for (const shot of shots) shot[2] += '-4k'
+const otherFile = uhd ? 'The Long Return.html' : 'The Long Return 4K.html'
 const read = (stem) =>
   JSON.parse(fs.readFileSync(path.join(folder, 'films', stem + '.json'), 'utf8')).shot
 const context = (start, reduced, feedback) => {
@@ -111,6 +114,15 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     )
   assert.equal(el('panels').hidden, !pair)
   assert.equal(el('skyKey').hidden, !long)
+  assert.equal(w.document.body.classList.contains('single'), uhd || !!panel)
+  if (uhd) assert.deepEqual([shot.width, shot.height], [3840, 2160])
+  if (el('companion').hidden) {
+    assert(!long || !present(otherFile))
+  } else {
+    assert(long && present(otherFile))
+    assert.equal(fileURLToPath(el('companion').href), path.resolve(folder, otherFile))
+    assert.equal(el('companion').hash, '#' + [chapter, n, lens].join('/'))
+  }
   assert.equal(el('spec').textContent.includes('Without spectacles'), Boolean(shot.natural))
   assert(el('info').textContent.includes(shot.width + ' × ' + shot.height))
   if (pair) {
@@ -215,13 +227,14 @@ for (const [chapter, lens, stem] of shots) {
       key('p')
       el('chapters').children[button].click()
       meta()
-      verify(e, ...other, read(other[2]), 8174, true, 'right')
+      const side = pair ? 'right' : ''
+      verify(e, ...other, read(other[2]), 8174, true, side)
       assert(!el('poster').hidden)
       el('run').click()
       video.currentTime = 8185 / 60
       key('s')
       meta()
-      verify(e, chapter, lens, stem, shot, 8185, false, 'right')
+      verify(e, chapter, lens, stem, shot, 8185, false, side)
       assert(video.running)
       el('run').click()
       key('p')
@@ -311,7 +324,7 @@ for (const [chapter, lens, stem] of shots) {
 const links = long
   ? [
       ['', true, '#return/0/shore'],
-      ['#open/8174/shore/left', false, '#open/8174/shore/left'],
+      ['#open/8174/shore/left', false, pair ? '#open/8174/shore/left' : '#open/8174/shore'],
       ['#open/10800/flight', true, '#open/10799/flight'],
     ]
   : returns
@@ -325,16 +338,11 @@ const links = long
         ['#unknown/10/deep', false, '#sky/10/flight'],
         ['#stroke/9000/detail', true, '#stroke/899/detail'],
       ]
+const moonKey = long ? 'return' : returns ? 'moon' : 'sky'
 links.push([
   '#moon/1419/shore/right',
   false,
-  long
-    ? '#return/1419/shore/right'
-    : pair
-      ? '#moon/1419/shore/right'
-      : returns
-        ? '#moon/1419/shore'
-        : '#sky/1419/shore',
+  '#' + moonKey + '/1419/shore' + (pair ? '/right' : ''),
 ])
 if (pair) links.push(['#return/112/flight/centre', false, '#return/112/flight'])
 for (const [hash, reduced, expected] of links) {

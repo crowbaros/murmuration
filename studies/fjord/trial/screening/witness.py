@@ -470,17 +470,28 @@ def long_return(natural):
             replace(fixed, name=stem + "-shore", marks=marks, caption=shore),
         ),
         natural=natural,
-        sampling=((840, 1080, 64), (1920, 2160, 128)),
+        sampling=((840, 1200, 64), (1920, 2160, 128)),
     )
 
 
 LONG_RETURN = (long_return(False), long_return(True))
+UHD_RETURN = tuple(
+    replace(
+        scene,
+        size=(3840, 2160),
+        cameras=tuple(replace(view, name=view.name + "-4k") for view in scene.cameras),
+        sampling=((720, 1200, 128), (1200, 1920, 32), (1920, 2160, 128)),
+    )
+    for scene in LONG_RETURN
+)
 PROGRAMMES = {
     "witness": ("The Witness", SCENES),
     "returns": ("The Return", RETURNS),
     "pair": ("Into the light", PAIRS),
     "long-return": ("The Long Return", LONG_RETURN),
+    "long-return-4k": ("The Long Return 4K", UHD_RETURN),
 }
+COMPANIONS = {"long-return": "long-return-4k", "long-return-4k": "long-return"}
 
 
 def instant(plan, n):
@@ -654,6 +665,11 @@ def gallery(root, pack, programme="witness"):
     )
     if commands and sha(root / "Fjord.pack") != pack:
         raise ValueError("The local player has a different pack")
+    companion = None
+    if other := COMPANIONS.get(programme):
+        name = PROGRAMMES[other][0] + ".html"
+        if (root / name).is_file():
+            companion = name
     theatre.page(
         root,
         "witness.html",
@@ -661,7 +677,8 @@ def gallery(root, pack, programme="witness"):
         data,
         commands=commands,
         title=title,
-        matched=programme == "long-return",
+        matched=programme in COMPANIONS,
+        companion=companion,
     )
 
 
@@ -679,6 +696,10 @@ def main():
         (
             "long-return",
             "Follow one visit for three minutes with and without spectacles",
+        ),
+        (
+            "long-return-4k",
+            "Frame the same three minutes for one 3840 × 2160 screen",
         ),
     ):
         selection.add_argument(

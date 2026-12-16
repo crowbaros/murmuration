@@ -228,11 +228,31 @@ Open **The Long Return.html**. The moving camera starts on the ordinary clock at
 
 Press **S** to switch between the two skies at the same frame. **Open Sky** plays the same three minutes without spectacles. The moving camera follows a different course. Choose the shore to hold the background still. **C** changes cameras and **P** cycles through the full width and either panel. Try `#return/8174/flight` and `#open/8174/shore`. **Continue live** and the native commands keep the choice of sky. Let the world run from the last frame to see what follows.
 
-Each of the four silent 3840 × 1080 views runs for 10,800 frames at 60 fps. The first fifty seconds of the main pair keep the timing and framing of **Into the light**. The 126° shutter takes 64 samples per frame from 14 to 18 seconds and 128 from 32 to 36 seconds. At 18 and 36 seconds the recorder returns to eight. This smooths the fast wing tips in the recording. Live flight still draws one instant per frame.
+Each of the four silent 3840 × 1080 views runs for 10,800 frames at 60 fps. The first fifty seconds of the main pair keep the timing and framing of **Into the light**. The 126° shutter takes 64 samples per frame from 14 to 20 seconds and 128 from 32 to 36 seconds. At 20 and 36 seconds the recorder returns to eight. The extra samples keep the wing tips smooth as the bird lands, folds its wings and takes off. Live flight still draws one instant per frame.
 
 The checks decode all 43,200 frames and compare 896 independently rendered pictures, including both sides of every two-second join. They use the same whole-picture and per-panel limits as **Into the light**.
 
 Use `--long-return --assemble` to rebuild the page. Choose `long-return`, `long-return-shore`, `open-sky` or `open-sky-shore` with `--only` to record one view.
+
+#### One 4K screen
+
+The same visit also has a 16:9 composition. Watch the crow come down over the water at 00:17, then look at how much sky the flock occupies at 02:16.23. The player renders all 3840 × 2160 pixels as one view. It uses the same sky, time and camera cues as the panorama. The approach and departure use 128 samples per frame from 12 to 20 seconds and 32 to 36 seconds. On the ledge between them, 32 samples keep the feather edges steady as the camera moves. Other frames use eight. The shutter still covers 126° of each frame.
+
+```sh
+python -m screening.witness "$OUTPUT" --long-return-4k --binary "$PLAYER" --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --long-return-4k
+```
+
+Open **The Long Return 4K.html**. **S** and **C** work in both formats. Each page links to the other when it finds it at assembly time. Use the same output folder for both formats and assemble the first page again after recording the second. For example, if the panorama came first, run
+
+```sh
+python -m screening.witness "$OUTPUT" --long-return --assemble --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --long-return
+```
+
+The link opens the same frame, camera and sky. The panorama opens at full width. The 4K native command uses a single full-screen view and the browser adapts it to the window. Try a 16:9 window to keep the framing.
+
+For a single recording, append `-4k` to the camera name passed to `--only`. The checks decode all four 4K films at 768 × 432 and compare 224 freshly rendered stills per film. Each picture must stay below three levels of mean absolute error on a scale of 0 to 255.
 
 ## Local players
 

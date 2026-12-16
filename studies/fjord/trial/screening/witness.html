@@ -246,7 +246,7 @@
       body.pair {
         width: min(94%, 235vh);
       }
-      body.cropped {
+      body.single {
         width: min(94%, 130vh);
       }
       #scene video,
@@ -416,6 +416,7 @@
           <button data-panel="left">Left</button>
           <button data-panel="right">Right</button>
         </div>
+        <a class="spec" id="companion" href="#" hidden></a>
         <span class="spec" id="spec"></span>
       </div>
       <div id="scene" tabindex="0" role="button" aria-label="Play or pause">
@@ -528,7 +529,7 @@
         for (const button of panels) active(button, button.dataset.panel === side)
         const [x, , width, height] = crop(film)
         document.body.classList.toggle('pair', pair)
-        document.body.classList.toggle('cropped', Boolean(side))
+        document.body.classList.toggle('single', width / height <= 16 / 9)
         const style = document.body.style
         style.setProperty('--aspect', width / height)
         style.setProperty('--edge', side || 'center')
@@ -573,6 +574,8 @@
         const base =
           direction + 'from=' + (moment + at) + fixed + (film.natural ? '&natural' : '')
         $('live').href = 'The%20Fjord.html#' + base + geometry
+        if (options.companion)
+          $('companion').href = options.companion + '#' + [chapter, n, camera.key].join('/')
         $('photo').href = best.full
         $('photo').textContent = (side ? 'Panorama at ' : 'Still at ') + precise(best.n) + ' ↗'
         const args =
@@ -752,6 +755,12 @@
       $('clock').hidden = $('live').hidden = !options.live
       $('command').hidden = !options.commands
       $('skyKey').hidden = !options.matched
+      if (options.companion) {
+        $('companion').hidden = false
+        $('companion').textContent = content[keys[0]].panels.length
+          ? 'One screen · 4K ↗'
+          : 'Two screens · Panorama ↗'
+      }
       for (const key of keys)
         makeButton($('chapters'), content[key].title, () => {
           if (options.matched) {
