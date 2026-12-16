@@ -223,6 +223,102 @@ class Witness(unittest.TestCase):
                     self.assertNotIn("--panels", cmd)
                     self.assertNotIn("--portrait-area", cmd)
 
+    def test_the_stillness_passes_through_the_last_view_of_the_visit(self):
+        for code, size in (
+            ("stillness", (3840, 2160)),
+            ("stillness-portrait", (2160, 3840)),
+        ):
+            _, pair = witness.PROGRAMMES[code]
+            self.assertEqual([scene.key for scene in pair], ["still", "open"])
+            for visit, scene in zip(witness.UHD_RETURN, pair, strict=True):
+                self.assertEqual(scene.size, size)
+                self.assertEqual(scene.panels, [])
+                self.assertEqual(scene.frames, 1440)
+                self.assertEqual(scene.rate, 60)
+                self.assertFalse(scene.later)
+                self.assertEqual(scene.natural, scene.key == "open")
+                self.assertTrue({0, 719, 720, 721, 1439} <= scene.samples)
+                self.assertTrue(all(0 <= n < scene.frames for n in scene.samples))
+                for source, camera in zip(visit.cameras, scene.cameras, strict=True):
+                    earlier = visit.later_shots(source)[67351]
+                    shot = scene.shot(camera)
+                    self.assertEqual(
+                        witness.instant(shot, 720),
+                        dict(earlier, width=size[0], height=size[1]),
+                    )
+                    self.assertEqual(shot["at"], earlier["at"] - 12)
+                    for start, count in (
+                        (479, 8),
+                        (480, 64),
+                        (599, 64),
+                        (600, 128),
+                        (839, 128),
+                        (840, 64),
+                        (959, 64),
+                        (960, 8),
+                    ):
+                        self.assertIn(start, scene.samples)
+                        sample = witness.instant(shot, start)
+                        self.assertEqual(sample["exposures"], count)
+                        self.assertEqual(sample["shutter"], 126)
+                    self.assertEqual(shot["locked"], camera.key == "shore")
+                    self.assertEqual(shot["cue"], "lookout" if camera.fixed else "")
+                    self.assertEqual(
+                        [n for n, _ in camera.marks],
+                        [n for n, _ in pair[0].cameras[0].marks],
+                    )
+                    self.assertEqual(len(camera.marks), 5)
+                    self.assertIn(720, dict(camera.marks))
+                    self.assertTrue(set(dict(camera.marks)) <= scene.samples)
+                    self.assertEqual(
+                        sum(
+                            part["frames"]
+                            for part in capture.sections(shot, scene.section)
+                        ),
+                        scene.frames,
+                    )
+
+    def test_the_stillness_offers_a_second_orientation_only_when_present(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(tmp)
+            tall = root / "The Stillness Portrait.html"
+            wide = root / "The Stillness.html"
+            witness.gallery(root, "pack", "stillness-portrait")
+            self.assertFalse(wide.exists())
+            self.assertIn('"companion": null', tall.read_text())
+            self.assertIn('"matched": true', tall.read_text())
+            self.assertEqual(tall.read_text().count('"size": [2160, 3840]'), 2)
+            witness.gallery(root, "pack", "stillness")
+            self.assertIn(
+                '"companion": "The Stillness Portrait.html"', wide.read_text()
+            )
+            self.assertIn('"companionLabel": "Portrait', wide.read_text())
+            witness.gallery(root, "pack", "stillness-portrait")
+            self.assertIn('"companion": "The Stillness.html"', tall.read_text())
+            self.assertIn('"companionLabel": "Landscape', tall.read_text())
+
+    def test_later_flight_offers_the_recorded_pass_when_present(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(tmp)
+            long = root / "The Long Return 4K.html"
+            witness.gallery(root, "pack", "long-return-4k")
+            self.assertIn('"crossing": null', long.read_text())
+            witness.gallery(root, "pack", "stillness")
+            witness.gallery(root, "pack", "long-return-4k")
+            self.assertIn('"crossing": "The Stillness.html"', long.read_text())
+            for code, (title, _) in witness.PROGRAMMES.items():
+                witness.gallery(root, "pack", code)
+                page = (root / (title + ".html")).read_text()
+                self.assertEqual(
+                    '"crossing": null' in page, not code.startswith("long-return")
+                )
+
     def test_gallery_offers_the_other_framing_only_when_assembled(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -258,7 +354,10 @@ class Witness(unittest.TestCase):
             for view in scene.cameras:
                 first = witness.instant(scene.shot(view), 0)
                 for n, shot in scene.later_shots(view).items():
-                    self.assertEqual(shot, dict(first, at=267 + n / 60))
+                    count = 8 if scene.panels else 128
+                    self.assertEqual(
+                        shot, dict(first, at=267 + n / 60, exposures=count)
+                    )
                     with self.assertRaises(ValueError):
                         witness.instant(scene.shot(view), n)
 

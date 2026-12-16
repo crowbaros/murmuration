@@ -249,6 +249,48 @@
       body.single {
         width: min(94%, 130vh);
       }
+      body.portrait {
+        width: min(94%, 1540px);
+      }
+      .portrait #scene:not(:fullscreen) {
+        width: min(100%, max(255px, 43vh));
+        margin: 0 auto;
+      }
+      .portrait .steps button {
+        overflow-wrap: anywhere;
+      }
+      @media (min-width: 920px) and (min-aspect-ratio: 1/1) {
+        .portrait main {
+          display: grid;
+          grid-template-columns: min(42%, 48vh) minmax(0, 1fr);
+          grid-template-rows: repeat(8, auto) 1fr;
+          column-gap: clamp(20px, 3vw, 58px);
+          align-items: start;
+        }
+        .portrait #scene:not(:fullscreen) {
+          width: 100%;
+        }
+        .portrait #scene {
+          grid-column: 1;
+          grid-row: 1/10;
+        }
+        .portrait .tools {
+          flex-wrap: wrap;
+          gap: 9px;
+        }
+        .portrait #fine {
+          align-self: end;
+          grid-column: 2;
+          grid-row: 9;
+          margin-top: 15px;
+        }
+        .portrait #scrub {
+          min-width: 86px;
+        }
+        .portrait #steps {
+          margin-top: 10px;
+        }
+      }
       #scene video,
       #scene img {
         position: absolute;
@@ -464,6 +506,7 @@
           before the time shown.
         </p>
         <div class="steps" id="later"></div>
+        <p id="crossing" hidden><a id="pass"></a></p>
       </details>
       <details id="command" hidden>
         <summary>Return to this instant in the native player</summary>
@@ -554,12 +597,13 @@
         const [x, , width, height] = crop(film)
         document.body.classList.toggle('pair', pair)
         document.body.classList.toggle('single', width / height <= 16 / 9)
+        document.body.classList.toggle('portrait', width < height)
         const style = document.body.style
         style.setProperty('--aspect', width / height)
         style.setProperty('--edge', side || 'center')
         style.setProperty('--offset', (-100 * x) / width + '%')
         style.setProperty('--coverage', (100 * film.size[0]) / width + '%')
-        geometry = ''
+        geometry = width < height ? '&wall=' + [...crop(film), ...film.size].join(',') : ''
         capture = ' --size ' + film.size.join('x')
         if (pair) {
           const rect = ([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y
@@ -623,7 +667,10 @@
           (camera.locked ? ' --locked' : '') +
           (film.natural ? ' --natural' : '')
         $('native').textContent =
-          './fjord --adaptive' + args + ' --paused ' + (geometry ? '--span' : '--fullscreen')
+          './fjord --adaptive' +
+          args +
+          ' --paused ' +
+          (film.panels.length ? '--span' : '--fullscreen')
         $('png').textContent =
           './fjord still' +
           args +
@@ -631,7 +678,7 @@
           (samples > 1
             ? ' --fps ' + film.rate + ' --exposures ' + samples + ' --shutter ' + camera.shutter
             : '') +
-          (geometry
+          (film.panels.length
             ? ' --output Panorama.png'
             : camera.cue
               ? ' --output Witness.png'
@@ -768,6 +815,14 @@
         later.replaceChildren()
         $('beyond').hidden = !c.later.length
         $('lead').hidden = !options.live
+        if (options.crossing) {
+          const sky = film.natural ? 'open' : 'still'
+          $('crossing').hidden = false
+          $('pass').href = options.crossing + '#' + [sky, 0, c.key].join('/')
+          $('pass').textContent =
+            (film.natural ? 'Watch the crossing in Open Sky' : 'Watch The Stillness') +
+            ' in 4K · 24 seconds ↗'
+        }
         for (const p of c.later) {
           const link = document.createElement('a')
           thumbnail(link, p)
@@ -805,9 +860,7 @@
       $('skyKey').hidden = !options.matched
       if (options.companion) {
         $('companion').hidden = false
-        $('companion').textContent = content[keys[0]].panels.length
-          ? 'One screen · 4K ↗'
-          : 'Two screens · Panorama ↗'
+        $('companion').textContent = options.companionLabel + ' ↗'
       }
       for (const key of keys)
         makeButton($('chapters'), content[key].title, () => {

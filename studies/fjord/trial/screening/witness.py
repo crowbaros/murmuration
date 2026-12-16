@@ -49,10 +49,13 @@ class Scene:
     natural: bool = False
     sampling: tuple[tuple[int, int, int], ...] = ()
     later: tuple[tuple[int, str], ...] = ()
+    later_exposures: int | None = None
 
     def later_shots(self, view):
         plan = self.shot(view)
         plan.pop("sampling", None)
+        if self.later_exposures is not None:
+            plan["exposures"] = self.later_exposures
         return {
             n: dict(plan, at=self.start + n / self.rate, frames=1)
             for n, _ in self.later
@@ -497,17 +500,96 @@ UHD_RETURN = tuple(
         size=(3840, 2160),
         cameras=tuple(replace(view, name=view.name + "-4k") for view in scene.cameras),
         sampling=((720, 1200, 128), (1200, 1920, 32), (1920, 2160, 128)),
+        later_exposures=128,
     )
     for scene in LONG_RETURN
 )
+
+
+def stillness(visit, portrait=False):
+    last, _ = visit.later[-1]
+    centre = 12 * visit.rate
+    if visit.natural:
+        key, title, stem = "open", "Open Sky", "stillness-open"
+        marks = ("In the gap", "Crossing", "Beyond the ridge")
+        approach = "Find the Witness in the moving flock. The camera stays back as the crow crosses the ridge."
+        shore = (
+            "Watch the same pass from shore. The air keeps moving throughout the turn."
+        )
+    else:
+        key, title, stem = "still", "The Stillness", "stillness"
+        marks = ("The hush", "Alone", "First stir")
+        approach = "As the air settles, follow the cyan feather through the flock. Watch the wings on the far side of the inlet."
+        shore = "Keep the shore in view. The mountains and mist hold still while one crow crosses the sky."
+    points = (
+        (0, "Inlet"),
+        (570, marks[0]),
+        (centre, marks[1]),
+        (840, marks[2]),
+        (1152, "Open air"),
+    )
+    views = tuple(
+        replace(
+            view,
+            name=stem
+            + ("-shore" if view.fixed else "")
+            + ("-portrait" if portrait else ""),
+            caption=shore if view.fixed else approach,
+            marks=points,
+        )
+        for view in visit.cameras
+    )
+    return replace(
+        visit,
+        key=key,
+        title=title,
+        size=(2160, 3840) if portrait else (3840, 2160),
+        start=visit.start + last / visit.rate - 12,
+        frames=2 * centre,
+        checks=(
+            *dict(points),
+            252,
+            394,
+            456,
+            527,
+            615,
+            646,
+            669,
+            696,
+            centre + 1,
+            742,
+            776,
+            821,
+            907,
+            945,
+            1037,
+            1265,
+            2 * centre - 1,
+        ),
+        cameras=views,
+        later=(),
+        later_exposures=None,
+        sampling=((480, 600, 64), (600, 840, 128), (840, 960, 64)),
+    )
+
+
+STILLNESS = tuple(stillness(scene) for scene in UHD_RETURN)
+PORTRAIT = tuple(stillness(scene, True) for scene in UHD_RETURN)
 PROGRAMMES = {
     "witness": ("The Witness", SCENES),
     "returns": ("The Return", RETURNS),
     "pair": ("Into the light", PAIRS),
     "long-return": ("The Long Return", LONG_RETURN),
     "long-return-4k": ("The Long Return 4K", UHD_RETURN),
+    "stillness": ("The Stillness", STILLNESS),
+    "stillness-portrait": ("The Stillness Portrait", PORTRAIT),
 }
-COMPANIONS = {"long-return": "long-return-4k", "long-return-4k": "long-return"}
+COMPANIONS = {
+    "long-return": ("long-return-4k", "One screen · 4K"),
+    "long-return-4k": ("long-return", "Two screens · Panorama"),
+    "stillness": ("stillness-portrait", "Portrait"),
+    "stillness-portrait": ("stillness", "Landscape"),
+}
 
 
 def instant(plan, n):
@@ -702,10 +784,12 @@ def gallery(root, pack, programme="witness"):
     if commands and sha(root / "Fjord.pack") != pack:
         raise ValueError("The local player has a different pack")
     companion = None
-    if other := COMPANIONS.get(programme):
+    other, label = COMPANIONS.get(programme, (None, None))
+    if other:
         name = PROGRAMMES[other][0] + ".html"
         if (root / name).is_file():
             companion = name
+    crossing = PROGRAMMES["stillness"][0] + ".html"
     theatre.page(
         root,
         "witness.html",
@@ -715,6 +799,10 @@ def gallery(root, pack, programme="witness"):
         title=title,
         matched=programme in COMPANIONS,
         companion=companion,
+        companionLabel=label,
+        crossing=crossing
+        if all(s.later for s in scenes) and (root / crossing).is_file()
+        else None,
     )
 
 
@@ -737,6 +825,8 @@ def main():
             "long-return-4k",
             "Frame the same three minutes for one 3840 × 2160 screen",
         ),
+        ("stillness", "Follow the Witness through the suspended flock at 3840 × 2160"),
+        ("stillness-portrait", "Frame the same pass on a 2160 × 3840 screen"),
     ):
         selection.add_argument(
             "--" + name,

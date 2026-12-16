@@ -256,6 +256,30 @@ The link opens the same frame, camera and sky. The panorama opens at full width.
 
 For a single recording, append `-4k` to the camera name passed to `--only`. The checks decode all four 4K films at 768 × 432 and compare 224 freshly rendered stills per film. Each picture must stay below three levels of mean absolute error on a scale of 0 to 255.
 
+### The Stillness
+
+Watch one crow cross a sky of suspended wings. The shot lasts 24 seconds. The moving camera approaches the flock. **From shore** keeps the mountains in view. Press **S** to return to the same moment in **Open Sky**, where the birds carry on flying.
+
+```sh
+python -m screening.witness "$OUTPUT" --stillness --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --stillness-portrait --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --stillness --assemble --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --stillness
+node screening/check-witness.mjs "$OUTPUT" --stillness-portrait
+```
+
+Open **The Stillness.html** or **The Stillness Portrait.html**. Try `#still/720/flight` in portrait. Look at the feather on the lowered wing, then follow the bill towards the right edge. Choose **Landscape** to see how far the other birds spread across the sky. The link keeps your frame, camera and sky. **C** changes camera. Try `#open/720/shore` in both formats.
+
+The two compositions use the clock from **The Long Return**. Their middle frame falls at 18:42.52 in that visit, frame 67,351 at 60 fps. The 3840 × 2160 version uses the same camera and exposure there as the last picture in **Beyond the film**. The 2160 × 3840 version frames the scene for an upright screen. The browser keeps that shape when you continue live. The native player fits the view to your screen.
+
+Assemble **The Long Return** and its 4K version again after recording this pass in the same folder. The link below the five pictures in **Beyond the film** opens the 24-second recording with the same camera and sky. Use the pictures themselves to enter the moving world.
+
+At 00:09.50 the flock fills the pass. At 00:12 the cyan feather turns towards the camera. At 00:14, look for the first movement in the surrounding wings. Press **S** to follow the ordinary crossing in the low sun.
+
+The 126° shutter takes 64 samples per frame from 8 to 10 seconds and 14 to 16 seconds. Between 10 and 14 seconds it takes 128. Elsewhere it takes eight. The five photographs beyond the 4K film each use 128 samples. Their panorama counterparts use eight.
+
+For `--only`, choose `stillness`, `stillness-shore`, `stillness-open` or `stillness-open-shore`. Append `-portrait` to any of these for the upright composition. Both formats record silent 60 fps video. The checks decode all 11,520 frames at 768 × 432 or 432 × 768 and compare fresh pictures on both sides of each recording boundary.
+
 ## Local players
 
 To compare the live players from a paused film, build the [launchers](../players.py) in a new folder next to the screening. Use a simple name with letters, digits, underscores or hyphens. Include the native launcher and pack in the screening as described above. Run from the trial directory with Node and Python 3 available.

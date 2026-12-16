@@ -6,17 +6,22 @@ import assert from 'node:assert/strict'
 
 const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
 const folder = process.argv[2]
+const portrait = process.argv.includes('--stillness-portrait')
+const stillness = portrait || process.argv.includes('--stillness')
 const uhd = process.argv.includes('--long-return-4k')
 const long = uhd || process.argv.includes('--long-return')
 const pair = (long && !uhd) || process.argv.includes('--pair')
 const returns = long || pair || process.argv.includes('--returns')
-const title = long
-  ? 'The Long Return' + (uhd ? ' 4K' : '')
-  : pair
-    ? 'Into the light'
-    : returns
-      ? 'The Return'
-      : 'The Witness'
+const matched = long || stillness
+const title = stillness
+  ? 'The Stillness' + (portrait ? ' Portrait' : '')
+  : long
+    ? 'The Long Return' + (uhd ? ' 4K' : '')
+    : pair
+      ? 'Into the light'
+      : returns
+        ? 'The Return'
+        : 'The Witness'
 const file = path.join(folder, title + '.html')
 const source = fs.readFileSync(file, 'utf8')
 const present = (n) => fs.existsSync(path.join(folder, n))
@@ -26,32 +31,44 @@ assert(!/__VIEWS__|__OPTIONS__|__LINKS__/.test(source))
 const errors = []
 const log = new VirtualConsole()
 log.on('jsdomError', (e) => errors.push(e.message))
-const shots = long
+const shots = stillness
   ? [
-      ['return', 'flight', 'long-return'],
-      ['return', 'shore', 'long-return-shore'],
-      ['open', 'flight', 'open-sky'],
-      ['open', 'shore', 'open-sky-shore'],
+      ['still', 'flight', 'stillness'],
+      ['still', 'shore', 'stillness-shore'],
+      ['open', 'flight', 'stillness-open'],
+      ['open', 'shore', 'stillness-open-shore'],
     ]
-  : returns
+  : long
     ? [
-        ['return', 'flight', 'return'],
-        ['return', 'shore', 'return-shore'],
-        ['moon', 'flight', 'moon'],
-        ['moon', 'shore', 'moon-shore'],
+        ['return', 'flight', 'long-return'],
+        ['return', 'shore', 'long-return-shore'],
+        ['open', 'flight', 'open-sky'],
+        ['open', 'shore', 'open-sky-shore'],
       ]
-    : [
-        ['sky', 'flight', 'sky'],
-        ['sky', 'shore', 'sky-shore'],
-        ['gold', 'flight', 'ember'],
-        ['gold', 'shore', 'ember-shore'],
-        ['stroke', 'flight', 'flight'],
-        ['stroke', 'shore', 'shore'],
-        ['stroke', 'detail', 'detail'],
-      ]
+    : returns
+      ? [
+          ['return', 'flight', 'return'],
+          ['return', 'shore', 'return-shore'],
+          ['moon', 'flight', 'moon'],
+          ['moon', 'shore', 'moon-shore'],
+        ]
+      : [
+          ['sky', 'flight', 'sky'],
+          ['sky', 'shore', 'sky-shore'],
+          ['gold', 'flight', 'ember'],
+          ['gold', 'shore', 'ember-shore'],
+          ['stroke', 'flight', 'flight'],
+          ['stroke', 'shore', 'shore'],
+          ['stroke', 'detail', 'detail'],
+        ]
 if (pair && !long) for (const shot of shots) shot[2] = 'pair-' + shot[2]
 if (uhd) for (const shot of shots) shot[2] += '-4k'
-const otherFile = uhd ? 'The Long Return.html' : 'The Long Return 4K.html'
+if (portrait) for (const shot of shots) shot[2] += '-portrait'
+const otherFile = stillness
+  ? 'The Stillness' + (portrait ? '' : ' Portrait') + '.html'
+  : uhd
+    ? 'The Long Return.html'
+    : 'The Long Return 4K.html'
 const read = (stem) =>
   JSON.parse(fs.readFileSync(path.join(folder, 'films', stem + '.json'), 'utf8')).shot
 const context = (start, reduced, feedback) => {
@@ -113,13 +130,26 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
       '#' + [chapter, n, lens, panel].filter((x) => x !== '').join('/'),
     )
   assert.equal(el('panels').hidden, !pair)
-  assert.equal(el('skyKey').hidden, !long)
-  assert.equal(w.document.body.classList.contains('single'), uhd || !!panel)
+  assert.equal(el('skyKey').hidden, !matched)
+  assert.equal(w.document.body.classList.contains('single'), uhd || stillness || !!panel)
+  assert.equal(w.document.body.classList.contains('portrait'), portrait)
+  if (stillness)
+    assert.deepEqual([shot.width, shot.height], portrait ? [2160, 3840] : [3840, 2160])
   if (uhd) assert.deepEqual([shot.width, shot.height], [3840, 2160])
   if (el('companion').hidden) {
-    assert(!long || !present(otherFile))
+    assert(!matched || !present(otherFile))
   } else {
-    assert(long && present(otherFile))
+    assert(matched && present(otherFile))
+    assert.equal(
+      el('companion').textContent,
+      (stillness
+        ? portrait
+          ? 'Landscape'
+          : 'Portrait'
+        : pair
+          ? 'One screen · 4K'
+          : 'Two screens · Panorama') + ' ↗',
+    )
     assert.equal(fileURLToPath(el('companion').href), path.resolve(folder, otherFile))
     assert.equal(el('companion').hash, '#' + [chapter, n, lens].join('/'))
   }
@@ -144,6 +174,7 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     const keys = ['from']
     if (shot.natural) keys.push('natural')
     if (pair) keys.push('wall', 'portrait')
+    if (portrait) keys.push('wall')
     assert.deepEqual([...params.keys()], keys)
     assert(url.hash.startsWith('#from='))
   }
@@ -159,7 +190,10 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     assert.deepEqual(clock.options.wall, [...crop, shot.width, shot.height])
     assert.deepEqual(clock.options.portrait, [0, 0, 0.5, 1])
   } else {
-    assert.equal(clock.options.wall, undefined)
+    assert.deepEqual(
+      clock.options.wall,
+      portrait ? [...crop, shot.width, shot.height] : undefined,
+    )
     assert.equal(clock.options.portrait, undefined)
   }
   assert.equal(Boolean(clock.options.cue), Boolean(shot.cue))
@@ -170,6 +204,13 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   const later = [...el('later').children]
   assert.equal(el('beyond').hidden, !long)
   assert.equal(later.length, following.length)
+  const pass = 'The Stillness.html'
+  assert.equal(el('crossing').hidden, !long || !present(pass))
+  if (!el('crossing').hidden) {
+    assert.equal(fileURLToPath(el('pass').href), path.resolve(folder, pass))
+    assert.equal(el('pass').hash, '#' + [shot.natural ? 'open' : 'still', 0, lens].join('/'))
+    assert(el('pass').textContent.includes(shot.natural ? 'Open Sky' : 'The Stillness'))
+  }
   for (const [i, link] of later.entries()) {
     const name = stem + '-' + following[i]
     assert(link.querySelector('img').src.endsWith('/thumbs/' + name + '.webp'))
@@ -241,28 +282,30 @@ for (const [chapter, lens, stem] of shots) {
     meta()
     const test = (n, paused) => verify(e, chapter, lens, stem, shot, n, paused)
     test(0)
-    if (long) {
-      assert.equal(shot.frames, 10800)
+    if (matched) {
+      assert.equal(shot.frames, stillness ? 1440 : 10800)
+      const anchor = stillness ? 720 : 8174
       const other = shots.find(([key, camera]) => key !== chapter && camera === lens)
-      const button = chapter === 'return' ? 1 : 0
-      go(8174)
+      const button = chapter === 'open' ? 0 : 1
+      go(anchor)
       key('p')
       key('p')
       el('chapters').children[button].click()
       meta()
       const side = pair ? 'right' : ''
-      verify(e, ...other, read(other[2]), 8174, true, side)
+      verify(e, ...other, read(other[2]), anchor, true, side)
       assert(!el('poster').hidden)
       el('run').click()
-      video.currentTime = 8185 / 60
+      video.currentTime = (anchor + 11) / 60
       key('s')
       meta()
-      verify(e, chapter, lens, stem, shot, 8185, false, side)
+      verify(e, chapter, lens, stem, shot, anchor + 11, false, side)
       assert(video.running)
       el('run').click()
       key('p')
-      const joins = shot.sampling.flatMap(([a, b]) => [a - 1, a, b - 1, b])
-      for (const n of [...joins, 2999, 3000, 8174]) {
+      const joins = (shot.sampling || []).flatMap(([a, b]) => [a - 1, a, b - 1, b])
+      const stops = stillness ? [719, 720, 721] : [2999, 3000, 8174]
+      for (const n of [...joins, ...stops]) {
         go(n)
         test(n)
       }
@@ -344,24 +387,30 @@ for (const [chapter, lens, stem] of shots) {
     w.close()
   }
 }
-const links = long
+const links = stillness
   ? [
-      ['', true, '#return/0/shore'],
-      ['#open/8174/shore/left', false, pair ? '#open/8174/shore/left' : '#open/8174/shore'],
-      ['#open/10800/flight', true, '#open/10799/flight'],
+      ['', true, '#still/0/shore'],
+      ['#open/720/shore/right', false, '#open/720/shore'],
+      ['#still/1440/flight', true, '#still/1439/flight'],
     ]
-  : returns
+  : long
     ? [
         ['', true, '#return/0/shore'],
-        ['#unknown/10/deep', false, '#return/10/flight'],
-        ['#moon/8888/flight', true, '#moon/2999/flight'],
+        ['#open/8174/shore/left', false, pair ? '#open/8174/shore/left' : '#open/8174/shore'],
+        ['#open/10800/flight', true, '#open/10799/flight'],
       ]
-    : [
-        ['', true, '#sky/0/shore'],
-        ['#unknown/10/deep', false, '#sky/10/flight'],
-        ['#stroke/9000/detail', true, '#stroke/899/detail'],
-      ]
-const moonKey = long ? 'return' : returns ? 'moon' : 'sky'
+    : returns
+      ? [
+          ['', true, '#return/0/shore'],
+          ['#unknown/10/deep', false, '#return/10/flight'],
+          ['#moon/8888/flight', true, '#moon/2999/flight'],
+        ]
+      : [
+          ['', true, '#sky/0/shore'],
+          ['#unknown/10/deep', false, '#sky/10/flight'],
+          ['#stroke/9000/detail', true, '#stroke/899/detail'],
+        ]
+const moonKey = stillness ? 'still' : long ? 'return' : returns ? 'moon' : 'sky'
 links.push([
   '#moon/1419/shore/right',
   false,
