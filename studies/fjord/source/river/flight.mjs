@@ -576,9 +576,9 @@ function escort(gate, common, cast) {
   }
 }
 
-function leadRoom({ across, down, scale }) {
+function leadRoom({ across, down, scale }, ratio) {
   if (scale < 1) return 0
-  if (down !== 0) return 0.109
+  if (down !== 0) return min(0.109, 0.125 * ratio)
   return across !== 0 ? 0.14 : 0
 }
 
@@ -597,7 +597,7 @@ function lonePass(data, entry, common, hold) {
   const [x0, y0, z0] = readTrack(data, 0, 0)
   const room = max(4.08 / (h * scale), 2.78 / w)
   const pair = ease(2.56, 3.14, w / h) * (1 - ease(4.13, 4.98, w / h))
-  const offset = mix(-0.022 * min(w, h), 0.077 * w, pair) - h * leadRoom(hold.lane)
+  const offset = mix(-0.022 * min(w, h), 0.077 * w, pair) - h * leadRoom(hold.lane, w / h)
   const depth = room + (y - y0) * 0.631
   const px = sign * ((x - x0) * 0.965 + (offset * room) / 2.85) + ((cx + across * h) * depth) / 2.85
   const lift = (z - z0) * 0.635 + (cy - 0.786) * (depth - room) * 0.109
@@ -642,7 +642,7 @@ function suspendedFlock(hold, common, cast) {
   const perches = []
   const middle = -(random(seed, 893)() < 0.71 ? 1 : -1) * 0.024
   const lane = ratio > 3.14 && ratio < 4.13 ? 0.078 * ratio : 0
-  const pathX = middle - Math.sign(middle) * (lane - leadRoom(hold.lane)) + across
+  const pathX = middle - Math.sign(middle) * (lane - leadRoom(hold.lane, ratio)) + across
   for (let i = 0; i < count; i++) {
     const r = random(seed, 18870 + i)
     const factor = r()

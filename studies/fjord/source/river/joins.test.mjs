@@ -203,6 +203,128 @@ test('the flock uses the high sky when the wide screen begins below the ridgelin
   }
 })
 
+test('the Great Crow holds its course in the high right panel when viewed from the rock', () => {
+  const size = [6400, 3200]
+  const portrait = [0.4, 0, 0.6, 0.675]
+  const at = 267 + 8174 / 60
+  for (const seconds of [-1, 0, 1]) {
+    const sample = (cue) => {
+      const frame = score(at + seconds, ...size, { portrait, locked: true, cue })
+      const [x, , width] = frame.common.uWorld
+      const band = frame.flocks.find((g) => g.uWind[1] === 1)
+      return { x, centre: (band.uShape[2] - x) / width + 0.5, band }
+    }
+    const air = sample()
+    for (const view of ['lookout', 'profile']) {
+      const shore = sample(screening(view, 0, 9801))
+      assert.notEqual(shore.x, air.x)
+      assert.ok(Math.abs(shore.centre - air.centre) < 1e-6)
+      assert.deepEqual(shore.band.uBand, air.band.uBand)
+      assert.deepEqual(shore.band.uSeed, air.band.uSeed)
+    }
+  }
+})
+
+test('the Witness has room to bank beside the join on two super ultrawides', () => {
+  const size = [10240, 1440]
+  const at = 267 + 67351 / 60
+  for (const left of [0, 0.5]) {
+    const portrait = [left, 0, 0.5, 1]
+    for (const locked of [false, true]) {
+      for (const seconds of [-0.25, 0, 0.25]) {
+        const frame = score(at + seconds, ...size, { portrait, locked })
+        const [x, , width] = frame.common.uWorld
+        const solo = flight(tracks, frame).find((part) => part.uPassing[0] === 0)
+        const [a, depth] = solo.uCentre
+        const u = 0.5 + ((2.85 * a) / depth - x) / width
+        assert.ok(u > left + 0.045 && u < left + 0.455, String(u))
+        assert.equal(frame.framed, true)
+        const crop = score(at + seconds, 5120, 1440, {
+          portrait,
+          locked,
+          wall: [left * size[0], 0, 5120, 1440, ...size],
+        })
+        assert.deepEqual(
+          flight(tracks, crop).find((b) => b.uPassing[0] === 0),
+          solo
+        )
+      }
+    }
+  }
+})
+
+test('a tall view holds the turn when its neighbour ends far below it', () => {
+  for (const [size, first] of [
+    [
+      [3808, 4096],
+      [0, 0, 2304, 4096],
+    ],
+    [
+      [2256, 1920],
+      [1176, 0, 1080, 1920],
+    ],
+    [
+      [4960, 2560],
+      [1520, 1480, 1920, 1080],
+    ],
+    [
+      [3440, 1920],
+      [1180, 0, 1080, 1920],
+    ],
+  ]) {
+    const portrait = first.map((v, i) => v / size[i % 2])
+    for (const at of [267 + 67351 / 60, 15592.467113552171]) {
+      for (const locked of [false, true]) {
+        for (const t of [-0.25, 0, 0.25]) {
+          const frame = score(at + t, ...size, { portrait, locked })
+          const [x, y, width, height] = frame.common.uWorld
+          const solo = flight(tracks, frame).find((part) => part.uPassing[0] === 0)
+          const [a, depth, b] = solo.uCentre
+          const u = 0.5 + ((2.85 * a) / depth - x) / width
+          const v = 0.5 + (0.786 - (2.85 * (b - 5.3)) / depth - y) / height
+          assert.ok(Math.abs(u - portrait[0] - portrait[2] / 2) < 0.36 * portrait[2], String(u))
+          assert.ok(Math.abs(v - portrait[1] - portrait[3] / 2) < 0.25 * portrait[3], String(v))
+        }
+      }
+    }
+  }
+})
+
+test('the Great Crow has open sky above a low centre screen flanked by portrait panels', () => {
+  const size = [4960, 2560]
+  const portrait = [1520 / 4960, 1480 / 2560, 1920 / 4960, 1080 / 2560]
+  for (const at of [267 + 8174 / 60, 18007.069766271958]) {
+    for (const locked of [false, true]) {
+      const frame = score(at, ...size, { portrait, locked })
+      const band = frame.flocks.find((g) => g.uWind[1] === 1)
+      const [cx, cy, width, height] = frame.common.uWorld
+      const x = 0.5 + (band.uShape[2] - cx) / width
+      const y = 0.5 + (0.786 - band.uWind[0] - cy) / height
+      assert.ok(x < 1440 / 4960 || x > 3520 / 4960, String(x))
+      assert.ok(y > 0.09 && y < 0.42, String(y))
+      assert.equal(frame.framed, true)
+    }
+  }
+})
+
+test('a one-column change at the middle of two 4K screens preserves all three turns', () => {
+  const size = [7680, 2160]
+  for (const motif of ['great', 'still', 'awakening']) {
+    const cue = screening(motif, 691, 9)
+    for (const locked of [false, true]) {
+      const whole = take(cue, size, { locked })
+      for (const w of [3841, 3840, 3839]) {
+        for (const x of [0, 7680 - w]) {
+          const portrait = [x / 7680, 0, w / 7680, 1]
+          const paired = take(cue, size, { portrait, locked })
+          assert.equal(paired.framed, false, motif)
+          assert.deepEqual(paired, whole)
+        }
+      }
+    }
+  }
+})
+
 test('the moving camera leaves the dusk flock on one course above a stack', () => {
   for (const [size, panel] of [
     [
@@ -229,6 +351,49 @@ test('the moving camera leaves the dusk flock on one course above a stack', () =
       const moving = path(t)
       assert.notDeepEqual(contact.world, moving.world)
       assert.deepEqual(moving.course, contact.course)
+    }
+  }
+})
+
+test('a wall of super ultrawides leaves room above the raised wing', () => {
+  for (const gap of [0, 64]) {
+    for (const columns of [2, 3]) {
+      const width = columns * 5120 + (columns - 1) * gap
+      const size = [width, 1440]
+      for (const x of columns === 2 ? [0, width - 5120] : [5120 + gap]) {
+        const portrait = [x / width, 0, 5120 / width, 1]
+        for (const at of [267 + 8174 / 60, 18007.069766271958]) {
+          const group = (frame) => frame.flocks.find((band) => band.uWind[1] === 1)
+          const frame = score(at, ...size, { portrait })
+          const [, , offset, spread] = group(frame).uShape
+          const ordinary = score(at, ...size)
+          assert.equal(ordinary.framed, false)
+          assert.deepEqual(frame.common.uWorld, ordinary.common.uWorld)
+          assert.deepEqual(group(frame).uBand, group(ordinary).uBand)
+          assert.ok(spread > 0.6 && spread < 1)
+          assert.equal(frame.framed, true)
+          const crop = score(at, 5120, 1440, { portrait, wall: [x, 0, 5120, 1440, ...size] })
+          assert.deepEqual(group(crop), group(frame))
+          const [east, , span] = frame.common.uWorld
+          assert.ok(Math.abs((offset - east) / span) < 0.3)
+        }
+      }
+    }
+  }
+})
+
+test('the wing follows the height of a wide panorama without a jump at the landscape limit', () => {
+  for (const portrait of [undefined, [0, 0, 0.5, 1], [1 / 3, 0, 1 / 3, 1]]) {
+    for (const at of [267 + 8174 / 60, 18007.069766271958]) {
+      const course = (width) => {
+        const frame = score(at, width, 1440, { portrait })
+        const { uWind, uShape } = frame.flocks.find((g) => g.uWind[1] === 1)
+        return [uShape[2], uShape[3], uWind[0]]
+      }
+      const before = course(7790)
+      const after = course(7792)
+      assert.ok(before.every((v, i) => Math.abs(v - after[i]) < 0.001))
+      assert.ok(course(15360)[1] < 0.74)
     }
   }
 })

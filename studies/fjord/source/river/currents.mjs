@@ -18,7 +18,7 @@ import { falls, alongRiver, riverEye, liftTime } from './falls.mjs'
 import { shoreAt } from './promontory.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
-import { flightLane, greatFlight, gazeFlight } from './framing.mjs'
+import { stillLane, greatFlight, gazeFlight } from './framing.mjs'
 import { fromStone, linger } from './lookout.mjs'
 import { lastBird, alone, tide } from './last.mjs'
 import { diveTime, followTurn, narrows, visitNarrows, straitAt, reachAt } from './narrows.mjs'
@@ -798,12 +798,14 @@ function score(t, width, height, options = {}) {
     events,
     groups
   )
-  const lane = flightLane(options.portrait, aspect)
+  const shore = portraitLens?.fixed && options.portrait ? world : null
   let framed = false
   if (hold) {
-    hold.frame = compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
-    hold.lane = lane
-    const shifted = lane.across !== 0 || lane.down !== 0 || lane.scale < 1
+    hold.frame =
+      shore ?? compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
+    hold.lane = stillLane(options.portrait, aspect)
+    const { across, down, scale } = hold.lane
+    const shifted = across !== 0 || down !== 0 || scale < 1
     hold.weight = hill(hold.time, -13.96, -7.62, 7.38, 13.87)
     hold.solo = hill(t - stoppage.visitor, -15.2, -10.41, 3.86, 6.54)
     framed = shifted && (hold.weight > 0 || hold.solo > 0)
@@ -812,11 +814,16 @@ function score(t, width, height, options = {}) {
   for (const band of flocks) {
     const kind = band.uWind[1]
     if (kind === 1) {
-      const { offset, spread, altitude } = greatFlight(lane, band.uBand[3])
+      const { offset, spread, altitude } = greatFlight(
+        options.portrait,
+        aspect,
+        band.uBand[3],
+        shore
+      )
       band.uShape[2] = offset
       band.uShape[3] = spread
       band.uWind[0] = altitude
-      if (offset !== 0 || spread !== 1) framed = true
+      if (options.portrait && (offset !== 0 || spread !== 1 || altitude !== 0.379)) framed = true
     }
     if (kind === motifs.awakening) {
       const turn = !fixed && options.portrait && events.find((e) => e.motif === 'awakening')

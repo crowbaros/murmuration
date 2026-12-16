@@ -172,6 +172,101 @@ def check_gaze(camera, tracks):
         assert min(margins) > 0.02
 
 
+def arrival_layouts():
+    yield from gaze_layouts()
+    for size, boxes in [
+        ((7680, 2160), [(0, 0, 3841, 2160), (3841, 0, 3839, 2160)]),
+        ((10304, 1440), [(0, 0, 5120, 1440), (5184, 0, 5120, 1440)]),
+        (
+            (15552, 1440),
+            [(5216, 0, 5120, 1440), (0, 0, 5120, 1440), (10432, 0, 5120, 1440)],
+        ),
+        ((9024, 2160), [(0, 0, 3840, 2160), (3904, 720, 5120, 1440)]),
+        ((3176, 1200), [(0, 0, 1600, 1200), (1664, 218, 1512, 982)]),
+        ((3808, 4096), [(0, 0, 2304, 4096), (2368, 1536, 1440, 2560)]),
+        ((2256, 1920), [(1176, 0, 1080, 1920), (0, 0, 1080, 1920)]),
+        (
+            (3440, 1920),
+            [(1180, 0, 1080, 1920), (0, 0, 1080, 1920), (2360, 0, 1080, 1920)],
+        ),
+        (
+            (4960, 2560),
+            [(1520, 1480, 1920, 1080), (0, 0, 1440, 2560), (3520, 0, 1440, 2560)],
+        ),
+    ]:
+        yield size, *((np.array(rect) / (size + size)).tolist() for rect in boxes)
+
+
+def check_arrivals(camera, tracks, bird):
+    ridge = skyline()
+    visits = [
+        ("great", 267 + 8174 / 60),
+        ("great", 18007.069766271958),
+        ("still", 267 + 67351 / 60),
+        ("still", 15592.467113552171),
+    ]
+    for size, panel, *others in arrival_layouts():
+        camera.size = size
+        gaps = []
+        modes = ((None, False), (None, True), ("lookout", True), ("profile", True))
+        for (kind, at), (view, locked) in product(visits, modes):
+            times = (-1, -0.5, 0, 0.5, 1) if kind == "great" else (-0.25, 0, 0.25)
+            held = None
+            for t in times:
+                frame = camera.fetch(at + t, 0, view, locked=locked, portrait=panel)
+                case = size, panel, kind, at, view, locked, t
+                if kind == "great":
+                    body, face = formation(camera, tracks, frame)
+                    if size[0] / size[1] > 5.41:
+                        assert np.all((body[:, 1] > 0.01) & (body[:, 1] < 0.99)), case
+                    eyes = body[socket[: len(body)]]
+                    assert sky_gap(eyes, frame["common"]["uWorld"], ridge) > 0.02, case
+                else:
+                    bird.fb.use()
+                    (solo,) = [b for b in frame["cast"] if b["uPassing"][0] == 0]
+                    body, *_ = bird.measure(camera, frame, solo)
+                    face = body[bird.eye | bird.bill | bird.ice]
+                if held is None:
+                    held = max((panel, *others), key=lambda p: clearance(face, p))
+                assert inside(face, held).all(), case
+                gaps.append(clearance(face, held))
+        print("arrival", size, panel[:2], round(min(gaps), 4), flush=True)
+
+
+def check_extremes(camera, tracks):
+    camera.back.use()
+    features = eye | brow | mandibles
+    for size in ((10240, 1440), (15360, 1440), (16384, 1440)):
+        camera.size = size
+        for locked, t in product((False, True), (-1, 0, 1)):
+            for at in (267 + 8174 / 60, 18007.069766271958):
+                frame = camera.fetch(at + t, 0, locked=locked)
+                body, _ = formation(camera, tracks, frame)
+                assert (body[:, 1] > 0.01).all() and (body[:, 1] < 0.99).all(), (
+                    size,
+                    at,
+                    locked,
+                    t,
+                )
+    for size, panel in [
+        ((3840, 4320), [0, 0, 1, 0.5]),
+        ((15360, 1440), None),
+        ((16384, 1440), None),
+    ]:
+        camera.size = size
+        for at, locked, t in product(
+            (276043.7553020759, 351041.527106257, 386543.1333717696, 589886.3713861201),
+            (False, True),
+            (-2.95, -2.45, 0.43, 1.78, 2.51, 3.15),
+        ):
+            frame = camera.fetch(at + t, 0, locked=locked, portrait=panel)
+            (group,) = [g for g in frame["flocks"] if g["uWind"][1] == 8]
+            uv, depth = tracks.positions(frame["common"], group)
+            box = panel or [0, 0, 1, 1]
+            assert (depth[features] > 0.3).all(), (size, at, locked, t)
+            assert inside(uv[features], box).all(), (size, at, locked, t)
+
+
 def motion(camera, tracks):
     camera.back.use()
     readings = []
@@ -202,8 +297,11 @@ def main():
     camera = Scope(320, 180)
     try:
         tracks = Tracks(camera)
-        check_layouts(camera, tracks, Silhouette(camera.ctx))
+        bird = Silhouette(camera.ctx)
+        check_layouts(camera, tracks, bird)
         check_gaze(camera, tracks)
+        check_arrivals(camera, tracks, bird)
+        check_extremes(camera, tracks)
         motion(camera, tracks)
     finally:
         camera.close()

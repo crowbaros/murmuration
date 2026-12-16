@@ -25,13 +25,23 @@ function viewfinder({ x, y, zoom }, ratio, inland = 0) {
   return [east, mix(low, y, inland), w, h]
 }
 
+function paired([left, , w, h], ratio) {
+  return (
+    h === 1 &&
+    ratio >= 3.1 &&
+    ratio <= 4.1 &&
+    Math.abs(w - 0.5) * ratio < 0.021 &&
+    (left === 0 || left + w >= 1 - Number.EPSILON)
+  )
+}
+
 function flightLane(panel, ratio) {
-  if (!panel) return { across: 0, down: 0, scale: 1 }
+  if (!panel || paired(panel, ratio)) return { across: 0, down: 0, scale: 1 }
   const [left, top, w, h] = panel
   const x = left + 0.5 * w - 0.5
   const y = top + 0.5 * h - 0.5
   const stack = w === 1 && h < 0.5
-  if (stack || (w >= 0.5 && w < 1 && h < 1))
+  if (stack || (w < 1 && h < 1))
     return {
       across: x * ratio,
       down: y,
@@ -43,13 +53,33 @@ function flightLane(panel, ratio) {
   const horizontal = (0.5 * w - Math.abs(x)) * ratio
   const vertical = 0.5 * h - Math.abs(y)
   return {
-    across: w > 0.5 ? Math.sign(x) * clamp(0.58 - horizontal, 0, 0.27) : 0,
+    across: w > 0.5 ? Math.sign(x) * clamp(0.58 - horizontal, 0, 0.39) : 0,
     down: h >= 0.5 ? Math.sign(y) * clamp(0.082 - vertical, 0, 0.082) : 0,
     scale: 1,
   }
 }
 
-function greatFlight({ across, scale, width, opposite, skyTop }, heading) {
+function stillLane(panel, ratio) {
+  const lane = flightLane(panel, ratio)
+  if (!panel) return lane
+  const [left, top, w, h] = panel
+  if (w === 1 && h <= 0.5) return { across: 0, down: top + 0.5 * h - 0.5, scale: h }
+  if (w === 1 || paired(panel, ratio)) return lane
+  const width = w * ratio
+  if (width < 1.21) {
+    return {
+      across: (left + 0.5 * w - 0.5) * ratio,
+      down: top + 0.5 * h - 0.5,
+      scale: Math.max(0.25, Math.min(h, width / 1.15)),
+    }
+  }
+  if (h < 1 || w > 0.5) return lane
+  const space = Math.min(0.66, 0.5 * width)
+  const across = clamp(0, (left - 0.5) * ratio + space, (left + w - 0.5) * ratio - space)
+  return { ...lane, across }
+}
+
+function greatCourse({ across, scale, width, opposite, skyTop }, heading) {
   const approachingJoin = heading * across < 0
   if (scale === 1) return { offset: approachingJoin ? across : 0, spread: 1, altitude: 0.379 }
   if (skyTop > 0.407 && opposite > 0.45) {
@@ -63,7 +93,7 @@ function greatFlight({ across, scale, width, opposite, skyTop }, heading) {
   const left = across - 0.5 * width
   const ridge = (0.388 - skyTop) / 0.4
   const valley = (0.52 - skyTop - left) / 1.27
-  const ceiling = heading > 0 ? Math.max(ridge, valley) : scale
+  const ceiling = heading > 0 ? Math.max(ridge, valley) : (0.42 - skyTop) / 0.4
   const span = clamp(Math.min((0.68 - skyTop) / 0.76, ceiling), 0.25, scale)
   const margin = approachingJoin ? 0.51 * span + 0.087 : 0.47 * span + 0.032
   const room = Math.max(0, 0.5 * width - margin)
@@ -78,15 +108,49 @@ function greatFlight({ across, scale, width, opposite, skyTop }, heading) {
   }
 }
 
+function greatFlight(panel, ratio, heading, shore) {
+  const lane = flightLane(panel, ratio)
+  const course = greatCourse(lane, heading)
+  const height = frameHeight(ratio)
+  if (height === 1 && (!panel || panel[2] === 1 || paired(panel, ratio))) return course
+  const [left, top, w, h] = panel ?? [0, 0, 1, 1]
+  const equal = !shore && h === 1 && w === 0.5
+  if (equal && height === 1) return course
+  const level = clamp((ratio - 0.64) / (1.56 - 0.64))
+  const aim = shore ? shore[0] * level * level * (3 - 2 * level) : 0
+  const right = 1 - left - w
+  const flank = Math.min(left, right)
+  const high = top > 0.225 && flank * ratio > 0.45
+  if (h === 1 || high) {
+    const view = ratio * height
+    const width = (high ? flank : w) * view
+    const target = equal ? heading * 0.25 : left + w * 0.5 - 0.5
+    const centre = (high ? -heading * (0.5 - flank * 0.5) : target) * view
+    const span = Math.min(height, clamp(width / 0.94, 0.33, 1))
+    const spread = Math.sqrt(span)
+    const room = Math.max(0, width * 0.5 - 0.2 * span - 0.046 / height)
+    const head = heading * (0.276 * span + 0.055 * spread) * Math.min(1, 0.62 * ratio)
+    const bearing = clamp(head, centre - room, centre + room)
+    const unshifted = aim === 0 && bearing === head
+    if (unshifted && spread === 1) return course
+    const offset = aim + (bearing - head)
+    const normal = unshifted ? 0.379 : mix(0.441, 0.404, ease(4.55, 5.41, ratio))
+    const altitude = high ? 0.488 : mix(normal, 0.286 + 0.118 * height, ease(1, 0.87, height))
+    return { offset, spread, altitude }
+  }
+  if (!shore || lane.scale === 1) return course
+  course.offset += aim
+  course.altitude = Math.max(0.427, course.altitude + 0.5 - shore[1])
+  return course
+}
+
 function gazeFlight(panel, ratio, world, fromRock) {
   if (!panel) return
   let [left, top, w, h] = panel
   const right = 1 - left - w
   if (w === 1 && h === 1) return
-  const dual = h === 1 && w === 0.5 && ratio >= 3.1 && ratio <= 4.1
-  const stack = w === 1 && h === 0.5 && ratio >= 0.846 && ratio <= 0.937
-  const centred = h === 1 && Math.abs(left - right) < 0.001 && w * ratio > 1.3
-  if (!fromRock && (dual || stack || (centred && ratio >= 4.85 && ratio <= 5.41))) return
+  const centred = h === 1 && Math.abs(left - right) < 0.001 && w * ratio * frameHeight(ratio) > 1.3
+  if (!fromRock && (paired(panel, ratio) || (centred && ratio >= 4.85))) return
 
   const side = Math.max(left, right)
   if (top > 0.225 && side * ratio > 0.45) {
@@ -114,4 +178,4 @@ function gazeFlight(panel, ratio, world, fromRock) {
   return { offset, spread, altitude: 0.786 - y }
 }
 
-export { settle, viewfinder, flightLane, greatFlight, gazeFlight }
+export { settle, viewfinder, stillLane, greatFlight, gazeFlight }
