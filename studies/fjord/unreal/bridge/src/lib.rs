@@ -185,6 +185,19 @@ mod tests {
         );
         assert_ne!(call("sample", "", 0, 0, 41.6)?.1, frame.1);
         assert_eq!(call("sample", "", 0, 0, 41.5)?, frame);
+        let mut rest = shot.clone();
+        rest["cue"] = json!("");
+        rest["moment"] = json!(267);
+        call("direct", &rest.to_string(), 0, 0, 0.)?;
+        let centred = call("sample", "", 0, 0, 25.25)?;
+        rest["portrait_area"] = json!([817, 90, 1103, 900]);
+        call("direct", &rest.to_string(), 0, 0, 0.)?;
+        assert!(call("sample", "", 0, 0, 25.25)?.1 != centred.1);
+        for invalid in [[817, 90, 1104, 900], [817, 90, 0, 900]] {
+            rest["portrait_area"] = json!(invalid);
+            assert!(call("direct", &rest.to_string(), 0, 0, 0.).is_err());
+            assert!(call("sample", "", 0, 0, 25.25).is_err());
+        }
         assert!(call("direct", "{}", 0, 0, 0.).is_err());
         assert!(call("sample", "", 0, 0, 41.5).is_err());
         call("close", "", 0, 0, 0.)?;

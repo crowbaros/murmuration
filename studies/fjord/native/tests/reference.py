@@ -8,6 +8,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
+PORTRAIT = (817, 90, 1103, 900)
 SHOTS = [
     ("great", 691, 9.6),
     ("awakening", 1083, 22.8),
@@ -29,9 +30,13 @@ SHOTS = [
 ]
 
 
-def render(args, cue, moment, at, split):
+def filename(cue, moment, split):
     name = cue or f"rest-{moment}"
-    file = args.output / (("pair-" if split else "") + name + ".png")
+    return ("pair-" if split else "") + name + ".png"
+
+
+def render(args, cue, moment, at, split):
+    file = args.output / filename(cue, moment, split)
     invoke = [
         args.binary.resolve(),
         "still",
@@ -49,7 +54,8 @@ def render(args, cue, moment, at, split):
     if cue:
         invoke.extend(["--cue", cue])
     else:
-        invoke.extend(["--portrait-area", "1103x900+817+90"])
+        x, y, w, h = PORTRAIT
+        invoke.extend(["--portrait-area", f"{w}x{h}+{x}+{y}"])
     if split:
         invoke.extend(["--panels", "817x1080+0+0,1103x1080+817+0"])
     subprocess.run(invoke, check=True, timeout=90)
@@ -65,11 +71,10 @@ def verify(args):
     try:
         for cue, moment, at in SHOTS:
             name = cue or f"rest-{moment}"
-            options = (
-                {}
-                if cue
-                else {"portrait": [817 / 1920, 90 / 1080, 1103 / 1920, 900 / 1080]}
-            )
+            options = {}
+            if not cue:
+                x, y, w, h = PORTRAIT
+                options["portrait"] = [x / 1920, y / 1080, w / 1920, h / 1080]
             frame = camera.fetch(at, moment, cue, 9801, **options)
             if not cue:
                 assert frame["vigil"]["uLookout"][0] == 1

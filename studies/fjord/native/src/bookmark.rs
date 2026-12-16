@@ -118,7 +118,7 @@ impl Bookmark {
             "invalid bookmarked canvas"
         );
         if let Some(area) = entry.portrait_area {
-            crate::options::check_portrait(entry.canvas, area)?;
+            crate::frame::check_portrait(entry.canvas, area)?;
         }
         Ok(entry)
     }

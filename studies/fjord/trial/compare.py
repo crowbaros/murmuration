@@ -20,8 +20,15 @@ reference = importlib.import_module("reference")
 def captures(dest):
     for cue, moment, at in reference.SHOTS:
         for split in (False, True):
-            name = ("pair-" if split else "") + cue + ".png"
-            shot = {"cue": cue, "at": at, "moment": moment, "png": str(dest / name)}
+            name = reference.filename(cue, moment, split)
+            shot = {
+                "cue": cue or "",
+                "at": at,
+                "moment": moment,
+                "png": str(dest / name),
+            }
+            if not cue:
+                shot["portrait_area"] = list(reference.PORTRAIT)
             if split:
                 shot["panels"] = [[0, 0, 817, 1080], [817, 0, 1103, 1080]]
             yield shot

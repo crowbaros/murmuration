@@ -1,4 +1,4 @@
-use crate::frame::Layout;
+use crate::frame::{Layout, check_portrait};
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, ValueEnum};
 use std::{
@@ -172,14 +172,6 @@ pub fn epoch() -> f64 {
         .unwrap_or_default()
         .as_secs_f64()
         - 1767225600.
-}
-
-pub fn check_portrait(size: [u32; 2], area: [u32; 4]) -> Result<()> {
-    ensure!(
-        crate::frame::inside(size, area),
-        "portrait area outside canvas"
-    );
-    Ok(())
 }
 
 impl Options {

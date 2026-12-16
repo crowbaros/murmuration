@@ -239,6 +239,9 @@ func defaults(job: Dictionary) -> Dictionary:
 	for panel in request.panels:
 		for i in panel.size():
 			panel[i] = int(panel[i])
+	if request.get("portrait_area") is Array:
+		for i in request.portrait_area.size():
+			request.portrait_area[i] = int(request.portrait_area[i])
 	return request
 
 

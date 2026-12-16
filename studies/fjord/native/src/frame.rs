@@ -226,6 +226,11 @@ pub fn inside([w, h]: [u32; 2], [x, y, a, b]: [u32; 4]) -> bool {
     a > 0 && b > 0 && a <= w && b <= h && x <= w - a && y <= h - b
 }
 
+pub fn check_portrait(size: [u32; 2], area: [u32; 4]) -> Result<()> {
+    ensure!(inside(size, area), "portrait area outside canvas");
+    Ok(())
+}
+
 impl Layout {
     pub fn new(size: [u32; 2], mut panels: Vec<[u32; 4]>) -> Result<Self> {
         let [w, h] = size;

@@ -45,6 +45,7 @@ PY
 
 - `moment` sets the cue origin in seconds. `at` is a world-time offset. A multi-frame job advances by one step at `fps`, with the 48% clock in gentle mode. `frames` defaults to one. `png` saves the last image. `raw` writes all measured frames as top-first RGBA8. Budget four bytes per pixel per frame and split large jobs into short segments.
 - `panels` is an array of non-overlapping [left, top, width, height] rectangles inside the common canvas. A capture includes black gaps. `samples` accepts 1 or 4. The flags `locked`, `natural`, `gentle` and `dim` match the native shot controls.
+- `portrait_area` is an optional [left, top, width, height] rectangle for the camera to keep the subject inside. Supply the same rectangle in canvas pixels to the whole picture and to each crop. For the [landing comparison](../trial/README.md#prepare), set `cue` to `""`, `moment` to 267, `at` to 25.25 and `portrait_area` to `[817, 90, 1103, 900]` on a 1920 × 1080 canvas.
 - `csv` records per-frame measurements. `warmup` advances the same scene before starting again at the requested offset. `paced` sleeps between submissions. See the [measurement plan](../../../PERFORMANCE.md#repeatable-run) for the matched runs. Avoid recording images or video while measuring.
 
 ## How it works

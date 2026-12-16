@@ -241,6 +241,7 @@ mod tests {
             dim: false,
             samples: 4,
             panels,
+            portrait_area: None,
         };
         let joined = Director::new(
             &world,

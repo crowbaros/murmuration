@@ -1,5 +1,5 @@
 use crate::{
-    frame::{Layout, Plan, SHADERS, UNIFORM_BYTES, View, playback_pipelines},
+    frame::{Layout, Plan, SHADERS, UNIFORM_BYTES, View, check_portrait, playback_pipelines},
     image::{self, PLATES},
     mesh::{self, Models},
     pack::Pack,
@@ -23,6 +23,7 @@ pub struct Stage {
     pub dim: bool,
     pub samples: u32,
     pub panels: Vec<[u32; 4]>,
+    pub portrait_area: Option<[u32; 4]>,
 }
 
 pub struct Director {
@@ -54,12 +55,15 @@ impl Director {
             reduced: stage.gentle,
             dim: stage.dim,
             wall: None,
-            portrait_area: None,
+            portrait_area: stage.portrait_area,
             limit: stage.limit.min(16384),
         };
         ensure!(matches!(stage.samples, 1 | 4), "unsupported samples");
         ensure!(moment.abs() < 1e10, "unsupported light");
         let layout = Layout::new([shot.width, shot.height], stage.panels)?;
+        if let Some(area) = shot.portrait_area {
+            check_portrait(layout.size, area)?;
+        }
         let views = layout.views();
         ensure!(
             views
