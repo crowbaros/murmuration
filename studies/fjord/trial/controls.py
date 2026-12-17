@@ -20,6 +20,14 @@ from report import rows
 from windows import configure
 
 EPOCH = datetime(2026, 1, 1, tzinfo=UTC).timestamp()
+SEQUENCE = {
+    "2": "gathering",
+    "1": "encounter",
+    "4": "gaze",
+    "e": "eclipse",
+    "5": "catchlight",
+    "l": "landing",
+}
 VIEWS = {
     "moving": (),
     "dim": ("--dim",),
@@ -36,7 +44,7 @@ def held_time(times, now):
     if count < 6 or abs(instant - MOMENTS["awakening"] - 22.8) > 1.5:
         raise ValueError("Expected the held turn in The Awakening")
     jumps = [b for a, b in pairwise(times) if abs(b - a) > 5]
-    expected = [MOMENTS[k] for k in ("gathering", "encounter", "eclipse", "landing")]
+    expected = [MOMENTS[k] for k in SEQUENCE.values()]
     if len(jumps) != len(expected) + 1 or any(
         not start <= tick < start + 1
         for tick, start in zip(jumps[:-1], expected, strict=True)
@@ -81,7 +89,7 @@ def perform(env, folder, log, player, marker):
     keys(env, "space")
     time.sleep(0.55)
     flying = sample("resumed")
-    keys(env, "2", "1", "e", "l", "0")
+    keys(env, *SEQUENCE, "0")
     now = time.time() - EPOCH
     keys(env, "Escape")
     if player.wait(timeout=12):

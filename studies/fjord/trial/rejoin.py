@@ -17,6 +17,7 @@ from measure import players, wayland
 from opening import SIZE, snapshot
 from playback import READY, launch, prepared
 from report import rows
+from shots import DUSK
 from windows import configure
 
 
@@ -41,6 +42,8 @@ class Bookmark:
 BOOKMARKS = (
     Bookmark("moonlight", "", 91280, 812),
     Bookmark("gaze", "awakening", 1083, 22 + 49 / 60),
+    Bookmark("both-eyes", "gaze", DUSK, 14),
+    Bookmark("catchlight", "catchlight", DUSK, 12),
     Bookmark("approach", "great", 691, -5.25, ("locked",)),
     Bookmark("ordinary", "", 4880, 84, ("locked", "natural", "dim")),
     Bookmark("bank", "gathering", 590, 38, ("gentle",)),

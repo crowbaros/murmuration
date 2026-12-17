@@ -6,6 +6,37 @@ from playback import CUES, MOMENTS, launch, validate
 
 
 class Playback(unittest.TestCase):
+    def test_the_close_cameras_visit_the_same_evening(self):
+        for cue in ("gaze", "catchlight"):
+            self.assertIn(cue, CUES)
+            self.assertEqual(MOMENTS[cue], 386529.55)
+        self.assertEqual(MOMENTS["awakening"], 1083)
+
+    def test_each_engine_can_warm_up_before_the_camera_moves(self):
+        args = SimpleNamespace(
+            binary="native", pack="pack", godot="godot", unreal="game", hz=60
+        )
+        folder = Path("samples")
+        for engine in ("native", "godot", "unreal"):
+            cmd = launch(args, engine, "catchlight", folder, at=-60)
+            self.assertIn("-FjordAt=-60" if engine == "unreal" else "--at=-60", cmd)
+            if engine == "godot":
+                self.assertGreater(cmd.index("--at=-60"), cmd.index("--"))
+            for invalid in (float("nan"), float("inf"), -1e10, 1e10):
+                with self.assertRaises(ValueError):
+                    launch(args, engine, "gaze", folder, at=invalid)
+        start = MOMENTS["catchlight"]
+        panel = {
+            "first_world_s": start + 0.016,
+            "last_world_s": start + 299.98,
+            "detail": ["Full"],
+        }
+        log = "prepared pipelines=27\nexit pipelines=27\n"
+        self.assertEqual(validate(panel, log, "catchlight", 60, 300, at=-60), 27)
+        for invalid in (0, -55, float("nan")):
+            with self.assertRaises(ValueError):
+                validate(panel, log, "catchlight", 60, 300, at=invalid)
+
     def test_players_share_cue_cap_pack_and_feedback_directory(self):
         args = SimpleNamespace(binary="native", pack="pack", godot="godot", hz=120)
         root = Path("samples")

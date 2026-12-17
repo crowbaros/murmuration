@@ -215,13 +215,14 @@ def review(stamps, modes, cap, warmup, seconds, feedback=None):
     return results
 
 
-def direction(moment, natural):
-    if moment is None:
-        flags = ["--cue", "gathering", "--at", "27"]
-    else:
+def direction(moment, natural, cue=None):
+    flags = ["--cue", cue] if cue else []
+    if moment is not None:
         if not math.isfinite(moment) or abs(moment) >= 1e10:
             raise ValueError("Invalid world time")
-        flags = ["--moment", str(moment)]
+        flags.extend(["--moment", str(moment)])
+    elif not cue:
+        flags = ["--cue", "gathering", "--at", "27"]
     if natural:
         flags.append("--natural")
     return flags
@@ -338,12 +339,15 @@ def main():
         "--refresh", type=int, nargs="+", help="Virtual refresh rates in panel order"
     )
     parser.add_argument(
-        "--moment", type=float, help="Start undirected flight at this world time"
+        "--moment", type=float, help="Start the flight at this world time"
+    )
+    parser.add_argument(
+        "--cue", help="Choose a flight or a lens, such as gaze or catchlight"
     )
     parser.add_argument("--natural", action="store_true", help="Omit spectacles")
     args = live_options(parser, warmup=10)
     try:
-        flight = direction(args.moment, args.natural)
+        flight = direction(args.moment, args.natural, args.cue)
         for layout in args.layouts:
             settings(layout, args.cap, args.refresh)
     except ValueError as error:

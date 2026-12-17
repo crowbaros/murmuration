@@ -9,7 +9,17 @@ class LiveControls(unittest.TestCase):
     def test_a_frozen_turn_requires_consecutive_samples_then_cues_and_the_clock(self):
         start = [1083, 1090, 1095, 1100, 1104]
         turn = [1105.72] * 8
-        tail = [1106, 590.01, 691.05, 7632.03, 1275.1, 30000000, 30000000.3]
+        tail = [
+            1106,
+            590.01,
+            691.05,
+            386529.63,
+            7632.03,
+            386529.72,
+            1275.1,
+            30000000,
+            30000000.3,
+        ]
         times = [1083, 1087, 1090, 1095, 1100, 1104] + turn + tail
         self.assertEqual(held_time(times, 30000000.2), 1105.72)
         for bad in (
@@ -17,6 +27,8 @@ class LiveControls(unittest.TestCase):
             start + turn + tail,
             times[:-2],
             times[:-4] + tail[-3:],
+            times[:-6] + tail[-5:],
+            times[:-4] + [386530.58] + tail[-3:],
             times[:6] + turn[:4] + [1105.73] + turn[4:] + tail,
             times[:6] + [1102] * 8 + tail,
             times + [float("nan")],

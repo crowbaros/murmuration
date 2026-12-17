@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import re
 import tempfile
 from itertools import product
@@ -8,11 +9,21 @@ from pathlib import Path
 import unreal_player
 from builds import player_builds, sha
 from measure import godot_command, order, players, wayland
-from shots import SHOTS, SIZES
+from shots import DUSK, SHOTS, SIZES
 from windows import configure, live_options, review, watch
 
-CUES = ("encounter", "gathering", "passage", "awakening", "eclipse", "landing")
+CUES = (
+    "encounter",
+    "gathering",
+    "passage",
+    "awakening",
+    "eclipse",
+    "landing",
+    "gaze",
+    "catchlight",
+)
 MOMENTS = {shot.cue: shot.moment for shot in SHOTS if shot.cue in CUES}
+MOMENTS.update(gaze=DUSK, catchlight=DUSK)
 READY = {
     "godot": "live (",
     "native": "panel=0 frame=1 ",
@@ -20,16 +31,28 @@ READY = {
 }
 
 
-def launch(args, engine, cue, output, size="uhd"):
+def offset(value):
+    if not math.isfinite(value) or abs(value) >= 1e10:
+        raise ValueError("Invalid playback offset")
+    return value
+
+
+def launch(args, engine, cue, output, size="uhd", *, at=0):
+    seconds = offset(at)
+    prefix = "-FjordAt" if engine == "unreal" else "--at"
+    start = [f"{prefix}={seconds}"] if seconds else []
     if engine == "unreal":
-        return unreal_player.live(
-            args.unreal,
-            args.pack,
-            output.parent / "profile",
-            SIZES[size],
-            cue,
-            args.hz,
-            output,
+        return (
+            unreal_player.live(
+                args.unreal,
+                args.pack,
+                output.parent / "profile",
+                SIZES[size],
+                cue,
+                args.hz,
+                output,
+            )
+            + start
         )
     if engine == "godot":
         cmd = godot_command(args.godot, args.pack, "--cue=" + cue)
@@ -39,6 +62,7 @@ def launch(args, engine, cue, output, size="uhd"):
             "--max-fps",
             str(args.hz),
             *cmd[1:],
+            *start,
             "--feedback=" + str(output),
         ]
     return [
@@ -50,6 +74,7 @@ def launch(args, engine, cue, output, size="uhd"):
         "--fps",
         str(args.hz),
         *(["--cue", cue] if cue else []),
+        *start,
         "--timings",
         output / "windows.csv",
         "--feedback",
@@ -66,10 +91,10 @@ def prepared(log):
     return int(pipelines[0])
 
 
-def validate(panel, log, cue, warmup, seconds):
+def validate(panel, log, cue, warmup, seconds, *, at=0):
     if panel["detail"] != ["Full"]:
         raise ValueError("Unexpected detail")
-    start = MOMENTS[cue] + warmup
+    start = MOMENTS[cue] + offset(at) + warmup
     if any(
         abs(measured - expected) > 0.25
         for measured, expected in (
@@ -87,7 +112,7 @@ def take(args, engine, cue, size):
     folder = case / "samples"
     if engine == "native":
         folder.mkdir()
-    cmd = launch(args, engine, cue, folder, size)
+    cmd = launch(args, engine, cue, folder, size, at=args.at)
     log = case / "runtime.log"
     with tempfile.TemporaryDirectory() as tmp, wayland.desktop(Path(tmp), case) as env:
         modes = configure(env, [(*SIZES[size], args.hz, 1)])
@@ -104,7 +129,7 @@ def take(args, engine, cue, size):
         args.seconds,
         folder / "feedback.csv",
     )
-    count = validate(panel, log.read_text(), cue, args.warmup, args.seconds)
+    count = validate(panel, log.read_text(), cue, args.warmup, args.seconds, at=args.at)
     result = panel["presentation"]
     print(
         case.name,
@@ -135,6 +160,7 @@ def run(args):
         "seconds": args.seconds,
         "warmup": args.warmup,
         "hz": args.hz,
+        "at": args.at,
         "runs": [],
     }
     engines = [args.engine] if args.engine else players(args.unreal)
@@ -158,9 +184,19 @@ if __name__ == "__main__":
         choices=CUES,
         default=CUES[:3],
     )
+    parser.add_argument(
+        "--at",
+        type=float,
+        default=0,
+        help="Signed offset in world seconds from each cue, before warmup",
+    )
     parser.add_argument("--hz", type=int, choices=[30, 60, 75, 120, 144], default=60)
     parser.add_argument("--engine", choices=["native", "godot", "unreal"])
     options = live_options(parser, warmup=3)
     if options.engine == "unreal" and not options.unreal:
         parser.error("--unreal is required for this run")
+    try:
+        offset(options.at)
+    except ValueError as error:
+        parser.error(str(error))
     run(options)

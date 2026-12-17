@@ -22,7 +22,7 @@ python3 ../native/tests/paths.py "$PLAYER" "$PACK" "$RUN/paths"
 python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 ```
 
-- `compare.py` captures seventeen 1080p views. Check the native image against EGL, then compare the whole frame and an unequal two-panel split with Godot and Unreal. The two visits on the ordinary clock keep the portrait within a 1103 × 900 rectangle on the right of the join. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12. Each player also compares its own split with its whole view using the limits from `walls.py`. Use `--check-only` with the image directory to repeat those checks on existing pictures.
+- `compare.py` captures nineteen 1080p views, including both [close lenses](../native/README.md#follow-the-light-in-the-eyes). Check the native image against EGL, then compare the whole frame and an unequal two-panel split with Godot and Unreal. The two visits on the ordinary clock keep the portrait within a 1103 × 900 rectangle on the right of the join. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12. Each player also compares its own split with its whole view using the limits from `walls.py`. Use `--check-only` with the image directory to repeat those checks on existing pictures.
 - `walls.py` compares the native whole frame with separately rendered views. It checks black gaps, then measures the largest channel error per pixel across the covered area and along the eight pixels inside each join. Both regions must have fewer than 0.1% of pixels above five, with mean edge error under 0.25. Use `--check-only` with the image directory to check again without rendering.
 - `crossing.py` follows the Witness through a dual 4K join at 60 fps with a moving camera and from shore. It projects the centre from the shared flight sampler, then checks 150 rendered frames per camera against the whole canvas. It tests the central 128 columns and the inner 16 separately. Add `--raw` to save a 2560 × 1440 RGBA8 crop at native scale for each camera. Allow 4.5 GB for the two clips.
 - `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
@@ -45,7 +45,7 @@ Use [the control check](controls.py) with grim and wtype to compare what arrives
 python3 controls.py "$PLAYER" "$PACK" "$GODOT" "$RUN/controls" --unreal "$GAME"
 ```
 
-The check pauses The Awakening near eye contact. Each player records the precise world time of its own pause. The test captures the turn, dim light, the fixed camera, ordinary sky and gentle flight. It restores the moving view while paused, resumes, visits four more cues, rejoins the world clock and exits with Escape. The timing log must show a held instant, the right cue transitions and a return to within two seconds of the clock.
+The check pauses The Awakening near eye contact. Each player records the precise world time of its own pause. The test captures the turn, dim light, the fixed camera, ordinary sky and gentle flight. It restores the moving view while paused, resumes, visits six more cues including both dusk lenses, rejoins the world clock and exits with Escape. The timing log must show a held instant, the right cue transitions and a return to within two seconds of the clock.
 
 The test reduces both the screen and the corresponding still to 240 × 135. It allows a mean RGB error of 1.5 levels and requires fewer than 1% of pixels with any channel off by more than 12. The held picture and the restored settings must each agree with the first capture within 0.15 levels on average. Check the separate full-resolution stills for fine detail.
 
@@ -75,6 +75,15 @@ python3 compare.py "$RUN/dusk" --awakening --check-only
 
 The 3840 × 1600 view splits at column 1729. The 3424 × 2560 layout uses the two rectangles and gap from the film. Each player draws twelve whole views and their twelve tiled counterparts. Check the seams within each player, then compare the engines on the full images and on each covered panel separately. The same limits apply as in [the 1080p comparison](#prepare). The separate EGL reference belongs to the 1080p set.
 
+For the approach to the eyes, check the same layouts at 5, 12, 14, 15.37, 16.1, 22 and 28 seconds. These are frames 300, 720, 840, 922, 966, 1320 and 1680 at 60 fps. Each player draws 28 whole views and their 28 tiled counterparts. Compare the birds at the leading edge of the brow, the first glint, the blink and the return to the wide view.
+
+```sh
+python3 compare.py "$RUN/eyes" --eyes --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME"
+python3 compare.py "$RUN/eyes" --eyes --check-only
+```
+
+The [path check](../native/tests/paths.py) also samples the moving wide shot and both approaches on the film canvas, a tall display and the staggered pair. It compares 12 identities and their positions in space at 337 instants per pass. Before the move and after it settles, the full tracking records must agree.
+
 To time the turn on Wayland, start the clock a minute before the film. `desk` sets the same sizes, positions and gap as the film. `odd4k` places a 3841 × 2160 output beside a 3839 × 2160 output. `5k` uses 5120 × 2880 pixels at 125% scale. The harness checks the compositor’s modes and layout before it starts the player.
 
 ```sh
@@ -83,7 +92,7 @@ python3 windows.py "$PLAYER" "$PACK" "$RUN/dusk-live" \
   --warmup 60 --seconds 300 --feedback --sensors
 ```
 
-Each layout gets a separate idle baseline and warmup. For the [sustained run](../../../PERFORMANCE.md#repeatable-run), use a fresh directory and `--seconds 1200` for each finalist.
+Each layout gets a separate idle baseline and warmup. Add `--cue gaze` or `--cue catchlight` to the command above to time the close views. Keep the same starting time. Each lens follows the ordinary turn after the minute of warmup. For the [sustained run](../../../PERFORMANCE.md#repeatable-run), use a fresh directory and `--seconds 1200` for each finalist.
 
 ### Open on a frame
 
@@ -93,7 +102,7 @@ To [test a bookmark in all three players](rejoin.py), start each window paused. 
 python3 rejoin.py "$PLAYER" "$PACK" "$GODOT" "$RUN/bookmarks" --unreal "$GAME"
 ```
 
-Each 1080p window opens at a specified world time. Six bookmarks cover Moonlit passage, a fractional frame time in The Awakening, a negative offset before The Great Crow, ordinary flight in dim light, a gentle bank and the distant return in The long watch. The first time in the log must agree within a microsecond. The check requires two identical screen captures half a second apart. Against a native still, mean absolute RGB error must stay below 0.6 of 255 and fewer than 1% of pixels may differ by more than 12 in a channel. On release, the next world time must advance by at most 150 ms. The time spent paused stays out of the flight. A separate check opens gentle flight without a bookmark, visits Blue hour and uses **0** to return. Both ends must follow the world clock at 48% of the usual rate.
+Each 1080p window opens at a specified world time. Eight bookmarks cover Moonlit passage, a fractional frame time in The Awakening, the two dusk lenses, a negative offset before The Great Crow, ordinary flight in dim light, a gentle bank and the distant return in The long watch. The first time in the log must agree within a microsecond. The check requires two identical screen captures half a second apart. Against a native still, mean absolute RGB error must stay below 0.6 of 255 and fewer than 1% of pixels may differ by more than 12 in a channel. On release, the next world time must advance by at most 150 ms. The time spent paused stays out of the flight. A separate check opens gentle flight without a bookmark, visits Blue hour and uses **0** to return. Both ends must follow the world clock at 48% of the usual rate.
 
 ### Load and recovery
 
@@ -236,7 +245,11 @@ Use [playback.py](playback.py) for the same full-screen Wayland trial in each pl
 ```sh
 python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/playback" --unreal "$GAME"
 python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/wide" --unreal "$GAME" --sizes ultrawide super --cues gathering
+python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/eyes-live" --unreal "$GAME" --sizes uhd --cues gaze catchlight \
+  --at -60 --warmup 60 --seconds 300 --sensors --baseline 60
 ```
+
+The close lenses use the same dusk. Each player starts 60 seconds before the opening shot. A minute of warmup brings the first measured frame to the opening of [Follow the light](screening/README.md#follow-the-light). The signed `--at` offset applies to every cue before warmup. Omitting it starts the player on the cue. Use a fresh destination for each repeat.
 
 The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `--hz` to change the refresh and cap together. Choose a new destination for every run. Each case checks the opening and closing pipeline counts, world time, dimensions and detail. Native logs the time of its presentation call. Godot logs when the flight texture is ready for the engine to submit. Unreal uses Vulkan FIFO presentation and logs the end of scene commands before presentation. The client timestamps mark different stages. Compare the **presentation** results, taken from the same Wayland protocol in all three players. Only frames from the flight request feedback. Initial window setup is outside the sample. The compositor must account for every measured request, including discards.
 
@@ -249,6 +262,20 @@ For twenty minutes in each player on the same virtual 4K60 output, use the follo
 ```sh
 python3 playback.py "$PLAYER" "$PACK" "$GODOT" "$RUN/live" --unreal "$GAME" --cues encounter --warmup 60 --seconds 1200 --sensors
 ```
+
+To compare the two caps at 8K, keep the virtual output at 60 Hz. Each invocation below measures five minutes from the opening of The Awakening after one minute of warmup. The numbers in the directory names keep the pair order. Use a clean parent directory.
+
+```sh
+visit=0
+for cap in 60 30 30 60 60 30; do
+  visit=$((visit + 1))
+  python3 windows.py "$PLAYER" "$PACK" "$RUN/8k-$visit-$cap" \
+    --layouts 8k --cap "$cap" --moment 386469.55 \
+    --warmup 60 --seconds 300 --baseline 60 --feedback --sensors || break
+done
+```
+
+To repeat with the close view, add `--cue catchlight`, reverse the cap order and change the output directory. Compare the difference in watts above each visit’s own idle baseline within each pair. Also check the unadjusted board draw and the reported detail levels. The interval limits at 30 and 60 fps are 41.67 and 20.83 ms respectively. Neither cap changes the speed of the flock.
 
 ### Open flight
 

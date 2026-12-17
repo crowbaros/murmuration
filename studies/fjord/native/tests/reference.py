@@ -12,6 +12,8 @@ PORTRAIT = (817, 90, 1103, 900)
 SHOTS = [
     ("great", 691, 9.6),
     ("awakening", 1083, 22.8),
+    ("gaze", 386529.55, 14),
+    ("catchlight", 386529.55, 12),
     ("encounter", 691, 34.3),
     ("gathering", 590, 41),
     ("landing", 1275, 21.7),

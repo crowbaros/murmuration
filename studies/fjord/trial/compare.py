@@ -37,21 +37,36 @@ def captures(dest):
             yield shot
 
 
+def paired_frame(dest, scene, view, frame, lens=None):
+    shot = witness.instant(scene.shot(view), frame)
+    shot.pop("shutter")
+    shot.pop("exposures")
+    width, height = scene.size
+    panels = shot.pop("panels", None) or [
+        [0, 0, 1729, height],
+        [1729, 0, width - 1729, height],
+    ]
+    title = view.name
+    if lens:
+        shot["cue"] = lens
+        title = title.replace("awakening", lens)
+    name = f"{title}-{frame}.png"
+    yield dict(shot, png=str(dest / name))
+    yield dict(shot, png=str(dest / ("pair-" + name)), panels=panels)
+
+
 def awakening_captures(dest):
     for scene in (*witness.AWAKENING, *witness.AWAKENING_DESK):
         for view in scene.cameras:
             for frame in (840,) if scene.natural else (840, 922):
-                shot = witness.instant(scene.shot(view), frame)
-                shot.pop("shutter")
-                shot.pop("exposures")
-                width, height = scene.size
-                panels = shot.pop("panels", None) or [
-                    [0, 0, 1729, height],
-                    [1729, 0, width - 1729, height],
-                ]
-                name = f"{view.name}-{frame}.png"
-                yield dict(shot, png=str(dest / name))
-                yield dict(shot, png=str(dest / ("pair-" + name)), panels=panels)
+                yield from paired_frame(dest, scene, view, frame)
+
+
+def eye_captures(dest):
+    for scene in (witness.AWAKENING[0], witness.AWAKENING_DESK[0]):
+        for lens in ("gaze", "catchlight"):
+            for frame in (300, 720, 840, 922, 966, 1320, 1680):
+                yield from paired_frame(dest, scene, scene.cameras[0], frame, lens)
 
 
 def compare_picture(a, b, size, panels):
@@ -117,7 +132,7 @@ def check_panels(folder, engine, jobs=captures):
 
 
 def capture(args, make_jobs):
-    if args.awakening:
+    if make_jobs is not captures:
         for shot in make_jobs(args.output):
             command = native_command(args, shot, picture=shot["png"])
             subprocess.run(command, check=True, timeout=120)
@@ -165,18 +180,30 @@ if __name__ == "__main__":
         cli.add_argument("--" + option, type=Path)
     cli.add_argument("--godot", type=Path, default=shutil.which("godot"))
     cli.add_argument("--check-only", action="store_true")
-    cli.add_argument(
-        "--awakening", action="store_true", help="Compare both dusk film layouts"
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--awakening",
+        dest="jobs",
+        action="store_const",
+        const=awakening_captures,
+        help="Compare both dusk film layouts",
+    )
+    mode.add_argument(
+        "--eyes",
+        dest="jobs",
+        action="store_const",
+        const=eye_captures,
+        help="Compare the two live close cameras across the same layouts",
     )
     cli.add_argument("--unreal", type=lambda value: Path(value).resolve())
     args = cli.parse_args()
     args.output = args.output.resolve()
     cv.setNumThreads(2)
-    requests = awakening_captures if args.awakening else captures
+    requests = args.jobs or captures
     if not args.check_only:
         if not all((args.binary, args.pack, args.godot)):
             cli.error("Specify --binary, --pack and --godot")
-        if not args.awakening and not args.scene:
+        if requests is captures and not args.scene:
             cli.error("Specify --scene for the EGL comparison")
         args.output.mkdir(parents=True)
         args.pack = args.pack.resolve()

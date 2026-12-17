@@ -160,6 +160,17 @@ class Trial(unittest.TestCase):
             with self.assertRaises(ValueError):
                 direction(moment, True)
 
+    def test_live_lenses_use_the_requested_start_even_during_warmup(self):
+        for lens in ("gaze", "catchlight"):
+            self.assertEqual(direction(None, False, lens), ["--cue", lens])
+            for natural in (True, False):
+                flags = direction(386469.55, natural, lens)
+                self.assertEqual(flags[:4], ["--cue", lens, "--moment", "386469.55"])
+                self.assertEqual("--natural" in flags, natural)
+                self.assertNotIn("gathering", flags)
+        with self.assertRaises(ValueError):
+            direction(float("nan"), False, "gaze")
+
     def test_rate_overrides_keep_each_output_and_its_scale(self):
         cap, outputs, flags = settings("portrait", 72, [60, 144])
         self.assertEqual(cap, 72)

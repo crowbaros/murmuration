@@ -3,7 +3,13 @@ from pathlib import Path
 
 import numpy as np
 
-from compare import awakening_captures, captures, compare_picture, reference
+from compare import (
+    awakening_captures,
+    captures,
+    compare_picture,
+    eye_captures,
+    reference,
+)
 
 
 class Comparisons(unittest.TestCase):
@@ -41,6 +47,44 @@ class Comparisons(unittest.TestCase):
                 self.assertEqual(job, dict(plain, png=job["png"], panels=expected))
             else:
                 self.assertNotIn("panels", job)
+
+    def test_live_closeups_use_the_same_clock_with_and_without_panel_crops(self):
+        records = list(eye_captures(Path("frames")))
+        names = {Path(shot["png"]).stem: shot for shot in records}
+        self.assertEqual(len(records), len(names))
+        self.assertEqual(len(records), 56)
+        for lens in ("gaze", "catchlight"):
+            for desk in ("", "-desk"):
+                for frame in (300, 720, 840, 922, 966, 1320, 1680):
+                    label = f"{lens}{desk}-{frame}"
+                    plain, tiles = names[label], names["pair-" + label]
+                    self.assertEqual(plain["cue"], lens)
+                    self.assertFalse(plain["locked"])
+                    self.assertFalse(plain.get("natural"))
+                    self.assertEqual(plain["frames"], 1)
+                    self.assertAlmostEqual(
+                        plain["moment"] + plain["at"], 386529.55 + frame / 60
+                    )
+                    self.assertNotIn("shutter", plain)
+                    self.assertNotIn("exposures", plain)
+                    self.assertNotIn("panels", plain)
+                    self.assertEqual(plain["fps"], 60)
+                    self.assertEqual(plain["seed"], 9801)
+                    self.assertNotIn("sampling", plain)
+                    self.assertEqual(
+                        tiles, dict(plain, png=tiles["png"], panels=tiles["panels"])
+                    )
+                    if desk:
+                        self.assertEqual(
+                            tiles["panels"],
+                            [[0, 1480, 1920, 1080], [1984, 0, 1440, 2560]],
+                        )
+                        self.assertEqual(plain["portrait_area"], tiles["panels"][0])
+                    else:
+                        self.assertNotIn("portrait_area", plain)
+                        self.assertEqual(
+                            tiles["panels"], [[0, 0, 1729, 1600], [1729, 0, 2111, 1600]]
+                        )
 
     def test_a_small_panel_cannot_hide_behind_unused_canvas_in_an_engine_comparison(
         self,
