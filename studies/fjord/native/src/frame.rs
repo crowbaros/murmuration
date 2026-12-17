@@ -487,13 +487,19 @@ impl View {
         if self.size != [w, h] || !inside(canvas, self.rect) {
             return *self;
         }
-        let left = if w < limit { x % 2 } else { 0 };
-        let bottom = if h < limit {
-            (canvas[1] - y - h) % 2
-        } else {
-            0
+        let align = |start: u32, length: u32, full: u32| {
+            let end = start + length;
+            let before = if length < limit { start % 2 } else { 0 };
+            let after = if end < full && length + before < limit {
+                end % 2
+            } else {
+                0
+            };
+            (start - before, length + before + after)
         };
-        Self::native(self.id, [x - left, y, w + left, h + bottom])
+        let (left, width) = align(x, w, canvas[0]);
+        let (bottom, height) = align(canvas[1] - y - h, h, canvas[1]);
+        Self::native(self.id, [left, canvas[1] - bottom - height, width, height])
     }
 
     fn compose(
@@ -570,10 +576,10 @@ impl View {
             image.name = "uOverscan";
             passes.push(image);
             image = Pass::new("output", self.size, false, 1, false);
-            view.set(
-                "uBorder",
-                &[(w - self.size[0]) as f32, (h - self.size[1]) as f32],
-            );
+            let [x, y, _, height] = self.rect;
+            let left = x - aligned.rect[0];
+            let bottom = (aligned.rect[1] + h) - (y + height);
+            view.set("uBorder", &[left as f32, bottom as f32]);
             image.add("trim", "screen", Mode::Screen, view);
         }
         passes.push(image);
@@ -803,16 +809,16 @@ mod tests {
             "cast": [], "flocks": [], "framed": false
         }))
         .unwrap();
-        for left in [816, 817] {
-            for bottom in [428, 429] {
-                let view = View::native(3, [left, 133, 1920 - left, 947 - bottom]);
+        for (left, right) in [(816, 1920), (817, 1920), (816, 1919), (817, 1919)] {
+            for (bottom, top) in [(428, 948), (429, 948), (428, 947), (429, 947)] {
+                let view = View::native(3, [left, 1080 - top, right - left, top - bottom]);
                 let plan = Plan::new(&scene, &[view], 4, 8192).unwrap();
                 let mut layers = plan.passes.iter().rev();
                 let output = layers.next().unwrap();
                 assert_eq!(output.name, "output");
                 assert_eq!(output.size, view.size);
                 assert_eq!(output.panel, Some(3));
-                let image = if left == 816 && bottom == 428 {
+                let image = if view.size == [1104, 520] {
                     output
                 } else {
                     assert_eq!((output.samples, output.depth), (1, false));
@@ -826,7 +832,7 @@ mod tests {
                 };
                 assert_eq!(image.panel, Some(3));
                 assert_eq!((image.samples, image.depth), (4, true));
-                assert_eq!(image.size, [1104, 519]);
+                assert_eq!(image.size, [1104, 520]);
                 assert_eq!(
                     image.draws[0].block.get("uFilm"),
                     [816., 428., 1920., 1080.]
@@ -842,6 +848,13 @@ mod tests {
         assert_eq!(
             view.aligned(canvas, 8192),
             View::native(1, [1, 0, 8192, 8192])
+        );
+        let odd = View::native(1, [0, 0, 8191, 8191]);
+        assert_eq!(odd.aligned([8191, 8191], 8192), odd);
+        assert_eq!(odd.aligned(canvas, 8191), odd);
+        assert_eq!(
+            odd.aligned(canvas, 8192),
+            View::native(1, [0, 0, 8192, 8192])
         );
         let scaled = View {
             size: [4096, 4096],
