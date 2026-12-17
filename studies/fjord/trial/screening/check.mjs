@@ -315,6 +315,11 @@ function changeLens() {
         assert.ok(where().has('dim') && where().has(other.cue))
         close(movie.currentTime, 922 / 60)
         close(where().get('from'), shot.moment + 922 / 60)
+        if (meta.player)
+          assert.equal(
+            $('command').textContent,
+            `./Watch --cue ${other.cue} --moment ${shot.moment} --at 15.36666667 --dim`,
+          )
         click('lens')
         assert.ok(movie.src.endsWith(shot.versions[engine].moving.src))
         close(movie.currentTime, 922 / 60)
@@ -649,7 +654,7 @@ async function test() {
             ' --moment ' +
             shot.moment +
             ' --at ' +
-            shot.at,
+            Math.round(shot.at * 1e8) / 1e8,
         )
       if (mode === 'wall') assert.ok(where().has('wall'))
       assert.ok(fs.existsSync(fileURLToPath($('direct').href)))
