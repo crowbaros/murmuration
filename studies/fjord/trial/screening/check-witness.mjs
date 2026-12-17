@@ -9,6 +9,7 @@ const folder = process.argv[2]
 const names = {
   witness: 'The Witness',
   answer: 'The Answer',
+  evening: 'One Evening',
   leviathan: 'The Leviathan',
   'answer-desk': 'The Answer Across Displays',
   returns: 'The Return',
@@ -26,6 +27,9 @@ const names = {
 const programme = Object.keys(names).find((k) => process.argv.includes('--' + k)) || 'witness'
 const title = names[programme]
 const iris = programme === 'iris'
+const evening = programme === 'evening'
+const visits = { arrival: 1104, answer: 7989, still: 32408, breach: 43362 }
+const engines = ['native', 'godot', 'unreal']
 const answer = programme === 'answer' || programme === 'answer-desk'
 const leviathan = programme === 'leviathan'
 const portrait = programme === 'stillness-portrait'
@@ -55,7 +59,7 @@ const otherFile = names[other] + '.html'
 const file = path.join(folder, title + '.html')
 const source = fs.readFileSync(file, 'utf8')
 const present = (n) => fs.existsSync(path.join(folder, n))
-const commands = !iris && present('fjord') && present('Fjord.pack')
+const commands = !iris && !evening && present('fjord') && present('Fjord.pack')
 const browser = present('The Fjord.html')
 assert(!/__VIEWS__|__OPTIONS__|__LINKS__/.test(source))
 const errors = []
@@ -69,6 +73,10 @@ function cameras(chapter, stem) {
   ]
 }
 function programmeShots() {
+  if (evening)
+    return Object.keys(visits).flatMap((name) =>
+      engines.flatMap((key) => cameras(name, 'evening-' + name + '-' + key)),
+    )
   if (answer) return cameras('answer', programme)
   if (leviathan) return cameras('leviathan', programme)
   if (follow)
@@ -164,6 +172,7 @@ const context = (start, reduced, feedback) => {
 let checks = 0
 function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   const { el, video, w } = e
+  const engine = evening ? stem.split('-')[2] : ''
   assert(video.src.endsWith('/films/' + stem + '.mp4'))
   assert.equal(el('clip').href, video.src)
   assert.equal(el('status').hidden, true)
@@ -186,7 +195,7 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   if (paused)
     assert.equal(
       w.location.hash,
-      '#' + [chapter, n, lens, panel].filter((x) => x !== '').join('/'),
+      '#' + [chapter, n, lens, engine || panel].filter((x) => x !== '').join('/'),
     )
   assert.equal(el('panels').hidden, !pair)
   assert.equal(el('skyKey').hidden, !matched)
@@ -198,6 +207,20 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     w.document.body.classList.contains('portrait'),
     portrait || (desk && panel === 'right'),
   )
+  assert.equal(el('players').hidden, !evening)
+  if (evening) {
+    assert.equal(shot.at, 1810528 + (visits[chapter] - 720) / 60)
+    assert.equal(shot.cue, lens === 'flight' ? 'answer' : 'lookout')
+    assert.equal(shot.locked, lens === 'shore')
+    assert.equal(shot.frames, 1440)
+    assert.equal(shot.exposures, undefined)
+    assert.equal(el('steps').children.length, 5)
+    assert.equal(el('players').children.length, 3)
+    const active = el('players').querySelectorAll('[aria-pressed=true]')
+    assert.equal(active.length, 1)
+    assert.equal(active[0].textContent.toLowerCase(), engine)
+    assert(el('info').textContent.startsWith(active[0].textContent + ' · Vulkan'))
+  }
   if (answer || leviathan) {
     assert.equal(shot.at, leviathan ? 1811238.7 : 1810528)
     assert.equal(shot.frames, leviathan ? 1440 : 9600)
@@ -230,7 +253,7 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
       assert.equal(el('steps').children.length, 7)
     } else assert.equal(shot.cue, lens === 'shore' ? 'lookout' : '')
   }
-  if (awakening || follow || answer || leviathan) {
+  if (awakening || follow || answer || leviathan || evening) {
     assert.deepEqual([shot.width, shot.height], desk ? [3424, 2560] : [3840, 1600])
     assert.equal(shot.moment, 0)
     assert.equal(el('desk').hidden, !desk || !!panel)
@@ -313,9 +336,10 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     assert.equal(clock.options.portrait, undefined)
   }
   assert.equal(Boolean(clock.options.cue), Boolean(shot.cue))
-  if (follow || ((answer || leviathan) && !shot.locked))
+  if (follow || ((answer || leviathan || evening) && !shot.locked))
     assert.equal(clock.options.cue?.observe, shot.cue || undefined)
-  if ((answer || leviathan) && shot.locked) assert.equal(clock.options.cue.watch.lookout, 0)
+  if ((answer || leviathan || evening) && shot.locked)
+    assert.equal(clock.options.cue.watch.lookout, 0)
   assert.equal(clock.options.locked, shot.locked)
   assert.equal(clock.options.natural, Boolean(shot.natural))
   assert.equal(Boolean(shot.natural), chapter === 'open')
@@ -412,11 +436,25 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
 for (const [chapter, lens, stem] of shots) {
   const shot = read(stem)
   for (const feedback of [false, true]) {
-    const e = context('#' + chapter + '/0/' + lens, false, feedback)
+    const player = evening ? '/' + stem.split('-')[2] : ''
+    const e = context('#' + chapter + '/0/' + lens + player, false, feedback)
     const { meta, w, key, el, go, video } = e
     meta()
     const test = (n, paused) => verify(e, chapter, lens, stem, shot, n, paused)
     test(0)
+    if (evening) {
+      go(720)
+      for (const [i, target] of engines.entries()) {
+        key(String(i + 1))
+        meta()
+        const name = 'evening-' + chapter + '-' + target + (lens === 'shore' ? '-shore' : '')
+        verify(e, chapter, lens, name, read(name), 720)
+        assert(el('poster').src.endsWith('/' + name + '-720.png'))
+      }
+      el('players').children[engines.indexOf(player.slice(1))].click()
+      meta()
+      test(720)
+    }
     if (answer || leviathan) {
       const other = shots.find(([, key]) => key !== lens)
       const marks = leviathan
@@ -573,6 +611,13 @@ for (const [chapter, lens, stem] of shots) {
 }
 function replayLinks() {
   const first = shots[0][0]
+  if (evening)
+    return [
+      ['', true, '#arrival/0/shore/native'],
+      ['#breach/720/flight/unreal', true, '#breach/720/flight/unreal'],
+      ['#still/9999/shore/godot', false, '#still/1439/shore/godot'],
+      ['#answer/720/flight/other', false, '#answer/720/flight/native'],
+    ]
   const shore = ['', true, '#' + first + '/0/shore']
   if (answer)
     return [
@@ -625,7 +670,7 @@ const moonKey = shots.some(([chapter]) => chapter === 'moon') ? 'moon' : shots[0
 links.push([
   '#moon/1419/shore/right',
   false,
-  '#' + moonKey + '/1419/shore' + (pair ? '/right' : ''),
+  '#' + moonKey + '/1419/shore' + (pair ? '/right' : evening ? '/native' : ''),
 ])
 if (pair && !desk) links.push(['#return/112/flight/centre', false, '#return/112/flight'])
 for (const [hash, reduced, expected] of links) {

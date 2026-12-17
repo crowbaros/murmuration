@@ -1054,6 +1054,8 @@ def gallery(root, pack, programme="witness"):
     crossing = None
     related = []
     visit = None
+    if programme in ("answer", "answer-desk", "leviathan"):
+        related.append(("One Evening.html", "Compare players"))
     if programme in ("answer", "answer-desk"):
         crossing = "The Leviathan.html"
         related.append(("The Almanac.html", "The Almanac"))

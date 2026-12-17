@@ -396,6 +396,27 @@ node "$TOOLS/check-witness.mjs" "$OUTPUT" --leviathan
 
 The film begins 11 minutes and 50.70 seconds into the evening. It runs for 24 seconds at 60 fps with 64 samples across a 126° shutter. Frame 720 matches the third picture in **Beyond the film** on the single screen. The clock runs on past the last frame with **Continue live**.
 
+### One Evening
+
+Compare the landing, the answering flock, the suspended birds and the breach in **One Evening.html**. Each film begins twelve seconds before the marked instant. Select the middle picture to stop there. Press **1** for Native, **2** for Godot or **3** for Unreal. **C** changes between the moving camera and the rock. Use the arrow keys for individual frames.
+
+Try `#arrival/720/flight/unreal` for the Witness, `#answer/720/flight/godot` for the flock and `#breach/720/shore/native` for the view from shore. The bookmark keeps the film, frame, camera and player. **Continue live** opens the same instant in WebGL 2.
+
+All three hosts draw the same Vulkan scene at 3840 × 1600. Each frame samples one instant on the world clock. Use [The Answer](#the-answer) and [The Leviathan](#the-leviathan) for the native films with a longer shutter. Use [Lookout](../../lookout/README.md) for the separate engine lighting studies. Frame times in a recording say nothing about live playback speed.
+
+Set the paths as in the [trial guide](../README.md). Give the Godot writer at least 2 GiB of scratch space. Use one output folder for the three players. Use the same codec throughout. Include `--codec h264_nvenc` on every invocation to use the hardware encoder.
+
+```sh
+python -m screening.evening "$OUTPUT" --engine native --binary "$PLAYER" --pack "$PACK"
+python -m screening.evening "$OUTPUT" --engine godot --godot "$GODOT" --pack "$PACK"
+python -m screening.evening "$OUTPUT" --engine unreal --unreal "$GAME" --pack "$PACK"
+python -m screening.evening "$OUTPUT" --assemble --binary "$PLAYER" --godot "$GODOT" --unreal "$GAME" --pack "$PACK"
+cp screening/check-witness.mjs "$TOOLS/"
+node "$TOOLS/check-witness.mjs" "$OUTPUT" --evening
+```
+
+For one recording add `--visit arrival`, `--visit answer`, `--visit still` or `--visit breach` with `--camera flight` or `--camera shore`. Assembly needs all 24 films. It checks the player, project, pack, camera, codec, timestamps and 60 fps colour format. It decodes 1,440 frames per film at 480 × 200 for comparison. It rejects repeated frames, keyframe gaps longer than one second and a frame whose mean absolute RGB difference from the native take reaches three levels out of 255. **Frame checks** opens the results. The five full-size pictures per film come from that film’s own video stream.
+
 ### Sunset Horizons
 
 Open **Sunset Horizons.html**. Choose **The Witness** at 00:18.40 or **The flock** at 02:13.15. Press **C** to change cameras and **↑** or **↓** to change the layout. On a wide desk, try **J** to show the panel edges, select a panel and click an eye to see it at actual pixels. **Z** fits the picture again. **F** enters or leaves full screen.

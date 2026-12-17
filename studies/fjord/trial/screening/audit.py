@@ -161,7 +161,7 @@ def compare_windows(streams, count, views):
     return changes, pairs
 
 
-def audit(paths, count, windows=None):
+def audit(paths, count, windows=None, *, size=(WIDTH, HEIGHT)):
     print("Checking", *(p.name for p in paths), flush=True)
     rows = [describe(path, count) for path in paths]
     with ExitStack() as stack:
@@ -175,8 +175,8 @@ def audit(paths, count, windows=None):
             ]
             changes, pairs = compare_windows(streams, count, views)
         else:
-            streams = [stack.enter_context(decode(path)) for path in paths]
-            changes, pairs = compare(streams, count)
+            streams = [stack.enter_context(decode(path, *size)) for path in paths]
+            changes, pairs = compare(streams, count, size[0] * size[1] * 3)
     for index, (row, dist) in enumerate(zip(rows, changes.T, strict=True)):
         pair = pairs[:, index - 1] if index else None
         row.update(
