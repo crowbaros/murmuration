@@ -52,6 +52,27 @@ test('the shore reveals other channels over a quiet twenty minutes', () => {
   }
 })
 
+test('a pullback fits the cove across two 32∶9 screens without a sudden stop', () => {
+  const size = [10240, 1440]
+  const cue = screening('answer', 0, 9801)
+  for (const mode of [{ cue }, { natural: true }]) {
+    const options = { ...mode, portrait: [0, 0, 0.5, 1] }
+    let previous, velocity
+    for (let frame = 16200; frame <= 17520; frame++) {
+      const view = exposure(1810528 + frame / 60, options, size).uWorld
+      const [x, , width, height] = view
+      assert.ok(Math.abs(x) + width / 2 <= 2.825, 'frame ' + frame)
+      assert.ok(Math.abs(width / height - size[0] / size[1]) < 1e-12)
+      if (previous) {
+        const delta = view.map((v, i) => v - previous[i])
+        if (velocity) assert.ok(Math.hypot(...delta.map((v, i) => v - velocity[i])) < 0.00002)
+        velocity = delta
+      }
+      previous = view
+    }
+  }
+})
+
 test('the observation point and lens stop moving in both comfort modes', () => {
   for (const options of [{ locked: true }, { reduced: true }]) {
     for (const shape of shapes) {

@@ -18,9 +18,12 @@ function frameHeight(ratio) {
 }
 
 function viewfinder({ x, y, zoom }, ratio, inland = 0) {
-  const h = frameHeight(ratio) / zoom
-  const w = ratio * h
-  const east = settle(x, -2.825 + w * 0.5, 2.825 - w * 0.5, 0.061)
+  const coast = 2.825
+  const span = frameHeight(ratio) / zoom
+  const width = ratio * span
+  const w = settle(width, -2 * coast, 2 * coast, 0.04)
+  const h = w === width ? span : w / ratio
+  const east = settle(x, -coast + w * 0.5, coast - w * 0.5, 0.061)
   const low = settle(y, -0.06 + h * 0.5, 1.06 - h * 0.5, 0.037)
   return [east, mix(low, y, inland), w, h]
 }
