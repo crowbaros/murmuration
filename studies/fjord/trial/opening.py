@@ -76,7 +76,7 @@ def observe(command, folder, cache, reference, unreal_pack=None):
             "__GL_SHADER_DISK_CACHE_PATH": str(cache / "driver"),
         }
         if unreal_pack:
-            settings = unreal_player.environment(settings)
+            settings = unreal_player.environment(settings, fullscreen=True)
         lower = count = 0
         start = time.monotonic()
         with subprocess.Popen(command, env=settings, stdout=log, stderr=log) as player:

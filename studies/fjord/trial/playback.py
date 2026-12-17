@@ -117,7 +117,7 @@ def take(args, engine, cue, size):
     with tempfile.TemporaryDirectory() as tmp, wayland.desktop(Path(tmp), case) as env:
         modes = configure(env, [(*SIZES[size], args.hz, 1)])
         if engine == "unreal":
-            env = unreal_player.environment(env)
+            env = unreal_player.environment(env, fullscreen=True)
         readings = watch(cmd, env, log, [READY[engine]], args)
     if engine == "unreal":
         unreal_player.verify(log.read_text(), sha(args.pack))

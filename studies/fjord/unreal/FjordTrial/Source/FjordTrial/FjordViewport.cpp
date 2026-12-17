@@ -24,10 +24,15 @@ static bool ReadTime(const FString& Text, double& Seconds)
     return FDefaultValueHelper::ParseDouble(Text, Seconds) && FMath::Abs(Seconds) < 1.e10;
 }
 
-static void Dismiss(const TSharedPtr<SWindow>& Window)
+static SDL_Window* WindowHandle(const TSharedPtr<SWindow>& Window)
 {
     const auto Native = Window ? Window->GetNativeWindow() : nullptr;
-    auto* Handle = Native ? static_cast<SDL_Window*>(Native->GetOSWindowHandle()) : nullptr;
+    return Native ? static_cast<SDL_Window*>(Native->GetOSWindowHandle()) : nullptr;
+}
+
+static void Dismiss(const TSharedPtr<SWindow>& Window)
+{
+    auto* Handle = WindowHandle(Window);
     if (!Handle)
     {
         FPlatformMisc::RequestExit(false);
@@ -242,9 +247,29 @@ void UFjordViewport::Draw(FViewport* Window, FCanvas* Canvas)
     }
     Stream = MakeShared<Fjord::FStream, ESPMode::ThreadSafe>();
     Stream->Pack = Pack;
+    if (FParse::Param(FCommandLine::Get(), TEXT("FjordFullscreen")))
+    {
+        auto* Native = Fjord::WindowHandle(GetWindow());
+        const SDL_WindowID Id = SDL_GetWindowID(Native);
+        FIntPoint Initial = FIntPoint::ZeroValue;
+        SDL_GetWindowPosition(Native, &Initial.X, &Initial.Y);
+        TWeakObjectPtr<UFjordViewport> View(this);
+        FTSTicker::GetCoreTicker().AddTicker(TEXT("FjordFullscreen"), 0.f, [Id, View, Initial, Frames = 0](float) mutable
+        {
+            auto* Current = SDL_GetWindowFromID(Id);
+            if (!View.IsValid() || View->bFinished || !Current) return false;
+            if (SDL_GetWindowFlags(Current) & SDL_WINDOW_HIDDEN) return false;
+            FIntPoint Position = Initial;
+            SDL_GetWindowPosition(Current, &Position.X, &Position.Y);
+            if (Position == Initial && ++Frames < 12) return true;
+            if (!SDL_SetWindowFullscreen(Current, true))
+                UE_LOG(LogTemp, Warning, TEXT("Fjord fullscreen request failed"));
+            return false;
+        });
+    }
     if (FParse::Value(FCommandLine::Get(), TEXT("FjordFeedback="), Stream->Folder))
     {
-        auto* Native = static_cast<SDL_Window*>(GetWindow()->GetNativeWindow()->GetOSWindowHandle());
+        auto* Native = Fjord::WindowHandle(GetWindow());
         auto Properties = SDL_GetWindowProperties(Native);
         Stream->Display = SDL_GetPointerProperty(Properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr);
         Stream->Surface = SDL_GetPointerProperty(Properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);

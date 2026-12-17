@@ -120,11 +120,7 @@ def main():
         XDG_CACHE_HOME=str(profile / "cache"),
     )
     if engine == "Unreal":
-        os.environ.update(
-            SDL_VIDEO_DRIVER="wayland",
-            SDL_VIDEODRIVER="wayland",
-            SDL_AUDIODRIVER="dummy",
-        )
+        os.environ.update(unreal_player.wayland_settings(fullscreen=args.fullscreen))
     os.chdir(folder)
     os.execv(cmd[0], cmd)
 

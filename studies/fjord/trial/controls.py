@@ -145,7 +145,7 @@ def take(args, engine):
     ):
         configure(env, [(*SIZE, args.hz, 1)])
         if engine == "unreal":
-            env = unreal_player.environment(env)
+            env = unreal_player.environment(env, fullscreen=True)
         with subprocess.Popen(cmd, env=env, stdout=writer, stderr=writer) as player:
             try:
                 pictures, now, drift = perform(env, folder, log, player, READY[engine])

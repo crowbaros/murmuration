@@ -23,11 +23,14 @@ The editor target enables Cascade for the renderer settings needed by the cooker
 Use a Vulkan device with four-sample colour and depth targets and 8192-pixel textures. The renderer opens one ordinary SDL3 Wayland window. A Wayland session and a trusted local scene pack are required.
 
 ```bash
-"$GAME" -sdlvideodriver=wayland -vulkan -sm5 -NoSound -NoAnalytics -NoTraceServer \
-  -NoSplash -NoLoadingScreen -NoScreenMessages -fullscreen -VSync -vulkanpresentmode=2 \
+SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1 "$GAME" -sdlvideodriver=wayland -vulkan -sm5 -NoSound -NoAnalytics -NoTraceServer \
+  -NoSplash -NoLoadingScreen -NoScreenMessages -windowed -ResX=1280 -ResY=720 -FjordFullscreen \
+  -VSync -vulkanpresentmode=2 \
   "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0" \
   "-FjordPack=$PACK" -FjordCue=encounter -FjordFPS=60
 ```
+
+The live fullscreen launch starts with a 1280 × 720 window. It requests fullscreen through SDL after Wayland places the window. The player watches for SDL’s window position to change and falls back to a request after twelve game ticks if the position stays the same. This gives the compositor a chance to choose the output. Placement and focus still depend on the compositor. The SDL setting asks for output pixels at fractional and integer scales. Unusual modes can round to different pixel dimensions. For a window, omit both `-FjordFullscreen` and the SDL setting. For a panorama spanning multiple outputs use the [native player](../native/README.md).
 
 Omit `-FjordCue` to join the world clock. Use `-FjordAt=34.3` to advance to the Witness in Blue hour. **1** starts Blue hour, **2** The Gathering, **G** The Great Crow, **O** The Awakening, **E** The Eclipse and **P** The Passage. **Space** freezes the shot. **Esc** closes the game. **0** returns to the clock. The camera, motion, light and spectacle controls are **C**, **M**, **D** and **N**, or `-FjordLocked`, `-FjordGentle`, `-FjordDim` and `-FjordNatural` at launch. Freezing the shot keeps drawing the held picture.
 

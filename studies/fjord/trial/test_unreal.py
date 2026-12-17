@@ -7,6 +7,7 @@ import socket
 import subprocess
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,7 @@ from PIL import Image
 import unreal_player as unreal
 from builds import sha, unreal_build
 from measure import players, wayland
-from opening import SIZE, grab
+from opening import SIZE, grab, snapshot
 from screening.shots import FILMS
 from windows import configure
 
@@ -30,6 +31,7 @@ class UnrealTrial(unittest.TestCase):
             for flag in (
                 "-FjordPack=pack",
                 "-sdlvideodriver=wayland",
+                "-windowed",
                 "-NoSplash",
                 "-NoAnalytics",
                 "-NoTraceServer",
@@ -42,7 +44,7 @@ class UnrealTrial(unittest.TestCase):
             "-FjordFPS=144",
             "-FjordCue=great",
             "-FjordFeedback=data",
-            "-fullscreen",
+            "-FjordFullscreen",
             "-vulkanpresentmode=2",
         ):
             self.assertIn(flag, live)
@@ -65,6 +67,9 @@ class UnrealTrial(unittest.TestCase):
                 unreal.environment(env)
             display.bind(str(Path(tmp) / "test"))
             self.assertEqual(unreal.environment(env)["SDL_VIDEO_DRIVER"], "wayland")
+            hint = "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY"
+            self.assertNotIn(hint, unreal.environment(env))
+            self.assertEqual(unreal.environment(env, fullscreen=True)[hint], "1")
             for field in (
                 {"WLR_BACKENDS": "wayland"},
                 {"WAYLAND_DISPLAY": str(Path(tmp) / "test")},
@@ -118,57 +123,55 @@ class UnrealTrial(unittest.TestCase):
     "requires staged Unreal game and pack",
 )
 class StagedFlight(unittest.TestCase):
-    def test_escape_clears_the_private_output_before_shutdown(self):
+    @contextmanager
+    def held_flight(self, size, scale, *others):
         game, pack = (
             Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
         )
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             log = folder / "runtime.log"
-            cmd = unreal.live(game, pack, folder / "profile", SIZE, "catchlight", 60)
+            cmd = unreal.live(
+                game, pack, folder / "profile", (1280, 720), "catchlight", 60
+            )
             with wayland.desktop(folder, folder) as env, log.open("wb") as out:
-                configure(env, [(*SIZE, 60, 1)])
-                self.assertFalse(grab(env, folder).any())
-                settings = unreal.environment(env)
+                configure(env, [(*size, 60, scale), *others])
+                if others:
+                    subprocess.run(
+                        ["swaymsg", "focus output HEADLESS-1"],
+                        env=env,
+                        check=True,
+                        timeout=5,
+                        stdout=subprocess.DEVNULL,
+                    )
+                with snapshot(env, folder, scale=scale) as empty:
+                    self.assertIsNone(empty.getbbox())
+                settings = unreal.environment(env, fullscreen=True)
                 settings["XDG_CACHE_HOME"] = str(folder / "cache")
+                (folder / "driver").mkdir()
                 settings["__GL_SHADER_DISK_CACHE_PATH"] = str(folder / "driver")
+
+                def press(key):
+                    subprocess.run(
+                        ["wtype", "-s", "200", "-k", key, "-s", "150"],
+                        check=True,
+                        env=env,
+                        timeout=5,
+                    )
+
                 with subprocess.Popen(
                     [*cmd, "-FjordAt=16.1", "-FjordLocked", "-FjordPaused"],
                     env=settings,
                     stdout=out,
                     stderr=out,
                 ) as player:
-
-                    def press(key):
-                        subprocess.run(
-                            ["wtype", "-s", "200", "-k", key, "-s", "150"],
-                            check=True,
-                            env=env,
-                            timeout=5,
-                        )
-
-                    def resumed():
-                        frame = grab(env, folder)
-                        return frame.any() and np.abs(frame - held).mean() > 0.15
-
                     try:
                         wayland.wait(
-                            lambda: (
-                                "Fjord window 1920x1080" in log.read_text()
-                                and grab(env, folder).mean() > 4
-                            ),
-                            "Missing held picture",
+                            lambda: "Fjord window " in log.read_text(),
+                            "Missing fullscreen picture",
                             timeout=60,
                         )
-                        held = grab(env, folder)
-                        press("space")
-                        wayland.wait(resumed, "Flight did not resume")
-                        press("Escape")
-                        wayland.wait(
-                            lambda: not grab(env, folder).any(),
-                            "Fjord still visible after Escape",
-                            timeout=0.5,
-                        )
+                        yield env, log, press
                         self.assertEqual(player.wait(timeout=5), 0)
                     finally:
                         wayland.stop(player)
@@ -177,6 +180,71 @@ class StagedFlight(unittest.TestCase):
             hidden = text.find("Fjord window hidden")
             self.assertGreaterEqual(hidden, 0, "Window stayed up until exit")
             self.assertLess(hidden, text.index("Engine exit requested"))
+
+    def test_fullscreen_keeps_output_pixels_at_fractional_scale(self):
+        size = (2560, 1440)
+        with self.held_flight(size, 1.25) as (_, log, press):
+            wayland.wait(
+                lambda: f"Fjord window {size[0]}x{size[1]}" in log.read_text(),
+                "Missing full-resolution render target",
+            )
+            press("Escape")
+            sizes = re.findall(r"Fjord window (\d+)x(\d+)", log.read_text())
+            self.assertEqual(tuple(map(int, sizes[-1])), size)
+
+    def test_fullscreen_stays_on_the_focused_output(self):
+        with self.held_flight(SIZE, 1, (2560, 1440, 60, 1.25)) as (env, log, press):
+
+            def has_focus(node):
+                if node.get("focused") and node.get("fullscreen_mode") == 1:
+                    return node.get("visible")
+                return any(
+                    has_focus(child) for child in node["nodes"] + node["floating_nodes"]
+                )
+
+            def fullscreen():
+                tree = json.loads(
+                    subprocess.check_output(
+                        ["swaymsg", "-r", "-t", "get_tree"], env=env, timeout=5
+                    )
+                )
+                return any(
+                    output["name"] == "HEADLESS-1" and has_focus(output)
+                    for output in tree["nodes"]
+                )
+
+            wayland.wait(
+                fullscreen, "Fullscreen client missing from the focused output"
+            )
+            self.assertTrue(grab(env, log.parent).any())
+            press("Escape")
+            sizes = re.findall(r"Fjord window (\d+)x(\d+)", log.read_text())
+            self.assertEqual(tuple(map(int, sizes[-1])), SIZE)
+
+    def test_escape_clears_the_private_output_before_shutdown(self):
+        with self.held_flight(SIZE, 1) as (env, log, press):
+            folder = log.parent
+
+            def resumed():
+                frame = grab(env, folder)
+                return frame.any() and np.abs(frame - held).mean() > 0.15
+
+            wayland.wait(
+                lambda: (
+                    "Fjord window 1920x1080" in log.read_text()
+                    and grab(env, folder).mean() > 4
+                ),
+                "Missing held picture",
+            )
+            held = grab(env, folder)
+            press("space")
+            wayland.wait(resumed, "Flight did not resume")
+            press("Escape")
+            wayland.wait(
+                lambda: not grab(env, folder).any(),
+                "Fjord still visible after Escape",
+                timeout=0.5,
+            )
 
     @unittest.skipUnless(
         os.getenv("FJORD_VULKAN_VALIDATION"),

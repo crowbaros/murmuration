@@ -42,7 +42,8 @@ def live(binary, pack, profile, size, cue, hz, feedback=None, *, fullscreen=True
     return [
         *command(binary, pack, profile, size),
         "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0",
-        "-fullscreen" if fullscreen else "-windowed",
+        "-windowed",
+        *(["-FjordFullscreen"] if fullscreen else []),
         "-VSync",
         "-vulkanpresentmode=2",
         *([f"-FjordCue={cue}"] if cue else []),
@@ -51,7 +52,18 @@ def live(binary, pack, profile, size, cue, hz, feedback=None, *, fullscreen=True
     ]
 
 
-def environment(env):
+def wayland_settings(*, fullscreen):
+    settings = {
+        "SDL_VIDEO_DRIVER": "wayland",
+        "SDL_VIDEODRIVER": "wayland",
+        "SDL_AUDIODRIVER": "dummy",
+    }
+    if fullscreen:
+        settings["SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY"] = "1"
+    return settings
+
+
+def environment(env, *, fullscreen=False):
     display = Path(env["WAYLAND_DISPLAY"])
     runtime = Path(env["XDG_RUNTIME_DIR"])
     if (
@@ -60,12 +72,7 @@ def environment(env):
         or not (runtime / display).is_socket()
     ):
         raise ValueError("Expected a private compositor")
-    settings = {
-        **env,
-        "SDL_VIDEO_DRIVER": "wayland",
-        "SDL_VIDEODRIVER": "wayland",
-        "SDL_AUDIODRIVER": "dummy",
-    }
+    settings = {**env, **wayland_settings(fullscreen=fullscreen)}
     settings.pop("DBUS_SESSION_BUS_ADDRESS", None)
     return settings
 

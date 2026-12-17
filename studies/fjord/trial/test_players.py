@@ -26,9 +26,11 @@ class ReviewPlayers(unittest.TestCase):
         return command(self.stage, engine, flags)
 
     def test_unreal_launch_skips_global_shader_precaching_in_both_window_modes(self):
-        for flags, mode in [((), "-windowed"), (("--fullscreen",), "-fullscreen")]:
+        for flags in ((), ("--fullscreen",)):
             cmd = self.launch("Unreal", *flags)
-            self.assertIn(mode, cmd)
+            self.assertIn("-windowed", cmd)
+            self.assertNotIn("-fullscreen", cmd)
+            self.assertEqual("-FjordFullscreen" in cmd, bool(flags))
             self.assertIn(
                 "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0", cmd
             )

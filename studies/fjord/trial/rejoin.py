@@ -122,7 +122,7 @@ def hold(args, engine, name, cue, flags, release):
     ):
         configure(env, [(*SIZE, args.hz, 1)])
         if engine == "unreal":
-            env = unreal_player.environment(env)
+            env = unreal_player.environment(env, fullscreen=True)
         text, wall = exercise(env, folder, command, engine, release)
     if engine == "unreal":
         unreal_player.verify(text, sha(args.pack))
