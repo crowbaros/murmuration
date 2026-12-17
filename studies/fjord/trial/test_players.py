@@ -25,6 +25,14 @@ class ReviewPlayers(unittest.TestCase):
         flags = options(engine, ["encounter", "awakening"], list(args))
         return command(self.stage, engine, flags)
 
+    def test_unreal_launch_skips_global_shader_precaching_in_both_window_modes(self):
+        for flags, mode in [((), "-windowed"), (("--fullscreen",), "-fullscreen")]:
+            cmd = self.launch("Unreal", *flags)
+            self.assertIn(mode, cmd)
+            self.assertIn(
+                "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0", cmd
+            )
+
     def test_join_the_open_world_at_moonlight_without_requesting_a_cue(self):
         for engine in ("Native", "Godot", "Unreal"):
             cmd = self.launch(

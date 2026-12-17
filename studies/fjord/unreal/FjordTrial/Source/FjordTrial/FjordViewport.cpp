@@ -1,6 +1,7 @@
 #include "FjordViewport.h"
 #include "FjordScene.h"
 #include "FjordBatch.h"
+#include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "Misc/CoreDelegates.h"
@@ -21,6 +22,34 @@ namespace Fjord
 static bool ReadTime(const FString& Text, double& Seconds)
 {
     return FDefaultValueHelper::ParseDouble(Text, Seconds) && FMath::Abs(Seconds) < 1.e10;
+}
+
+static void Dismiss(const TSharedPtr<SWindow>& Window)
+{
+    const auto Native = Window ? Window->GetNativeWindow() : nullptr;
+    auto* Handle = Native ? static_cast<SDL_Window*>(Native->GetOSWindowHandle()) : nullptr;
+    if (!Handle)
+    {
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    const SDL_WindowID Id = SDL_GetWindowID(Handle);
+    Window->HideWindow();
+    const double Deadline = FPlatformTime::Seconds() + 0.5;
+    FTSTicker::GetCoreTicker().AddTicker(TEXT("FjordDismiss"), 0.f, [Id, Deadline](float)
+    {
+        auto* Current = SDL_GetWindowFromID(Id);
+        if (!Current || (SDL_GetWindowFlags(Current) & SDL_WINDOW_HIDDEN))
+        {
+            UE_LOG(LogTemp, Display, TEXT("Fjord window hidden"));
+        }
+        else if (FPlatformTime::Seconds() < Deadline)
+        {
+            return true;
+        }
+        FPlatformMisc::RequestExit(false);
+        return false;
+    });
 }
 
 struct FStream
@@ -238,7 +267,7 @@ bool UFjordViewport::InputKey(const FInputKeyEventArgs& EventArgs)
         if (EventArgs.Key == EKeys::Escape)
         {
             Finish();
-            FPlatformMisc::RequestExit(false);
+            Fjord::Dismiss(GetWindow());
             return true;
         }
         FString Key = EventArgs.Key.GetFName().ToString().ToLower();

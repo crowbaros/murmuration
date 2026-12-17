@@ -38,10 +38,11 @@ def capture(binary, pack, job):
     ]
 
 
-def live(binary, pack, profile, size, cue, hz, feedback=None):
+def live(binary, pack, profile, size, cue, hz, feedback=None, *, fullscreen=True):
     return [
         *command(binary, pack, profile, size),
-        "-fullscreen",
+        "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0",
+        "-fullscreen" if fullscreen else "-windowed",
         "-VSync",
         "-vulkanpresentmode=2",
         *([f"-FjordCue={cue}"] if cue else []),

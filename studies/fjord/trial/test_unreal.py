@@ -15,7 +15,9 @@ from PIL import Image
 import unreal_player as unreal
 from builds import sha, unreal_build
 from measure import players, wayland
+from opening import SIZE, grab
 from screening.shots import FILMS
+from windows import configure
 
 
 class UnrealTrial(unittest.TestCase):
@@ -36,6 +38,7 @@ class UnrealTrial(unittest.TestCase):
         for flag in (
             "-ResX=5120",
             "-ResY=1440",
+            "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0",
             "-FjordFPS=144",
             "-FjordCue=great",
             "-FjordFeedback=data",
@@ -115,6 +118,66 @@ class UnrealTrial(unittest.TestCase):
     "requires staged Unreal game and pack",
 )
 class StagedFlight(unittest.TestCase):
+    def test_escape_clears_the_private_output_before_shutdown(self):
+        game, pack = (
+            Path(os.environ[key]).resolve() for key in ("FJORD_GAME", "FJORD_PACK")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            log = folder / "runtime.log"
+            cmd = unreal.live(game, pack, folder / "profile", SIZE, "catchlight", 60)
+            with wayland.desktop(folder, folder) as env, log.open("wb") as out:
+                configure(env, [(*SIZE, 60, 1)])
+                self.assertFalse(grab(env, folder).any())
+                settings = unreal.environment(env)
+                settings["XDG_CACHE_HOME"] = str(folder / "cache")
+                settings["__GL_SHADER_DISK_CACHE_PATH"] = str(folder / "driver")
+                with subprocess.Popen(
+                    [*cmd, "-FjordAt=16.1", "-FjordLocked", "-FjordPaused"],
+                    env=settings,
+                    stdout=out,
+                    stderr=out,
+                ) as player:
+
+                    def press(key):
+                        subprocess.run(
+                            ["wtype", "-s", "200", "-k", key, "-s", "150"],
+                            check=True,
+                            env=env,
+                            timeout=5,
+                        )
+
+                    def resumed():
+                        frame = grab(env, folder)
+                        return frame.any() and np.abs(frame - held).mean() > 0.15
+
+                    try:
+                        wayland.wait(
+                            lambda: (
+                                "Fjord window 1920x1080" in log.read_text()
+                                and grab(env, folder).mean() > 4
+                            ),
+                            "Missing held picture",
+                            timeout=60,
+                        )
+                        held = grab(env, folder)
+                        press("space")
+                        wayland.wait(resumed, "Flight did not resume")
+                        press("Escape")
+                        wayland.wait(
+                            lambda: not grab(env, folder).any(),
+                            "Fjord still visible after Escape",
+                            timeout=0.5,
+                        )
+                        self.assertEqual(player.wait(timeout=5), 0)
+                    finally:
+                        wayland.stop(player)
+            text = log.read_text()
+            unreal.verify(text, sha(pack))
+            hidden = text.find("Fjord window hidden")
+            self.assertGreaterEqual(hidden, 0, "Window stayed up until exit")
+            self.assertLess(hidden, text.index("Engine exit requested"))
+
     @unittest.skipUnless(
         os.getenv("FJORD_VULKAN_VALIDATION"),
         "requires the Vulkan validation layer",

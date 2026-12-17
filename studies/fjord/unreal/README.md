@@ -25,10 +25,13 @@ Use a Vulkan device with four-sample colour and depth targets and 8192-pixel tex
 ```bash
 "$GAME" -sdlvideodriver=wayland -vulkan -sm5 -NoSound -NoAnalytics -NoTraceServer \
   -NoSplash -NoLoadingScreen -NoScreenMessages -fullscreen -VSync -vulkanpresentmode=2 \
+  "-ini:Engine:[SystemSettings]:r.PSOPrecache.GlobalShaders=0" \
   "-FjordPack=$PACK" -FjordCue=encounter -FjordFPS=60
 ```
 
 Omit `-FjordCue` to join the world clock. Use `-FjordAt=34.3` to advance to the Witness in Blue hour. **1** starts Blue hour, **2** The Gathering, **G** The Great Crow, **O** The Awakening, **E** The Eclipse and **P** The Passage. **Space** freezes the shot. **Esc** closes the game. **0** returns to the clock. The camera, motion, light and spectacle controls are **C**, **M**, **D** and **N**, or `-FjordLocked`, `-FjordGentle`, `-FjordDim` and `-FjordNatural` at launch. Freezing the shot keeps drawing the held picture.
+
+The interactive launch skips precaching Unreal’s global shader pipelines. The viewport prepares its own Vulkan pipelines. **Esc** finishes the scene and asks Unreal to hide the window. The player lets the engine process the deferred Wayland hide before requesting shutdown, with a half-second fallback if the window stays visible. Process cleanup can continue after the picture disappears. Fixed-step recording keeps the engine’s normal shader settings.
 
 Press **4** or start with `-FjordCue=gaze` for **Both eyes**. Press **5** or use `-FjordCue=catchlight` to follow the individual wings in the first glint. The two [dusk lenses](../native/README.md#follow-the-light-in-the-eyes) start at the same time. Use `-FjordLocked` for the wide view from the inlet.
 

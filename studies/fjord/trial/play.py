@@ -56,12 +56,15 @@ def command(folder, engine, args):
         game = (folder / "FjordTrial").resolve(strict=True)
         profile = folder / "settings" / engine
         return [
-            *unreal_player.command(game, pack, profile, (1280, 720)),
-            "-fullscreen" if args.fullscreen else "-windowed",
-            "-VSync",
-            "-vulkanpresentmode=2",
-            f"-FjordFPS={args.fps}",
-            *([f"-FjordCue={cue}"] if cue else []),
+            *unreal_player.live(
+                game,
+                pack,
+                profile,
+                (1280, 720),
+                cue,
+                args.fps,
+                fullscreen=args.fullscreen,
+            ),
             *[f"-Fjord{k.title()}={v}" for k, v in times.items()],
             *["-Fjord" + k.title() for k in flags],
         ]
