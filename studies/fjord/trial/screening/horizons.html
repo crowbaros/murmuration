@@ -73,7 +73,7 @@ code{color:#dfebf6;display:block;overflow-wrap:anywhere;user-select:all;padding:
 <footer>
 <span>Native Vulkan · Unprompted flight · Simulated layouts</span>
 <span>← → moment · ↑ ↓ layout · C camera · J joins · Z zoom · F full screen</span>
-<div class="links"><a href="Sightlines.html">Measure a desk</a> __LINKS__</div>
+<div class="links"><a id="measure" href="Sightlines.html">Measure a desk</a> __LINKS__</div>
 </footer>
 <script>
 'use strict'
@@ -89,7 +89,12 @@ const view = id('view'),
   bars = id('outlines')
 const press = (el, yes) => el.setAttribute('aria-pressed', String(yes))
 const box = ([x, y, w, h]) => ({ x, y, w, h })
-let key = 'wings',
+const opening = options.sunset ? 'look' : 'wings'
+if (options.sunset) {
+  document.title = 'Sunset Horizons · The Fjord'
+  id('measure').remove()
+}
+let key = opening,
   size = 'triple',
   fixed = false,
   panel = 0,
@@ -155,13 +160,18 @@ function capture(slot, s, r, stem) {
     '--moment',
     slot.moment,
     '--at',
-    slot.frame / fps,
+    options.sunset ? slot.at : slot.frame / fps,
     '--seed',
     slot.seed,
     '--size',
     s.size.join('x'),
   ]
+  if (options.sunset) cmd.push('--cue', fixed ? 'lookout' : 'answer')
   if (fixed) cmd.push('--locked')
+  if (s.portrait) {
+    const [x, y, w, h] = s.portrait
+    cmd.push('--portrait-area', w + 'x' + h + '+' + x + '+' + y)
+  }
   if (boxes.length)
     cmd.push('--panels', boxes.map(([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y).join(','))
   if (panel) cmd.push('--panel-size', r.w + 'x' + r.h)
@@ -175,7 +185,7 @@ function show(focus) {
     s = sizes[size],
     r = rect()
   const stem = key + '-' + size + (fixed ? '-shore' : '')
-  const src = 'displays/world/' + stem + '.png'
+  const src = (options.sunset ? 'displays/answer/' : 'displays/world/') + stem + '.png'
   capture(slot, s, r, stem)
   id('png').textContent = panel ? 'Open whole PNG ↗' : 'Open PNG ↗'
   id('size').value = size
@@ -183,13 +193,17 @@ function show(focus) {
   id('png').href = src
   id('film').hidden = !options.films
   if (options.films)
-    id('film').href = 'Two%20flights.html#' + slot.movie + '/' + slot.frame + (fixed ? '/shore' : '')
+    id('film').href = options.sunset
+      ? 'The%20Answer.html#answer/' + slot.frame + (fixed ? '/shore' : '/flight')
+      : 'Two%20flights.html#' + slot.movie + '/' + slot.frame + (fixed ? '/shore' : '')
   id('live').hidden = !options.live
   if (options.live)
     id('live').href =
       'The%20Fjord.html#from=' +
       slot.at.toFixed(7) +
+      (options.sunset ? (fixed ? '&lookout' : '&answer') + '&moment=0&seed=' + slot.seed : '') +
       (fixed ? '&locked' : '') +
+      (s.portrait ? '&portrait=' + s.portrait.join(',') : '') +
       '&wall=' +
       [r.x, r.y, r.w, r.h, ...s.size].join(',')
   id('details').textContent = slot.text[Number(fixed)]
@@ -219,9 +233,9 @@ function show(focus) {
   if (location.hash !== prior) location.replace(prior)
 }
 function route() {
-  const m = /^#(climb|wings|feather|face|pines)\/([a-z]+)(\/shore)?(?:\/([123]))?$/.exec(location.hash)
-  const valid = m && layouts.includes(m[2])
-  key = valid ? m[1] : 'wings'
+  const m = /^#([a-z]+)\/([a-z0-9]+)(\/shore)?(?:\/([1-4]))?$/.exec(location.hash)
+  const valid = m && ids.includes(m[1]) && layouts.includes(m[2])
+  key = valid ? m[1] : opening
   size = valid ? m[2] : 'triple'
   fixed = valid ? Boolean(m[3]) : matchMedia('(prefers-reduced-motion: reduce)').matches
   panel = valid && m[4] && Number(m[4]) <= sizes[size].panels.length ? Number(m[4]) : 0

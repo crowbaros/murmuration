@@ -111,7 +111,10 @@ def make(output, schedule, binary, pack, *, assemble=False):
         "almanac.html",
         "The Almanac.html",
         schedule,
-        related=[("The Answer.html", "The film")],
+        related=[
+            ("The Answer.html", "The film"),
+            ("Sunset Horizons.html", "Sunset Horizons"),
+        ],
     )
 
 

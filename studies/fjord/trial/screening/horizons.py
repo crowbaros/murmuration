@@ -128,6 +128,11 @@ def draw(binary, pack, target, shot, panels):
         "--seed",
         str(shot["seed"]),
     ]
+    if shot.get("cue"):
+        command.extend(["--cue", shot["cue"]])
+    if "portrait_area" in shot:
+        x, y, w, h = shot["portrait_area"]
+        command.extend(["--portrait-area", f"{w}x{h}+{x}+{y}"])
     if shot["locked"]:
         command.append("--locked")
     whole = target.with_name("continuous.png")
@@ -166,7 +171,14 @@ def check(folder, builds, requests, record):
 
 
 def pictures(output, binary, pack):
+    return render_set(
+        output / "displays/world", binary, pack, shots(), moments(), layouts()
+    )
+
+
+def render_set(folder, binary, pack, entries, marks, sizes):
     builds = {"native": sha(binary), "pack": sha(pack)}
+    identity = dict(**builds, marks=marks, sizes=sizes)
     requests = {
         name: {
             "shot": shot,
@@ -174,12 +186,11 @@ def pictures(output, binary, pack):
             "executable": builds["native"],
             "pack": builds["pack"],
         }
-        for name, shot, boxes in shots()
+        for name, shot, boxes in entries
     }
-    folder = output / "displays/world"
     if folder.exists():
         saved = json.loads((folder / "frames.json").read_text())
-        check(folder, builds, requests, saved)
+        check(folder, identity, requests, saved)
     else:
         folder.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
@@ -195,8 +206,8 @@ def pictures(output, binary, pack):
                 )
                 frames[name] = {**request, **result}
                 print(name, flush=True)
-            saved = dict(**builds, marks=moments(), sizes=layouts(), frames=frames)
-            check(root, builds, requests, saved)
+            saved = dict(**identity, frames=frames)
+            check(root, identity, requests, saved)
             (root / "frames.json").write_text(
                 json.dumps(saved, indent=2, ensure_ascii=False) + "\n"
             )

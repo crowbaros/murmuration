@@ -371,6 +371,24 @@ node "$TOOLS/check-witness.mjs" "$OUTPUT" --answer-desk
 
 Each of four films contains 9,600 frames at 60 fps. The camera takes eight samples across a 126° shutter in calm stretches, up to 128 during landing and takeoff, and 64 through the centre of the turn. The screening checks every decoded frame for repeats and compares 191 instants per film with fresh renders. These include both sides of each two-second recording boundary and each change in sampling. See [the live checks](../README.md#keep-the-flock-on-one-screen) for the three players and the positions of the birds.
 
+### Sunset Horizons
+
+Open **Sunset Horizons.html**. Choose **The Witness** at 00:18.40 or **The flock** at 02:13.15. Press **C** to change cameras and **↑** or **↓** to change the layout. On a wide desk, try **J** to show the panel edges, select a panel and click an eye to see it at actual pixels. **Z** fits the picture again. **F** enters or leaves full screen.
+
+Try **Triple 4K**, **Four 4K panels**, **5K between portraits** and **Landscape and portrait**. The camera has to keep each face away from the joins. The two moments may favour different panels. A black strip in the still represents a gap where there is no display. The live browser view shows the scene behind the gap as well.
+
+From the trial directory, use the same player and pack as [The Answer](#the-answer).
+
+```sh
+python3 -m screening.sunset "$OUTPUT" --binary "$PLAYER" --pack "$PACK"
+cp screening/check-horizons.mjs "$TOOLS/"
+node "$TOOLS/check-horizons.mjs" "$OUTPUT" --sunset --films
+```
+
+Omit `--films` from the check if **The Answer.html** is absent. The generator draws 112 full-size stills across ten single and eighteen combined layouts. For every combined view it renders a second, uninterrupted picture with the same framing. It checks covered pixels and the eight pixels beside each interior edge and requires black gaps. The 8K picture and the four joined 4K panels have the same pixel dimensions and different framing.
+
+The command below the picture reproduces the selected panel or the entire view. With **The Fjord.html** beside the gallery, **Continue live** keeps the time, camera and selected rectangle in the browser. **Return to film** opens the same instant in the wide recording. Reassemble the two film pages to link back to the gallery. These are virtual layouts and static comparisons. Physical output timing needs a separate check.
+
 ### The Almanac
 
 Use **The Almanac.html** to find another morning or evening when the flock answers the Witness. The dates belong to the world clock. Try 28 February in the blue haze, 30 March with the light behind the headland or 18 September when the clouds break.

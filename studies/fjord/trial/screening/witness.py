@@ -1003,6 +1003,7 @@ def gallery(root, pack, programme="witness"):
     visit = None
     if programme in ("answer", "answer-desk"):
         related.append(("The Almanac.html", "The Almanac"))
+        related.append(("Sunset Horizons.html", "Sunset Horizons"))
     if programme.startswith("long-return"):
         related.append(("One and Many.html", "One and Many"))
     if (

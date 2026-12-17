@@ -46,7 +46,7 @@ def geometry(panels, stacked):
     return (max(b[2] for b in boxes), max(b[3] for b in boxes)), boxes
 
 
-def reference_flags(size, boxes):
+def portrait_panel(size, boxes):
     width, height = size
 
     def order(box):
@@ -55,10 +55,16 @@ def reference_flags(size, boxes):
         distance = (x + right - width) ** 2 + (y + bottom - height) ** 2
         return -aperture, distance, box
 
-    flags = ["--size", f"{width}x{height}"]
     x, y, right, bottom = min(boxes, key=order)
-    if (x, y, right, bottom) != (0, 0, width, height):
-        flags.extend(["--portrait-area", f"{right - x}x{bottom - y}+{x}+{y}"])
+    return [x, y, right - x, bottom - y]
+
+
+def reference_flags(size, boxes):
+    width, height = size
+    flags = ["--size", f"{width}x{height}"]
+    x, y, w, h = portrait_panel(size, boxes)
+    if (x, y, w, h) != (0, 0, width, height):
+        flags.extend(["--portrait-area", f"{w}x{h}+{x}+{y}"])
     return flags
 
 
