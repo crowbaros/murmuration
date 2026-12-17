@@ -21,6 +21,8 @@ python3 ../../assets.py "$SCENE/drafts/river" Fjord.pack
 
 Keep the executable beside its matching pack or supply `--pack PATH`. The decoder checks sizes, bounded decompression, names and individual asset digests. Check both files against a trusted build record before use. Embedded digests detect damage and cannot authenticate a publisher.
 
+The Witness and the near rock use centroid interpolation. At a partially covered pixel, the lighting and feather coordinates come from inside the triangle. Naga 31.0.1 can reset that choice to the pixel centre when it infers perspective interpolation from SPIR-V. The build checks the locations on both sides of each shader pair. The native loader restores them before wgpu validates the program.
+
 ## Watch
 
 Without a cue, the player picks up the inlet clock. A cue sets the light and stages a local event. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.

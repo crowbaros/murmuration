@@ -227,6 +227,17 @@ def program(out, name, block, *, flip_y=True, vertex_input=input_cast):
     return {i: bindings[i] for i in sorted(used) if i}
 
 
+def centroid_locations(out, name):
+    slots = []
+    for stage, direction in (("vert", "out"), ("frag", "in")):
+        source = (out / f"{name}.{stage}").read_text()
+        pattern = rf"^layout\(location=(\d+)\) centroid {direction} "
+        slots.append(sorted(re.findall(pattern, source, re.MULTILINE), key=int))
+    if slots[0] != slots[1]:
+        raise ValueError(f"Centroid inputs and outputs differ in {name}")
+    return slots[0]
+
+
 def prepare(out):
     out.mkdir(parents=True, exist_ok=True)
     (out / "flight.js").write_text(choreography())
@@ -241,9 +252,10 @@ def prepare(out):
         "pub const SHADERS: &[Shader] = &[",
     ]
     for name, slots in textures.items():
+        centroids = ", ".join(centroid_locations(out, name))
         entries = ", ".join(f'({i}, "{key}")' for i, key in slots.items())
         code.append(
-            f'Shader {{ name: "{name}", vertex: include_bytes!("{name}.vert.spv"), fragment: include_bytes!("{name}.frag.spv"), bindings: &[{entries}] }},'
+            f'Shader {{ name: "{name}", vertex: include_bytes!("{name}.vert.spv"), fragment: include_bytes!("{name}.frag.spv"), centroids: &[{centroids}], bindings: &[{entries}] }},'
         )
     code.append("];")
     code.append("fn offset(key: &str) -> Option<usize> { match key {")

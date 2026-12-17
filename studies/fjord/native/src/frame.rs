@@ -8,6 +8,7 @@ pub struct Shader {
     pub name: &'static str,
     pub vertex: &'static [u8],
     pub fragment: &'static [u8],
+    pub centroids: &'static [u32],
     pub bindings: &'static [(u32, &'static str)],
 }
 

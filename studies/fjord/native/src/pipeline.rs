@@ -3,7 +3,52 @@ use crate::{
     image::{DEPTH, FORMAT},
     mesh,
 };
-use wgpu as w;
+use wgpu::{self as w, naga};
+
+fn shader_source(bytes: &'static [u8], centroids: &[u32]) -> w::ShaderSource<'static> {
+    if centroids.is_empty() {
+        return w::util::make_spirv(bytes);
+    }
+    let options = naga::front::spv::Options {
+        adjust_coordinate_space: false,
+        strict_capabilities: true,
+        block_ctx_dump_prefix: None,
+    };
+    let mut module =
+        naga::front::spv::parse_u8_slice(bytes, &options).expect("compiled Fjord shader");
+    let restore_centroid = |binding: &mut Option<naga::Binding>| {
+        if let Some(naga::Binding::Location {
+            location, sampling, ..
+        }) = binding
+            && centroids.contains(location)
+        {
+            *sampling = Some(naga::Sampling::Centroid);
+        }
+    };
+    for entry in &mut module.entry_points {
+        match entry.stage {
+            naga::ShaderStage::Fragment => {
+                for input in &mut entry.function.arguments {
+                    restore_centroid(&mut input.binding);
+                }
+            }
+            naga::ShaderStage::Vertex => {
+                let result = entry.function.result.as_ref().expect("vertex position");
+                let mut ty = module.types[result.ty].clone();
+                if let naga::TypeInner::Struct { members, .. } = &mut ty.inner {
+                    for output in members {
+                        restore_centroid(&mut output.binding);
+                    }
+                    if ty != module.types[result.ty] {
+                        module.types.replace(result.ty, ty);
+                    }
+                }
+            }
+            _ => unreachable!("render stages only"),
+        }
+    }
+    w::ShaderSource::Naga(std::borrow::Cow::Owned(module))
+}
 
 pub fn uniform_layout(device: &w::Device) -> w::BindGroupLayout {
     device.create_bind_group_layout(&w::BindGroupLayoutDescriptor {
@@ -66,7 +111,7 @@ impl Program {
         let module = |bytes| {
             device.create_shader_module(w::ShaderModuleDescriptor {
                 label,
-                source: w::util::make_spirv(bytes),
+                source: shader_source(bytes, shader.centroids),
             })
         };
         Self {
@@ -164,5 +209,61 @@ impl Program {
             cache: None,
             multiview_mask: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frame::SHADERS;
+    use naga::{Binding, Interpolation, Sampling, TypeInner};
+
+    #[test]
+    fn feather_and_rock_inputs_take_their_values_inside_the_primitive() {
+        for (name, count) in [("flight", 7), ("rest", 7), ("divide", 4)] {
+            let shader = SHADERS.iter().find(|s| s.name == name).unwrap();
+            for bytes in [shader.vertex, shader.fragment] {
+                let w::ShaderSource::Naga(module) = shader_source(bytes, shader.centroids) else {
+                    panic!("missing centroid inputs for {name}")
+                };
+                let entry = &module.entry_points[0];
+                let function = &entry.function;
+                let bindings: Vec<_> = if entry.stage == naga::ShaderStage::Vertex {
+                    let result = function.result.as_ref().unwrap();
+                    let TypeInner::Struct { members, .. } = &module.types[result.ty].inner else {
+                        panic!("missing outputs")
+                    };
+                    members.iter().filter_map(|v| v.binding.as_ref()).collect()
+                } else {
+                    function
+                        .arguments
+                        .iter()
+                        .filter_map(|v| v.binding.as_ref())
+                        .collect()
+                };
+                let mut covered = 0;
+                for binding in bindings {
+                    if let Binding::Location {
+                        interpolation,
+                        sampling,
+                        ..
+                    } = binding
+                    {
+                        if *interpolation == Some(Interpolation::Flat) {
+                            assert_eq!(*sampling, None);
+                        } else {
+                            assert_eq!(
+                                *sampling,
+                                Some(Sampling::Centroid),
+                                "{name} {:?}",
+                                entry.stage
+                            );
+                            covered += 1;
+                        }
+                    }
+                }
+                assert_eq!(covered, count, "{name} {:?}", entry.stage);
+            }
+        }
     }
 }
