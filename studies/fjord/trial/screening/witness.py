@@ -6,6 +6,7 @@ import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import cv2 as cv
 import numpy as np
 from PIL import Image
 
@@ -730,8 +731,10 @@ def compare(path, decoded, size=SIZE, panels=()):
     with Image.open(path) as picture:
         if picture.size != size or decoded.shape != (*reversed(reduced), 3):
             raise ValueError(f"Wrong picture size at {path.name}")
-        original = picture.convert("RGB").resize(reduced, Image.Resampling.LANCZOS)
-        delta = np.abs(np.array(original, dtype=np.int16) - decoded)
+        original = cv.resize(
+            np.asarray(picture.convert("RGB")), reduced, interpolation=cv.INTER_AREA
+        )
+        delta = np.abs(original.astype(np.int16) - decoded)
     regions = []
     for x, y, w, h in panels:
         left, right = (round(u * reduced[0] / size[0]) for u in (x, x + w))

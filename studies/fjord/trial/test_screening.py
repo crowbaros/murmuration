@@ -384,6 +384,59 @@ class Screening(unittest.TestCase):
                 self.assertEqual(meta["shot"], film.shot(True))
                 self.assertEqual(meta["sha256"], sha(final))
 
+    def test_dense_flight_limits_apply_to_each_nvenc_section_and_the_whole_take(self):
+        limits = {"maxrate": "400M", "bufsize": "600M"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("films", "logs"):
+                (root / name).mkdir()
+            binary, pack = root / "fjord", root / "pack"
+            binary.write_bytes(b"flight")
+            pack.write_bytes(b"scene")
+            args = SimpleNamespace(
+                output=root,
+                binary=binary,
+                pack=pack,
+                engine="native",
+                codec="h264_nvenc",
+            )
+            film = replace(next(f for f in LIBRARY if f.name == "gaze"), frames=2)
+
+            def draw(_args, shot, log, clip, env):
+                clip.write_bytes(b"frame")
+
+            def join(cmd, **kw):
+                Path(cmd[-1]).write_bytes(b"take")
+
+            with (
+                patch("screening.capture.render", side_effect=draw),
+                patch("screening.capture.verify", return_value={}),
+                patch("screening.capture.subprocess.run", side_effect=join),
+            ):
+                record(args, film, False, None, section=1)
+                receipts = sorted(root.rglob("*.json"))
+                self.assertEqual(len(receipts), 3)
+                for path in receipts:
+                    meta = json.loads(path.read_text())
+                    self.assertEqual({k: meta.get(k) for k in limits}, limits)
+                for path in receipts:
+                    meta = json.loads(path.read_text())
+                    path.write_text(
+                        json.dumps({k: v for k, v in meta.items() if k not in limits})
+                    )
+                with self.assertRaisesRegex(ValueError, "differs from its recording"):
+                    record(args, film, False, None, section=1)
+                (root / "films" / (film.stem("native", False) + ".mp4")).unlink()
+                with self.assertRaisesRegex(ValueError, "differs from its recording"):
+                    record(args, film, False, None, section=1)
+
+        for codec in ("h264_nvenc", "libx264"):
+            cmd = encode("test.mp4", (3840, 2160), codec, "pipe:0")
+            for key, value in limits.items():
+                self.assertEqual(cmd.count("-" + key), int(codec == "h264_nvenc"))
+                if codec == "h264_nvenc":
+                    self.assertEqual(cmd[cmd.index("-" + key) + 1], value)
+
     def test_godot_resumes_after_an_interrupted_section_in_the_same_view(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

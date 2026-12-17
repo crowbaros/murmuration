@@ -17,6 +17,8 @@ from measure import godot_command, wayland
 from .shots import FILMS, LIBRARY, RATE
 
 SECTION = {"native": 120 * RATE, "godot": 4 * RATE}
+FILM_RATE = "400M"
+FILM_BUFFER = "600M"
 PANORAMA_RATE = "300M"
 MP4 = [
     "-movflags",
@@ -135,12 +137,18 @@ def conversion(size=""):
 
 
 def encode(destination, size, codec, source):
+    limits = (
+        ["-maxrate", FILM_RATE, "-bufsize", FILM_BUFFER]
+        if codec == "h264_nvenc"
+        else []
+    )
     return [
         *input_video(size, source),
         "-filter_threads",
         "6",
         "-vf",
         conversion(),
+        *limits,
         *output_video(destination, codec),
     ]
 
@@ -462,6 +470,8 @@ def record(args, film, fixed, env, *, section=None):
     if args.engine == "native" and shot.get("exposures", 1) > 1:
         length = min(length, 2 * RATE)
     rec = {"engine": args.engine, "shot": shot, "codec": args.codec}
+    if args.codec == "h264_nvenc":
+        rec.update(maxrate=FILM_RATE, bufsize=FILM_BUFFER)
     if film.name == "crossing":
         folder = args.output / "crossing"
         evidence = json.loads((folder / "crossing.json").read_text())

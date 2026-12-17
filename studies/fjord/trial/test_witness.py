@@ -638,6 +638,26 @@ class Witness(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Repeated frame 1"):
             witness.motion(iter([baseline, baseline]))
 
+    def test_thin_wings_cover_the_same_area_in_the_movie_and_the_still(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "wings.png"
+            pixels = np.zeros((10, 22, 3), np.uint8)
+            pixels[:, 5] = 220
+            pixels[:, 11:] = 220
+            pixels[:, 16] = 0
+            Image.fromarray(pixels).save(path)
+            decoded = np.empty((2, 4, 3), np.uint8)
+            decoded[:, :2] = 20
+            decoded[:, 2:] = 200
+            panels = [(0, 0, 11, 10), (11, 0, 11, 10)]
+            self.assertEqual(
+                witness.compare(path, decoded, (22, 10), panels),
+                [0, 0, sha(path), 0, 0],
+            )
+            decoded[:, :2] += 4
+            with self.assertRaisesRegex(ValueError, "Frame differs"):
+                witness.compare(path, decoded, (22, 10), panels)
+
     def test_recheck_a_frame_against_its_movie(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
