@@ -45,7 +45,7 @@ Use [the control check](controls.py) with grim and wtype to compare what arrives
 python3 controls.py "$PLAYER" "$PACK" "$GODOT" "$RUN/controls" --unreal "$GAME"
 ```
 
-The check pauses The Awakening near eye contact. Each player records the precise world time of its own pause. The test captures the turn, dim light, the fixed camera, ordinary sky and gentle flight. It restores the moving view while paused, resumes, visits six more cues including both dusk lenses, rejoins the world clock and exits with Escape. The timing log must show a held instant, the right cue transitions and a return to within two seconds of the clock.
+The check pauses The Awakening near eye contact. Each player records the precise world time of its own pause. The test captures the turn, dim light, the fixed camera, ordinary sky and gentle flight. It restores the moving view while paused, resumes, visits seven more cues including both dusk lenses and the sunset, rejoins the world clock and exits with Escape. The timing log must show a held instant, the right cue transitions and a return to within two seconds of the clock.
 
 The test reduces both the screen and the corresponding still to 240 × 135. It allows a mean RGB error of 1.5 levels and requires fewer than 1% of pixels with any channel off by more than 12. The held picture and the restored settings must each agree with the first capture within 0.15 levels on average. Check the separate full-resolution stills for fine detail.
 
@@ -60,7 +60,7 @@ python3 gaze_panels.py "$RUN/gaze" --check-only
 
 For each of sixteen layouts, the check follows all 820 birds in each eye, 2,120 across the brows and 6,680 in the bill. It checks the band seed and twelve sampled identities across all three cameras and both framing choices. It saves the raw [projection counts](../native/README.md#capture-and-measure) as JSON lines, a CSV summary and a record of the geometry, timing and file digests. Use a fresh directory for each run.
 
-The moving and fixed inlet cameras must each keep the same sequence of landscape rectangles across framing choices. The camera on the rock can shift to keep the perch on its panel. Both stationary cameras must hold one rectangle throughout each pass. The table gives the number of distinct rectangles in `camera_frames` and a digest of the sequence in `camera_sha256`.
+For the dusk turn, the moving and fixed inlet cameras must each keep the same sequence of landscape rectangles across framing choices. The camera on the rock can shift to keep the perch on its panel. Both stationary cameras must hold one rectangle throughout each pass. The table gives the number of distinct rectangles in `camera_frames` and a digest of the sequence in `camera_sha256`.
 
 In the table, `whole_panel` is the one-based index of a panel that holds all 10,440 centres for the entire interval. Zero means no panel did. A split across screens counts as an incomplete frame. Only the centres that miss every screen count as lost. Offline verification repeats the count, checks the digests of the table and raw samples and compares the recorded layouts and times with the study. It does not need the player or pack.
 
@@ -74,6 +74,15 @@ python3 compare.py "$RUN/dusk" --awakening --check-only
 ```
 
 The 3840 × 1600 view splits at column 1729. The 3424 × 2560 layout uses the two rectangles and gap from the film. Each player draws twelve whole views and their twelve tiled counterparts. Check the seams within each player, then compare the engines on the full images and on each covered panel separately. The same limits apply as in [the 1080p comparison](#prepare). The separate EGL reference belongs to the 1080p set.
+
+For [The Answer](screening/README.md#the-answer), keep the same display geometry and move the start to world second 1810528. The moving camera follows the head. Its landscape rectangle can change with the panel layout. Both stationary views must stay fixed. The projection check covers frames 7787 through 8153 inclusive. The engine comparison draws the landing, look, takeoff, open water, first eye, full face, blink and release in both cameras and both layouts. Each player draws 32 whole views and 32 tiled views.
+
+```sh
+python3 gaze_panels.py "$RUN/sunset" --answer --binary "$PLAYER" --pack "$PACK"
+python3 gaze_panels.py "$RUN/sunset" --answer --check-only
+python3 compare.py "$RUN/answer" --answer --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME"
+python3 compare.py "$RUN/answer" --answer --check-only
+```
 
 For the approach to the eyes, check the same layouts at 5, 12, 14, 15.37, 16.1, 22 and 28 seconds. These are frames 300, 720, 840, 922, 966, 1320 and 1680 at 60 fps. Each player draws 28 whole views and their 28 tiled counterparts. Compare the birds at the leading edge of the brow, the first glint, the blink and the return to the wide view.
 
@@ -102,7 +111,7 @@ To [test a bookmark in all three players](rejoin.py), start each window paused. 
 python3 rejoin.py "$PLAYER" "$PACK" "$GODOT" "$RUN/bookmarks" --unreal "$GAME"
 ```
 
-Each 1080p window opens at a specified world time. Eight bookmarks cover Moonlit passage, a fractional frame time in The Awakening, the two dusk lenses, a negative offset before The Great Crow, ordinary flight in dim light, a gentle bank and the distant return in The long watch. The first time in the log must agree within a microsecond. The check requires two identical screen captures half a second apart. Against a native still, mean absolute RGB error must stay below 0.6 of 255 and fewer than 1% of pixels may differ by more than 12 in a channel. On release, the next world time must advance by at most 150 ms. The time spent paused stays out of the flight. A separate check opens gentle flight without a bookmark, visits Blue hour and uses **0** to return. Both ends must follow the world clock at 48% of the usual rate.
+Each 1080p window opens at a specified world time. Eleven bookmarks cover Moonlit passage, a fractional frame time in The Awakening, the two dusk lenses, three instants and camera choices in The Answer, a negative offset before The Great Crow, ordinary flight in dim light, a gentle bank and the distant return in The long watch. The first time in the log must agree within a microsecond. The check requires two identical screen captures half a second apart. Against a native still, mean absolute RGB error must stay below 0.6 of 255 and fewer than 1% of pixels may differ by more than 12 in a channel. On release, the next world time must advance by at most 150 ms. The time spent paused stays out of the flight. A separate check opens gentle flight without a bookmark, visits Blue hour and uses **0** to return. Both ends must follow the world clock at 48% of the usual rate.
 
 ### Load and recovery
 

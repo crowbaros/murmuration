@@ -5,13 +5,14 @@ import json
 import math
 import re
 import subprocess
+from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 
 from builds import sha
 from live_wall import reference_flags
 from screening.witness import AWAKENING
-from shots import DESK_PANELS, DESK_SIZE, PAIR, PANELS
+from shots import DESK_PANELS, DESK_SIZE, PAIR, PANELS, SUNSET
 
 START = AWAKENING[0].start
 RATE = AWAKENING[0].rate
@@ -38,7 +39,21 @@ DESKS = {
 }
 
 
-def command(name, camera, framed):
+@dataclass(frozen=True)
+class Turn:
+    start: float
+    first: int
+    cue: str = ""
+
+    def at(self, frame):
+        return self.start + (self.first + frame) / RATE
+
+
+DUSK = Turn(START, FIRST)
+ANSWER = Turn(SUNSET, 7787, "answer")
+
+
+def command(name, camera, framed, turn=DUSK):
     size, panels = DESKS[name]
     boxes = [(x, y, x + w, y + h) for x, y, w, h in panels]
     controls = reference_flags(size, boxes)
@@ -47,7 +62,7 @@ def command(name, camera, framed):
         "--moment",
         "0",
         "--at",
-        str(START + FIRST / RATE),
+        str(turn.at(0)),
         "--fps",
         str(RATE),
         "--frames",
@@ -58,6 +73,8 @@ def command(name, camera, framed):
     ]
     if camera == "shore":
         args.extend(["--cue", "lookout"])
+    elif camera == "moving" and turn.cue:
+        args.extend(["--cue", turn.cue])
     if camera != "moving":
         args.append("--locked")
     if framed:
@@ -72,14 +89,14 @@ def counts(face):
     return values
 
 
-def summarize(rows, panels):
+def summarize(rows, panels, turn=DUSK):
     total = counts(FACE)
     held = set(range(1, panels + 1))
     incomplete = missing = eyes = peak = 0
     identity = None
     camera = []
     for n, row in enumerate(rows):
-        time = START + (FIRST + n) / RATE
+        time = turn.at(n)
         if row["frame"] != n or not math.isclose(
             row["time"], time, rel_tol=0, abs_tol=1e-7
         ):
@@ -136,14 +153,14 @@ def summarize(rows, panels):
     }
 
 
-def study(args):
+def study(args, turn=DUSK):
     records = []
     controls = {}
     identity = None
     for name, camera, framed in product(DESKS, CAMERAS, (False, True)):
         mode = "panel" if framed else "canvas"
         path = args.output / f"{name}-{camera}-{mode}.jsonl"
-        flags = command(name, camera, framed)
+        flags = command(name, camera, framed, turn)
         if not args.check_only:
             with path.open("xb") as out:
                 subprocess.run(
@@ -154,7 +171,7 @@ def study(args):
                 )
         with path.open() as stream:
             stats = summarize(
-                [json.loads(line) for line in stream], len(DESKS[name][1])
+                [json.loads(line) for line in stream], len(DESKS[name][1]), turn
             )
         birds = stats.pop("identity")
         if identity is None:
@@ -165,8 +182,9 @@ def study(args):
             raise ValueError(f"The fixed camera moved at {path.name}")
         if not framed:
             controls[name, camera] = stats["camera_sha256"]
-        elif camera != "shore" and controls[name, camera] != stats["camera_sha256"]:
-            raise ValueError(f"Framing the flock moved the camera at {path.name}")
+        elif camera == "fixed" or (camera == "moving" and not turn.cue):
+            if controls[name, camera] != stats["camera_sha256"]:
+                raise ValueError(f"Framing the flock moved the camera at {path.name}")
         records.append(
             dict(layout=name, camera=camera, framing=mode, **stats, sha256=sha(path))
         )
@@ -174,25 +192,26 @@ def study(args):
     return records
 
 
-def metadata(table):
+def metadata(table, turn=DUSK):
     return {
-        "first": FIRST,
+        "first": turn.first,
         "frames": FRAMES,
         "rate": RATE,
-        "start": START,
+        "start": turn.start,
+        **({"cue": turn.cue} if turn.cue else {}),
         "table": sha(table),
         "layouts": DESKS,
         "cameras": CAMERAS,
     }
 
 
-def verify_manifest(record, table):
+def verify_manifest(record, table, turn=DUSK):
     info = json.loads(record.read_text())
     for key in ("native", "pack"):
         value = info.pop(key, None)
         if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value):
             raise ValueError(f"Missing or invalid {key} digest")
-    if info != json.loads(json.dumps(metadata(table))):
+    if info != json.loads(json.dumps(metadata(table, turn))):
         raise ValueError("The layout, timing or results table differs from the study")
 
 
@@ -202,11 +221,15 @@ def main():
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--pack", type=Path)
     parser.add_argument("--check-only", action="store_true")
+    parser.add_argument(
+        "--answer", action="store_true", help="Measure the sunset turn in The Answer"
+    )
     args = parser.parse_args()
+    turn = ANSWER if args.answer else DUSK
     record = args.output / "gaze.json"
     table = args.output / "gaze.csv"
     if args.check_only:
-        verify_manifest(record, table)
+        verify_manifest(record, table, turn)
     else:
         if not args.binary or not args.pack:
             parser.error("Supply --binary and --pack to measure the flight")
@@ -214,7 +237,7 @@ def main():
         args.pack = args.pack.resolve(strict=True)
         inputs = {"native": sha(args.binary), "pack": sha(args.pack)}
         args.output.mkdir(parents=True)
-    rows = study(args)
+    rows = study(args, turn)
     if args.check_only:
         with table.open() as stream:
             expected = [{k: str(v) for k, v in row.items()} for row in rows]
@@ -228,9 +251,9 @@ def main():
             writer.writeheader()
             writer.writerows(rows)
         with record.open("x") as stream:
-            json.dump({**inputs, **metadata(table)}, stream, indent=2)
+            json.dump({**inputs, **metadata(table, turn)}, stream, indent=2)
             stream.write("\n")
-        verify_manifest(record, table)
+        verify_manifest(record, table, turn)
     if any(not r["whole_panel"] for r in rows if r["framing"] == "panel"):
         raise ValueError("The framed gaze left its panel")
 

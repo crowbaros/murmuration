@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from compare import (
+    answer_captures,
     awakening_captures,
     captures,
     compare_picture,
@@ -85,6 +86,35 @@ class Comparisons(unittest.TestCase):
                         self.assertEqual(
                             tiles["panels"], [[0, 0, 1729, 1600], [1729, 0, 2111, 1600]]
                         )
+
+    def test_sunset_compares_both_cameras_through_landing_flight_and_release(self):
+        shots = list(answer_captures(Path("frames")))
+        names = {Path(shot["png"]).stem: shot for shot in shots}
+        times = (610, 1104, 1647, 3400, 7800, 7989, 8070, 8310)
+        self.assertEqual(len(shots), len(names))
+        self.assertEqual(len(names), len(times) * 8)
+        for stem in ("answer", "answer-desk"):
+            for angle in ("", "-shore"):
+                for n in times:
+                    key = f"{stem}{angle}-{n}"
+                    view, pair = names[key], names["pair-" + key]
+                    self.assertEqual(view["cue"], "lookout" if angle else "answer")
+                    self.assertEqual(view["locked"], bool(angle))
+                    self.assertEqual(view["frames"], 1)
+                    self.assertEqual(view["fps"], 60)
+                    self.assertAlmostEqual(
+                        view["at"] + view["moment"], 1810528 + n / 60
+                    )
+                    self.assertFalse(
+                        {"shutter", "sampling", "exposures", "panels"} & view.keys()
+                    )
+                    if stem == "answer":
+                        panels = [[0, 0, 1729, 1600], [1729, 0, 2111, 1600]]
+                        self.assertNotIn("portrait_area", view)
+                    else:
+                        panels = [[0, 1480, 1920, 1080], [1984, 0, 1440, 2560]]
+                        self.assertEqual(view["portrait_area"], panels[0])
+                    self.assertEqual(pair, dict(view, png=pair["png"], panels=panels))
 
     def test_a_small_panel_cannot_hide_behind_unused_canvas_in_an_engine_comparison(
         self,

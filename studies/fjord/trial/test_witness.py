@@ -317,6 +317,75 @@ class Witness(unittest.TestCase):
                             segment["exposures"], 16 if 600 <= start < 1200 else 8
                         )
 
+    def test_the_answer_keeps_both_looks_and_the_quiet_water_on_one_clock(self):
+        title, (scene,) = witness.PROGRAMMES["answer"]
+        self.assertEqual(title, "The Answer")
+        self.assertEqual(scene.key, "answer")
+        self.assertEqual((scene.size, scene.screens), ((3840, 1600), ()))
+        self.assertEqual((scene.frames, scene.rate), (9600, 60))
+        self.assertTrue(set(range(120, scene.frames, 120)) <= scene.samples)
+        moving, shore = scene.cameras
+        self.assertEqual((moving.key, shore.key), ("flight", "shore"))
+        self.assertEqual(moving.marks, shore.marks)
+        self.assertEqual(
+            list(dict(moving.marks)), [0, 610, 1104, 1647, 7800, 7989, 8070]
+        )
+        self.assertTrue(set(dict(moving.marks)) | {9599} <= scene.samples)
+        for view, cue in ((moving, "answer"), (shore, "lookout")):
+            plan = scene.shot(view)
+            self.assertEqual(plan["cue"], cue)
+            self.assertEqual(plan["locked"], view is shore)
+            self.assertEqual((plan["moment"], plan["at"]), (0, 1810528))
+            self.assertNotIn("natural", plan)
+            self.assertEqual(plan["shutter"], 126)
+            offset = 0
+            for segment in capture.sections(plan, scene.section):
+                if offset:
+                    self.assertTrue({offset - 1, offset} <= scene.samples)
+                self.assertAlmostEqual(segment["at"], 1810528 + offset / 60)
+                offset += segment["frames"]
+            self.assertEqual(offset, 9600)
+            for n, count in (
+                (585, 128),
+                (1104, 32),
+                (1670, 128),
+                (3400, 8),
+                (7989, 64),
+                (8070, 64),
+            ):
+                frame = witness.instant(plan, n)
+                self.assertAlmostEqual(frame["at"], 1810528 + n / 60)
+                self.assertEqual(frame["exposures"], count)
+        for n in scene.samples:
+            a = witness.instant(scene.shot(moving), n)
+            b = witness.instant(scene.shot(shore), n)
+            self.assertEqual(b, dict(a, cue="lookout", locked=True))
+
+    def test_sunset_crosses_from_landscape_to_portrait_without_skipping_a_frame(self):
+        _, (wide,) = witness.PROGRAMMES["answer"]
+        _, (desk,) = witness.PROGRAMMES["answer-desk"]
+        self.assertEqual(desk.size, (3424, 2560))
+        panels = [[0, 1480, 1920, 1080], [1984, 0, 1440, 2560]]
+        self.assertEqual(desk.panels, panels)
+        self.assertEqual(wide.samples, desk.samples)
+        self.assertEqual(wide.key, desk.key)
+        for view, pair in zip(wide.cameras, desk.cameras, strict=True):
+            self.assertEqual(view.key, pair.key)
+            self.assertEqual(view.marks, pair.marks)
+            self.assertNotEqual(view.name, pair.name)
+            self.assertEqual(
+                desk.shot(pair),
+                dict(
+                    wide.shot(view),
+                    width=3424,
+                    height=2560,
+                    panels=panels,
+                    portrait_area=panels[0],
+                ),
+            )
+        for source, target in (("answer", "answer-desk"), ("answer-desk", "answer")):
+            self.assertEqual(witness.COMPANIONS[source][0], target)
+
     def test_follow_the_light_keeps_one_instant_across_four_cameras(self):
         for programme, sky in (
             ("follow", witness.AWAKENING[0]),

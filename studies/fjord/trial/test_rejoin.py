@@ -3,10 +3,26 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from playback import launch
-from rejoin import Bookmark, clock_check, timeline
+from rejoin import BOOKMARKS, Bookmark, clock_check, timeline
 
 
 class ReturnToFrame(unittest.TestCase):
+    def test_the_crow_and_the_flock_resume_at_their_recorded_sunset_instants(self):
+        by_name = {mark.name: mark for mark in BOOKMARKS}
+        self.assertEqual(len(by_name), len(BOOKMARKS))
+        for name, frame in (("look", 1104), ("look-shore", 1104), ("answer", 7989)):
+            mark = by_name[name]
+            locked = name == "look-shore"
+            self.assertEqual(mark.cue, "lookout" if locked else "answer")
+            self.assertEqual(mark.controls, ("locked",) if locked else ())
+            self.assertAlmostEqual(mark.moment + mark.at, 1810528 + frame / 60)
+            if locked:
+                self.assertEqual(mark.moment, 0)
+            for engine in ("native", "godot", "unreal"):
+                args = mark.options(engine)
+                flag = "-FjordLocked" if engine == "unreal" else "--locked"
+                self.assertEqual(flag in args, locked)
+
     def test_gentle_clock_at_launch_and_after_a_cue(self):
         samples = [48000, 691, 691.25, 48004.81]
         result = clock_check(samples, 99999, 100001, 100010)

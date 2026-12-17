@@ -69,6 +69,14 @@ def eye_captures(dest):
                 yield from paired_frame(dest, scene, scene.cameras[0], frame, lens)
 
 
+def answer_captures(dest):
+    for desk in (False, True):
+        scene = witness.answer(desk)
+        for view in scene.cameras:
+            for frame in (610, 1104, 1647, 3400, 7800, 7989, 8070, 8310):
+                yield from paired_frame(dest, scene, view, frame)
+
+
 def compare_picture(a, b, size, panels):
     width, height = size
     if a is None or b is None or a.shape != b.shape or a.shape != (height, width, 3):
@@ -187,6 +195,13 @@ if __name__ == "__main__":
         action="store_const",
         const=awakening_captures,
         help="Compare both dusk film layouts",
+    )
+    mode.add_argument(
+        "--answer",
+        dest="jobs",
+        action="store_const",
+        const=answer_captures,
+        help="Compare both sunset cameras on one screen and two uneven panels",
     )
     mode.add_argument(
         "--eyes",

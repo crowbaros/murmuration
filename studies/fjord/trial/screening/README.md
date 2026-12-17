@@ -341,6 +341,36 @@ The single picture is 3840 × 1600. In **The Awakening Across Displays.html** a 
 
 Each camera uses eight samples across a 126° shutter and sixteen from 00:10 to 00:20. The checks decode 15,360 frames across the eight films and compare 48 fresh stills per film, including both sides of each recording boundary. For the uneven pair, the check measures each panel separately as well as the whole image. [Follow the birds through the turn](../README.md#keep-the-flock-on-one-screen) and compare single instants from all three Vulkan players. The films show the composition. Live presentation timing needs a separate test.
 
+### The Answer
+
+Start **The Answer.html** at sunset and let all 2 minutes 40 seconds play. Watch the Witness flare its wings over the rock, then turn to look straight at you. Give the quiet water a minute. When a dark shape turns above the ridge, follow the line of the bill back up to the eyes.
+
+| Time | Frame | What to watch |
+| --- | --- | --- |
+| 00:10.17 | 610 | The feet meet the rock. |
+| 00:18.40 | 1104 | Two little points of sky show under the brow. |
+| 00:27.45 | 1647 | The wings open and the crow pushes away. |
+| 02:10.00 | 7800 | The first eye comes around. |
+| 02:13.15 | 7989 | The flock looks down over its bill. |
+| 02:14.50 | 8070 | The two eyes close. The wings keep beating. |
+
+Press **C** to stay by the rock at the same instant. **Space** plays or pauses and the arrow keys step a frame at a time. Try `#answer/1104/shore` or `#answer/7989/flight`. Choose **Continue live** to carry that camera and time into [the WebGL flight](../../FLIGHT.md#watch). Press **6** in the live player to start the sunset again. **0** returns to the present.
+
+**Across displays** opens **The Answer Across Displays.html**. Look for the single bird low on the left, then for the head of the flock above the falls on the right. **P** selects the lower landscape panel, the tall panel or the whole desk. Both films use the [same two screen rectangles](#the-awakening) as the earlier dusk visit. The still and the browser view keep the selected crop. The [native player](../../native/README.md#the-answer) uses the actual Wayland layout.
+
+From the trial directory, use a fresh output folder. For live links, put the matching **The Fjord.html** in it first. Include **fjord** and **Fjord.pack** there to see the commands to resume flight or save a still. Install jsdom in the [tools directory](#check-the-controls) for the last two checks.
+
+```sh
+python -m screening.witness "$OUTPUT" --answer --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --answer-desk --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --answer --assemble --pack "$PACK"
+cp screening/check-witness.mjs "$TOOLS/"
+node "$TOOLS/check-witness.mjs" "$OUTPUT" --answer
+node "$TOOLS/check-witness.mjs" "$OUTPUT" --answer-desk
+```
+
+Each of four films contains 9,600 frames at 60 fps. The camera takes eight samples across a 126° shutter in calm stretches, up to 128 during landing and takeoff, and 64 through the centre of the turn. The screening checks every decoded frame for repeats and compares 191 instants per film with fresh renders. These include both sides of each two-second recording boundary and each change in sampling. See [the live checks](../README.md#keep-the-flock-on-one-screen) for the three players and the positions of the birds.
+
 ### Follow the light
 
 Open **Follow the light.html**. For the first twelve seconds stay with **Catchlight**. When a wingtip reflects the sky, pause with **Space**. Press **C** to step out to **Both eyes**, **Wide** and **From shore** at that instant. Look for the same lowering brow in each view. At frame 922 the glints are gone. At 966 look for the other eye.

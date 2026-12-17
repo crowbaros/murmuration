@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from builds import sha
-from shots import DESK_PANELS, DESK_SIZE, DUSK
+from shots import DESK_PANELS, DESK_SIZE, DUSK, SUNSET
 from visit_trace import STEP
 
 from . import audit, capture, theatre
@@ -643,6 +643,88 @@ def awakening(natural, desk=False):
     )
 
 
+def answer(desk=False):
+    stem = "answer-desk" if desk else "answer"
+    marks = (
+        (0, "Sunset"),
+        (610, "Touchdown"),
+        (1104, "The look"),
+        (1647, "Lift off"),
+        (7800, "First eye"),
+        (7989, "The answer"),
+        (8070, "Blink"),
+    )
+    moving = Camera(
+        stem,
+        "flight",
+        "Moving",
+        "answer",
+        False,
+        marks,
+        "Watch the rock on the lower screen. The flock turns high above it on the tall screen."
+        if desk
+        else "Look under the crow’s brow. When the rock is empty again, watch the light above the ridge.",
+        8,
+    )
+    shore = Camera(
+        stem + "-shore",
+        "shore",
+        "From shore",
+        "lookout",
+        True,
+        marks,
+        "Stay beside the rock. The flock turns in the distance, just above the water the crow crossed.",
+        8,
+    )
+    checks = {
+        *dict(marks),
+        540,
+        585,
+        609,
+        619,
+        1093,
+        1120,
+        1670,
+        1720,
+        1830,
+        3400,
+        4670,
+        7243,
+        7934,
+        7963,
+        8028,
+        8069,
+        8071,
+        8114,
+        8310,
+        8684,
+        9599,
+    }
+    return Scene(
+        key="answer",
+        title="The Answer",
+        moment=0,
+        start=SUNSET,
+        frames=9600,
+        rate=60,
+        section=120,
+        checks=tuple(sorted(checks)),
+        cameras=(moving, shore),
+        size=DESK_SIZE if desk else SIZE,
+        screens=DESK_PANELS if desk else (),
+        sampling=(
+            (300, 480, 32),
+            (480, 720, 128),
+            (720, 1560, 32),
+            (1560, 1770, 128),
+            (1770, 1950, 32),
+            (7200, 7560, 16),
+            (7560, 8400, 64),
+            (8400, 8760, 16),
+        ),
+    )
+
+
 def follow_light(visit):
     marks = FOLLOW_MARKS
     views = (
@@ -691,6 +773,8 @@ PROGRAMMES = {
     "stillness-portrait": ("The Stillness Portrait", PORTRAIT),
     "awakening": ("The Awakening", AWAKENING),
     "awakening-desk": ("The Awakening Across Displays", AWAKENING_DESK),
+    "answer": ("The Answer", (answer(),)),
+    "answer-desk": ("The Answer Across Displays", (answer(desk=True),)),
     "follow": ("Follow the light", (follow_light(AWAKENING[0]),)),
     "follow-desk": (
         "Follow the light across displays",
@@ -704,6 +788,8 @@ COMPANIONS = {
     "stillness-portrait": ("stillness", "Landscape"),
     "awakening": ("awakening-desk", "Across displays"),
     "awakening-desk": ("awakening", "One screen"),
+    "answer": ("answer-desk", "Across displays"),
+    "answer-desk": ("answer", "One screen"),
     "follow": ("follow-desk", "Across displays"),
     "follow-desk": ("follow", "One screen"),
 }
@@ -969,6 +1055,8 @@ def main():
         ("stillness-portrait", "Frame the same pass on a 2160 × 3840 screen"),
         ("awakening", "Watch the flock turn towards the shore at dusk"),
         ("awakening-desk", "Follow the gaze across a landscape and a portrait screen"),
+        ("answer", "Watch the Witness and the flock turn on the same evening"),
+        ("answer-desk", "Follow the sunset from a landscape to a portrait screen"),
         ("follow", "Follow the light at normal speed with four cameras"),
         ("follow-desk", "Follow the same four views across two uneven screens"),
     ):

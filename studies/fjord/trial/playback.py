@@ -9,7 +9,7 @@ from pathlib import Path
 import unreal_player
 from builds import player_builds, sha
 from measure import godot_command, order, players, wayland
-from shots import DUSK, SHOTS, SIZES
+from shots import DUSK, SHOTS, SIZES, SUNSET
 from windows import configure, live_options, review, watch
 
 CUES = (
@@ -21,9 +21,10 @@ CUES = (
     "landing",
     "gaze",
     "catchlight",
+    "answer",
 )
 MOMENTS = {shot.cue: shot.moment for shot in SHOTS if shot.cue in CUES}
-MOMENTS.update(gaze=DUSK, catchlight=DUSK)
+MOMENTS.update(gaze=DUSK, catchlight=DUSK, answer=SUNSET)
 READY = {
     "godot": "live (",
     "native": "panel=0 frame=1 ",

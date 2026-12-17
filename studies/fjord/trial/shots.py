@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass, replace
 
 UHD = (3840, 2160)
 DUSK = 386529.55
+SUNSET = 1810528
 PAIR = ((0, 0, 3840, 2160), (3840, 0, 3840, 2160))
 DESK_SIZE = 3424, 2560
 DESK_PANELS = ((0, 1480, 1920, 1080), (1984, 0, 1440, 2560))

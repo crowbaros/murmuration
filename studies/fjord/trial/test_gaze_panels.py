@@ -6,12 +6,14 @@ from pathlib import Path
 
 from builds import sha
 from gaze_panels import (
+    ANSWER,
     DESKS,
     FACE,
     FIRST,
     FRAMES,
     START,
     command,
+    metadata,
     summarize,
     verify_manifest,
 )
@@ -51,6 +53,46 @@ class Gaze(unittest.TestCase):
             self.assertNotIn("awakening", framed)
             at = float(framed[framed.index("--at") + 1])
             self.assertAlmostEqual(at + (840 - FIRST) / 60, 386543.55)
+
+    def test_the_answer_follows_the_turn_over_the_same_sunset_from_both_cameras(self):
+        for camera, cue in (
+            ("moving", "answer"),
+            ("shore", "lookout"),
+            ("fixed", None),
+        ):
+            flags = command("desk", camera, True, ANSWER)
+            self.assertEqual("--locked" in flags, camera != "moving")
+            self.assertEqual(
+                flags[flags.index("--cue") + 1] if "--cue" in flags else None, cue
+            )
+            start = float(flags[flags.index("--at") + 1])
+            self.assertAlmostEqual(start + (7989 - 7787) / 60, 1810661.15)
+            self.assertEqual(flags[-2:], ["--portrait-area", "1920x1080+0+1480"])
+        rows = observations()
+        with self.assertRaises(ValueError):
+            summarize(rows, 2, ANSWER)
+        for n, row in enumerate(rows):
+            row["time"] = 1810528 + (7787 + n) / 60
+        self.assertEqual(summarize(rows, 2, ANSWER)["whole_panel"], 2)
+        with self.assertRaises(ValueError):
+            summarize(rows, 2)
+
+    def test_a_turn_from_another_evening_cannot_supply_the_sunset_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            table = root / "gaze.csv"
+            table.write_text("layout,camera,framing\n")
+            record = root / "gaze.json"
+            info = dict(metadata(table, ANSWER), native="1" * 64, pack="2" * 64)
+            self.assertEqual(info["cue"], "answer")
+            record.write_text(json.dumps(info))
+            verify_manifest(record, table, ANSWER)
+            with self.assertRaises(ValueError):
+                verify_manifest(record, table)
+            info["cue"] = "gaze"
+            record.write_text(json.dumps(info))
+            with self.assertRaises(ValueError):
+                verify_manifest(record, table, ANSWER)
 
     def test_a_shift_of_the_camera_is_separate_from_a_change_of_course(self):
         rows = observations()

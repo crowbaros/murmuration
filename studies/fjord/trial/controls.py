@@ -26,6 +26,7 @@ SEQUENCE = {
     "4": "gaze",
     "e": "eclipse",
     "5": "catchlight",
+    "6": "answer",
     "l": "landing",
 }
 VIEWS = {
