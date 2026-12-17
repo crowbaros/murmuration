@@ -156,18 +156,60 @@ class Selector(unittest.TestCase):
                         watch.launch(wide, "Window", "30 fps", ordinary),
                     )
 
-    def test_live_gallery_has_quiet_previews_for_all_three_formations(self):
+    def test_one_sunset_has_a_moving_camera_a_fixed_view_and_an_ordinary_sky(self):
+        for motion in watch.MOTION:
+            for ordinary in (False, True):
+                visit = watch.Visit("The Answer", "Close", motion, dim=True)
+                shot = visit.preview(ordinary)
+                start = watch.launch(visit, "Span displays", "60 fps", ordinary)
+                for args, delta in (
+                    (start, 0),
+                    (shot, 18.4 if ordinary and motion != "Gentle" else 133.15),
+                ):
+                    self.assertEqual(args[args.index("--moment") + 1], "0")
+                    self.assertAlmostEqual(
+                        float(args[args.index("--at") + 1]), 1810528 + delta
+                    )
+                    self.assertEqual("--locked" in args, motion == "Fixed")
+                    self.assertEqual("--gentle" in args, motion == "Gentle")
+                    self.assertIn("--dim", args)
+                    cue = args[args.index("--cue") + 1] if "--cue" in args else None
+                    expected = {
+                        "Fixed": "lookout",
+                        "Follow": None if ordinary else "answer",
+                    }
+                    self.assertEqual(cue, expected.get(motion))
+                self.assertEqual("--natural" in start, ordinary)
+                self.assertEqual("--natural" in shot, ordinary and motion != "Gentle")
+                self.assertIn("--span", start)
+                self.assertEqual(
+                    visit.poster(ordinary),
+                    watch.Visit("The Answer", "Approach", motion, True).poster(
+                        ordinary
+                    ),
+                )
+                for mode in ({"clock": True}, {"replay": Path("last.json")}):
+                    resumed = watch.launch(visit, "Window", "60 fps", ordinary, **mode)
+                    self.assertFalse({"--cue", "--moment", "--at"} & set(resumed))
+
+    def test_launcher_keeps_zero_for_the_clock_and_uses_a_for_the_answer(self):
+        self.assertEqual(list(watch.shortcuts(formations=True)), list("123456789a"))
+        self.assertEqual(watch.shortcuts(formations=True)["a"], "The Answer")
+        self.assertEqual(list(watch.shortcuts(returns=True)), list("123456"))
+        self.assertEqual(list(watch.shortcuts()), list("1234"))
+
+    def test_live_gallery_has_quiet_previews_for_every_formation(self):
         photos = list(watch.pictures(formations=True))
-        self.assertEqual(len(photos), 94)
-        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 94)
-        self.assertEqual(len({v for v, quiet in photos if quiet}), 12)
+        self.assertEqual(len(photos), 104)
+        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 104)
+        self.assertEqual(len({v for v, quiet in photos if quiet}), 16)
         self.assertEqual(watch.saved_folder(formations=True).name, "live")
         self.assertEqual(
             list(watch.names(formations=True))[:6], list(watch.names(returns=True))
         )
         self.assertEqual(
             list(watch.names(formations=True))[6:],
-            ["Great Crow", "Stillness", "Awakening"],
+            ["Great Crow", "Stillness", "Awakening", "The Answer"],
         )
         with TemporaryDirectory() as tmp:
             path = Path(tmp)

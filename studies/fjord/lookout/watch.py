@@ -27,6 +27,7 @@ FORMATIONS = {
     "Great Crow": (267 + 8174 / 60 - 15, 15),
     "Stillness": (267 + 67351 / 60 - 12, 12),
     "Awakening": (386529.55, 14),
+    "The Answer": (1810528, 133.15),
 }
 VISITS = RETURNS | FORMATIONS
 
@@ -42,6 +43,8 @@ class Visit:
         return self.sky == "Awakening" and self.motion == "Follow" and not natural
 
     def close_view(self, natural):
+        if self.sky == "The Answer" and self.motion == "Follow" and not natural:
+            return "answer"
         return DUSK.get(self.lens) if self.dusk_camera(natural) else None
 
     def options(self, clock=False, *, preview=False, natural=False):
@@ -49,6 +52,8 @@ class Visit:
         if not clock:
             if self.sky in VISITS:
                 start, offset = VISITS[self.sky]
+                if self.sky == "The Answer" and self.quiet_preview(natural):
+                    offset = 18.4
                 if self.motion == "Fixed":
                     result.extend(["--cue", "lookout"])
                 elif cue := self.close_view(natural):
@@ -87,7 +92,7 @@ class Visit:
             name = f"{self.sky.lower().replace(' ', '-')}-{self.motion.lower()}"
             if self.quiet_preview(natural):
                 name += "-ordinary"
-            elif cue := self.close_view(natural):
+            elif self.dusk_camera(natural) and (cue := self.close_view(natural)):
                 name += "-" + cue
         elif self.sky in RETURNS:
             name = f"{RETURNS[self.sky][0]}-{self.motion.lower()}"
@@ -100,6 +105,11 @@ def names(returns=False, formations=False):
     if formations:
         return [*RETURNS, *SKIES, *FORMATIONS]
     return [*RETURNS, *SKIES] if returns else list(SKIES)
+
+
+def shortcuts(returns=False, formations=False):
+    choices = names(returns, formations)
+    return dict(zip("123456789a"[: len(choices)], choices, strict=True))
 
 
 def visits(returns=False):
@@ -211,6 +221,7 @@ NOTES = {
     "Moonlight": "The Witness lands in silver light. Wait for the turn into the feathers.",
     "Great Crow": "Watch the gap above the ridge. In fifteen seconds the flock takes the shape of a crow.",
     "Stillness": "In twelve seconds the Witness banks through a flock suspended in midair.",
+    "The Answer": "Watch the crow lower its bill. Two minutes later the flock returns the look.",
     "Awakening": "In fourteen seconds the flock looks straight at you. Watch for both eyes to blink.",
 }
 
@@ -289,12 +300,12 @@ def open_window(folder, returns=False, formations=False, saved=None):
         def space(row):
             row.append(Gtk.Box(hexpand=True))
 
-        def flow(*cells):
+        def flow(*cells, row_spacing=12):
             group = Gtk.FlowBox(
                 homogeneous=True,
                 min_children_per_line=1,
                 max_children_per_line=len(cells),
-                row_spacing=12,
+                row_spacing=row_spacing,
                 column_spacing=12,
                 selection_mode=Gtk.SelectionMode.NONE,
             )
@@ -311,7 +322,7 @@ def open_window(folder, returns=False, formations=False, saved=None):
             hexpand=True, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER
         )
         page.append(scroll)
-        layout = column(15)
+        layout = column(13)
         for side in ("top", "bottom", "start", "end"):
             layout.set_property("margin-" + side, 22)
         scroll.set_child(layout)
@@ -340,19 +351,20 @@ def open_window(folder, returns=False, formations=False, saved=None):
         frame.set_size_request(-1, 128)
         frame.set_child(image)
         layout.append(frame)
-        choices = names(returns, formations)
-        per_group = 3 if extended else len(choices)
+        bindings = shortcuts(returns, formations)
+        choices = list(bindings.values())
+        per_group = 2 if formations else 3 if returns else len(choices)
         groups = [Gtk.Box(homogeneous=True) for _ in choices[::per_group]]
-        layout.append(flow(*groups) if extended else groups[0])
+        layout.append(flow(*groups, row_spacing=0) if extended else groups[0])
         buttons = {}
-        for number, name in enumerate(choices, 1):
+        for number, (shortcut, name) in enumerate(bindings.items()):
             button = Gtk.ToggleButton(label=name)
             button.add_css_class("sky")
-            button.set_tooltip_text(f"{name}  ·  {number}")
+            button.set_tooltip_text(f"{name}  ·  {shortcut.upper()}")
             if buttons:
                 button.set_group(next(iter(buttons.values())))
             buttons[name] = button
-            groups[(number - 1) // per_group].append(button)
+            groups[number // per_group].append(button)
         next(iter(buttons.values())).set_active(True)
         story = label("", "story")
         story.set_wrap(True)
@@ -438,6 +450,8 @@ def open_window(folder, returns=False, formations=False, saved=None):
                 sentence = (
                     "The crow stays on the rock. The water and weather keep moving."
                 )
+            elif view.sky == "The Answer" and natural.get_active():
+                sentence = "The crow lands, looks your way and leaves. Only the wind turns the flock."
             elif view.quiet_preview(natural.get_active()):
                 sentence = "Watch the flock follow the wind over the inlet. The birds keep flying throughout."
             elif choosing and view.lens == "Both eyes":
@@ -473,8 +487,9 @@ def open_window(folder, returns=False, formations=False, saved=None):
         def key(controller, keyval, code, modifiers):
             if modifiers & Gtk.accelerator_get_default_mod_mask():
                 return False
-            if Gdk.KEY_1 <= keyval < Gdk.KEY_1 + len(buttons):
-                list(buttons.values())[keyval - Gdk.KEY_1].set_active(True)
+            shortcut = Gdk.keyval_name(Gdk.keyval_to_lower(keyval))
+            if shortcut in bindings:
+                buttons[bindings[shortcut]].set_active(True)
                 return True
             if keyval == Gdk.KEY_0:
                 play(live)
@@ -515,7 +530,7 @@ def main():
     cli.add_argument(
         "--formations",
         action="store_true",
-        help="Include both landings and three flock formations with their own bookmarks",
+        help="Include all ten visits and keep their bookmarks together",
     )
     cli.add_argument(
         "--bookmarks",

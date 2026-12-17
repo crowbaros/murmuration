@@ -71,15 +71,16 @@ In this mode the launcher keeps bookmarks from all six choices in `murmuration/c
 
 ### Watch the flock gather
 
-Use `--formations` on the prepare, check and launch commands in a new player folder for all nine visits. The first six keys keep their order. The launcher prepares 94 pictures, including the two close views of the eyes in normal and dim light and quiet alternatives to the three spectacles.
+Use `--formations` on the prepare, check and launch commands in a new player folder for all ten visits. The launcher prepares 104 pictures, including the two close views of the eyes in normal and dim light and quiet alternatives for all four choices below.
 
 - **7 · Great Crow** opens fifteen seconds before the face above the ridge at [02:16.23 in The Long Return](../trial/screening/README.md#the-long-return). Watch the brow and the angle of the bill.
 - **8 · Stillness** opens twelve seconds before the bank at [18:42.52](../trial/screening/README.md#the-stillness). Find the single cyan secondary on the moving wing.
 - **9 · Awakening** opens fourteen seconds before the flock looks straight at you in the last amber light. Watch both eyes blink. In the [browser flight](../FLIGHT.md#watch) start at `#from=386529.55`.
+- **A · The Answer** opens ten seconds before a landing at sunset. Watch the crow turn to look down its bill. Just over two minutes in, the flock takes on the same expression. In **Ordinary flight** the preview shows the single crow at 00:18.40. Both versions start on the same stretch of water. Once the player opens, **6** starts [this sunset](../native/README.md#the-answer) again.
 
 With **9 · Awakening** and **Follow** selected, choose a lens. **Wide** holds the whole face above the water. **Both eyes** follows the brow through the blink. **Catchlight** moves close enough to see the wings reflect the light. All three start at the same instant. **Fixed** watches from the rock. **Gentle** and **Ordinary flight** leave out the turn. After the player opens, **4** and **5** restart the visit with the two [close lenses](../native/README.md#follow-the-light-in-the-eyes).
 
-The first two turns follow the landing. The third happens on another evening. All three visits continue on the world clock. **Follow** moves with the camera and **Fixed** watches from shore. Select **Ordinary flight** to see a preview and play the same moment without a formation. **Gentle** already omits the formations. **Span displays** fits the live scene to the current layout. The menu previews use one wide frame.
+The first two turns follow the same landing. Awakening and The Answer each have their own evening. All four visits continue on the world clock. **Follow** moves with the camera and **Fixed** watches from shore. Select **Ordinary flight** to see a preview and play the same moment without a formation. **Gentle** already omits the formations. **Span displays** fits the live scene to the current layout. The menu previews use one wide frame.
 
 Bookmarks in this edition stay in `murmuration/live` under the user state directory. Use `--formations --latest` for the last held moment. **0** always joins the present weather.
 
