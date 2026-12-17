@@ -10,6 +10,7 @@ from compare import (
     compare_picture,
     eye_captures,
     reference,
+    retreat_captures,
 )
 
 
@@ -115,6 +116,28 @@ class Comparisons(unittest.TestCase):
                         panels = [[0, 1480, 1920, 1080], [1984, 0, 1440, 2560]]
                         self.assertEqual(view["portrait_area"], panels[0])
                     self.assertEqual(pair, dict(view, png=pair["png"], panels=panels))
+
+    def test_cove_pullback_keeps_the_same_camera_on_two_32_by_9_displays(self):
+        shots = list(retreat_captures(Path("frames")))
+        names = {Path(shot["png"]).stem: shot for shot in shots}
+        self.assertEqual(len(shots), 14)
+        self.assertEqual(len(names), 14)
+        panels = [[0, 0, 5120, 1440], [5120, 0, 5120, 1440]]
+        for mode, cue in (("flight", "answer"), ("shore", "lookout"), ("quiet", "")):
+            frames = (
+                (16507, 16593, 16922, 17108, 17182) if mode == "flight" else (16922,)
+            )
+            for n in frames:
+                key = f"{mode}-{n}"
+                view, pair = names[key], names["pair-" + key]
+                self.assertEqual(view["cue"], cue)
+                self.assertEqual(view["locked"], mode == "shore")
+                self.assertEqual(view["natural"], mode == "quiet")
+                self.assertEqual((view["width"], view["height"]), (10240, 1440))
+                self.assertEqual(view["portrait_area"], panels[0])
+                self.assertEqual(view["at"] + view["moment"], 1810528 + n / 60)
+                self.assertNotIn("panels", view)
+                self.assertEqual(pair, dict(view, png=pair["png"], panels=panels))
 
     def test_a_small_panel_cannot_hide_behind_unused_canvas_in_an_engine_comparison(
         self,

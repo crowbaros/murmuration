@@ -84,6 +84,13 @@ python3 compare.py "$RUN/answer" --answer --binary "$PLAYER" --pack "$PACK" --go
 python3 compare.py "$RUN/answer" --answer --check-only
 ```
 
+For two adjacent 32∶9 screens, follow the camera as it pulls back from the cove. The [flight test](../source/river/viewpoints.test.mjs) checks the edges, proportions and change in velocity at 60 Hz. The capture comparison draws one 10240 × 1440 panorama and two adjoining 5120 × 1440 panels in each engine. It samples frames 16507, 16593, 16922, 17108 and 17182 from the start of The Answer. At the widest point, frame 16922, it also checks the view from shore and ordinary flight. Use a device that supports the full panorama width in all three players.
+
+```sh
+python3 compare.py "$RUN/retreat" --retreat --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME"
+python3 compare.py "$RUN/retreat" --retreat --check-only
+```
+
 For the approach to the eyes, check the same layouts at 5, 12, 14, 15.37, 16.1, 22 and 28 seconds. These are frames 300, 720, 840, 922, 966, 1320 and 1680 at 60 fps. Each player draws 28 whole views and their 28 tiled counterparts. Compare the birds at the leading edge of the brow, the first glint, the blink and the return to the wide view.
 
 ```sh

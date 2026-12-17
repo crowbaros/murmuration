@@ -14,7 +14,7 @@ import walls
 from builds import sha
 from godot_batch import run_batch
 from measure import godot_command, wayland
-from screening import witness
+from screening import sunset, witness
 from screening.capture import native_command
 
 reference = importlib.import_module("reference")
@@ -75,6 +75,31 @@ def answer_captures(dest):
         for view in scene.cameras:
             for frame in (610, 1104, 1647, 3400, 7800, 7989, 8070, 8310):
                 yield from paired_frame(dest, scene, view, frame)
+
+
+def retreat_captures(dest):
+    scene = witness.answer()
+    layout = sunset.layouts()["super"]
+    width, height = layout["size"]
+    for frame in (16507, 16593, 16922, 17108, 17182):
+        modes = ("flight", "quiet", "shore") if frame == 16922 else ("flight",)
+        for mode in modes:
+            view = scene.cameras[int(mode == "shore")]
+            name = f"{mode}-{frame}.png"
+            shot = {
+                "cue": "" if mode == "quiet" else view.cue,
+                "width": width,
+                "height": height,
+                "moment": scene.moment,
+                "seed": 9801,
+                "at": scene.start + frame / scene.rate,
+                "locked": view.fixed,
+                "natural": mode == "quiet",
+                "fps": scene.rate,
+                "portrait_area": layout["portrait"],
+            }
+            yield dict(shot, png=str(dest / name))
+            yield dict(shot, png=str(dest / ("pair-" + name)), panels=layout["panels"])
 
 
 def compare_picture(a, b, size, panels):
@@ -202,6 +227,13 @@ if __name__ == "__main__":
         action="store_const",
         const=answer_captures,
         help="Compare both sunset cameras on one screen and two uneven panels",
+    )
+    mode.add_argument(
+        "--retreat",
+        dest="jobs",
+        action="store_const",
+        const=retreat_captures,
+        help="Compare the pullback across two adjacent 32:9 panels",
     )
     mode.add_argument(
         "--eyes",
