@@ -50,7 +50,9 @@ vec3 eyeSky(vec3 n, vec3 v) {
 
     vec2 lens = vec2(.148, .201);
     vec2 width = sqrt(lens * lens + .117 * footprint.xz * footprint.xz);
-    vec2 sun = (ray.xz - vec2(-.503 + .096 * (ray.z - .47), .47)) / width;
+    vec2 opening = localPosition.y < .0 ? vec2(-.503, .47) : vec2(.624, .402);
+    opening.x += .096 * (ray.z - opening.y);
+    vec2 sun = (ray.xz - opening) / width;
     float sunlit = ellipse(sun) * lens.x * lens.y / (width.x * width.y);
     float lit = smoothstep(.301, .542, ray.y) * sunlit;
     vec3 gleam = mix(vec3(.731, .846, 1.), vec3(1., .891, .774), 1. - uLight.y);

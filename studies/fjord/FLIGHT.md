@@ -21,6 +21,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | 1 or 2 | Start at the blue hour encounter or The Gathering |
 | 3 | Follow The Hanging River up to the lip or down to the rapids |
 | 4 or 5 | Follow both eyes in the dusk flock or move in on the first glint |
+| 6 | The Answer, from one crow on a rock to a face above the ridge |
 | W or R | Meet the Witness on the wing or on the rock |
 | Z or Q | Approach the lookout or start in profile |
 | A | Fly alongside the Witness at sunset |
@@ -83,6 +84,10 @@ Press **4** or open `#gaze` to follow **Both eyes**. The brow drops into place a
 Both keys start that same evening at normal speed. The lens follows the next turn too, whenever it happens. It leaves the weather, timing and course of the flock alone. During the approach, articulated wings gradually take the place of distant silhouettes. A bird keeps its place in the formation and casts one shadow throughout the change. **C** holds the camera at the inlet. **N** keeps the ordinary flights. **M** also slows the world. None of these three settings allows a close approach. **0** lets the camera leave the study and follow the current world again.
 
 To start on the second glint, use `#catchlight&from=386545.65`. Compare the same instant at `#gaze&from=386545.65` and `#from=386545.65&locked`. The separate [slow-motion films](trial/screening/README.md#inside-the-gaze) give you more time to follow a single bird.
+
+Press **6** or open `#answer` for *The Answer*. A crow lands, looks down its bill at you and leaves the rock. Let the water settle. Just over two minutes in, the flock turns and gives you the same look. The camera moves close enough to hold the crown and the point of the bill in one frame. Watch the light go out under both brows as the birds blink.
+
+This visit starts at world second 1810528. Both gestures belong to that evening. The lens changes the view for 24 seconds around a turn and follows later turns as they arrive. Try `#answer&from=1810546.4` for the single crow or `#answer&from=1810661.15` for the flock. For a still camera with the rock in view, start at `#lookout&locked&moment=0&seed=9801&from=1810528`. Add `&natural` for the same landing without the answering face. **0** returns to the present.
 
 In *The Cove*, low rocks come into view as the camera slips down to the water. The Witness banks through a channel, coasts on spread wings and climbs away from its reflection. Each visit has its own approach, wind and tide. A clearing after rain makes a visit more likely. Try `#cove&seed=9801` for the descent or add `&locked` for a fixed view from the rocks. A directed gentle visit keeps the low view and leaves out the close pass.
 
@@ -241,6 +246,8 @@ python source/river/record.py review/portrait.mp4 --width 2160 --height 3840 --m
 python source/river/record.py review/portrait-shore.mp4 --width 2160 --height 3840 --moment 181889 --seconds 46 --samples 7 --locked
 python source/river/record.py review/awakening.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7
 python source/river/record.py review/awakening-shore.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7 --locked
+python source/river/record.py review/answer.mp4 --view answer --moment 1810528 --seconds 160
+python source/river/record.py review/answer-shore.mp4 --view lookout --moment 0 --at 1810528 --locked --seconds 160
 python source/river/record.py review/eyes.mp4 --view gaze --moment 386529.55 --seed 9801 --seconds 32
 python source/river/record.py review/glint.mp4 --view catchlight --moment 386529.55 --seed 9801 --seconds 32
 python source/river/record.py review/dusk-shore.mp4 --moment 386529.55 --seconds 32 --locked
@@ -267,5 +274,7 @@ The default is one sample per frame at 1920 × 1080 and 60 fps. Use `--width` an
 ## Credits
 
 *The Fjord · A continuous study*, Murmuration contributors, CrowbarOS. Original work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Code and documentation under [MIT](../../LICENSE). Geometry and landscape views adapted from [One Beat](README.md#credits), with original terrain, forest planting, crow modelling and articulation, animation, shader development and scene direction assisted by OpenAI GPT-6.3-astra in Codex. See the [concept references](../../art/PROVENANCE.md) and the [Poly Haven files](inputs/files.json).
+
+*The Answer* uses the same crow, landscape and flight. Murmuration contributors shaped the second glance on the rock, the reflection in the far eye and the camera that follows the head of the flock. The credits, tools and terms above apply to the sunset study.
 
 The Moon uses the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) by Ernie Wright at NASA’s Scientific Visualization Studio. The LROC WAC Color Mosaic is from Arizona State University. Lunar Orbiter Laser Altimeter elevation data are from NASA Goddard Space Flight Center. The visible hemisphere was reprojected and graded for this study. See the [data manifest](inputs/lunar.json) and [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No endorsement is implied. The offline file includes credit, licence and asset digest information in the `credits` JSON element.

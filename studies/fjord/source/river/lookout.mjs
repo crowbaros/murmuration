@@ -124,17 +124,27 @@ function linger(t, watch) {
   const pause = r(1.62, 2.71)
   const glance = hill(check, -0.41, 0, pause, pause + 0.46)
   const lift = hill(check, 0.28, 0.62, pause - 0.5, pause - 0.11)
-  const attention = alert
-    ? {
-        weight: glance,
-        head: xyz(
-          r(-0.119, -0.056) + 0.023 * lift,
-          r(0.065, 0.119) - 0.042 * lift + 0.0061 * sin(check * 4.9),
-          r(-0.743, -0.567) - 0.073 * lift + 0.0041 * sin(check * 3.8)
-        ),
-        blink: hill(check, -0.39, -0.321, -0.3, -0.217),
-      }
-    : null
+  let attention = null
+  if (alert) {
+    const roll = r(-0.119, -0.056) + 0.023 * lift
+    const pitch = r(0.065, 0.119) - 0.042 * lift
+    const yaw = r(-0.743, -0.567) - 0.073 * lift
+    const release = min(pause, 2.14)
+    const face =
+      arrive && wait >= 16.5 && pause > 1.86
+        ? hill(check, 0.32, 0.72, release - 0.56, release - 0.084)
+        : 0
+    const dip = hill(check, 0.49, 0.92, release - 0.55, release - 0.12)
+    attention = {
+      weight: glance,
+      head: xyz(
+        mix(roll, r(-0.04, 0.021), face),
+        mix(pitch, r(0.247, 0.301) + 0.105 * dip, face) + 0.0061 * sin(check * 4.9),
+        mix(yaw, r(-1.417, -1.363) - 0.091 * dip, face) + 0.0041 * sin(check * 3.8)
+      ),
+      blink: hill(check, -0.39, -0.321, -0.3, -0.217),
+    }
+  }
   return { lens: { ...lens(enter, close, 0), fixed: false }, attention, watch }
 }
 

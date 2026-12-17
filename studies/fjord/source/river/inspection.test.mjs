@@ -7,12 +7,14 @@ import { cues, epoch, transport } from './transport.mjs'
 const turn = 386543.1333717696
 const lenses = ['gaze', 'catchlight']
 const begin = 386529.55
+const sunset = 1810528
+const observation = [...lenses, 'answer']
 const observe = (view) => screening(view, begin, 9801)
 const host = (shot) => shot.flocks.find((b) => b.uWind[1] === motifs.awakening)
 const see = (time, options = {}) => score(time, 3840, 1600, options)
 
 test('a study changes only the lens and flock detail during an ordinary turn', () => {
-  for (const view of lenses) {
+  for (const view of observation) {
     const cue = observe(view)
     for (const q of [-770, -34, -12.23, -12, 12, 12.12, 120, 297, 2015]) {
       assert.deepEqual(see(turn + q, { cue }), see(turn + q))
@@ -40,17 +42,18 @@ test('a study changes only the lens and flock detail during an ordinary turn', (
   }
 })
 
-test('the two lenses keep the clock, the blink and a bookmark across two screens', () => {
+test('the lenses keep the clock, the blink and a bookmark across two screens', () => {
   const open = (args, stamp) => transport(new URLSearchParams(args), false, stamp)
   const base = epoch + 153
-  assert.deepEqual([cues[4], cues[5]], lenses)
-  for (const name of lenses) {
+  assert.deepEqual([cues[4], cues[5], cues[6]], observation)
+  for (const name of observation) {
+    const start = name === 'answer' ? sunset : begin
     const options = '&sync=' + base + '&portrait=0,0,3840,2160&' + name
     const left = open('left' + options, base)
     const right = open('right' + options, base + 4)
-    assert.ok(Math.abs(left.current(base) - begin) < 1e-7)
+    assert.ok(Math.abs(left.current(base) - start) < 1e-7)
     for (const when of [2.19, 14, 15.3, 16.81, 28]) {
-      const at = base + when
+      const at = base + when + (name === 'answer' ? 119 : 0)
       const a = score(left.current(at), 3840, 2160, left.options)
       const b = score(right.current(at), 3840, 2160, right.options)
       assert.deepEqual(a.flocks, b.flocks)
@@ -66,7 +69,7 @@ test('the two lenses keep the clock, the blink and a bookmark across two screens
 })
 
 test('individual birds take the place of silhouettes gradually in either direction', () => {
-  for (const name of lenses) {
+  for (const name of observation) {
     const cue = observe(name)
     let previous
     for (let i = -780; i <= 780; i++) {
@@ -142,6 +145,54 @@ test('one continuous screen centres the gaze even at the aspect of a pair or sta
       const aim = name === 'gaze' ? near.map((p, i) => 0.5 * (p + far[i])) : near
       assert.ok(Math.abs((aim[0] - x) / d) < 0.01, [w, h, name, aim, x].join(' '))
       assert.ok(Math.abs((aim[1] - y) / b) < 0.04, [w, h, name, aim, y].join(' '))
+    }
+  }
+})
+
+test('the crow lands and leaves before the flock answers on the same evening', () => {
+  const cue = screening('answer', sunset, 9801)
+  const response = procession(8717)[0]
+  assert.equal(response.motif, 'awakening')
+  assert.ok(Math.abs(response.at - sunset - 132.723) < 0.001)
+  const evening = (offset) => see(sunset + offset, { cue })
+  const { visit, rest } = evening(18)
+  assert.ok(rest.attention.weight > 0.95)
+  assert.ok(Math.abs(visit.at - visit.wait - sunset - 10.168) < 0.001)
+  assert.ok(Math.abs(visit.at - sunset - 27.442) < 0.001)
+  for (const q of [0, 10, 18, 28, 60, 120, 145, 160, 300, 900])
+    assert.deepEqual(evening(q), see(sunset + q))
+  assert.equal(evening(60).visit, null)
+  const face = evening(133.15)
+  assert.equal(host(face).uFlockView[0], 38170)
+  assert.ok(Math.abs(face.common.uWorld[3] - 0.655) < 0.001)
+})
+
+test('the camera gives the head room to turn without braking at the edge of the coast', () => {
+  const cue = screening('answer', sunset, 9801)
+  const turn = procession(8717)[0].at
+  for (const [w, h, portrait] of [
+    [3840, 1600],
+    [1440, 2560],
+    [5120, 1440],
+    [7680, 2160, [0, 0, 0.5, 1]],
+    [11520, 2160, [1 / 3, 0, 1 / 3, 1]],
+    [10240, 1440, [0, 0, 0.5, 1]],
+    [3840, 4320, [0, 0, 1, 0.5]],
+  ]) {
+    let prior, speed
+    for (let i = -732; i <= 732; i++) {
+      const t = turn + i / 60
+      const { uWorld } = score(t, w, h, { cue, portrait }).common
+      const [x, y, width, height] = uWorld
+      assert.ok(Math.abs(x) + width / 2 <= 2.825)
+      assert.ok(Math.abs(y - 0.5) + height / 2 <= 0.56)
+      if (prior) {
+        const step = [(x - prior[0]) / height, (y - prior[1]) / height, Math.log(height / prior[3])]
+        assert.ok(Math.hypot(...step) < 0.004)
+        if (speed) assert.ok(Math.hypot(...step.map((s, j) => s - speed[j])) < 0.00004)
+        speed = step
+      }
+      prior = uWorld
     }
   }
 })

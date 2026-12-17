@@ -38,6 +38,8 @@ The interactive launch skips precaching Unreal’s global shader pipelines. The 
 
 Press **4** or start with `-FjordCue=gaze` for **Both eyes**. Press **5** or use `-FjordCue=catchlight` to follow the individual wings in the first glint. The two [dusk lenses](../native/README.md#follow-the-light-in-the-eyes) start at the same time. Use `-FjordLocked` for the wide view from the inlet.
 
+Press **6** or start with `-FjordCue=answer` for [The Answer](../native/README.md#the-answer). Add `-FjordAt=18.4 -FjordPaused` for the turn on the rock or `-FjordAt=133.15 -FjordPaused` to meet the flock. For the fixed camera beside the rock, use `-FjordCue=lookout -FjordMoment=0 -FjordAt=1810528 -FjordLocked`.
+
 To open on the Witness against the Moon, replace `-FjordCue=encounter` with `-FjordMoment=91280 -FjordAt=812 -FjordPaused`. Press **Space** to continue. The moment sets the start in world seconds. The offset can be negative or fractional. Use both with a cue to repeat a directed shot under the same light.
 
 For a [presentation trial](../trial/README.md#compare-live-players), supply `-FjordFeedback=DIR` with a new directory on a compositor supporting `wp_presentation`. The bridge observes SDL's Wayland surface on the RHI thread and records the end of the scene commands in windows.csv. The compositor supplies presentation timestamps or discards in feedback.csv. The window has no desktop privileges or lock integration.

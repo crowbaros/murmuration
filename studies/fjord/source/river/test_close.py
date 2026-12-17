@@ -2,9 +2,35 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
-from awakening_check import eye, y
+from air_check import Screen
+from awakening_check import brow, eye, mandibles, y, z
 from gathering_check import Tracks
 from scope import Scope
+
+
+class Sunset(unittest.TestCase):
+    def test_both_eyes_catch_a_little_light_under_the_brow(self):
+        camera = Scope(2304, 960)
+        self.addCleanup(camera.close)
+        screen = Screen(camera.ctx)
+        for cue in ("answer", "lookout"):
+            for offset in (18.22, 18.4, 18.67):
+                with self.subTest(cue=cue, offset=offset):
+                    shot = camera.fetch(
+                        1810528 + offset, 0, cue, locked=cue == "lookout"
+                    )
+                    uv, _ = screen.project(shot)
+                    eyes = uv[screen.eye] * camera.size
+                    camera.paint(shot)
+                    light = camera.read().mean(axis=2)
+                    side = eyes[:, 0] < eyes[:, 0].mean()
+                    for points in (eyes[side], eyes[~side]):
+                        left, top = np.floor(points.min(axis=0)).astype(int)
+                        right, bottom = np.ceil(points.max(axis=0)).astype(int)
+                        iris = light[top:bottom, left:right]
+                        self.assertGreater(iris.max(), 72)
+                        self.assertLess(iris.mean(), 40)
+                        self.assertLess((iris > 72).mean(), 0.18)
 
 
 class CloseFlock(unittest.TestCase):
@@ -87,6 +113,41 @@ class CloseFlock(unittest.TestCase):
                     self.assertFalse(any(camera.penumbra.read()))
             camera.paint(self.visit)
             np.testing.assert_array_equal(camera.read(), reference)
+
+    def test_answer_holds_the_crown_eyes_and_bill_together_through_the_blink(self):
+        camera = self.camera
+        tracks = Tracks(camera)
+        face = eye | brow | mandibles | (z > 0.028)
+        for width, height, panel, screen in [
+            (3840, 1600, None, None),
+            (1920, 1080, None, None),
+            (1440, 2560, None, None),
+            (5120, 1440, None, None),
+            (7680, 2160, (0, 0, 3841, 2160), (3841, 0, 3839, 2160)),
+            (11520, 2160, (3840, 0, 3840, 2160), None),
+            (3424, 2560, (0, 1480, 1920, 1080), (1984, 0, 1440, 2560)),
+            (3840, 4320, (0, 0, 3840, 2160), None),
+            (10240, 1440, (0, 0, 5120, 1440), None),
+        ]:
+            camera.size = width, height
+            region = screen or panel or (0, 0, width, height)
+            portrait = (
+                (np.array(panel) / [width, height, width, height]).tolist()
+                if panel
+                else None
+            )
+            for offset in [-2, 0.43, 1.78, 2.5]:
+                with self.subTest(size=camera.size, offset=offset):
+                    shot = camera.fetch(
+                        132.723 + offset, 1810528, "answer", portrait=portrait
+                    )
+                    (host,) = (b for b in shot["flocks"] if b["uWind"][1] == 8)
+                    self.assertEqual(host["uFlockView"][0], 38170)
+                    uv, depth = tracks.positions(shot["common"], host)
+                    self.assertTrue(np.all(depth[face] > 0))
+                    local = (uv[face] * camera.size - region[:2]) / region[2:]
+                    self.assertGreater(float(np.minimum(local, 1 - local).min()), 0.065)
+                    self.assertGreater(float(np.ptp(local[:, 1])), 0.22)
 
     def test_projected_eyes_keep_their_paths_through_live_closeups(self):
         camera = self.camera

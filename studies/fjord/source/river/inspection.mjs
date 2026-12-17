@@ -1,5 +1,5 @@
 import { clamp, hill, mix } from './weather.mjs'
-import { gazePanel } from './framing.mjs'
+import { gazePanel, settle } from './framing.mjs'
 
 function smooth(a, b, x) {
   const v = clamp((x - a) / (b - a))
@@ -58,6 +58,19 @@ function throughEyes(band, panel, world, name) {
   const ratio = width / height
   const [left, top, w, h] = gazePanel(panel, ratio)
   const { near, far, span } = eyesAt(band, ratio, x)
+  const detail = hill(t, -12, -6.6, 6.6, 12)
+  const count = Math.round(band.number * detail)
+  if (name === 'answer') {
+    const weight = hill(t, -12, -0.75, 1.95, 12)
+    const target = Math.min(height, Math.max(0.655 / h, 1.05 / (w * ratio)) * span)
+    const level = height * (target / height) ** weight
+    const across = target * ratio
+    const aimX = (near[0] + far[0]) / 2 - (left + w / 2 - 0.5) * across
+    const aimY = (near[1] + far[1]) / 2 + 0.08 * span - (top + h / 2 - 0.5) * target
+    const cx = settle(aimX, -2.825 + across / 2, 2.825 - across / 2, 0.14)
+    const cy = settle(aimY, -0.06 + target / 2, 1.06 - target / 2, 0.04)
+    return { world: [mix(x, cx, weight), mix(y, cy, weight), level * ratio, level], count }
+  }
   const single = name === 'catchlight'
   const weight = hill(t, -11.63, -0.67, 1.64, 11.55)
   const narrow = single ? hill(t, -8.77, -1.89, -1.65, 2.92) : 0
@@ -72,10 +85,9 @@ function throughEyes(band, panel, world, name) {
   const centre = (i) => mix(0.5 * (near[i] + far[i]), near[i], leading)
   const cx = centre(0) - (left + w / 2 - 0.5) * ratio * level
   const cy = centre(1) - (top + 0.47 * h - 0.5) * level
-  const detail = hill(t, -12, -6.6, 6.6, 12)
   return {
     world: [mix(x, cx, towards), mix(y, cy, towards), level * ratio, level],
-    count: Math.round(band.number * detail),
+    count,
   }
 }
 

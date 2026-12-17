@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { procession, score, screening } from './currents.mjs'
 import { compose } from './director.mjs'
 import { discover } from './vigil.mjs'
+import { rotate } from './flight.mjs'
 
 function study(t, options = {}, width = 3840, height = 1600) {
   const scene = score(t, width, height, options)
@@ -165,4 +166,34 @@ test('changing lens preserves an unprompted glance or preening stroke', () => {
       }
     }
   }
+})
+
+test('a long watch can draw a brief second look with the bill down', () => {
+  const shore = { locked: true, cue: screening('lookout', 0, 9801) }
+  const poses = []
+  for (const id of [1, 68, 143, 8716]) {
+    const { at, wait } = watch(id)
+    let length = 0
+    let last
+    for (let n = 120; n < (wait - 2) * 60; n++) {
+      const t = at - wait + n / 60
+      const { bird, scene } = study(t)
+      const head = bird.uHead
+      if (last) assert.ok(Math.hypot(...head.map((q, j) => q - last[j])) < 0.055)
+      last = head
+      const [x, y, z] = rotate(head, [1, 0, 0])
+      if (Math.abs(x) >= 0.18 || y >= -0.87 || z >= -0.2) continue
+      assert.equal(scene.rest.attention.weight, 1)
+      assert.deepEqual(study(t, shore).bird.uHead, head)
+      assert.deepEqual(study(t, { natural: true }).bird.uHead, head)
+      if (length === 20) {
+        assert.ok(poses.every(([u, v]) => Math.hypot(x - u, z - v) > 0.006))
+        poses.push([x, z])
+      }
+      length++
+    }
+    if (id === 1) assert.equal(length, 0)
+    else assert.ok(length >= 35 && length <= 75, [id, length].join(' '))
+  }
+  assert.equal(poses.length, 3)
 })

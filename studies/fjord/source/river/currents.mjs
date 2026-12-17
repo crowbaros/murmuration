@@ -309,7 +309,8 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
-  if (name === 'gaze' || name === 'catchlight') return { observe: name, seed: seed >>> 0 }
+  if (name === 'gaze' || name === 'catchlight' || name === 'answer')
+    return { observe: name, seed: seed >>> 0 }
   if (name === 'falls') {
     const site = falls(time, seed >>> 0)
     return {

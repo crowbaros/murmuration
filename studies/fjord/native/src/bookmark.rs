@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn an_exact_bookmark_can_be_reframed_or_replayed_with_a_lead() {
         let mut shot = sample();
-        for cue in ["awakening", "gaze", "catchlight", ""]
+        for cue in ["awakening", "gaze", "catchlight", "answer", ""]
             .map(|name| (!name.is_empty()).then(|| name.to_owned()))
         {
             shot.cue = cue;

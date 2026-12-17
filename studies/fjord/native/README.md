@@ -25,7 +25,7 @@ The Witness and the near rock use centroid interpolation. At a partially covered
 
 ## Watch
 
-Without a cue, the player picks up the inlet clock. A cue sets the light and stages a local event. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
+Without a cue, the player picks up the inlet clock. A cue can stage a local event or choose a lens and starting time. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
 
 Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moonlight. **Space** releases the hold and lets the flight continue. Add `--locked` to watch from shore. The camera stays there when the birds move.
 
@@ -37,6 +37,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
 | 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
 | 4, 5 | Both eyes, Catchlight |
+| 6 | The Answer |
 | G, O, E, P | The Great Crow, The Awakening, The Eclipse, The Passage |
 | A, W, R, L | Fly alongside, meet the Witness, perch, land |
 | Z, Q | Approach the lookout, study the profile |
@@ -96,6 +97,20 @@ For [The Awakening](../../../SPECTACLES.md#the-awakening) in amber light, start 
 The last command holds a wide view at the inlet. All four commands use the same weather and flock. The camera moves in and out over 24 seconds and leaves the view wide until the next Awakening. The choice of lens persists when the weather changes and in a saved moment. Use **0** to let the world choose its usual cameras. Fixed, gentle and ordinary flight settings take precedence over both close views.
 
 As the face fills the screen, the player draws up to 38,170 articulated birds into one shared colour and depth buffer. Each bird changes its drawing method once on the way in and once on the way out. The distant flight path still controls the position, wingbeat and shadow. The extra depth and colour samples can raise the cost of the shot, especially on a large canvas.
+
+### The Answer
+
+Press **6** for a sunset on the world clock. A crow touches down at 00:10.17. Look for the brief turn towards you at 00:18.40. When the flock gathers at 02:13.15, look for the same line from the brow to the bill. At 02:14.50 both eyes blink. The evening continues past the turn.
+
+```sh
+./fjord --cue answer --fullscreen
+./fjord --cue answer --span
+./fjord --cue answer --at 18.4 --paused
+./fjord --cue answer --at 133.15 --paused
+./fjord --cue lookout --moment 0 --at 1810528 --locked
+```
+
+The last command puts a stationary camera beside the rock. Locking the moving view with **C** gives the wider inlet without the perch. **N** leaves the landing in the moving view and keeps the birds in ordinary flight. **M** holds a quiet, slower view over open water. For a browser, see [the flight controls](../FLIGHT.md#watch).
 
 ### Keep a moment
 

@@ -17,6 +17,8 @@ Omit the cue to join the world clock. Press **1** for blue hour, **2** for the d
 
 Press **4** or launch with `--cue=gaze` for **Both eyes**. Press **5** or use `--cue=catchlight` to follow the light across the flock. Both [dusk lenses](../native/README.md#follow-the-light-in-the-eyes) start on the same evening. Add `--locked` to stay at the inlet.
 
+Press **6** or start with `--cue=answer` for [The Answer](../native/README.md#the-answer). Add `--at=18.4 --paused` for the turn on the rock or `--at=133.15 --paused` to meet the flock. For the fixed camera beside the rock, use `--cue=lookout --moment=0 --at=1810528 --locked`.
+
 For the Witness in moonlight, replace `--cue=encounter` with `--moment=91280 --at=812 --paused`. Press **Space** to fly on. The moment sets the start in world seconds. The offset can be negative and can include a fraction of a second. For a directed shot, combine both with the cue. Add `--locked`, `--gentle`, `--dim` or `--natural` for the corresponding viewing controls. Use the equals sign for options with a value.
 
 Run the build before opening the scene in the editor. It prepares the local shader files and shared library in `runtime/`, writes the extension list on first use and checks the main script without opening a window. The project needs 8192-pixel textures and the default foreground uses four samples. Use a single rendering thread with the main scene. The live window shows one view. Independent presentation, sleep and hotplug are exercised separately in the native trial.
