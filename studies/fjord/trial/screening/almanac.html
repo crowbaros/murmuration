@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>The Almanac · The Fjord</title>
+<style>
+*{box-sizing:border-box}
+:root{--text:#eae5de;--soft:#adbbc6;--warm:#fad3a2;--rule:#30373e;--paper:#0d1115;background:var(--paper);color:var(--text);font:clamp(14px,1.08vw,21px)/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{width:min(94%,max(73em,calc(240vh - 45em)),3840px);margin:0 auto;padding:1.4em 0 1em}
+button,a{font:inherit;color:inherit;cursor:pointer}
+a{text-underline-offset:.28em;text-decoration-color:#677583}
+button{background:none;border:0;padding:.6em}
+a:hover,button:hover{color:white}
+:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+header,.line,.choices,footer,#cameras{display:flex;align-items:center;flex-wrap:wrap;gap:.75em 1.5em}
+header,.line,footer{justify-content:space-between}
+header{margin-bottom:.95em}
+.eyebrow,.time,#count{text-transform:uppercase;letter-spacing:.16em;color:var(--soft);font-size:.74em;font-weight:550}
+h1{font:normal 2.45em/1.04 ui-serif,Georgia,serif;letter-spacing:-.022em;margin:.15em 0 0}
+p{margin:0}
+#cameras{border:1px solid var(--rule);border-radius:2em;gap:0;padding:.2em}
+#cameras button{padding:.43em 1em;border-radius:2em;font-size:.91em;color:var(--soft)}
+#cameras [aria-pressed=true]{background:#323d46;color:var(--text)}
+#days{display:grid;grid-template-columns:repeat(10,1fr);margin:1.1em 0 .95em;border-top:1px solid var(--rule)}
+#days button{color:var(--soft);padding:.7em 0;border-bottom:1px solid var(--rule);font-size:.92em;white-space:nowrap}
+#days button:hover{color:var(--text);background:#192128}
+#days [aria-pressed=true]{color:var(--warm);border-bottom:2px solid currentColor;background:linear-gradient(transparent,#fbb7770d)}
+#plate{display:block;background:#05080a;cursor:zoom-in}
+#picture{display:block;width:100%;height:auto;aspect-ratio:12/5}
+.line{padding:.93em 0}
+#time{color:var(--warm);letter-spacing:.04em}
+#count{margin-left:.7em}
+#chapters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;flex:1}
+#chapters button{border-top:2px solid var(--rule);display:flex;flex-wrap:wrap;align-items:baseline;text-align:left;gap:.3em .95em;padding:.75em 0;color:var(--soft)}
+#chapters button[aria-pressed=true]{border-color:var(--warm);color:var(--warm)}
+#chapters button:hover{border-color:var(--text)}
+.chapter{font:1.38em ui-serif,Georgia,serif}
+.time{letter-spacing:.07em}
+.choices{gap:1em 1.5em;justify-content:space-between}
+#watch{display:flex;align-items:center;gap:.7em 1.5em;flex-wrap:wrap}
+#watch[hidden]{display:none}
+#now{display:inline-block;text-decoration:none;color:#1b242d;background:var(--text);padding:.65em 1.25em;border-radius:2em;font-weight:550}
+#now:hover{background:var(--warm)}
+footer{border-top:1px solid var(--rule);padding-top:1.15em;margin-top:1.45em;color:var(--soft);font-size:.86em}
+#about{max-width:70ch}
+@media(max-width:1050px){#chapters{flex-basis:100%}.choices{gap:.4em}#watch{justify-content:space-between;flex:1}}
+@media(max-width:700px){body{width:92%}#days{grid-template-columns:repeat(5,1fr)}h1{font-size:2em}.eyebrow{font-size:.7em}#cameras button{padding:.53em .83em}#chapters{gap:.7em}.chapter{font-size:1.22em}.line{gap:.7em}#count{display:block;margin:.22em 0 0}#watch{gap:.85em}#now{padding:.72em 1em}}
+@media(min-width:1051px) and (max-height:800px){body{padding-top:.75em}h1{font-size:2em}#days{margin:.7em 0}.line{padding:.55em 0}header{margin-bottom:.5em}}
+@media(max-width:700px){#chapters button{align-content:start;flex-direction:column;gap:.3em}.chapter{font-size:clamp(15px,4.3vw,19px)}}
+</style>
+</head>
+<body>
+<header>
+<div><div class="eyebrow">Murmuration &nbsp; / &nbsp; The Fjord</div><h1>The Almanac</h1></div>
+<nav id="cameras" aria-label="Camera">
+<button id="flight">Moving</button><button id="shore">From shore</button>
+</nav>
+</header>
+<nav id="days" aria-label="Visit by world date"></nav>
+<main>
+<a id="plate" target="_blank" rel="noopener"><img id="picture" width="3840" height="1600" sizes="94vw" alt=""></a>
+<div class="line"><p aria-live="polite"><span id="time"></span><span id="count"></span></p><a id="png" target="_blank" rel="noopener">Open full size ↗</a></div>
+<div class="choices">
+<nav id="chapters" aria-label="Moment in the visit"></nav>
+<div id="watch"><a id="start">From the beginning</a><a id="now">Continue live ↗</a></div>
+</div>
+</main>
+<footer><p id="about"></p><nav aria-label="More about the flight">__LINKS__</nav></footer>
+<script>
+const year = __VIEWS__
+const options = __OPTIONS__
+const $ = id => document.getElementById(id)
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const labels = {look:'The Witness',middle:'The crossing',answer:'The flock'}
+const descriptions = {
+  look:'A black crow lowers its bill and looks straight out from the rock.',
+  middle:'The open inlet between the two glances.',
+  answer:'The flock takes the shape of a crow’s face above the ridge.',
+}
+const marks = Object.keys(labels)
+const pairs = year.pairs
+const date = tick => new Date((year.epoch + tick / year.rate) * 1000)
+const two = n => String(n).padStart(2,'0')
+const format = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',timeZone:'UTC'})
+const utc = tick => date(tick).toISOString().slice(11,19)
+const elapsed = seconds => two(Math.floor(seconds/60)) + '∶' + two(Math.floor(seconds%60))
+const target = (second, fixed) => 'The%20Fjord.html#' + (fixed ? 'lookout&locked' : 'answer') + '&seed=9801&moment=0&from=' + second
+let visit, mark, camera, address
+function go(i, key, view) {
+  const pair = pairs[Math.max(0,Math.min(i,pairs.length-1))]
+  location.hash = [pair.index,key,view].join('/')
+  read()
+}
+function read() {
+  if (location.hash === address) return
+  address = location.hash
+  const [id, key, view] = location.hash.slice(1).split('/')
+  visit = Math.max(0,pairs.findIndex(item => String(item.index) === id))
+  mark = marks.includes(key) ? key : 'look'
+  camera = ['flight','shore'].includes(view) ? view : motion.matches ? 'shore' : 'flight'
+  const pair = pairs[visit]
+  const moment = pair[mark]
+  const selected = (button,on) => button.setAttribute('aria-pressed',String(on))
+  for (const id of ['flight','shore']) selected($(id),id === camera)
+  pairs.forEach((item,i) => selected($('day-' + item.index),i === visit))
+  for (const key of marks) {
+    selected($(key),key === mark)
+    $(key).querySelector('.time').textContent = elapsed(pair[key]/year.rate-pair.start)
+  }
+  const name = 'almanac/' + [pair.index,mark,camera].join('-')
+  $('png').href = $('plate').href = name + '.png'
+  $('picture').alt = descriptions[mark] + (camera === 'shore' ? ' Fixed camera.' : ' Moving camera.')
+  $('picture').srcset = name + '.webp 960w, ' + name + '.png 3840w'
+  $('picture').src = name + '.webp'
+  $('time').textContent = format.format(date(moment)) + '  ·  ' + utc(moment) + '  ·  World clock'
+  $('count').textContent = 'Visit ' + (visit+1) + ' of ' + pairs.length
+  $('watch').hidden = !options.live
+  if (options.live) {
+    $('now').href = target(moment/year.rate,camera === 'shore')
+    $('start').href = target(pair.start,camera === 'shore')
+  }
+}
+for (const [i,pair] of pairs.entries()) {
+  const button = document.createElement('button')
+  button.id = 'day-' + pair.index
+  button.textContent = format.format(date(pair.look))
+  button.title = button.textContent + ' · ' + utc(pair.look)
+  button.onclick = () => go(i,mark,camera)
+  $('days').append(button)
+}
+for (const key of marks) {
+  const button = document.createElement('button')
+  button.id = key
+  button.innerHTML = '<span class="chapter"></span><span class="time"></span>'
+  button.firstChild.textContent = labels[key]
+  button.onclick = () => go(visit,key,camera)
+  $('chapters').append(button)
+}
+for (const view of ['shore','flight']) $(view).onclick = () => go(visit,mark,view)
+$('about').textContent = 'In a year of simulated flight, the Witness looks straight at us ' + year.visits + ' times. On these ' + pairs.length + ' visits the next great flock looks back. Use ↑ ↓ for dates, ← → for moments and C for the camera.'
+addEventListener('keydown',e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+  const n = marks.indexOf(mark)
+  switch (e.key.toLowerCase()) {
+    case 'arrowup': go(visit-1,mark,camera); break
+    case 'arrowdown': go(visit+1,mark,camera); break
+    case 'arrowleft': go(visit,marks[Math.max(n-1,0)],camera); break
+    case 'arrowright': go(visit,marks[Math.min(n+1,marks.length-1)],camera); break
+    case 'c': go(visit,mark,camera === 'flight' ? 'shore' : 'flight'); break
+    default: return
+  }
+  e.preventDefault()
+})
+addEventListener('hashchange',read)
+read()
+</script>
+</body>
+</html>

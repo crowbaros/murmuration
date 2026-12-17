@@ -1001,6 +1001,8 @@ def gallery(root, pack, programme="witness"):
     crossing = PROGRAMMES["stillness"][0] + ".html"
     related = []
     visit = None
+    if programme in ("answer", "answer-desk"):
+        related.append(("The Almanac.html", "The Almanac"))
     if programme.startswith("long-return"):
         related.append(("One and Many.html", "One and Many"))
     if (

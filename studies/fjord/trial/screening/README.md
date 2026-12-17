@@ -371,6 +371,26 @@ node "$TOOLS/check-witness.mjs" "$OUTPUT" --answer-desk
 
 Each of four films contains 9,600 frames at 60 fps. The camera takes eight samples across a 126° shutter in calm stretches, up to 128 during landing and takeoff, and 64 through the centre of the turn. The screening checks every decoded frame for repeats and compares 191 instants per film with fresh renders. These include both sides of each two-second recording boundary and each change in sampling. See [the live checks](../README.md#keep-the-flock-on-one-screen) for the three players and the positions of the birds.
 
+### The Almanac
+
+Use **The Almanac.html** to find another morning or evening when the flock answers the Witness. The dates belong to the world clock. Try 28 February in the blue haze, 30 March with the light behind the headland or 18 September when the clouds break.
+
+Choose a date with **↑** or **↓**. Use **←** and **→** to move from the look on the rock to the open water and on to the answering flock. **C** changes the camera without changing the time. Select the picture to open the original 3840 × 1600 PNG. Bookmark the page to keep the date, moment and camera together.
+
+With **The Fjord.html** beside the book, **From the beginning** opens live flight about ten seconds before touchdown. **Continue live** joins at the selected picture. Both use WebGL 2. The world keeps going after the flock disperses. A browser preference for reduced motion selects the view from shore in the book and gentle flight in the live player.
+
+Build the book from the trial directory. Use the same native player and pack as the film. The command needs Node, Python and the screening dependencies. It also works without the films.
+
+```sh
+python3 -m screening.almanac "$OUTPUT" --binary "$PLAYER" --pack "$PACK"
+cp screening/check-almanac.mjs "$TOOLS/"
+node "$TOOLS/check-almanac.mjs" "$OUTPUT"
+```
+
+The first run draws 60 stills. Later runs check their digests, the WebP copies, the schedule, the native player and the scene pack. Use `--assemble` to require a complete set. Reassemble the two [sunset films](#the-answer) to link to the book. If a build or the calendar changes, use a fresh directory.
+
+`node screening/year.mjs` searches the first 365 days from the world origin at the start of 2026. It finds a direct look during a landing by following the axis of the bill at 60 Hz. It checks the live pose at the centre of each hold and looks for The Awakening at the next main gathering. It also counts sequences of six main gatherings, first by motif alone, then including direction, flight habit and the number of groups. This is a survey of the flight schedule. It cannot measure how often two passages look alike. Use the [recorded comparison](recurrence.py) for that question.
+
 ### Follow the light
 
 Open **Follow the light.html**. For the first twelve seconds stay with **Catchlight**. When a wingtip reflects the sky, pause with **Space**. Press **C** to step out to **Both eyes**, **Wide** and **From shore** at that instant. Look for the same lowering brow in each view. At frame 922 the glints are gone. At 966 look for the other eye.
