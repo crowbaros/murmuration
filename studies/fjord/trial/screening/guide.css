@@ -518,6 +518,11 @@ footer {
   margin: 0 0 18px;
   max-width: 86ch;
 }
+#pacing .select {
+  width: fit-content;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
 #pacing #gap {
   color: var(--accent);
   font-family: var(--mono);

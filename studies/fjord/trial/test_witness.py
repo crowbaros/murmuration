@@ -317,6 +317,62 @@ class Witness(unittest.TestCase):
                             segment["exposures"], 16 if 600 <= start < 1200 else 8
                         )
 
+    def test_follow_the_light_keeps_one_instant_across_four_cameras(self):
+        for programme, sky in (
+            ("follow", witness.AWAKENING[0]),
+            ("follow-desk", witness.AWAKENING_DESK[0]),
+        ):
+            _, (scene,) = witness.PROGRAMMES[programme]
+            self.assertEqual((scene.size, scene.panels), (sky.size, sky.panels))
+            self.assertEqual(scene.key, "turn")
+            self.assertEqual(
+                [c.key for c in scene.cameras], ["glint", "brow", "wide", "shore"]
+            )
+            self.assertEqual(scene.rate, 60)
+            self.assertEqual(scene.frames, 1920)
+            for view, cue in zip(
+                scene.cameras, ("catchlight", "gaze", "", ""), strict=True
+            ):
+                shot = scene.shot(view)
+                self.assertEqual(shot["cue"], cue)
+                self.assertEqual(shot["locked"], view.key == "shore")
+                self.assertEqual(shot["moment"], 0)
+                self.assertEqual(view.exposures, 1)
+                self.assertTrue(set(dict(view.marks)) <= scene.samples)
+                self.assertEqual(
+                    list(dict(view.marks)), [0, 720, 840, 922, 966, 1194, 1680]
+                )
+                self.assertTrue({0, 95, 96, 1535, 1536, 1919} <= scene.samples)
+                self.assertFalse(
+                    {"exposures", "sampling", "shutter", "natural"} & shot.keys()
+                )
+                for frame in scene.samples:
+                    control = witness.instant(sky.shot(sky.cameras[0]), frame)
+                    control.pop("exposures")
+                    control.pop("shutter")
+                    self.assertEqual(
+                        witness.instant(shot, frame),
+                        dict(control, cue=cue, locked=view.fixed),
+                    )
+
+    def test_the_four_lenses_keep_their_layout_link_without_a_second_sky(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("screening.witness.camera", return_value={}),
+        ):
+            root = Path(tmp)
+            witness.gallery(root, "pack", "follow")
+            single = root / "Follow the light.html"
+            self.assertIn('"companion": null', single.read_text())
+            witness.gallery(root, "pack", "follow-desk")
+            witness.gallery(root, "pack", "follow")
+            desk = root / "Follow the light across displays.html"
+            for page, companion in [(single, desk), (desk, single)]:
+                data = page.read_text()
+                self.assertIn('"matched": false', data)
+                self.assertIn(f'"companion": "{companion.name}"', data)
+                self.assertIn('"visit": null', data)
+
     def test_the_canvas_dimensions_alone_do_not_select_a_screen_layout(self):
         for wide in (witness.AWAKENING_DESK[0], witness.PAIRS[0]):
             single = replace(witness.RETURNS[0], size=wide.size)

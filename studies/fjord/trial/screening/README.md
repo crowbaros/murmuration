@@ -339,6 +339,46 @@ The single picture is 3840 × 1600. In **The Awakening Across Displays.html** a 
 
 Each camera uses eight samples across a 126° shutter and sixteen from 00:10 to 00:20. The checks decode 15,360 frames across the eight films and compare 48 fresh stills per film, including both sides of each recording boundary. For the uneven pair, the check measures each panel separately as well as the whole image. [Follow the birds through the turn](../README.md#keep-the-flock-on-one-screen) and compare single instants from all three Vulkan players. The films show the composition. Live presentation timing needs a separate test.
 
+### Follow the light
+
+Open **Follow the light.html**. For the first twelve seconds stay with **Catchlight**. When a wingtip reflects the sky, pause with **Space**. Press **C** to step out to **Both eyes**, **Wide** and **From shore** at that instant. Look for the same lowering brow in each view. At frame 922 the glints are gone. At 966 look for the other eye.
+
+Each recording follows the same 32 seconds as [The Awakening](#the-awakening). It uses one instant per picture at 60 fps, the sampling used in the [live player](../../native/README.md#follow-the-light-in-the-eyes). The recording clock advances in equal steps regardless of rendering speed. Use the [Wayland trial](../README.md#keep-the-flock-on-one-screen) to measure live delivery.
+
+The films stop. **Continue live** carries the lens and time into the WebGL flight. Try `#turn/720/glint` or `#turn/840/brow`. The lens returns to the wide view by 26 seconds. **From shore** holds a fixed camera at the inlet for the whole visit. A reduced motion preference selects that view when there is no camera in the link. Reduced motion also changes the live flight.
+
+Choose **Across displays** to keep watching at the same instant. In **Follow the light across displays.html**, press **P** twice to see the view on the tall screen. Try `#turn/966/glint/right` there. **One screen** carries the time and lens back to the single picture. For a much slower look at the moving feathers, see [Inside the gaze](#inside-the-gaze).
+
+Start in the trial directory with a fresh output folder. For live links put **The Fjord.html** from a matching [flight build](../../FLIGHT.md#build) there first. The native player and pack in this folder enable the commands at the selected frame. Build both programmes before the last assembly to link the views in both directions.
+
+```sh
+python -m screening.witness "$OUTPUT" --follow --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --follow-desk --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --follow --assemble --pack "$PACK"
+node screening/check-witness.mjs "$OUTPUT" --follow
+node screening/check-witness.mjs "$OUTPUT" --follow-desk
+```
+
+The [control check](#check-the-controls) uses jsdom. The recording check decodes each picture, tests for repeats and compares the film with fresh stills, including the first and last frames on either side of the close move. The two-screen check also compares each covered panel separately.
+
+#### Compare the lenses in 4K
+
+In **Murmuration.html**, try `#film/catchlight/720/unreal`. Pause the film. Choose **Same frame · Both eyes** to pull back at the first glint while keeping the same renderer. Switch to Godot or Native. Choose **Nearest 4K still** and drag the divider over the brow. **View in film** takes you back to the instant of that still. Press **C** in the film to return to the fixed view from shore.
+
+These are optional 3840 × 2160 takes in the [three-player screening](#build-the-screening). Each uses the same world clock as **Follow the light**. The players share the drawing path. The [separate lighting comparison](../../lookout/README.md#compare-four-treatments) uses the editors’ own materials and lights.
+
+Start with Blue hour, the stills and the display captures from the screening build. Use one directory throughout. To add only the two new films and four stills per player, run the commands below in the trial directory. Keep the players and pack the same for all recordings.
+
+```sh
+python3 -m screening.images "$SHOW" --follow --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME"
+python3 -m screening.capture native "$SHOW" --binary "$PLAYER" --pack "$PACK" --films catchlight gaze
+python3 -m screening.capture godot "$SHOW" --godot "$GODOT" --pack "$PACK" --films catchlight gaze
+python3 -m screening.capture unreal "$SHOW" --unreal "$GAME" --pack "$PACK" --films catchlight gaze
+python3 -m screening.build "$SHOW" --films encounter catchlight gaze
+```
+
+To use just Native and Godot, leave out the Unreal recording and the `--unreal` argument. To inspect [live delays](#inspect-a-delay-in-live-flight), add `--playback "$RUN/eyes-live"` to the build after [measuring the two lenses](../README.md#compare-live-players).
+
 ### Inside the gaze
 
 A point of light under the heavy brow breaks into hundreds of moving wings. Follow it to the other eye as the flock blinks. The three cameras share seconds 10 through 20 of [The Awakening](#the-awakening), played over half a minute.
@@ -415,6 +455,8 @@ python3 -m screening.build "$SHOW" --playback "$RUN/playback"
 ```
 
 Open **Live frame times** below the matching films. Each bar gives the longest interval between pictures presented by the virtual compositor in a quarter second of the film. Amber marks an interval above 1.25 frame budgets. The white line follows the film position. Select a bar or **Peak** to pause the moving camera on the nearest recorded frame. With a bar focused, use the arrow keys, Home or End, then press Enter. The film shows the scene at the end of the gap. Its fixed cadence leaves out the delay.
+
+Supply a separate `--repeat-playback DIR` for each further visit in order. Each visit must cover the same selected shots with the same players, pack, warmup, clock offset and refresh rate. Duration can vary. For a film with four visits, a link ending in `/visit-4` restores the last graph along with the paused picture. Try `#film/gaze/922/godot/visit-4`. Changing the visit keeps the film in place. The duration on the selector belongs to the full measurement. Only the stretch shared with the film contributes to the bars and figures.
 
 The [builder](pacing.py) checks the pack, cue origin, actual mode, detail, pipeline counts and summary against the trial logs. It keeps intervals with both presentations inside the measured window and the film. A discarded frame can lengthen a gap. The p99 and counts use every retained interval, before grouping into bars. Their range can be shorter than the full playback trial. Blanks have no measurement. The display compares the same scene time across separate runs. It cannot measure decoding speed or physical scanout.
 

@@ -294,7 +294,79 @@ function commands() {
   }
   w.close()
 }
+function changeLens() {
+  const standard = open('film/encounter/1128')
+  assert.ok(standard.$('lens').hidden)
+  standard.w.close()
+  for (const shot of meta.film.filter((f) => f.lens)) {
+    const other = meta.film.find((f) => f.id === shot.lens)
+    const fixed = open('film/' + shot.id + '/840', true)
+    assert.ok(fixed.$('lens').hidden && fixed.movie.src.endsWith('-shore.mp4'))
+    fixed.w.close()
+    for (const engine of Object.keys(shot.versions)) {
+      const { w, $, movie, click, close, where } = open(
+        'film/' + shot.id + '/922/' + engine + '/dim',
+      )
+      assert.equal($('lens').hidden, !other)
+      if (other) {
+        assert.ok($('lens').textContent.includes(other.title))
+        click('lens')
+        assert.ok(movie.paused && movie.src.endsWith(other.versions[engine].moving.src))
+        assert.ok(where().has('dim') && where().has(other.cue))
+        close(movie.currentTime, 922 / 60)
+        close(where().get('from'), shot.moment + 922 / 60)
+        click('lens')
+        assert.ok(movie.src.endsWith(shot.versions[engine].moving.src))
+        close(movie.currentTime, 922 / 60)
+        click('locked')
+        assert.ok($('lens').hidden)
+        click('locked')
+        assert.ok(!$('lens').hidden)
+        click('plateTab')
+        assert.ok($('lens').hidden)
+      }
+      w.close()
+    }
+  }
+}
+function repeatVisit() {
+  for (const item of meta.film) {
+    const { w, $, movie, click, select, close } = open('film/' + item.id + '/720/godot/dim')
+    assert.equal($('take').parentElement.hidden, !item.repeats)
+    if (item.repeats) {
+      assert.equal($('take').options.length, item.repeats.length + 1)
+      const selected = [item.pacing, ...item.repeats.map((r) => r.pacing)]
+      for (const [i, set] of selected.entries()) {
+        const held = movie.currentTime
+        select('take', String(i))
+        close(movie.currentTime, held)
+        const rows = [...$('lanes').children]
+        for (const [j, sample] of Object.values(set).entries()) {
+          const peak = sample.bars.filter(Boolean).reduce((a, b) => (a[1] >= b[1] ? a : b))
+          assert.ok(rows[j].lastElementChild.textContent.includes(peak[1].toFixed(2) + ' ms'))
+          rows[j].lastElementChild.click()
+          close(movie.currentTime, peak[0] / 60)
+        }
+      }
+      const mark = w.location.hash.slice(1)
+      assert.ok(mark.includes('/visit-' + selected.length))
+      const again = open(mark)
+      assert.equal(again.$('take').selectedIndex, selected.length - 1)
+      close(again.movie.currentTime, movie.currentTime)
+      again.w.close()
+      if (!$('lens').hidden) {
+        click('lens')
+        assert.equal($('take').selectedIndex, selected.length - 1)
+      }
+      select('take', '0')
+      assert.ok(!w.location.hash.includes('/visit-'))
+    }
+    w.close()
+  }
+}
 async function test() {
+  repeatVisit()
+  changeLens()
   commands()
   await details()
   await stillToFilm()

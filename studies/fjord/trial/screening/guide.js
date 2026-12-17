@@ -57,6 +57,7 @@ const state = {
   reference: 'cycles',
   fixed: prefs.matches,
   position: 0,
+  take: 0,
   second: 84,
   visit: 'first',
   speed: 1,
@@ -180,6 +181,7 @@ function address() {
   }
   if ((isClock() || paused) && state.fixed) parts.push('shore')
   if (paused && state.close) parts.push('eyes')
+  if (paused && state.take) parts.push('visit-' + (state.take + 1))
   if ((!isFilm() || paused) && state.dim) parts.push('dim')
   currentHash = '#' + parts.join('/')
   if (location.hash !== currentHash) location.replace(currentHash)
@@ -225,9 +227,33 @@ function inspectGap(engine, sample) {
   $('gap').textContent = note
   if (stage.getBoundingClientRect().top < 0) window.scrollTo(0, 0)
 }
-function showPacing() {
-  const data = isFilm() && entry().pacing
-  $('pacing').hidden = !data
+function showPacing(bookmark) {
+  const item = isFilm() && entry()
+  const select = $('take')
+  select.replaceChildren()
+  select.parentElement.hidden = !item.repeats
+  $('pacing').hidden = !item.pacing
+  state.take = 0
+  if (item.repeats) {
+    const durations = [item.measured, ...item.repeats.map((r) => r.seconds)]
+    for (const [i, seconds] of durations.entries()) {
+      const time = seconds % 60 ? seconds + ' s' : seconds / 60 + ' min'
+      const option = element('option', 'Visit ' + (i + 1) + ' · ' + time)
+      option.value = String(i)
+      select.append(option)
+      if (bookmark?.includes('visit-' + (i + 1))) state.take = i
+    }
+    select.value = String(state.take)
+  }
+  drawPacing(item)
+}
+$('take').onchange = () => {
+  state.take = $('take').selectedIndex
+  drawPacing(entry())
+  if (videos.paused) address()
+}
+function drawPacing(item) {
+  const data = state.take ? item.repeats[state.take - 1].pacing : item.pacing
   const lanes = $('lanes')
   lanes.replaceChildren()
   $('gap').textContent = ''
@@ -829,7 +855,23 @@ function showClock(mark) {
 $('clockTab').hidden = !catalog.clock
 $('second').oninput = (e) => setSecond(Number(e.target.value))
 $('second').onchange = address
+function offerLens(item, fixed) {
+  const lens = $('lens')
+  const target = catalog.film.findIndex((f) => f.id === item.lens)
+  lens.hidden = fixed || target < 0
+  lens.onclick = null
+  if (lens.hidden) return
+  lens.textContent = 'Same frame · ' + catalog.film[target].title + ' ↗'
+  lens.onclick = () => {
+    frame()
+    const mark = [Math.round(state.position * 60), state.engine]
+    if (state.take) mark.push('visit-' + (state.take + 1))
+    if (state.dim) mark.push('dim')
+    show('film', target, true, mark)
+  }
+}
 function offerMatch(item, fixed) {
+  offerLens(item, fixed)
   const link = $('match')
   link.hidden = true
   link.onclick = null
@@ -908,7 +950,7 @@ function show(tab, index, focusShelf = false, bookmark = null) {
   state.index[tab] = index
   notify('')
   for (const name of tabNames) active($(name + 'Tab'), name === tab)
-  showPacing()
+  showPacing(bookmark)
   $('journey').hidden = !isClock()
   $('panelKeys').hidden = true
   $('spanHelp').hidden = true

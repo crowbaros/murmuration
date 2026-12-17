@@ -10,11 +10,11 @@ import numpy as np
 from PIL import Image
 
 from builds import sha
-from shots import DESK_PANELS, DESK_SIZE
+from shots import DESK_PANELS, DESK_SIZE, DUSK
 from visit_trace import STEP
 
 from . import audit, capture, theatre
-from .shots import RATE
+from .shots import FOLLOW_LENSES, FOLLOW_MARKS, RATE
 
 SIZE = 3840, 1600
 PAIR_SIZE = 3840, 1080
@@ -629,7 +629,7 @@ def awakening(natural, desk=False):
         key=key,
         title=title,
         moment=0,
-        start=386529.55,
+        start=DUSK,
         frames=1920,
         rate=60,
         section=120,
@@ -639,6 +639,40 @@ def awakening(natural, desk=False):
         screens=DESK_PANELS if desk else (),
         natural=natural,
         sampling=((600, 1200, 16),),
+    )
+
+
+def follow_light(visit):
+    marks = FOLLOW_MARKS
+    views = (
+        *FOLLOW_LENSES,
+        (
+            "wide",
+            "Wide",
+            "",
+            "Stay with the bill as the face comes apart. One stream of birds twists away above the ridge.",
+        ),
+        (
+            "shore",
+            "From shore",
+            "",
+            "Hold still at the water’s edge. Watch the outline of the flock change against the snow.",
+        ),
+    )
+    stem = "follow-desk" if visit.screens else "follow"
+    cameras = tuple(
+        Camera(f"{stem}-{key}", key, label, cue, key == "shore", marks, caption)
+        for key, label, cue, caption in views
+    )
+    checks = {*visit.checks, *dict(marks), 95, 96, 300, 1320, 1535, 1536}
+    return replace(
+        visit,
+        key="turn",
+        title="Follow the light",
+        cameras=cameras,
+        checks=tuple(sorted(checks)),
+        section=visit.frames,
+        sampling=(),
     )
 
 
@@ -656,6 +690,11 @@ PROGRAMMES = {
     "stillness-portrait": ("The Stillness Portrait", PORTRAIT),
     "awakening": ("The Awakening", AWAKENING),
     "awakening-desk": ("The Awakening Across Displays", AWAKENING_DESK),
+    "follow": ("Follow the light", (follow_light(AWAKENING[0]),)),
+    "follow-desk": (
+        "Follow the light across displays",
+        (follow_light(AWAKENING_DESK[0]),),
+    ),
 }
 COMPANIONS = {
     "long-return": ("long-return-4k", "One screen · 4K"),
@@ -664,6 +703,8 @@ COMPANIONS = {
     "stillness-portrait": ("stillness", "Landscape"),
     "awakening": ("awakening-desk", "Across displays"),
     "awakening-desk": ("awakening", "One screen"),
+    "follow": ("follow-desk", "Across displays"),
+    "follow-desk": ("follow", "One screen"),
 }
 
 
@@ -893,7 +934,7 @@ def gallery(root, pack, programme="witness"):
         visit=visit,
         commands=commands,
         title=title,
-        matched=programme in COMPANIONS,
+        matched=programme in COMPANIONS and len(scenes) == 2,
         companion=companion,
         companionLabel=label,
         crossing=crossing
@@ -925,6 +966,8 @@ def main():
         ("stillness-portrait", "Frame the same pass on a 2160 × 3840 screen"),
         ("awakening", "Watch the flock turn towards the shore at dusk"),
         ("awakening-desk", "Follow the gaze across a landscape and a portrait screen"),
+        ("follow", "Follow the light at normal speed with four cameras"),
+        ("follow-desk", "Follow the same four views across two uneven screens"),
     ):
         selection.add_argument(
             "--" + name,

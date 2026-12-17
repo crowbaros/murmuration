@@ -93,11 +93,12 @@
     <div class="marks" id="marks" aria-label="Moments"></div>
     <a href="The%20Fjord.html" id="resume" target="_blank" rel="noopener">Continue live from here <span>↗</span></a>
   </div>
-  <div class="caption"><p id="description"></p><button id="match" hidden></button><button id="toClock" hidden>View on world clock ↗</button><button id="panorama" hidden>Watch the panorama ↗</button><button id="crossing" hidden>Watch the crossing ↗</button><a target="_blank" rel="noopener" id="direct" href="films/encounter.mp4">Open film ↗</a></div>
+  <div class="caption"><p id="description"></p><button id="lens" hidden></button><button id="match" hidden></button><button id="toClock" hidden>View on world clock ↗</button><button id="panorama" hidden>Watch the panorama ↗</button><button id="crossing" hidden>Watch the crossing ↗</button><a target="_blank" rel="noopener" id="direct" href="films/encounter.mp4">Open film ↗</a></div>
   <section id="shelf" aria-label="Select a study"></section>
   <details id="pacing" hidden>
     <summary>Live frame times <small>4K · 60 Hz</small></summary>
-    <p>Each bar shows the longest gap between pictures in a quarter second of live flight on a virtual Wayland output. Amber marks gaps above 20.83 ms. Blank stretches fall outside the measured flight.</p>
+    <p>Each bar shows the longest gap between pictures in a quarter second of live flight on a virtual Wayland output. Amber marks gaps above 20.83 ms. The figures cover the portion of that visit shown in the film. A blank bar has no measured interval.</p>
+    <label class="select" hidden><select id="take" aria-label="Live playback visit"></select></label>
     <div id="lanes"></div>
     <p id="gap" role="status"></p>
     <p>Choose a bar or a peak to pause the moving camera near that instant. The films show what the player drew. Their fixed cadence leaves out live delays.</p>

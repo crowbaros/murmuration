@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from crossing import BEGIN, COUNT, CROP, HEIGHT, RATE, WIDTH
-from shots import PANELS
+from shots import DUSK, PANELS
 
 
 @dataclass(frozen=True)
@@ -9,7 +9,7 @@ class Film:
     cue: str
     title: str
     caption: str
-    moment: int
+    moment: float
     start: float
     frames: int
     poster: str
@@ -93,7 +93,7 @@ class Plate:
     name: str
     title: str
     cue: str
-    moment: int
+    moment: float
     at: float
     x: float
     y: float
@@ -306,7 +306,46 @@ PANORAMAS = [
         layout="landscape-portrait",
     ),
 ]
-LIBRARY = FILMS + [MOONLIT] + PANORAMAS
+FOLLOW_MARKS = (
+    (0, "Dusk"),
+    (720, "First eye"),
+    (840, "The gaze"),
+    (922, "Blink"),
+    (966, "Far eye"),
+    (1194, "Release"),
+    (1680, "Inlet"),
+)
+
+FOLLOW_LENSES = (
+    (
+        "glint",
+        "Catchlight",
+        "catchlight",
+        "Follow the first glint. Watch the ends of the wings flash silver as the head turns.",
+    ),
+    (
+        "brow",
+        "Both eyes",
+        "gaze",
+        "The brow drops. Look for the brief moment when both eyes close and the wings keep beating.",
+    ),
+)
+
+FOLLOW = [
+    Film(
+        cue,
+        title,
+        caption,
+        DUSK,
+        0,
+        32 * RATE,
+        cue,
+        [(label, frame / RATE) for frame, label in FOLLOW_MARKS],
+    )
+    for _, title, cue, caption in FOLLOW_LENSES
+]
+
+LIBRARY = FILMS + [MOONLIT] + PANORAMAS + FOLLOW
 
 
 def selected(root, include):
@@ -336,6 +375,13 @@ PLATES = [
 ]
 
 MOONLIT_STILL = Plate("moonlit", "Under the Moon", "", MOONLIT.moment, 812, 0.49, 0.44)
+
+FOLLOW_STILLS = [
+    Plate("first-glint", "The first glint", "catchlight", DUSK, 12, 0.5, 0.47),
+    Plate("both-eyes", "The gaze", "gaze", DUSK, 14, 0.24, 0.474),
+    Plate("blink", "Through the blink", "gaze", DUSK, 922 / RATE, 0.755, 0.481),
+    Plate("second-glint", "The far eye", "catchlight", DUSK, 16.1, 0.699, 0.484),
+]
 
 DISPLAYS = [
     ("triple", "Triple 4K"),

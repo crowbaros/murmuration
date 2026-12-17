@@ -48,7 +48,12 @@ def observations(root, summary, run):
     warm, duration = summary["warmup"], summary["seconds"]
     (measured,) = review(table, [mode], RATE, warm, duration, stamps)
     pipelines = validate(
-        measured, (take / "runtime.log").read_text(), run["cue"], warm, duration
+        measured,
+        (take / "runtime.log").read_text(),
+        run["cue"],
+        warm,
+        duration,
+        at=summary.get("at", 0),
     )
     if json.loads(json.dumps(measured)) != panel or pipelines != run["pipelines"]:
         raise ValueError("Live playback records differ from the summary")
@@ -61,7 +66,7 @@ def observations(root, summary, run):
             yield float(row["world_s"]), stamp[0] if stamp is not None else None
 
 
-def attach(films, root, digest):
+def visit(films, root, digest):
     summary = json.loads((root / "summary.json").read_text())
     if summary["pack"] != digest or summary["hz"] != RATE:
         raise ValueError("Expected 60 Hz feedback for the film pack")
@@ -74,7 +79,7 @@ def attach(films, root, digest):
         if engine in runs.setdefault(cue, {}):
             raise ValueError("Repeated live playback trial")
         runs[cue][engine] = run
-    matched = 0
+    matched = {}
     for item in films:
         cue = item["id"]
         if cue not in runs:
@@ -85,7 +90,7 @@ def attach(films, root, digest):
             e in item["versions"] for e in engines
         ):
             raise ValueError("Incomplete film or playback set")
-        item["pacing"] = {
+        matched[cue] = {
             e: peaks(
                 observations(root, summary, runs[cue][e]),
                 item["moment"] + item["at"],
@@ -93,6 +98,37 @@ def attach(films, root, digest):
             )
             for e in engines
         }
-        matched += 1
     if not matched:
         raise ValueError("No films match the supplied playback trial")
+
+    spec = {
+        key: value for key, value in summary.items() if key not in ("runs", "seconds")
+    }
+    spec.setdefault("at", 0)
+    return spec, summary["seconds"], matched
+
+
+def attach(films, root, digest, *, repeats=()):
+    paths = [root, *repeats]
+    if len({p.resolve() for p in paths}) != len(paths):
+        raise ValueError("Expected a separate directory for each playback visit")
+    settings, duration, first = visit(films, root, digest)
+    more = []
+    for path in repeats:
+        other, seconds, sample = visit(films, path, digest)
+        if other != settings or sample.keys() != first.keys():
+            raise ValueError(
+                "The playback visits use different builds, timing or shots"
+            )
+        more.append((seconds, sample))
+    for item in films:
+        cue = item["id"]
+        if cue in first:
+            item["pacing"] = first[cue]
+            item["measured"] = duration
+            item.pop("repeats", None)
+            if more:
+                item["repeats"] = [
+                    {"seconds": seconds, "pacing": graphs[cue]}
+                    for seconds, graphs in more
+                ]

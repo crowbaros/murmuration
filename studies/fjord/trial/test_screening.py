@@ -32,6 +32,67 @@ from screening.shots import (
 
 
 class Screening(unittest.TestCase):
+    def test_two_lenses_keep_the_flock_clock_and_both_shore_recordings(self):
+        from playback import MOMENTS
+        from screening.witness import PROGRAMMES
+
+        (_, (show,)) = PROGRAMMES["follow"]
+        cameras = {view.cue: view for view in show.cameras if view.cue}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lenses = list(selected(root, ["gaze", "catchlight"]))
+            self.assertEqual({f.name for f in lenses}, set(cameras))
+            self.assertEqual(len(lenses), 2)
+            self.assertEqual(list(selected(root, None)), FILMS)
+            for film in lenses:
+                with self.subTest(lens=film.name):
+                    self.assertEqual(film.moment, MOMENTS[film.cue])
+                    self.assertEqual(film.start, 0)
+                    self.assertEqual(film.moment + film.start, show.moment + show.start)
+                    self.assertEqual(film.frames, show.frames)
+                    self.assertEqual(film.title, cameras[film.cue].label)
+                    self.assertEqual(
+                        tuple((round(t * RATE), name) for name, t in film.marks),
+                        cameras[film.cue].marks,
+                    )
+                    self.assertFalse(film.native_only)
+                    self.assertEqual(renderers(root, film), ["native", "godot"])
+                    for fixed in (False, True):
+                        request = film.shot(fixed)
+                        self.assertEqual(request["locked"], fixed)
+                        self.assertEqual(request["cue"], film.cue)
+                        self.assertEqual(
+                            (request["width"], request["height"]), (3840, 2160)
+                        )
+                        self.assertEqual(request["fps"], 60)
+
+    def test_optional_eye_stills_return_to_the_right_lens_and_frame(self):
+        expected = {"gaze": [840, 922], "catchlight": [720, 966]}
+        with tempfile.TemporaryDirectory() as tmp, patch("screening.build.images"):
+            root = Path(tmp)
+            (root / "stills").mkdir()
+            self.assertEqual(len(list(stills(root, {}))), len(PLATES))
+            centres = {
+                "first-glint": (1920, 1015),
+                "second-glint": (2686, 1045),
+                "both-eyes": (922, 1023),
+                "blink": (2898, 1038),
+            }
+            for name in centres:
+                (root / "stills" / f"{name}-native.png").touch()
+            plates = list(stills(root, {}))[len(PLATES) :]
+            self.assertEqual(len(plates), 4)
+            for plate in plates:
+                for fraction, extent, eye in zip(
+                    plate["focus"], plate["size"], centres[plate["id"]], strict=True
+                ):
+                    self.assertAlmostEqual(fraction * extent, eye, delta=24)
+            for cue, frames in expected.items():
+                batch = [p for p in plates if p["cue"] == cue]
+                self.assertEqual(sorted(round(p["at"] * RATE) for p in batch), frames)
+                (film,) = selected(root, [cue])
+                self.assertTrue(all(p["moment"] == film.moment for p in batch))
+
     def test_open_flight_still_is_optional_and_never_overwrites_a_picture(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

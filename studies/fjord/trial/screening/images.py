@@ -14,7 +14,7 @@ from builds import sha
 from godot_batch import run_batch
 from measure import godot_command, wayland
 
-from .shots import FILMS, MOONLIT_STILL, PLATES, RATE
+from .shots import FILMS, FOLLOW_STILLS, MOONLIT_STILL, PLATES, RATE
 
 SIZE = (3840, 2160)
 TURNS = {
@@ -107,6 +107,14 @@ def turns(scene):
         camera.close()
 
 
+def series_name(plates):
+    if MOONLIT_STILL in plates:
+        return "moonlit"
+    if plates == FOLLOW_STILLS:
+        return "follow"
+    return "plates"
+
+
 def unreal_stills(args, plates):
     folder = args.output / "stills"
     folder.mkdir(exist_ok=True)
@@ -126,7 +134,7 @@ def unreal_stills(args, plates):
                 "png": str(picture),
             }
         )
-    name = "moonlit" if MOONLIT_STILL in plates else "plates"
+    name = series_name(plates)
     report = args.output / "logs" / (name + "-unreal.log")
     with (
         tempfile.TemporaryDirectory() as tmp,
@@ -185,7 +193,7 @@ def capture(args, plates):
     ):
         path = Path(tmp) / "shots.json"
         path.write_text(json.dumps(jobs))
-        name = "moonlit" if MOONLIT_STILL in plates else "plates"
+        name = series_name(plates)
         report = args.output / "logs" / (name + ".log")
         with report.open("w") as log:
             run_batch(
@@ -211,7 +219,13 @@ def main():
     cli.add_argument("--cycles", type=Path)
     for key in ("binary", "godot", "pack"):
         cli.add_argument("--" + key, type=Path)
-    cli.add_argument(
+    subject = cli.add_mutually_exclusive_group()
+    subject.add_argument(
+        "--follow",
+        action="store_true",
+        help="Only the four close views of the flock at dusk",
+    )
+    subject.add_argument(
         "--moonlit", action="store_true", help="Only the open flight under the Moon"
     )
     mode = cli.add_mutually_exclusive_group()
@@ -220,16 +234,21 @@ def main():
     args = cli.parse_args()
     args.output = args.output.resolve()
     (args.output / "logs").mkdir(parents=True, exist_ok=True)
-    if args.moonlit and (args.eyes_only or args.cycles):
-        cli.error("The open flight has no eye track or Cycles reference")
-    plates = [MOONLIT_STILL] if args.moonlit else PLATES
+    extra = args.moonlit or args.follow
+    if extra and (args.eyes_only or args.cycles):
+        cli.error("The additional stills have no crop track or Cycles reference")
+    plates = PLATES
+    if args.moonlit:
+        plates = [MOONLIT_STILL]
+    if args.follow:
+        plates = FOLLOW_STILLS
     if args.unreal_only:
         if not args.unreal or not args.pack:
             cli.error("Supply --unreal and --pack to draw Unreal stills")
         args.pack = args.pack.resolve()
         unreal_stills(args, plates)
         return
-    if not args.scene and not args.moonlit:
+    if not args.scene and not extra:
         cli.error("Supply --scene to compute eye tracks")
     if not args.eyes_only:
         for key in ("binary", "godot", "pack"):
@@ -239,7 +258,7 @@ def main():
         capture(args, plates)
         if args.unreal:
             unreal_stills(args, plates)
-    if args.moonlit:
+    if extra:
         return
     data = dict(turns(args.scene.resolve()))
     (args.output / "eyes.json").write_text(

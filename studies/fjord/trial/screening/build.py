@@ -15,7 +15,17 @@ from walls import CASES
 
 from . import clock, pacing
 from .capture import verify
-from .shots import DISPLAYS, LIBRARY, MOONLIT_STILL, PLATES, RATE, renderers, selected
+from .shots import (
+    DISPLAYS,
+    FOLLOW,
+    FOLLOW_STILLS,
+    LIBRARY,
+    MOONLIT_STILL,
+    PLATES,
+    RATE,
+    renderers,
+    selected,
+)
 
 HERE = Path(__file__).resolve().parent
 POSTER_TIMES = {
@@ -23,6 +33,8 @@ POSTER_TIMES = {
     "watch": 840,
     "wide-pass": 34.3,
     "moonlit": 812,
+    "gaze": 14,
+    "catchlight": 12,
     "mixed-bank": 40,
 }
 
@@ -167,6 +179,8 @@ def reels(root, include, art, digests):
         if film.layout:
             row["windows"] = film.windows
             row["layout"] = film.layout
+        if film in FOLLOW:
+            row["lens"] = next(other.name for other in FOLLOW if other != film)
         if film.name in POSTER_TIMES:
             at = round(POSTER_TIMES[film.name] - film.start, 6)
             art[film.poster] = poster(root / versions["native"]["moving"]["src"], at)
@@ -196,8 +210,11 @@ def images(root, files, key, size, art):
 
 def stills(root, art):
     plates = [*PLATES]
-    if any((root / "stills").glob(f"{MOONLIT_STILL.name}-*.png")):
-        plates.append(MOONLIT_STILL)
+    for group in ([MOONLIT_STILL], FOLLOW_STILLS):
+        if any(
+            path for p in group for path in (root / "stills").glob(f"{p.name}-*.png")
+        ):
+            plates.extend(group)
     for plate in plates:
         files = {name: f"stills/{plate.name}-{name}.png" for name in renderers(root)}
         cycles = f"stills/{plate.name}-cycles.png"
@@ -304,7 +321,9 @@ def companions(root, folder, digest):
     return result
 
 
-def build(root, include, playback=None, players=None):
+def build(root, include, playback=None, players=None, *, repeats=()):
+    if repeats and playback is None:
+        raise ValueError("Supply the first playback trial before adding repeats")
     art = {}
     digests = set()
     catalog = {
@@ -314,7 +333,7 @@ def build(root, include, playback=None, players=None):
     }
     (digest,) = digests
     if playback is not None:
-        pacing.attach(catalog["film"], playback, digest)
+        pacing.attach(catalog["film"], playback, digest, repeats=repeats)
     catalog["player"] = has_player(root, digest)
     if players is not None:
         if not catalog["player"]:
@@ -367,6 +386,19 @@ if __name__ == "__main__":
     cli.add_argument(
         "--playback", type=Path, help="4K60 Wayland playback trial directory"
     )
+    cli.add_argument(
+        "--repeat-playback",
+        type=Path,
+        action="append",
+        default=[],
+        help="Another visit with the same players, pack and camera cues",
+    )
     cli.add_argument("--players", type=Path, help="Adjacent local launcher directory")
     args = cli.parse_args()
-    build(args.output, args.films, args.playback, args.players)
+    build(
+        args.output,
+        args.films,
+        args.playback,
+        args.players,
+        repeats=args.repeat_playback,
+    )

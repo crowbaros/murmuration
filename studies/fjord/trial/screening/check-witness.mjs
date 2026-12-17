@@ -15,6 +15,8 @@ const names = {
   stillness: 'The Stillness',
   'stillness-portrait': 'The Stillness Portrait',
   iris: 'Inside the gaze',
+  follow: 'Follow the light',
+  'follow-desk': 'Follow the light across displays',
   awakening: 'The Awakening',
   'awakening-desk': 'The Awakening Across Displays',
 }
@@ -25,8 +27,9 @@ const portrait = programme === 'stillness-portrait'
 const stillness = portrait || programme === 'stillness'
 const uhd = programme === 'long-return-4k'
 const long = uhd || programme === 'long-return'
-const desk = programme === 'awakening-desk'
-const awakening = desk || programme === 'awakening'
+const desk = programme.endsWith('-desk')
+const follow = programme === 'follow' || programme === 'follow-desk'
+const awakening = programme === 'awakening-desk' || programme === 'awakening'
 const pair = desk || programme === 'pair' || programme === 'long-return'
 const timeline = long || stillness
 const matched = timeline || awakening
@@ -37,6 +40,8 @@ const companions = {
   'stillness-portrait': ['stillness', 'Landscape'],
   awakening: ['awakening-desk', 'Across displays'],
   'awakening-desk': ['awakening', 'One screen'],
+  follow: ['follow-desk', 'Across displays'],
+  'follow-desk': ['follow', 'One screen'],
 }
 const [other, sideLabel] = companions[programme] || []
 const otherFile = names[other] + '.html'
@@ -57,6 +62,12 @@ function cameras(chapter, stem) {
   ]
 }
 function programmeShots() {
+  if (follow)
+    return ['glint', 'brow', 'wide', 'shore'].map((view) => [
+      'turn',
+      view,
+      programme + '-' + view,
+    ])
   if (iris) return ['brow', 'glint', 'shore'].map((view) => ['turn', view, view])
   if (awakening) {
     const suffix = desk ? '-desk' : ''
@@ -178,11 +189,19 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     w.document.body.classList.contains('portrait'),
     portrait || (desk && panel === 'right'),
   )
-  if (awakening) {
+  if (awakening || follow) {
     assert.deepEqual([shot.width, shot.height], desk ? [3424, 2560] : [3840, 1600])
     assert.equal(shot.moment, 0)
     assert.equal(shot.at, 386529.55)
-    assert.equal(shot.cue, lens === 'shore' ? 'lookout' : '')
+    if (follow) {
+      assert.equal(shot.cue, { glint: 'catchlight', brow: 'gaze', wide: '', shore: '' }[lens])
+      assert.equal(shot.locked, lens === 'shore')
+      assert.equal(shot.frames, 1920)
+      assert.equal(shot.exposures, undefined)
+      assert.equal(shot.sampling, undefined)
+      assert.equal(el('cameras').children.length, 4)
+      assert.equal(el('steps').children.length, 7)
+    } else assert.equal(shot.cue, lens === 'shore' ? 'lookout' : '')
     assert.equal(el('desk').hidden, !desk || !!panel)
     if (desk) {
       assert.deepEqual(shot.panels, [
@@ -199,9 +218,9 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     assert.deepEqual([shot.width, shot.height], portrait ? [2160, 3840] : [3840, 2160])
   if (uhd) assert.deepEqual([shot.width, shot.height], [3840, 2160])
   if (el('companion').hidden) {
-    assert(!matched || !present(otherFile))
+    assert(!other || !present(otherFile))
   } else {
-    assert(matched && present(otherFile))
+    assert(other && present(otherFile))
     assert.equal(el('companion').textContent, sideLabel + ' ↗')
     assert.equal(fileURLToPath(el('companion').href), path.resolve(folder, otherFile))
     assert.equal(el('companion').hash, '#' + [chapter, n, lens].join('/'))
@@ -263,6 +282,7 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     assert.equal(clock.options.portrait, undefined)
   }
   assert.equal(Boolean(clock.options.cue), Boolean(shot.cue))
+  if (follow) assert.equal(clock.options.cue?.observe, shot.cue || undefined)
   assert.equal(clock.options.locked, shot.locked)
   assert.equal(clock.options.natural, Boolean(shot.natural))
   assert.equal(Boolean(shot.natural), chapter === 'open')
@@ -357,6 +377,15 @@ for (const [chapter, lens, stem] of shots) {
     meta()
     const test = (n, paused) => verify(e, chapter, lens, stem, shot, n, paused)
     test(0)
+    if (follow) {
+      go(922)
+      key('s')
+      test(922)
+      for (const n of [95, 96, 300, 1320, 1535, 1536]) {
+        go(n)
+        test(n)
+      }
+    }
     if (matched) {
       assert.equal(shot.frames, awakening ? 1920 : stillness ? 1440 : 10800)
       const anchor = awakening ? 840 : stillness ? 720 : 8174
@@ -402,11 +431,12 @@ for (const [chapter, lens, stem] of shots) {
       key('p')
       assert(video.running)
       verify(e, chapter, lens, stem, shot, 1515, false, 'left')
-      key('c')
-      meta()
-      assert.equal(el('scene').dataset.panel, 'left')
-      key('c')
-      meta()
+      const lenses = el('cameras').children.length
+      for (let i = 0; i < lenses; i++) {
+        key('c')
+        meta()
+        assert.equal(el('scene').dataset.panel, 'left')
+      }
       el('run').click()
       verify(e, chapter, lens, stem, shot, 1515, true, 'left')
       key('p')
@@ -485,6 +515,13 @@ for (const [chapter, lens, stem] of shots) {
 function replayLinks() {
   const first = shots[0][0]
   const shore = ['', true, '#' + first + '/0/shore']
+  if (follow)
+    return [
+      shore,
+      ['#turn/720/glint', true, '#turn/720/glint'],
+      ['#unknown/966/detail', false, '#turn/966/glint'],
+      ['#turn/1960/brow/right', false, '#turn/1919/brow' + (desk ? '/right' : '')],
+    ]
   if (iris)
     return [
       shore,
