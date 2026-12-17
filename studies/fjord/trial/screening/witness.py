@@ -643,6 +643,9 @@ def awakening(natural, desk=False):
     )
 
 
+BREACH = 43362
+
+
 def answer(desk=False):
     stem = "answer-desk" if desk else "answer"
     marks = (
@@ -722,6 +725,55 @@ def answer(desk=False):
             (7560, 8400, 64),
             (8400, 8760, 16),
         ),
+        later=(
+            (19776, "The Inversion"),
+            (32408, "The Stillness"),
+            (BREACH, "The Leviathan"),
+            (58340, "The Feather"),
+            (68494, "Moonlight"),
+        ),
+        later_exposures=64,
+    )
+
+
+def leviathan():
+    evening = answer()
+    moving, shore = evening.cameras
+    centre = 12 * evening.rate
+    marks = (
+        (0, "The bank"),
+        (360, "Ascent"),
+        (centre, "Breach"),
+        (1038, "The turn"),
+        (1362, "Rain"),
+    )
+    checks = {*dict(marks), 181, 435, 586, 664, 792, 894, 1155, 1281, 1439}
+    return replace(
+        evening,
+        key="leviathan",
+        title=dict(evening.later)[BREACH],
+        start=evening.start + (BREACH - centre) / evening.rate,
+        frames=2 * centre,
+        checks=tuple(sorted(checks)),
+        cameras=(
+            replace(
+                moving,
+                name="leviathan",
+                marks=marks,
+                caption="Follow the dark bank up past the trees. Watch a fluke turn above the ridge as the first birds fall away from the belly.",
+                exposures=evening.later_exposures,
+            ),
+            replace(
+                shore,
+                name="leviathan-shore",
+                marks=marks,
+                caption="Stay with the empty rock. Look just above the far peak for the long fin and the light showing through it.",
+                exposures=evening.later_exposures,
+            ),
+        ),
+        sampling=(),
+        later=(),
+        later_exposures=None,
     )
 
 
@@ -774,6 +826,7 @@ PROGRAMMES = {
     "awakening": ("The Awakening", AWAKENING),
     "awakening-desk": ("The Awakening Across Displays", AWAKENING_DESK),
     "answer": ("The Answer", (answer(),)),
+    "leviathan": ("The Leviathan", (leviathan(),)),
     "answer-desk": ("The Answer Across Displays", (answer(desk=True),)),
     "follow": ("Follow the light", (follow_light(AWAKENING[0]),)),
     "follow-desk": (
@@ -998,13 +1051,18 @@ def gallery(root, pack, programme="witness"):
         name = PROGRAMMES[other][0] + ".html"
         if (root / name).is_file():
             companion = name
-    crossing = PROGRAMMES["stillness"][0] + ".html"
+    crossing = None
     related = []
     visit = None
     if programme in ("answer", "answer-desk"):
+        crossing = "The Leviathan.html"
         related.append(("The Almanac.html", "The Almanac"))
         related.append(("Sunset Horizons.html", "Sunset Horizons"))
+    if programme == "leviathan":
+        related.append(("The Answer.html", "The Answer"))
+        related.append(("The Answer Across Displays.html", "Across displays"))
     if programme.startswith("long-return"):
+        crossing = "The Stillness.html"
         related.append(("One and Many.html", "One and Many"))
     if (
         programme.startswith(("long-return", "stillness"))
@@ -1029,9 +1087,7 @@ def gallery(root, pack, programme="witness"):
         matched=programme in COMPANIONS and len(scenes) == 2,
         companion=companion,
         companionLabel=label,
-        crossing=crossing
-        if all(s.later for s in scenes) and (root / crossing).is_file()
-        else None,
+        crossing=crossing if crossing and (root / crossing).is_file() else None,
     )
 
 
@@ -1060,6 +1116,7 @@ def main():
         ("awakening-desk", "Follow the gaze across a landscape and a portrait screen"),
         ("answer", "Watch the Witness and the flock turn on the same evening"),
         ("answer-desk", "Follow the sunset from a landscape to a portrait screen"),
+        ("leviathan", "Watch the breach on the same evening in ultrawide"),
         ("follow", "Follow the light at normal speed with four cameras"),
         ("follow-desk", "Follow the same four views across two uneven screens"),
     ):

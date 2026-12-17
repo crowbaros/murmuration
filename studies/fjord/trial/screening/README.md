@@ -358,6 +358,16 @@ Press **C** to stay by the rock at the same instant. **Space** plays or pauses a
 
 **Across displays** opens **The Answer Across Displays.html**. Look for the single bird low on the left, then for the head of the flock above the falls on the right. **P** selects the lower landscape panel, the tall panel or the whole desk. Both films use the [same two screen rectangles](#the-awakening) as the earlier dusk visit. The still and the browser view keep the selected crop. The [native player](../../native/README.md#the-answer) uses the actual Wayland layout.
 
+Open **Beyond the film** for five later moments on the same evening. The pictures keep the selected camera. Each link opens the live scene twelve seconds before the picture, with the same panel selection. Without the WebGL page it opens the full PNG.
+
+| Elapsed | Look for |
+| --- | --- |
+| 05:29.60 | Two streams thread past each other in the low light. |
+| 09:00.13 | Follow the cyan feather through the suspended flock. |
+| 12:02.70 | A whale turns above the cloud. |
+| 16:12.33 | Wind parts the barbs of a feather. |
+| 19:01.56 | A loose flock crosses the ridge under the moon. |
+
 From the trial directory, use a fresh output folder. For live links, put the matching **The Fjord.html** in it first. Include **fjord** and **Fjord.pack** there to see the commands to resume flight or save a still. Install jsdom in the [tools directory](#check-the-controls) for the last two checks.
 
 ```sh
@@ -369,7 +379,22 @@ node "$TOOLS/check-witness.mjs" "$OUTPUT" --answer
 node "$TOOLS/check-witness.mjs" "$OUTPUT" --answer-desk
 ```
 
-Each of four films contains 9,600 frames at 60 fps. The camera takes eight samples across a 126° shutter in calm stretches, up to 128 during landing and takeoff, and 64 through the centre of the turn. The screening checks every decoded frame for repeats and compares 191 instants per film with fresh renders. These include both sides of each two-second recording boundary and each change in sampling. See [the live checks](../README.md#keep-the-flock-on-one-screen) for the three players and the positions of the birds.
+Each of four films contains 9,600 frames at 60 fps. The camera takes eight samples across a 126° shutter in calm stretches, up to 128 during landing and takeoff, and 64 through the centre of the turn. The screening checks every decoded frame for repeats and compares 191 instants per film with fresh renders. These include both sides of each two-second recording boundary and each change in sampling. Each of the five later pictures uses 64 samples and has its own digest outside the recording. See [the live checks](../README.md#keep-the-flock-on-one-screen) for the three players and the positions of the birds.
+
+### The Leviathan
+
+In the staggered layout, some of the whale passes through the space above the landscape panel. Choose **Watch The Leviathan in ultrawide** below the five pictures to see the entire breach. The film holds the camera choice and opens on a single 3840 × 1600 frame. Try **C** as the fluke turns. From shore, the rock stays in the foreground.
+
+Record both angles in the same folder as [The Answer](#the-answer). Assemble the two earlier pages again to make the link appear.
+
+```sh
+python -m screening.witness "$OUTPUT" --leviathan --binary "$PLAYER" --pack "$PACK"
+python -m screening.witness "$OUTPUT" --answer --assemble --pack "$PACK"
+python -m screening.witness "$OUTPUT" --answer-desk --assemble --pack "$PACK"
+node "$TOOLS/check-witness.mjs" "$OUTPUT" --leviathan
+```
+
+The film begins 11 minutes and 50.70 seconds into the evening. It runs for 24 seconds at 60 fps with 64 samples across a 126° shutter. Frame 720 matches the third picture in **Beyond the film** on the single screen. The clock runs on past the last frame with **Continue live**.
 
 ### Sunset Horizons
 

@@ -9,6 +9,7 @@ const folder = process.argv[2]
 const names = {
   witness: 'The Witness',
   answer: 'The Answer',
+  leviathan: 'The Leviathan',
   'answer-desk': 'The Answer Across Displays',
   returns: 'The Return',
   pair: 'Into the light',
@@ -26,6 +27,7 @@ const programme = Object.keys(names).find((k) => process.argv.includes('--' + k)
 const title = names[programme]
 const iris = programme === 'iris'
 const answer = programme === 'answer' || programme === 'answer-desk'
+const leviathan = programme === 'leviathan'
 const portrait = programme === 'stillness-portrait'
 const stillness = portrait || programme === 'stillness'
 const uhd = programme === 'long-return-4k'
@@ -68,6 +70,7 @@ function cameras(chapter, stem) {
 }
 function programmeShots() {
   if (answer) return cameras('answer', programme)
+  if (leviathan) return cameras('leviathan', programme)
   if (follow)
     return ['glint', 'brow', 'wide', 'shore'].map((view) => [
       'turn',
@@ -195,14 +198,25 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     w.document.body.classList.contains('portrait'),
     portrait || (desk && panel === 'right'),
   )
-  if (answer) {
-    assert.equal(shot.at, 1810528)
-    assert.equal(shot.frames, 9600)
+  if (answer || leviathan) {
+    assert.equal(shot.at, leviathan ? 1811238.7 : 1810528)
+    assert.equal(shot.frames, leviathan ? 1440 : 9600)
     assert.equal(shot.cue, lens === 'flight' ? 'answer' : 'lookout')
     assert.equal(shot.locked, lens === 'shore')
     assert.equal(shot.shutter, 126)
     assert.equal(el('cameras').children.length, 2)
-    assert.equal(el('steps').children.length, 7)
+    assert.equal(el('steps').children.length, leviathan ? 5 : 7)
+    if (leviathan) {
+      assert.equal(shot.exposures, 64)
+      for (const title of [names.answer, names['answer-desk']]) {
+        const file = title + '.html'
+        const link = [...el('related').querySelectorAll('a')].find(
+          (a) => fileURLToPath(a.href) === path.resolve(folder, file),
+        )
+        assert.equal(!!link, present(file))
+        if (link) assert.equal(link.hash, '#answer/0/' + lens)
+      }
+    }
   }
   if (awakening || follow) {
     assert.equal(shot.at, 386529.55)
@@ -216,7 +230,7 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
       assert.equal(el('steps').children.length, 7)
     } else assert.equal(shot.cue, lens === 'shore' ? 'lookout' : '')
   }
-  if (awakening || follow || answer) {
+  if (awakening || follow || answer || leviathan) {
     assert.deepEqual([shot.width, shot.height], desk ? [3424, 2560] : [3840, 1600])
     assert.equal(shot.moment, 0)
     assert.equal(el('desk').hidden, !desk || !!panel)
@@ -299,28 +313,35 @@ function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
     assert.equal(clock.options.portrait, undefined)
   }
   assert.equal(Boolean(clock.options.cue), Boolean(shot.cue))
-  if (follow || (answer && !shot.locked))
+  if (follow || ((answer || leviathan) && !shot.locked))
     assert.equal(clock.options.cue?.observe, shot.cue || undefined)
-  if (answer && shot.locked) assert.equal(clock.options.cue.watch.lookout, 0)
+  if ((answer || leviathan) && shot.locked) assert.equal(clock.options.cue.watch.lookout, 0)
   assert.equal(clock.options.locked, shot.locked)
   assert.equal(clock.options.natural, Boolean(shot.natural))
   assert.equal(Boolean(shot.natural), chapter === 'open')
-  const following = long ? [20505, 30629, 43795, 55295, 67351] : []
+  const following = long
+    ? [20505, 30629, 43795, 55295, 67351]
+    : answer
+      ? [19776, 32408, 43362, 58340, 68494]
+      : []
   const later = [...el('later').children]
-  assert.equal(el('beyond').hidden, !long)
+  assert.equal(el('beyond').hidden, !following.length)
   assert.equal(later.length, following.length)
-  const pass = 'The Stillness.html'
-  assert.equal(el('crossing').hidden, !long || !present(pass))
+  const pass = answer ? 'The Leviathan.html' : 'The Stillness.html'
+  assert.equal(el('crossing').hidden, !following.length || !present(pass))
   if (!el('crossing').hidden) {
     assert.equal(fileURLToPath(el('pass').href), path.resolve(folder, pass))
-    assert.equal(el('pass').hash, '#' + [shot.natural ? 'open' : 'still', 0, lens].join('/'))
-    assert(el('pass').textContent.includes(shot.natural ? 'Open Sky' : 'The Stillness'))
+    const key = answer ? 'leviathan' : shot.natural ? 'open' : 'still'
+    assert.equal(el('pass').hash, '#' + [key, 0, lens].join('/'))
+    const label = answer ? 'The Leviathan' : shot.natural ? 'Open Sky' : 'The Stillness'
+    assert(el('pass').textContent.includes(label))
   }
   for (const [i, link] of later.entries()) {
     const name = stem + '-' + following[i]
     assert(link.querySelector('img').src.endsWith('/thumbs/' + name + '.webp'))
     assert(present('thumbs/' + name + '.webp') && present('stills/' + name + '.png'))
-    if (i === 3) assert.equal(link.textContent.includes('The Passage'), !shot.natural)
+    if (answer && i === 2) assert(link.textContent.includes('The Leviathan'))
+    if (long && i === 3) assert.equal(link.textContent.includes('The Passage'), !shot.natural)
     if (browser) {
       const destination = new URL(link.href)
       assert.equal(destination.pathname, url.pathname)
@@ -396,9 +417,12 @@ for (const [chapter, lens, stem] of shots) {
     meta()
     const test = (n, paused) => verify(e, chapter, lens, stem, shot, n, paused)
     test(0)
-    if (answer) {
+    if (answer || leviathan) {
       const other = shots.find(([, key]) => key !== lens)
-      for (const n of [610, 1104, 1647, 3400, 7800, 7989, 8070, 8071]) {
+      const marks = leviathan
+        ? [0, 360, 720, 1038, 1362]
+        : [610, 1104, 1647, 3400, 7800, 7989, 8070, 8071]
+      for (const n of marks) {
         go(n)
         key('c')
         meta()
@@ -407,7 +431,7 @@ for (const [chapter, lens, stem] of shots) {
         meta()
         test(n)
       }
-      for (const n of shot.sampling.flatMap(([a, b]) => [a - 1, a, b - 1, b])) {
+      for (const n of (shot.sampling || []).flatMap(([a, b]) => [a - 1, a, b - 1, b])) {
         go(n)
         test(n)
       }
@@ -557,6 +581,12 @@ function replayLinks() {
       ['#answer/1104/shore', false, '#answer/1104/shore'],
       ['#unknown/610/other', false, '#answer/610/flight'],
       ['#answer/9600/flight/right', false, '#answer/9599/flight' + (desk ? '/right' : '')],
+    ]
+  if (leviathan)
+    return [
+      shore,
+      ['#leviathan/720/flight', true, '#leviathan/720/flight'],
+      ['#leviathan/1440/shore/right', false, '#leviathan/1439/shore'],
     ]
   if (follow)
     return [

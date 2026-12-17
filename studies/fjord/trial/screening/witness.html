@@ -864,12 +864,18 @@
         $('beyond').hidden = !c.later.length
         $('lead').hidden = !options.live
         if (options.crossing) {
-          const sky = film.natural ? 'open' : 'still'
+          const sunset = chapter === 'answer'
+          const sky = sunset ? 'leviathan' : film.natural ? 'open' : 'still'
           $('crossing').hidden = false
           $('pass').href = options.crossing + query + '#' + [sky, 0, c.key].join('/')
-          $('pass').textContent =
-            (film.natural ? 'Watch the crossing in Open Sky' : 'Watch The Stillness') +
-            ' in 4K · 24 seconds ↗'
+          $('pass').textContent = sunset
+            ? 'Watch The Leviathan in ultrawide · 24 seconds ↗'
+            : (film.natural ? 'Watch the crossing in Open Sky' : 'Watch The Stillness') +
+              ' in 4K · 24 seconds ↗'
+        }
+        if (chapter === 'leviathan') {
+          for (const link of $('related').querySelectorAll('a[href*="The%20Answer"]'))
+            link.hash = '#answer/0/' + c.key
         }
         for (const p of c.later) {
           const link = document.createElement('a')

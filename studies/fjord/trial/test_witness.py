@@ -386,6 +386,38 @@ class Witness(unittest.TestCase):
         for source, target in (("answer", "answer-desk"), ("answer-desk", "answer")):
             self.assertEqual(witness.COMPANIONS[source][0], target)
 
+    def test_the_evening_continues_with_the_same_camera_and_panels(self):
+        frames = [19776, 32408, 43362, 58340, 68494]
+        for code in ("answer", "answer-desk"):
+            _, (scene,) = witness.PROGRAMMES[code]
+            self.assertEqual([n for n, _ in scene.later], frames)
+            self.assertTrue(scene.samples.isdisjoint(frames))
+            for view in scene.cameras:
+                plan = scene.shot(view)
+                first = witness.instant(plan, 0)
+                for n, shot in scene.later_shots(view).items():
+                    self.assertEqual(
+                        shot, dict(first, at=1810528 + n / 60, exposures=64)
+                    )
+                    with self.assertRaises(ValueError):
+                        witness.instant(plan, n)
+
+    def test_leviathan_opens_twelve_seconds_before_the_same_breach(self):
+        title, (scene,) = witness.PROGRAMMES["leviathan"]
+        _, (evening,) = witness.PROGRAMMES["answer"]
+        self.assertEqual(dict(evening.later)[43362], title)
+        self.assertEqual((scene.frames, scene.rate), (1440, 60))
+        self.assertEqual((scene.size, scene.panels), ((3840, 1600), []))
+        self.assertFalse(scene.later)
+        for source, view in zip(evening.cameras, scene.cameras, strict=True):
+            self.assertEqual(view.key, source.key)
+            self.assertEqual(
+                evening.later_shots(source)[43362],
+                witness.instant(scene.shot(view), 720),
+            )
+            self.assertEqual(dict(view.marks)[720], "Breach")
+            self.assertTrue(set(dict(view.marks)).issubset(scene.samples))
+
     def test_follow_the_light_keeps_one_instant_across_four_cameras(self):
         for programme, sky in (
             ("follow", witness.AWAKENING[0]),
@@ -569,12 +601,21 @@ class Witness(unittest.TestCase):
             witness.gallery(root, "pack", "stillness")
             witness.gallery(root, "pack", "long-return-4k")
             self.assertIn('"crossing": "The Stillness.html"', long.read_text())
+            witness.gallery(root, "pack", "answer-desk")
+            self.assertIn(
+                '"crossing": null',
+                (root / "The Answer Across Displays.html").read_text(),
+            )
+            witness.gallery(root, "pack", "leviathan")
             for code, (title, _) in witness.PROGRAMMES.items():
                 witness.gallery(root, "pack", code)
                 page = (root / (title + ".html")).read_text()
-                self.assertEqual(
-                    '"crossing": null' in page, not code.startswith("long-return")
-                )
+                if code.startswith("answer"):
+                    self.assertIn('"crossing": "The Leviathan.html"', page)
+                else:
+                    self.assertEqual(
+                        '"crossing": null' in page, not code.startswith("long-return")
+                    )
 
     def test_gallery_offers_the_other_framing_only_when_assembled(self):
         with (
