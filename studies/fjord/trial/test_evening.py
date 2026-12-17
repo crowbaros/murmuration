@@ -13,6 +13,40 @@ from screening import evening, witness
 
 
 class Evening(unittest.TestCase):
+    def test_only_the_matching_part_of_each_film_opens_in_the_other_player(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for programme in ("answer", "answer-desk", "leviathan", "evening"):
+                self.assertEqual(witness.paired_takes(root, programme), [])
+            (root / "One Evening.html").touch()
+            for programme in ("answer", "answer-desk", "leviathan"):
+                title, (scene,) = witness.PROGRAMMES[programme]
+                (root / (title + ".html")).touch()
+                pairs = witness.paired_takes(root, programme)
+                self.assertEqual(len(pairs), 1 if scene.key == "leviathan" else 2)
+                for pair in pairs:
+                    visit = next(v for v in evening.VISITS if v.name == pair["visit"])
+                    self.assertEqual(pair["page"], "One Evening.html")
+                    self.assertEqual(pair["film"], scene.key)
+                    self.assertEqual(pair["desk"], bool(scene.panels))
+                    self.assertGreaterEqual(pair["first"], 0)
+                    self.assertLessEqual(pair["stop"], scene.frames)
+                    for fixed in (False, True):
+                        shot = visit.shot(fixed)
+                        self.assertEqual(pair["stop"] - pair["first"], shot["frames"])
+                        self.assertAlmostEqual(
+                            scene.start + pair["first"] / scene.rate, shot["at"]
+                        )
+            back = witness.paired_takes(root, "evening")
+            self.assertEqual(len(back), 5)
+            self.assertEqual(
+                {r["visit"] for r in back}, {"arrival", "answer", "breach"}
+            )
+            self.assertEqual(sum(r["desk"] for r in back), 2)
+            for r in back:
+                self.assertTrue((root / r["page"]).is_file())
+            self.assertEqual(witness.paired_takes(root, "stillness"), [])
+
     def test_each_camera_keeps_the_instant_in_all_three_players(self):
         programme = witness.answer()
         stems = set()

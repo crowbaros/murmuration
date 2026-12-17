@@ -170,9 +170,45 @@ const context = (start, reduced, feedback) => {
   return { el, video, w, meta, key, go }
 }
 let checks = 0
+function checkTake(e, chapter, lens, engine, n, panel) {
+  const link = e.el('otherTake')
+  const search = new URLSearchParams(e.w.location.search)
+  const source = search.get('desk')
+  const visit = leviathan
+    ? 'breach'
+    : n >= 384 && n < 1824
+      ? 'arrival'
+      : n >= 7269 && n < 8709
+        ? 'answer'
+        : null
+  const target = chapter === 'breach' ? 'leviathan' : 'answer'
+  const wide = names[target] + '.html'
+  const mixed = names['answer-desk'] + '.html'
+  const fromDesk = ['panorama', 'left', 'right'].includes(source)
+  const useDesk = target === 'answer' && present(mixed) && (fromDesk || !present(wide))
+  const file = evening ? (useDesk ? mixed : wide) : names.evening + '.html'
+  const available = evening ? chapter !== 'still' : (answer || leviathan) && !!visit
+  assert.equal(link.hidden, !(available && present(file)))
+  if (link.hidden) return
+  assert.equal(fileURLToPath(link.href), path.resolve(folder, file))
+  if (evening) {
+    const frame = chapter === 'breach' ? n : visits[chapter] - 720 + n
+    const parts = [target, frame, lens]
+    if (useDesk && ['left', 'right'].includes(source)) parts.push(source)
+    assert.equal(link.hash, '#' + parts.join('/'))
+    assert.equal(link.search, '?player=' + engine)
+  } else {
+    const frame = leviathan ? n : n - visits[visit] + 720
+    const player = search.get('player')
+    const next = engines.includes(player) ? player : 'native'
+    assert.equal(link.hash, '#' + [visit, frame, lens, next].join('/'))
+    assert.equal(link.search, desk ? '?desk=' + (panel || 'panorama') : '')
+  }
+}
 function verify(e, chapter, lens, stem, shot, n, paused = true, panel = '') {
   const { el, video, w } = e
   const engine = evening ? stem.split('-')[2] : ''
+  checkTake(e, chapter, lens, engine, n, panel)
   assert(video.src.endsWith('/films/' + stem + '.mp4'))
   assert.equal(el('clip').href, video.src)
   assert.equal(el('status').hidden, true)
@@ -459,7 +495,10 @@ for (const [chapter, lens, stem] of shots) {
       const other = shots.find(([, key]) => key !== lens)
       const marks = leviathan
         ? [0, 360, 720, 1038, 1362]
-        : [610, 1104, 1647, 3400, 7800, 7989, 8070, 8071]
+        : [
+            383, 384, 610, 1104, 1647, 1823, 1824, 3400, 7268, 7269, 7800, 7989, 8070, 8071,
+            8708, 8709,
+          ]
       for (const n of marks) {
         go(n)
         key('c')
@@ -607,6 +646,27 @@ for (const [chapter, lens, stem] of shots) {
     el('steps').children[1].click()
     assert(!el('poster').hidden)
     w.close()
+  }
+}
+if (evening) {
+  for (const origin of ['left', 'right', 'panorama', 'unknown']) {
+    const e = context('?desk=' + origin + '#answer/720/shore/godot', false, true)
+    e.meta()
+    const stem = 'evening-answer-godot-shore'
+    verify(e, 'answer', 'shore', stem, read(stem), 720)
+    e.w.close()
+  }
+}
+if (answer || leviathan) {
+  for (const player of ['unreal', 'unknown']) {
+    const [chapter, lens, stem] = shots[0]
+    const n = leviathan ? 1383 : 8070
+    const panel = desk ? 'right' : ''
+    const route = [chapter, n, lens, panel].filter(Boolean).join('/')
+    const e = context('?player=' + player + '#' + route, false, true)
+    e.meta()
+    verify(e, chapter, lens, stem, read(stem), n, true, panel)
+    e.w.close()
   }
 }
 function replayLinks() {

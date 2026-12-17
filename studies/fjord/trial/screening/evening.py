@@ -14,17 +14,20 @@ from . import audit, capture, theatre, witness
 PLAYERS = {"native": "Native", "godot": "Godot", "unreal": "Unreal"}
 EVENING = witness.answer()
 RATE = EVENING.rate
-CENTRE = 12 * RATE
+CENTRE = witness.EVENING_LEAD
 
 
 @dataclass(frozen=True)
 class Visit:
     name: str
     title: str
-    frame: int
     caption: str
     marks: tuple[tuple[int, str], ...]
     layout = ""
+
+    @property
+    def frame(self):
+        return witness.EVENING_CENTRES[self.name]
 
     def stem(self, engine, fixed):
         return f"evening-{self.name}-{engine}" + ("-shore" if fixed else "")
@@ -48,7 +51,6 @@ VISITS = (
     Visit(
         "arrival",
         "The Witness",
-        1104,
         "The toes reach for the rock. Watch the light under the brow as the head turns.",
         (
             (0, "Approach"),
@@ -61,7 +63,6 @@ VISITS = (
     Visit(
         "answer",
         "The Answer",
-        7989,
         "Find the same line above the eyes in the flock. Both glints go out together.",
         (
             (0, "A cloud"),
@@ -74,7 +75,6 @@ VISITS = (
     Visit(
         "still",
         "The Stillness",
-        32408,
         "Look for one cyan feather moving through the suspended flock.",
         (
             (0, "The bank"),
@@ -87,7 +87,6 @@ VISITS = (
     Visit(
         "breach",
         "The Leviathan",
-        witness.BREACH,
         "Follow the first birds to fall away from the belly. Look back at the flukes.",
         witness.leviathan().cameras[0].marks,
     ),
@@ -243,6 +242,10 @@ def gallery(args):
     (root / "evening.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     )
+    page(root, data)
+
+
+def page(root, data):
     theatre.page(
         root,
         "witness.html",
@@ -250,6 +253,7 @@ def gallery(args):
         data,
         title="One Evening",
         players=PLAYERS,
+        pairs=witness.paired_takes(root, "evening"),
         related=[
             ("The Answer.html", "The Answer"),
             ("The Leviathan.html", "The Leviathan"),

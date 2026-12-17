@@ -518,6 +518,7 @@
       <p id="description"></p>
       <div class="row">
         <a id="live" hidden>Continue live in the browser ↗</a>
+        <a id="otherTake" href="#" hidden></a>
         <a id="photo" target="_blank" rel="noopener">Open still ↗</a>
         <a id="clip" target="_blank" rel="noopener">Original film ↗</a>
       </div>
@@ -567,7 +568,8 @@
       const $ = (id) => document.getElementById(id)
       const visit = options.visit
       const timeline = visit && $('related').querySelector(`a[href="${encodeURI(visit.file)}"]`)
-      const metric = new URLSearchParams(location.search).get('metric')
+      const search = new URLSearchParams(location.search)
+      const metric = search.get('metric')
       const reading = timeline && ['poses', 'gap'].includes(metric) ? metric : 'power'
       const query = reading === 'power' ? '' : '?metric=' + reading
       const video = $('movie'),
@@ -580,6 +582,8 @@
       const stamp = (n) => pad(Math.floor(n / 3600)) + ':' + pad(Math.floor(n / 60) % 60)
       const precise = (n) => stamp(n) + '.' + pad(Math.floor(((n % 60) * 100) / 60))
       const players = Object.keys(options.players || {})
+      const returnPanel = ['panorama', 'left', 'right'].find((v) => v === search.get('desk'))
+      const returnPlayer = ['native', 'godot', 'unreal'].find((v) => v === search.get('player'))
       const current = () => {
         const camera = content[chapter].cameras[angle]
         return player ? { ...camera, ...camera.takes[player] } : camera
@@ -678,6 +682,39 @@
           direction + 'from=' + (film.moment + at) + fixed + (film.natural ? '&natural' : '')
         return 'The%20Fjord.html#' + base + geometry
       }
+      function matchFrame(camera) {
+        const link = $('otherTake')
+        const pairs = options.pairs
+        if (!pairs?.length) return
+        const take = player
+          ? pairs.find((p) => p.visit === chapter && p.desk === Boolean(returnPanel)) ||
+            pairs.find((p) => p.visit === chapter)
+          : pairs.find((p) => p.film === chapter && n >= p.first && n < p.stop)
+        link.hidden = !take
+        if (!take) {
+          link.removeAttribute('href')
+          return
+        }
+        const fields = player
+          ? [take.film, take.first + n, camera]
+          : [take.visit, n - take.first, camera, returnPlayer || 'native']
+        if (player && take.desk && (returnPanel === 'left' || returnPanel === 'right'))
+          fields.push(returnPanel)
+        const origin = player
+          ? '?player=' + player
+          : take.desk
+            ? '?desk=' + (side || 'panorama')
+            : ''
+        link.href = encodeURI(take.page) + origin + '#' + fields.join('/')
+        const label = player
+          ? take.desk
+            ? 'This frame across displays'
+            : 'This frame with a longer shutter'
+          : take.desk
+            ? 'Compare this instant in ultrawide'
+            : 'Compare this frame in three players'
+        if (link.textContent !== label + ' ↗') link.textContent = label + ' ↗'
+      }
       function show(k, persist = false) {
         const film = content[chapter],
           camera = current()
@@ -697,6 +734,7 @@
         const samples = span ? span[2] : camera.samples
         const moment = film.moment
         $('live').href = flight(at)
+        matchFrame(camera.key)
         if (timeline) {
           const frame = visit.origin + n
           const point = visit.marks.includes(frame)

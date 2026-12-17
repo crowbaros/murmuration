@@ -402,6 +402,8 @@ Compare the landing, the answering flock, the suspended birds and the breach in 
 
 Try `#arrival/720/flight/unreal` for the Witness, `#answer/720/flight/godot` for the flock and `#breach/720/shore/native` for the view from shore. The bookmark keeps the film, frame, camera and player. **Continue live** opens the same instant in WebGL 2.
 
+Pause [The Answer](#the-answer) on **Blink** and choose **Compare this frame in three players**. Switch to Unreal, step back one frame and choose **This frame with a longer shutter**. Both links keep the instant and camera. On the mixed desk, **Compare this instant in ultrawide** opens the full view and the return link restores your panel. The links appear only where the films cover the same part of the evening.
+
 All three hosts draw the same Vulkan scene at 3840 × 1600. Each frame samples one instant on the world clock. Use [The Answer](#the-answer) and [The Leviathan](#the-leviathan) for the native films with a longer shutter. Use [Lookout](../../lookout/README.md) for the separate engine lighting studies. Frame times in a recording say nothing about live playback speed.
 
 Set the paths as in the [trial guide](../README.md). Give the Godot writer at least 2 GiB of scratch space. Use one output folder for the three players. Use the same codec throughout. Include `--codec h264_nvenc` on every invocation to use the hardware encoder.
@@ -414,6 +416,8 @@ python -m screening.evening "$OUTPUT" --assemble --binary "$PLAYER" --godot "$GO
 cp screening/check-witness.mjs "$TOOLS/"
 node "$TOOLS/check-witness.mjs" "$OUTPUT" --evening
 ```
+
+For links in both directions, assemble the feature films first, then **One Evening** in the same folder. Refresh each feature page you have with `python -m screening.witness "$OUTPUT" --answer --assemble --pack "$PACK"`, substituting `--answer-desk` or `--leviathan` for the other films.
 
 For one recording add `--visit arrival`, `--visit answer`, `--visit still` or `--visit breach` with `--camera flight` or `--camera shore`. Assembly needs all 24 films. It checks the player, project, pack, camera, codec, timestamps and 60 fps colour format. It decodes 1,440 frames per film at 480 × 200 for comparison. It rejects repeated frames, keyframe gaps longer than one second and a frame whose mean absolute RGB difference from the native take reaches three levels out of 255. **Frame checks** opens the results. The five full-size pictures per film come from that film’s own video stream.
 

@@ -644,6 +644,8 @@ def awakening(natural, desk=False):
 
 
 BREACH = 43362
+EVENING_CENTRES = {"arrival": 1104, "answer": 7989, "still": 32408, "breach": BREACH}
+EVENING_LEAD = 12 * RATE
 
 
 def answer(desk=False):
@@ -651,10 +653,10 @@ def answer(desk=False):
     marks = (
         (0, "Sunset"),
         (610, "Touchdown"),
-        (1104, "The look"),
+        (EVENING_CENTRES["arrival"], "The look"),
         (1647, "Lift off"),
         (7800, "First eye"),
-        (7989, "The answer"),
+        (EVENING_CENTRES["answer"], "The answer"),
         (8070, "Blink"),
     )
     moving = Camera(
@@ -727,7 +729,7 @@ def answer(desk=False):
         ),
         later=(
             (19776, "The Inversion"),
-            (32408, "The Stillness"),
+            (EVENING_CENTRES["still"], "The Stillness"),
             (BREACH, "The Leviathan"),
             (58340, "The Feather"),
             (68494, "Moonlight"),
@@ -739,7 +741,7 @@ def answer(desk=False):
 def leviathan():
     evening = answer()
     moving, shore = evening.cameras
-    centre = 12 * evening.rate
+    centre = EVENING_LEAD
     marks = (
         (0, "The bank"),
         (360, "Ascent"),
@@ -1020,6 +1022,33 @@ def camera(root, scene, view, pack):
     }
 
 
+def paired_takes(root, programme):
+    pairs = []
+    for name in ("answer", "answer-desk", "leviathan"):
+        if programme not in ("evening", name):
+            continue
+        title, (scene,) = PROGRAMMES[name]
+        page = title + ".html" if programme == "evening" else "One Evening.html"
+        if not (root / page).is_file():
+            continue
+        origin = round((scene.start - SUNSET) * scene.rate)
+        for visit, centre in EVENING_CENTRES.items():
+            first = centre - origin - EVENING_LEAD
+            stop = first + 2 * EVENING_LEAD
+            if 0 <= first and stop <= scene.frames:
+                pairs.append(
+                    {
+                        "film": scene.key,
+                        "visit": visit,
+                        "desk": bool(scene.panels),
+                        "first": first,
+                        "stop": stop,
+                        "page": page,
+                    }
+                )
+    return pairs
+
+
 def gallery(root, pack, programme="witness"):
     (root / "thumbs").mkdir(exist_ok=True)
     data = {}
@@ -1083,6 +1112,7 @@ def gallery(root, pack, programme="witness"):
         title + ".html",
         data,
         related=related,
+        pairs=paired_takes(root, programme),
         visit=visit,
         commands=commands,
         title=title,
