@@ -246,6 +246,8 @@ bool UFjordViewport::InputKey(const FInputKeyEventArgs& EventArgs)
         if (EventArgs.Key == EKeys::One) Key = TEXT("1");
         if (EventArgs.Key == EKeys::Two) Key = TEXT("2");
         if (EventArgs.Key == EKeys::Three) Key = TEXT("3");
+        if (EventArgs.Key == EKeys::Four) Key = TEXT("4");
+        if (EventArgs.Key == EKeys::Five) Key = TEXT("5");
         ENQUEUE_RENDER_COMMAND(FjordKey)([State = Stream, Key](FRHICommandListImmediate&)
         {
             State->Press(Key);

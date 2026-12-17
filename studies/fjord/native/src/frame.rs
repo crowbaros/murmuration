@@ -1,5 +1,5 @@
 use crate::world::Scene;
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use serde_json::Value;
 use std::borrow::Cow;
@@ -76,6 +76,7 @@ pub fn playback_pipelines(samples: u32) -> Vec<Pipeline> {
         ("coast", Mode::Screen, true, samples),
         ("scouts", Mode::Over, true, samples),
         ("birds", Mode::Flat, false, 1),
+        ("birds", Mode::Transparent, true, samples),
         ("shadow", Mode::Shadow, false, 1),
         ("flight", Mode::Over, true, samples),
         ("flight", Mode::Depth, true, samples),
@@ -164,15 +165,15 @@ impl Pass {
         shader: &'static str,
         mesh: &'static str,
         mode: Mode,
-        base: &Block,
-        flock: &Value,
+        block: Block,
+        count: u32,
     ) {
         self.draws.push(Draw {
             shader,
             mesh: mesh.into(),
             mode,
-            count: Some(flock["number"].as_u64().unwrap() as u32),
-            block: base.with(flock),
+            count: Some(count),
+            block,
         });
     }
 
@@ -333,7 +334,7 @@ impl Plan {
         let sky = frame.whole(frame.get("uWorld"), buffer);
         let mut passes = vec![];
         mountains(&frame, &sky, buffer, &mut passes);
-        let paths = flocks(scene, &sky, buffer, &mut passes)?;
+        let paths = flocks(scene, &sky, buffer, samples, &mut passes)?;
         let cast = reflections(scene, &mut frame, limit, &mut passes);
         for panel in views {
             panel.compose(&frame, scene, &cast, samples, limit, &mut passes)?;
@@ -379,22 +380,61 @@ fn mountains(frame: &Block, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass
     }
 }
 
-fn flocks(scene: &Scene, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass>) -> Result<usize> {
-    let mut far = Pass::new("uFlock", buffer, false, 1, true);
+fn flocks(
+    scene: &Scene,
+    sky: &Block,
+    buffer: [u32; 2],
+    samples: u32,
+    passes: &mut Vec<Pass>,
+) -> Result<usize> {
+    let mut flock = Pass::new("uFlock", buffer, false, 1, true);
     let mut shadow = Pass::new("uPenumbra", [1024, 256], false, 1, true);
+    let mut meshes = vec![];
     let mut paths = 0;
     for batch in &scene.flocks {
-        let count = batch["number"].as_u64().unwrap() as usize;
+        let count = batch["number"].as_u64().context("missing flock size")?;
         ensure!((1..=38170).contains(&count), "flock outside vertex buffer");
-        paths += count;
-        if dense(batch) {
-            far.birds("birds", "school", Mode::Flat, sky, batch);
-            if batch["uFlow"][3].as_f64().unwrap() < 0.5 {
-                shadow.birds("shadow", "school", Mode::Shadow, sky, batch);
-            }
+        let close = match batch.get("uFlockView") {
+            Some(view) => view[0].as_u64().context("invalid close flock size")?,
+            None => 0,
+        };
+        ensure!(
+            close == 0 || (batch["uWind"][1] == 8 && dense(batch) && close <= count),
+            "close flock outside flight"
+        );
+        paths += count as usize;
+        if !dense(batch) {
+            continue;
+        }
+        if close < count {
+            flock.birds("birds", "school", Mode::Flat, sky.with(batch), count as u32);
+        }
+        if batch["uFlow"][3].as_f64().unwrap() < 0.5 {
+            shadow.birds(
+                "shadow",
+                "school",
+                Mode::Shadow,
+                sky.with(batch),
+                count as u32,
+            );
+        }
+        if close > 0 {
+            let mut layer = sky.with(batch);
+            layer.set("uFlockLayer", &[1.]);
+            meshes.push((layer, close as u32));
         }
     }
-    passes.extend([far, shadow]);
+    if !meshes.is_empty() {
+        flock.depth = true;
+        flock.samples = samples;
+        for draw in &mut flock.draws {
+            draw.mode = Mode::Transparent;
+        }
+        for (layer, count) in meshes {
+            flock.birds("scouts", "scouts", Mode::Over, layer, count);
+        }
+    }
+    passes.extend([flock, shadow]);
     Ok(paths)
 }
 
@@ -501,7 +541,13 @@ impl View {
         };
         image.add("coast", "screen", Mode::Screen, bg.clone());
         for batch in scene.flocks.iter().filter(|b| !dense(b)) {
-            image.birds("scouts", "scouts", Mode::Over, &bg, batch);
+            image.birds(
+                "scouts",
+                "scouts",
+                Mode::Over,
+                bg.with(batch),
+                batch["number"].as_u64().unwrap() as u32,
+            );
         }
         let (distant, near): (Vec<_>, Vec<_>) = cast
             .iter()
@@ -606,6 +652,115 @@ fn padded(view: &mut Block, limit: u32) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn study_flock(near: Value) -> Scene {
+        serde_json::from_value(json!({
+            "common": {
+                "uBuffer": [3840, 1080], "uPixels": [3840, 1080],
+                "uFilm": [0, 0, 3840, 1080], "uWorld": [-0.17, 0.33, 0.4, 0.1125],
+                "uView": [-0.17, 0.33, 0.4, 0.1125]
+            },
+            "cast": [], "framed": true,
+            "flocks": [
+                {"number":38170, "uFlow":[0,0,0,0], "uWind":[0,8,0,1], "uFlockView":[near,0.19,3.56,1]},
+                {"number":1300, "uFlow":[0,0,0,1]},
+                {"number":15, "uFlow":[0,0,0,3]}
+            ]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn one_flock_and_one_shadow_serve_every_panel_through_the_approach() {
+        let views = [
+            View::native(0, [0, 0, 1920, 1080]),
+            View::native(1, [1920, 0, 1920, 1080]),
+        ];
+        for samples in [1, 4] {
+            for near in [0, 1, 18307, 38170] {
+                let scene = study_flock(json!(near));
+                let plan = Plan::new(&scene, &views, samples, 8192).unwrap();
+                assert_eq!(plan.paths, 38170 + 1300 + 15);
+                assert!(plan.portrait);
+                let flock = &plan.passes[0];
+                assert_eq!(
+                    (flock.name, flock.panel, flock.mips),
+                    ("uFlock", None, true)
+                );
+                assert_eq!(
+                    flock.draws.len(),
+                    1 + usize::from(near < 38170) + usize::from(near > 0)
+                );
+                assert_eq!(flock.depth, near > 0);
+                assert_eq!(flock.samples, if near > 0 { samples } else { 1 });
+                if near < 38170 {
+                    let distant = &flock.draws[0];
+                    assert_eq!((distant.shader, distant.count), ("birds", Some(38170)));
+                    assert_eq!(
+                        distant.block.get("uFlockView"),
+                        [near as f32, 0.19, 3.56, 1.]
+                    );
+                    assert_eq!(
+                        distant.mode,
+                        if near == 0 {
+                            Mode::Flat
+                        } else {
+                            Mode::Transparent
+                        }
+                    );
+                }
+                if near > 0 {
+                    let wings = flock.draws.last().unwrap();
+                    assert_eq!(
+                        (wings.shader, wings.count, wings.mode),
+                        ("scouts", Some(near), Mode::Over)
+                    );
+                    assert_eq!(wings.block.get("uFlockLayer"), [1.]);
+                    assert_eq!(wings.block.get("uView"), [-0.17, 0.33, 0.4, 0.1125]);
+                }
+                let shadow = &plan.passes[1];
+                assert_eq!(
+                    (shadow.name, shadow.panel, shadow.draws.len()),
+                    ("uPenumbra", None, 1)
+                );
+                assert_eq!(shadow.draws[0].count, Some(38170));
+                for view in views {
+                    let local: Vec<_> = plan
+                        .passes
+                        .iter()
+                        .filter(|p| p.panel == Some(view.id))
+                        .flat_map(|p| &p.draws)
+                        .filter(|d| d.count.is_some())
+                        .collect();
+                    assert_eq!(local.len(), 1);
+                    assert_eq!((local[0].shader, local[0].count), ("scouts", Some(15)));
+                    assert_eq!(local[0].block.get("uFlockLayer"), [0.]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_birds_in_the_face_can_switch_to_close_meshes() {
+        for count in [
+            json!(38171),
+            json!(-1),
+            json!(0.5),
+            json!(1_u64 << 32),
+            Value::Null,
+        ] {
+            assert!(Plan::new(&study_flock(count), &[], 4, 8192).is_err());
+        }
+        for (key, field) in [
+            ("uWind", json!([0, 1, 0, 1])),
+            ("uFlow", json!([0, 0, 0, 3])),
+            ("number", json!(500)),
+        ] {
+            let mut scene = study_flock(json!(1));
+            scene.flocks[0][key] = field;
+            assert!(Plan::new(&scene, &[], 4, 8192).is_err());
+        }
+    }
 
     #[test]
     fn bookmarks_keep_the_panel_for_a_close_portrait_or_a_flight_that_uses_it() {

@@ -125,10 +125,41 @@ class Selector(unittest.TestCase):
                     view.poster(), watch.Visit(name, motion=motion, dim=True).poster()
                 )
 
+    def test_the_dusk_camera_follows_the_same_evening_to_the_blink(self):
+        for lens, cue in [("Both eyes", "gaze"), ("Catchlight", "catchlight")]:
+            for dim in (False, True):
+                visit = watch.Visit("Awakening", lens, dim=dim)
+                start = watch.launch(visit, "Span displays", "60 fps", False)
+                for args, delta in [(start, 14), (visit.preview(), 0)]:
+                    self.assertEqual(args[args.index("--cue") + 1], cue)
+                    self.assertEqual("--dim" in args, dim)
+                    moment = float(args[args.index("--moment") + 1])
+                    at = float(args[args.index("--at") + 1])
+                    self.assertAlmostEqual(moment + at + delta, 386543.55)
+                self.assertIn("--span", start)
+                self.assertIn(cue, visit.poster())
+                self.assertIn((visit, False), watch.pictures(formations=True))
+                for overrides in ({"clock": True}, {"replay": Path("last.json")}):
+                    args = watch.launch(visit, "Window", "60 fps", False, **overrides)
+                    self.assertNotIn("--cue", args)
+        for motion in watch.MOTION:
+            for ordinary in (False, True):
+                if motion == "Follow" and not ordinary:
+                    continue
+                wide = watch.Visit("Awakening", "Wide", motion)
+                for lens in ("Both eyes", "Catchlight"):
+                    close = watch.Visit("Awakening", lens, motion)
+                    self.assertEqual(close.preview(ordinary), wide.preview(ordinary))
+                    self.assertEqual(close.poster(ordinary), wide.poster(ordinary))
+                    self.assertEqual(
+                        watch.launch(close, "Window", "30 fps", ordinary),
+                        watch.launch(wide, "Window", "30 fps", ordinary),
+                    )
+
     def test_live_gallery_has_quiet_previews_for_all_three_formations(self):
         photos = list(watch.pictures(formations=True))
-        self.assertEqual(len(photos), 90)
-        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 90)
+        self.assertEqual(len(photos), 94)
+        self.assertEqual(len({v.poster(quiet) for v, quiet in photos}), 94)
         self.assertEqual(len({v for v, quiet in photos if quiet}), 12)
         self.assertEqual(watch.saved_folder(formations=True).name, "live")
         self.assertEqual(

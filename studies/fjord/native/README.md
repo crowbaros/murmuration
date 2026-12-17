@@ -34,6 +34,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | H | Keep the last picture sent to this window when `--bookmarks` is enabled |
 | C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
 | 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
+| 4, 5 | Both eyes, Catchlight |
 | G, O, E, P | The Great Crow, The Awakening, The Eclipse, The Passage |
 | A, W, R, L | Fly alongside, meet the Witness, perch, land |
 | Z, Q | Approach the lookout, study the profile |
@@ -63,7 +64,7 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 ./fjord --cue profile --moment 8308 --gentle
 ```
 
-[Lookout](../lookout/README.md) begins with the same twelve seconds of gestures as the Blender and Unreal cameras. The shot continues in [the living inlet](../FLIGHT.md#from-the-ledge). The fixed view shifts focus as the crow departs. The first two commands meet a bank on its own schedule. Expect The Great Crow at about 1 minute 50 seconds, with a close pass sixteen seconds later. Use `--natural` to leave out the transformation.
+[Lookout](../lookout/README.md) begins with the same twelve seconds of gestures as the Blender, Unreal and Godot cameras. The shot continues in [the living inlet](../FLIGHT.md#from-the-ledge). The fixed view shifts focus as the crow departs. The first two commands meet a bank on its own schedule. Expect The Great Crow at about 1 minute 50 seconds, with a close pass sixteen seconds later. Use `--natural` to leave out the transformation.
 
 A longer landing or rest can become a close view on the [ordinary clock](../FLIGHT.md#a-return-on-the-clock). Try the first command for a landing, a glance towards the water and a departure. The second sets a stationary lens on the same ledge before the arrival. Change `267` to `25409` in either command to follow the turn into the wing by moonlight. Each visit continues into the ongoing flight.
 
@@ -78,6 +79,21 @@ For [The Awakening](../../../SPECTACLES.md#the-awakening) in amber light, start 
 ./fjord --moment 386529.55
 ./fjord --cue lookout --locked --moment 0 --at 386529.55
 ```
+
+### Follow the light in the eyes
+
+[Watch all four views](../trial/screening/README.md#follow-the-light) or start directly in the player. Use **4** for the low brow and both eyes. Use **5** to see the crows that carry the first reflection. When the eyelids close, the lens draws back to include both eyes. Start again with the other key for the same evening at the same speed.
+
+```sh
+./fjord --cue gaze
+./fjord --cue catchlight --span
+./fjord --cue catchlight --at 12 --paused
+./fjord --moment 386529.55 --locked
+```
+
+The last command holds a wide view at the inlet. All four commands use the same weather and flock. The camera moves in and out over 24 seconds and leaves the view wide until the next Awakening. The choice of lens persists when the weather changes and in a saved moment. Use **0** to let the world choose its usual cameras. Fixed, gentle and ordinary flight settings take precedence over both close views.
+
+As the face fills the screen, the player draws up to 38,170 articulated birds into one shared colour and depth buffer. Each bird changes its drawing method once on the way in and once on the way out. The distant flight path still controls the position, wingbeat and shadow. The extra depth and colour samples can raise the cost of the shot, especially on a large canvas.
 
 ### Keep a moment
 
@@ -181,7 +197,7 @@ The capture path outputs SDR. Recording advances one frame per time step and may
 - `bench` times serial submissions with completion readback. It repeats the opening after warmup. The first interval is measured from trial start. GPU timestamps span the first to last scene pass where supported. Planning and submission times cover CPU work before waiting for completion. The uncapped trial still samples world time at the specified fps.
 - `--timings` records per-window calls to present, in session-relative milliseconds. The separate `world_s` field keeps the exact world time used to draw that picture. To render it again, keep the same cue and moment and use their elapsed world seconds (`world_s` minus `--moment`) for `--at`. `--feedback` requests presentation times from a Wayland compositor supporting `wp_presentation`. Use a separate new file for each stream. Match the panel, frame and submission fields. The compositor may discard frames or return the reports out of order. A frame still pending at exit can have no answer. Presentation times use nanoseconds relative to the first answer. The protocol also reports refresh in nanoseconds and [presentation flags](https://wayland.app/protocols/presentation-time#wp_presentation_feedback:enum:kind). A zero refresh means no prediction. A virtual compositor cannot establish physical scanout.
 - `track` evaluates the same course functions in a compute pass. A sample contains the instance index, world XYZ, normalized screen XY and an identity check. Pair the index with its band seed. Counts describe flock centres inside the panels before opacity, terrain, overlap and occlusion. The near articulated cast and reflected copies are excluded.
-- In The Awakening, the band with `kind` 8 includes `gaze.world`, the camera rectangle, and counts in `gaze.total` and `gaze.views`. Each counts the two eyes separately, the brows together and the whole bill. The views follow the order of `--panels`. A centre in a gap contributes only to the total. The [dusk check](../trial/README.md#keep-the-flock-on-one-screen) follows those birds through the turn and blink.
+- In The Awakening, the band with `kind` 8 includes `gaze.world`, the camera rectangle, and counts in `gaze.total` and `gaze.views`. Each counts the two eyes separately, the brows together and the whole bill. The views follow the order of `--panels`. `gaze.articulated` counts paths drawn with the close mesh before clipping or occlusion. Those paths are part of the same flock total. A centre in a gap contributes only to the total. The [dusk check](../trial/README.md#keep-the-flock-on-one-screen) follows those birds through the turn and blink.
 - The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
 
 ### Follow a wing through an exposure

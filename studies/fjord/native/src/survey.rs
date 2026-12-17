@@ -248,7 +248,8 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
                 "count":count,"centres":inside,"samples":traces});
             if let Some(views) = gaze {
                 summary["gaze"] = json!({
-                    "world":scene.common["uWorld"], "total":face, "views":views
+                    "world":scene.common["uWorld"], "total":face, "views":views,
+                    "articulated":band["uFlockView"][0].as_u64().unwrap_or_default()
                 });
             }
             bands.push(summary);

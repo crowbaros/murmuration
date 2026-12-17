@@ -49,7 +49,8 @@ vec3 awaken(float t, vec3 h) {
     float close = blinkAt(t, side);
     float nearEye = nearSide(yaw, side);
     float clear = envelope(t, -3.62, -.83, 1.88, 4.74) * nearEye;
-    float aspect = uView.z / uView.w;
+    vec3 frame = uFlockView.w > .0 ? uFlockView.yzw : uWorld.xzw;
+    float aspect = frame.y / frame.z;
     float portrait = 1. - smoothstep(.71, 1.43, aspect);
     float dual = smoothstep(2.52, 3.1, aspect) * (1. - smoothstep(4.1, 4.85, aspect));
     float stacked = smoothstep(.64, .846, aspect) * (1. - smoothstep(.937, 1.17, aspect));
@@ -127,7 +128,7 @@ vec3 awaken(float t, vec3 h) {
     float pan = pace * uBand.z * lens / depth + .018 * span;
     float hold = envelope(t, -14., -3.1, 3.4, 14.);
     float anticipate = framed ? .16 * span * yaw : .189 * portrait * span * yaw + .158 * mixed * yaw;
-    float offset = (framed ? uShape.z : .611 * dual + portrait * uView.x) - uBand.w * hold * anticipate;
+    float offset = (framed ? uShape.z : .611 * dual + portrait * frame.x) - uBand.w * hold * anticipate;
     flock.x = uBand.w * (flock.x + pan) + offset * (1. + flock.y / lens);
     flock *= depth / lens;
     flock.y += depth;

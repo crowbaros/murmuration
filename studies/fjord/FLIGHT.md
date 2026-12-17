@@ -20,6 +20,7 @@ Enter at any point. The moving view opens on the current world clock. Returning 
 | 0 | Rejoin the current world clock |
 | 1 or 2 | Start at the blue hour encounter or The Gathering |
 | 3 | Follow The Hanging River up to the lip or down to the rapids |
+| 4 or 5 | Follow both eyes in the dusk flock or move in on the first glint |
 | W or R | Meet the Witness on the wing or on the rock |
 | Z or Q | Approach the lookout or start in profile |
 | A | Fly alongside the Witness at sunset |
@@ -76,6 +77,12 @@ In *The Awakening*, 38,170 paths turn through the volume of a crow’s head. Loo
 Use `#awakening&seed=9801` for the whole approach or add `&locked` for the same flight from shore. The turn comes about 22 seconds in. Try `#from=39017` and `#from=68679` to see it arrive from opposite sides in different weather. The automatic flight needs sunlight, a clear enough view and at least 87½ minutes since the last opportunity in suitable light. Ordinary flight and gentle mode leave out both crow formations.
 
 Open `#from=386529.55` for a turn in the last amber light. In fourteen seconds both eyes meet yours. Look for the blink just after that, then follow a stream of birds out of the cheek. Try `#lookout&locked&moment=0&seed=9801&from=386529.55` from the rock or `#from=386529.55&natural` for ordinary flight in the same light. This visit comes from the world clock. Leave it running to see what follows.
+
+Press **4** or open `#gaze` to follow **Both eyes**. The brow drops into place as the flock turns. Press **5** or open `#catchlight` to see the individual wingbeats in the first patch of silver. The lens pulls back for the blink. At about 26 seconds you are looking out over the same water as in the wide view.
+
+Both keys start that same evening at normal speed. The lens follows the next turn too, whenever it happens. It leaves the weather, timing and course of the flock alone. During the approach, articulated wings gradually take the place of distant silhouettes. A bird keeps its place in the formation and casts one shadow throughout the change. **C** holds the camera at the inlet. **N** keeps the ordinary flights. **M** also slows the world. None of these three settings allows a close approach. **0** lets the camera leave the study and follow the current world again.
+
+To start on the second glint, use `#catchlight&from=386545.65`. Compare the same instant at `#gaze&from=386545.65` and `#from=386545.65&locked`. The separate [slow-motion films](trial/screening/README.md#inside-the-gaze) give you more time to follow a single bird.
 
 In *The Cove*, low rocks come into view as the camera slips down to the water. The Witness banks through a channel, coasts on spread wings and climbs away from its reflection. Each visit has its own approach, wind and tide. A clearing after rain makes a visit more likely. Try `#cove&seed=9801` for the descent or add `&locked` for a fixed view from the rocks. A directed gentle visit keeps the low view and leaves out the close pass.
 
@@ -234,6 +241,9 @@ python source/river/record.py review/portrait.mp4 --width 2160 --height 3840 --m
 python source/river/record.py review/portrait-shore.mp4 --width 2160 --height 3840 --moment 181889 --seconds 46 --samples 7 --locked
 python source/river/record.py review/awakening.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7
 python source/river/record.py review/awakening-shore.mp4 --view awakening --moment 1083 --seed 9801 --seconds 46 --samples 7 --locked
+python source/river/record.py review/eyes.mp4 --view gaze --moment 386529.55 --seed 9801 --seconds 32
+python source/river/record.py review/glint.mp4 --view catchlight --moment 386529.55 --seed 9801 --seconds 32
+python source/river/record.py review/dusk-shore.mp4 --moment 386529.55 --seconds 32 --locked
 python source/river/record.py review/breach.mp4 --view leviathan --moment 1096 --seconds 56 --samples 7
 python source/river/record.py review/cove.mp4 --view cove --moment 28940 --seconds 88 --samples 7
 python source/river/record.py review/channel.mp4 --view narrows --moment 1040 --seconds 184 --samples 7

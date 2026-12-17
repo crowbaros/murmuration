@@ -6,6 +6,8 @@ const cues = {
   1: 'encounter',
   2: 'gathering',
   3: 'falls',
+  4: 'gaze',
+  5: 'catchlight',
   a: 'alongside',
   s: 'treeline',
   b: 'last',
@@ -32,6 +34,8 @@ const light = {
   last: 1091,
   leviathan: 1096,
   awakening: 1083,
+  gaze: 386529.55,
+  catchlight: 386529.55,
   cove: 28940,
   narrows: 1040,
   divide: 990,
@@ -130,6 +134,8 @@ function transport(params, preference, stamp) {
         'crosswind',
         'gathering',
         'falls',
+        'gaze',
+        'catchlight',
       ].includes(name) &&
       !options.reduced
     )

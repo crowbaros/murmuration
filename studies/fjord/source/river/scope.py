@@ -112,13 +112,17 @@ class Scope:
     def init_targets(self):
         ctx = self.ctx
         self.flight_target(self.size)
-        self.back = ctx.framebuffer(
-            [ctx.renderbuffer(self.size, 4, samples=self.samples)],
-            ctx.depth_renderbuffer(self.size, samples=self.samples),
-        )
+        self.back = self.depth_layer(self.size)
+        self.wings = None
 
         self.frame = ctx.texture(self.size, 4)
         self.resolved = ctx.framebuffer([self.frame])
+
+    def depth_layer(self, size):
+        return self.ctx.framebuffer(
+            [self.ctx.renderbuffer(size, 4, samples=self.samples)],
+            self.ctx.depth_renderbuffer(size, samples=self.samples),
+        )
 
     def flight_target(self, size):
         ctx = self.ctx
@@ -508,10 +512,7 @@ class Scope:
             self.haze.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
             self.target = self.ctx.framebuffer([self.haze])
             if focus:
-                self.lens = self.ctx.framebuffer(
-                    [self.ctx.renderbuffer(size, 4, samples=self.samples)],
-                    self.ctx.depth_renderbuffer(size, samples=self.samples),
-                )
+                self.lens = self.depth_layer(size)
         return dict(common, **lens)
 
     def reflect(self, common, birds):
@@ -597,8 +598,23 @@ class Scope:
                 mesh.render(gl.TRIANGLES)
             ctx.disable(gl.DEPTH_TEST | gl.BLEND)
 
+    def close_layer(self, size, active):
+        if self.wings and (not active or self.wings.size != size):
+            self.wings.release()
+            self.wings = None
+        if not active:
+            return self.flight
+        if self.back.size == size:
+            return self.back
+        if self.wings is None:
+            self.wings = self.depth_layer(size)
+        return self.wings
+
     def silhouettes(self, program, stream, flocks, cutoff):
         for batch in flocks:
+            close = batch.get("uFlockView", [0])[0]
+            if program is self.group and close == batch["number"]:
+                continue
             if batch["number"] > 500 and batch["uFlow"][3] < cutoff:
                 self.tune(program, batch)
                 stream.render(gl.TRIANGLE_STRIP, vertices=4, instances=batch["number"])
@@ -619,9 +635,19 @@ class Scope:
             uFilm=[0, 0, *common["uBuffer"]],
         )
         self.high_country(sky)
+        visible = mode not in ("quiet", "alone")
+        flocks = picture["flocks"]
+        if close_flock:
+            flocks = [
+                {**b, "uFlockView": [0, *b["uFlockView"][1:]]}
+                if "uFlockView" in b
+                else b
+                for b in flocks
+            ]
+        close = [b for b in flocks if b.get("uFlockView", [0])[0]]
         for target, surface, unit, program, stream, blend, cutoff in [
             (
-                self.flight,
+                self.close_layer(size, visible and bool(close)),
                 self.pictures["uFlock"],
                 6,
                 self.group,
@@ -641,15 +667,26 @@ class Scope:
         ]:
             target.use()
             target.clear()
-            if mode not in ("quiet", "alone"):
+            if visible:
                 ctx.enable(gl.BLEND)
                 ctx.blend_func = gl.ONE, blend
                 self.tune(program, sky)
-                self.silhouettes(program, stream, picture["flocks"], cutoff)
+                self.silhouettes(program, stream, flocks, cutoff)
+                if program is self.group and close:
+                    ctx.enable(gl.DEPTH_TEST)
+                    ctx.depth_func = "<="
+                    self.tune(self.scouts, dict(sky, uFlockLayer=1))
+                    for batch in close:
+                        self.tune(self.scouts, batch)
+                        self.ordinary.render(
+                            gl.TRIANGLES, instances=batch["uFlockView"][0]
+                        )
+                    ctx.disable(gl.DEPTH_TEST)
+                    ctx.copy_framebuffer(self.flight, target)
             surface.build_mipmaps()
-            if close_flock and program is self.group and mode not in ("quiet", "alone"):
+            if close_flock and program is self.group and visible:
                 target.clear()
-                distant = (b for b in picture["flocks"] if b["uWind"][1] != 8)
+                distant = (b for b in flocks if b["uWind"][1] != 8)
                 self.silhouettes(program, stream, distant, cutoff)
             ctx.disable(gl.BLEND)
             surface.use(unit)
@@ -679,14 +716,14 @@ class Scope:
         self.tune(self.land, background)
         self.triangle.render(gl.TRIANGLES, vertices=3)
 
-        if mode not in ("quiet", "alone"):
+        if visible:
             ctx.enable(gl.DEPTH_TEST)
             ctx.depth_func = "<="
             ctx.enable(gl.BLEND)
-            self.tune(self.scouts, background)
-            for batch in picture["flocks"]:
-                close = close_flock and batch["uWind"][1] == 8
-                if not close and batch["number"] > 500 and batch["uFlow"][3] < 2:
+            self.tune(self.scouts, dict(background, uFlockLayer=0))
+            for batch in flocks:
+                portrait = close_flock and batch["uWind"][1] == 8
+                if not portrait and batch["number"] > 500 and batch["uFlow"][3] < 2:
                     continue
                 self.tune(self.scouts, batch)
                 self.ordinary.render(gl.TRIANGLES, instances=batch["number"])

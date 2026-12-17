@@ -16,6 +16,7 @@ SKIES = {
     "Moonrise": 8308,
 }
 LENSES = {"Approach": "lookout", "Close": "profile"}
+DUSK = {"Wide": "", "Both eyes": "gaze", "Catchlight": "catchlight"}
 MOTION = {"Follow": "", "Fixed": "--locked", "Gentle": "--gentle"}
 DISPLAYS = {"Window": "", "Full screen": "--fullscreen", "Span displays": "--span"}
 RATES = {"30 fps": "30", "60 fps": "60", "120 fps": "120"}
@@ -37,13 +38,21 @@ class Visit:
     motion: str = "Follow"
     dim: bool = False
 
-    def options(self, clock=False, *, preview=False):
+    def dusk_camera(self, natural):
+        return self.sky == "Awakening" and self.motion == "Follow" and not natural
+
+    def close_view(self, natural):
+        return DUSK.get(self.lens) if self.dusk_camera(natural) else None
+
+    def options(self, clock=False, *, preview=False, natural=False):
         result = []
         if not clock:
             if self.sky in VISITS:
                 start, offset = VISITS[self.sky]
                 if self.motion == "Fixed":
                     result.extend(["--cue", "lookout"])
+                elif cue := self.close_view(natural):
+                    result.extend(["--cue", cue])
                 result.extend(
                     ["--moment", "0", "--at", str(start + offset if preview else start)]
                 )
@@ -63,7 +72,12 @@ class Visit:
         return natural and self.sky in FORMATIONS and self.motion != "Gentle"
 
     def preview(self, natural=False):
-        args = ["still", "--size", PREVIEW, *self.options(preview=True)]
+        args = [
+            "still",
+            "--size",
+            PREVIEW,
+            *self.options(preview=True, natural=natural),
+        ]
         if self.quiet_preview(natural):
             args.append("--natural")
         return args
@@ -73,6 +87,8 @@ class Visit:
             name = f"{self.sky.lower().replace(' ', '-')}-{self.motion.lower()}"
             if self.quiet_preview(natural):
                 name += "-ordinary"
+            elif cue := self.close_view(natural):
+                name += "-" + cue
         elif self.sky in RETURNS:
             name = f"{RETURNS[self.sky][0]}-{self.motion.lower()}"
         else:
@@ -103,6 +119,10 @@ def pictures(returns=False, formations=False):
             yield visit, False
             if visit.quiet_preview(True):
                 yield visit, True
+        for lens, cue in DUSK.items():
+            if cue:
+                for dim in (False, True):
+                    yield Visit("Awakening", lens, dim=dim), False
 
 
 def launch(visit, display, rate, natural, *, clock=False, saved=None, replay=None):
@@ -112,7 +132,7 @@ def launch(visit, display, rate, natural, *, clock=False, saved=None, replay=Non
         "--adaptive",
         "--fps",
         RATES[rate],
-        *visit.options(clock or replay is not None),
+        *visit.options(clock or replay is not None, natural=natural),
     ]
     if replay:
         args.extend(["--replay", str(replay), "--paused"])
@@ -354,6 +374,10 @@ def open_window(folder, returns=False, formations=False, saved=None):
             return control
 
         lens = field(camera, "Lens", LENSES)
+        dusk = Gtk.DropDown.new_from_strings(list(DUSK))
+        dusk.set_tooltip_text("Lens for The Awakening")
+        dusk.update_property([Gtk.AccessibleProperty.LABEL], ["Lens for The Awakening"])
+        lens.get_parent().append(dusk)
         auto = label("", "story")
         auto.set_size_request(-1, 40)
         auto.set_valign(Gtk.Align.START)
@@ -386,14 +410,17 @@ def open_window(folder, returns=False, formations=False, saved=None):
 
         def current():
             sky = next(name for name, button in buttons.items() if button.get_active())
-            return Visit(sky, selected(lens), selected(motion), dim.get_active())
+            camera = dusk if sky == "Awakening" else lens
+            return Visit(sky, selected(camera), selected(motion), dim.get_active())
 
         def update(*event):
             if not any(button.get_active() for button in buttons.values()):
                 return
             view = current()
-            automatic = view.sky in VISITS
-            lens.set_visible(not automatic)
+            choosing = view.dusk_camera(natural.get_active())
+            automatic = view.sky in VISITS and not choosing
+            lens.set_visible(view.sky not in VISITS)
+            dusk.set_visible(choosing)
             auto.set_visible(automatic)
             if automatic:
                 auto.set_text(
@@ -413,6 +440,10 @@ def open_window(folder, returns=False, formations=False, saved=None):
                 )
             elif view.quiet_preview(natural.get_active()):
                 sentence = "Watch the flock follow the wind over the inlet. The birds keep flying throughout."
+            elif choosing and view.lens == "Both eyes":
+                sentence = "Follow the low brow as the flock turns. Look for hundreds of wings in each eye."
+            elif choosing and view.lens == "Catchlight":
+                sentence = "Stay with the first glint. The camera eases back as the other eye opens."
             elif view.sky == "Evening" and natural.get_active():
                 sentence = "The bird leaves the rock. The flock turns over the water."
             else:
@@ -455,7 +486,7 @@ def open_window(folder, returns=False, formations=False, saved=None):
 
         for button in [*buttons.values(), dim, natural]:
             button.connect("toggled", update)
-        for control in (lens, motion):
+        for control in (lens, dusk, motion):
             control.connect("notify::selected", update)
         for action in (live, start, replay):
             action.connect("clicked", play)

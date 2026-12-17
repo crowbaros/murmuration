@@ -30,6 +30,8 @@ Use a Vulkan device with four-sample colour and depth targets and 8192-pixel tex
 
 Omit `-FjordCue` to join the world clock. Use `-FjordAt=34.3` to advance to the Witness in Blue hour. **1** starts Blue hour, **2** The Gathering, **G** The Great Crow, **O** The Awakening, **E** The Eclipse and **P** The Passage. **Space** freezes the shot. **Esc** closes the game. **0** returns to the clock. The camera, motion, light and spectacle controls are **C**, **M**, **D** and **N**, or `-FjordLocked`, `-FjordGentle`, `-FjordDim` and `-FjordNatural` at launch. Freezing the shot keeps drawing the held picture.
 
+Press **4** or start with `-FjordCue=gaze` for **Both eyes**. Press **5** or use `-FjordCue=catchlight` to follow the individual wings in the first glint. The two [dusk lenses](../native/README.md#follow-the-light-in-the-eyes) start at the same time. Use `-FjordLocked` for the wide view from the inlet.
+
 To open on the Witness against the Moon, replace `-FjordCue=encounter` with `-FjordMoment=91280 -FjordAt=812 -FjordPaused`. Press **Space** to continue. The moment sets the start in world seconds. The offset can be negative or fractional. Use both with a cue to repeat a directed shot under the same light.
 
 For a [presentation trial](../trial/README.md#compare-live-players), supply `-FjordFeedback=DIR` with a new directory on a compositor supporting `wp_presentation`. The bridge observes SDL's Wayland surface on the RHI thread and records the end of the scene commands in windows.csv. The compositor supplies presentation timestamps or discards in feedback.csv. The window has no desktop privileges or lock integration.

@@ -19,6 +19,7 @@ import { shoreAt } from './promontory.mjs'
 import { families } from './kin.mjs'
 import { compose } from './director.mjs'
 import { stillLane, greatFlight, gazeFlight } from './framing.mjs'
+import { throughEyes } from './inspection.mjs'
 import { fromStone, linger } from './lookout.mjs'
 import { lastBird, alone, tide } from './last.mjs'
 import { diveTime, followTurn, narrows, visitNarrows, straitAt, reachAt } from './narrows.mjs'
@@ -308,6 +309,7 @@ function visitors(event) {
 }
 
 function screening(name, time, seed) {
+  if (name === 'gaze' || name === 'catchlight') return { observe: name, seed: seed >>> 0 }
   if (name === 'falls') {
     const site = falls(time, seed >>> 0)
     return {
@@ -645,7 +647,8 @@ function score(t, width, height, options = {}) {
   const wall = options.wall || [0, 0, width, height, width, height]
   const [left, top, w, h, span, rise] = wall
   const aspect = span / rise
-  const cue = options.cue
+  const observe = options.cue?.observe
+  const cue = observe ? null : options.cue
   const reduced = !!options.reduced
   const natural = reduced || !!options.natural
   const fixed = options.locked || reduced
@@ -777,7 +780,7 @@ function score(t, width, height, options = {}) {
   const coast = shoreAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
   const cove = coveAt(events, t, cue, fixed)
   const site = approach(events, t, cue, fixed)
-  const { world, travel } = compose(
+  const { world: wide, travel } = compose(
     t,
     span,
     rise,
@@ -798,6 +801,7 @@ function score(t, width, height, options = {}) {
     events,
     groups
   )
+  let world = wide
   const shore = portraitLens?.fixed && options.portrait ? world : null
   let framed = false
   if (hold) {
@@ -836,6 +840,15 @@ function score(t, width, height, options = {}) {
         band.uShape[2] = gaze.offset
         band.uWind[0] = gaze.altitude
         framed = true
+      }
+      band.uFlockView = [0, 0, 0, 0]
+      if (observe && !fixed) {
+        const camera = throughEyes(band, options.portrait, wide, observe)
+        if (camera) {
+          world = camera.world
+          band.uFlockView = [camera.count, wide[0], wide[2], wide[3]]
+          if (options.portrait) framed = true
+        }
       }
     }
     if (kind === 1 || kind === 2 || kind === 7)

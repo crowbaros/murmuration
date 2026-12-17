@@ -52,6 +52,7 @@ def assemble():
     for k in [
         "weather",
         "framing",
+        "inspection",
         "alongside",
         "kin",
         "treeline",

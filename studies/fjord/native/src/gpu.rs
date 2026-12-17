@@ -391,7 +391,7 @@ mod tests {
                         "uBrush": [0.1, 1, 0, 0], "uShallows": [1, 0, 0, 0]
                     }),
                     flocks: vec![
-                        json!({"number": 32000, "uFlow": [0, 0, 0, 0]}),
+                        json!({"number": 32000, "uFlow": [0,0,0,0], "uWind":[0,8,0,1], "uFlockView":[1000 * strait,0,1.77,1]}),
                         json!({"number": 75, "uFlow": [0, 0, 0, 3]}),
                     ],
                     cast: vec![json!({"uPassing": [3, 0.8]}), json!({"uPassing": [4, 1]})],

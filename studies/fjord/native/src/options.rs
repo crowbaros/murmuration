@@ -57,7 +57,7 @@ pub struct Options {
     pub panel_size: Option<[u32; 2]>,
     #[arg(
         long,
-        help = "Direct a flight, e.g. gathering, awakening, great, alongside or passage"
+        help = "Direct a flight, e.g. gathering, awakening, gaze, catchlight or passage"
     )]
     pub cue: Option<String>,
     #[arg(long, value_parser=time,allow_hyphen_values=true,help="Override the light and time at the start of a cue, in world seconds")]

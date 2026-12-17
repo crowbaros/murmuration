@@ -34,7 +34,10 @@ class Flight:
     def project(self, common, band):
         camera = self.camera
         n = band["number"]
-        camera.tune(self.projection, {**common, **band})
+        uniforms = {**common, **band}
+        if "uFlockView" in band:
+            uniforms["uFlockView"] = [0, *band["uFlockView"][1:]]
+        camera.tune(self.projection, uniforms)
         self.array.transform(self.output, mode=gl.POINTS, vertices=1, instances=n)
         data = np.frombuffer(self.output.read(40 * n), "f").reshape(n, 10)
         at_edge = data[:, 0] == 2.0

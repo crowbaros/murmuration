@@ -144,14 +144,13 @@ function greatFlight(panel, ratio, heading, shore) {
   return course
 }
 
-function gazeFlight(panel, ratio, world, fromRock) {
-  if (!panel) return
-  let [left, top, w, h] = panel
-  const right = 1 - left - w
-  if (w === 1 && h === 1) return
-  const centred = h === 1 && Math.abs(left - right) < 0.001 && w * ratio * frameHeight(ratio) > 1.3
-  if (!fromRock && (paired(panel, ratio) || (centred && ratio >= 4.85))) return
+function gazePanel(panel, ratio) {
+  if (!panel) return [0, 0, 1, 1]
+  return paired(panel, ratio) ? [0.5, 0, 0.5, 1] : visibleSky(panel, ratio)
+}
 
+function visibleSky([left, top, w, h], ratio) {
+  const right = 1 - left - w
   const side = Math.max(left, right)
   if (top > 0.225 && side * ratio > 0.45) {
     w = side
@@ -159,7 +158,20 @@ function gazeFlight(panel, ratio, world, fromRock) {
     top = 0
     h = 1
   } else if (w === 1 && top >= h) top = 0
+  return [left, top, w, h]
+}
 
+function gazeFlight(panel, ratio, world, fromRock) {
+  if (!panel) return
+  const [x, , fraction, rows] = panel
+  if (fraction === 1 && rows === 1) return
+  const centred =
+    rows === 1 &&
+    Math.abs(2 * x + fraction - 1) < 0.001 &&
+    fraction * ratio * frameHeight(ratio) > 1.3
+  if (!fromRock && (paired(panel, ratio) || (centred && ratio >= 4.85))) return
+
+  const [left, top, w, h] = visibleSky(panel, ratio)
   const height = frameHeight(ratio)
   const width = w * ratio * height
   const east = fromRock ? world[0] : (1 - ease(0.71, 1.43, ratio)) * world[0]
@@ -178,4 +190,4 @@ function gazeFlight(panel, ratio, world, fromRock) {
   return { offset, spread, altitude: 0.786 - y }
 }
 
-export { settle, viewfinder, stillLane, greatFlight, gazeFlight }
+export { settle, viewfinder, stillLane, greatFlight, gazeFlight, gazePanel }

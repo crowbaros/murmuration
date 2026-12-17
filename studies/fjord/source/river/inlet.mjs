@@ -529,7 +529,7 @@ function artist(gl, data, limit) {
     gl.viewport(0, 0, w, height)
     nimbus.select(frame)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lens ?? (plate.uBorder ? distant : null))
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lens?.target ?? (plate.uBorder ? distant : null))
     if (lens) gl.clear(gl.DEPTH_BUFFER_BIT)
     return frame
   }
@@ -615,19 +615,44 @@ function artist(gl, data, limit) {
   }
   const distant = gl.createFramebuffer()
   const samples = Math.min(4, gl.getParameter(gl.SAMPLES))
-  const surfaces = []
+  function depthLayer(w, h) {
+    const target = gl.createFramebuffer()
+    const surfaces = []
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    for (const [point, format] of [
+      [gl.COLOR_ATTACHMENT0, gl.RGBA8],
+      [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
+    ]) {
+      const surface = gl.createRenderbuffer()
+      gl.bindRenderbuffer(gl.RENDERBUFFER, surface)
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, surface)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+      surfaces.push(surface)
+    }
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw Error('Unable to draw the birds in depth')
+    return {
+      target,
+      resolve(output) {
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, output)
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+      },
+      release() {
+        gl.deleteFramebuffer(target)
+        for (const surface of surfaces) gl.deleteRenderbuffer(surface)
+      },
+    }
+  }
+  let wings = null
   let haze = null,
     lens = null,
     farWidth = 0,
     farHeight = 0
   function prepareLens(fw, fh, depth) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, distant)
-    if (lens) {
-      gl.deleteFramebuffer(lens)
-      for (const surface of surfaces) gl.deleteRenderbuffer(surface)
-      surfaces.length = 0
-      lens = null
-    }
+    lens?.release()
+    lens = null
     if (!fw) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0)
       gl.deleteTexture(haze)
@@ -640,23 +665,7 @@ function artist(gl, data, limit) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, haze, 0)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
         throw Error('Lens view too large')
-      if (depth) {
-        lens = gl.createFramebuffer()
-        gl.bindFramebuffer(gl.FRAMEBUFFER, lens)
-        for (const [target, format] of [
-          [gl.COLOR_ATTACHMENT0, gl.RGBA8],
-          [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24],
-        ]) {
-          const surface = gl.createRenderbuffer()
-          gl.bindRenderbuffer(gl.RENDERBUFFER, surface)
-          gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, fw, fh)
-          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, target, gl.RENDERBUFFER, surface)
-          gl.bindRenderbuffer(gl.RENDERBUFFER, null)
-          surfaces.push(surface)
-        }
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-          throw Error('Unable to focus on the bird')
-      }
+      if (depth) lens = depthLayer(fw, fh)
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     farWidth = fw
@@ -711,7 +720,13 @@ function artist(gl, data, limit) {
     gl.activeTexture(gl.TEXTURE6)
     gl.bindTexture(gl.TEXTURE_2D, gathered)
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
-    if (sizes[0] !== w || sizes[1] !== h) {
+    const close = shot.flocks.some((band) => band.uFlockView?.[0])
+    const resize = sizes[0] !== w || sizes[1] !== h
+    if (wings && (!close || resize)) {
+      wings.release()
+      wings = null
+    }
+    if (resize) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gathered, 0)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
@@ -719,9 +734,13 @@ function artist(gl, data, limit) {
       sizes[0] = w
       sizes[1] = h
     }
+    if (close) {
+      wings ??= depthLayer(w, h)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, wings.target)
+    }
     gl.viewport(0, 0, w, h)
     gl.disable(gl.DEPTH_TEST)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.clear(gl.COLOR_BUFFER_BIT | (close ? gl.DEPTH_BUFFER_BIT : 0))
     gl.enable(gl.BLEND)
     const sky = {
       ...common,
@@ -729,8 +748,23 @@ function artist(gl, data, limit) {
       uPixels: common.uBuffer,
       uFilm: [0, 0, ...common.uBuffer],
     }
-    gl.bindVertexArray(flock.array)
+    function drawBirds(background, shared) {
+      small.select({ ...background, uFlockLayer: Number(shared) })
+      gl.bindVertexArray(scouts.array)
+      for (const band of shot.flocks) {
+        const count = shared
+          ? band.uFlockView?.[0]
+          : band.number <= 500 || band.uFlow[3] >= 2
+            ? band.number
+            : 0
+        if (!count) continue
+        bindFlight(keys.get(band))
+        small.apply(band)
+        gl.drawElementsInstanced(gl.TRIANGLES, scouts.count, gl.UNSIGNED_SHORT, 0, count)
+      }
+    }
     for (const pass of [crowd, shadow]) {
+      gl.bindVertexArray(flock.array)
       if (pass === shadow) {
         gl.activeTexture(gl.TEXTURE15)
         gl.bindTexture(gl.TEXTURE_2D, penumbra)
@@ -742,9 +776,16 @@ function artist(gl, data, limit) {
       pass.select(sky)
       for (const band of shot.flocks) {
         if (band.number <= 500 || band.uFlow[3] >= (pass === shadow ? 0.5 : 2)) continue
+        if (pass === crowd && band.uFlockView?.[0] === band.number) continue
         bindFlight(keys.get(band))
         pass.apply(band)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, band.number)
+      }
+      if (pass === crowd && wings) {
+        gl.enable(gl.DEPTH_TEST)
+        drawBirds(sky, true)
+        gl.disable(gl.DEPTH_TEST)
+        wings.resolve(frame)
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.generateMipmap(gl.TEXTURE_2D)
@@ -765,14 +806,7 @@ function artist(gl, data, limit) {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
-    small.select(plate)
-    gl.bindVertexArray(scouts.array)
-    for (const band of shot.flocks) {
-      if (band.number > 500 && band.uFlow[3] < 2) continue
-      bindFlight(keys.get(band))
-      small.apply(band)
-      gl.drawElementsInstanced(gl.TRIANGLES, scouts.count, gl.UNSIGNED_SHORT, 0, band.number)
-    }
+    drawBirds(plate, false)
     gl.disable(gl.BLEND)
     const bankFocus = common.uFocus[1] > 0
     if (bankFocus) {
@@ -781,19 +815,7 @@ function artist(gl, data, limit) {
         cast.filter((c) => c.uPassing[0] !== 0)
       )
       narrowsPass(plate, 0)
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, distant)
-      gl.blitFramebuffer(
-        0,
-        0,
-        farWidth,
-        farHeight,
-        0,
-        0,
-        farWidth,
-        farHeight,
-        gl.COLOR_BUFFER_BIT,
-        gl.NEAREST
-      )
+      lens.resolve(distant)
     }
     if (plate.uBorder) {
       gl.disable(gl.DEPTH_TEST)

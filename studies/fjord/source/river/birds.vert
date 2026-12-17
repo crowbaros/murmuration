@@ -16,6 +16,7 @@ flat out vec4 bill;
 #endif
 uniform float uSilence;
 uniform vec4 uBand;
+uniform vec4 uFlockView;
 uniform vec4 uShape;
 uniform vec4 uWind;
 uniform vec4 uFlow;
@@ -563,6 +564,12 @@ void main() {
     tint = smoothstep(screens - 26., screens + 81., vec4(p.y)) * (clear * .046 * area);
     gl_Position = vec4((beamAt(p) + sampleOffset / penumbraSize) * 2. - 1., .0, 1.);
 #else
+#ifndef SMALL_GROUP
+    if (int(uWind.y) == 8 && id < uFlockView.x) {
+        gl_Position = vec4(2., 2., 0., 1.);
+        return;
+    }
+#endif
     vec2 at = cameraAt(project(p));
     vec2 allowance = max(vec2(.051), vec2(2.38 / max(.17, p.y)) / uView.zw);
     if (p.y < .3 || any(greaterThan(abs(at - .5), .5 + allowance))) {

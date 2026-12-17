@@ -278,7 +278,7 @@ mod tests {
     fn quality_preserves_output_and_population() {
         let mut scene: Scene = serde_json::from_value(json!({
             "common":{"uPixels":[3840,2160],"uBuffer":[3840,2160],"uMirrorPixels":[1501,801]},
-            "flocks":[{"number":37000}],"cast":[], "framed":true
+            "flocks":[{"number":37000, "uFlockView":[25000, 0.17, 1.77, 1]}],"cast":[], "framed":true
         }))
         .unwrap();
         Detail::Low.apply(&mut scene);
@@ -286,6 +286,7 @@ mod tests {
         assert_eq!(scene.common["uBuffer"], json!([3072, 1728]));
         assert_eq!(scene.common["uMirrorPixels"], json!([751, 401]));
         assert_eq!(scene.flocks[0]["number"], 37000);
+        assert_eq!(scene.flocks[0]["uFlockView"], json!([25000, 0.17, 1.77, 1]));
         assert!(scene.framed);
     }
 }

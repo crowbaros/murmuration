@@ -1,4 +1,5 @@
 uniform vec4 uWind;
+uniform float uFlockLayer;
 in vec4 natural;
 in float translucence;
 out vec4 result;
@@ -13,5 +14,6 @@ void main() {
         vec3 excess = max(plumage - knee, vec3(0.));
         plumage -= excess * excess / (1. - knee + excess);
     }
-    result = vec4(finish(plumage, p) * alpha, alpha);
+    if (uFlockLayer == .0) plumage = finish(plumage, p);
+    result = vec4(plumage * alpha, alpha);
 }
