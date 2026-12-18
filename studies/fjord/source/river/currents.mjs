@@ -648,10 +648,13 @@ function score(t, width, height, options = {}) {
   const wall = options.wall || [0, 0, width, height, width, height]
   const [left, top, w, h, span, rise] = wall
   const aspect = span / rise
-  const observe = options.cue?.observe
-  const cue = observe ? null : options.cue
   const reduced = !!options.reduced
   const natural = reduced || !!options.natural
+  const requested = options.cue
+  const observe = requested?.observe
+  // A suppressed cue must not reserve the sky or stage its own follow-up passes.
+  const spectacle = requested && (requested.motif !== 'free' || requested.watch?.last)
+  const cue = observe || (natural && spectacle) ? null : requested
   const fixed = options.locked || reduced
   const pursuit = reduced
     ? null
@@ -669,7 +672,10 @@ function score(t, width, height, options = {}) {
       natural || river?.fixed || pursuit?.fixed || (upland?.fixed && e.motif === 'inversion')
         ? 'free'
         : e.motif
-    return { ...e, motif, visitor: reduced || river?.fixed || pursuit?.fixed ? null : e.visitor }
+    const skipVisitor = reduced || river?.fixed || pursuit?.fixed || (natural && e.motif !== 'free')
+    const event = { ...e, motif, visitor: skipVisitor ? null : e.visitor }
+    if (natural && e.watch?.last) delete event.watch
+    return event
   })
   const strait = straitAt(events, t, cue, fixed)
   t = followTurn(strait, t)
@@ -735,7 +741,8 @@ function score(t, width, height, options = {}) {
       }
     }
   }
-  const directed = cue?.watch
+  // Gentle viewing keeps the requested perched crow, even for The Last Bird.
+  const directed = reduced ? requested?.watch : cue?.watch
   let finale = null
   let silence = 0
   if (!reduced) {

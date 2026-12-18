@@ -66,6 +66,14 @@ Before opening the first window, the player prepares the scene pipelines for the
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
 
+### An ordinary evening
+
+Start with `./fjord watch --moment 165900 --seed 9801`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two.
+
+[Compare The Last Bird and ordinary flight](evidence/natural/last.webp) at 13:36.322. The left view follows the lone crow. The right shows the same world second with `--natural`. Then [follow an ordinary glide](evidence/natural/glide.mp4) or [watch from shore](evidence/natural/locked.mp4) at 15:40.896.
+
+These are offline Vulkan review captures at 960 × 540 per view with seed 9801. ImageMagick joined the two stills at world second 166716.322 and encoded the comparison as WebP. Both six-second SDR clips start at 166840.896 with `--natural`, the second with `--locked`. FFmpeg encoded them at 30 fps with libx264. The [Fjord credits](#credits) apply to all three files. [Checksums](evidence/natural/SHA256SUMS) cover the review copies.
+
 ### Listen from shore
 
 Sound is off by default. With PipeWire running and `pw-cat` on your path, try `./fjord watch --audio --cue encounter --at 29`. Listen for wingbeats as the Witness comes close, then for the water as the bird glides. Gusts move across the stereo field as the wind turns. Rain and runoff make the wash on the shore louder.

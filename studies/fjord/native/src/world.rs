@@ -115,23 +115,145 @@ mod tests {
     use super::*;
     use crate::weather::WeatherState;
 
-    #[test]
-    fn the_player_samples_one_weather_front_without_altering_the_study() {
-        let world = World::from_tracks(&vec![0; 246348]).unwrap();
-        let shot = Shot {
+    fn shot(cue: Option<&str>, moment: f64, elapsed: f64) -> Shot {
+        Shot {
             width: 1920,
             height: 1080,
-            moment: 691.,
-            time: 700.6,
-            cue: Some("great".into()),
+            moment,
+            time: moment + elapsed,
+            cue: cue.map(String::from),
             seed: 9801,
-            locked: true,
+            locked: false,
             natural: false,
             reduced: false,
             dim: false,
             wall: None,
             portrait_area: None,
             limit: 8192,
+        }
+    }
+
+    fn without_spectacles(world: &World, shot: &Shot) -> [Scene; 2] {
+        [false, true].map(|reduced| {
+            let request = Shot {
+                natural: !reduced,
+                reduced,
+                ..shot.clone()
+            };
+            let scene = world.scene(&request).unwrap();
+            assert!(!scene.flocks.is_empty());
+            for band in &scene.flocks {
+                assert_eq!(band["uWind"][1], 0);
+                assert_ne!(band["uShape"][0], 7); // The Last Bird's retreat and return
+            }
+            for key in ["uShaft", "uBreach", "uInversion"] {
+                assert_eq!(scene.common[key], serde_json::json!([0, 0, 0, 0]));
+            }
+            assert_eq!(scene.common["uOrbit"][2], 0);
+            assert_eq!(scene.common["uOrbit"][3], 0);
+            assert_eq!(scene.common["uStill"], 0);
+            assert_eq!(scene.common["uSilence"], 0);
+            scene
+        })
+    }
+
+    #[test]
+    fn spectacles_arrive_on_the_inlet_clock_and_on_cue_unless_disabled() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for (name, kind, clock, lead) in [
+            ("great", 1, 166582.407, 9.6),
+            ("eclipse", 5, 3293.355, 9.6),
+            ("passage", 3, 165956.979, 9.6),
+            ("plume", 2, 166143.473, 9.6),
+            ("still", 4, 166356.896, 9.6),
+            ("inversion", 6, 167054.466, 9.6),
+            ("leviathan", 7, 11450.842, 23.8),
+            ("awakening", 8, 39039.425, 22.4),
+        ] {
+            let moment = if name == "eclipse" { 7632. } else { 691. };
+            for request in [shot(None, clock, 0.), shot(Some(name), moment, lead)] {
+                let scene = world.scene(&request).unwrap();
+                assert!(
+                    scene.flocks.iter().any(|band| {
+                        band["uWind"][1] == kind && band["uBand"][0].as_f64().unwrap().abs() < 0.001
+                    }),
+                    "{name} at {}",
+                    request.time
+                );
+                if name == "eclipse" {
+                    assert!(scene.common["uOrbit"][3].as_f64().unwrap() > 0.98);
+                }
+                if name == "passage" {
+                    assert_eq!(scene.common["uShaft"][0], 1);
+                    assert!(!scene.cast.is_empty());
+                }
+                without_spectacles(&world, &request);
+            }
+        }
+    }
+
+    #[test]
+    fn disabling_a_spectacle_also_releases_its_visitors_and_camera() {
+        // Put the recorded visitor in view without needing the external tracks asset.
+        let mut tracks = vec![0; 246348];
+        for pose in tracks.as_chunks_mut::<{ 9 * 4 }>().0 {
+            pose[4..8].copy_from_slice(&10_f32.to_le_bytes());
+            pose[8..12].copy_from_slice(&6_f32.to_le_bytes());
+        }
+        let world = World::from_tracks(&tracks).unwrap();
+        let visitor = |scene: &Scene| scene.cast.iter().any(|bird| bird["uPassing"][0] == 0);
+        for request in [
+            shot(None, 166171.602, 0.), // The Feather's trailing visitor
+            shot(None, 166356.829, 0.), // The Stillness
+            shot(Some("still"), 691., 9.6),
+            shot(Some("encounter"), 691., 34.3),
+        ] {
+            assert!(visitor(&world.scene(&request).unwrap()), "{request:?}");
+            for scene in without_spectacles(&world, &request) {
+                assert!(!visitor(&scene), "{request:?}");
+                assert_eq!(scene.common["uFocus"][0], 0);
+            }
+        }
+        // Encounter also stages a low family crossing after the close pass.
+        let skim = shot(Some("encounter"), 691., 77.71);
+        assert!(!world.scene(&skim).unwrap().cast.is_empty());
+        for scene in without_spectacles(&world, &skim) {
+            assert!(scene.cast.is_empty());
+        }
+        // A glide unrelated to a formation belongs in ordinary flight.
+        let [natural, gentle] = without_spectacles(&world, &shot(None, 166843.896, 0.));
+        assert!(visitor(&natural) && !visitor(&gentle));
+    }
+
+    #[test]
+    fn the_last_bird_cannot_empty_the_inlet_or_direct_a_departure_when_disabled() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for request in [shot(None, 166716.322, 0.), shot(Some("last"), 1091., 30.8)] {
+            let normal = world.scene(&request).unwrap();
+            assert_eq!(normal.common["uSilence"], 1);
+            assert!(normal.flocks.is_empty() && normal.vigil.is_some());
+            for offset in [-28., -7., 0.35, 29.] {
+                let frame = Shot {
+                    time: request.time + offset,
+                    ..request.clone()
+                };
+                let [natural, gentle] = without_spectacles(&world, &frame);
+                assert!(natural.vigil.is_none());
+                if frame.cue.is_some() {
+                    assert_eq!(gentle.vigil.unwrap()["uReach"][0], 0);
+                } else {
+                    assert!(gentle.vigil.is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_player_samples_one_weather_front_without_altering_the_study() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let shot = Shot {
+            locked: true,
+            ..shot(Some("great"), 691., 9.6)
         };
         let reference = world.scene(&shot).unwrap();
         let weather = WeatherState::climate(9801, 0).sample();
