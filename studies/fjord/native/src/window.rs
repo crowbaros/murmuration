@@ -55,6 +55,19 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         );
     }
     let flight = Flight::new(&options, &world, renderer.limit)?;
+    let season = options
+        .state
+        .as_deref()
+        .map(|dir| {
+            crate::season::Season::open(
+                dir,
+                &pack_hash,
+                options.seed,
+                options.paused,
+                options.gentle,
+            )
+        })
+        .transpose()?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {
@@ -68,6 +81,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         world,
         renderer,
         flight,
+        season,
         windows: vec![],
         wall: None,
         active: false,
@@ -78,6 +92,10 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         frames: 0,
     };
     events.run_app(&mut app)?;
+    app.windows.clear();
+    if let Some(season) = app.season.take() {
+        season.finish()?;
+    }
     if let Some(feedback) = &mut app.feedback {
         feedback.flush()?;
     }
@@ -266,6 +284,7 @@ struct Player {
     world: World,
     renderer: Renderer,
     flight: Flight,
+    season: Option<crate::season::Season>,
     windows: Vec<PanelWindow>,
     wall: Option<Wall>,
     active: bool,
@@ -420,6 +439,9 @@ impl Player {
             None
         };
         let cpu = Instant::now();
+        if let Some(season) = &mut self.season {
+            self.flight.weather = Some(season.sample());
+        }
         let elapsed = self.flight.elapsed();
         let mut picture = self.flight.picture(wall.size, elapsed);
         picture.portrait_area = wall.portrait_area();
@@ -634,6 +656,13 @@ impl ApplicationHandler for Player {
                 } else if let Some(k) = key
                     && self.flight.handle(k)
                 {
+                    if let Some(season) = &mut self.season
+                        && let Err(error) =
+                            season.controls(self.flight.paused, self.flight.shot.reduced)
+                    {
+                        self.stop(events, error);
+                        return;
+                    }
                     if self.options.stats {
                         eprintln!(
                             "paused={} cue={} time={:.4} submissions={}",

@@ -56,7 +56,7 @@ pub struct Weather {
 }
 
 /// Weather for presentation, interpolated within the current tick.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct WeatherSample {
     pub cover: f32,
     pub rain: f32,
@@ -105,6 +105,7 @@ pub struct Clock {
 
 struct Advance {
     steps: u32,
+    weather_steps: u64,
     alpha: f32,
     jumped: bool,
     absence_ms: i64,
@@ -147,29 +148,31 @@ impl Clock {
         if self.paused {
             return Advance {
                 steps: 0,
+                weather_steps: 0,
                 alpha: 0.,
                 jumped,
                 absence_ms: 0,
             };
         }
         let elapsed = monotonic.min(MAX_FRAME);
-        let dropped_ms = i64::try_from((monotonic - elapsed).as_millis()).unwrap_or(i64::MAX);
-        let absence_ms = dropped_ms.saturating_add(drift.max(0));
-        self.remainder +=
-            elapsed.as_nanos() * u128::from(STEP_HZ) * u128::from(self.speed_permille);
-        let due = self.remainder / STEP_UNITS;
+        let away = monotonic_ms > JUMP_TOLERANCE_MS;
+        let weather_interval = if away { elapsed } else { monotonic };
+        let dropped_ms =
+            i64::try_from((monotonic - weather_interval).as_millis()).unwrap_or(i64::MAX);
+        let absence_ms = dropped_ms.saturating_add(if jumped { drift.max(0) } else { 0 });
+        let units = u128::from(STEP_HZ) * u128::from(self.speed_permille);
+        let due = (self.remainder + elapsed.as_nanos() * units) / STEP_UNITS;
         let steps = due.min(u128::from(MAX_STEPS_PER_FRAME)) as u32;
+        self.remainder += weather_interval.as_nanos() * units;
+        let weather_steps = (self.remainder / STEP_UNITS) as u64;
         self.remainder %= STEP_UNITS;
         self.steps = (self.steps + u64::from(steps)).min(MAX_SIMULATION_STEPS);
         Advance {
             steps,
+            weather_steps,
             alpha: (self.remainder as f64 / STEP_UNITS as f64) as f32,
             jumped,
-            absence_ms: if absence_ms > JUMP_TOLERANCE_MS {
-                absence_ms
-            } else {
-                0
-            },
+            absence_ms,
         }
     }
 }
@@ -184,6 +187,7 @@ pub struct WeatherState {
     seed: u32,
     tick: u64,
     carry: u32,
+    milli_step: u16,
     current: Weather,
     next: Weather,
 }
@@ -194,6 +198,7 @@ impl WeatherState {
             seed,
             tick,
             carry,
+            milli_step: 0,
             current,
             next: step(current, seed, tick),
         }
@@ -201,6 +206,7 @@ impl WeatherState {
 
     /// The seeded climate at a tick, with no history behind it.
     pub fn climate(seed: u32, tick: u64) -> Self {
+        let tick = tick.min(MAX_TICK);
         Self::new(seed, tick, 0, climate(seed, tick))
     }
 
@@ -237,8 +243,9 @@ impl WeatherState {
 
     /// Advance across an absence measured in calendar milliseconds.
     pub fn catch_up_ms(&mut self, ms: i64) -> CatchUp {
-        let steps = u128::try_from(ms.max(0)).unwrap_or(0) * u128::from(STEP_HZ) / 1_000;
-        self.advance_steps(u64::try_from(steps).unwrap_or(u64::MAX))
+        let units = ms.max(0) as u128 * u128::from(STEP_HZ) + u128::from(self.milli_step);
+        self.milli_step = (units % 1_000) as u16;
+        self.advance_steps((units / 1_000) as u64)
     }
 
     fn advance_ticks(&mut self, ticks: u64) -> CatchUp {
@@ -320,7 +327,9 @@ impl WorldState {
                 checkpoint.weather,
             ),
         };
-        let absence = calendar_ms.saturating_sub(anchors.calendar_ms);
+        state.weather.milli_step = anchors.milli_step;
+        state.clock.remainder = u128::from(anchors.remainder);
+        let absence = clamp_calendar(calendar_ms).saturating_sub(anchors.calendar_ms);
         let catch_up = state.weather.catch_up_ms(absence);
         state.clock.calendar_ms = clamp_calendar(calendar_ms);
         Ok((state, catch_up))
@@ -331,7 +340,7 @@ impl WorldState {
         let advance = self.clock.advance(monotonic, calendar_ms);
         let catch_up =
             (advance.absence_ms > 0).then(|| self.weather.catch_up_ms(advance.absence_ms));
-        self.weather.advance_steps(u64::from(advance.steps));
+        self.weather.advance_steps(advance.weather_steps);
         Frame {
             steps: advance.steps,
             alpha: advance.alpha,
@@ -343,7 +352,6 @@ impl WorldState {
     /// Hold or release simulation and weather. Releasing never produces a burst of steps.
     pub fn set_paused(&mut self, paused: bool) {
         self.clock.paused = paused;
-        self.clock.remainder = 0;
     }
 
     /// Simulation speed in thousandths, from 1 to 4000. A gentle view uses 480.
@@ -380,6 +388,8 @@ impl WorldState {
                 calendar_ms: self.clock.calendar_ms,
                 weather_tick: self.weather.tick,
                 weather_carry: self.weather.carry,
+                milli_step: self.weather.milli_step,
+                remainder: self.clock.remainder as u64,
             },
         }
     }
@@ -405,6 +415,8 @@ pub struct Anchors {
     pub calendar_ms: i64,
     pub weather_tick: u64,
     pub weather_carry: u32,
+    pub milli_step: u16,
+    pub remainder: u64,
 }
 
 impl Checkpoint {
@@ -446,7 +458,9 @@ impl Checkpoint {
             "weather time is outside the supported range"
         );
         ensure!(
-            anchors.weather_carry < TICK_STEPS,
+            anchors.weather_carry < TICK_STEPS
+                && anchors.milli_step < 1_000
+                && u128::from(anchors.remainder) < STEP_UNITS,
             "weather carry exceeds one tick"
         );
         Ok(())
@@ -563,6 +577,24 @@ mod tests {
 
     fn stepped(seed: u32, from: Weather, start: u64, ticks: u64) -> Weather {
         (start..start + ticks).fold(from, |w, t| step(w, seed, t))
+    }
+
+    #[test]
+    fn extreme_public_tick_is_bounded() {
+        let mut state = WeatherState::climate(0, u64::MAX);
+        assert_eq!(state.advance_steps(u64::MAX).ticks, 0);
+        assert_eq!(state.tick(), MAX_TICK);
+    }
+
+    #[test]
+    fn split_short_absences_preserve_fractional_steps() {
+        let mut whole = WeatherState::climate(17, 0);
+        let mut split = whole.clone();
+        whole.catch_up_ms(1_000);
+        for _ in 0..1_000 {
+            split.catch_up_ms(1);
+        }
+        assert_eq!(whole, split);
     }
 
     #[test]
@@ -717,6 +749,25 @@ mod tests {
     }
 
     #[test]
+    fn slow_presentation_never_slows_the_front_or_bursts_physics() {
+        for speed in [480, 1000, 4000] {
+            let mut fast = world(22);
+            let mut slow = fast.clone();
+            fast.set_speed_permille(speed).unwrap();
+            slow.set_speed_permille(speed).unwrap();
+            for second in 0..120 {
+                let start = START_MS + second * 1000;
+                for frame in 1..=50 {
+                    fast.frame(Duration::from_millis(20), start + frame * 20);
+                }
+                let frame = slow.frame(Duration::from_secs(1), start + 1000);
+                assert!(frame.steps <= MAX_STEPS_PER_FRAME);
+            }
+            assert_eq!(fast.weather(), slow.weather());
+        }
+    }
+
+    #[test]
     fn small_disagreements_are_not_jumps() {
         let mut state = world(3);
         let frame = state.frame(Duration::from_millis(16), START_MS + 16 + JUMP_TOLERANCE_MS);
@@ -753,7 +804,7 @@ mod tests {
         run(&mut state, 50_000, &mut now);
         let checkpoint = state.checkpoint();
         let bytes = checkpoint.encode().unwrap();
-        assert!(bytes.len() < 320, "{} bytes", bytes.len());
+        assert!(bytes.len() < 384, "{} bytes", bytes.len());
         let decoded = Checkpoint::decode(&bytes).unwrap();
         assert_eq!(decoded, checkpoint);
         assert_eq!(decoded.encode().unwrap(), bytes);
@@ -763,8 +814,7 @@ mod tests {
         assert_eq!(catch_up.ticks, 0);
         assert_eq!(resumed.checkpoint(), checkpoint);
         assert_eq!(resumed.weather(), state.weather());
-        // The checkpoint omits less than one step of unsimulated monotonic time,
-        // so compare the weather over the same simulated span.
+        assert_eq!(resumed.clock(), state.clock());
         let span = u64::from(TICK_STEPS) * 90 + 17;
         state.weather.advance_steps(span);
         resumed.weather.advance_steps(span);
@@ -810,6 +860,8 @@ mod tests {
         reject(&|c| c.content = "../pack".into());
         reject(&|c| c.content = "x".repeat(129));
         reject(&|c| c.clock.weather_carry = TICK_STEPS);
+        reject(&|c| c.clock.remainder = STEP_UNITS as u64);
+        reject(&|c| c.clock.milli_step = 1_000);
         reject(&|c| c.clock.weather_tick = MAX_TICK + 1);
         reject(&|c| c.clock.simulation_steps = MAX_SIMULATION_STEPS + 1);
         reject(&|c| c.clock.calendar_ms = -1);
@@ -850,6 +902,7 @@ mod tests {
             ..a
         };
         let state = WeatherState {
+            milli_step: 0,
             seed: 0,
             tick: 0,
             carry: TICK_STEPS / 2,

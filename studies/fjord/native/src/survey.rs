@@ -203,10 +203,13 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
     let mut output = BufWriter::new(io::stdout().lock());
     for frame in 0..options.frames {
         let time = flight.time(frame as f64 / options.fps as f64);
-        let scene = world.scene(&Shot {
-            time,
-            ..flight.shot.clone()
-        })?;
+        let scene = world.scene_with_weather(
+            &Shot {
+                time,
+                ..flight.shot.clone()
+            },
+            flight.weather,
+        )?;
         let mut common = Block([0.; UNIFORM_BYTES / 4]);
         common.fill(&scene.common);
         let mut bands = vec![];

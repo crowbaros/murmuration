@@ -269,14 +269,25 @@ The reference test checks seventeen matched views against the EGL implementation
 
 ## Persistent weather and clock
 
-The [weather module](src/weather.rs) is the Phase III state for the [time model](../../../ARCHITECTURE.md#time-sound-and-replay). The player does not use it yet. Its unit tests are the only evidence so far, and the renderer still draws the flight study’s analytic weather.
+Start with the same pack, seed and state directory on each visit.
 
-- Simulation time advances in fixed 1/120 s steps measured by the monotonic clock. A frame turns at most 250 ms into at most 32 steps. Pausing holds simulation and weather.
-- Calendar time follows the wall clock and is what a sky should read. A disagreement of more than two seconds counts as a jump. A jump changes the calendar but never the physics step. A forward jump, a stall or a resumed checkpoint counts as an absence for the weather. A backward jump never rewinds it.
-- Weather ticks once per simulated minute and relaxes towards seeded 40-minute fronts. Rain leaves wetness and extra fog behind it. An absence simulates at most 720 ticks (12 hours). A longer absence restarts from the seeded climate before those final ticks. The result depends only on the checkpoint and the length of the absence. In the tests for four seeds it matched a full simulation exactly.
-- A checkpoint is compact JSON with a version, world and content identifiers, the seed, the 16-bit weather channels and integer clock anchors. Decoding rejects unknown fields, a different version, inputs over 1 KiB and out-of-range anchors. Resuming rejects another world or content version. Recent events are not recorded yet.
+```sh
+./fjord watch --state "${XDG_STATE_HOME:-$HOME/.local/state}/murmuration" --seed 9801
+./fjord watch --weather clearing --cue encounter --at 15.8
+./fjord still --weather mist --locked --cue great --at 9.6 --output Mist.png
+```
 
-These constants are provisional and await the owner’s review of the weather on screen.
+With `--state`, one [clock](src/weather.rs) advances the weather on every panel. A seed sets the initial conditions and the fronts that follow. Clouds, rain, fog, wind, lingering runoff and breaks in the weather feed the scene. The artist’s inlet clock still sets the light and the event schedule. Calendar time picks the ordinary starting point. Directed shots keep their chosen light. No location or network service is involved.
+
+**Space** holds the weather. **M** slows it to 48%. Seeking or changing the shot leaves the front in place. To direct a steady front for playback, recording or a still, choose `--weather fair`, `mist`, `rain` or `clearing`. Omit both weather options for the original study. Bookmarks still describe the study, so neither option can be combined with saving or replaying one.
+
+A [checkpoint](src/season.rs) contains the world ID, complete pack digest, seed, six 16-bit weather values and integer clock anchors. It includes a wall-clock time. Keep the directory private. A single writer atomically replaces the file on startup and clean exit. After a crash the next visit starts from the last complete save. The reader rejects incompatible or corrupt state and leaves it in place. Move that file aside to start fresh. Each pack and seed has its own file.
+
+The clock measures fixed 1/120 s steps, at most 250 ms and 32 physics steps per frame. Weather advances independently of the presentation cap. It moves towards new targets every 40 minutes and interpolates between minute samples. The weather catches up after a forward clock jump over two seconds, a long stall or a later visit. Backward clock changes never rewind it. After more than 12 hours away, catch-up starts from the seeded climate 720 minutes before the return. This bounds the work and approximates the oldest history.
+
+[Watch the moving camera](evidence/weather/clearing.mp4) or [stay on the shore](evidence/weather/shore.mp4). Both six-second SDR review copies show the clearing preset at 960 × 540, 30 fps. They are offline Vulkan captures of the `encounter` cue at 15.8 seconds with seed 9801, encoded with FFmpeg and libx264. The second uses `--locked`. The [credits](#credits) below apply to both. [Checksums](evidence/weather/SHA256SUMS) cover the distributed copies.
+
+The [private Wayland check](tests/season.py) opens two views, advances the saved time away by a day and resumes paused. Run it from the source directory with `python3 tests/season.py "$player" "$pack"` using the prerequisites above.
 
 ## Credits
 

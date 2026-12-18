@@ -53,6 +53,8 @@ Start the renderer with a scene-linear lighting model. Render terrain, atmospher
 
 Distinguish simulation time from calendar time. Save compact checkpoints of seed, world and content versions, weather state, recent events and clock anchors. Integrate long absences in bounded work. Treat a wall-clock jump as a change to the sky, never a giant physics step. Let the clock pause in Studio. A suspended machine does no rendering.
 
+The [Fjord weather checkpoint](studies/fjord/native/README.md#persistent-weather-and-clock) belongs to one pack digest and seed. One writer saves weather and clock anchors at startup and clean exit. The event schedule remains a function of the inlet clock, so playback can sample a later instant directly without replaying intervening events. Directed weather, study bookmarks and private state are separate inputs.
+
 Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
 
 A shareable scene records the world and asset versions, seed, starting state, relative timeline, camera, preferences relevant to the shot and any directed events. Replay the composition and beats within documented tolerances. Exact pixels across GPU families are a separate question. Offer a still or video when exact appearance matters. Capture only Murmuration's own render targets in Studio. Omit private coordinates, machine identifiers, personal paths, desktop imagery and Agent state.
