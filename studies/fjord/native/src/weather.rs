@@ -141,10 +141,11 @@ impl Clock {
     }
 
     fn advance(&mut self, monotonic: Duration, calendar_ms: i64) -> Advance {
+        let calendar_ms = clamp_calendar(calendar_ms);
         let monotonic_ms = i64::try_from(monotonic.as_millis()).unwrap_or(i64::MAX);
         let drift = calendar_ms.saturating_sub(self.calendar_ms.saturating_add(monotonic_ms));
         let jumped = drift.saturating_abs() > JUMP_TOLERANCE_MS;
-        self.calendar_ms = clamp_calendar(calendar_ms);
+        self.calendar_ms = calendar_ms;
         if self.paused {
             return Advance {
                 steps: 0,
@@ -155,16 +156,12 @@ impl Clock {
             };
         }
         let elapsed = monotonic.min(MAX_FRAME);
-        let away = monotonic_ms > JUMP_TOLERANCE_MS;
-        let weather_interval = if away { elapsed } else { monotonic };
-        let dropped_ms =
-            i64::try_from((monotonic - weather_interval).as_millis()).unwrap_or(i64::MAX);
-        let absence_ms = dropped_ms.saturating_add(if jumped { drift.max(0) } else { 0 });
+        let absence_ms = if jumped { drift.max(0) } else { 0 };
         let units = u128::from(STEP_HZ) * u128::from(self.speed_permille);
         let due = (self.remainder + elapsed.as_nanos() * units) / STEP_UNITS;
         let steps = due.min(u128::from(MAX_STEPS_PER_FRAME)) as u32;
-        self.remainder += weather_interval.as_nanos() * units;
-        let weather_steps = (self.remainder / STEP_UNITS) as u64;
+        self.remainder += monotonic.as_nanos() * units;
+        let weather_steps = u64::try_from(self.remainder / STEP_UNITS).unwrap_or(u64::MAX);
         self.remainder %= STEP_UNITS;
         self.steps = (self.steps + u64::from(steps)).min(MAX_SIMULATION_STEPS);
         Advance {
@@ -243,9 +240,13 @@ impl WeatherState {
 
     /// Advance across an absence measured in calendar milliseconds.
     pub fn catch_up_ms(&mut self, ms: i64) -> CatchUp {
+        self.advance_with_absence(0, ms)
+    }
+
+    fn advance_with_absence(&mut self, steps: u64, ms: i64) -> CatchUp {
         let units = ms.max(0) as u128 * u128::from(STEP_HZ) + u128::from(self.milli_step);
         self.milli_step = (units % 1_000) as u16;
-        self.advance_steps((units / 1_000) as u64)
+        self.advance_steps(steps.saturating_add((units / 1_000) as u64))
     }
 
     fn advance_ticks(&mut self, ticks: u64) -> CatchUp {
@@ -338,9 +339,12 @@ impl WorldState {
     /// Advance by a monotonic interval and observe the wall clock.
     pub fn frame(&mut self, monotonic: Duration, calendar_ms: i64) -> Frame {
         let advance = self.clock.advance(monotonic, calendar_ms);
-        let catch_up =
-            (advance.absence_ms > 0).then(|| self.weather.catch_up_ms(advance.absence_ms));
-        self.weather.advance_steps(advance.weather_steps);
+        let work = self
+            .weather
+            .advance_with_absence(advance.weather_steps, advance.absence_ms);
+        let catch_up = (advance.absence_ms > 0
+            || (!self.clock.paused && monotonic.as_millis() > JUMP_TOLERANCE_MS as u128))
+            .then_some(work);
         Frame {
             steps: advance.steps,
             alpha: advance.alpha,
@@ -580,6 +584,15 @@ mod tests {
     }
 
     #[test]
+    fn out_of_range_calendar_readings_are_clamped_before_catch_up() {
+        let mut bounded = world(19);
+        let mut extreme = bounded.clone();
+        bounded.frame(FRAME, MAX_CALENDAR_MS);
+        extreme.frame(FRAME, i64::MAX);
+        assert_eq!(bounded, extreme);
+    }
+
+    #[test]
     fn extreme_public_tick_is_bounded() {
         let mut state = WeatherState::climate(0, u64::MAX);
         assert_eq!(state.advance_steps(u64::MAX).ticks, 0);
@@ -764,6 +777,13 @@ mod tests {
                 assert!(frame.steps <= MAX_STEPS_PER_FRAME);
             }
             assert_eq!(fast.weather(), slow.weather());
+            let mut stalled = world(22);
+            stalled.set_speed_permille(speed).unwrap();
+            for i in 1..=40 {
+                let frame = stalled.frame(Duration::from_secs(3), START_MS + i * 3_000);
+                assert!(frame.steps <= MAX_STEPS_PER_FRAME);
+            }
+            assert_eq!(fast.weather(), stalled.weather());
         }
     }
 

@@ -40,6 +40,19 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let outputs = (options.span || options.fullscreen)
         .then(|| Outputs::new(events.owned_display_handle()))
         .transpose()?;
+    let season = options
+        .state
+        .as_deref()
+        .map(|dir| {
+            crate::season::Season::open(
+                dir,
+                &pack.hash,
+                options.seed,
+                options.paused,
+                options.gentle,
+            )
+        })
+        .transpose()?;
     let instance = w::Instance::default();
     let before = Instant::now();
     let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
@@ -55,19 +68,6 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         );
     }
     let flight = Flight::new(&options, &world, renderer.limit)?;
-    let season = options
-        .state
-        .as_deref()
-        .map(|dir| {
-            crate::season::Season::open(
-                dir,
-                &pack_hash,
-                options.seed,
-                options.paused,
-                options.gentle,
-            )
-        })
-        .transpose()?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {
@@ -93,12 +93,13 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     };
     events.run_app(&mut app)?;
     app.windows.clear();
-    if let Some(season) = app.season.take() {
-        season.finish()?;
-    }
-    if let Some(feedback) = &mut app.feedback {
-        feedback.flush()?;
-    }
+    let saved = app
+        .season
+        .take()
+        .map(crate::season::Season::finish)
+        .transpose();
+    let feedback = app.feedback.as_mut().map(Feedback::flush).transpose();
+    let timings = app.timings.as_mut().map(Timings::flush).transpose();
     if app.options.stats {
         eprintln!(
             "exit submissions={} elapsed_ms={:.2} pipelines={}",
@@ -107,12 +108,12 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             app.renderer.pipeline_count()
         );
     }
-    if let Some(file) = &mut app.timings {
-        file.flush()?;
-    }
     if let Some(error) = app.error {
         return Err(error);
     }
+    saved?;
+    feedback?;
+    timings?;
     Ok(())
 }
 
