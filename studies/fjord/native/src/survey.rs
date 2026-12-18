@@ -1,6 +1,6 @@
 use crate::{
     flight::Flight,
-    frame::{Block, Layout, UNIFORM_BYTES},
+    frame::{Block, Layout, STEERING_KIND, UNIFORM_BYTES},
     gpu::Renderer,
     mesh,
     options::Options,
@@ -22,10 +22,11 @@ struct Survey {
     download: w::Buffer,
     pipeline: w::ComputePipeline,
     groups: [w::BindGroup; 2],
+    live: Option<(w::Buffer, w::BindGroup)>,
 }
 
 impl Survey {
-    fn new(device: &w::Device, pack: &Pack) -> Result<Self> {
+    fn new(device: &w::Device, pack: &Pack, birds: u32) -> Result<Self> {
         let scope = device.push_error_scope(w::ErrorFilter::Validation);
         let shader = device.create_shader_module(w::ShaderModuleDescriptor {
             label: Some("trajectory survey"),
@@ -87,39 +88,64 @@ impl Survey {
                 resource: params.as_entire_binding(),
             }],
         );
-        let paths = bind(
-            1,
-            &[
-                w::BindGroupEntry {
-                    binding: 0,
-                    resource: atlas.as_entire_binding(),
-                },
-                w::BindGroupEntry {
-                    binding: 1,
-                    resource: result.as_entire_binding(),
-                },
-            ],
-        );
+        let paths = |atlas: &w::Buffer| {
+            bind(
+                1,
+                &[
+                    w::BindGroupEntry {
+                        binding: 0,
+                        resource: atlas.as_entire_binding(),
+                    },
+                    w::BindGroupEntry {
+                        binding: 1,
+                        resource: result.as_entire_binding(),
+                    },
+                ],
+            )
+        };
         Ok(Self {
             params,
-            result,
             download,
+            groups: [group, paths(&atlas)],
+            live: (birds > 0).then(|| {
+                let buf = buffer(
+                    u64::from(birds) * mesh::SCHOOL_STRIDE as u64,
+                    w::BufferUsages::STORAGE | w::BufferUsages::COPY_DST,
+                );
+                let group = paths(&buf);
+                (buf, group)
+            }),
+            result,
             pipeline,
-            groups: [group, paths],
         })
     }
 
-    fn read(&self, gpu: &Renderer, data: &Block, count: u32) -> Result<Vec<[f32; 8]>> {
+    fn read(
+        &self,
+        gpu: &Renderer,
+        data: &Block,
+        count: u32,
+        instances: &[u8],
+    ) -> Result<Vec<[f32; 8]>> {
         ensure!((1..=38170).contains(&count), "invalid survey size");
         gpu.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&data.0));
+        let group = if instances.is_empty() {
+            &self.groups[1]
+        } else {
+            let (buffer, group) = self
+                .live
+                .as_ref()
+                .ok_or_else(|| anyhow::anyhow!("missing steering bank"))?;
+            gpu.queue.write_buffer(buffer, 0, instances);
+            group
+        };
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&self.pipeline);
-            for (index, group) in self.groups.iter().enumerate() {
-                pass.set_bind_group(index as u32, group, &[]);
-            }
+            pass.set_bind_group(0, &self.groups[0], &[]);
+            pass.set_bind_group(1, group, &[]);
             pass.dispatch_workgroups(count.div_ceil(64), 1, 1);
         }
         let size = u64::from(count) * 32;
@@ -190,9 +216,9 @@ fn panel_at(point: &[f32; 8], layout: &Layout) -> Option<usize> {
 }
 
 pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> Result<()> {
-    let flight = Flight::new(options, world, gpu.limit)?;
+    let mut flight = Flight::new(options, world, gpu.limit)?;
     let layout = options.layout()?;
-    let survey = Survey::new(&gpu.device, pack)?;
+    let survey = Survey::new(&gpu.device, pack, options.flock)?;
     let features: Vec<_> = pack
         .get("school.bin")?
         .as_chunks::<40>()
@@ -203,13 +229,11 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
     let mut output = BufWriter::new(io::stdout().lock());
     for frame in 0..options.frames {
         let time = flight.time(frame as f64 / options.fps as f64);
-        let scene = world.scene_with_weather(
-            &Shot {
-                time,
-                ..flight.shot.clone()
-            },
-            flight.weather,
-        )?;
+        let request = Shot {
+            time,
+            ..flight.shot.clone()
+        };
+        let scene = flight.scene(world, &request)?;
         let mut common = Block([0.; UNIFORM_BYTES / 4]);
         common.fill(&scene.common);
         let mut bands = vec![];
@@ -218,7 +242,12 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
         let mut panels = vec![0u32; layout.panels.len()];
         for band in &scene.flocks {
             let count = band["number"].as_u64().unwrap() as u32;
-            let records = survey.read(gpu, &common.with(band), count)?;
+            let instances = if band["uWind"][1] == STEERING_KIND {
+                flight.instances()
+            } else {
+                &[]
+            };
+            let records = survey.read(gpu, &common.with(band), count, instances)?;
             let mut inside = 0;
             let mut gaze = (band["uWind"][1].as_u64() == Some(8))
                 .then(|| vec![Face::default(); layout.panels.len()]);

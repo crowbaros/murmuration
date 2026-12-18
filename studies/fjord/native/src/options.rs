@@ -70,6 +70,8 @@ pub struct Options {
     pub at: f64,
     #[arg(long, default_value_t = 9801)]
     pub seed: u32,
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=fjord::flock::STAGGER_ABOVE as i64), conflicts_with_all = ["bookmarks","replay"], help = "Add a steering bank of up to 8192 birds, 0 for the original study")]
+    pub flock: u32,
     #[arg(long, help = "Hold the camera still")]
     pub locked: bool,
     #[arg(long, help = "Open on the selected instant and wait for Space")]
@@ -196,6 +198,10 @@ impl Options {
 
     pub fn check(&self) -> Result<()> {
         ensure!(
+            self.flock == 0 || self.task != Task::Inspect,
+            "--flock requires playback or capture"
+        );
+        ensure!(
             self.state.is_none() || self.task == Task::Watch,
             "--state requires watch"
         );
@@ -296,6 +302,31 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn steering_is_explicit_and_never_silently_lost_in_a_bookmark() {
+        for task in ["watch", "still", "track", "record", "bench"] {
+            let args = Options::try_parse_from(["fjord", task, "--flock", "8192"]).unwrap();
+            args.check().unwrap();
+            assert_eq!(args.flock, 8192);
+        }
+        assert_eq!(Options::try_parse_from(["fjord"]).unwrap().flock, 0);
+        assert!(
+            Options::try_parse_from(["fjord", "inspect", "--flock", "1"])
+                .unwrap()
+                .check()
+                .is_err()
+        );
+        assert!(Options::try_parse_from(["fjord", "--flock", "8193"]).is_err());
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--desktop-v1", "--flock", "512"])
+                .is_err()
+        );
+        for option in ["--replay", "--bookmarks"] {
+            assert!(Options::try_parse_from(["fjord", "--flock", "512", option, "place"]).is_err());
+        }
+    }
+
     #[test]
     fn invalid_requests_do_not_reach_the_driver() {
         for arg in [

@@ -66,6 +66,33 @@ Before opening the first window, the player prepares the scene pipelines for the
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
 
+### A steering flock
+
+```sh
+./fjord watch --flock 2048 --moment 383600 --weather fair --natural
+./fjord watch --flock 2048 --moment 383600 --weather fair --natural --locked
+```
+
+Watch the [bank lift from the trees](evidence/flight/lift.mp4), or [stay on the shore](evidence/flight/shore.mp4). The leading birds turn towards the snow while the last ones are still low over the trees. Both eight-second SDR clips use those settings with seed 9801. The Vulkan player recorded them offline at 1280 × 720, 30 fps. FFmpeg encoded H.264 with libx264 at CRF 18 to preserve the distant birds. See the [credits](#credits) and [checksums](evidence/flight/SHA256SUMS).
+
+Run beside the `Fjord.pack` from [Build](#build) to record the same 240 frames. Add `--locked` to the player command and change the filename to `shore.mp4` for the shore view. The checksums identify the published clips, encoded with FFmpeg 9.1 and x264 0.165.3222. Other encoders and versions can produce different bytes.
+
+```sh
+./fjord record --size 1280x720 --fps 30 --frames 240 \
+  --moment 383600 --flock 2048 --weather fair --seed 9801 --natural \
+  | ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 30 -i - \
+    -c:v libx264 -threads 6 -crf 18 -preset slow \
+    -filter:v 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' \
+    -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+    -movflags faststart -map_metadata -1 lift.mp4
+```
+
+`--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. The Witness, passing families and formations keep their authored paths. The bank fades back to leave a clear silhouette, holds still with the others in The Stillness and disappears during The Last Bird. It keeps steering out of view. Gentle mode slows the whole flight and keeps the requested steering count.
+
+`watch`, `still`, `record`, `track` and `bench` all start the bank at the first sampled instant. The seed and count set the opening. `--at` chooses the inlet time without simulating a lead-in. To reproduce a turn several seconds later, record from the same opening. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Bookmarks and replay exclude `--flock`.
+
+With `watch --stats`, `steering` counts simulated birds even when hidden and `tick` identifies the earlier of the two poses being interpolated. In `track`, look for the band with `kind` 9. Its samples and shadow use the same positions as the visible birds, and the band drops out of the survey when completely faded.
+
 ### An ordinary evening
 
 Start with `./fjord watch --moment 165900 --seed 9801`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
@@ -92,7 +119,7 @@ Launch `fjord watch --desktop-v1` directly with a fresh anonymous pipe for stdin
 2. Recheck that playback is still wanted. Send one ASCII line on stdin within two seconds of the greeting. For example, send `murmuration/1 start eco fixed=1 gentle=1 dim=0 natural=1\n`. Here `\n` represents a single LF byte. Use the exact order, case and single spaces shown. The longest valid line is 62 bytes including LF.
 3. Keep stdin open and quiet. Close the writer to cancel at any point, including during loading. After start, `stop\n` also works. **Any further byte ends the session**, even a partial or repeated command. To change settings or return after sleep, start a fresh process.
 
-Both profiles enable [adaptive detail](#background-detail) and [spanning](#compose). Use `eco` for a 30 fps cap or `balanced` for 60. All four settings are required and take `0` or `1`. In order they select the fixed camera, gentle choreography, dim light and ordinary flight without spectacles. The camera setting has no desktop lock meaning. Geometry comes from Wayland.
+Both profiles enable [adaptive detail](#background-detail) and [spanning](#compose). Use `eco` for a 30 fps cap and 1,024 [steering birds](#a-steering-flock), or `balanced` for 60 fps and 2,048 birds. All four settings are required and take `0` or `1`. In order they select the fixed camera, gentle choreography, dim light and ordinary flight without spectacles. The camera setting has no desktop lock meaning. Geometry comes from Wayland.
 
 For idle sessions, the player opens the weather checkpoint after graphics preparation and a fresh cancellation check. Reap the previous process before starting another one with the same state directory. The single-writer lock rejects overlapping visits to the same pack and seed.
 
@@ -294,6 +321,7 @@ player="$CARGO_TARGET_DIR/release/fjord"
 pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
 python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
+python3 tests/steering.py "$player" "$pack" "$CARGO_TARGET_DIR/steering"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
 ```
@@ -302,7 +330,9 @@ The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`.
 
 Add `--desktop-v1-only` to the Wayland command for just the private pipe tests. They cover stale and incompatible requests, cancellation during startup, both profiles across two virtual outputs, a stop while blanked, EOF, unexpected input and key dismissal. These tests exercise the renderer without a CrowbarOS session.
 
-The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
+The reference test checks nineteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This comparison runs with the steering bank off.
+
+The [steering check](tests/steering.py) needs OpenCV and NumPy. It compares sampled paths at 1, 30 and 60 fps, follows individual birds across a panel join, and compares rendered pixels along that seam. At their peaks, The Great Crow, The Eclipse, The Passage, Leviathan and The Awakening must match the original study pixel for pixel. It also checks the empty inlet during The Last Bird and the frozen poses in The Stillness. Physical display timing, HDR and desktop policy require separate checks. See the [measurement plan](../../../PERFORMANCE.md).
 
 ## Persistent weather and clock
 

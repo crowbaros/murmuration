@@ -272,9 +272,32 @@ impl Renderer {
     pub fn encode(
         &mut self,
         plan: &Plan,
+        instances: &[u8],
         encoder: &mut w::CommandEncoder,
         timer: Option<&w::QuerySet>,
     ) -> Result<()> {
+        if !instances.is_empty() {
+            let model = self.models.entry("live".into()).or_insert_with(|| {
+                let buffer = self.device.create_buffer(&w::BufferDescriptor {
+                    label: Some("steering bank"),
+                    size: instances.len() as u64,
+                    usage: w::BufferUsages::VERTEX | w::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                vec![Geometry {
+                    buffers: vec![buffer],
+                    indices: None,
+                    vertices: 4,
+                    instances: (instances.len() / mesh::SCHOOL_STRIDE) as u32,
+                }]
+            });
+            let buffer = &model[0].buffers[0];
+            ensure!(
+                buffer.size() == instances.len() as u64,
+                "steering bank changed size during playback"
+            );
+            self.queue.write_buffer(buffer, 0, instances);
+        }
         self.prepare(plan)?;
         let mut offset = 0;
         for (i, pass) in plan.passes.iter().enumerate() {
@@ -381,6 +404,8 @@ mod tests {
             let mut needed = HashSet::new();
             for strait in [0, 1] {
                 let scene = Scene {
+                    air_time: 0.,
+                    bank_fade: 0.,
                     cloud_step: 0,
                     framed: false,
                     common: json!({

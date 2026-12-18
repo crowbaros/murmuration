@@ -3,6 +3,7 @@ use anyhow::{Context, Result, ensure};
 use std::collections::HashMap;
 use wgpu::{VertexAttribute, VertexBufferLayout, VertexStepMode};
 
+pub const SCHOOL_STRIDE: usize = 52;
 const SCHOOL: [VertexAttribute; 6] = wgpu::vertex_attr_array![
     0=>Sint16x4, 1=>Sint16x4, 2=>Sint16x4, 5=>Sint16x4, 6=>Sint16x4,7=>Float32x3
 ];
@@ -26,8 +27,8 @@ pub fn layout(program: &str) -> Vec<VertexBufferLayout<'static>> {
         ..points(stride, attributes)
     };
     match program {
-        "birds" | "shadow" => vec![instances(52, &SCHOOL)],
-        "scouts" => vec![instances(52, &SCHOOL), points(20, &SCOUT)],
+        "birds" | "shadow" => vec![instances(SCHOOL_STRIDE as u64, &SCHOOL)],
+        "scouts" => vec![instances(SCHOOL_STRIDE as u64, &SCHOOL), points(20, &SCOUT)],
         "flight" => vec![points(28, &PLUMAGE)],
         "rest" => vec![points(28, &PLUMAGE), points(12, &LIFT)],
         "divide" | "bank" => vec![points(16, &ROCK)],
@@ -142,7 +143,7 @@ fn model(pack: &Pack, name: &str, stride: usize) -> Result<Mesh> {
 }
 
 pub fn seeds(school: &[u8]) -> Vec<u8> {
-    let mut output = Vec::with_capacity(52 * 38170);
+    let mut output = Vec::with_capacity(SCHOOL_STRIDE * 38170);
     for (id, bird) in school.as_chunks::<40>().0.iter().enumerate() {
         output.extend_from_slice(bird);
         let key = [0.53f32, 0.77, 0.731].map(|k| k * (id as f32));

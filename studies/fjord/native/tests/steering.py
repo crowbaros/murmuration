@@ -1,0 +1,166 @@
+"""Check the same steering bank in a Vulkan survey and rendered SDR views."""
+
+import argparse
+import json
+import math
+import subprocess
+from pathlib import Path
+
+import cv2 as cv
+import numpy as np
+
+
+def main(binary, pack, output):
+    output.mkdir(parents=True, exist_ok=True)
+    common = [
+        "--pack",
+        pack,
+        "--size",
+        "1920x1080",
+        "--moment",
+        "691",
+        "--seed",
+        "9801",
+    ]
+    split = ["--panels", "817x1080+0+0,1103x1080+817+0"]
+    steady = ["--locked", "--natural"]
+
+    def trace(fps, seconds, *flags, count=2048):
+        result = subprocess.check_output(
+            [
+                binary,
+                "track",
+                *common,
+                "--flock",
+                str(count),
+                "--frames",
+                str(fps * seconds + 1),
+                "--fps",
+                str(fps),
+                *flags,
+            ],
+            text=True,
+            timeout=120,
+        )
+        frames = [json.loads(line) for line in result.splitlines()]
+        assert len(frames) == fps * seconds + 1
+        return frames
+
+    def bank(frame):
+        (live,) = [b for b in frame["bands"] if b["kind"] == 9]
+        return live
+
+    def render(name, *flags, count=2048):
+        path = output / f"{name}.png"
+        subprocess.run(
+            [binary, "still", *common, "--flock", str(count), *flags, "--output", path],
+            check=True,
+            timeout=90,
+        )
+        image = cv.imread(str(path))
+        assert image.shape == (1080, 1920, 3)
+        return image
+
+    cv.setNumThreads(2)
+    # Hold the time, seed and view geometry constant while changing both the
+    # display rate and the number of panels. Compare all samples at shared times.
+    full = trace(60, 3, *steady)
+    pair = trace(30, 3, *steady, *split)
+    slow = trace(1, 3, *steady)
+    previous = {}
+    crossings = set()
+    for frame in full:
+        b = bank(frame)
+        assert b["count"] == 2048 and 0 <= b["centres"] <= b["count"]
+        for i, x, y, z, u, v, variation in b["samples"]:
+            assert all(map(math.isfinite, [x, y, z, u, v, variation])) and z > 0
+            if i in previous:
+                p, side, key = previous[i]
+                assert key == variation
+                assert 5.98 <= 60 * math.dist((x, y, z), p) <= 20.01
+                if side != (u * 1920 < 817) and 0 <= v < 1:
+                    crossings.add(i)
+            previous[i] = ((x, y, z), u * 1920 < 817, variation)
+    for a, b in zip(full[::2], pair, strict=True):
+        assert bank(a) == bank(b)
+        assert a["centres"] == sum(b["views"])
+    for a, b in zip(full[::60], slow, strict=True):
+        assert bank(a) == bank(b)
+    assert crossings
+    print(
+        "Identical sampled paths at 1, 30 and 60 fps, crossing identities",
+        sorted(crossings),
+    )
+
+    for density in [1, 8192]:
+        assert bank(trace(1, 0, *steady, count=density)[0])["count"] == density
+    for front in ["fair", "rain"]:
+        samples = [
+            bank(frame)["samples"] for frame in trace(1, 3, *steady, "--weather", front)
+        ]
+        if front == "fair":
+            fair = samples
+        else:
+            assert fair[0] == samples[0] and fair[-1] != samples[-1]
+
+    # A formation leaves clear sky around its silhouette. The extra bank
+    # keeps its course out of view, even when the camera takes a different path.
+    directed = trace(1, 19, "--cue", "great", count=64)
+    ordinary = trace(1, 19, "--cue", "great", "--natural", count=64)
+    for second, (a, b) in enumerate(zip(directed, ordinary, strict=True)):
+        if abs(second - 9.6) <= 4:
+            assert all(group["kind"] != 9 for group in a["bands"])
+        else:
+            assert [s[:4] for s in bank(a)["samples"]] == [
+                s[:4] for s in bank(b)["samples"]
+            ]
+
+    pause = trace(12, 1, "--cue", "still", "--at", "9.1")
+    positions = [bank(f)["samples"] for f in pause]
+    assert all(
+        [s[:4] for s in sample] == [s[:4] for s in positions[0]] for sample in positions
+    )
+    last = trace(1, 0, "--cue", "last", "--at", "30.8")[0]
+    assert not last["bands"]
+
+    original = render("study", *steady, count=0)
+    live = render("steering", *steady)
+    pair = render("pair", *steady, *split)
+    changed = int(np.count_nonzero(cv.absdiff(live, original).max(axis=2) > 5))
+    error = cv.absdiff(live, pair).max(axis=2)
+    seam = error[:, 815:819]
+    assert changed > 1000
+    assert (
+        np.mean(error > 5) < 0.001 and seam.mean() < 0.25 and np.mean(seam > 5) < 0.001
+    )
+    print(
+        "Changed pixels",
+        changed,
+        "join mean",
+        float(seam.mean()),
+        "join peak",
+        int(seam.max()),
+    )
+    for name, peak in [
+        ("great", 9.6),
+        ("passage", 9.6),
+        ("eclipse", 9.6),
+        ("leviathan", 23.8),
+        ("awakening", 22.4),
+    ]:
+        centre = ["--cue", name, "--at", str(peak)]
+        assert np.array_equal(
+            render(name + "-study", *centre, count=0), render(name, *centre)
+        ), f"live bank interrupts {name}"
+    silent = ["--cue", "last", "--at", "30.8"]
+    assert np.array_equal(
+        render("solitude", *silent, count=0), render("empty", *silent)
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("binary", "pack", "output"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    main(args.binary.resolve(), args.pack, args.output)

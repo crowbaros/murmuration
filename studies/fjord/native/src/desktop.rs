@@ -101,6 +101,7 @@ fn parse(line: &[u8], options: &mut Options) -> Result<()> {
     options.dim = flag("dim")?;
     options.natural = flag("natural")?;
     ensure!(fields.next().is_none(), "extra desktop field");
+    options.flock = if options.fps == 30 { 1024 } else { 2048 };
     options.idle = true;
     options.span = true;
     options.adaptive = true;
@@ -236,6 +237,7 @@ mod tests {
             opts.check().unwrap();
             assert!(opts.desktop_v1 && opts.idle && opts.span && opts.adaptive);
             assert_eq!(opts.fps, fps);
+            assert_eq!(opts.flock, if fps == 30 { 1024 } else { 2048 });
             assert_eq!([opts.locked, opts.gentle, opts.dim, opts.natural], flags);
         }
     }

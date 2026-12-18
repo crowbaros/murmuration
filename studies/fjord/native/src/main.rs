@@ -4,6 +4,7 @@ mod bookmark;
 mod desktop;
 mod flight;
 mod gpu;
+mod live;
 mod options;
 mod pipeline;
 mod quality;
