@@ -1,0 +1,37 @@
+name: Native engine
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'studies/fjord/native/**'
+      - 'studies/fjord/source/river/**'
+      - '.github/workflows/native.yml'
+
+permissions:
+  contents: read
+
+timeout-minutes: 15
+
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studies/fjord/native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shader and Wayland build tools
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y glslc spirv-tools libwayland-dev libxkbcommon-dev libvulkan-dev pkg-config
+        working-directory: .
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          cache-workspaces: studies/fjord/native
+      - name: Run locked tests
+        run: cargo test --locked
