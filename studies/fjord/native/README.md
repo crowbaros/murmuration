@@ -73,7 +73,19 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 ./fjord watch --flock 2048 --moment 383600 --weather fair --natural --locked
 ```
 
-Watch the [bank lift from the trees](evidence/flight/lift.mp4), or [stay on the shore](evidence/flight/shore.mp4). The leading birds turn towards the snow while the last ones are still low over the trees. Both eight-second SDR clips use those settings with seed 9801. The Vulkan player recorded them offline at 1280 × 720, 30 fps. FFmpeg encoded H.264 with libx264. See the [credits](#credits) and [checksums](evidence/flight/SHA256SUMS).
+Watch the [bank lift from the trees](evidence/flight/lift.mp4), or [stay on the shore](evidence/flight/shore.mp4). The leading birds turn towards the snow while the last ones are still low over the trees. Both eight-second SDR clips use those settings with seed 9801. The Vulkan player recorded them offline at 1280 × 720, 30 fps. FFmpeg encoded H.264 with libx264 at CRF 18 to preserve the distant birds. See the [credits](#credits) and [checksums](evidence/flight/SHA256SUMS).
+
+Record the same 240 frames as raw RGBA. Add `--locked` to the player command for the shore view.
+
+```sh
+./fjord record --pack "$PACK" --size 1280x720 --fps 30 --frames 240 \
+  --moment 383600 --flock 2048 --weather fair --seed 9801 --natural \
+  | ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 30 -i - \
+    -c:v libx264 -threads 6 -crf 18 -preset slow \
+    -filter:v 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' \
+    -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+    -movflags faststart -map_metadata -1 lift.mp4
+```
 
 `--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. The Witness, passing families and formations keep their authored paths. The bank fades back to leave a clear silhouette, holds still with the others in The Stillness and disappears during The Last Bird. It keeps steering out of view. Gentle mode slows the whole flight and keeps the requested steering count.
 

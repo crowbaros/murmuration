@@ -141,8 +141,14 @@ def main(binary, pack, output):
         "join peak",
         int(seam.max()),
     )
-    for name in ["great", "passage", "eclipse"]:
-        centre = ["--cue", name, "--at", "9.6"]
+    for name, peak in [
+        ("great", 9.6),
+        ("passage", 9.6),
+        ("eclipse", 9.6),
+        ("leviathan", 23.8),
+        ("awakening", 22.4),
+    ]:
+        centre = ["--cue", name, "--at", str(peak)]
         assert np.array_equal(
             render(name + "-study", *centre, count=0), render(name, *centre)
         ), f"live bank interrupts {name}"

@@ -302,9 +302,17 @@ mod tests {
     #[test]
     fn only_the_extra_bank_fades_around_each_formation() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
-        for name in ["great", "eclipse", "passage", "plume", "inversion"] {
+        for (name, lead) in [
+            ("great", 9.6),
+            ("eclipse", 9.6),
+            ("passage", 9.6),
+            ("plume", 9.6),
+            ("inversion", 9.6),
+            ("leviathan", 23.8),
+            ("awakening", 22.4),
+        ] {
             for (offset, fade) in [(-18., 0.), (-11., 0.5), (0., 1.), (11., 0.5), (18., 0.)] {
-                let shot = shot(Some(name), 691., 9.6 + offset);
+                let shot = shot(Some(name), 691., lead + offset);
                 let scene = world.scene(&shot).unwrap();
                 assert!((scene.bank_fade - fade).abs() < 1e-6, "{name} at {offset}");
                 assert_eq!(scene.common["uSilence"], 0);

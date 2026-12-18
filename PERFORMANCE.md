@@ -9,6 +9,7 @@ Phase II measured the native Rust + `wgpu` trial player on one GeForce RTX 4090-
 Phase III starts with these provisional defaults:
 
 - **Cadence:** `Balanced` targets **60 fps on AC**; `Eco` targets **30 fps on battery** (and is available on AC for quiet, low-power playback).
+- **Idle flock** — The [desktop player](studies/fjord/native/README.md#a-steering-flock) adds 1,024 steering birds in Eco and 2,048 in Balanced. These are provisional counts for full playback trials. The [CPU measurements](studies/fjord/native/evidence/steering/2026-12-18/README.md) exclude drawing and presentation. Catching up after a stall can cost up to eight steering steps before the next picture.
 - **Adaptive fallback:** step down distant buffer and reflection resolution first, then detail tier, then cadence cap, keeping the Witness and formation silhouette readable.
 - **Wayland pacing:** retain the current native player frame schedule as the default; experimental wait/stagger schedules traded smoothness for pose alignment on virtual mixed-rate pairs and are not enabled by default.
 - **Still unmeasured (required for Phase III exit):** integrated and lower-power discrete GPUs, battery vs. AC per-device power ceilings, quiet-desktop power baselines, physical multi-display scanout/bezels/mixed refresh, and mixed HDR/SDR presentation.

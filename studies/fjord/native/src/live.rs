@@ -96,6 +96,8 @@ impl Bank {
         world: &World,
         weather: Option<WeatherSample>,
     ) -> Result<()> {
+        // Fronts supply a wind heading. The original inlet instead uses its
+        // gust curve for the crosswind at each simulation tick.
         self.advance(scene.air_time, |t| match weather {
             Some(air) => {
                 let (y, x) = air.heading.sin_cos();
