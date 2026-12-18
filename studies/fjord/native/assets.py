@@ -7,19 +7,19 @@ import zlib
 from pathlib import Path
 
 SCENE = Path(__file__).resolve().parent.parent
-ASSETS = Path(__file__).with_name("fjord.assets").read_text().splitlines()
+ASSETS = Path(__file__).with_name("fjord.assets").read_text(encoding="utf-8").splitlines()
 MIB = 1024 * 1024
 
 
 def build(folder, destination, *, legacy=False):
-    credits = (SCENE / "source/ReadMe.txt").read_text().split("\nCredits\n")[1]
+    credits = (SCENE / "source/ReadMe.txt").read_text(encoding="utf-8").split("\nCredits\n")[1]
     info = {
         "version": 1,
         "title": "The Fjord · Vulkan study",
         "treatment": "Blender surfaces, volumetric noise, meshes and path data adapted for native flight. Procedural modelling and choreography by Murmuration contributors with OpenAI GPT-6.3-astra in Codex. A private portrait informed the posture. No reference pixels included.",
         "credits": credits,
-        "landscape": json.loads((SCENE / "inputs/files.json").read_text()),
-        "moon": json.loads((SCENE / "inputs/lunar.json").read_text()),
+        "landscape": json.loads((SCENE / "inputs/files.json").read_text(encoding="utf-8")),
+        "moon": json.loads((SCENE / "inputs/lunar.json").read_text(encoding="utf-8")),
         "files": [],
     }
     if not legacy:

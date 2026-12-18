@@ -48,7 +48,20 @@ struct Header {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Study {
+    #[serde(rename = "version")]
+    _version: u32,
+    #[serde(rename = "title")]
+    _title: Option<String>,
+    #[serde(rename = "treatment")]
+    _treatment: Option<String>,
+    #[serde(rename = "credits")]
+    _credits: Option<String>,
+    #[serde(rename = "landscape")]
+    _landscape: Option<serde::de::IgnoredAny>,
+    #[serde(rename = "moon")]
+    _moon: Option<serde::de::IgnoredAny>,
     files: Vec<Entry>,
 }
 
@@ -125,6 +138,12 @@ pub struct Pack {
 impl Pack {
     pub fn open(path: &Path) -> Result<Self> {
         let mut bytes = vec![];
+        ensure!(
+            std::fs::metadata(path)
+                .context("locating Fjord pack")?
+                .is_file(),
+            "expected a regular scene pack"
+        );
         let file = File::open(path).context("opening Fjord pack")?;
         ensure!(file.metadata()?.is_file(), "expected a regular scene pack");
         file.take(96 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
@@ -161,7 +180,7 @@ impl Pack {
                 (1..=32 * 1024 * 1024).contains(&entry.size)
                     && entry.size <= budget
                     && entry.packed > 0,
-                "asset too large"
+                "invalid asset size"
             );
             ensure!(
                 entry.sha256.len() == 64
@@ -169,7 +188,7 @@ impl Pack {
                         .sha256
                         .bytes()
                         .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)),
-                "bad digest for {name}"
+                "malformed digest for {name}"
             );
             budget -= entry.size;
             let source = rest
@@ -271,7 +290,12 @@ mod tests {
         for name in ["../bird.bin", "ab.bin", "bird.js", "/bird.bin"] {
             assert!(Pack::decode(&fixture(name, &hash, false)).is_err());
         }
-        assert!(Pack::decode(&fixture("bird.bin", "wrong", false)).is_err());
+        for invalid in ["wrong".into(), hash.to_uppercase(), "x".repeat(64)] {
+            let error = Pack::decode(&fixture("bird.bin", &invalid, false))
+                .err()
+                .unwrap();
+            assert_eq!(error.to_string(), "malformed digest for bird.bin");
+        }
         assert!(Pack::decode(&valid[..valid.len() - 1]).is_err());
         let mut extended = valid;
         extended.push(0);
@@ -291,26 +315,58 @@ mod tests {
             .windows(digest.len())
             .rposition(|s| s == digest.as_bytes())
             .unwrap();
-        bytes[last] = b'x';
+        bytes[last] = if bytes[last] == b'0' { b'1' } else { b'0' };
         let error = Pack::decode(&bytes).err().unwrap();
         assert_eq!(error.to_string(), "bad digest for bf.bin");
     }
 
-    fn current() -> Vec<u8> {
+    #[test]
+    fn non_regular_sources_are_rejected_before_reading() {
+        assert!(Pack::open(Path::new(".")).is_err());
+        assert!(Pack::open(Path::new("/dev/null")).is_err());
+        let fifo = std::env::temp_dir().join(format!("fjord-pack-{}.fifo", std::process::id()));
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let path = fifo.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(Pack::open(&path).is_err());
+        });
+        let rejected = rx.recv_timeout(std::time::Duration::from_secs(2));
+        std::fs::remove_file(fifo).unwrap();
+        assert_eq!(rejected, Ok(true));
+    }
+
+    fn fixture_from_writer(legacy: bool) -> Vec<u8> {
         let script = r#"
-import assets, contextlib, io, sys, tempfile
+import contextlib, io, sys, tempfile
 from pathlib import Path
+
+sys.path.insert(0, sys.argv[2])
+import assets
 
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     for name in assets.ASSETS:
         (root / name).write_bytes(name.encode())
     with contextlib.redirect_stdout(io.StringIO()):
-        assets.build(root, root / "Fjord.pack")
+        assets.build(root, root / "Fjord.pack", legacy=sys.argv[1] == "true")
     sys.stdout.buffer.write((root / "Fjord.pack").read_bytes())
 "#;
         let result = std::process::Command::new("python3")
-            .args(["-B", "-c", script])
+            .args([
+                "-I",
+                "-B",
+                "-c",
+                script,
+                &legacy.to_string(),
+                env!("CARGO_MANIFEST_DIR"),
+            ])
             .output()
             .unwrap();
         assert!(
@@ -335,10 +391,14 @@ with tempfile.TemporaryDirectory() as folder:
 
     #[test]
     fn offline_packer_and_reader_agree_on_the_world_and_credits() {
-        let bytes = current();
-        assert_eq!(bytes, current());
+        let bytes = fixture_from_writer(false);
+        assert_eq!(bytes, fixture_from_writer(false));
+        let legacy = Pack::decode(&fixture_from_writer(true)).unwrap();
+        let previous: serde_json::Value = serde_json::from_str(&legacy.manifest).unwrap();
+        assert_eq!(previous["version"], 1);
         let pack = Pack::decode(&bytes).unwrap();
         assert_eq!(pack.hash, format!("{:x}", Sha256::digest(&bytes)));
+        assert_eq!(pack.items, legacy.items);
         assert_eq!(pack.get("tracks.bin").unwrap(), b"tracks.bin");
         assert_eq!(pack.get("ledge.ao").unwrap(), b"ledge.ao");
         let info: serde_json::Value = serde_json::from_str(&pack.manifest).unwrap();
@@ -351,8 +411,10 @@ with tempfile.TemporaryDirectory() as folder:
     #[test]
     fn incompatible_packs_fail_before_activation() {
         use serde_json::json;
-        let bytes = current();
+        let bytes = fixture_from_writer(false);
+        assert!(Pack::decode(&edited(&bytes, |_| {})).is_ok());
         for (field, value) in [
+            ("version", json!(1)),
             ("version", json!(3)),
             ("id", json!("other.world")),
             ("pack_version", json!(0)),
@@ -378,11 +440,16 @@ with tempfile.TemporaryDirectory() as folder:
             "wind.webp",
         ] {
             let edited = edited(&bytes, |doc| doc["files"][0]["name"] = json!(name));
-            assert!(Pack::decode(&edited).is_err(), "accepted {name}");
+            assert_eq!(
+                Pack::decode(&edited).err().unwrap().to_string(),
+                "unexpected or duplicate asset",
+                "{name}"
+            );
         }
         for (field, value) in [
             ("size", json!(0)),
             ("size", json!(33 * 1024 * 1024)),
+            ("packed", json!(0)),
             ("packed", json!(u64::MAX)),
             ("sha256", json!("0".repeat(64))),
             ("url", json!("https://example.org")),
