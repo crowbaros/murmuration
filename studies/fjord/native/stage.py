@@ -99,6 +99,8 @@ def stage(record, player, pack, folder):
         notices.collect(HERE, record, folder)
         shutil.copyfile(HERE.parents[2] / "LICENSE", folder / "LICENSE")
         shutil.copyfile(HERE / "Cargo.lock", folder / "Cargo.lock")
+        if digest(folder / "Cargo.lock") != record["Cargo.lock"]:
+            raise ValueError("lockfile changed while staging")
         (folder / "edition.json").write_text(json.dumps(record, indent=2) + "\n")
         # Publish the launcher's completion marker only after every other check.
         temporary = folder / "pending"

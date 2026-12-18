@@ -38,8 +38,8 @@ Use [stage.py](stage.py) on the native Linux build host, with Python 3.11+, the 
 For the [18 December test build](evidence/pair/2026-12-18.json), set `PLAYER` and `PACK` to the two measured files. Run in this directory with a new destination under private storage.
 
 ```sh
-python3 -B stage.py evidence/pair/2026-12-18.json "$PLAYER" "$PACK" "$DESTINATION"
-(cd "$DESTINATION" && sha256sum --strict -c pair.sha256)
+python3 -B stage.py evidence/pair/2026-12-18.json "$PLAYER" "$PACK" "$DESTINATION" &&
+    (cd "$DESTINATION" && sha256sum --strict -c pair.sha256)
 ```
 
 The player was built at [13c3d20](https://github.com/crowbaros/murmuration/commit/13c3d20329db3a3a10e0c3b8fbe799942a7048b8). Only the native README changed between that revision and the [merged player](https://github.com/crowbaros/murmuration/commit/83014bb52dc32d4000ac088a631376669a587965). Executable bytes can vary across builds. For another build, test it with the intended pack and record its source commit, native target, compiler version, registry package count and the three SHA-256 digests in the same format. Count non-root packages from `cargo metadata --offline --locked --format-version 1 --filter-platform TARGET` on this single-crate project. Keep earlier records and working directories for rollback.

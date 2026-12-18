@@ -112,6 +112,24 @@ else:
             self.build_pair()
         self.assertFalse(self.output.exists())
 
+    def test_a_changed_lockfile_cannot_be_published_with_old_pins(self):
+        local = self.root / "studies/fjord/native"
+        local.mkdir(parents=True)
+        (self.root / "LICENSE").write_text("test licence")
+        lock = local / "Cargo.lock"
+        lock.write_bytes((stage.HERE / "Cargo.lock").read_bytes())
+
+        def change(_here, _record, _dest):
+            lock.write_bytes(b"new checkout")
+
+        with (
+            patch.object(stage, "HERE", local),
+            patch.object(notices, "collect", change),
+            self.assertRaisesRegex(ValueError, "lockfile"),
+        ):
+            self.build_pair()
+        self.assertFalse(self.output.exists())
+
     def test_missing_dependency_notices_block_completion(self):
         pkg = {
             "source": notices.REGISTRY,
