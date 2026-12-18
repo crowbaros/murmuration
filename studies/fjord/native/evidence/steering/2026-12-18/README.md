@@ -4,7 +4,7 @@ This CPU trial measures one sixtieth of a second of simulated flight. It include
 
 ## Cost per tick
 
-I ran the [release example](../../../examples/steering.rs) three times per count on a 16-core Ryzen 9 5950X with 32 logical CPUs, Linux and Rust 1.99.1. The desktop was active, with other work including compilation during the last pass. Each run used seed 9801 and varying horizontal wind. It warmed for 60 ticks and timed the next 1,800. The first shore turn falls in that interval.
+I ran the [release example](../../../examples/steering.rs) three times per count on a 16-core Ryzen 9 5950X with 32 logical CPUs, Linux and Rust 1.99.1. The desktop was active, with other work including compilation during the last pass. Each run used seed 9801 and varying horizontal wind. It warmed for 60 ticks and timed the next 1,800. The first shore turn falls in that interval. At 2,048 and 100,000 birds the third run, during compilation, set the highest p95, p99 and maximum.
 
 The timing columns are milliseconds. The [summaries](ticks.csv) include the maximum observed process high-water mark in KiB, sampled from Linux `VmHWM` every 100 ms. The [raw durations](durations.csv) are in nanoseconds, one row per timed tick. Each column names a population and run number, such as `2048_2`. Percentiles use the nearest rank.
 
@@ -19,11 +19,11 @@ The timing columns are milliseconds. The [summaries](ticks.csv) include the maxi
 
 One worker means the calling thread. Each larger flock owns its pool. The trial runs one flock at a time. Above 8,192 birds the model refreshes each bird's social forces every third tick after the initial step. This explains the drop at 8,193. The grid, wind, lift and motion update every tick.
 
-At 100,000 birds, 30 ticks in the third run exceeded 16.67 ms. Tick 489 took 48.66 ms. All ticks were below that budget in the first two runs. These results leave open the cost of full playback, competing worlds, sustained heat, power and slower processors.
+At 100,000 birds, 30 ticks in the third run exceeded 16.67 ms. The 489th timed tick after warmup took 48.66 ms. All ticks were below that budget in the first two runs. These results leave open the cost of full playback, competing worlds, sustained heat, power and slower processors.
 
 ## Clearance and neighbours
 
-The feeding route shrinks with the radius of the initial bank, keeping all lane targets at least 12 m inside the 220 m turn radius. The turn itself is soft. A bird can overshoot a target. The separate [clearance trial](coverage48.csv) checked every bird after every step. In crosswind the 2,048-bird bank stayed between 32.35 and 114.02 m above the water over four simulated minutes. Under a constant 20 m/s downdraft the minimum was 17.13 m over two minutes. At 100,000 birds the crosswind run reached a minimum height of 11.67 m and a maximum horizontal radius of 218.64 m in 35 seconds. This checks the water plane and inlet radius. Terrain and cliff clearance in the rendered scene require separate inspection.
+The feeding route shrinks with the radius of the initial bank, keeping all lane targets at least 12 m inside the 220 m turn radius. At seed 9801 the route uses 87.5%, 81.7%, 75.0%, 70.7%, 70.7% and 22.4% of the full path dimensions respectively, in population order above. The horizontal speed along the route stays the same at each phase, so larger banks turn sooner. The turn itself is soft. A bird can overshoot a target. The separate [clearance trial](coverage48.csv) checked every bird after every step. In crosswind the 2,048-bird bank stayed between 32.35 and 114.02 m above the water over four simulated minutes. Under a constant 20 m/s downdraft the minimum was 17.13 m over two minutes. At 100,000 birds the crosswind run reached a minimum height of 11.67 m and a maximum horizontal radius of 218.64 m in 35 seconds. This checks the water plane and inlet radius. Terrain and cliff clearance in the rendered scene require separate inspection.
 
 The search visits 27 hash slots. Distant cells can share a slot. Each observer takes at most 48 other identities per slot, starting at its own offset and rotating by 48 each refresh. Every identity in an unchanged slot gets a turn. Moving birds can still miss one another. At the end of each simulated second the trial compared sampled neighbours with every neighbour within 1.5 m. It counted each direction separately and covered all three refresh groups on consecutive ticks above 8,192.
 
@@ -39,15 +39,11 @@ With a [16-bird rotating window](coverage16.csv), 135,351 of 2,360,644 observati
 
 ## Repeat
 
-From the [native crate](../../../README.md), run the timed sweep three times. Use a new output directory for each sweep. The clearance probe runs separately in the test harness so its uncapped search stays outside the timed loop.
+From the [native crate](../../../README.md), choose a fresh output directory. The [Linux sampler](../../../examples/steering.py) runs three sweeps, reads process memory and joins the raw tick files by population and run number. The clearance probe runs separately in the test harness so its uncapped search stays outside the timed loop.
 
 ```sh
 cargo build --locked --release --example steering
-samples=$(mktemp -d)
-for count in 1024 2048 4096 8192 8193 100000; do
-    target/release/examples/steering --birds "$count" --warmup 60 --ticks 1800 --seed 9801 \
-        --samples "$samples/$count.ns"
-done
+python3 examples/steering.py target/release/examples/steering steering-results
 cargo test --locked --release --lib measure_clearance_and_neighbour_coverage -- --ignored --nocapture
 ```
 
