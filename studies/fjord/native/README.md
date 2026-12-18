@@ -23,6 +23,14 @@ Keep the executable beside its matching pack or supply `--pack PATH`. The decode
 
 The Witness and the near rock use centroid interpolation. At a partially covered pixel, the lighting and feather coordinates come from inside the triangle. Naga 31.0.1 can reset that choice to the pixel centre when it infers perspective interpolation from SPIR-V. The build checks the locations on both sides of each shader pair. The native loader restores them before wgpu validates the program.
 
+### Offline Fjord packs
+
+The [packer](assets.py) writes manifest version 2 for the first Fjord edition. Use `--legacy` to rebuild the Phase II version 1 pack. Keep old packs with their bookmarks because a bookmark identifies the complete file by digest.
+
+The `FJORD01` container starts with the eight bytes `FJORD01\n`, a little-endian 32-bit JSON length and the UTF-8 manifest. Each entry identifies one zlib stream, in list order, by name, compressed and uncompressed byte counts and the SHA-256 of the uncompressed bytes. Budgets are 64 KiB for the manifest, 96 MiB for the container, 32 MiB per inflated entry and 160 MiB across entries. The player checks image dimensions and mesh ranges separately before upload.
+
+Version 2 requires the world ID `murmuration.fjord`, pack version `1`, exactly the capability `fjord.v1`, an empty dependency list and every name in [the inventory](fjord.assets) exactly once. The pack retains original art credits, treatment, and the source records for the [landscape](../inputs/files.json) and [Moon](../inputs/lunar.json). The `licence` field covers original art where rights exist. Third-party contributions retain the terms in their source records. Attribution links are inert text. No network service, executable extension or external dependency is involved. Use `fjord inspect --pack Fjord.pack` to read the checked manifest offline. A usable installation still needs a trusted whole-file digest and matching player.
+
 ## Watch
 
 Without a cue, the player picks up the inlet clock. A cue can stage a local event or choose a lens and starting time. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
@@ -249,7 +257,7 @@ From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the
 cargo fmt --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
-python3 -m unittest test_compile
+python3 -m unittest test_compile test_assets
 player="$CARGO_TARGET_DIR/release/fjord"
 pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"

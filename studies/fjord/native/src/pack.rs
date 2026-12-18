@@ -12,6 +12,7 @@ use std::{
 };
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Entry {
     name: String,
     size: usize,
@@ -22,7 +23,7 @@ struct Entry {
 impl Entry {
     fn unpack(&self, bytes: &[u8]) -> Result<(String, Vec<u8>)> {
         let mut decoder = ZlibDecoder::new(bytes);
-        let mut data = Vec::with_capacity(self.size);
+        let mut data = Vec::with_capacity(self.size + 1);
         decoder
             .by_ref()
             .take(self.size as u64 + 1)
@@ -42,9 +43,90 @@ impl Entry {
 }
 
 #[derive(Deserialize)]
+struct Header {
+    version: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Study {
+    #[serde(rename = "version")]
+    _version: u32,
+    #[serde(rename = "title")]
+    _title: Option<String>,
+    #[serde(rename = "treatment")]
+    _treatment: Option<String>,
+    #[serde(rename = "credits")]
+    _credits: Option<String>,
+    #[serde(rename = "landscape")]
+    _landscape: Option<serde::de::IgnoredAny>,
+    #[serde(rename = "moon")]
+    _moon: Option<serde::de::IgnoredAny>,
+    files: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Manifest {
     version: u32,
+    id: String,
+    pack_version: u32,
+    required_capabilities: Vec<String>,
+    dependencies: Vec<String>,
+    title: String,
+    licence: String,
+    attribution: String,
+    credits: String,
+    treatment: String,
+    landscape: serde_json::Value,
+    moon: serde_json::Value,
     files: Vec<Entry>,
+}
+
+fn entries(text: &str) -> Result<Vec<Entry>> {
+    let header: Header = serde_json::from_str(text)?;
+    if header.version == 1 {
+        let study: Study = serde_json::from_str(text)?;
+        ensure!(study.files.len() == 32, "incompatible study");
+        return Ok(study.files);
+    }
+    ensure!(header.version == 2, "unsupported manifest version");
+    let scene: Manifest = serde_json::from_str(text)?;
+    ensure!(
+        scene.version == 2 && scene.id == "murmuration.fjord" && scene.pack_version == 1,
+        "unsupported world or pack version"
+    );
+    ensure!(
+        scene.required_capabilities == ["fjord.v1"] && scene.dependencies.is_empty(),
+        "this player requires a self-contained Fjord pack"
+    );
+    ensure!(
+        scene.licence == "CC-BY-4.0"
+            && [
+                &scene.title,
+                &scene.attribution,
+                &scene.credits,
+                &scene.treatment
+            ]
+            .iter()
+            .all(|s| !s.trim().is_empty()),
+        "missing or incompatible art credits"
+    );
+    let sources = |json| serde_json::from_str::<serde_json::Value>(json);
+    ensure!(
+        scene.landscape == sources(include_str!("../../inputs/files.json"))?
+            && scene.moon == sources(include_str!("../../inputs/lunar.json"))?,
+        "unexpected source records for this edition"
+    );
+    let mut required: HashSet<_> = include_str!("../fjord.assets").lines().collect();
+    for file in &scene.files {
+        ensure!(
+            required.remove(file.name.as_str()),
+            "unexpected or duplicate asset"
+        );
+    }
+    ensure!(required.is_empty(), "incomplete Fjord pack");
+    Ok(scene.files)
 }
 
 pub struct Pack {
@@ -56,10 +138,15 @@ pub struct Pack {
 impl Pack {
     pub fn open(path: &Path) -> Result<Self> {
         let mut bytes = vec![];
-        File::open(path)
-            .with_context(|| format!("opening {}", path.display()))?
-            .take(96 * 1024 * 1024 + 1)
-            .read_to_end(&mut bytes)?;
+        ensure!(
+            std::fs::metadata(path)
+                .context("locating Fjord pack")?
+                .is_file(),
+            "expected a regular scene pack"
+        );
+        let file = File::open(path).context("opening Fjord pack")?;
+        ensure!(file.metadata()?.is_file(), "expected a regular scene pack");
+        file.take(96 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
         ensure!(bytes.len() <= 96 * 1024 * 1024, "pack exceeds 96 MiB");
         Self::decode(&bytes)
     }
@@ -74,16 +161,12 @@ impl Pack {
             "invalid manifest size"
         );
         let manifest = String::from_utf8(rest[..length].to_vec())?;
-        let meta: Manifest = serde_json::from_str(&manifest)?;
-        ensure!(
-            meta.version == 1 && meta.files.len() == 32,
-            "incompatible scene"
-        );
+        let files = entries(&manifest)?;
         rest = &rest[length..];
         let mut budget = 160 * 1024 * 1024usize;
         let mut names = HashSet::new();
-        let mut entries = Vec::with_capacity(meta.files.len());
-        for entry in &meta.files {
+        let mut entries = Vec::with_capacity(files.len());
+        for entry in &files {
             let name = &entry.name;
             ensure!(
                 name.split_once('.')
@@ -94,8 +177,18 @@ impl Pack {
                 "invalid asset name"
             );
             ensure!(
-                entry.size <= 32 * 1024 * 1024 && entry.size <= budget,
-                "asset too large"
+                (1..=32 * 1024 * 1024).contains(&entry.size)
+                    && entry.size <= budget
+                    && entry.packed > 0,
+                "invalid asset size"
+            );
+            ensure!(
+                entry.sha256.len() == 64
+                    && entry
+                        .sha256
+                        .bytes()
+                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)),
+                "malformed digest for {name}"
             );
             budget -= entry.size;
             let source = rest
@@ -197,7 +290,12 @@ mod tests {
         for name in ["../bird.bin", "ab.bin", "bird.js", "/bird.bin"] {
             assert!(Pack::decode(&fixture(name, &hash, false)).is_err());
         }
-        assert!(Pack::decode(&fixture("bird.bin", "wrong", false)).is_err());
+        for invalid in ["wrong".into(), hash.to_uppercase(), "x".repeat(64)] {
+            let error = Pack::decode(&fixture("bird.bin", &invalid, false))
+                .err()
+                .unwrap();
+            assert_eq!(error.to_string(), "malformed digest for bird.bin");
+        }
         assert!(Pack::decode(&valid[..valid.len() - 1]).is_err());
         let mut extended = valid;
         extended.push(0);
@@ -217,8 +315,147 @@ mod tests {
             .windows(digest.len())
             .rposition(|s| s == digest.as_bytes())
             .unwrap();
-        bytes[last] = b'x';
+        bytes[last] = if bytes[last] == b'0' { b'1' } else { b'0' };
         let error = Pack::decode(&bytes).err().unwrap();
         assert_eq!(error.to_string(), "bad digest for bf.bin");
+    }
+
+    #[test]
+    fn non_regular_sources_are_rejected_before_reading() {
+        assert!(Pack::open(Path::new(".")).is_err());
+        assert!(Pack::open(Path::new("/dev/null")).is_err());
+        let fifo = std::env::temp_dir().join(format!("fjord-pack-{}.fifo", std::process::id()));
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let path = fifo.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(Pack::open(&path).is_err());
+        });
+        let rejected = rx.recv_timeout(std::time::Duration::from_secs(2));
+        std::fs::remove_file(fifo).unwrap();
+        assert_eq!(rejected, Ok(true));
+    }
+
+    fn fixture_from_writer(legacy: bool) -> Vec<u8> {
+        let script = r#"
+import contextlib, io, sys, tempfile
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[2])
+import assets
+
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    for name in assets.ASSETS:
+        (root / name).write_bytes(name.encode())
+    with contextlib.redirect_stdout(io.StringIO()):
+        assets.build(root, root / "Fjord.pack", legacy=sys.argv[1] == "true")
+    sys.stdout.buffer.write((root / "Fjord.pack").read_bytes())
+"#;
+        let result = std::process::Command::new("python3")
+            .args([
+                "-I",
+                "-B",
+                "-c",
+                script,
+                &legacy.to_string(),
+                env!("CARGO_MANIFEST_DIR"),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        result.stdout
+    }
+
+    fn edited(bytes: &[u8], edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+        let end = 12 + u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+        let mut manifest = serde_json::from_slice(&bytes[12..end]).unwrap();
+        edit(&mut manifest);
+        let json = serde_json::to_vec(&manifest).unwrap();
+        let mut result = bytes[..8].to_vec();
+        result.extend((json.len() as u32).to_le_bytes());
+        result.extend(json);
+        result.extend(&bytes[end..]);
+        result
+    }
+
+    #[test]
+    fn offline_packer_and_reader_agree_on_the_world_and_credits() {
+        let bytes = fixture_from_writer(false);
+        assert_eq!(bytes, fixture_from_writer(false));
+        let legacy = Pack::decode(&fixture_from_writer(true)).unwrap();
+        let previous: serde_json::Value = serde_json::from_str(&legacy.manifest).unwrap();
+        assert_eq!(previous["version"], 1);
+        let pack = Pack::decode(&bytes).unwrap();
+        assert_eq!(pack.hash, format!("{:x}", Sha256::digest(&bytes)));
+        assert_eq!(pack.items, legacy.items);
+        assert_eq!(pack.get("tracks.bin").unwrap(), b"tracks.bin");
+        assert_eq!(pack.get("ledge.ao").unwrap(), b"ledge.ao");
+        let info: serde_json::Value = serde_json::from_str(&pack.manifest).unwrap();
+        assert_eq!(info["version"], 2);
+        assert_eq!(info["id"], "murmuration.fjord");
+        assert!(info["credits"].as_str().unwrap().contains("Poly Haven"));
+        assert_eq!(info["moon"]["title"], "CGI Moon Kit");
+    }
+
+    #[test]
+    fn incompatible_packs_fail_before_activation() {
+        use serde_json::json;
+        let bytes = fixture_from_writer(false);
+        assert!(Pack::decode(&edited(&bytes, |_| {})).is_ok());
+        for (field, value) in [
+            ("version", json!(1)),
+            ("version", json!(3)),
+            ("id", json!("other.world")),
+            ("pack_version", json!(0)),
+            ("required_capabilities", json!(["fjord.v1", "executable"])),
+            ("required_capabilities", json!([])),
+            ("dependencies", json!(["remote"])),
+            ("attribution", json!(" ")),
+            ("licence", json!("")),
+            ("credits", json!("")),
+            ("moon", json!({})),
+            ("landscape", json!(null)),
+            ("code", json!("start.js")),
+        ] {
+            let edited = edited(&bytes, |doc| doc[field] = value);
+            assert!(Pack::decode(&edited).is_err(), "accepted {field}");
+        }
+        for name in [
+            "../stone.webp",
+            "/stone.webp",
+            "stone.sh.bin",
+            "file:stone.webp",
+            "other.webp",
+            "wind.webp",
+        ] {
+            let edited = edited(&bytes, |doc| doc["files"][0]["name"] = json!(name));
+            assert_eq!(
+                Pack::decode(&edited).err().unwrap().to_string(),
+                "unexpected or duplicate asset",
+                "{name}"
+            );
+        }
+        for (field, value) in [
+            ("size", json!(0)),
+            ("size", json!(33 * 1024 * 1024)),
+            ("packed", json!(0)),
+            ("packed", json!(u64::MAX)),
+            ("sha256", json!("0".repeat(64))),
+            ("url", json!("https://example.org")),
+        ] {
+            let edited = edited(&bytes, |doc| doc["files"][0][field] = value);
+            assert!(Pack::decode(&edited).is_err(), "accepted {field}");
+        }
     }
 }

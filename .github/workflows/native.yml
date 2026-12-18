@@ -34,6 +34,6 @@ jobs:
           cache-workspaces: studies/fjord/native
           rust-src-dir: studies/fjord/native
       - run: cargo fmt --check
-      - run: python3 -m unittest test_compile
+      - run: python3 -m unittest test_compile test_assets
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
