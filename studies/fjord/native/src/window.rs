@@ -1,4 +1,5 @@
 use crate::{
+    audio::Audio,
     blit::Blit,
     bookmark::Bookmark,
     flight::Flight,
@@ -11,7 +12,7 @@ use crate::{
     quality::{Detail, Monitor},
     timing::{ms, panel_deadline, panel_period},
     wall::{Panel, Wall},
-    world::{Shot, World},
+    world::{Scene, Shot, World},
 };
 use anyhow::{Context, Result, bail, ensure};
 use std::{
@@ -71,6 +72,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {
+        audio: Audio::new(&options, period),
         pack_hash,
         outputs,
         feedback,
@@ -93,6 +95,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     };
     events.run_app(&mut app)?;
     app.windows.clear();
+    drop(app.audio.take());
     let saved = app
         .season
         .take()
@@ -126,6 +129,7 @@ struct PanelWindow {
     blit: Blit,
     configured: bool,
     hidden: bool,
+    occluded: bool,
     pending: bool,
     ready: bool,
     cursor: Option<PhysicalPosition<f64>>,
@@ -196,6 +200,7 @@ impl PanelWindow {
             blit,
             configured: false,
             hidden: false,
+            occluded: false,
             pending: false,
             ready: false,
             cursor: None,
@@ -254,7 +259,9 @@ impl PanelWindow {
             self.surface.configure(&renderer.device, &self.config);
             self.configured = true;
         }
-        let frame = match self.surface.get_current_texture() {
+        let current = self.surface.get_current_texture();
+        self.occluded = matches!(current, SurfaceFrame::Occluded);
+        let frame = match current {
             SurfaceFrame::Success(image) => Some(image),
             SurfaceFrame::Suboptimal(image) => {
                 self.configured = false;
@@ -277,6 +284,7 @@ impl PanelWindow {
 }
 
 struct Player {
+    audio: Option<Audio>,
     pack_hash: String,
     outputs: Option<Outputs>,
     feedback: Option<Feedback>,
@@ -392,10 +400,10 @@ impl Player {
         Ok(())
     }
 
-    fn draw(&mut self) -> Result<()> {
+    fn draw(&mut self) -> Result<Option<Scene>> {
         self.layout()?;
         let Some(wall) = &self.wall else {
-            return Ok(());
+            return Ok(None);
         };
         let mut images = Vec::new();
         let mut views = Vec::new();
@@ -432,7 +440,7 @@ impl Player {
             }
         }
         if views.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
         let timer = if let Some(adaptive) = &mut self.monitor {
             adaptive.begin(&self.renderer, &mut self.flight.detail)?
@@ -446,9 +454,9 @@ impl Player {
         let elapsed = self.flight.elapsed();
         let mut picture = self.flight.picture(wall.size, elapsed);
         picture.portrait_area = wall.portrait_area();
-        let plan = self
-            .flight
-            .views(&self.world, &picture, &views, self.options.samples())?;
+        let (plan, scene) =
+            self.flight
+                .views(&self.world, &picture, &views, self.options.samples())?;
         if !plan.portrait {
             picture.portrait_area = None;
         }
@@ -535,7 +543,7 @@ impl Player {
             }
             peer.last = Some(now);
         }
-        Ok(())
+        Ok(Some(scene))
     }
 
     fn pump(&mut self, events: &ActiveEventLoop) -> Result<()> {
@@ -548,8 +556,19 @@ impl Player {
         if self.options.span && Instant::now() >= self.scan {
             self.reconcile(events)?;
         }
-        if self.windows.iter().any(|p| p.ready) {
-            self.draw()?;
+        let scene = if self.windows.iter().any(|p| p.ready) {
+            self.draw()?
+        } else {
+            None
+        };
+        if let Some(audio) = &self.audio
+            && audio.available()
+        {
+            let visible = self
+                .windows
+                .iter()
+                .any(|p| p.visible() && !p.occluded && p.window.current_monitor().is_some());
+            audio.update(self.flight.paused, visible, scene.as_ref());
         }
         let now = Instant::now();
         let mut wake = self.options.span.then_some(self.scan);
@@ -585,6 +604,9 @@ impl ApplicationHandler for Player {
 
     fn suspended(&mut self, events: &ActiveEventLoop) {
         self.active = false;
+        if let Some(audio) = &self.audio {
+            audio.silence();
+        }
         self.windows.clear();
         self.renderer.clear_views();
         self.wall = None;
@@ -598,6 +620,7 @@ impl ApplicationHandler for Player {
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Destroyed => {
+                peer.hidden = true;
                 self.scan = Instant::now();
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
@@ -663,6 +686,11 @@ impl ApplicationHandler for Player {
                     {
                         self.stop(events, error);
                         return;
+                    }
+                    if self.flight.paused
+                        && let Some(audio) = &self.audio
+                    {
+                        audio.silence();
                     }
                     if self.options.stats {
                         eprintln!(

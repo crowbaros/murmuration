@@ -66,6 +66,14 @@ Before opening the first window, the player prepares the scene pipelines for the
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
 
+### Listen from shore
+
+Sound is off by default. With PipeWire running and `pw-cat` on your path, try `./fjord watch --audio --cue encounter --at 29`. Listen for wingbeats as the Witness comes close, then for the water as the bird glides. Gusts move across the stereo field as the wind turns. Rain and runoff make the wash on the shore louder.
+
+One stereo stream serves the whole panorama. **Space** pauses sound with the picture. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. If the helper is missing, fails or stops reading, the player continues silently.
+
+`--idle` always stays silent. Only `watch` accepts `--audio`. There is no music, network access, microphone or system audio capture.
+
 ### From the ledge
 
 ```sh
@@ -290,5 +298,7 @@ The clock measures fixed 1/120 s steps, at most 250 ms and 32 physics steps per 
 The [private Wayland check](tests/season.py) opens two views, advances the saved time away by a day and resumes paused. Run it from the source directory with `python3 tests/season.py "$player" "$pack"` using the prerequisites above.
 
 ## Credits
+
+*The Fjord — Water, wind and wings*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [original synthesizer](src/audio/synth.rs) was written with OpenAI GPT-6.3-astra in Codex from the project's [sound direction](../../../ART_DIRECTION.md#sound), [weather](../source/river/weather.mjs) and [flight poses](../source/river/flight.mjs). No recordings or third-party samples were used. The sound is generated during playback. The system supplies `pw-cat` separately.
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.

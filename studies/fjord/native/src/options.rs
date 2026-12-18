@@ -129,6 +129,11 @@ pub struct Options {
     pub span: bool,
     #[arg(long, help = "Dismiss a preview on intentional input")]
     pub idle: bool,
+    #[arg(
+        long,
+        help = "Play quiet environmental sound with pw-cat during watch (ignored in idle)"
+    )]
+    pub audio: bool,
     #[arg(long, help = "Print window and frame statistics on standard error")]
     pub stats: bool,
     #[arg(
@@ -213,6 +218,7 @@ impl Options {
                 || (!self.fullscreen
                     && !self.span
                     && !self.idle
+                    && !self.audio
                     && !self.paused
                     && self.timings.is_none()),
             "window options require watch"

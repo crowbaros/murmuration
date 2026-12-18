@@ -99,7 +99,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
                     )
             };
             let picture = flight.picture(layout.size, time);
-            let plan = flight.views(&world, &picture, &views, options.samples())?;
+            let (plan, _) = flight.views(&world, &picture, &views, options.samples())?;
             let planned = Instant::now();
             let mut encoder = renderer.device.create_command_encoder(&Default::default());
             renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;
