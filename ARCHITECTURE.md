@@ -19,6 +19,8 @@ The [15 December comparison](studies/fjord/trial/2026-12-15/README.md) and [16â€
 | CrowbarOS | Installation, idle policy, accessibility settings, power, Agent consent, authentication and the return to the desktop |
 | Other Wayland desktops | Their own activation, idle and lock policy. Standalone playback works independently of a desktop adapter. |
 
+[Studio](studio/README.md) is a separate Python 3 launcher using PyGObject, GTK 4.16+ and libadwaita 1.6+. It directs one native player through the command-line options for `watch` and `still`. It keeps Cancel available until `--stats` reports the first frame submission. Rendering belongs to the player. Authentication, locking and idle policy stay with the desktop.
+
 Murmuration runs as an ordinary client. The simulation must have a useful standalone entry point and a repeatable benchmark without a running CrowbarOS session. Keep desktop policy outside the engine. Keep graphics libraries out of Fulcrum.
 
 ## When a person walks away

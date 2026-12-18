@@ -17,7 +17,23 @@ from audio import SINK
 from wayland import desktop
 
 
-def matched(root, window, player, pack, until, picker):
+def panorama():
+    def visit(node):
+        if node.get("visible") and node.get("app_id") == "murmuration":
+            return True
+        return any(visit(child) for child in node["nodes"] + node.get("floating_nodes", []))
+
+    tree = json.loads(subprocess.check_output(["swaymsg", "-rt", "get_tree"], timeout=4))
+    return {n["name"] for n in tree["nodes"] if visit(n)} == {"HEADLESS-1", "HEADLESS-2"}
+
+
+def choose(window, picker, settings):
+    window.pick(picker, settings)
+    _, _, complete, request = picker.save.call_args.args
+    complete(picker, None, request)
+
+
+def matched(root, window, player, pack, until, picker, studio):
     # All audio goes to a private byte sink, including on a misconfigured host.
     sink = root / "pw-cat"
     sink.write_text("#!/usr/bin/env python3\n" + SINK)
@@ -31,6 +47,7 @@ def matched(root, window, player, pack, until, picker):
     initial = window.scene()
     window.watch()
     until(lambda: any(p.stat().st_size >= 19200 for p in root.glob("*.pcm")))
+    until(panorama)
     assert not window.get_visible()
     subprocess.run(["swaymsg", "-q", '[app_id="murmuration"] focus'], check=True, timeout=4)
     subprocess.run(["wtype", "-s", "150", "-k", "Escape"], check=True, timeout=4)
@@ -45,9 +62,17 @@ def matched(root, window, player, pack, until, picker):
 
     # The saved still is a fresh directed rendering with no changes to state.
     window.weather.set_selected(1)
-    scene = window.scene()
     path = root / "still.png"
-    window.chosen(picker, None, (scene, 9.6))
+    with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+        window.save()
+        dialog = window.get_visible_dialog()
+        dialog.emit("response", "save")
+        dialog.force_close()
+        _, _, complete, request = picker.save.call_args.args
+        scene, offset = request[1]
+        assert scene.weather == "Fair" and scene.spectacles == "The Eclipse"
+        assert offset == 12.6
+        complete(picker, None, request)
     until(lambda: window.process is None)
     assert window.get_visible_dialog() is None
     data = path.read_bytes()
@@ -69,7 +94,7 @@ def matched(root, window, player, pack, until, picker):
             "--weather",
             "fair",
             "--at",
-            "9.6",
+            "12.6",
             "--output",
             reference,
         ],
@@ -87,6 +112,19 @@ def exercise(root, env, real):
         GLib, Gio, Adw = (studio[name] for name in ("GLib", "Gio", "Adw"))
         app = Adw.Application(flags=Gio.ApplicationFlags.NON_UNIQUE)
         app.register()
+        style = Mock()
+        style.get_high_contrast.return_value = True
+        css = studio["appearance"](style)
+        assert ".world" in css.to_string() and "window.studio" not in css.to_string()
+        signal, refresh = style.connect.call_args.args
+        assert signal == "notify::high-contrast"
+        for contrast in (False, True, False):
+            style.get_high_contrast.return_value = contrast
+            refresh()
+            assert ".world" in css.to_string()
+            assert ("window.studio" in css.to_string()) != contrast
+        print("High contrast keeps the title legible and follows live preference changes")
+
         player = root / "test player"
         player.write_text("""#!/usr/bin/env python3
 from pathlib import Path
@@ -96,6 +134,13 @@ import time
 assert '--audio' not in sys.argv
 if sys.argv[1] == 'still':
     Path(sys.argv[sys.argv.index('--output') + 1]).write_bytes(b'new')
+elif '--paused' in sys.argv:
+    print("initializing", file=sys.stderr, flush=True)
+    time.sleep(4)
+else:
+    print("panel=0 fra", file=sys.stderr, end="", flush=True)
+    time.sleep(0.04)
+    print("me=1 time=10.0", file=sys.stderr, flush=True)
 time.sleep(0.3)
 """)
         player.chmod(0o700)
@@ -128,6 +173,16 @@ time.sleep(0.3)
         window.seed.set_value(2**32 - 1)
         assert window.scene().seed == 2**32 - 1
 
+        window.paused.set_active(True)
+        window.watch()
+        assert window.get_visible(), "A stalled player left Studio hidden"
+        assert window.progress.get_heading() == "Opening The Fjord…"
+        window.progress.close()
+        until(lambda: window.process is None)
+        assert window.get_mapped() and window.get_visible_dialog() is None
+        window.paused.set_active(False)
+        print("Startup can be cancelled before a player window appears")
+
         keys = subprocess.Popen(
             ["wtype", "-s", "150", "-d", "40", "-M", "ctrl", "-k", "Return", "-m", "ctrl"],
             env=env,
@@ -142,11 +197,38 @@ time.sleep(0.3)
         picker = Mock()
         picker.save_finish.return_value = Gio.File.new_for_path(str(path))
         settings = studio["Scene"](weather="Fair"), 0
+        with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+            window.save()
+            dialog = window.get_visible_dialog()
+            dialog.emit("response", "save")
+            dialog.force_close()
+            until(lambda: window.get_visible_dialog() is None)
+            picker.save.assert_called_once()
+            directory = Path(picker.set_initial_folder.call_args.args[0].get_path())
+            assert directory == root
+            _, cancellation, complete, options_for_still = picker.save.call_args.args
+            scene, offset = options_for_still[1]
+            assert scene.weather == "Clearing" and offset == 12.6
+            window.lookup_action("watch").activate(None)
+            assert window.process is None, "A second action took the open picker's place"
+            window.watch()
+            assert window.process is None, "Playback displaced an open file chooser"
+            assert isinstance(cancellation, Gio.Cancellable)
+            path.write_bytes(b"old")
+            complete(picker, None, options_for_still)
+            rendering = window.process
+            assert rendering is not None
+            window.watch()
+            assert window.process == rendering, "A second launch lost the capture process"
+            until(lambda: window.process is None)
+            assert path.read_bytes() == b"new" and window.progress is None
+        print("An open picker and a running capture keep sole ownership of the next file")
+
         for outcome in ("cancel", "save", "fail"):
             path.write_bytes(b"old")
             if outcome == "fail":
                 options.player = "/usr/bin/false"
-            window.chosen(picker, None, settings)
+            choose(window, picker, settings)
             if outcome == "cancel":
                 window.progress.close()
             until(lambda: window.process is None)
@@ -154,7 +236,26 @@ time.sleep(0.3)
             if outcome == "fail":
                 assert window.get_visible_dialog().get_heading() == "The Fjord stopped"
                 window.get_visible_dialog().force_close()
+        assert not list(root.glob(".fjord-still-*"))
         print("Only a successful render replaces an existing still")
+
+        failed = Mock()
+        failed.communicate_finish.side_effect = OSError("Interrupted response")
+        window.process = failed
+        window.progress = spinner = Mock()
+        staging = TemporaryDirectory(dir=root)
+        window.finished(failed, None, (staging, Path(staging.name) / "frame.png", path))
+        spinner.force_close.assert_called_once()
+        assert not Path(staging.name).exists() and not window.progress
+        assert window.get_visible_dialog().get_heading() == "Could not finish"
+        assert path.read_bytes() == b"old"
+        window.get_visible_dialog().force_close()
+        print("A communication error releases the progress dialog and staged file")
+
+        window.watch()
+        until(lambda: window.process is None)
+        assert window.get_visible_dialog().get_heading() == "The Fjord stopped"
+        window.get_visible_dialog().force_close()
 
         options.player = str(root / "missing")
         window.watch()
@@ -164,7 +265,14 @@ time.sleep(0.3)
         print("Launch failure leaves Studio available")
         try:
             if real.player:
-                matched(root, window, real.player, real.pack, until, picker)
+                matched(root, window, real.player, real.pack, until, picker, studio)
+            window.pick(picker, settings)
+            _, cancellation, complete, request = picker.save.call_args.args
+            window.close()
+            assert cancellation.is_cancelled()
+            complete(picker, None, request)
+            assert window.process is None
+            print("A closed window ignores late chooser results")
         finally:
             if window.process:
                 window.process.force_exit()

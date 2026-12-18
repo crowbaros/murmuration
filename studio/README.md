@@ -8,12 +8,12 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3, 
 
 For packaging, keep the executable, [scene.py](scene.py) and [fjord.jpg](fjord.jpg) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
-- **Ctrl+Enter** starts the flight. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
+- **Ctrl+Enter** starts the flight. Studio offers **Cancel** until the player submits its first frame, then hides. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles.
 - Live flock adds 1,024, 2,048 or 4,096 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. The bank starts fresh on each visit.
 - Persistent weather uses the [player’s private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). A steady front leaves them untouched.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail.
-- **Ctrl+S** renders a fresh 1920 × 1080 PNG from the scene settings. Pick a steady front and an offset in world seconds. The offset sets the inlet clock. The steering birds start at their opening positions. The player renders into a temporary folder beside the destination. Studio replaces the chosen file only after success.
+- **Ctrl+S** renders a fresh 1920 × 1080 PNG from the scene settings. Pick a steady front and an offset in world seconds. The offset sets the inlet clock. The steering birds start at their opening positions. The player renders into a hidden temporary folder beside the destination. Studio replaces the chosen file only after success.
 
 ## Checks
 

@@ -2,6 +2,7 @@
 """Standalone, offline controls for The Fjord."""
 
 import argparse
+import re
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,7 +14,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from scene import DISPLAYS, FLOCKS, FRONTS, LIGHT, SPECTACLES, Scene, command
 
-STYLE = b"""
+PALETTE = b"""
 window.studio {
   --window-bg-color: #121c25;
   --window-fg-color: #edf4f9;
@@ -25,6 +26,8 @@ window.studio {
   --accent-color: #90e3ed;
 }
 .studio .subtitle, .studio .dim-label { opacity: 0.77; }
+"""
+STYLE = b"""
 .landscape { border-radius: 14px; background: #17212b; }
 .world {
   font-weight: 700;
@@ -37,6 +40,23 @@ window.studio {
 .footer { padding: 12px 0 16px; }
 .watch { padding: 10px 28px; }
 """
+
+
+def appearance(style):
+    provider = Gtk.CssProvider()
+
+    def refresh(*_):
+        contrast = style.get_high_contrast()
+        style.set_color_scheme(Adw.ColorScheme.DEFAULT if contrast else Adw.ColorScheme.FORCE_DARK)
+        extra = b".world { color: white; background: black; }" if contrast else PALETTE
+        provider.load_from_data(STYLE + extra)
+
+    refresh()
+    style.connect("notify::high-contrast", refresh)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+    return provider
 
 
 def column(spacing):
@@ -92,16 +112,19 @@ class Studio(Adw.ApplicationWindow):
         )
         self.options = options
         self.process = None
+        self.progress = None
+        self.picking = None
+        self.closing = False
         self.add_css_class("studio")
         title = Adw.WindowTitle(title=self.get_title())
         header = Adw.HeaderBar(title_widget=title)
-        header.pack_start(
-            Gtk.Button(
-                icon_name="input-keyboard-symbolic",
-                tooltip_text="Keyboard shortcuts (F1)",
-                action_name="win.keys",
-            )
+        shortcuts = Gtk.Button(
+            icon_name="input-keyboard-symbolic",
+            tooltip_text="Keyboard shortcuts (F1)",
+            action_name="win.keys",
         )
+        shortcuts.update_property([Gtk.AccessibleProperty.LABEL], ["Keyboard shortcuts"])
+        header.pack_start(shortcuts)
         left = column(24)
         left.append(landscape())
         self.light = combo("Light", LIGHT)
@@ -169,14 +192,26 @@ class Studio(Adw.ApplicationWindow):
         self.add_action_key("save", "<Control>s", self.save)
         self.add_action_key("keys", "F1", self.shortcuts)
         self.add_action_key("close", "<Control>q", self.close)
-        self.connect("close-request", lambda *_: self.process is not None)
+        self.connect("close-request", self.on_close)
         watch.grab_focus()
+
+    def on_close(self, *_):
+        if self.process is not None:
+            return True
+        self.closing = True
+        if self.picking:
+            self.picking.cancel()
+            self.picking = None
+        return False
+
+    def busy(self):
+        return self.closing or self.picking is not None or self.process is not None
 
     def add_action_key(self, name, key, callback):
         action = Gio.SimpleAction.new(name, None)
 
         def activate(*_):
-            if not self.process and not self.get_visible_dialog():
+            if not self.busy() and not self.get_visible_dialog():
                 callback()
 
         action.connect("activate", activate)
@@ -192,12 +227,13 @@ class Studio(Adw.ApplicationWindow):
             ("", "While watching"),
             ("Space", "Pause or resume"),
             ("← / →", "Seek 30 seconds"),
-            ("F", "Toggle fullscreen"),
+            ("F", "Toggle fullscreen in a single window"),
             ("C", "Fixed camera"),
             ("M", "Gentle motion"),
             ("D", "Dim light"),
             ("N", "Natural flight"),
-            ("G / E / P", "Crow, Eclipse or Passage"),
+            ("G / O / E / P", "Crow, Awakening, Eclipse or Passage"),
+            ("0", "Return to the world clock"),
             ("Esc", "Return to Studio"),
         )
         for row, (key, text) in enumerate(keys):
@@ -270,7 +306,7 @@ class Studio(Adw.ApplicationWindow):
 
     def watch(self):
         state = Path(GLib.get_user_state_dir()) / "murmuration"
-        self.launch(self.scene().watch(state))
+        self.launch([*self.scene().watch(state), "--stats"])
 
     def save(self):
         scene = self.scene()
@@ -304,12 +340,24 @@ class Studio(Adw.ApplicationWindow):
                     pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
                 )
                 picker.set_initial_folder(Gio.File.new_for_path(directory))
-                picker.save(self, None, self.chosen, (still, offset.get_value()))
+                self.pick(picker, (still, offset.get_value()))
 
         dialog.connect("response", respond)
         dialog.present(self)
 
-    def chosen(self, picker, result, settings):
+    def pick(self, picker, settings):
+        if self.busy():
+            return
+        self.picking = Gio.Cancellable()
+        picker.save(self, self.picking, self.chosen, (self.picking, settings))
+
+    def chosen(self, picker, result, request):
+        cancellation, settings = request
+        if cancellation is not self.picking:
+            return
+        self.picking = None
+        if self.busy() or cancellation.is_cancelled():
+            return
         try:
             path = picker.save_finish(result).get_path()
         except GLib.Error as error:
@@ -321,7 +369,7 @@ class Studio(Adw.ApplicationWindow):
             return
         scene, offset = settings
         try:
-            folder = TemporaryDirectory(dir=Path(path).parent)
+            folder = TemporaryDirectory(prefix=".fjord-still-", dir=Path(path).parent)
         except OSError as error:
             self.message("Could not save still", str(error))
             return
@@ -329,6 +377,10 @@ class Studio(Adw.ApplicationWindow):
         self.launch(scene.still(output, offset), (folder, output, Path(path)))
 
     def launch(self, args, capture=None):
+        if self.busy():
+            if capture:
+                capture[0].cleanup()
+            return
         argv = command(self.options.player, self.options.pack, args)
         try:
             self.process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDERR_PIPE)
@@ -339,36 +391,65 @@ class Studio(Adw.ApplicationWindow):
                 "Could not start The Fjord", f"Check the player or use --player.\n\n{error.message}"
             )
             return
+        self.cancelled = False
+        self.progress = Adw.AlertDialog(
+            heading="Rendering still…" if capture else "Opening The Fjord…",
+            extra_child=Gtk.Spinner(spinning=True),
+        )
+        self.progress.add_response("cancel", "Cancel")
+        self.progress.connect("response", self.cancel)
+        self.progress.present(self)
         if capture:
-            self.progress = Adw.AlertDialog(
-                heading="Rendering still…", extra_child=Gtk.Spinner(spinning=True)
-            )
-            self.progress.add_response("cancel", "Cancel")
-            self.progress.connect("response", self.cancel)
-            self.progress.present(self)
+            self.process.communicate_async(None, None, self.finished, capture)
         else:
-            self.set_visible(False)
-            # Release the hidden Wayland surface and its frame clock during playback.
-            self.unrealize()
-        self.process.communicate_async(None, None, self.finished, capture)
+            self.diagnostics = b""
+            self.read_status(self.process.get_stderr_pipe())
 
-    def cancel(self, *_):
-        if self.process:
+    def read_status(self, stream):
+        stream.read_bytes_async(4096, GLib.PRIORITY_DEFAULT, None, self.status)
+
+    def status(self, stream, result):
+        try:
+            chunk = stream.read_bytes_finish(result).get_data()
+        except GLib.Error as error:
+            self.diagnostics = error.message.encode()
+            self.process.force_exit()
+            chunk = None
+        if not chunk:
+            self.process.wait_async(None, self.finished, None)
+            return
+        data = self.diagnostics + chunk
+        self.diagnostics = data[-2048:]
+        if self.progress and re.search(rb"(?m)^panel=[0-9]+ frame=1 ", data):
+            progress, self.progress = self.progress, None
+            progress.force_close()
+            self.set_visible(False)
+            self.unrealize()
+        self.read_status(stream)
+
+    def cancel(self, dialog, *_):
+        if self.process and self.progress == dialog:
+            self.cancelled = True
             self.process.force_exit()
             self.progress = None
 
     def finished(self, process, result, capture):
         self.process = None
+        progress, self.progress = self.progress, None
+        if progress:
+            progress.force_close()
         try:
-            _, _, stderr = process.communicate_finish(result)
             if capture:
-                if not self.progress:
-                    return
-                self.progress.force_close()
+                _, _, stderr = process.communicate_finish(result)
+                diagnostics = stderr.get_data()
             else:
+                process.wait_finish(result)
+                diagnostics = self.diagnostics
                 self.present()
+            if self.cancelled:
+                return
             if not process.get_successful():
-                reason = stderr.get_data().decode(errors="replace").strip()[-480:]
+                reason = (diagnostics or b"").decode(errors="replace").strip()[-480:]
                 self.message(
                     "The Fjord stopped", reason or "Check the player, pack and Vulkan driver."
                 )
@@ -377,8 +458,9 @@ class Studio(Adw.ApplicationWindow):
                 output.replace(target)
                 self.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))
         except (GLib.Error, OSError) as error:
-            self.present()
-            self.message("Could not finish", str(error))
+            if not self.cancelled:
+                self.present()
+                self.message("Could not finish", str(error))
         finally:
             if capture:
                 capture[0].cleanup()
@@ -394,14 +476,7 @@ def main():
     app = Adw.Application(application_id=app_id, flags=Gio.ApplicationFlags.NON_UNIQUE)
 
     def activate(application):
-        style = application.get_style_manager()
-        style.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-        if not style.get_high_contrast():
-            provider = Gtk.CssProvider()
-            provider.load_from_data(STYLE)
-            Gtk.StyleContext.add_provider_for_display(
-                Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-            )
+        appearance(application.get_style_manager())
         Studio(application, options).present()
 
     app.connect("activate", activate)
