@@ -1,6 +1,14 @@
 # Architecture
 
-This is a design contract for the first prototype. Engine, graphics API, programming language, file encoding and desktop transport remain open. The [engine trial](ROADMAP.md#ii--prove) comes before production.
+This is the design contract for Murmuration’s production engine. Following the [Phase II engine trial](ROADMAP.md#ii--prove), Murmuration’s runtime is **native Rust with `wgpu` on Vulkan and Wayland**, paired with **Blender and versioned declarative scene packs** for authoring. The Godot 4.8 and Unreal Engine 5.9 trial hosts remain under `studies/fjord/` as archived Phase II evidence.
+
+## Engine choice and trade-offs
+
+The [15 December comparison](studies/fjord/trial/2026-12-15/README.md) and [16–17 December supplement](studies/fjord/trial/2026-12-16/README.md) drove the selection:
+
+- **Native Rust + `wgpu`:** single ~20 MB binary with clean permissive licensing, fastest cold start (`1.77–2.33 s` fresh, `1.07–1.25 s` reused) and Escape dismissal (`~234 ms`), lowest sustained 4K60 memory (`414 MiB` peak RSS over 20 minutes, `59.92 fps`, `0` discards), and direct Wayland multi-output spanning across mixed scales, rotations and adaptive quality tiers.
+- **Trade-offs accepted:** no integrated 3D scene editor at runtime. Look development and lighting studies stay in Blender and offline reference renders, compiled into validated declarative packs rather than maintaining a Godot or Unreal runtime host (`1,311–1,399 MiB` RSS, slower startup, single-window trial hosts, and — for Unreal — a ~648 MB stage plus third-party licence terms).
+- **Desktop transport and file encoding:** Wayland client presentation and versioned pack schemas are finalized in Phase III; the CrowbarOS desktop boundary below remains unchanged.
 
 ## Ownership
 
