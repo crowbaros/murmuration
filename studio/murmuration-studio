@@ -11,9 +11,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
-
 from scene import DISPLAYS, FLOCKS, FRONTS, LIGHT, SPECTACLES, Scene, command
-
 
 STYLE = b"""
 window.studio {
@@ -53,9 +51,7 @@ def group(parent, title, *rows):
 
 
 def combo(title, choices, selected=0):
-    return Adw.ComboRow(
-        title=title, model=Gtk.StringList.new(list(choices)), selected=selected
-    )
+    return Adw.ComboRow(title=title, model=Gtk.StringList.new(list(choices)), selected=selected)
 
 
 def choice(row):
@@ -68,34 +64,44 @@ def landscape():
     art.set_alternative_text("A flock forms a great crow over the water at dusk")
     card = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=["landscape"])
     card.set_child(art)
-    card.add_overlay(Gtk.Label(
-        label="The Fjord", xalign=0, valign=Gtk.Align.END, css_classes=["world"]
-    ))
+    card.add_overlay(
+        Gtk.Label(label="The Fjord", xalign=0, valign=Gtk.Align.END, css_classes=["world"])
+    )
     return card
 
 
 def inset(child):
     return Adw.Clamp(
-        maximum_size=860, tightening_threshold=860, child=child,
-        margin_start=16, margin_end=16,
+        maximum_size=860,
+        tightening_threshold=860,
+        child=child,
+        margin_start=16,
+        margin_end=16,
     )
 
 
 class Studio(Adw.ApplicationWindow):
     def __init__(self, app, options):
         super().__init__(
-            application=app, title="Murmuration Studio", default_width=908,
-            default_height=714, width_request=320, height_request=360,
+            application=app,
+            title="Murmuration Studio",
+            default_width=908,
+            default_height=714,
+            width_request=320,
+            height_request=360,
         )
         self.options = options
         self.process = None
         self.add_css_class("studio")
         title = Adw.WindowTitle(title=self.get_title())
         header = Adw.HeaderBar(title_widget=title)
-        header.pack_start(Gtk.Button(
-            icon_name="input-keyboard-symbolic", tooltip_text="Keyboard shortcuts (F1)",
-            action_name="win.keys",
-        ))
+        header.pack_start(
+            Gtk.Button(
+                icon_name="input-keyboard-symbolic",
+                tooltip_text="Keyboard shortcuts (F1)",
+                action_name="win.keys",
+            )
+        )
         left = column(24)
         left.append(landscape())
         self.light = combo("Light", LIGHT)
@@ -130,7 +136,9 @@ class Studio(Adw.ApplicationWindow):
         scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
 
         footer = Gtk.Box(spacing=12, css_classes=["footer"])
-        save = Gtk.Button(label="Save still…", action_name="win.save", tooltip_text="Save still (Ctrl+S)")
+        save = Gtk.Button(
+            label="Save still…", action_name="win.save", tooltip_text="Save still (Ctrl+S)"
+        )
         footer.append(save)
         hint = Gtk.Label(label="Esc returns to Studio", css_classes=["dim-label"])
         spacer = Gtk.Box(hexpand=True)
@@ -138,7 +146,8 @@ class Studio(Adw.ApplicationWindow):
         footer.append(hint)
         watch = Gtk.Button(
             child=Adw.ButtonContent(icon_name="media-playback-start-symbolic", label="Watch"),
-            action_name="win.watch", css_classes=["suggested-action", "watch"],
+            action_name="win.watch",
+            css_classes=["suggested-action", "watch"],
             tooltip_text="Watch (Ctrl+Enter)",
         )
         footer.append(watch)
@@ -177,12 +186,19 @@ class Studio(Adw.ApplicationWindow):
     def shortcuts(self):
         grid = Gtk.Grid(column_spacing=16, row_spacing=8)
         keys = (
-            ("Ctrl+Enter", "Watch"), ("Ctrl+S", "Save still"), ("Ctrl+Q", "Quit Studio"),
+            ("Ctrl+Enter", "Watch"),
+            ("Ctrl+S", "Save still"),
+            ("Ctrl+Q", "Quit Studio"),
             ("", "While watching"),
-            ("Space", "Pause or resume"), ("← / →", "Seek 30 seconds"),
-            ("F", "Toggle fullscreen"), ("C", "Fixed camera"), ("M", "Gentle motion"),
-            ("D", "Dim light"), ("N", "Natural flight"),
-            ("G / E / P", "Crow, Eclipse or Passage"), ("Esc", "Return to Studio"),
+            ("Space", "Pause or resume"),
+            ("← / →", "Seek 30 seconds"),
+            ("F", "Toggle fullscreen"),
+            ("C", "Fixed camera"),
+            ("M", "Gentle motion"),
+            ("D", "Dim light"),
+            ("N", "Natural flight"),
+            ("G / E / P", "Crow, Eclipse or Passage"),
+            ("Esc", "Return to Studio"),
         )
         for row, (key, text) in enumerate(keys):
             label = Gtk.Label(label=text, xalign=0, wrap=True)
@@ -206,15 +222,21 @@ class Studio(Adw.ApplicationWindow):
         directed = SPECTACLES[choice(self.spectacles)]
         self.light.set_subtitle(
             ("Chosen for the spectacle" if directed else "Follow the inlet clock")
-            if self.light.get_selected() == 0 else "Start at a set time"
+            if self.light.get_selected() == 0
+            else "Start at a set time"
         )
         self.weather.set_subtitle(
-            "Continues between visits" if self.weather.get_selected() == 0
+            "Continues between visits"
+            if self.weather.get_selected() == 0
             else "Steady for this visit"
         )
-        self.quality.set_subtitle((
-            "Adaptive • 60 fps, 30 on battery", "Adaptive • Up to 60 fps", "Adaptive • Up to 30 fps"
-        )[self.quality.get_selected()])
+        self.quality.set_subtitle(
+            (
+                "Adaptive • 60 fps, 30 on battery",
+                "Adaptive • Up to 60 fps",
+                "Adaptive • Up to 30 fps",
+            )[self.quality.get_selected()]
+        )
 
     def change_pace(self, *_):
         gentle = self.pace.get_selected() == 1
@@ -232,11 +254,16 @@ class Studio(Adw.ApplicationWindow):
     def scene(self):
         self.seed.update()
         return Scene(
-            light=choice(self.light), weather=choice(self.weather),
-            seed=int(self.seed.get_value()), flock=FLOCKS[self.flock.get_selected()],
-            spectacles=choice(self.spectacles), gentle=self.pace.get_selected() == 1,
-            fixed=self.fixed.get_active(), dim=self.dim.get_active(),
-            paused=self.paused.get_active(), audio=self.audio.get_active(),
+            light=choice(self.light),
+            weather=choice(self.weather),
+            seed=int(self.seed.get_value()),
+            flock=FLOCKS[self.flock.get_selected()],
+            spectacles=choice(self.spectacles),
+            gentle=self.pace.get_selected() == 1,
+            fixed=self.fixed.get_active(),
+            dim=self.dim.get_active(),
+            paused=self.paused.get_active(),
+            audio=self.audio.get_active(),
             display=choice(self.display_mode),
             quality=choice(self.quality),
         )
@@ -251,12 +278,14 @@ class Studio(Adw.ApplicationWindow):
             heading="Save a still",
             body="Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged.",
         )
-        front = combo("Weather", FRONTS, FRONTS.index(scene.weather) if scene.weather in FRONTS else 3)
+        front = combo(
+            "Weather", FRONTS, FRONTS.index(scene.weather) if scene.weather in FRONTS else 3
+        )
         offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
         offset.set_title("Seconds into flight")
-        offset.set_value({"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(
-            SPECTACLES[scene.spectacles], 0
-        ))
+        offset.set_value(
+            {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(SPECTACLES[scene.spectacles], 0)
+        )
         controls = column(0)
         group(controls, "", front, offset)
         dialog.set_extra_child(controls)
@@ -271,7 +300,9 @@ class Studio(Adw.ApplicationWindow):
                 still = replace(scene, weather=choice(front))
                 picker = Gtk.FileDialog(title="Save still", initial_name="Fjord.png")
                 pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
-                directory = pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
+                directory = (
+                    pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
+                )
                 picker.set_initial_folder(Gio.File.new_for_path(directory))
                 picker.save(self, None, self.chosen, (still, offset.get_value()))
 
@@ -304,7 +335,9 @@ class Studio(Adw.ApplicationWindow):
         except GLib.Error as error:
             if capture:
                 capture[0].cleanup()
-            self.message("Could not start The Fjord", f"Check the player or use --player.\n\n{error.message}")
+            self.message(
+                "Could not start The Fjord", f"Check the player or use --player.\n\n{error.message}"
+            )
             return
         if capture:
             self.progress = Adw.AlertDialog(
@@ -336,7 +369,9 @@ class Studio(Adw.ApplicationWindow):
                 self.present()
             if not process.get_successful():
                 reason = stderr.get_data().decode(errors="replace").strip()[-480:]
-                self.message("The Fjord stopped", reason or "Check the player, pack and Vulkan driver.")
+                self.message(
+                    "The Fjord stopped", reason or "Check the player, pack and Vulkan driver."
+                )
             elif capture:
                 _, output, target = capture
                 output.replace(target)

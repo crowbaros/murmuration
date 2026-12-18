@@ -1,9 +1,8 @@
 """Translate Studio choices into the native Fjord player's argument vector."""
 
+import time
 from dataclasses import dataclass
 from pathlib import Path
-import time
-
 
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
@@ -96,8 +95,14 @@ class Scene:
         if not 0 <= offset <= 120:
             raise ValueError("Choose an offset from 0 to 120 seconds")
         return [
-            "still", *self.arguments(still=True), "--at", str(offset),
-            "--size", "1920x1080", "--output", str(output),
+            "still",
+            *self.arguments(still=True),
+            "--at",
+            str(offset),
+            "--size",
+            "1920x1080",
+            "--output",
+            str(output),
         ]
 
 

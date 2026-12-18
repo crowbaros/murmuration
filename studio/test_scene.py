@@ -1,6 +1,6 @@
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from scene import EPOCH, Scene, command, on_battery
@@ -15,8 +15,19 @@ class SceneTest(unittest.TestCase):
     def test_first_visit_is_silent_and_follows_the_clock(self, _):
         self.assertEqual(
             command("fjord", None, Scene().watch("/state")),
-            ["fjord", "watch", "--seed", "9801", "--flock", "2048",
-             "--state", "/state", "--adaptive", "--fps", "60"],
+            [
+                "fjord",
+                "watch",
+                "--seed",
+                "9801",
+                "--flock",
+                "2048",
+                "--state",
+                "/state",
+                "--adaptive",
+                "--fps",
+                "60",
+            ],
         )
 
     def test_paths_stay_single_arguments(self):
@@ -38,15 +49,17 @@ class SceneTest(unittest.TestCase):
             Scene().still("out.png", 0)
 
     def test_light_and_directed_cues(self):
-        for title, cue in (("The Great Crow", "great"), ("The Eclipse", "eclipse"),
-                           ("The Passage", "passage")):
+        for title, cue in (
+            ("The Great Crow", "great"),
+            ("The Eclipse", "eclipse"),
+            ("The Passage", "passage"),
+        ):
             scene = Scene(spectacles=title, weather="Mist")
             for args in (scene.watch("state"), scene.still("out.png", 10)):
                 self.assertEqual(value(args, "--cue"), cue)
                 self.assertNotIn("--moment", args)
                 self.assertNotIn("--natural", args)
-        for light, moment in (("Blue hour", "691"), ("Moonlight", "7632"),
-                              ("Sunset", "386529.55")):
+        for light, moment in (("Blue hour", "691"), ("Moonlight", "7632"), ("Sunset", "386529.55")):
             args = Scene(light=light, spectacles="The Passage").watch("state")
             self.assertEqual(value(args, "--moment"), moment)
             self.assertEqual(value(args, "--cue"), "passage")
@@ -72,8 +85,11 @@ class SceneTest(unittest.TestCase):
                 scene.watch("state")
 
     def test_viewing_choices(self):
-        for mode, flag in (("Window", None), ("Fullscreen", "--fullscreen"),
-                           ("Panorama", "--span")):
+        for mode, flag in (
+            ("Window", None),
+            ("Fullscreen", "--fullscreen"),
+            ("Panorama", "--span"),
+        ):
             args = Scene(display=mode, audio=True, paused=True, dim=True, fixed=True).watch("state")
             self.assertEqual(set(args) & {"--span", "--fullscreen"}, {flag} if flag else set())
             self.assertTrue({"--locked", "--dim", "--audio", "--paused"} <= set(args))
@@ -81,8 +97,17 @@ class SceneTest(unittest.TestCase):
     @patch("scene.time.time", return_value=EPOCH + 100)
     def test_still_carries_scene_without_playback_options(self, _):
         for gentle, moment in ((False, 100), (True, 48)):
-            scene = Scene(weather="Rain", gentle=gentle, seed=42, fixed=True, dim=True,
-                          flock=4096, paused=True, audio=True, display="Panorama")
+            scene = Scene(
+                weather="Rain",
+                gentle=gentle,
+                seed=42,
+                fixed=True,
+                dim=True,
+                flock=4096,
+                paused=True,
+                audio=True,
+                display="Panorama",
+            )
             args = scene.still("The Fjord.png", 9.6)
             self.assertEqual(args[0], "still")
             self.assertEqual(float(value(args, "--moment")), moment)
