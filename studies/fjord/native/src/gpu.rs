@@ -291,7 +291,12 @@ impl Renderer {
                     instances: (instances.len() / mesh::SCHOOL_STRIDE) as u32,
                 }]
             });
-            self.queue.write_buffer(&model[0].buffers[0], 0, instances);
+            let buffer = &model[0].buffers[0];
+            ensure!(
+                buffer.size() == instances.len() as u64,
+                "steering bank changed size during playback"
+            );
+            self.queue.write_buffer(buffer, 0, instances);
         }
         self.prepare(plan)?;
         let mut offset = 0;

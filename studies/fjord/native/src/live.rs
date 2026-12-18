@@ -1,6 +1,6 @@
 //! One fixed-step bank for the whole panorama. Each view and the trajectory
 //! survey read the same interpolated school vertex stream.
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use fjord::{
     flock::{Bird, Flock, HZ, MAX_STEPS},
     frame::STEERING_KIND,
@@ -42,16 +42,27 @@ impl Bank {
     }
 
     fn advance(&mut self, time: f64, mut wind: impl FnMut(f64) -> Result<[f32; 3]>) -> Result<()> {
+        ensure!(time.is_finite(), "non-finite steering time");
         let hz = f64::from(HZ);
         let elapsed = self.tick() as f64 + self.fraction;
         let origin = self.origin.get_or_insert(time - elapsed / hz);
         // Count complete ticks from a common origin rather than rounding each
         // frame independently. Snap only the error around an exact boundary.
         let mut ticks = (time - *origin) * hz;
-        if (ticks - ticks.round()).abs() < 1e-5 {
+        ensure!(
+            ticks.is_finite() && ticks < u64::MAX as f64,
+            "steering time is out of range"
+        );
+        // At the inlet clock limit a single floating-point step can be
+        // several microseconds. Repeated frames must keep the exact pose.
+        let tolerance = (time.abs().max(origin.abs()) * f64::EPSILON * hz * 4.).max(1e-5);
+        if self.flock.tick() != 0 && (ticks - elapsed).abs() <= tolerance {
+            return Ok(());
+        }
+        if (ticks - ticks.round()).abs() <= tolerance {
             ticks = ticks.round();
         }
-        if ticks < elapsed - 1e-5 {
+        if ticks < elapsed - tolerance {
             *origin = time - elapsed / hz;
             return Ok(());
         }
@@ -59,7 +70,9 @@ impl Bank {
         self.fraction = ticks.fract();
         // Keep the next sample ready for interpolation. A suspended client
         // drops the backlog. Offline captures can run as slowly as one fps.
-        let needed = (ticks as u64 + 1).saturating_sub(self.flock.tick());
+        let needed = (ticks as u64)
+            .saturating_add(1)
+            .saturating_sub(self.flock.tick());
         let steps = if self.watch {
             needed.min(MAX_STEPS.into())
         } else {
@@ -171,6 +184,42 @@ mod tests {
         let reference = replay(60);
         for rate in [1, 24, 30, 120, 144, 360] {
             assert_eq!(replay(rate), reference);
+        }
+    }
+
+    #[test]
+    fn extreme_inlet_times_preserve_boundaries_and_paused_subframes() {
+        for start in [9_999_999_999., 19_999_999_998., -19_999_999_998.] {
+            let mut bank = bank(false);
+            let still = |_| Ok([0.; 3]);
+            bank.advance(start, still).unwrap();
+            for n in 1..=60 {
+                bank.advance(start + n as f64 / 60., still).unwrap();
+                assert_eq!(bank.tick(), n, "at {start}");
+                assert_eq!(bank.fraction, 0.);
+            }
+            bank.reanchor();
+            bank.advance(0., still).unwrap();
+            bank.advance(0.025, still).unwrap();
+            let paused = (bank.tick(), bank.fraction);
+            assert_eq!(paused.0, 61);
+            assert!((paused.1 - 0.5).abs() < 1e-12);
+            bank.reanchor();
+            for _ in 0..3 {
+                bank.advance(start, |_| unreachable!()).unwrap();
+                assert_eq!((bank.tick(), bank.fraction), paused);
+            }
+            bank.advance(start + 1. / 120., still).unwrap();
+            assert_eq!((bank.tick(), bank.fraction), (62, 0.));
+        }
+    }
+
+    #[test]
+    fn impossible_steering_times_do_not_reach_the_wind_sampler() {
+        let mut bank = bank(true);
+        bank.advance(0., |_| Ok([0.; 3])).unwrap();
+        for t in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, f64::MAX] {
+            assert!(bank.advance(t, |_| unreachable!()).is_err());
         }
     }
 
