@@ -3,14 +3,9 @@ mod synth;
 
 use crate::{options::Options, world::Scene};
 use std::{
-    io::{self, Write},
-    os::{fd::OwnedFd, unix::net::UnixStream},
+    io::{self, PipeWriter, Write},
     process::{Child, Command, Stdio},
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-        mpsc::{self, Receiver, SyncSender, TryRecvError},
-    },
+    sync::{Arc, Condvar, Mutex},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -19,17 +14,56 @@ use synth::{Mix, Synth};
 const RATE: usize = 48_000;
 const BLOCK: Duration = Duration::from_millis(10);
 const FRAMES: usize = RATE * BLOCK.as_millis() as usize / 1000;
+const BYTES: usize = FRAMES * size_of::<[i16; 2]>();
+// Linux writes up to PIPE_BUF atomically, including on a nonblocking pipe.
+const _: () = assert!(BYTES <= 4096);
 
-struct Frame {
-    mix: Mix,
-    expires: Instant,
+#[derive(Clone, Copy, Default)]
+enum Playback {
+    Playing {
+        mix: Mix,
+        expires: Instant,
+    },
+    Paused,
+    #[default]
+    Silent,
+    Closed,
+}
+
+#[derive(Clone, Copy, Default)]
+struct State {
+    playback: Playback,
     generation: u64,
 }
 
+#[derive(Default)]
+struct Listener {
+    state: Mutex<State>,
+    ready: Condvar,
+}
+
+impl Listener {
+    fn start(&self) -> Option<u64> {
+        let mut current = self.state.lock().unwrap();
+        loop {
+            match current.playback {
+                Playback::Closed => return None,
+                Playback::Playing { expires, .. } if Instant::now() < expires => {
+                    return Some(current.generation);
+                }
+                _ => current = self.ready.wait(current).unwrap(),
+            }
+        }
+    }
+
+    fn latest(&self) -> State {
+        *self.state.lock().unwrap()
+    }
+}
+
 pub struct Audio {
-    frames: Option<SyncSender<Frame>>,
+    listener: Arc<Listener>,
     worker: Option<JoinHandle<()>>,
-    generation: Arc<AtomicU64>,
     timeout: Duration,
 }
 
@@ -46,20 +80,18 @@ impl Audio {
         period: Duration,
         open: impl FnMut() -> io::Result<Output> + Send + 'static,
     ) -> io::Result<Self> {
-        let (send, receive) = mpsc::sync_channel(1);
-        let generation = Arc::new(AtomicU64::new(0));
-        let current = generation.clone();
+        let listener = Arc::new(Listener::default());
+        let current = listener.clone();
         let worker = thread::Builder::new()
             .name("fjord-audio".into())
             .spawn(move || {
-                if play(seed, receive, &current, open).is_err() {
+                if play(seed, &current, open).is_err() {
                     eprintln!("Environmental audio unavailable. Continuing silently.");
                 }
             })?;
         Ok(Self {
-            frames: Some(send),
+            listener,
             worker: Some(worker),
-            generation,
             // Wayland can withhold frame callbacks without an occlusion event.
             timeout: (period * 2).max(Duration::from_millis(250)),
         })
@@ -70,68 +102,77 @@ impl Audio {
     }
 
     pub fn update(&self, paused: bool, visible: bool, scene: Option<&Scene>) {
-        if paused || !visible {
+        if !visible {
             self.silence();
+        } else if paused {
+            self.pause();
         } else if let Some(scene) = scene {
-            let _ = self.frames.as_ref().unwrap().try_send(Frame {
+            self.publish(Playback::Playing {
                 mix: Mix::from_scene(scene),
                 expires: Instant::now() + self.timeout,
-                generation: self.generation.load(Ordering::Relaxed),
             });
         }
     }
 
+    pub fn pause(&self) {
+        self.publish(Playback::Paused);
+    }
+
     pub fn silence(&self) {
-        // Invalidate even a queued frame. A full channel must never drop a stop.
-        self.generation.fetch_add(1, Ordering::Relaxed);
-        self.worker.as_ref().unwrap().thread().unpark();
+        self.publish(Playback::Silent);
+    }
+
+    fn publish(&self, playback: Playback) {
+        // Only copy controls under the lock. A busy sink never holds it.
+        let mut state = self.listener.state.lock().unwrap();
+        if !matches!(playback, Playback::Playing { .. }) {
+            state.generation = state.generation.wrapping_add(1);
+            self.worker.as_ref().unwrap().thread().unpark();
+        }
+        state.playback = playback;
+        self.listener.ready.notify_one();
     }
 }
 
 impl Drop for Audio {
     fn drop(&mut self) {
-        self.silence();
-        drop(self.frames.take());
+        self.publish(Playback::Closed);
         let _ = self.worker.take().unwrap().join();
     }
 }
 
 fn play(
     seed: u32,
-    frames: Receiver<Frame>,
-    generation: &AtomicU64,
+    listener: &Listener,
     mut open: impl FnMut() -> io::Result<Output>,
 ) -> io::Result<()> {
-    let live = |frame: &Frame| {
-        frame.generation == generation.load(Ordering::Relaxed) && Instant::now() < frame.expires
-    };
-    let mut pending = None;
-    while let Some(mut frame) = pending.take().or_else(|| frames.recv().ok()) {
-        if !live(&frame) {
-            continue;
-        }
+    while let Some(generation) = listener.start() {
         let mut output = open()?;
         let mut synth = Synth::new(seed);
         let mut produced_until = Instant::now();
-        while live(&frame) {
-            let pcm = synth.block(frame.mix);
-            output.stream.write_all(bytemuck::cast_slice(&pcm))?;
-            // Keep two blocks in reserve for scheduling jitter. Never try to
-            // catch up a long interruption by queuing a burst of stale audio.
-            let now = Instant::now();
-            produced_until = (produced_until + BLOCK).max(now);
-            thread::park_timeout(produced_until.saturating_duration_since(now + BLOCK * 2));
-            match frames.try_recv() {
-                // A quick resume may already have supplied the next scene.
-                // Keep it, but close the old stream and its queued PCM first.
-                Ok(update) if update.generation != frame.generation => {
-                    pending = Some(update);
-                    break;
-                }
-                Ok(update) => frame = update,
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => return Ok(()),
+        loop {
+            let state = listener.latest();
+            if matches!(state.playback, Playback::Paused) {
+                output.fade(&mut synth, listener)?;
+                break;
             }
+            let Playback::Playing { mix, expires } = state.playback else {
+                break;
+            };
+            if state.generation != generation || Instant::now() >= expires {
+                break;
+            }
+            let sent = output.send(&mut synth, mix)?;
+            let now = Instant::now();
+            // The pipe sets the steady rate. Allow clock drift either way,
+            // but cap generation even if a faulty consumer drains at full speed.
+            let wait = if sent {
+                produced_until = (produced_until + BLOCK.mul_f32(0.99)).max(now);
+                produced_until.saturating_duration_since(now + BLOCK * 4)
+            } else {
+                Duration::from_millis(4)
+            };
+            thread::park_timeout(wait);
         }
     }
     Ok(())
@@ -139,7 +180,7 @@ fn play(
 
 struct Output {
     child: Child,
-    stream: UnixStream,
+    stream: PipeWriter,
 }
 
 impl Output {
@@ -162,9 +203,52 @@ impl Output {
         Self::spawn(command)
     }
 
+    fn send(&mut self, synth: &mut Synth, mix: Mix) -> io::Result<bool> {
+        self.enqueue(|| synth.block(mix))
+    }
+
+    fn fade(&mut self, synth: &mut Synth, listener: &Listener) -> io::Result<()> {
+        // A visible pause may drain one ramp. Hiding, dismissal, quick
+        // resumption and shutdown interrupt it, even if the device stalls.
+        let until = Instant::now() + BLOCK * 8;
+        let mut sent = false;
+        while Instant::now() < until && matches!(listener.latest().playback, Playback::Paused) {
+            if !sent {
+                sent = self.enqueue(|| {
+                    let mut tail = synth.block(Mix::default());
+                    for (i, frame) in tail.iter_mut().enumerate() {
+                        let gain = (FRAMES - 1 - i) as f32 / (FRAMES - 1) as f32;
+                        *frame = frame.map(|x| (x as f32 * gain).round() as i16);
+                    }
+                    tail
+                })?;
+            }
+            thread::park_timeout(Duration::from_millis(4));
+        }
+        Ok(())
+    }
+
+    fn enqueue(&mut self, block: impl FnOnce() -> [[i16; 2]; FRAMES]) -> io::Result<bool> {
+        // Linux FIONREAD also works on the write end. Cap our contribution
+        // to latency at four 10 ms blocks regardless of the kernel pipe size.
+        if rustix::io::ioctl_fionread(&self.stream)? > (3 * BYTES) as u64 {
+            if self.child.try_wait()?.is_some() {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            return Ok(false);
+        }
+        let pcm = block();
+        match self.stream.write(bytemuck::cast_slice(&pcm)) {
+            Ok(BYTES) => Ok(true),
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(false),
+            Ok(_) => Err(io::ErrorKind::WriteZero.into()),
+            Err(e) => Err(e),
+        }
+    }
+
     fn spawn(mut command: Command) -> io::Result<Self> {
-        let (stream, input) = UnixStream::pair()?;
-        stream.set_nonblocking(true)?;
+        let (input, stream) = io::pipe()?;
+        rustix::io::ioctl_fionbio(&stream, true)?;
         #[cfg(target_os = "linux")]
         {
             use rustix::process::{Signal, getpid, getppid, set_parent_process_death_signal};
@@ -184,7 +268,7 @@ impl Output {
                 });
             }
         }
-        let child = command.stdin(OwnedFd::from(input)).spawn()?;
+        let child = command.stdin(input).spawn()?;
         Ok(Self { child, stream })
     }
 }
@@ -202,7 +286,12 @@ mod tests {
     use super::*;
     use clap::Parser;
     use serde_json::json;
-    use std::{io::Read, path::Path};
+    use std::sync::mpsc;
+    use std::{
+        io::Read,
+        os::{fd::OwnedFd, unix::net::UnixStream},
+        path::Path,
+    };
 
     const WAIT: Duration = Duration::from_secs(3);
 
@@ -263,8 +352,16 @@ mod tests {
                 _ => break,
             }
             let limit = (RATE * 4) as u64;
-            let drained = io::copy(&mut stream.take(limit), &mut io::sink()).unwrap();
-            assert!(drained < limit, "stream kept playing after {event}");
+            let mut tail = Vec::new();
+            let drained = stream.take(limit).read_to_end(&mut tail).unwrap();
+            assert!(
+                drained < limit as usize,
+                "stream kept playing after {event}"
+            );
+            if event == "pause" {
+                assert!(tail.len() >= BYTES);
+                assert!(tail.ends_with(&[0; 4]), "pause cut through a waveform");
+            }
             assert!(streams.try_recv().is_err());
         }
         drop(audio);
@@ -277,7 +374,34 @@ mod tests {
     }
 
     #[test]
-    fn a_full_queue_cannot_block_a_stop_or_play_a_stale_frame() {
+    fn a_slow_start_opens_on_the_latest_rendered_weather() {
+        let (opening, started) = mpsc::channel();
+        let (release, stalled) = mpsc::channel();
+        let audio = Audio::start(7, Duration::from_secs(2), move || {
+            let (read, write) = UnixStream::pair()?;
+            read.set_read_timeout(Some(WAIT))?;
+            opening.send(read).unwrap();
+            stalled.recv_timeout(WAIT).unwrap();
+            let mut command = Command::new("cat");
+            command.stdout(OwnedFd::from(write));
+            Output::spawn(command)
+        })
+        .unwrap();
+        let mut current = scene();
+        audio.update(false, true, Some(&current));
+        let mut sound = started.recv_timeout(WAIT).unwrap();
+        audio.update(false, true, Some(&current));
+        current.common["uLight"] = json!([0, 0, 1, 0]);
+        audio.update(false, true, Some(&current));
+        release.send(()).unwrap();
+        let mut pcm = [0; BYTES];
+        sound.read_exact(&mut pcm).unwrap();
+        let expected = Synth::new(7).block(Mix::from_scene(&current));
+        assert!(pcm == bytemuck::cast_slice::<_, u8>(&expected));
+    }
+
+    #[test]
+    fn rapid_updates_cannot_block_a_stop_or_play_a_stale_frame() {
         let (opening, started) = mpsc::channel();
         let (release, stalled) = mpsc::channel();
         let audio = Audio::start(7, BLOCK, move || {
@@ -321,18 +445,44 @@ mod tests {
     }
 
     #[test]
+    fn a_delayed_reader_resumes_with_a_bounded_pcm_backlog() {
+        let (opened, streams) = mpsc::channel();
+        let audio = Audio::start(9801, Duration::from_secs(2), move || {
+            let (read, write) = UnixStream::pair()?;
+            read.set_read_timeout(Some(WAIT))?;
+            let mut command = Command::new("sh");
+            command
+                .args(["-c", "sleep 1.2 && exec cat"])
+                .stdout(OwnedFd::from(write));
+            let output = Output::spawn(command)?;
+            opened.send(read).unwrap();
+            Ok(output)
+        })
+        .unwrap();
+        audio.update(false, true, Some(&scene()));
+        let mut stream = streams.recv_timeout(WAIT).unwrap();
+        let mut pcm = [0; FRAMES * 4];
+        stream.read_exact(&mut pcm).unwrap();
+        assert!(pcm.iter().any(|&b| b != 0));
+        assert!(audio.available());
+        assert!(streams.try_recv().is_err());
+    }
+
+    #[test]
     fn missing_or_stalled_helper_cannot_block_writes_or_shutdown() {
         assert!(Output::spawn(Command::new("")).is_err());
         let mut command = Command::new("sleep");
         command.arg("5");
         let mut output = Output::spawn(command).unwrap();
         let pid = output.child.id();
-        let error = loop {
-            if let Err(error) = output.stream.write_all(&[0; FRAMES * 4]) {
-                break error;
-            }
-        };
-        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        let mut synth = Synth::new(2);
+        let mut queued = 0;
+        while output.send(&mut synth, Mix::default()).unwrap() {
+            queued += 1;
+            assert!(queued <= 4, "{queued} queued blocks");
+        }
+        assert!(queued > 0);
+        assert!(rustix::io::ioctl_fionread(&output.stream).unwrap() <= (4 * BYTES) as u64);
         drop(output);
         assert!(!Path::new(&format!("/proc/{pid}")).exists());
     }

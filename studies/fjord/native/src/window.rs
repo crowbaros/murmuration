@@ -690,7 +690,7 @@ impl ApplicationHandler for Player {
                     if self.flight.paused
                         && let Some(audio) = &self.audio
                     {
-                        audio.silence();
+                        audio.pause();
                     }
                     if self.options.stats {
                         eprintln!(
