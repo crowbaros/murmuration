@@ -68,7 +68,7 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 ### An ordinary evening
 
-Start with `./fjord watch --moment 165900 --seed 9801`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two.
+Start with `./fjord watch --moment 165900 --seed 9801`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
 
 [Compare The Last Bird and ordinary flight](evidence/natural/last.webp) at 13:36.322. The left view follows the lone crow. The right shows the same world second with `--natural`. Then [follow an ordinary glide](evidence/natural/glide.mp4) or [watch from shore](evidence/natural/locked.mp4) at 15:40.896.
 

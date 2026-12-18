@@ -188,6 +188,13 @@ mod tests {
                     assert!(!scene.cast.is_empty());
                 }
                 without_spectacles(&world, &request);
+                without_spectacles(
+                    &world,
+                    &Shot {
+                        locked: true,
+                        ..request
+                    },
+                );
             }
         }
     }

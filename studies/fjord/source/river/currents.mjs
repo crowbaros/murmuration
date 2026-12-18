@@ -672,7 +672,7 @@ function score(t, width, height, options = {}) {
       natural || river?.fixed || pursuit?.fixed || (upland?.fixed && e.motif === 'inversion')
         ? 'free'
         : e.motif
-    const skipVisitor = reduced || river?.fixed || pursuit?.fixed || (natural && e.motif !== 'free')
+    const skipVisitor = reduced || river?.fixed || pursuit?.fixed || motif !== e.motif
     const event = { ...e, motif, visitor: skipVisitor ? null : e.visitor }
     if (natural && e.watch?.last) delete event.watch
     return event

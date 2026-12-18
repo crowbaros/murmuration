@@ -184,3 +184,15 @@ test('a saved moment resumes the same bank and every panel has the same mountain
     }
   }
 })
+
+test('the fixed Divide releases visitors when it suppresses an Inversion', () => {
+  const [event] = procession(48)
+  assert.equal(event.motif, 'inversion')
+  assert.ok(event.visitor)
+  const scheduled = shot(event.visitor, { locked: true })
+  assert.ok(scheduled.passes.length > 0)
+  const fixed = shot(event.visitor, { cue, locked: true })
+  assert.equal(fixed.events.find((e) => e.at === event.at).motif, 'free')
+  assert.deepEqual(fixed.passes, [])
+  assert.deepEqual(shot(event.visitor, { locked: true }).passes, scheduled.passes)
+})
