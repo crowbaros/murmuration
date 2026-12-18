@@ -35,6 +35,9 @@ jobs:
           rust-src-dir: studies/fjord/native
       - run: cargo fmt --check
       - run: python3 -m unittest test_compile test_assets test_stage
+      - name: Check Fjord measurement reports
+        working-directory: studies/fjord/trial
+        run: python3 -B -m unittest test_inlet test_uncapped test_live_power
       - name: Check Studio choices and power profiles
         working-directory: studio
         run: python3 -B -m unittest

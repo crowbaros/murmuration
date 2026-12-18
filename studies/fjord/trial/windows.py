@@ -12,7 +12,7 @@ from measure import baseline, sample_for, sha, wayland
 from report import cadence, distribution, live_sensors, rows
 from shots import DESK_PANELS, SIZES
 
-LAYOUTS = {
+BASELINE_LAYOUTS = {
     "uhd": (60, [(3840, 2160, 60, 1)], []),
     "5k": (60, [(*SIZES["5k"], 60, 1.25)], ["--adaptive"]),
     "pair": (60, [(3840, 2160, 60, 1), (3840, 2160, 60, 1)], ["--adaptive"]),
@@ -30,6 +30,14 @@ LAYOUTS = {
     "stacked": (60, [(3840, 2160, 60, 1)] * 2, ["--adaptive"]),
     "portrait": (60, [(3840, 2160, 60, 1.5), (1440, 2560, 60, 1.25)], ["--adaptive"]),
     "8k": (60, [(7680, 4320, 60, 1)], ["--adaptive"]),
+}
+
+LAYOUTS = {
+    **BASELINE_LAYOUTS,
+    "hd": (60, [(1920, 1080, 60, 1)], ["--adaptive"]),
+    "qhd": (60, [(2560, 1440, 60, 1)], ["--adaptive"]),
+    "wide": (60, [(3440, 1440, 60, 1)], ["--adaptive"]),
+    "doublewide": (60, [(7680, 2160, 60, 1)], ["--adaptive"]),
 }
 
 
@@ -331,7 +339,7 @@ def main():
     for key in ("binary", "pack", "output"):
         parser.add_argument(key, type=Path)
     parser.add_argument(
-        "--layouts", nargs="+", choices=list(LAYOUTS), default=list(LAYOUTS)
+        "--layouts", nargs="+", choices=list(LAYOUTS), default=list(BASELINE_LAYOUTS)
     )
     parser.add_argument("--feedback", action="store_true")
     parser.add_argument("--cap", type=int, help="Override the player cap in fps")

@@ -4,6 +4,7 @@ import math
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -68,8 +69,10 @@ def reference_flags(size, boxes):
     return flags
 
 
-def held(log, frames, count):
+def held(log, frames, count, *, paused=False):
     starts = re.findall(r"paused=true .*? submissions=(\d+)", log)
+    if paused:
+        starts.insert(0, "0")
     if len(starts) != 2:
         raise ValueError("Expected a pause and a change of camera")
     a, b = map(int, starts)
@@ -133,18 +136,24 @@ def collect(env, runtime, panels, folder, target, log, player):
     def ready():
         if player.poll() is not None:
             raise RuntimeError("The flight closed before the first turn")
-        return re.search(r"panel=0 frame=60 time=([.0-9]+)", log.read_text())
+        text = log.read_text()
+        if target is None:
+            return all(f"panel={i} frame=1 " in text for i in range(len(panels)))
+        return re.search(r"panel=0 frame=60 time=([.0-9]+)", text)
 
     wayland.wait(ready, "No live panorama", timeout=45)
-    wait = round(1000 * (target - float(ready()[1])))
-    if not 0 < wait < 2000:
-        raise ValueError("Missed the target time")
-    subprocess.run(
-        ["wtype", "-s", str(wait), "-k", "space", "-s", "400"],
-        env=env,
-        timeout=5,
-        check=True,
-    )
+    if target is None:
+        time.sleep(0.4)
+    else:
+        wait = round(1000 * (target - float(ready()[1])))
+        if not 0 < wait < 2000:
+            raise ValueError("Missed the target time")
+        subprocess.run(
+            ["wtype", "-s", str(wait), "-k", "space", "-s", "400"],
+            env=env,
+            timeout=5,
+            check=True,
+        )
     for camera in ("moving", "shore"):
         if camera == "shore":
             keys(env, "c")
@@ -169,7 +178,14 @@ def exercise(args, name):
     )
     log = folder / "runtime.log"
     timings = folder / "windows.csv"
-    flight = ["--pack", args.pack, "--cue", cue, "--moment", str(moment)]
+    if args.steering:
+        cue, moment, at = None, 383600, 0
+        flags = ["--flock", "2048", "--natural", "--weather", "fair"]
+        start = ["--paused"]
+    else:
+        flags = ["--cue", cue]
+        start = ["--at", str(at - 2)]
+    flight = ["--pack", args.pack, *flags, "--moment", str(moment)]
     with (
         tempfile.TemporaryDirectory() as tmp,
         wayland.desktop(Path(tmp), folder) as env,
@@ -188,8 +204,7 @@ def exercise(args, name):
         command = [
             args.binary,
             *flight,
-            "--at",
-            str(at - 2),
+            *start,
             "--span",
             "--stats",
             "--timings",
@@ -200,7 +215,8 @@ def exercise(args, name):
             subprocess.Popen(command, env=env, stdout=stream, stderr=stream) as player,
         ):
             try:
-                collect(env, Path(tmp), outputs, folder, moment + at, log, player)
+                target = None if args.steering else moment + at
+                collect(env, Path(tmp), outputs, folder, target, log, player)
             finally:
                 wayland.stop(player)
     runtime = log.read_text()
@@ -211,10 +227,16 @@ def exercise(args, name):
         (int(r["panel"]), int(r["width"]), int(r["height"])) for r in first
     ) != [(i, w, h) for i, (w, h, _, _) in enumerate(outputs)]:
         raise ValueError("First submission missed the requested native panel sizes")
-    instant = held(runtime, frames, len(outputs))
+    instant = held(runtime, frames, len(outputs), paused=args.steering)
+    if args.steering and (
+        instant != moment or runtime.count("steering=2048 tick=0") < len(outputs)
+    ):
+        raise ValueError("Expected the opening pose of the steering bank")
     if abs(instant - moment - at) > 0.2:
         raise ValueError("The held views miss the target time")
     result = {"cue": cue, "world_s": instant, "canvas": size, "boxes": boxes}
+    if args.steering:
+        result["steering"] = 2048
     for camera in ("moving", "shore"):
         path = folder / f"{camera}-whole.png"
         flags = ["--locked"] if camera == "shore" else []
@@ -248,6 +270,11 @@ if __name__ == "__main__":
     for field in ("binary", "pack", "output"):
         cli.add_argument(field, type=lambda value: Path(value).resolve())
     cli.add_argument("--layouts", choices=list(CASES), nargs="+", default=list(CASES))
+    cli.add_argument(
+        "--steering",
+        action="store_true",
+        help="Hold the same opening pose of 2,048 steering birds on every layout",
+    )
     cli.add_argument(
         "--native-panels",
         action="store_true",
