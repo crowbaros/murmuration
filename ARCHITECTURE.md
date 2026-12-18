@@ -48,6 +48,8 @@ Render independent worlds with separate state and a shared resource budget. A ho
 
 ## Birds and air
 
+The [Fjord steering model](studies/fjord/native/src/flock.rs) advances in local metres at 60 Hz. Each bird has a stable index in two consecutive samples. A low arch of birds follows moving lift along the shore. Loose feeding lanes bring the bank back together after a gust. The search uses a spatial grid and a bounded sample of each bucket. Beyond 8,192 birds it staggers neighbour updates over three ticks. See the [CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) for the cost and sampling limits.
+
 - Give each bird position, velocity, orientation, wing phase and a persistent identity. The Witness keeps its model, feather and behaviour across distances.
 - Search local cells for neighbours. Combine separation, alignment, cohesion, wind, terrain clearance and bounded steering. Measure dense cells during a spectacle. A naive all-pairs pass at 100,000 birds is impractical.
 - Bank into a turn and blend stroke, glide and tail poses from the motion. Use articulated geometry near the camera, simpler animated meshes farther out and filtered small silhouettes at the limit of visibility. Crossfade representations without moving the bird.
