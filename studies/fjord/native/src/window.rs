@@ -40,6 +40,19 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let outputs = (options.span || options.fullscreen)
         .then(|| Outputs::new(events.owned_display_handle()))
         .transpose()?;
+    let season = options
+        .state
+        .as_deref()
+        .map(|dir| {
+            crate::season::Season::open(
+                dir,
+                &pack.hash,
+                options.seed,
+                options.paused,
+                options.gentle,
+            )
+        })
+        .transpose()?;
     let instance = w::Instance::default();
     let before = Instant::now();
     let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
@@ -68,6 +81,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         world,
         renderer,
         flight,
+        season,
         windows: vec![],
         wall: None,
         active: false,
@@ -78,9 +92,14 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         frames: 0,
     };
     events.run_app(&mut app)?;
-    if let Some(feedback) = &mut app.feedback {
-        feedback.flush()?;
-    }
+    app.windows.clear();
+    let saved = app
+        .season
+        .take()
+        .map(crate::season::Season::finish)
+        .transpose();
+    let feedback = app.feedback.as_mut().map(Feedback::flush).transpose();
+    let timings = app.timings.as_mut().map(Timings::flush).transpose();
     if app.options.stats {
         eprintln!(
             "exit submissions={} elapsed_ms={:.2} pipelines={}",
@@ -89,12 +108,12 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             app.renderer.pipeline_count()
         );
     }
-    if let Some(file) = &mut app.timings {
-        file.flush()?;
-    }
     if let Some(error) = app.error {
         return Err(error);
     }
+    saved?;
+    feedback?;
+    timings?;
     Ok(())
 }
 
@@ -266,6 +285,7 @@ struct Player {
     world: World,
     renderer: Renderer,
     flight: Flight,
+    season: Option<crate::season::Season>,
     windows: Vec<PanelWindow>,
     wall: Option<Wall>,
     active: bool,
@@ -420,6 +440,9 @@ impl Player {
             None
         };
         let cpu = Instant::now();
+        if let Some(season) = &mut self.season {
+            self.flight.weather = Some(season.sample());
+        }
         let elapsed = self.flight.elapsed();
         let mut picture = self.flight.picture(wall.size, elapsed);
         picture.portrait_area = wall.portrait_area();
@@ -634,6 +657,13 @@ impl ApplicationHandler for Player {
                 } else if let Some(k) = key
                     && self.flight.handle(k)
                 {
+                    if let Some(season) = &mut self.season
+                        && let Err(error) =
+                            season.controls(self.flight.paused, self.flight.shot.reduced)
+                    {
+                        self.stop(events, error);
+                        return;
+                    }
                     if self.options.stats {
                         eprintln!(
                             "paused={} cue={} time={:.4} submissions={}",

@@ -32,6 +32,10 @@ pub struct Options {
         help = "Scene data, defaults to Fjord.pack beside this executable"
     )]
     pub pack: Option<PathBuf>,
+    #[arg(long, value_name = "DIRECTORY", conflicts_with_all = ["weather", "bookmarks", "replay"], help = "Remember Fjord weather across visits to this world and seed")]
+    pub state: Option<PathBuf>,
+    #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"], help = "Direct a steady weather front for playback or capture")]
+    pub weather: Option<crate::season::Front>,
     #[arg(
         long,
         value_name = "DIRECTORY",
@@ -176,6 +180,14 @@ pub fn epoch() -> f64 {
 
 impl Options {
     pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.state.is_none() || self.task == Task::Watch,
+            "--state requires watch"
+        );
+        ensure!(
+            self.weather.is_none() || self.task != Task::Inspect,
+            "--weather requires playback or capture"
+        );
         ensure!(
             self.bookmarks.is_none() || (self.task == Task::Watch && !self.idle),
             "--bookmarks requires an interactive window"
@@ -336,6 +348,35 @@ mod tests {
         ] {
             assert!(parse(vec!["fjord", "--replay", "wing.json", name, value]).is_err());
         }
+    }
+
+    #[test]
+    fn weather_is_explicit_and_persistent_state_belongs_to_a_single_live_world() {
+        for task in ["still", "record", "track", "bench", "inspect"] {
+            assert!(
+                Options::try_parse_from(["fjord", task, "--state", "state"])
+                    .unwrap()
+                    .check()
+                    .is_err()
+            );
+        }
+        for arg in ["--replay", "--bookmarks", "--weather"] {
+            assert!(Options::try_parse_from(["fjord", "--state", "state", arg, "mist"]).is_err());
+        }
+        for task in ["still", "record", "track", "bench", "watch"] {
+            assert!(
+                Options::try_parse_from(["fjord", task, "--weather", "rain"])
+                    .unwrap()
+                    .check()
+                    .is_ok()
+            );
+        }
+        assert!(
+            Options::try_parse_from(["fjord", "--state", "state"])
+                .unwrap()
+                .check()
+                .is_ok()
+        );
     }
 
     #[test]

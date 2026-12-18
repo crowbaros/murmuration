@@ -39,7 +39,10 @@ pub struct World(Context);
 
 impl World {
     pub fn new(pack: &Pack) -> Result<Self> {
-        let tracks = pack.get("tracks.bin")?;
+        Self::from_tracks(pack.get("tracks.bin")?)
+    }
+
+    fn from_tracks(tracks: &[u8]) -> Result<Self> {
         ensure!(tracks.len() == 246348, "incompatible flight tracks");
         ensure!(
             tracks
@@ -63,10 +66,25 @@ impl World {
     }
 
     pub fn scene(&self, shot: &Shot) -> Result<Scene> {
+        self.scene_with_weather(shot, None)
+    }
+
+    pub fn scene_with_weather(
+        &self,
+        shot: &Shot,
+        weather: Option<crate::weather::WeatherSample>,
+    ) -> Result<Scene> {
+        #[derive(Serialize)]
+        struct Request<'a> {
+            #[serde(flatten)]
+            shot: &'a Shot,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            weather: Option<crate::weather::WeatherSample>,
+        }
         self.0.with(|js| {
             let sample: Function = js.globals().get("sample")?;
             let text: String = sample
-                .call((serde_json::to_string(shot)?,))
+                .call((serde_json::to_string(&Request { shot, weather })?,))
                 .catch(&js)
                 .map_err(|error| anyhow!("sampling flight: {error}"))?;
             Ok(serde_json::from_str(&text)?)
@@ -89,5 +107,45 @@ impl World {
                 .map_err(|error| anyhow!("reading cues: {error}"))?;
             Ok(serde_json::from_str(&text)?)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::weather::WeatherState;
+
+    #[test]
+    fn the_player_samples_one_weather_front_without_altering_the_study() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let shot = Shot {
+            width: 1920,
+            height: 1080,
+            moment: 691.,
+            time: 700.6,
+            cue: Some("great".into()),
+            seed: 9801,
+            locked: true,
+            natural: false,
+            reduced: false,
+            dim: false,
+            wall: None,
+            portrait_area: None,
+            limit: 8192,
+        };
+        let reference = world.scene(&shot).unwrap();
+        let weather = WeatherState::climate(9801, 0).sample();
+        let live = world.scene_with_weather(&shot, Some(weather)).unwrap();
+        for (name, lane, expected) in [
+            ("uSun", 3, weather.cover),
+            ("uLight", 2, weather.rain),
+            ("uCoast", 0, weather.wetness),
+            ("uCoast", 2, weather.wind * weather.heading.cos()),
+        ] {
+            let actual = live.common[name][lane].as_f64().unwrap() as f32;
+            assert!((actual - expected).abs() < 1e-5);
+        }
+        assert_ne!(reference.common["uSun"], live.common["uSun"]);
+        assert_eq!(reference.common, world.scene(&shot).unwrap().common);
     }
 }

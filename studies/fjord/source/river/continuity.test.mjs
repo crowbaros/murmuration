@@ -146,3 +146,28 @@ test('the Moon and crossing stay together in a tall, stationary view', () => {
     }
   }
 })
+
+test('one front feeds the air, reflected sky, wet ground and steering on every panel', () => {
+  const cue = screening('great', 691, 9801)
+  const weather = { cover: 0.9, rain: 0.72, fog: 0.44, wind: 0.77, heading: Math.PI, wetness: 0.71 }
+  const baseline = live(cue.at, { cue })
+  const shot = live(cue.at, { cue, weather })
+  assert.equal(shot.common.uLight[2], weather.rain)
+  assert.equal(shot.common.uSun[3], weather.cover)
+  assert.equal(shot.common.uCoast[0], weather.wetness)
+  assert.equal(shot.common.uCoast[2], -weather.wind)
+  assert.ok(shot.flocks.length > 0)
+  for (const band of shot.flocks) {
+    assert.equal(band.uFlow[1], -weather.wind)
+    assert.equal(band.uFlow[2], shot.common.uAir[3])
+  }
+  const tile = score(cue.at, 960, 1080, { cue, weather, wall: [960, 0, 960, 1080, 1920, 1080] })
+  assert.deepEqual(tile.flocks, shot.flocks)
+  assert.deepEqual(tile.common.uLight, shot.common.uLight)
+  assert.deepEqual(live(cue.at, { cue }), baseline)
+  const dry = live(cue.at, { cue, weather: { ...weather, rain: 0, fog: 0, wind: 0, cover: 0 } })
+  assert.equal(dry.common.uLight[2], 0)
+  assert.equal(dry.common.uSun[3], 0)
+  assert.ok(dry.common.uLight[3] < shot.common.uLight[3])
+  assert.ok(dry.common.uCoast[1] > shot.common.uCoast[1])
+})

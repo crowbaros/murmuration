@@ -337,7 +337,7 @@ function discover(t, shot, options = {}) {
     away ? 0.48 : 1.68,
     away ? 3.41 : 6.71
   )
-  const wind = weatherAt(t)
+  const wind = weatherAt(t, options.weather)
   const breathing = shot.rest ? random(seed, 7119) : r
   const angle = breathing(0.21, sun)
   const rhythm = breathing(0.362, 0.517)

@@ -679,7 +679,7 @@ function score(t, width, height, options = {}) {
     ? { time: t - stoppage.at, seed: stoppage.seed, locked: !!options.locked }
     : null
   const air = hold ? stoppage.at + suspended(hold.time) : t
-  const sky = weatherAt(air)
+  const sky = weatherAt(air, options.weather)
   sky.x = mix(-0.043 + 0.15 * sky.x, sky.x, ease(0.59, 1.54, aspect))
   sky.y = Math.max(0.147, sky.y)
   sky.x = Math.max(0.175 * ease(2.52, 3.08, aspect) * (1 - ease(4.2, 4.92, aspect)), sky.x)
@@ -904,6 +904,14 @@ function score(t, width, height, options = {}) {
     : shallows[0]
       ? [1 + 0.181 / Math.max(0.5, aspect), 0.68]
       : [skim[2] / world[2], skim[3] / world[3]]
+  if (options.weather) {
+    // Keep each band's membership and path seed stable as the wind turns.
+    for (const band of flocks) {
+      if (band.uShape[0] === 7) continue // The Last Bird uses these lanes for phase.
+      band.uFlow[1] = sky.wind
+      band.uFlow[2] = sky.gust
+    }
+  }
   const common = {
     ...inlet,
     ...brush(pursuit),

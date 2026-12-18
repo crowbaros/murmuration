@@ -12,6 +12,7 @@ pub struct Flight {
     schedule: Schedule,
     start: Instant,
     pub paused: bool,
+    pub weather: Option<fjord::weather::WeatherSample>,
 }
 
 impl Flight {
@@ -58,6 +59,7 @@ impl Flight {
             schedule,
             start: Instant::now(),
             paused: options.paused,
+            weather: options.weather.map(crate::season::Front::sample),
         })
     }
 
@@ -89,7 +91,7 @@ impl Flight {
         views: &[View],
         samples: u32,
     ) -> Result<Plan> {
-        let mut scene = world.scene(request)?;
+        let mut scene = world.scene_with_weather(request, self.weather)?;
         self.detail.apply(&mut scene);
         Plan::new(&scene, views, samples, self.shot.limit)
     }

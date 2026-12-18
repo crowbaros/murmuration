@@ -267,6 +267,28 @@ python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 
 The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 
+## Persistent weather and clock
+
+Start with the same pack, seed and state directory on each visit.
+
+```sh
+./fjord watch --state "${XDG_STATE_HOME:-$HOME/.local/state}/murmuration" --seed 9801
+./fjord watch --weather clearing --cue encounter --at 15.8
+./fjord still --weather mist --locked --cue great --at 9.6 --output Mist.png
+```
+
+With `--state`, one [clock](src/weather.rs) advances the weather on every panel. A seed sets the initial conditions and the fronts that follow. Clouds, rain, fog, wind, lingering runoff and breaks in the weather feed the scene. The artist’s inlet clock still sets the light and the event schedule, including which flocks appear and how large they are. A fair sky can accompany a bank chosen for a squall. Calendar time picks the ordinary starting point. Directed shots keep their chosen light. No location or network service is involved.
+
+**Space** holds the weather. **M** slows it to 48%. Seeking or changing the shot leaves the front in place. To direct a steady front for playback, recording or a still, choose `--weather fair`, `mist`, `rain` or `clearing`. Omit both weather options for the original study. Bookmarks still describe the study, so neither option can be combined with saving or replaying one.
+
+A [checkpoint](src/season.rs) contains the world ID, complete pack digest, seed, six 16-bit weather values and integer clock anchors. It includes a wall-clock time. Keep the directory private. A single writer atomically replaces the file on startup and clean exit. After a crash the next visit starts from the last complete save. The reader rejects incompatible or corrupt state and leaves it in place. Move that file aside to start fresh. Each pack and seed has its own file.
+
+The clock measures fixed 1/120 s steps, at most 250 ms and 32 physics steps per frame. Weather advances independently of the presentation cap. It moves towards new targets every 40 minutes and interpolates between minute samples. Elapsed playback time keeps its selected speed through long stalls. The weather catches up at calendar speed after a forward clock jump over two seconds or a later visit. Backward clock changes never rewind it. After more than 12 hours away, catch-up starts from the seeded climate 720 minutes before the return. This bounds the work and approximates the oldest history.
+
+[Watch the moving camera](evidence/weather/clearing.mp4) or [stay on the shore](evidence/weather/shore.mp4). Both six-second SDR review copies show the clearing preset at 960 × 540, 30 fps. They are offline Vulkan captures of the `encounter` cue at 15.8 seconds with seed 9801, encoded with FFmpeg and libx264. The second uses `--locked`. [Compare all four presets](evidence/weather/fronts.webp) at 18.8 seconds with the camera fixed. The top row shows fair air and mist, the bottom row rain and clearing. These Vulkan stills were scaled from 1280 × 720 to 800 × 450 per view with ImageMagick. The [credits](#credits) below apply to all three review files. [Checksums](evidence/weather/SHA256SUMS) cover the distributed copies.
+
+The [private Wayland check](tests/season.py) opens two views, advances the saved time away by a day and resumes paused. Run it from the source directory with `python3 tests/season.py "$player" "$pack"` using the prerequisites above.
+
 ## Credits
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.

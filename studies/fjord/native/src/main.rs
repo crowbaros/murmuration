@@ -5,6 +5,7 @@ mod gpu;
 mod options;
 mod pipeline;
 mod quality;
+mod season;
 mod shutter;
 mod survey;
 mod timing;
