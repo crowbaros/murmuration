@@ -1,5 +1,6 @@
 pub mod blit;
 pub mod director;
+pub mod flock;
 pub mod frame;
 pub mod image;
 pub mod mesh;
