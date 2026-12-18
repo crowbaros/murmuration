@@ -3,6 +3,7 @@ import csv
 import json
 import os
 import re
+import select
 import subprocess
 import tempfile
 import time
@@ -48,7 +49,7 @@ def desktop(runtime, log_dir):
         "WLR_RENDERER": "gles2",
         "XDG_SESSION_TYPE": "wayland",
     }
-    for key in ("DISPLAY", "WAYLAND_DISPLAY", "SWAYSOCK", "I3SOCK"):
+    for key in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "SWAYSOCK", "I3SOCK"):
         env.pop(key, None)
     config = runtime / "config"
     config.write_text(CONFIG)
@@ -74,7 +75,108 @@ def desktop(runtime, log_dir):
             stop(sway)
 
 
-def exercise(binary, pack, dest, env):
+def idle_sessions(binary, pack, dest, env, sway, visible, press):
+    args = [binary, "watch", "--desktop-v1", "--pack", pack, "--stats"]
+    state = Path(env["XDG_RUNTIME_DIR"]) / "weather"
+    args.extend(["--state", state])
+    eco = b"murmuration/1 start eco fixed=1 gentle=0 dim=1 natural=0\n"
+    balanced = b"murmuration/1 start balanced fixed=0 gentle=1 dim=0 natural=1\n"
+
+    # A stale start already in the pipe at exec must never open the scene.
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as reader, os.fdopen(write_fd, "wb") as writer:
+        writer.write(eco)
+        writer.flush()
+        stale = subprocess.run(
+            args, check=True, stdin=reader, capture_output=True, env=env, timeout=4
+        )
+        assert not stale.stdout and not stale.stderr
+
+    @contextmanager
+    def session(label, status=0):
+        path = dest / f"desktop-{label}.log"
+        with (
+            path.open("w") as log,
+            subprocess.Popen(
+                args,
+                env=env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=log,
+                bufsize=0,
+            ) as player,
+        ):
+            try:
+                assert select.select([player.stdout], [], [], 3)[0], "missing greeting"
+                assert player.stdout.read(64) == b"murmuration/1 ready\n"
+                assert not visible()
+                yield player, path.read_text
+                assert player.wait(timeout=4) == status
+                assert not player.stdout.read(1)
+                wait(lambda: visible() == 0, f"{label} left a window")
+            finally:
+                stop(player)
+
+    with session("timeout", status=1) as (player, reports):
+        player.stdin.write(eco[:-1])
+    assert "content=" not in reports() and "timed out" in reports()
+
+    with session("invalid", status=1) as (player, reports):
+        player.stdin.write(eco.replace(b"/1", b"/2"))
+    assert "content=" not in reports()
+
+    with session("queued") as (player, reports):
+        player.stdin.write(eco + b"stop\n")
+    assert "content=" not in reports()
+
+    assert not state.exists(), "invalid start wrote a checkpoint"
+    with session("startup") as (player, reports):
+        player.stdin.write(balanced)
+        wait(lambda: "decoded_ms=" in reports(), "pack not ready")
+        player.stdin.close()
+    assert "outputs=" not in reports() and "frame=" not in reports()
+
+    assert not state.exists(), "cancelled startup wrote a checkpoint"
+    steps = 0
+    for action in ("stop", "eof", "unexpected", "key"):
+        with session(action) as (player, reports):
+            player.stdin.write(eco if action == "stop" else balanced)
+            wait(
+                lambda: (
+                    visible() == 2
+                    and all(f"panel={i} frame=1 " in reports() for i in (0, 1))
+                ),
+                "idle panorama",
+            )
+            assert "wall=3840x1350" in reports()
+            assert (
+                "target_ms=33.33333" if action == "stop" else "target_ms=16.66667"
+            ) in reports()
+            if action == "stop":
+                sway("output * power off")
+                time.sleep(0.6)
+                player.stdin.write(b"stop\n")
+            elif action == "eof":
+                player.stdin.close()
+            elif action == "unexpected":
+                player.stdin.write(b"?")  # No newline to unblock a line reader.
+            else:
+                sway('[app_id="murmuration"] focus')
+                press("a")
+        (checkpoint,) = state.glob("*.json")
+        saved = json.loads(checkpoint.read_text())["clock"]["simulation_steps"]
+        assert saved >= steps
+        steps = saved
+        if action == "stop":
+            sway("output * power on")
+    assert steps > 0, "no weather checkpoint progress across visits"
+    print(
+        "desktop v1 startup, cancellation, blanked stop and dismissal passed",
+        flush=True,
+    )
+
+
+def exercise(binary, pack, dest, env, desktop_only=False):
     def command(*args):
         return subprocess.check_output(args, env=env, text=True, timeout=5)
 
@@ -94,6 +196,10 @@ def exercise(binary, pack, dest, env):
 
     def press(key):
         command("wtype", "-s", "150", "-k", key, "-s", "150")
+
+    idle_sessions(binary, pack, dest, env, sway, visible, press)
+    if desktop_only:
+        return
 
     common = [binary, "--pack", pack, "--stats", "--cue", "gathering", "--at", "28"]
     times = dest / "span.csv"
@@ -325,7 +431,14 @@ if __name__ == "__main__":
     cli.add_argument("binary", type=Path)
     cli.add_argument("pack", type=Path)
     cli.add_argument("logs", type=Path)
+    cli.add_argument("--desktop-v1-only", action="store_true")
     args = cli.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d, desktop(Path(d), args.logs) as environment:
-        exercise(args.binary.resolve(), args.pack.resolve(), args.logs, environment)
+        exercise(
+            args.binary.resolve(),
+            args.pack.resolve(),
+            args.logs,
+            environment,
+            args.desktop_v1_only,
+        )

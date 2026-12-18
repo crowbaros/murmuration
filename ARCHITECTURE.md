@@ -30,6 +30,12 @@ Murmuration runs as an ordinary client. The simulation must have a useful standa
 
 [Further reading on Fulcrum](https://github.com/crowbaros/crowbaros/blob/main/compositor/README.md) describes a lock where only the shell's lock surface is visible. The initial integration stops playback at lock. A lock background would need a separate design reviewed in CrowbarOS. A hung or missing renderer, a disconnected monitor and a failed startup must all leave the ordinary lock and display sleep paths intact.
 
+### Desktop idle session v1
+
+The native renderer accepts [one idle launch](studies/fjord/native/README.md#desktop-idle-session-v1) per process with `watch --desktop-v1`. The host creates private pipes, verifies the renderer’s version greeting and rechecks eligibility before sending a bounded start line. The host chooses Eco or Balanced and four comfort settings. The renderer uses Wayland for layout and hotplug. V1 carries no identity, location, activity, audio or authentication data.
+
+The host keeps the sole writer open while playback is eligible. Close it on dismissal, lock, blank or suspend, including during startup. Any further byte also stops playback. Local input can end the client first. The host owns input routing and must proceed with locking or sleeping independently of renderer progress, terminating and reaping a stalled child separately. A later idle period needs a fresh process and pipes. The renderer and its isolated Wayland test cover this side of the contract. CrowbarOS integration requires a separate host change.
+
 Base should pin a tested release and the matching Fjord pack by version and digest. Stage updates, verify them and keep a working pair available for rollback. Ship integration tests with the adapter in CrowbarOS. A compatible renderer upgrade should require only a pin change. No checkout nesting or implicit fetch of the latest branch.
 
 ## One world, several views

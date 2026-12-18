@@ -1,6 +1,6 @@
 use crate::frame::{Layout, check_portrait};
 use anyhow::{Context, Result, ensure};
-use clap::{Parser, ValueEnum};
+use clap::{CommandFactory, Parser, ValueEnum};
 use std::{
     path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
@@ -134,6 +134,8 @@ pub struct Options {
         help = "Play quiet environmental sound with pw-cat during watch (ignored in idle)"
     )]
     pub audio: bool,
+    #[arg(long, help = "Accept one v1 idle session on a private stdin pipe")]
+    pub desktop_v1: bool,
     #[arg(long, help = "Print window and frame statistics on standard error")]
     pub stats: bool,
     #[arg(
@@ -184,6 +186,14 @@ pub fn epoch() -> f64 {
 }
 
 impl Options {
+    pub fn cli() -> clap::Command {
+        // Keep new Studio switches out of the desktop session by default.
+        Self::command().mut_args(|arg| match arg.get_id().as_str() {
+            "task" | "desktop_v1" | "pack" | "state" | "stats" => arg,
+            _ => arg.conflicts_with("desktop_v1"),
+        })
+    }
+
     pub fn check(&self) -> Result<()> {
         ensure!(
             self.state.is_none() || self.task == Task::Watch,
