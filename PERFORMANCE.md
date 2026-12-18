@@ -16,6 +16,8 @@ Phase III starts with these provisional defaults:
 
 The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. Compare its tick times with full rendering and presentation measurements before choosing a flock size.
 
+The [18 December playback record](studies/fjord/trial/2026-12-18/README.md) is the first full-rendering check of the provisional Balanced count. One virtual 4K SDR output held 2,048 steering birds at full detail with no discarded frames over twenty minutes, but 97.65% of ordinary and 97.58% of natural presentation intervals were within the 1.25× budget. Those visits used an active desktop and included private event stills, so they do not establish quiet-machine power or the 99% goal.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

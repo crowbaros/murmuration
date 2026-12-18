@@ -1,0 +1,4 @@
+run,width,height,refresh_hz,warmup_s,measured_s,birds,cap_fps,flight,detail,presented,discarded,median_ms,p95_ms,p99_ms,max_ms,within_125_pct,delta_w,peak_celsius,peak_rss_mib,thermal_flags
+eco-2,3840,2160,60,60,300,1024,30,natural,Full,9000,0,33.30879,35.35784,36.63932,41.92146,99.9778,15.980,41.68,506.6,none
+thermal-balanced-1,3840,2160,60,60,300,2048,60,natural,Full,17287,0,17.01418,19.56892,24.42360,70.35345,97.3331,36.311,50.76,512.2,none
+balanced-2,3840,2160,60,60,300,2048,60,natural,Full,17691,0,16.88475,17.97286,19.71474,31.59972,99.6891,40.200,48.70,480.3,none

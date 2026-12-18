@@ -8,6 +8,9 @@ The [16 December supplement](2026-12-16/README.md) follows [one expression acros
 
 For a comparison of lighting and materials, [build Lookout](../lookout/README.md). The [live head turn](2026-12-16/README.md#the-turn-in-real-time) compares the native approach with a separately lit scene in the Unreal Development editor. The [Godot camera trial](2026-12-16/README.md#the-godot-camera-in-real-time) follows the same move in Forward+. The shared Vulkan trial uses the packaged Unreal player and the Godot bridge.
 
+The [18 December Phase III playback record](2026-12-18/README.md) measures ordinary and natural 2,048-bird visits for twenty minutes at one virtual 4K SDR output. Both kept full detail and discarded no frames, but their 97.6% pacing result is below the 99% initial goal. The visits ran on an active desktop and do not close the quiet-machine or physical-display questions.
+
+
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.
