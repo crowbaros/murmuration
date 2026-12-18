@@ -95,6 +95,8 @@ def trial(args, folder, locked):
     ]
     if locked:
         flight.append("--locked")
+    if args.steering:
+        flight.extend(["--flock", "2048"])
     folder.mkdir()
     with (
         tempfile.TemporaryDirectory() as tmp,
@@ -114,6 +116,11 @@ def main():
     parser.add_argument("--cap", type=int, default=60)
     parser.add_argument("--refresh", type=int, nargs=2, default=[60, 60])
     parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument(
+        "--steering",
+        action="store_true",
+        help="Fly 2,048 steering birds with the Witness",
+    )
     parser.set_defaults(seconds=SECONDS, warmup=WARMUP, feedback=True, sensors=False)
     args = parser.parse_args()
     if args.repeats < 1:

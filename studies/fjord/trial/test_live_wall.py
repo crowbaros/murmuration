@@ -10,6 +10,21 @@ from opening import snapshot
 
 
 class LiveWall(unittest.TestCase):
+    def test_an_initially_paused_bank_holds_both_cameras_on_the_first_tick(self):
+        log = "paused=true cue=clock time=383600.0 submissions=1\n"
+        frames = [
+            {"submission": batch, "panel": panel, "world_s": 383600}
+            for batch in (1, 2)
+            for panel in (0, 1)
+        ]
+        self.assertEqual(held(log, frames, 2, paused=True), 383600)
+        for partial in (frames[1:], frames[:-1]):
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                held(log, partial, 2, paused=True)
+        frames[-1]["world_s"] += 0.016
+        with self.assertRaisesRegex(ValueError, "different times"):
+            held(log, frames, 2, paused=True)
+
     def test_reference_gives_the_flock_the_same_panel_as_live_flight(self):
         mixed = [(1920, 1080, 60, 1), (1440, 900, 75, 1.25)]
         size, boxes = geometry(mixed, False)
