@@ -129,7 +129,6 @@ function transport(params, preference, stamp) {
         'witness',
         'alongside',
         'treeline',
-        'last',
         'cove',
         'narrows',
         'divide',

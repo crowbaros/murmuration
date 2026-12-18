@@ -123,3 +123,18 @@ test('the approaching rock and the camera both ease in and out', () => {
     }
   }
 })
+
+test('a natural link skips the departure until the viewer explicitly selects it', () => {
+  const start = epoch + base
+  const player = transport(new URLSearchParams('last&natural&seed=9801'), false, start)
+  const picture = () => read(player.current(start) + 30.8, player.options)
+  assert.equal(player.options.natural, true)
+  assert.equal(picture().scene.common.uSilence, 0)
+  assert.ok(picture().scene.flocks.length)
+  player.select('last', start, seed)
+  assert.equal(player.options.natural, false)
+  assert.equal(picture().scene.common.uSilence, 1)
+  const gentle = read(base + 30.8, { cue: visit(), natural: true, reduced: true })
+  assert.equal(gentle.scene.common.uSilence, 0)
+  assert.equal(gentle.close.uReach[0], 0)
+})
