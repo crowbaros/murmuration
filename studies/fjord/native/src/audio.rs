@@ -16,7 +16,7 @@ const BLOCK: Duration = Duration::from_millis(10);
 const FRAMES: usize = RATE * BLOCK.as_millis() as usize / 1000;
 const BYTES: usize = FRAMES * size_of::<[i16; 2]>();
 // Linux writes up to PIPE_BUF atomically, including on a nonblocking pipe.
-const _: () = assert!(BYTES <= 4096);
+const _: () = assert!(BYTES <= rustix::pipe::PIPE_BUF);
 
 #[derive(Clone, Copy, Default)]
 enum Playback {
@@ -204,31 +204,42 @@ impl Output {
     }
 
     fn send(&mut self, synth: &mut Synth, mix: Mix) -> io::Result<bool> {
-        self.enqueue(|| synth.block(mix))
+        self.enqueue(synth, |next| next.block(mix))
     }
 
     fn fade(&mut self, synth: &mut Synth, listener: &Listener) -> io::Result<()> {
         // A visible pause may drain one ramp. Hiding, dismissal, quick
         // resumption and shutdown interrupt it, even if the device stalls.
-        let until = Instant::now() + BLOCK * 8;
+        let until = Instant::now() + BLOCK * 12;
         let mut sent = false;
+        let mut drained = None;
         while Instant::now() < until && matches!(listener.latest().playback, Playback::Paused) {
             if !sent {
-                sent = self.enqueue(|| {
-                    let mut tail = synth.block(Mix::default());
+                sent = self.enqueue(synth, |next| {
+                    let mut tail = next.block(Mix::default());
                     for (i, frame) in tail.iter_mut().enumerate() {
                         let gain = (FRAMES - 1 - i) as f32 / (FRAMES - 1) as f32;
                         *frame = frame.map(|x| (x as f32 * gain).round() as i16);
                     }
                     tail
                 })?;
+            } else if rustix::io::ioctl_fionread(&self.stream)? == 0 {
+                // Allow two 1024-frame device periods after the last read.
+                let empty = drained.get_or_insert_with(Instant::now);
+                if empty.elapsed() >= Duration::from_millis(45) {
+                    break;
+                }
             }
             thread::park_timeout(Duration::from_millis(4));
         }
         Ok(())
     }
 
-    fn enqueue(&mut self, block: impl FnOnce() -> [[i16; 2]; FRAMES]) -> io::Result<bool> {
+    fn enqueue(
+        &mut self,
+        synth: &mut Synth,
+        block: impl FnOnce(&mut Synth) -> [[i16; 2]; FRAMES],
+    ) -> io::Result<bool> {
         // Linux FIONREAD also works on the write end. Cap our contribution
         // to latency at four 10 ms blocks regardless of the kernel pipe size.
         if rustix::io::ioctl_fionread(&self.stream)? > (3 * BYTES) as u64 {
@@ -237,9 +248,15 @@ impl Output {
             }
             return Ok(false);
         }
-        let pcm = block();
+        // A partly read page can leave no room for an atomic write even
+        // when few bytes remain. Only advance the oscillators on success.
+        let mut next = synth.clone();
+        let pcm = block(&mut next);
         match self.stream.write(bytemuck::cast_slice(&pcm)) {
-            Ok(BYTES) => Ok(true),
+            Ok(BYTES) => {
+                *synth = next;
+                Ok(true)
+            }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(false),
             Ok(_) => Err(io::ErrorKind::WriteZero.into()),
             Err(e) => Err(e),
@@ -461,11 +478,37 @@ mod tests {
         .unwrap();
         audio.update(false, true, Some(&scene()));
         let mut stream = streams.recv_timeout(WAIT).unwrap();
-        let mut pcm = [0; FRAMES * 4];
+        // The fifth block cannot have been queued during the stall.
+        let mut pcm = [0; 5 * BYTES];
         stream.read_exact(&mut pcm).unwrap();
-        assert!(pcm.iter().any(|&b| b != 0));
+        assert!(pcm[4 * BYTES..].iter().any(|&b| b != 0));
         assert!(audio.available());
         assert!(streams.try_recv().is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_partial_read_never_skips_a_block_of_sound() {
+        let (mut read, mut stream) = io::pipe().unwrap();
+        rustix::io::ioctl_fionbio(&stream, true).unwrap();
+        let page = rustix::pipe::fcntl_setpipe_size(&stream, 1).unwrap();
+        stream.write_all(&vec![0; page]).unwrap();
+        // The final byte pins this page. FIONREAD reports ample nominal
+        // room but the kernel cannot fit a new atomic write yet.
+        read.read_exact(&mut vec![0; page - 1]).unwrap();
+        let mut output = Output {
+            stream,
+            child: Command::new("sleep").arg("5").spawn().unwrap(),
+        };
+        let mix = Mix::from_scene(&scene());
+        let mut synth = Synth::new(7);
+        assert!(!output.send(&mut synth, mix).unwrap());
+        read.read_exact(&mut [0u8; 1]).unwrap();
+        assert!(output.send(&mut synth, mix).unwrap());
+        let mut block = [0; BYTES];
+        read.read_exact(&mut block).unwrap();
+        let expected = Synth::new(7).block(mix);
+        assert!(block == bytemuck::cast_slice::<_, u8>(&expected));
     }
 
     #[test]

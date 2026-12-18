@@ -68,7 +68,7 @@ impl Mix {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Band {
     low: f32,
     base: f32,
@@ -82,7 +82,7 @@ impl Band {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Shore {
     wash: Band,
     foam: Band,
@@ -109,6 +109,7 @@ impl Shore {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Synth {
     seed: u32,
     levels: Mix,
