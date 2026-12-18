@@ -2,7 +2,7 @@
 use anyhow::Result;
 use clap::Parser;
 use fjord::flock::{Flock, HZ};
-use std::{hint::black_box, time::Instant};
+use std::{hint::black_box, io::Write, path::PathBuf, time::Instant};
 
 #[derive(Parser)]
 struct Trial {
@@ -14,6 +14,9 @@ struct Trial {
     warmup: u32,
     #[arg(long, default_value_t = 300, value_parser = clap::value_parser!(u32).range(1..=1_000_000))]
     ticks: u32,
+    /// Write tick durations in nanoseconds, in execution order, after measurement.
+    #[arg(long)]
+    samples: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -31,6 +34,13 @@ fn main() -> Result<()> {
             times.push(start.elapsed().as_secs_f64() * 1000.);
             peak_bucket = peak_bucket.max(flock.peak_bucket());
         }
+    }
+    if let Some(path) = trial.samples {
+        let mut samples = std::io::BufWriter::new(std::fs::File::create(path)?);
+        for ms in &times {
+            writeln!(samples, "{:.0}", ms * 1e6)?;
+        }
+        samples.flush()?;
     }
     times.sort_unstable_by(f64::total_cmp);
     let percentile = |p: usize| times[(times.len() * p).div_ceil(100) - 1];

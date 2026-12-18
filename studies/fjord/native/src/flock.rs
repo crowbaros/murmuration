@@ -32,7 +32,8 @@ pub const MAX_ACCELERATION: f32 = 18.;
 const DT: f32 = 1. / HZ as f32;
 const MAX_STEPS: u32 = 8;
 const SIGHT: f32 = 4.;
-const BUCKET_LIMIT: usize = 16;
+const STAGGER_ABOVE: usize = 8192;
+const BUCKET_LIMIT: usize = 48;
 const SPACING: f32 = 1.5;
 const CRUISE: f32 = 12.;
 const ALTITUDE: f32 = 70.;
@@ -77,6 +78,7 @@ pub struct Flock {
     grid: Grid,
     steering: Vec<Vector>,
     lanes: Vec<Vector>,
+    orbit_scale: f32,
     workers: Option<rayon::ThreadPool>,
     tick: u64,
     phase: u32,
@@ -131,7 +133,16 @@ impl Flock {
                 wing_phase: (random.signed() + 1.) * (TAU / 2.),
             })
             .collect();
+        // Leave room for the entire bank, even at a turn. Shorten the route
+        // for a wider bank without changing the speed along the route.
+        let radius = current
+            .iter()
+            .map(|bird| bird.position[0].hypot(bird.position[1]))
+            .fold(0., f32::max);
+        let orbit_scale = ((INLET_RADIUS - 12. - radius) / 152_f32.hypot(126.)).min(1.);
+        ensure!(orbit_scale > 0., "bank exceeds inlet");
         Ok(Self {
+            orbit_scale,
             workers,
             steering: vec![[0.; 3]; count],
             // Remember a broad lane through the lift. Nearby birds can
@@ -192,6 +203,20 @@ impl Flock {
         steps
     }
 
+    fn feeding_ground(&self, seconds: f64) -> (Vector, Vector) {
+        // Move the feeding ground between the headlands. The birds may
+        // leave it in the wind and make their own turns to rejoin the bank.
+        let rate = 0.067 / f64::from(self.orbit_scale);
+        let orbit = (seconds * rate % (std::f64::consts::TAU * 5.)) as f32;
+        let (along, dx) = orbit.sin_cos();
+        let (dy, away) = (1.4 * orbit).sin_cos();
+        let x = 152. * self.orbit_scale;
+        let y = 63. * self.orbit_scale;
+        let coast = [x * along, y * (1. - away), ALTITUDE];
+        let course = [x * rate as f32 * dx, y * rate as f32 * 1.4 * dy, 0.];
+        (coast, course)
+    }
+
     /// Integrate one tick. Wind is a world-space velocity in metres per second.
     /// Limit its influence to [`MAX_SPEED`] and treat non-finite samples as calm.
     pub fn step(&mut self, wind: [f32; 3]) {
@@ -200,21 +225,18 @@ impl Flock {
         } else {
             [0.; 3]
         };
-        self.grid.index(&self.current);
+        let stagger = self.current.len() > STAGGER_ABOVE;
+        self.grid.index(
+            &self.current,
+            if stagger { self.tick / 3 } else { self.tick },
+        );
         let seconds = self.tick as f64 / f64::from(HZ);
         let wave = [0.38, -0.31].map(|r| (seconds * r % std::f64::consts::TAU) as f32);
-        // Move the feeding ground between the headlands. The birds may
-        // leave it in the wind and make their own turns to rejoin the bank.
-        let rate = 0.067;
-        let orbit = (seconds * rate % (std::f64::consts::TAU * 5.)) as f32;
-        let (along, dx) = orbit.sin_cos();
-        let (dy, away) = (1.4 * orbit).sin_cos();
-        let coast = [152. * along, 63. * (1. - away), ALTITUDE];
-        let course = [152. * rate as f32 * dx, 63. * rate as f32 * 1.4 * dy, 0.];
+        let (coast, course) = self.feeding_ground(seconds);
         // At high density, stagger neighbour sampling across three ticks.
         // Even two birds at the speed limit close at most 2 m between
         // samples, leaving the inner 1.5 m avoidance zone inside sight.
-        let refresh = self.current.len() <= 8192 || self.tick == 0;
+        let refresh = !stagger || self.tick == 0;
         let lane = (self.tick % 3) as usize;
         let step = |(id, (next, social)): (usize, (&mut Bird, &mut Vector))| {
             if refresh || id % 3 == lane {
@@ -296,19 +318,15 @@ impl Bird {
     }
 }
 
-// Like the offline Fjord steering study, use a flat table of linked lists.
-// Power-of-two wrapping hashes distant cells into a bounded table. At least
-// four cells per axis keep all 27 probes distinct. The radius test below
-// rejects aliases. Insertion and traversal order are fixed, even across runs.
+// Power-of-two wrapping keeps the table bounded. At least four cells per
+// axis keep all 27 probes distinct. Distance rejects far-away aliases.
 struct Grid {
     side: usize,
-    heads: Vec<u32>,
-    links: Vec<u32>,
-    counts: Vec<u32>,
+    ends: Vec<u32>,
+    ids: Vec<u32>,
+    round: u64,
     peak: usize,
 }
-
-const EMPTY: u32 = u32::MAX;
 
 fn cell(position: Vector) -> [i32; 3] {
     position.map(|x| (x / SIGHT).floor() as i32)
@@ -318,9 +336,9 @@ impl Grid {
     fn new(count: usize, side: usize) -> Self {
         Self {
             side,
-            heads: vec![EMPTY; side.pow(3)],
-            links: vec![EMPTY; count],
-            counts: vec![0; side.pow(3)],
+            ends: vec![0; side.pow(3) + 1],
+            ids: vec![0; count],
+            round: 0,
             peak: 0,
         }
     }
@@ -330,15 +348,59 @@ impl Grid {
         x + self.side * (y + self.side * z)
     }
 
-    fn index(&mut self, birds: &[Bird]) {
-        self.heads.fill(EMPTY);
-        self.counts.fill(0);
+    fn index(&mut self, birds: &[Bird], round: u64) {
+        self.round = round;
+        self.ends.fill(0);
+        for bird in birds {
+            let slot = self.slot(cell(bird.position));
+            self.ends[slot + 1] += 1;
+        }
+        // Counting sort packs each bucket in identity order. Start offsets
+        // become exclusive ends as the second pass fills the slices.
         self.peak = 0;
+        let mut total = 0;
+        for size in &mut self.ends[1..] {
+            self.peak = self.peak.max(*size as usize);
+            let count = *size;
+            *size = total;
+            total += count;
+        }
         for (id, bird) in birds.iter().enumerate() {
             let slot = self.slot(cell(bird.position));
-            self.counts[slot] += 1;
-            self.peak = self.peak.max(self.counts[slot] as usize);
-            self.links[id] = std::mem::replace(&mut self.heads[slot], id as u32);
+            let end = &mut self.ends[slot + 1];
+            self.ids[*end as usize] = id as u32;
+            *end += 1;
+        }
+    }
+
+    fn bucket(&self, xyz: [i32; 3]) -> &[u32] {
+        let slot = self.slot(xyz);
+        &self.ids[self.ends[slot] as usize..self.ends[slot + 1] as usize]
+    }
+
+    fn sample(&self, bucket: &[u32], id: usize, mut visit: impl FnMut(usize)) {
+        if bucket.len() <= BUCKET_LIMIT {
+            for &other in bucket {
+                if other as usize != id {
+                    visit(other as usize);
+                }
+            }
+            return;
+        }
+        // A different offset for each observer, advancing a full window
+        // per refresh. A stable crowded cell exposes every identity within
+        // ceil(len / BUCKET_LIMIT) refreshes. Self never uses a place.
+        let offset = (id as u64).wrapping_mul(0x9e37_79b9);
+        let start =
+            offset.wrapping_add(self.round.wrapping_mul(BUCKET_LIMIT as u64)) % bucket.len() as u64;
+        let (head, tail) = bucket.split_at(start as usize);
+        for &other in tail
+            .iter()
+            .chain(head)
+            .filter(|&&n| n as usize != id)
+            .take(BUCKET_LIMIT)
+        {
+            visit(other as usize);
         }
     }
 
@@ -349,25 +411,17 @@ impl Grid {
         for k in z - 1..=z + 1 {
             for j in y - 1..=y + 1 {
                 for i in x - 1..=x + 1 {
-                    let mut at = self.heads[self.slot([i, j, k])];
-                    for _ in 0..BUCKET_LIMIT {
-                        if at == EMPTY {
-                            break;
+                    self.sample(self.bucket([i, j, k]), id, |other| {
+                        // Use the same pair order for both observers, even at coincidence.
+                        let (a, b, sign) = if other < id {
+                            (birds[other], bird, -1.)
+                        } else {
+                            (bird, birds[other], 1.)
+                        };
+                        if let Some(pair) = Neighbours::pair(a, b) {
+                            local.add(pair, sign);
                         }
-                        let other = at as usize;
-                        if other != id {
-                            // Always evaluate in identity order, even for coincident birds.
-                            let (a, b, sign) = if other < id {
-                                (birds[other], bird, -1.)
-                            } else {
-                                (bird, birds[other], 1.)
-                            };
-                            if let Some(pair) = Neighbours::pair(a, b) {
-                                local.add(pair, sign);
-                            }
-                        }
-                        at = self.links[other];
-                    }
+                    });
                 }
             }
         }
@@ -530,7 +584,7 @@ mod tests {
         flock.current[1] = bird(0.1, 0.1);
         flock.current[2] = bird(0.1 + SIGHT * flock.grid.side as f32, 0.1);
         let birds = flock.birds().to_vec();
-        flock.grid.index(&birds);
+        flock.grid.index(&birds, 0);
         for (i, &bird) in birds.iter().enumerate() {
             let mut all = Neighbours::default();
             for (j, &other) in birds.iter().enumerate() {
@@ -568,6 +622,143 @@ mod tests {
                     assert_eq!(serial.steering[i], neighbours.steering());
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_widest_bank_keeps_every_lane_target_inside_the_inlet() {
+        let flock = Flock::new(MAX_BIRDS, 9801).unwrap();
+        for seconds in (0..480).step_by(3) {
+            let (coast, _) = flock.feeding_ground(seconds as f64);
+            for [x, y, _] in &flock.lanes {
+                let radius = (coast[0] + x).hypot(coast[1] + y);
+                assert!(radius <= INLET_RADIUS, "lane target at {radius:.1} m");
+            }
+        }
+    }
+
+    #[test]
+    fn a_crowded_bucket_rotates_past_high_identities() {
+        let mut flock = Flock::new(BUCKET_LIMIT * 3, 7).unwrap();
+        for _ in 0..3 {
+            // Only the lowest identity is near the observer. All the other
+            // occupants share its cell, just outside the observer's reach.
+            flock.current.fill(bird(3.9, 3.9));
+            flock.current[0] = bird(0.2, 0.2);
+            let observer = flock.current.len() - 1;
+            flock.current[observer] = bird(-0.1, -0.1);
+            flock.step(CALM);
+            if flock.steering[observer] != CALM {
+                return;
+            }
+        }
+        panic!("the lowest identity never participated in avoidance");
+    }
+
+    #[test]
+    fn stable_overflow_covers_every_other_identity_in_one_rotation() {
+        for count in [
+            BUCKET_LIMIT + 1,
+            BUCKET_LIMIT * 2 - 1,
+            BUCKET_LIMIT * 2,
+            BUCKET_LIMIT * 2 + 1,
+            173,
+        ] {
+            let birds = vec![bird(0., 0.); count];
+            let mut grid = Grid::new(count, 4);
+            for observer in 0..count {
+                let mut seen = vec![false; count];
+                for round in 0..count.div_ceil(BUCKET_LIMIT) {
+                    grid.index(&birds, round as u64);
+                    let mut visits = 0;
+                    grid.sample(
+                        grid.bucket(cell(birds[observer].position)),
+                        observer,
+                        |other| {
+                            seen[other] = true;
+                            visits += 1;
+                        },
+                    );
+                    assert_eq!(visits, BUCKET_LIMIT);
+                }
+                assert!(!seen[observer]);
+                assert_eq!(seen.iter().filter(|&&x| x).count(), count - 1);
+            }
+        }
+    }
+
+    // Match the uncapped search to actual refreshes. Directed counts include
+    // A looking for B and B looking for A when both are due to steer.
+    fn close_neighbours(flock: &Flock, step: u32) -> (usize, usize) {
+        let grid = &flock.grid;
+        let birds = flock.previous();
+        let mut close = 0;
+        let mut sampled = 0;
+        for (id, bird) in birds.iter().enumerate() {
+            if birds.len() > STAGGER_ABOVE && id % 3 != step as usize % 3 {
+                continue;
+            }
+            let [x, y, z] = cell(bird.position);
+            let near = |other: usize| {
+                let d = difference(birds[other].position, bird.position);
+                other != id && dot(d, d) < SPACING * SPACING
+            };
+            for k in z - 1..=z + 1 {
+                for j in y - 1..=y + 1 {
+                    for i in x - 1..=x + 1 {
+                        let bucket = grid.bucket([i, j, k]);
+                        close += bucket.iter().filter(|&&n| near(n as usize)).count();
+                        grid.sample(bucket, id, |other| sampled += usize::from(near(other)));
+                    }
+                }
+            }
+        }
+        (close, close - sampled)
+    }
+
+    #[test]
+    #[ignore = "long CPU trial for the dated clearance and neighbour coverage record"]
+    fn measure_clearance_and_neighbour_coverage() {
+        println!("birds,wind,seconds,min_z_m,max_z_m,max_radius_m,close,missed");
+        for (count, seconds, down) in [
+            (2048, 240, false),
+            (2048, 120, true),
+            (8192, 35, false),
+            (8193, 35, false),
+            (MAX_BIRDS, 35, false),
+        ] {
+            let mut flock = Flock::new(count, 9801).unwrap();
+            let mut low = f32::MAX;
+            let mut high = f32::MIN;
+            let mut radius_sq = 0_f32;
+            let (mut close, mut missed) = (0, 0);
+            for step in 0..seconds * HZ {
+                let t = step as f32 / HZ as f32;
+                let wind = if down {
+                    [0., 0., -20.]
+                } else {
+                    [1.1 * (t * 0.17).sin(), 1.3 * (t * 0.23).cos(), 0.]
+                };
+                flock.step(wind);
+                for b in flock.birds() {
+                    let [x, y, z] = b.position;
+                    low = low.min(z);
+                    high = high.max(z);
+                    radius_sq = radius_sq.max(x * x + y * y);
+                }
+                let span = if count > STAGGER_ABOVE { 3 } else { 1 };
+                if step % HZ >= HZ - span {
+                    let (total, hidden) = close_neighbours(&flock, step);
+                    close += total;
+                    missed += hidden;
+                }
+            }
+            let wind = if down { "down" } else { "cross" };
+            println!(
+                "{count},{wind},{seconds},{low:.3},{high:.3},{:.3},{close},{missed}",
+                radius_sq.sqrt()
+            );
+            assert!(low > 0.);
         }
     }
 
