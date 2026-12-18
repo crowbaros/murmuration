@@ -49,7 +49,7 @@ def appearance(style):
         contrast = style.get_high_contrast()
         style.set_color_scheme(Adw.ColorScheme.DEFAULT if contrast else Adw.ColorScheme.FORCE_DARK)
         extra = b".world { color: white; background: black; }" if contrast else PALETTE
-        provider.load_from_data(STYLE + extra)
+        provider.load_from_bytes(GLib.Bytes.new(STYLE + extra))
 
     refresh()
     style.connect("notify::high-contrast", refresh)
@@ -115,6 +115,8 @@ class Studio(Adw.ApplicationWindow):
         self.progress = None
         self.picking = None
         self.closing = False
+        self.cancelled = False
+        self.diagnostics = b""
         self.add_css_class("studio")
         title = Adw.WindowTitle(title=self.get_title())
         header = Adw.HeaderBar(title_widget=title)

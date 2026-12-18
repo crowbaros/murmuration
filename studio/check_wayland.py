@@ -177,8 +177,10 @@ time.sleep(0.3)
         window.watch()
         assert window.get_visible(), "A stalled player left Studio hidden"
         assert window.progress.get_heading() == "Opening The Fjord…"
+        stalled = window.process
         window.progress.close()
         until(lambda: window.process is None)
+        assert stalled.get_if_signaled(), "Cancel let the stalled player run to completion"
         assert window.get_mapped() and window.get_visible_dialog() is None
         window.paused.set_active(False)
         print("Startup can be cancelled before a player window appears")
