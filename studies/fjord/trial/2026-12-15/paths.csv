@@ -1,0 +1,5 @@
+take,profile,first_world_s,last_world_s,samples,identities,flock,min_in_frame,peak_in_frame,max_sample_m_s
+gathering,full,626.0,634.0,97,36,100000,99073,99994,20.3462578
+gathering,gentle,628.0,631.84,97,36,23000,22401,22988,16.7764663
+great,full,696.6,704.6,97,12,38170,38170,38170,22.6499538
+awakening,full,1101.8,1109.8,97,12,38170,38170,38170,28.292544

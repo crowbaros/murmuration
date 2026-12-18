@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Horizons · The Fjord</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.48 system-ui,sans-serif;color:#e1ebf3;background:#0b1117;--soft:#a5b7c5;--line:#30404e;--lit:#ffe5bf}
+body{width:min(95%,2460px);margin:auto;padding:18px 0}
+button,select{font:inherit;background:none;color:inherit;cursor:pointer;border:none;padding:5px 0}
+a{color:inherit;text-underline-offset:.27em;text-decoration-color:#627888}
+button:hover,a:hover{color:white}
+button[aria-pressed=true],.active{color:var(--lit)}
+nav,section,footer,.group,.links{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px}
+nav,section,footer{justify-content:space-between;padding:11px 0}
+nav{padding-top:0}
+section+section{padding-top:2px}
+select{border:1px solid var(--line);border-radius:6px;background:#101922;padding:6px}
+:focus-visible{outline:2px solid var(--lit);outline-offset:4px}
+#marks{display:flex;gap:8px 22px;flex-wrap:wrap}
+#marks button{font:clamp(18px,1.7vw,27px) ui-serif,Georgia,serif;border-bottom:1px solid transparent;color:var(--soft)}
+#marks button[aria-pressed=true]{border-color:#e2b684;color:var(--lit)}
+#view{display:block;position:relative;overflow:auto;background:#05080b;height:min(62vh,49vw);min-height:260px;width:100%;cursor:zoom-in;overscroll-behavior:contain}
+#view[data-zoom=true]{cursor:grab;touch-action:none}
+#view[data-grab=true]{cursor:grabbing}
+#view:fullscreen{background:black;height:100%;width:100%}
+#window{display:block;position:relative;overflow:hidden}
+img{position:absolute;max-width:none;user-select:none;pointer-events:none}
+.panel{position:absolute;display:block;outline:1px dashed #f4d099;outline-offset:-1px;pointer-events:none}
+#views,.links{gap:5px 18px}
+#views{display:flex;flex-wrap:wrap}
+#views button[aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}
+.dim,section,footer{color:var(--soft)}
+#when{font:14px ui-monospace,monospace;color:#e4edf4}
+#details{font:clamp(18px,1.5vw,24px) ui-serif,Georgia,serif;color:#e3e9ef}
+footer{margin-top:6px;border-top:1px solid var(--line);font-size:13px}
+#film{color:var(--lit)}
+details{font-size:14px;color:var(--soft);margin-bottom:14px}
+summary{cursor:pointer;width:fit-content}
+code{color:#dfebf6;display:block;overflow-wrap:anywhere;user-select:all;padding:.7rem 1rem;background:#131e28}
+#error{color:var(--lit)}
+#sizes{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+[hidden]{display:none!important}
+@media(max-width:700px){:root{font-size:14px}#view{min-height:260px;height:42vh}#marks{gap:6px 16px}nav,section,.group,.links{gap:6px 12px}#marks button{font-size:17px}#views{gap:6px 16px}}
+</style></head>
+<body>
+<nav>
+<div id="marks" role="group" aria-label="Moment"></div>
+<div class="group" role="group" aria-label="Camera"><button id="drift">Moving camera</button><button id="shore">From shore</button></div>
+</nav>
+<section>
+<div id="sizes"><label for="size">Display</label><select id="size"></select><span id="when"></span></div>
+<div class="group"><button id="edges" aria-pressed="false">Mark panels</button><button id="fit" aria-pressed="false">Actual pixels</button><button id="full">Full screen</button></div>
+</section>
+<div id="view" tabindex="0" role="region" aria-label="Select the image for actual pixels. Drag to move.">
+<div id="window"><img id="image" alt="" draggable="false"><div id="outlines" hidden></div></div>
+</div>
+<div id="error" role="alert" hidden>Could not open the image. Keep the displays folder with this guide.</div>
+<section>
+<div id="views" role="group" aria-label="Panel"></div>
+<div class="links"><a id="png" target="_blank" rel="noopener">Open PNG ↗</a><a id="film">Return to film</a><a id="live">Continue live ↗</a></div>
+</section>
+<section><div id="details"></div></section>
+<details>
+<summary id="export"></summary>
+<p><span id="setup">Set PLAYER and PACK to the native player and matching scene pack. </span>Select the command and run it in a terminal. Change the output name to keep an earlier capture.</p>
+<code id="capture"></code>
+</details>
+<footer>
+<span>Native Vulkan · Unprompted flight · Simulated layouts</span>
+<span>← → moment · ↑ ↓ layout · C camera · J joins · Z zoom · F full screen</span>
+<div class="links"><a id="measure" href="Sightlines.html">Measure a desk</a> __LINKS__</div>
+</footer>
+<script>
+'use strict'
+
+const { marks, sizes, fps } = __VIEWS__
+const options = __OPTIONS__
+const ids = Object.keys(marks),
+  layouts = Object.keys(sizes)
+const id = (s) => document.getElementById(s)
+const view = id('view'),
+  layer = id('window'),
+  photo = id('image'),
+  bars = id('outlines')
+const press = (el, yes) => el.setAttribute('aria-pressed', String(yes))
+const box = ([x, y, w, h]) => ({ x, y, w, h })
+const opening = options.sunset ? 'look' : 'wings'
+if (options.sunset) {
+  document.title = 'Sunset Horizons · The Fjord'
+  id('measure').remove()
+}
+let key = opening,
+  size = 'triple',
+  fixed = false,
+  panel = 0,
+  zoom = false,
+  edges = false,
+  prior = '',
+  drag = null,
+  ratio = 1
+function rect() {
+  const layout = sizes[size]
+  if (panel) return box(layout.panels[panel - 1])
+  return box([0, 0, ...layout.size])
+}
+function fraction(x = view.clientWidth / 2, y = view.clientHeight / 2) {
+  const r = rect()
+  const one = (k, scrolled, property, length) =>
+    Math.max(0, Math.min(length, (k + scrolled - property) / ratio))
+  return [
+    (r.x + one(x, view.scrollLeft, parseFloat(layer.style.left) || 0, r.w)) / sizes[size].size[0],
+    (r.y + one(y, view.scrollTop, parseFloat(layer.style.top) || 0, r.h)) / sizes[size].size[1],
+  ]
+}
+function layout(focus) {
+  const r = rect(),
+    s = sizes[size],
+    cw = view.clientWidth,
+    ch = view.clientHeight
+  if (!cw || !ch) return
+  const dpr = window.devicePixelRatio || 1
+  ratio = zoom ? 1 / dpr : Math.min(cw / r.w, ch / r.h)
+  const px = (n) => n + 'px',
+    pos = (e, x, y, w, h) =>
+      Object.assign(e.style, { left: px(x), top: px(y), width: px(w), height: px(h) })
+  pos(
+    layer,
+    Math.max(0, (cw - r.w * ratio) / 2),
+    Math.max(0, (ch - r.h * ratio) / 2),
+    r.w * ratio,
+    r.h * ratio
+  )
+  pos(photo, -r.x * ratio, -r.y * ratio, s.size[0] * ratio, s.size[1] * ratio)
+  bars.replaceChildren()
+  for (const [i, b] of s.panels.entries()) {
+    if (panel && panel !== i + 1) continue
+    const edge = document.createElement('span')
+    edge.className = 'panel'
+    pos(edge, (b[0] - r.x) * ratio, (b[1] - r.y) * ratio, b[2] * ratio, b[3] * ratio)
+    bars.appendChild(edge)
+  }
+  bars.hidden = !edges || !s.panels.length
+  const fx = focus ? focus[0] * s.size[0] - r.x : r.w / 2,
+    fy = focus ? focus[1] * s.size[1] - r.y : r.h / 2
+  view.scrollLeft = Math.max(0, fx * ratio - cw / 2)
+  view.scrollTop = Math.max(0, fy * ratio - ch / 2)
+  view.dataset.zoom = String(zoom)
+  id('fit').textContent = zoom ? 'Fit to window' : 'Actual pixels'
+  press(id('fit'), zoom)
+}
+function capture(slot, s, r, stem) {
+  const boxes = panel ? [s.panels[panel - 1]] : s.panels
+  const cmd = [
+    options.capture ? './Capture still' : '"$PLAYER" still --pack "$PACK"',
+    '--moment',
+    slot.moment,
+    '--at',
+    options.sunset ? slot.at : slot.frame / fps,
+    '--seed',
+    slot.seed,
+    '--size',
+    s.size.join('x'),
+  ]
+  if (options.sunset) cmd.push('--cue', fixed ? 'lookout' : 'answer')
+  if (fixed) cmd.push('--locked')
+  if (s.portrait) {
+    const [x, y, w, h] = s.portrait
+    cmd.push('--portrait-area', w + 'x' + h + '+' + x + '+' + y)
+  }
+  if (boxes.length)
+    cmd.push('--panels', boxes.map(([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y).join(','))
+  if (panel) cmd.push('--panel-size', r.w + 'x' + r.h)
+  cmd.push('--output', stem + (panel ? '-panel-' + panel : '') + '.png')
+  id('capture').textContent = cmd.join(' ')
+  id('export').textContent = panel ? 'Render just this panel' : 'Render this view'
+  id('setup').hidden = options.capture
+}
+function show(focus) {
+  const slot = marks[key],
+    s = sizes[size],
+    r = rect()
+  const stem = key + '-' + size + (fixed ? '-shore' : '')
+  const src = (options.sunset ? 'displays/answer/' : 'displays/world/') + stem + '.png'
+  capture(slot, s, r, stem)
+  id('png').textContent = panel ? 'Open whole PNG ↗' : 'Open PNG ↗'
+  id('size').value = size
+  id('when').textContent = r.w + ' × ' + r.h
+  id('png').href = src
+  id('film').hidden = !options.films
+  if (options.films)
+    id('film').href = options.sunset
+      ? 'The%20Answer.html#answer/' + slot.frame + (fixed ? '/shore' : '/flight')
+      : 'Two%20flights.html#' + slot.movie + '/' + slot.frame + (fixed ? '/shore' : '')
+  id('live').hidden = !options.live
+  if (options.live)
+    id('live').href =
+      'The%20Fjord.html#from=' +
+      slot.at.toFixed(7) +
+      (options.sunset ? (fixed ? '&lookout' : '&answer') + '&moment=0&seed=' + slot.seed : '') +
+      (fixed ? '&locked' : '') +
+      (s.portrait ? '&portrait=' + s.portrait.join(',') : '') +
+      '&wall=' +
+      [r.x, r.y, r.w, r.h, ...s.size].join(',')
+  id('details').textContent = slot.text[Number(fixed)]
+  press(id('drift'), !fixed)
+  press(id('shore'), fixed)
+  ids.forEach((k) => press(id(k), key === k))
+  id('edges').hidden = !s.panels.length
+  press(id('edges'), edges)
+  id('views').replaceChildren()
+  if (s.panels.length) {
+    for (const [n, label] of ['Whole view', ...s.names].entries()) {
+      const button = document.createElement('button')
+      button.textContent = label
+      press(button, n === panel)
+      button.onclick = () => {
+        panel = n
+        show()
+      }
+      id('views').appendChild(button)
+    }
+  } else id('views').textContent = 'One view'
+  id('error').hidden = true
+  photo.alt = slot.title + ' · ' + s.title
+  if (photo.getAttribute('src') !== src) photo.src = src
+  layout(focus)
+  prior = '#' + key + '/' + size + (fixed ? '/shore' : '') + (panel ? '/' + panel : '')
+  if (location.hash !== prior) location.replace(prior)
+}
+function route() {
+  const m = /^#([a-z]+)\/([a-z0-9]+)(\/shore)?(?:\/([1-4]))?$/.exec(location.hash)
+  const valid = m && ids.includes(m[1]) && layouts.includes(m[2])
+  key = valid ? m[1] : opening
+  size = valid ? m[2] : 'triple'
+  fixed = valid ? Boolean(m[3]) : matchMedia('(prefers-reduced-motion: reduce)').matches
+  panel = valid && m[4] && Number(m[4]) <= sizes[size].panels.length ? Number(m[4]) : 0
+  show()
+}
+function changeLayout(v) {
+  size = v
+  panel = 0
+  show()
+}
+function camera(v) {
+  const keep = fraction()
+  fixed = v
+  show(keep)
+}
+function scale(at) {
+  zoom = !zoom
+  layout(at)
+}
+function seams() {
+  edges = !edges
+  bars.hidden = !edges || !sizes[size].panels.length
+  press(id('edges'), edges)
+}
+function full() {
+  return document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen()
+}
+for (const k of ids) {
+  const b = document.createElement('button')
+  b.id = k
+  b.textContent = marks[k].title
+  b.onclick = () => {
+    key = k
+    show()
+  }
+  id('marks').appendChild(b)
+}
+for (const k of layouts) {
+  const opt = document.createElement('option')
+  opt.value = k
+  opt.textContent = sizes[k].title
+  id('size').appendChild(opt)
+}
+id('size').onchange = () => changeLayout(id('size').value)
+id('drift').onclick = () => camera(false)
+id('shore').onclick = () => camera(true)
+id('edges').onclick = seams
+id('fit').onclick = () => scale()
+id('full').onclick = full
+photo.onerror = () => {
+  id('error').hidden = false
+}
+view.onpointerdown = (e) => {
+  if (!e.isPrimary || e.button !== 0) return
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    id: e.pointerId,
+    l: view.scrollLeft,
+    t: view.scrollTop,
+    moved: false,
+  }
+  view.setPointerCapture(e.pointerId)
+  view.dataset.grab = String(zoom)
+}
+view.onpointermove = (e) => {
+  if (!drag || e.pointerId !== drag.id) return
+  const dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y
+  if (Math.hypot(dx, dy) > 4) drag.moved = true
+  if (zoom && drag.moved) {
+    view.scrollLeft = drag.l - dx
+    view.scrollTop = drag.t - dy
+  }
+}
+view.onpointerup = (e) => {
+  if (!drag || drag.id !== e.pointerId) return
+  if (!drag.moved) {
+    const pos = view.getBoundingClientRect()
+    scale(fraction(e.clientX - pos.left, e.clientY - pos.top))
+  }
+  drag = null
+  view.dataset.grab = 'false'
+}
+view.onlostpointercapture = () => {
+  drag = null
+  view.dataset.grab = 'false'
+}
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return
+  const next = (list, k, delta) => list[(list.indexOf(k) + list.length + delta) % list.length]
+  switch (e.key.toLowerCase()) {
+    case 'arrowleft':
+    case 'arrowright':
+      key = next(ids, key, e.key === 'ArrowRight' ? 1 : -1)
+      show()
+      break
+    case 'arrowup':
+    case 'arrowdown':
+      changeLayout(next(layouts, size, e.key === 'ArrowDown' ? 1 : -1))
+      break
+    case 'z':
+      scale()
+      break
+    case 'j':
+      seams()
+      break
+    case 'f':
+      full()
+      break
+    case 'c':
+      camera(!fixed)
+      break
+    case 'enter':
+      if (e.target !== view) return
+      scale()
+      break
+    default:
+      return
+  }
+  e.preventDefault()
+})
+window.addEventListener('hashchange', () => {
+  if (location.hash !== prior) route()
+})
+window.addEventListener('resize', () => layout())
+route()
+</script>
+</body>
+</html>

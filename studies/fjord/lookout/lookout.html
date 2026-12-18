@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Lookout · The Fjord</title>
+<style>
+:root{color-scheme:dark;--bg:#090f15;--paper:#e1e9ee;--mist:#a6b5c1;--edge:#2c3a46;--lit:#f0d6ae;--mono:ui-monospace,Consolas,monospace;--serif:Georgia,'DejaVu Serif',serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;background:var(--bg);color:var(--paper);width:min(94%,196vh);max-width:2880px;font:15px/1.45 system-ui,sans-serif}
+h1{margin:0;font:normal clamp(24px,2.78vw,39px)/1.2 var(--serif);letter-spacing:-.035em}
+h1 small{font:500 11px/1.5 system-ui,sans-serif;letter-spacing:.17em;color:var(--mist);margin-right:1.6em;vertical-align:middle;text-transform:uppercase}
+button,input,a,summary,select{font:inherit;cursor:pointer;touch-action:manipulation}
+a,button{color:inherit;background:none;border:0;padding:0}
+a{text-decoration-color:#506172;text-underline-offset:4px}
+button{min-height:34px}
+button:hover,a:hover,summary:hover{color:#fff}
+select:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--lit);outline-offset:4px}
+header,nav,.row,footer,.tracks,.modes,.trim,.footnote,.transport,.downloads{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header,footer,.row,.footnote{justify-content:space-between}
+header{padding:clamp(12px,2vh,24px) 0}
+nav,.tracks,.modes{column-gap:16px;row-gap:6px}
+nav{font-size:14px;gap:clamp(18px,3vw,44px);color:var(--mist)}
+#pair{color:var(--mist);background:#101922;border:1px solid var(--edge);padding:.32em .63em;min-height:34px;border-radius:8px;font-size:13px}
+#pair:hover{color:var(--paper)}
+.tracks button{border-bottom:1px solid transparent}
+.tracks [aria-pressed=true]{border-color:var(--lit);color:var(--paper)}
+.modes{gap:3px}
+.modes button{padding:2px 11px;border:1px solid transparent;border-radius:50px}
+.modes [aria-pressed=true]{background:#17232e;color:var(--paper);border-color:#394c5d}
+#picture{aspect-ratio:12/5;width:100%;overflow:hidden;position:relative;isolation:isolate;background:#030609;display:flex;align-items:center}
+#picture:fullscreen{width:100%;height:100%;background:black;cursor:none}
+#picture:fullscreen::backdrop{background:black}
+#picture:fullscreen #mat{width:min(100%,240vh);margin:auto}
+#mat{position:relative;width:100%;aspect-ratio:12/5}
+canvas{width:100%;height:100%;display:block}
+#slide{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;touch-action:pan-y;cursor:ew-resize}
+#bar{position:absolute;top:0;bottom:0;left:var(--cut,73%);width:1px;background:#f4efe5a3;pointer-events:none}
+#bar span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#111e26e0;color:#fff7ea;border:1px solid #dce1e4aa;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font:17px var(--mono)}
+#slide:focus-visible+#bar span{outline:2px solid var(--lit);outline-offset:4px}
+.transport{padding:12px 0;gap:14px;font-size:14px}
+#play{font-weight:600;min-width:5em;border:1px solid #637684;border-radius:50px}
+.trim{gap:3px}.trim button{width:28px}
+#position{height:32px;margin:0;flex:1 1 180px;min-width:130px;accent-color:#dcbf93}
+#time{font:13px var(--mono);color:var(--mist);min-width:105px}
+#slow[aria-pressed=true],#follow[aria-pressed=true]{color:var(--lit)}
+#full svg{display:none}
+#marks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,.95vw,18px)}
+#marks button{display:flex;flex-direction:column;text-align:left;gap:6px;color:var(--mist)}
+#marks img{width:100%;display:block;aspect-ratio:12/5;border-bottom:2px solid transparent;opacity:.78}
+#marks span{display:flex;justify-content:space-between;gap:3px;width:100%;align-items:baseline;flex-wrap:wrap}
+#marks time{font:12px var(--mono)}
+#marks [aria-pressed=true] img,#marks button:hover img{opacity:1;border-color:var(--lit)}
+#marks [aria-pressed=true]{color:var(--lit)}
+.row{margin:17px 0 12px}
+#caption{font:clamp(17px,1.46vw,24px)/1.38 var(--serif);margin:0}
+#live{color:var(--lit);font-size:14px;font-weight:500;text-decoration-color:currentColor}
+#live:hover{color:#fff}
+#held,.downloads,.footnote{font-size:13px;color:var(--mist)}
+#held a{margin-left:8px}
+footer{padding:14px 0 8px;border-top:1px solid var(--edge);align-items:baseline;color:var(--mist);font-size:13px}
+.footnote{gap:12px;padding:0 0 22px}
+#status{color:var(--lit);margin:.25rem 0}
+@media(max-width:900px){
+  body{width:95%}
+  header{gap:9px}
+  #pair{font-size:12px}
+  nav{width:100%;justify-content:space-between;gap:6px}
+  .tracks{gap:10px}
+  .modes button{padding-inline:7px}
+  .transport,.row,footer,.downloads{gap:9px}
+  #marks{font-size:13px}
+}
+@media(max-width:600px){
+  header{padding:14px 0 12px}
+  h1 small{font-size:10px;margin-right:.8rem}
+  nav,.transport{font-size:13px}
+  .tracks{gap:13px}
+  .modes{gap:1px}
+  #position{order:-1;flex-basis:100%}
+  .transport{gap:6px;justify-content:space-between;padding:5px 0 12px}
+  .trim button{width:20px}
+  .trim{gap:0}
+  .transport button{font-size:12px}
+  #full span,.keys{display:none}
+  #full svg{display:block}
+  #full{width:21px}
+  .transport .trim button{font-size:14px}
+  .transport #play{min-width:4.5em}
+  #bar span{width:25px;height:25px}
+  #time{font-size:12px;min-width:0}
+  #marks{font-size:12px}
+  #marks time{font-size:10px;min-width:100%}
+  .downloads{font-size:12px}
+  #caption{font-size:17px}
+  .footnote{font-size:12px;gap:6px}
+}
+@media(max-width:379px){
+  .transport{gap:4px}
+  .transport button{font-size:11px}
+  #time{font-size:11px}
+  .transport .trim button{width:18px}
+  .modes button{padding-inline:5px}
+}
+@media(max-width:335px){
+  .tracks,.modes{width:100%;justify-content:space-between}
+  #pair{padding-inline:3px;font-size:11px}
+  .transport{display:grid;grid-template-columns:auto 1fr auto}
+  #position{grid-column:1/-1;width:100%}
+  .trim{justify-content:center}
+  #full{justify-self:end}
+}
+</style>
+</head>
+<body>
+<header>
+<h1><small>The Fjord</small>Lookout</h1>
+<select id="pair" aria-label="Left and right renderers" hidden></select>
+<nav aria-label="Camera and renderer">
+<div class="tracks" role="group" aria-label="Camera"><button data-track="moving">Approach</button><button data-track="fixed">Shore</button><button data-track="detail">Close</button></div>
+<div class="modes" role="group" aria-label="Rendering"><button id="first" data-mode="unreal">Unreal</button><button data-mode="split">Compare</button><button id="second" data-mode="cycles">Cycles</button></div>
+</nav>
+</header>
+<main>
+<div id="picture"><div id="mat">
+<canvas id="screen" width="2400" height="1000" aria-label="The Witness on a rock at dusk">Enable JavaScript to compare the films.</canvas>
+<input id="slide" type="range" min="0" max="100" value="73" aria-label="Show Unreal on the left and Cycles on the right">
+<div id="bar" aria-hidden="true"><span>↔</span></div>
+</div></div>
+<div class="transport" role="group" aria-label="Playback">
+<button id="play">Play</button>
+<div class="trim"><button id="back" aria-label="Previous frame">❮</button><button id="next" aria-label="Next frame">❯</button></div>
+<input id="position" type="range" aria-label="Frame" min="0" max="719" value="0">
+<output id="time" for="position">0.00 s · 000</output>
+<button id="follow" aria-pressed="false">Follow eye</button>
+<button id="slow" aria-pressed="false">½ speed</button>
+<button id="full" aria-label="Full screen"><span>Full screen</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M2 8V2h6M12 2h6v6M18 12v6h-6M8 18H2v-6"/></svg></button>
+</div>
+<p id="status" role="status" hidden></p>
+<div id="marks" role="group" aria-label="Hold an original frame"></div>
+<div class="row"><p id="caption"></p><span id="held" hidden>Original PNGs <a id="stillU">Unreal</a><a id="stillB">Cycles</a></span><a id="live" hidden>Continue live from here →</a></div>
+</main>
+<footer>
+<div class="downloads"><span>3840 × 1600 · 60 fps · 12 s</span><a id="linkU">Unreal 5.9</a><a id="linkB">Blender Cycles</a></div>
+<span class="keys">Space to play · ← → one frame · C camera · V compare · E follow eye · F full screen</span>
+</footer>
+<div class="footnote"><span id="note">The paired film holds both views in each frame. The stills show the original pixels.</span><a href="Credits.txt">Production notes</a></div>
+<noscript><p><a href="films/unreal-moving.mp4">Watch the approach in Unreal</a> or <a href="films/cycles-moving.mp4">watch in Cycles</a>.</p></noscript>
+<script>
+__PLAYER__
+</script>
+</body></html>

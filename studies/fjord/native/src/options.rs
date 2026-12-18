@@ -1,0 +1,501 @@
+use crate::frame::{Layout, check_portrait};
+use anyhow::{Context, Result, ensure};
+use clap::{Parser, ValueEnum};
+use std::{
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+#[derive(Clone, Copy, Debug, ValueEnum, PartialEq, Eq)]
+pub enum Task {
+    #[value(help = "Open a Wayland window and follow the living world")]
+    Watch,
+    #[value(help = "Write one SDR PNG, with gaps between panels left black")]
+    Still,
+    #[value(help = "Write top-first RGBA frames to standard output at a fixed time step")]
+    Record,
+    #[value(help = "Measure serial Vulkan completions and write CSV to standard output")]
+    Bench,
+    #[value(help = "Trace bird centres on the GPU and write JSON lines")]
+    Track,
+    #[value(help = "Print the checked content manifest")]
+    Inspect,
+}
+
+#[derive(Parser)]
+#[command(version, about = "Murmuration · The Fjord, Vulkan study")]
+pub struct Options {
+    #[arg(value_enum, default_value = "watch")]
+    pub task: Task,
+    #[arg(
+        long,
+        help = "Scene data, defaults to Fjord.pack beside this executable"
+    )]
+    pub pack: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "DIRECTORY",
+        help = "Press H to keep the last submitted picture as a scene bookmark"
+    )]
+    pub bookmarks: Option<PathBuf>,
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Return to a scene bookmark, optionally shifted in world seconds by --at")]
+    pub replay: Option<PathBuf>,
+    #[arg(skip)]
+    pub replay_time: Option<f64>,
+    #[arg(long, value_parser=parse_size, value_name="WxH", help="Canvas in pixels, default 1280x720 in a window or 1920x1080 offline")]
+    pub size: Option<[u32; 2]>,
+    #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
+    pub panels: Vec<[u32; 4]>,
+    #[arg(long, value_parser=parse_panel, value_name="WxH+X+Y", help="Choose a panel for portraits and flight paths in still, record or track")]
+    pub portrait_area: Option<[u32; 4]>,
+    #[arg(
+        long,
+        value_parser = parse_size,
+        value_name = "WxH",
+        help = "Write just one crop at its output resolution in still or record"
+    )]
+    pub panel_size: Option<[u32; 2]>,
+    #[arg(
+        long,
+        help = "Direct a flight, e.g. gathering, awakening, gaze, catchlight or answer"
+    )]
+    pub cue: Option<String>,
+    #[arg(long, value_parser=time,allow_hyphen_values=true,help="Override the light and time at the start of a cue, in world seconds")]
+    pub moment: Option<f64>,
+    #[arg(long,default_value="0",value_parser=time,allow_hyphen_values=true,help="Start this many world seconds into the flight")]
+    pub at: f64,
+    #[arg(long, default_value_t = 9801)]
+    pub seed: u32,
+    #[arg(long, help = "Hold the camera still")]
+    pub locked: bool,
+    #[arg(long, help = "Open on the selected instant and wait for Space")]
+    pub paused: bool,
+    #[arg(long, help = "Omit spectacles")]
+    pub natural: bool,
+    #[arg(long, help = "Use the slower, fixed, reduced-motion choreography")]
+    pub gentle: bool,
+    #[arg(long, help = "Lower brightness")]
+    pub dim: bool,
+    #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u32).range(1..=360),help="Frame cap or fixed capture rate")]
+    pub fps: u32,
+    #[arg(long, default_value_t = 1, value_parser=clap::value_parser!(u32).range(1..=256), help="Instants of linear light per picture in still or record")]
+    pub exposures: u32,
+    #[arg(
+        long,
+        value_name = "DEGREES",
+        help = "Shutter angle for multiple exposures, default 168"
+    )]
+    pub shutter: Option<f64>,
+    #[arg(long, help = "Serial completion trial without frame pacing")]
+    pub uncapped: bool,
+    #[arg(long,default_value_t=300,value_parser=clap::value_parser!(u32).range(1..),help="Frames in a recording or measured trial")]
+    pub frames: u32,
+    #[arg(
+        long,
+        default_value_t = 60,
+        help = "Warmup frames before a measured trial"
+    )]
+    pub warmup: u32,
+    #[arg(long, help = "Use a single sample in the foreground")]
+    pub single_sample: bool,
+    #[arg(
+        long,
+        value_enum,
+        default_value = "full",
+        help = "Cloud, reflection and distant flock detail"
+    )]
+    pub detail: crate::quality::Detail,
+    #[arg(
+        long,
+        help = "Adjust distant detail and live frame rate under sustained load"
+    )]
+    pub adaptive: bool,
+    #[arg(
+        long,
+        default_value = "Fjord.png",
+        help = "PNG destination for a still"
+    )]
+    pub output: PathBuf,
+    #[arg(long, help = "Open a borderless fullscreen window")]
+    pub fullscreen: bool,
+    #[arg(
+        long,
+        help = "Open one fullscreen view per Wayland output, in layout order"
+    )]
+    pub span: bool,
+    #[arg(long, help = "Dismiss a preview on intentional input")]
+    pub idle: bool,
+    #[arg(long, help = "Print window and frame statistics on standard error")]
+    pub stats: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Log per-window queue presentation calls in CSV"
+    )]
+    pub timings: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "FILE",
+        requires = "timings",
+        help = "Log Wayland presentation feedback and discarded frames in a second CSV"
+    )]
+    pub feedback: Option<PathBuf>,
+}
+
+fn parse_size(text: &str) -> Result<[u32; 2]> {
+    let (w, h) = text.split_once('x').context("use WIDTHxHEIGHT")?;
+    let result = [w.parse()?, h.parse()?];
+    ensure!(
+        result.iter().all(|&v| (1..=16384).contains(&v)),
+        "dimensions must be 1–16384"
+    );
+    ensure!(result[0] * result[1] <= 48_000_000, "canvas exceeds 48 MP");
+    Ok(result)
+}
+
+fn parse_panel(text: &str) -> Result<[u32; 4]> {
+    let (size, origin) = text.split_once('+').context("use WIDTHxHEIGHT+X+Y")?;
+    let [w, h] = parse_size(size)?;
+    let (x, y) = origin.split_once('+').context("expected two offsets")?;
+    Ok([x.parse()?, y.parse()?, w, h])
+}
+
+pub fn time(s: &str) -> Result<f64> {
+    let t = s.parse::<f64>()?;
+    ensure!(t.abs() < 1e10, "time is outside the supported range");
+    Ok(t)
+}
+
+pub fn epoch() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64()
+        - 1767225600.
+}
+
+impl Options {
+    pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.bookmarks.is_none() || (self.task == Task::Watch && !self.idle),
+            "--bookmarks requires an interactive window"
+        );
+        ensure!(
+            self.replay.is_none() || matches!(self.task, Task::Watch | Task::Still | Task::Record),
+            "--replay requires watch, still or record"
+        );
+        if let Some(replay) = &self.replay {
+            ensure!(
+                self.timings.as_ref() != Some(replay)
+                    && self.feedback.as_ref() != Some(replay)
+                    && !(self.task == Task::Still && &self.output == replay),
+                "keep the bookmark separate from the output files"
+            );
+        }
+        ensure!(
+            self.feedback.is_none() || self.feedback != self.timings,
+            "use separate files for frame submissions and compositor feedback"
+        );
+        ensure!(
+            self.task == Task::Watch
+                || (!self.fullscreen
+                    && !self.span
+                    && !self.idle
+                    && !self.paused
+                    && self.timings.is_none()),
+            "window options require watch"
+        );
+        ensure!(
+            self.task != Task::Watch || self.panels.is_empty() || self.span,
+            "watch with explicit crops requires --span"
+        );
+        ensure!(
+            !self.uncapped || self.task == Task::Bench,
+            "--uncapped requires bench"
+        );
+        ensure!(
+            !self.adaptive || matches!(self.task, Task::Bench | Task::Watch),
+            "--adaptive requires watch or bench"
+        );
+        ensure!(
+            self.panel_size.is_none()
+                || (matches!(self.task, Task::Still | Task::Record) && self.panels.len() == 1),
+            "--panel-size requires still or record and exactly one crop in --panels"
+        );
+        ensure!(
+            self.exposures == 1 || matches!(self.task, Task::Still | Task::Record),
+            "--exposures requires still or record"
+        );
+        if let Some(angle) = self.shutter {
+            ensure!(self.exposures > 1, "--shutter requires multiple exposures");
+            ensure!(
+                angle > 0. && angle <= 360.,
+                "shutter angle must be greater than zero and at most 360 degrees"
+            );
+        }
+        let layout = self.layout()?;
+        if let Some(area) = self.portrait_area {
+            ensure!(
+                matches!(self.task, Task::Still | Task::Record | Task::Track),
+                "--portrait-area requires still, record or track"
+            );
+            check_portrait(layout.size, area)?;
+        }
+        Ok(())
+    }
+
+    pub fn layout(&self) -> Result<Layout> {
+        let default = if self.task == Task::Watch {
+            [1280, 720]
+        } else {
+            [1920, 1080]
+        };
+        Layout::new(self.size.unwrap_or(default), self.panels.clone())
+    }
+
+    pub fn samples(&self) -> u32 {
+        if self.single_sample { 1 } else { 4 }
+    }
+
+    pub fn pack_path(&self) -> Result<PathBuf> {
+        if let Some(path) = &self.pack {
+            return Ok(path.clone());
+        }
+        Ok(std::env::current_exe()?.with_file_name("Fjord.pack"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn invalid_requests_do_not_reach_the_driver() {
+        for arg in [
+            ["--at", "NaN"],
+            ["--size", "0x600"],
+            ["--panel-size", "0x600"],
+            ["--panel-size", "8192x8192"],
+            ["--size", "32768x32768"],
+            ["--fps", "0"],
+            ["--panels", "100x100+1"],
+            ["--feedback", "feedback.csv"],
+        ] {
+            assert!(Options::try_parse_from(["fjord", arg[0], arg[1]]).is_err());
+        }
+        let args = Options::try_parse_from([
+            "fjord",
+            "still",
+            "--size",
+            "7680x2160",
+            "--panels",
+            "3840x2160+0+0,3840x2160+3840+0",
+        ])
+        .unwrap();
+        assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+
+    #[test]
+    fn bookmarks_are_explicit_and_only_saved_while_watching() {
+        let parse = |args| Options::try_parse_from(args).map(|options| options.check());
+        assert!(
+            parse(vec!["fjord", "--bookmarks", "shots"])
+                .unwrap()
+                .is_ok()
+        );
+        for task in ["still", "record", "track", "bench", "inspect"] {
+            assert!(
+                parse(vec!["fjord", task, "--bookmarks", "shots"])
+                    .unwrap()
+                    .is_err()
+            );
+        }
+        assert!(
+            parse(vec!["fjord", "--idle", "--bookmarks", "shots"])
+                .unwrap()
+                .is_err()
+        );
+        for task in ["watch", "still", "record"] {
+            assert!(
+                parse(vec!["fjord", task, "--replay", "wing.json", "--at", "-30"])
+                    .unwrap()
+                    .is_ok()
+            );
+        }
+        for task in ["inspect", "track", "bench"] {
+            assert!(
+                parse(vec!["fjord", task, "--replay", "wing.json"])
+                    .unwrap()
+                    .is_err()
+            );
+        }
+        for (name, value) in [
+            ("--cue", "great"),
+            ("--moment", "100"),
+            ("--seed", "1"),
+            ("--detail", "low"),
+        ] {
+            assert!(parse(vec!["fjord", "--replay", "wing.json", name, value]).is_err());
+        }
+    }
+
+    #[test]
+    fn presentation_feedback_has_a_separate_stream() {
+        let parse = |path| {
+            Options::try_parse_from(["fjord", "--timings", "queue.csv", "--feedback", path])
+                .unwrap()
+                .check()
+        };
+        assert!(parse("queue.csv").is_err());
+        assert!(parse("feedback.csv").is_ok());
+    }
+
+    #[test]
+    fn only_stills_and_recordings_can_hold_the_shutter_open() {
+        for bad in ["0", "257", "-1"] {
+            assert!(Options::try_parse_from(["fjord", "still", "--exposures", bad]).is_err());
+        }
+        for task in ["watch", "bench", "track", "inspect"] {
+            let options = Options::try_parse_from(["fjord", task, "--exposures", "7"]).unwrap();
+            assert!(options.check().is_err());
+        }
+        for task in ["still", "record"] {
+            for angle in ["0", "360.001", "NaN", "inf"] {
+                let options = Options::try_parse_from([
+                    "fjord",
+                    task,
+                    "--exposures",
+                    "7",
+                    "--shutter",
+                    angle,
+                ])
+                .unwrap();
+                assert!(options.check().is_err());
+            }
+            for count in ["2", "7", "256"] {
+                let options = Options::try_parse_from([
+                    "fjord",
+                    task,
+                    "--exposures",
+                    count,
+                    "--shutter",
+                    "360",
+                ])
+                .unwrap();
+                options.check().unwrap();
+            }
+            let bare = Options::try_parse_from(["fjord", task, "--shutter", "84"]).unwrap();
+            assert!(bare.check().is_err());
+        }
+    }
+
+    #[test]
+    fn portraits_are_independent_of_capture_crops() {
+        let parse = |task, cue, area| {
+            Options::try_parse_from([
+                "fjord",
+                task,
+                "--cue",
+                cue,
+                "--size",
+                "3840x2560",
+                "--portrait-area",
+                area,
+            ])
+            .unwrap()
+        };
+        let area = "2400x1350+1440+100";
+        for task in ["still", "record"] {
+            for cue in ["profile", "lookout"] {
+                let mut opts = parse(task, cue, area);
+                opts.check().unwrap();
+                opts.panels.push([0, 0, 1440, 2560]);
+                opts.panel_size = Some([720, 1280]);
+                opts.check().unwrap();
+                assert_eq!(opts.portrait_area, Some([1440, 100, 2400, 1350]));
+                for invalid in ["2400x1350+1441+100", "2400x1350+0+1211", "1x1+4294967295+0"] {
+                    assert!(parse(task, cue, invalid).check().is_err());
+                }
+            }
+            let clock = Options::try_parse_from([
+                "fjord",
+                task,
+                "--moment",
+                "292.25",
+                "--size",
+                "3840x2560",
+                "--portrait-area",
+                area,
+            ])
+            .unwrap();
+            clock.check().unwrap();
+            assert_eq!(clock.portrait_area, Some([1440, 100, 2400, 1350]));
+            parse(task, "great", area).check().unwrap();
+            assert!(parse(task, "great", "2400x1350+1441+100").check().is_err());
+        }
+        let mut tracking = parse("track", "great", area);
+        tracking.panels.push([1440, 0, 2400, 1350]);
+        tracking.check().unwrap();
+        assert!(
+            parse("track", "great", "2400x1350+1441+100")
+                .check()
+                .is_err()
+        );
+        tracking.panel_size = Some([1200, 675]);
+        assert!(tracking.check().is_err());
+        for task in ["watch", "bench", "inspect"] {
+            assert!(parse(task, "profile", area).check().is_err());
+        }
+    }
+
+    #[test]
+    fn one_panel_can_have_its_own_capture_resolution() {
+        let parse = |task, panels| {
+            Options::try_parse_from([
+                "fjord",
+                task,
+                "--size",
+                "9728x4096",
+                "--panels",
+                panels,
+                "--panel-size",
+                "1440x2560",
+            ])
+            .unwrap()
+        };
+        for task in ["still", "record"] {
+            let options = parse(task, "2304x4096+7424+0");
+            options.check().unwrap();
+            let layout = options.layout().unwrap();
+            assert_eq!(layout.size, [9728, 4096]);
+            assert_eq!(options.panel_size, Some([1440, 2560]));
+            assert_eq!(layout.panels, [[7424, 0, 2304, 4096]]);
+            assert!(parse(task, "2304x4096+7425+0").check().is_err());
+            assert!(
+                parse(task, "2304x4096+0+0,2304x4096+7424+0")
+                    .check()
+                    .is_err()
+            );
+        }
+        for task in ["watch", "track", "bench", "inspect"] {
+            assert!(parse(task, "2304x4096+0+0").check().is_err());
+        }
+        let missing =
+            Options::try_parse_from(["fjord", "still", "--panel-size", "1440x2560"]).unwrap();
+        assert!(missing.check().is_err());
+    }
+
+    #[test]
+    fn hold_the_first_picture_only_in_a_window() {
+        let args =
+            Options::try_parse_from(["fjord", "--paused", "--moment", "91280", "--at", "812.25"])
+                .unwrap();
+        args.check().unwrap();
+        assert!(args.paused);
+        assert!(!args.locked);
+        assert_eq!(args.moment.unwrap() + args.at, 92092.25);
+        for task in ["still", "record", "bench", "track"] {
+            let request = Options::try_parse_from(["fjord", task, "--paused"]).unwrap();
+            assert!(request.check().is_err());
+        }
+    }
+}

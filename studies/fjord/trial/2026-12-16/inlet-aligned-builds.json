@@ -1,0 +1,56 @@
+{
+  "source": "50695544519f9b0b3eb20e6223d4260217aecbbc",
+  "engines": {
+    "godot": "4.8.stable.official.6b1d9928d",
+    "unreal": "5.9.0-release",
+    "unreal_source": "3eff67728f3af055923319b71972e86b39cc77bd"
+  },
+  "builds": {
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "native": "1a74e898faf41fc0dd4e7bbaaec6bbefeedf43878e6c1d3dc408e17e817d323b",
+    "godot": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+    "bridge": "54a6143983c13967f7edeb8572e5135b98870c09dc70d004dc6e82e8b6e4793f",
+    "project": "8c6fcd850db8a7e04eb9c74cf16eaad37b919e92f2c6f12bdbae53d6a9deef82",
+    "unreal": {
+      "executable": "d727e134041029b475390d4a1ad742207a61baceb965f5193bd864ba628c90b0",
+      "bridge": "b8b4d64a3c5e80a65aa44a9f610c00948151678639be591252f2305fb14bd9a1",
+      "project": "351419035b1035d960cb5dc34173d1a4e5df1ddf8e1239f66a1e720877005a26"
+    }
+  },
+  "witness_fragment_shader": "719df981119047ef22cb95082473a5c30549986ae8db4aa4758b50be1b51e0fe",
+  "trim_shader": "ddeb08a0a5bddbbd738c5cf3af90eb3255cabae272a509f372777135100a67c7",
+  "seed": 9801,
+  "canvas": [
+    1920,
+    1080
+  ],
+  "panels": [
+    [
+      0,
+      0,
+      817,
+      1080
+    ],
+    [
+      817,
+      0,
+      1103,
+      1080
+    ]
+  ],
+  "portrait_area_on_unprompted_landings": [
+    817,
+    90,
+    1103,
+    900
+  ],
+  "edge_columns_inclusive": [
+    809,
+    824
+  ],
+  "native_whole_png_comparison": {
+    "source": "a91c740a24bd428f1cb1021ea6bcec9202eb1b7f",
+    "player": "22562f3334513c3e9d516d79b7704d8fec0a78bc1ded34a15e9c3c4fd3d1af05",
+    "identical": 17
+  }
+}

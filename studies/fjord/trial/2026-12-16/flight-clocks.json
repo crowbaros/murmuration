@@ -1,0 +1,60 @@
+{
+  "gentle": [
+    {
+      "engine": "native",
+      "pipelines": 29,
+      "opened_before_ready_s": 0.01671340875327587,
+      "return_error_s": 0.09661202877759933
+    },
+    {
+      "engine": "godot",
+      "pipelines": 29,
+      "opened_before_ready_s": 0.009869499132037163,
+      "return_error_s": 0.10913719236850739
+    },
+    {
+      "engine": "unreal",
+      "pipelines": 29,
+      "opened_before_ready_s": 0.005601448938250542,
+      "return_error_s": 0.1022602953016758
+    }
+  ],
+  "offsets": [
+    {
+      "cue": "catchlight",
+      "engine": "native",
+      "first_s": -56.96739240200259,
+      "last_s": -52.98527537798509
+    },
+    {
+      "cue": "catchlight",
+      "engine": "godot",
+      "first_s": -56.97168999997666,
+      "last_s": -52.98801899998216
+    },
+    {
+      "cue": "catchlight",
+      "engine": "unreal",
+      "first_s": -56.97219200595282,
+      "last_s": -52.998707123915665
+    },
+    {
+      "cue": "gaze",
+      "engine": "native",
+      "first_s": -56.969151578028686,
+      "last_s": -53.00466279999819
+    },
+    {
+      "cue": "gaze",
+      "engine": "godot",
+      "first_s": -56.971615999995265,
+      "last_s": -52.980913000006694
+    },
+    {
+      "cue": "gaze",
+      "engine": "unreal",
+      "first_s": -56.98305290599819,
+      "last_s": -53.00626640103292
+    }
+  ]
+}

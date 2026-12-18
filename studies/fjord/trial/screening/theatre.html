@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Two flights · The Fjord</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;color:#e4eaef;background:#0a1016;--silver:#a7b7c3;--rule:#2b3843;--cream:#f8e1bd}
+body{margin:0 auto;max-width:2100px;width:min(95%,192vh);padding:20px 0 30px}
+button,a,details,summary,input{touch-action:manipulation}
+button{cursor:pointer;color:inherit;background:none;font:inherit;border:none;padding:0}
+a{color:#d0e2f2;text-underline-offset:4px;text-decoration-color:#637686}
+button:hover,a:hover,summary:hover{color:white}
+:focus-visible{outline:2px solid var(--cream);outline-offset:4px}
+nav,.switches,.playbar,.film,.links,.colophon{display:flex;gap:1.1rem;align-items:center}
+nav,.colophon{justify-content:space-between;flex-wrap:wrap}
+nav{padding:0 2px 16px;gap:12px}
+.switches{gap:clamp(12px,2.3vw,35px)}
+.switches button{font-size:clamp(18px,2vw,31px);font-family:ui-serif,Georgia,serif;letter-spacing:-.02em;font-weight:normal;color:var(--silver);border-bottom:1px solid transparent;padding:5px 0}
+.switches button[aria-pressed=true]{color:#f7eee0;border-color:#cba775}
+.film{gap:10px;color:var(--silver);font-size:14px}
+.film button {padding:5px 10px;border:1px solid transparent;border-radius:40px}
+.film button[aria-pressed=true]{border-color:#4b5e6b;color:#e5edf3;background:#17222c}
+main{border-bottom:1px solid var(--rule)}
+#screen{width:100%;aspect-ratio:12/5;overflow:hidden;position:relative;background:#05080a;cursor:pointer}
+video,#still{width:100%;height:100%;object-fit:contain;display:block;position:absolute;inset:0}
+#still{cursor:pointer}
+#screen:fullscreen{width:100%;height:100%;cursor:none;background:black}
+#screen:fullscreen::backdrop{background:black}
+#play{font-weight:650;min-width:4.2em;padding:5px 12px;border-radius:20px;border:1px solid #516774}
+.playbar{gap:14px;padding:14px 0 10px;flex-wrap:wrap;color:#eaf1f6;font-size:14px}
+input[type=range]{flex:1;min-width:110px;height:30px;margin:0;accent-color:#dfc6a5;cursor:pointer}
+#clock{font:13px ui-monospace,monospace;color:#bbcbd7;font-variant-numeric:tabular-nums}
+#speed[aria-pressed=true],#shore[aria-pressed=true]{color:var(--cream)}
+#marks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1.1vw,18px);margin:10px auto 17px}
+#marks button{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:5px;color:var(--silver);line-height:1.25}
+#marks button[aria-pressed=true]{color:var(--cream)}
+#marks img{display:block;width:100%;aspect-ratio:12/5;border-bottom:2px solid transparent;opacity:.76}
+#marks button:hover img,#marks button[aria-pressed=true] img{opacity:1}
+#marks button[aria-pressed=true] img{border-bottom-color:var(--cream)}
+#marks span{display:flex;gap:5px;justify-content:space-between;flex-wrap:wrap;font-size:clamp(11px,1.2vw,15px)}
+#marks time{font:12px ui-monospace,monospace;opacity:.9}
+#description{margin:9px 0 17px;font:clamp(17px,1.63vw,25px)/1.4 ui-serif,Georgia,serif;color:#d7e3ed}
+.links{font-size:14px;gap:12px 23px;margin:0 0 18px;flex-wrap:wrap}
+#continue{color:var(--cream)}
+#command{color:var(--silver);font-size:14px;cursor:pointer;margin:0 0 17px}
+pre{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#121c25;border-radius:6px;padding:14px;color:#e7eef4;cursor:text}
+code{user-select:all}
+.colophon{color:#a3b2be;font-size:13px;padding-top:16px;gap:10px}
+small{font-size:13px}
+#errors{color:var(--cream);margin-bottom:12px}
+[hidden]{display:none!important}
+@media (max-width:700px){
+body{width:94%;padding-top:8px}nav{gap:7px;padding-bottom:11px}.switches{gap:17px}.film{gap:2px;font-size:13px}.film button{padding:3px 7px}
+.playbar{font-size:13px;gap:8px 12px;padding:12px 0 5px}#timeline{flex-basis:62%}#clock{order:2;margin-right:auto}#speed,#full{order:3}
+#marks time{display:none}#marks{margin-top:12px;gap:7px}#description{font-size:17px}.links{font-size:13px;gap:10px 18px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="Film and camera">
+<div class="switches" role="group" aria-label="Flight"><button id="current">Against the Current</button><button id="pines">Into the Pines</button></div>
+<div class="film" role="group" aria-label="Camera"><button id="follow">Moving camera</button><button id="shore">From shore</button></div>
+</nav>
+<main>
+<div id="screen" role="button" tabindex="0" aria-label="Play or pause the film"><video id="player" preload="metadata" muted playsinline></video><img id="still" alt="The fjord" hidden></div>
+<div class="playbar">
+<button id="play">Play</button>
+<input aria-label="Frame" id="timeline" type="range" min="0" value="0" step="1">
+<output id="clock"></output>
+<button id="speed" aria-pressed="false">¼ speed</button>
+<button id="full">Full screen</button>
+</div>
+<div id="errors" role="alert" hidden></div>
+<div id="marks" role="group" aria-label="Five moments"></div>
+<p id="description"></p>
+<div class="links">
+<a id="continue">Continue live from here ↗</a>
+<a id="plate" target="_blank" rel="noopener">Nearest still</a>
+<a id="layouts">Across displays</a>
+<a id="file" target="_blank" rel="noopener">Open film ↗</a>
+</div>
+<details id="command"><summary>Continue in Vulkan</summary><p><span id="where"></span> Space releases the held frame. To cross the whole desktop, replace <strong>--fullscreen</strong> with <strong>--span</strong>.</p><pre><code id="native"></code></pre></details>
+</main>
+<footer class="colophon">
+<small>Unreal Engine 5.9 · 3840 × 1600 · 60 fps · Silent</small>
+<small>Space to play · ← → one frame · C camera · F full screen</small>
+<small>__LINKS__</small>
+</footer>
+<script>
+'use strict'
+
+const data = __VIEWS__
+const controls = __OPTIONS__
+const id = (k) => document.getElementById(k)
+const on = (k, v) => id(k).setAttribute('aria-pressed', String(v))
+const video = id('player'),
+  range = id('timeline'),
+  screen = id('screen')
+const pad = (n) => String(n).padStart(2, '0')
+const label = (n) => pad(Math.floor(n / 3600)) + ':' + pad(Math.floor(n / 60) % 60)
+let saved = '',
+  flight,
+  locked,
+  frame = 0,
+  rate = 1,
+  version = 0,
+  active = -1,
+  go = false,
+  ready = false
+const end = () => data[flight].seconds * 60
+const group = () => data[flight].views[Number(locked)]
+const limit = (n) => Math.max(0, Math.min(end(), Math.round(n)))
+function note() {
+  const key = '#' + flight + '/' + frame + (locked ? '/shore' : '')
+  saved = key
+  if (location.hash !== key) location.replace(key)
+}
+function setPlaying() {
+  id('play').textContent = go ? 'Pause' : frame === end() ? 'Replay' : 'Play'
+}
+function show(n, commit = false) {
+  frame = limit(n)
+  const movie = data[flight],
+    view = group()
+  const position = frame / 60,
+    at = (movie.moment + position).toFixed(7)
+  range.value = frame
+  id('clock').textContent =
+    label(frame) + '.' + pad(Math.round(((frame % 60) * 100) / 60)) + ' / ' + label(end())
+  range.setAttribute('aria-valuetext', id('clock').textContent)
+  id('continue').hidden = !controls.live
+  if (controls.live) id('continue').href = 'The%20Fjord.html#from=' + at + (locked ? '&locked' : '')
+  const player = controls.commands
+    ? './"' + movie.title + '"'
+    : '"$PLAYER" --pack "$PACK" --adaptive --moment ' + movie.moment
+  id('native').textContent =
+    player + ' --at ' + position.toFixed(7) + (locked ? ' --locked' : '') + ' --paused --fullscreen'
+  const options = movie.layouts
+  const mark = options.reduce((a, b) => (Math.abs(frame - b[0]) < Math.abs(frame - a[0]) ? b : a))
+  id('layouts').href = 'Horizons.html#' + mark[1] + '/triple' + (locked ? '/shore' : '')
+  id('layouts').textContent = 'Layouts at ' + label(mark[0]) + ' ↗'
+  const nearest = view.stills.reduce((best, photo) =>
+    Math.abs(frame - photo.frame) < Math.abs(frame - best.frame) ? photo : best
+  )
+  id('plate').href = nearest.path
+  id('plate').textContent = 'Still at ' + label(nearest.frame) + ' ↗'
+  if (active !== nearest.frame) {
+    active = nearest.frame
+    Array.from(id('marks').children).forEach((b, i) =>
+      b.setAttribute('aria-pressed', String(view.stills[i].frame === active))
+    )
+  }
+  setPlaying()
+  if (commit) note()
+}
+function pause() {
+  update()
+  go = false
+  video.pause()
+  setPlaying()
+  note()
+}
+function seek(n, commit = true) {
+  show(n, commit)
+  const exact = group().stills.find((f) => f.frame === frame)
+  if (!go && exact) {
+    id('still').src = exact.path
+    id('still').alt = exact.name + ' · ' + data[flight].title
+    id('still').hidden = false
+  } else {
+    id('still').hidden = true
+  }
+  if (ready) video.currentTime = Math.min(frame, end() - 1) / 60
+}
+function fail(msg) {
+  go = false
+  setPlaying()
+  id('errors').textContent = msg
+  id('errors').hidden = false
+}
+function run() {
+  if (!ready) return
+  id('still').hidden = true
+  video.playbackRate = rate
+  const stamp = version
+  video.play().catch(() => {
+    if (version === stamp && go)
+      fail('Playback is unavailable here. Use Open film to play the original file.')
+  })
+}
+function toggle() {
+  if (go) {
+    pause()
+    return
+  }
+  if (frame === end()) seek(0)
+  go = true
+  setPlaying()
+  run()
+}
+function change(key, fixed, n, playing = false) {
+  const stamp = ++version
+  video.pause()
+  go = playing
+  ready = false
+  flight = key
+  locked = fixed
+  active = -1
+  const movie = data[key],
+    v = group()
+  range.max = end()
+  on('current', key === 'current')
+  on('pines', key === 'pines')
+  on('shore', locked)
+  on('follow', !locked)
+  id('marks').replaceChildren()
+  for (const photo of v.stills) {
+    const btn = document.createElement('button'),
+      img = document.createElement('img'),
+      line = document.createElement('span'),
+      time = document.createElement('time')
+    img.alt = ''
+    img.src = photo.thumb
+    time.textContent = label(photo.frame)
+    line.append(photo.name, time)
+    btn.append(img, line)
+    btn.onclick = () => {
+      pause()
+      seek(photo.frame)
+    }
+    id('marks').appendChild(btn)
+  }
+  id('description').textContent = v.caption
+  id('file').href = v.movie
+  id('errors').hidden = true
+  video.poster = v.stills[0].thumb
+  video.onloadedmetadata = () => {
+    if (stamp !== version) return
+    ready = true
+    if (Math.abs(video.duration - movie.seconds) > 0.017) {
+      fail('The duration of this file differs from the original film.')
+      return
+    }
+    seek(frame, false)
+    if (go) run()
+  }
+  video.onerror = () => {
+    if (stamp === version)
+      fail('Cannot decode this recording. Open a still or use the original film link.')
+  }
+  video.src = v.movie
+  seek(n)
+  video.load()
+}
+function camera(fixed) {
+  update()
+  if (fixed !== locked) change(flight, fixed, frame, go)
+}
+function step(delta) {
+  pause()
+  seek(frame + delta)
+}
+async function full() {
+  if (!document.fullscreenElement) await screen.requestFullscreen()
+  else await document.exitFullscreen()
+}
+function update() {
+  if (!go || !ready || video.seeking || video.ended) return
+  const n = Math.min(end() - 1, Math.floor(video.currentTime * 60 + 0.0001))
+  if (n !== frame) show(n)
+}
+function shift(key) {
+  if (key === 'current' || key === 'pines') change(key, locked, 0)
+}
+for (const key of ['current', 'pines']) id(key).onclick = () => shift(key)
+id('follow').onclick = () => camera(false)
+id('shore').onclick = () => camera(true)
+id('play').onclick = toggle
+screen.onclick = toggle
+id('full').onclick = full
+id('speed').onclick = () => {
+  rate = rate === 1 ? 0.25 : 1
+  video.playbackRate = rate
+  on('speed', rate !== 1)
+}
+range.oninput = () => {
+  const n = Number(range.value)
+  pause()
+  seek(n)
+}
+if (video.requestVideoFrameCallback) {
+  function presented(_, meta) {
+    if (go && ready && !video.seeking && !video.ended) {
+      const n = Math.min(end() - 1, Math.round(meta.mediaTime * 60))
+      if (n !== frame) show(n)
+    }
+    video.requestVideoFrameCallback(presented)
+  }
+  video.requestVideoFrameCallback(presented)
+} else video.ontimeupdate = update
+video.onended = () => {
+  go = false
+  show(end(), true)
+}
+id('continue').onclick = pause
+id('layouts').onclick = id('file').onclick = id('plate').onclick = pause
+id('where').textContent = controls.commands
+  ? 'Run in this folder.'
+  : 'Set PLAYER and PACK to the executable and scene pack used to build Horizons.'
+id('command').ontoggle = () => {
+  if (id('command').open) pause()
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+document.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.target.tagName === 'INPUT' && ['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+  if (event.key === ' ' && ['BUTTON', 'SUMMARY', 'A'].includes(event.target.tagName)) return
+  switch (event.key.toLowerCase()) {
+    case 'enter':
+      if (event.target !== screen) return
+      toggle()
+      break
+    case ' ':
+      toggle()
+      break
+    case 'arrowleft':
+      step(-1)
+      break
+    case 'arrowright':
+      step(1)
+      break
+    case 'f':
+      full()
+      break
+    case 'c':
+      camera(!locked)
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+})
+function route() {
+  const found = /^#(current|pines)\/(\d{1,6})(\/shore)?$/.exec(location.hash)
+  const fixed = found ? Boolean(found[3]) : matchMedia('(prefers-reduced-motion: reduce)').matches
+  change(found ? found[1] : 'current', fixed, found ? Number(found[2]) : 0)
+}
+video.addEventListener('pause', () => {
+  if (!video.paused || !ready || video.ended) return
+  go = false
+  setPlaying()
+  note()
+})
+window.addEventListener('hashchange', () => {
+  if (location.hash !== saved) route()
+})
+route()
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+test,precache,order,player,locked,resumed,input_ms,gone_ms,black_ms,exit_ms,status
+baseline,default,1,unreal,True,True,586.305,12576.181,12649.389,12952.995,0
+baseline,default,2,native,True,True,572.22,239.081,309.785,370.385,0
+baseline,default,3,godot,True,True,574.012,362.068,432.272,695.147,0
+baseline,default,4,godot,False,True,572.423,325.959,390.714,572.483,0
+baseline,default,5,unreal,False,True,574.032,8819.456,8879.295,9060.905,0
+baseline,default,6,native,False,True,573.448,239.329,300.962,351.476,0
+baseline,default,7,native,False,True,574.724,227.745,301.919,332.285,0
+baseline,default,8,godot,False,True,575.865,316.343,383.979,565.733,0
+baseline,default,9,unreal,False,True,576.007,8525.354,8578.162,9122.971,0
+baseline,default,10,unreal,True,True,572.469,7054.707,7128.353,9236.732,0
+baseline,default,11,native,True,True,571.135,244.695,298.949,329.223,0
+baseline,default,12,godot,True,True,577.42,353.001,405.893,567.299,0
+baseline,default,13,godot,True,True,574.516,313.506,362.895,574.549,0
+baseline,default,14,unreal,True,True,587.663,5792.486,5845.486,6218.609,0
+baseline,default,15,native,True,True,573.085,256.551,320.761,361.133,0
+baseline,default,16,native,False,True,574.777,225.874,292.199,322.577,0
+baseline,default,17,godot,False,True,569.026,290.314,356.496,518.472,0
+baseline,default,18,unreal,False,True,579.509,5590.077,5653.445,5895.762,0
+shader check,skip global,1,unreal,True,True,589.417,873.033,944.392,1146.483,0
+shader check,default,2,unreal,True,True,577.274,27212.102,27332.1,27748.519,0
+shader check,default,3,unreal,True,True,598.8,40141.605,40252.76,40640.325,0
+shader check,skip global,4,unreal,True,True,573.422,970.949,1020.365,1353.748,0
+shader check,r.PSOPrecaching=0,5,unreal,True,True,569.798,657.256,712.318,823.353,0
+shader check,default,6,unreal,True,True,578.223,5966.912,6016.784,6228.584,0
+withdrawal,skip global,1,unreal,True,True,571.55,278.319,328.483,3747.053,0
+withdrawal,default,2,native,True,True,570.589,229.067,268.06,308.418,0
+withdrawal,default,3,godot,True,True,573.303,321.685,361.66,573.349,0
+withdrawal,default,4,godot,False,True,571.243,324.988,369.064,601.539,0
+withdrawal,skip global,5,unreal,False,True,571.896,265.55,309.434,1005.804,0
+withdrawal,default,6,native,False,True,573.891,230.79,271.046,311.547,0
+withdrawal,default,7,native,False,True,573.0,232.217,270.586,300.824,0
+withdrawal,default,8,godot,False,True,576.165,305.138,352.366,628.456,0
+withdrawal,skip global,9,unreal,False,True,571.938,357.788,410.321,1006.335,0
+withdrawal,skip global,10,unreal,True,True,573.993,317.301,372.015,1078.924,0
+withdrawal,default,11,native,True,True,578.833,251.211,306.0,518.325,0
+withdrawal,default,12,godot,True,True,569.204,330.362,387.412,548.991,0
+withdrawal,default,13,godot,True,True,574.898,319.642,382.848,544.518,0
+withdrawal,skip global,14,unreal,True,True,579.294,340.772,396.643,1003.315,0
+withdrawal,default,15,native,True,True,576.178,232.006,283.421,333.899,0
+withdrawal,default,16,native,False,True,572.948,235.01,290.429,330.846,0
+withdrawal,default,17,godot,False,True,581.421,344.419,399.686,601.856,0
+withdrawal,skip global,18,unreal,False,True,572.676,258.971,309.935,905.937,0
+fullscreen,skip global,1,unreal,True,True,570.674,275.287,348.339,873.761,0
+fullscreen,default,2,native,True,True,572.501,250.621,329.99,390.724,0
+fullscreen,default,3,godot,True,True,573.811,411.323,513.062,807.259,0
+fullscreen,default,4,godot,False,True,582.029,360.881,450.629,642.667,0
+fullscreen,skip global,5,unreal,False,True,574.532,287.804,352.172,958.161,0
+fullscreen,default,6,native,False,True,577.848,238.164,305.124,345.605,0
+fullscreen,default,7,native,False,True,573.08,225.593,280.288,310.597,0
+fullscreen,default,8,godot,False,True,579.899,325.238,378.141,519.332,0
+fullscreen,skip global,9,unreal,False,True,574.276,280.869,332.154,715.372,0
+fullscreen,skip global,10,unreal,True,True,576.692,292.914,344.338,859.571,0
+fullscreen,default,11,native,True,True,574.421,233.303,291.97,322.282,0
+fullscreen,default,12,godot,True,True,571.117,393.717,450.275,621.487,0
+fullscreen,default,13,godot,True,True,569.702,359.146,408.547,569.742,0
+fullscreen,skip global,14,unreal,True,True,573.423,293.895,351.457,835.712,0
+fullscreen,default,15,native,True,True,572.509,233.755,290.212,340.726,0
+fullscreen,default,16,native,False,True,578.719,232.847,286.225,316.53,0
+fullscreen,default,17,godot,False,True,569.68,344.312,398.074,529.274,0
+fullscreen,skip global,18,unreal,False,True,580.037,279.544,337.823,751.59,0

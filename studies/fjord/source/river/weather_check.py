@@ -1,0 +1,271 @@
+import cv2 as cv
+import moderngl as gl
+import numpy as np
+from scope import DRAFTS, Scope, shader
+
+
+def crosswind(camera):
+    ctx = camera.ctx
+    object_shader = ctx.program(
+        vertex_shader=shader("birds.vert"),
+        varyings=["gl_Position", "sampleOffset", "joint"],
+    )
+    array = ctx.vertex_array(
+        object_shader,
+        [camera.stream],
+    )
+    probe = ctx.buffer(reserve=40 * 4096)
+    camera.back.use()
+    picture = camera.fetch(9.6, 691, "free", 871)
+    band = next(
+        g
+        for g in picture["flocks"]
+        if g["uWind"][1] == 0 and abs(g["uBand"][0]) < 0.001
+    )
+    common = picture["common"]
+
+    def project(east):
+        camera.tune(object_shader, {**common, **band, "uTravel": [east, 0.0, 0.0, 0.0]})
+        array.transform(probe, mode=gl.POINTS, vertices=1, instances=4096)
+        values = np.frombuffer(probe.read(), "f").reshape(4096, 10)
+        visible = values[:, 0] != 2
+        x = (0.5 * values[:, 0] - values[:, 4] / camera.size[0]) * common["uWorld"][2]
+        return visible, x, values[:, 8]
+
+    seen0, x0, d0 = project(0)
+    seen1, x1, d1 = project(17)
+    both = seen0 & seen1
+    assert np.count_nonzero(both) > 900
+    depth = d0[both]
+    assert np.allclose(depth, d1[both])
+    expected = 2.85 * 17 * np.maximum(0, 1 / depth - 1 / 2890)
+    dx = (x0 - x1)[both]
+    print("Flock parallax", np.percentile(dx, [5, 50, 95]).round(5), flush=True)
+    np.testing.assert_allclose(dx, expected, atol=1.5e-6)
+
+
+def boundaries(camera):
+    channels = [
+        ("uAnvil", range(4)),
+        ("uFront", range(4)),
+        ("uVeil", range(4)),
+        ("uAir", range(3)),
+        ("uDrift", [3]),
+        ("uLightSwell", range(4)),
+        ("uShortSwell", range(4)),
+        ("uComfort", [2, 3]),
+    ]
+    for time in [691, 1150, 5078, 7632, 18102]:
+        picture = camera.fetch(0, time, None, 9801, locked=True)
+        common = picture["common"]
+        worst = 0
+        for name, indices in channels:
+            for index in indices:
+                value = common[name][index]
+                common[name][index] = 0.0
+                camera.paint(picture, "quiet")
+                a = camera.read()
+                common[name][index] = 1.0
+                camera.paint(picture, "quiet")
+                b = camera.read()
+                common[name][index] = value
+                delta = np.abs(np.int16(a) - b)
+                worst = max(worst, float(delta.mean()))
+                assert delta.mean() < 0.005 and delta.max() < 6, (
+                    time,
+                    name,
+                    index,
+                    delta.mean(),
+                    delta.max(),
+                )
+        print("Weather boundary", time, round(worst, 6), flush=True)
+
+
+def shoreline(camera):
+    w, h = camera.size
+    peaks = []
+    for t in (28.0, 39.0, 45.0, 46.6, 51.0):
+        shot = camera.fetch(t, 28940, "cove")
+        camera.paint(shot, "quiet")
+        _, centre, _, height = shot["common"]["uWorld"]
+        y = round(h * (0.5 + (0.7939 - centre) / height))
+        sample = camera.read()[y - 12 : y + 12, round(0.673 * w) : round(0.791 * w)]
+        peaks.append(np.abs(np.diff(sample.mean(axis=(1, 2)))).max())
+    print("Largest brightness step across the far waterline", np.round(peaks, 2))
+    assert max(peaks) < 10
+
+
+def foreshadow(camera, locked):
+    time = 403
+
+    def band_at(offset):
+        shot = camera.fetch(offset, time, locked=locked)
+        school = max(
+            (b for b in shot["flocks"] if abs(b["uBand"][0] - offset) < 1),
+            key=lambda b: b["number"],
+        )
+        shot["flocks"] = [school]
+        return shot
+
+    def coverage():
+        return np.frombuffer(camera.pictures["uFlock"].read(), "u1").reshape(-1, 4)[
+            :, 3
+        ]
+
+    def field():
+        return np.frombuffer(camera.penumbra.read(), "u1").reshape(-1, 4)
+
+    for tick in range(-50, -33):
+        camera.paint(band_at(tick / 2), "flock")
+        if np.any(coverage()):
+            break
+    else:
+        raise AssertionError("The approaching flock never came into view")
+
+    shadows = []
+    for lead in (2.5, 2.0, 1.5, 1.0, 0.5):
+        arrival = band_at(tick / 2 - lead)
+        camera.paint(arrival, "flock")
+        assert not np.any(coverage())
+        fog = camera.read()
+        density = field()
+        assert np.all(density[:, :3] >= density[:, 1:])
+        assert np.all(density.max(axis=0) > 18)
+        assert np.any(density[:, 0] > density[:, 3])
+        camera.paint(arrival, "quiet")
+        assert not np.any(field())
+        empty = camera.read()
+        shadow = empty.astype(float) - fog
+        assert shadow.mean() > 0.22 and shadow.max() > 5
+        shadows.append(shadow.mean())
+        arrival["flocks"] = []
+        camera.paint(arrival, "flock")
+        assert np.array_equal(camera.read(), empty)
+        assert not np.any(field())
+    print("Shadow before the first visible bird", tick / 2, np.round(shadows, 3))
+    assert np.all(np.diff(shadows) > 0)
+    camera.paint(band_at(-6), "flock")
+    assert np.count_nonzero(coverage()) > 200
+
+
+def rainfall(camera):
+    width, height = camera.size
+    shot = camera.fetch(0, 691, locked=True)
+    section = np.s_[
+        round(0.599 * height) : round(0.664 * height),
+        round(width / 2 + 0.527 * height) : round(width / 2 + 0.58 * height),
+    ]
+
+    def cascade(runoff, phase):
+        shot["common"]["uCoast"][0] = runoff
+        shot["common"]["uDrift"][3] = phase
+        camera.paint(shot, "quiet")
+        return camera.read()[section].mean(axis=2)
+
+    dry = cascade(0.02, 0.5)
+    wet = cascade(0.91, 0.5)
+    falling = cascade(0.91, 0.57)
+    print(
+        "Cascade after rain and change with flow",
+        round((wet - dry).mean(), 3),
+        round(np.abs(falling - wet).mean(), 3),
+    )
+    assert (wet - dry).mean() > 8
+    assert np.abs(falling - wet).mean() > 1.5
+
+
+def ripples(camera):
+    w, h = camera.size
+    for time in (691, 1150, 7632):
+
+        def sample(dt, time=time):
+            camera.paint(camera.fetch(dt, time, locked=True), "quiet")
+            return camera.read()[:, 3 * w // 10 : 8 * w // 10].mean(axis=2)
+
+        start = sample(0.0)
+        frame = np.abs(start - sample(1 / 60))
+        slow = np.abs(start - sample(2.6))
+        far = slice(round(0.85 * h), round(0.91 * h))
+        near = slice(round(0.91 * h), h)
+        print(
+            "Motion across one frame, then in the distance and nearby",
+            time,
+            np.round([frame[near].mean(), slow[far].mean(), slow[near].mean()], 3),
+        )
+        assert frame[near].mean() < 0.4
+        assert 0.12 < slow[far].mean() < 0.8 * slow[near].mean()
+        assert np.abs(np.diff(start[near], axis=1)).mean() > 0.4
+
+
+def rain_front(camera):
+    scene = camera.fetch(0, 1693.8, locked=True, natural=True)
+    c = scene["common"]
+    c["uWorld"] = c["uView"] = [-1.236, 0.61, 1.04, 0.585]
+
+    def sample(depth, rain):
+        c["uTravel"] = [-25.18, 277 - depth, 9.71, 0]
+        c["uLight"][2] = rain
+        camera.paint(scene, "quiet")
+        return camera.read().astype("f")
+
+    wet = sample(303.01, 0.73)
+    step = (wet - sample(302.99, 0.73)).mean(axis=(0, 1))
+    onset = np.abs(sample(730, 0.0201) - sample(730, 0.0199))
+    cloud = np.abs(wet - sample(303.01, 0))
+    print(
+        "Rain front at the headland",
+        np.round([np.abs(step).max(), onset.mean(), cloud.mean()], 4),
+        flush=True,
+    )
+    assert np.abs(step).max() < 0.05 and onset.mean() < 0.04
+    assert cloud.mean() > 2
+
+
+def summit(camera):
+    w, h = camera.size
+    x0, y0 = 1896, 748
+    mask = cv.imread(str(DRAFTS / "soundings.webp"), cv.IMREAD_COLOR)
+    alpha = mask[32 + y0 : 32 + y0 + h, 32 + x0 : 32 + x0 + w, 2]
+    crest = np.argmax(alpha > 127, axis=0)
+    cols = np.flatnonzero((crest > 10) & (crest < h - 10))
+    assert len(cols) > 0.88 * w
+    rows = crest[cols] + np.arange(-9, 10)[:, None]
+    view = [
+        (x0 + w / 2 - 6144) / 2160,
+        0.5 + (y0 + h / 2 - 1224) / 2160,
+        w / 2160,
+        h / 2160,
+    ]
+    for t in (737, 1160, 2364):
+        scene = camera.fetch(0, t, locked=True, natural=True)
+        c = scene["common"]
+        c["uWorld"] = c["uView"] = view
+        c["uTravel"] = [-54, -42, 6, 0]
+        camera.paint(scene, "quiet")
+        lum = cv.cvtColor(camera.read(), cv.COLOR_BGR2GRAY)
+        band = lum[rows, cols]
+        limit = np.maximum(band[1:5].mean(axis=0), band[-5:-1].mean(axis=0))
+        step = band[7:12].max(axis=0) - limit
+        ridge = np.percentile(step, [50, 85, 95])
+        print("Light at the western summit", t, ridge.round(2), flush=True)
+        assert ridge[0] < 4.5 and ridge[1] < 10.5 and ridge[2] < 15.5
+
+
+def main():
+    camera = Scope(816, 459)
+    try:
+        rain_front(camera)
+        summit(camera)
+        shoreline(camera)
+        foreshadow(camera, locked=True)
+        foreshadow(camera, locked=False)
+        rainfall(camera)
+        ripples(camera)
+        boundaries(camera)
+        crosswind(camera)
+    finally:
+        camera.close()
+
+
+if __name__ == "__main__":
+    main()

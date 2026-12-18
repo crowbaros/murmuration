@@ -1,0 +1,202 @@
+{
+  "source": "a8a5f61955cda0dc212e1762d47cef95955bdafb",
+  "preload_source": "a4a0bbd14a673ec8b5c8622c1e55912ca6053cb7",
+  "engines": {
+    "native": {
+      "binary": "88acd5d56437cfb20c7f8bca5514cb480366e73edb15f7e0cd5bac8835fd64f5",
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "moment": 387108
+    },
+    "unreal": {
+      "module": "069b8763412241c610573a15ef51d1c8a4c92e86fe8b7547116c5a1437db5c5d",
+      "editor": "10936d7d2cbac65426dd2393a66f4dfba6ab021e5baaf937ef34d0c2113c9513",
+      "observer": "023378f3fd17b2d9d4647c1c56205ac74c980c060db2d0e0aa5181195ad26216",
+      "settings": {
+        "r.DynamicGlobalIlluminationMethod": 1,
+        "r.Lumen.DiffuseIndirect.Allow": 1,
+        "r.ReflectionMethod": 1,
+        "r.Lumen.Reflections.Allow": 1,
+        "r.Lumen.HardwareRayTracing": 0,
+        "r.Shadow.Virtual.Enable": 1,
+        "r.AntiAliasingMethod": 2,
+        "r.ScreenPercentage": 100,
+        "r.RayTracing": 0
+      },
+      "core_limit": 6,
+      "assets": {
+        "Banks.uasset": "19f6f4f5d5f9917f3f8b1a69c93059b8ce851fc5fe654af024d0fd38b05987f8",
+        "Filaments.uasset": "94e64efdfd8a73e02c9801fdcc0629dc51b824b5cbe0b612c897dc19d7c6607e",
+        "Firth.uasset": "1ea76306673cd3f5c3049448b0f86e587635bebecdf0118cfa8c362e10ef2269",
+        "Gneiss.uasset": "c239563e14924d27991843c9b3b9506213958080d33540887e4b9515fb6f9e25",
+        "Horizon.uasset": "cff55a0112166f17add8659ab91d96483c44248849c469ff25bbdf649f956f7a",
+        "Listen.uasset": "1884ecf22007f92799d38a679d7d1aa8c863667f323a20b5dbfea817d6c19e6c",
+        "M_Bill.uasset": "6078c284894f138bcce8de6df2f1a20c0dc111e9e3375172d339847953956d2b",
+        "M_Eye.uasset": "4c26ee3f9fcb0bd3841498e9e40de02084032667fec15d340b7fb8413fdd2cc9",
+        "M_Fells.uasset": "f803d9fbd44bbcca08b9cb26652c46a8c40afa840ac6ef149b6c368fcc0e6be9",
+        "M_Firth.uasset": "a7e589291e27f5639573bd13831f1f7690c96bf93723834a071b7939195e5117",
+        "M_Flights.uasset": "d1b96500faad0f72e1407f2469f0dc2f262cd2294abccf21b44a04d7bb777631",
+        "M_Grove.uasset": "8139d3210991c0ef665e1ddb54142c5ffbaf5a1dcd9525584c595f32b46733bf",
+        "M_Horizon.uasset": "5a1aaec665359f4e56786c40393367c6ae0e0348550641af47453c8518e08625",
+        "M_Ice.uasset": "6d0781995ce29276b7c9f84504f66bb2674f540e25c26fdc759b9c76473e8df2",
+        "M_Legs.uasset": "aa79282bf4f7b689efff80aa19a6c6ca3ebe181fb804d68230d60caec34904dd",
+        "M_Mantle.uasset": "ecce89ccf1b75053c7ea58de808c1e4f8625dbb9d913e4ffdd0b094dbdc245f1",
+        "M_Orbit.uasset": "04f006c3297695b8aa1e7a6b99fd90d7479560b0feed5366205343d42d57cc2e",
+        "M_Stone.uasset": "c85efd8fb691348e62dcf9af20d6e1d7375f80f6e3b0b676ce8ae3a2d67e529a",
+        "North.uasset": "b1fc7ca178ea27d9039209a462347d955a37c8dfa4af4ed20f406563bf64b4cf",
+        "Ripples.uasset": "ede9287db998bcf0d29e88968e94d1c2380b55ac3c7496ad77ee511fbbea96d7",
+        "Shale.uasset": "923948dae0b911d6ac11da4f570d6733fbab9ef26fd3742dcab1d2b32323dcee",
+        "Skylight.uasset": "629819f3f306ed78766d9bafd3e441d404bf7c8701167c62f793bfbb15436a99",
+        "Slate.uasset": "3cf79bd88ac262ca273188e0578352c84829bce24f57245e5ad92c815d8a403b",
+        "Snowline.uasset": "73de06e204cc42dbfb30a9bd81882efc8ac30f2bb00cca6ab23678d35e0f5ded",
+        "Stone.uasset": "0e7d5a293af51f0806a43622c6ec4acd1b1d5ae50af3529608fc1aafe87834a7",
+        "TheShore.umap": "48c732a40cda433e66bf589067aaab6851def3ab5b839b2c112d07b72f1aa276",
+        "Witness.uasset": "3b4be64d872a1f3df067b06f7a82a6d8ae636505ef0133587b66049016494049",
+        "Witness_Skeleton.uasset": "03668c86efb9e61996e3030cc4a6ff928da0ac57453189e53e872b594c840b31"
+      }
+    },
+    "unreal-preload": {
+      "module": "15c21db5a77a80ab3d059053b5c35b9c4d05b171883c6410236225f0334c54ca",
+      "editor": "10936d7d2cbac65426dd2393a66f4dfba6ab021e5baaf937ef34d0c2113c9513",
+      "observer": "023378f3fd17b2d9d4647c1c56205ac74c980c060db2d0e0aa5181195ad26216",
+      "settings": {
+        "r.DynamicGlobalIlluminationMethod": 1,
+        "r.Lumen.DiffuseIndirect.Allow": 1,
+        "r.ReflectionMethod": 1,
+        "r.Lumen.Reflections.Allow": 1,
+        "r.Lumen.HardwareRayTracing": 0,
+        "r.Shadow.Virtual.Enable": 1,
+        "r.AntiAliasingMethod": 2,
+        "r.ScreenPercentage": 100,
+        "r.RayTracing": 0
+      },
+      "core_limit": 6,
+      "assets": {
+        "Banks.uasset": "19f6f4f5d5f9917f3f8b1a69c93059b8ce851fc5fe654af024d0fd38b05987f8",
+        "Filaments.uasset": "94e64efdfd8a73e02c9801fdcc0629dc51b824b5cbe0b612c897dc19d7c6607e",
+        "Firth.uasset": "1ea76306673cd3f5c3049448b0f86e587635bebecdf0118cfa8c362e10ef2269",
+        "Gneiss.uasset": "c239563e14924d27991843c9b3b9506213958080d33540887e4b9515fb6f9e25",
+        "Horizon.uasset": "cff55a0112166f17add8659ab91d96483c44248849c469ff25bbdf649f956f7a",
+        "Listen.uasset": "1884ecf22007f92799d38a679d7d1aa8c863667f323a20b5dbfea817d6c19e6c",
+        "M_Bill.uasset": "6078c284894f138bcce8de6df2f1a20c0dc111e9e3375172d339847953956d2b",
+        "M_Eye.uasset": "4c26ee3f9fcb0bd3841498e9e40de02084032667fec15d340b7fb8413fdd2cc9",
+        "M_Fells.uasset": "f803d9fbd44bbcca08b9cb26652c46a8c40afa840ac6ef149b6c368fcc0e6be9",
+        "M_Firth.uasset": "a7e589291e27f5639573bd13831f1f7690c96bf93723834a071b7939195e5117",
+        "M_Flights.uasset": "d1b96500faad0f72e1407f2469f0dc2f262cd2294abccf21b44a04d7bb777631",
+        "M_Grove.uasset": "8139d3210991c0ef665e1ddb54142c5ffbaf5a1dcd9525584c595f32b46733bf",
+        "M_Horizon.uasset": "5a1aaec665359f4e56786c40393367c6ae0e0348550641af47453c8518e08625",
+        "M_Ice.uasset": "6d0781995ce29276b7c9f84504f66bb2674f540e25c26fdc759b9c76473e8df2",
+        "M_Legs.uasset": "aa79282bf4f7b689efff80aa19a6c6ca3ebe181fb804d68230d60caec34904dd",
+        "M_Mantle.uasset": "ecce89ccf1b75053c7ea58de808c1e4f8625dbb9d913e4ffdd0b094dbdc245f1",
+        "M_Orbit.uasset": "04f006c3297695b8aa1e7a6b99fd90d7479560b0feed5366205343d42d57cc2e",
+        "M_Stone.uasset": "c85efd8fb691348e62dcf9af20d6e1d7375f80f6e3b0b676ce8ae3a2d67e529a",
+        "North.uasset": "b1fc7ca178ea27d9039209a462347d955a37c8dfa4af4ed20f406563bf64b4cf",
+        "Ripples.uasset": "ede9287db998bcf0d29e88968e94d1c2380b55ac3c7496ad77ee511fbbea96d7",
+        "Shale.uasset": "923948dae0b911d6ac11da4f570d6733fbab9ef26fd3742dcab1d2b32323dcee",
+        "Skylight.uasset": "629819f3f306ed78766d9bafd3e441d404bf7c8701167c62f793bfbb15436a99",
+        "Slate.uasset": "3cf79bd88ac262ca273188e0578352c84829bce24f57245e5ad92c815d8a403b",
+        "Snowline.uasset": "73de06e204cc42dbfb30a9bd81882efc8ac30f2bb00cca6ab23678d35e0f5ded",
+        "Stone.uasset": "0e7d5a293af51f0806a43622c6ec4acd1b1d5ae50af3529608fc1aafe87834a7",
+        "TheShore.umap": "48c732a40cda433e66bf589067aaab6851def3ab5b839b2c112d07b72f1aa276",
+        "Witness.uasset": "3b4be64d872a1f3df067b06f7a82a6d8ae636505ef0133587b66049016494049",
+        "Witness_Skeleton.uasset": "03668c86efb9e61996e3030cc4a6ff928da0ac57453189e53e872b594c840b31"
+      }
+    }
+  },
+  "takes": {
+    "moving": "810c8167896ec0c935a60c5f06796745d435000239f708dae94e32d933d22a70",
+    "fixed": "912ba15b5f52dde97ae8d1f6adfcef4577eea75211d0ea139267cc67a75de714",
+    "detail": "02e978dfda12cacfdce01cc8c939def4cdd615c36dd681cdc205ecd049fc54fb"
+  },
+  "launches": {
+    "u1-moving-60-half": {
+      "build": "unreal",
+      "camera": "moving",
+      "width": 1920,
+      "height": 800,
+      "cap": 60,
+      "timeout_s": 300,
+      "timing": false,
+      "last_module": "CascadeRuntime"
+    },
+    "u2-moving-60-half": {
+      "build": "unreal",
+      "camera": "moving",
+      "width": 1920,
+      "height": 800,
+      "cap": 60,
+      "timeout_s": 300,
+      "timing": false,
+      "last_module": "CascadeRuntime"
+    },
+    "preload-1": {
+      "build": "unreal-preload",
+      "camera": "moving",
+      "width": 1920,
+      "height": 800,
+      "cap": 60,
+      "threaded": true,
+      "settle": 3,
+      "timing": true,
+      "blinks": [
+        6,
+        5
+      ]
+    },
+    "preload-2": {
+      "build": "unreal-preload",
+      "camera": "moving",
+      "width": 3840,
+      "height": 1600,
+      "cap": 60,
+      "threaded": true,
+      "settle": 3,
+      "timing": true,
+      "blinks": [
+        6,
+        5
+      ]
+    },
+    "preload-3": {
+      "build": "unreal-preload",
+      "camera": "moving",
+      "width": 3840,
+      "height": 1600,
+      "cap": 60,
+      "threaded": true,
+      "settle": 3,
+      "timing": true,
+      "blinks": [
+        6,
+        5
+      ]
+    },
+    "preload-4": {
+      "build": "unreal-preload",
+      "camera": "moving",
+      "width": 1920,
+      "height": 800,
+      "cap": 60,
+      "threaded": true,
+      "settle": 3,
+      "timing": true,
+      "blinks": [
+        6,
+        5
+      ]
+    },
+    "preload-5": {
+      "build": "unreal-preload",
+      "camera": "moving",
+      "width": 3840,
+      "height": 1600,
+      "cap": 60,
+      "threaded": false,
+      "settle": 3,
+      "timing": true,
+      "blinks": [
+        5,
+        6
+      ]
+    }
+  }
+}

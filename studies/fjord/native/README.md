@@ -1,0 +1,264 @@
+# The Fjord on Vulkan
+
+A Linux [Phase II study](../../../ROADMAP.md#ii--prove). Watch the inlet indefinitely, direct a passage or record it at a known instant. The executable draws the sky, water, terrain, crows and reflections locally. It opens ordinary Wayland windows. CrowbarOS retains control of idle, sleep and authentication.
+
+## Build
+
+Start with the [flight study build](../FLIGHT.md) through `source/river/make.sh`. Keep its working copy of the [Blender scene](../README.md) outside Git. The packer reads the exported images, meshes, tracks and cloud volume in `drafts/river`.
+
+Use a current stable Rust toolchain, C and C++ build tools, Python 3, glslc and the SPIR-V Tools executables spirv-opt, spirv-dis and spirv-val. The player needs Vulkan with 8192-pixel textures, 4× MSAA for the default foreground and the Wayland client libraries for a window. The build compiles the shared flight modules and shader sources into the executable. No browser, Node, Blender or network access is needed to play.
+
+Run from this directory, with `SCENE` set to the working copy that contains `drafts`.
+
+```sh
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --release --locked
+cd target/release
+python3 ../../assets.py "$SCENE/drafts/river" Fjord.pack
+./fjord inspect
+./fjord --cue encounter
+```
+
+Keep the executable beside its matching pack or supply `--pack PATH`. The decoder checks sizes, bounded decompression, names and individual asset digests. Check both files against a trusted build record before use. Embedded digests detect damage and cannot authenticate a publisher.
+
+The Witness and the near rock use centroid interpolation. At a partially covered pixel, the lighting and feather coordinates come from inside the triangle. Naga 31.0.1 can reset that choice to the pixel centre when it infers perspective interpolation from SPIR-V. The build checks the locations on both sides of each shader pair. The native loader restores them before wgpu validates the program.
+
+## Watch
+
+Without a cue, the player picks up the inlet clock. A cue can stage a local event or choose a lens and starting time. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
+
+Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moonlight. **Space** releases the hold and lets the flight continue. Add `--locked` to watch from shore. The camera stays there when the birds move.
+
+| Keys | Direction |
+| --- | --- |
+| Space, F, Esc | Pause, toggle fullscreen on one window, leave |
+| ←, → | Move back or forward thirty seconds, including while paused |
+| H | Keep the last picture sent to this window when `--bookmarks` is enabled |
+| C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
+| 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
+| 4, 5 | Both eyes, Catchlight |
+| 6 | The Answer |
+| G, O, E, P | The Great Crow, The Awakening, The Eclipse, The Passage |
+| A, W, R, L | Fly alongside, meet the Witness, perch, land |
+| Z, Q | Approach the lookout, study the profile |
+| B, K, J, S, X, Y, U | Last Bird, Leviathan, Cove, treeline, crosswind, Narrows, Divide |
+| V, T, I | Feather, Stillness, Inversion |
+
+```sh
+./fjord --fullscreen --cue awakening --at 7
+./fjord --locked --cue gathering --seed 2
+./fjord --gentle --dim --fps 30
+./fjord --adaptive --cue gathering
+./fjord --span --idle
+```
+
+Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter would have to stop the process at lock. A renderer failure simply ends this client.
+
+Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
+
+With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
+
+### From the ledge
+
+```sh
+./fjord --cue lookout --moment 387022
+./fjord --cue lookout --moment 387022 --locked
+./fjord --cue profile --moment 45694
+./fjord --cue profile --moment 8308 --gentle
+```
+
+[Lookout](../lookout/README.md) begins with the same twelve seconds of gestures as the Blender, Unreal and Godot cameras. The shot continues in [the living inlet](../FLIGHT.md#from-the-ledge). The fixed view shifts focus as the crow departs. The first two commands meet a bank on its own schedule. Expect The Great Crow at about 1 minute 50 seconds, with a close pass sixteen seconds later. Use `--natural` to leave out the transformation.
+
+A longer landing or rest can become a close view on the [ordinary clock](../FLIGHT.md#a-return-on-the-clock). Try the first command for a landing, a glance towards the water and a departure. The second sets a stationary lens on the same ledge before the arrival. Change `267` to `25409` in either command to follow the turn into the wing by moonlight. Each visit continues into the ongoing flight.
+
+```sh
+./fjord --moment 267
+./fjord --cue lookout --locked --moment 0 --at 267
+```
+
+For [The Awakening](../../../SPECTACLES.md#the-awakening) in amber light, start fourteen seconds before the flock turns to look at the shore. Use the second command to watch from the rock. Add `--span` to follow the birds across the desk, or `--natural` for the same evening without the transformation.
+
+```sh
+./fjord --moment 386529.55
+./fjord --cue lookout --locked --moment 0 --at 386529.55
+```
+
+### Follow the light in the eyes
+
+[Watch all four views](../trial/screening/README.md#follow-the-light) or start directly in the player. Use **4** for the low brow and both eyes. Use **5** to see the crows that carry the first reflection. When the eyelids close, the lens draws back to include both eyes. Start again with the other key for the same evening at the same speed.
+
+```sh
+./fjord --cue gaze
+./fjord --cue catchlight --span
+./fjord --cue catchlight --at 12 --paused
+./fjord --moment 386529.55 --locked
+```
+
+The last command holds a wide view at the inlet. All four commands use the same weather and flock. The camera moves in and out over 24 seconds and leaves the view wide until the next Awakening. The choice of lens persists when the weather changes and in a saved moment. Use **0** to let the world choose its usual cameras. Fixed, gentle and ordinary flight settings take precedence over both close views.
+
+As the face fills the screen, the player draws up to 38,170 articulated birds into one shared colour and depth buffer. Each bird changes its drawing method once on the way in and once on the way out. The distant flight path still controls the position, wingbeat and shadow. The extra depth and colour samples can raise the cost of the shot, especially on a large canvas.
+
+### The Answer
+
+Press **6** for a sunset on the world clock. A crow touches down at 00:10.17. Look for the brief turn towards you at 00:18.40. When the flock gathers at 02:13.15, look for the same line from the brow to the bill. At 02:14.50 both eyes blink. The evening continues past the turn.
+
+```sh
+./fjord --cue answer --fullscreen
+./fjord --cue answer --span
+./fjord --cue answer --at 18.4 --paused
+./fjord --cue answer --at 133.15 --paused
+./fjord --cue lookout --moment 0 --at 1810528 --locked
+```
+
+The last command puts a stationary camera beside the rock. Locking the moving view with **C** gives the wider inlet without the perch. **N** leaves the landing in the moving view and keeps the birds in ordinary flight. **M** holds a quiet, slower view over open water. For a browser, see [the flight controls](../FLIGHT.md#watch).
+
+### Keep a moment
+
+Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is 14.4 world seconds in gentle mode. **0** rejoins the current world clock.
+
+For a repeatable example, start with an empty `moments` folder or let the player create it. Press **H** while the Witness is paused, then **Esc**. The second command starts thirty world seconds earlier. The last two commands open the saved instant and render a still.
+
+```sh
+./fjord --bookmarks moments --moment 387108 --at 40.25 --paused
+./fjord --replay moments/Fjord-387148.25-1.json --at -30
+./fjord --replay moments/Fjord-387148.25-1.json --paused --span
+./fjord still --replay moments/Fjord-387148.25-1.json --output wing.png
+```
+
+The player writes a bookmark only when you press **H**. If a file already has the same name, the new one gets a different suffix. Keep the matching scene pack and player. The [bookmark](src/bookmark.rs) records a world time, cue and seed, camera and comfort settings, canvas dimensions, rendering detail and digests of the pack, choreography and shaders. An undirected flight omits the session start time. A world time can still correspond to a real date. When a view uses the selected panel to frame the Witness or a flock formation, the file includes that rectangle on the canvas. That can reveal the size and position of one panel. The file omits desktop pixels, paths and monitor identifiers. Idle previews always dismiss on a key and cannot save bookmarks.
+
+The saved time belongs to the last picture submitted to the focused window. The compositor may still be presenting an earlier one. For a precise choice, pause and wait for the picture to settle before pressing **H**. Live replay fits the current displays. `still` and `record` default to the saved canvas as one continuous view. They keep a saved portrait rectangle on that canvas. A different canvas size resets the framing. Use `--size` for another framing or [select a panel](#capture-one-panel-at-its-own-resolution). On a different GPU the pixels may vary.
+
+`--at` shifts the saved time in world seconds. Playback runs forward from the chosen instant. The file supplies `--cue`, `--moment`, `--seed` and `--detail`. You can still add `--locked`, `--gentle`, `--dim` or `--natural` when reopening a flight. See the [private Wayland replay check](../trial/README.md#replay-a-bookmark).
+
+### Background detail
+
+`--detail full` is the default. Medium increases the cloud sampling stride by one pixel and scales the reflection dimensions to 75%. Low increases the stride by two, halves the reflection dimensions and scales the distant buffer to 80% per axis. The population, near geometry, output dimensions and foreground samples stay the same.
+
+With `--adaptive`, two consecutive seconds of frame budgets above 93% load lower detail by one step. Eight below 57% raise it again. Live playback compares CPU preparation with GPU scene time when timestamps are available and uses the longer time. Recently active windows share the budget. The benchmark measures serial work through GPU completion and keeps its requested rate. The detail column records each frame’s setting.
+
+If low detail still exceeds that threshold, live playback doubles the shortest frame interval, down to 30 fps. A slower requested rate or panel keeps its own limit. To step back up, the work must fit within 76% of the *faster* budget for eight consecutive seconds. The player restores cadence before detail. A change to the fastest available rate resets the interval limit. The world clock keeps running throughout. These thresholds are experimental. They do not set a power policy.
+
+Use `--stats` to see `target_ms` per panel. The [load and recovery check](../trial/README.md#load-and-recovery) changes the cost of a frame during a single flight.
+
+## Compose
+
+With `--fullscreen`, the compositor chooses the display for one window. If the desktop has one output or all available outputs share a size and scale, the player uses that geometry for its first picture, including rotation and fractional scale. If the outputs disagree or the geometry is unavailable, the requested window size is the starting point until the compositor configures the surface.
+
+`--span` opens a fullscreen view per advertised output. Before the first frame it reads the active modes, orientations and logical output sizes. It estimates the initial scales in 120ths from the longer axis. If the compositor omits the logical size, the integer output scale is the fallback. Surface scale changes take precedence as soon as they arrive. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Each has a deadline based on its reported refresh rate and the playback cap. Views ready at the same instant share one set of distant birds, shadows and reflections. The view with the shortest frame budget goes to the compositor first. When a display leaves, the remaining windows keep their frame counters and flight clock. Each requests fullscreen on its own output again, and the player fits the panorama to the surviving views. The study has no physical monitor calibration or independent worlds.
+
+For a manual layout, give the full virtual canvas and one crop per monitor in left-to-right order, then top-to-bottom for equal horizontal positions. Coordinates start at the upper left. Uncovered areas stay black in a capture. A changed monitor count falls back to automatic layout.
+
+```sh
+./fjord still --cue great --at 9.6 --size 7680x2160 \
+  --panels 3840x2160+0+0,3840x2160+3840+0 --output pair.png
+./fjord still --cue gathering --at 40 --size 5336x2560 \
+  --panels 3840x2160+0+200,1440x2560+3896+0 --output mixed.png
+```
+
+At native scale, shaders sample neighbouring pixels in groups of two by two. A crop starting an odd number of columns from the left or rows from the bottom can change which pixels share a group. The player draws an extra column or row on those edges, then removes it before display. A panel at the texture limit skips the extra pixel on that axis. Panels with different pixel densities keep their own sampling grids.
+
+### Frame the Witness across displays
+
+With `--span`, spontaneous close views, **Z** and **Q** put the portrait on the panel with most room for the 2.4∶1 camera. The player compares the width available at each panel’s height in common canvas units. For a tie, it prefers the panel nearest the centre of the desk, then the one farther left, then the upper one. All outputs use this choice even if only one is ready to draw. The shore and the rest of the flock continue across the desk.
+
+For `still`, `record` and `track`, choose the rectangle explicitly with `--portrait-area`. It can frame a scheduled visit at any point in a recording, even long after a directed shot ends. Use the same rectangle for every crop. Keep `--panels` for the part of the picture to draw or count.
+
+The Great Crow turns with its eye and bill in the sky above the ridge. In The Awakening the flock adjusts its distance and height to keep both eyes, the brow and the bill together. On an uneven pair, if the wider panel starts below the flight, the flock can take the high line on the tall side. On a stack with a gap the flock takes the upper sky. The Witness banks on the selected panel in The Stillness. The camera can stay fixed through all three passages. Birds still cross from panel to panel as they enter and leave. A bookmark keeps the panel for the whole affected flight, including the approach and departure.
+
+For example, these two commands frame the head on the wider panel and record the whole composition and the narrow panel separately.
+
+```sh
+./fjord still --cue profile --at 5.65 --size 3840x1350 \
+  --portrait-area 2400x1350+0+0 --output full.png
+./fjord still --cue profile --at 5.65 --size 3840x1350 \
+  --portrait-area 2400x1350+0+0 --panels 1440x900+2400+0 \
+  --panel-size 1440x900 --output landscape.png
+```
+
+Without a selected or bookmarked area the camera composes for the aspect ratio of the whole canvas. A portrait area from a large live wall can exceed the capture limits. For a smaller reproduction, scale the canvas and the rectangle together.
+
+### Capture one panel at its own resolution
+
+For a single PNG or RGBA stream, add `--panel-size` to `still` or `record` with one rectangle in `--panels`. The full canvas still directs the camera, clouds and flock. Only that rectangle is drawn to the output image. Specify the panel’s pixel size after rotation. Keep its proportions consistent with the crop. For a movie, give FFmpeg the panel size as its input resolution.
+
+Consider a 5K centre screen at scale 2 between two portrait panels at scale 1.25. Each 1440 × 2560 side screen covers 2304 × 4096 pixels in a 9728 × 4096 canvas. At the same moment, the following commands draw the right panel at 1440 × 2560 and the centre at 5120 × 2880.
+
+```sh
+./fjord still --moment 387108 --at 40.25 --size 9728x4096 \
+  --panels 2304x4096+7424+0 --panel-size 1440x2560 --output right.png
+./fjord still --moment 387108 --at 40.25 --size 9728x4096 \
+  --panels 5120x2880+2304+608 --panel-size 5120x2880 --output centre.png
+```
+
+Without `--panel-size`, a capture keeps the original canvas dimensions, including the black gaps outside the selected rectangles.
+
+## Capture and measure
+
+The capture path outputs SDR. Recording advances one frame per time step and may take longer than the resulting film. Add `--locked` for a fixed view. For a clean 38.4-second comparison with the Blender shot, use the same seed and time range.
+
+```sh
+./fjord record --size 3840x2160 --cue encounter --fps 60 --frames 2304 |
+  ffmpeg -f rawvideo -pixel_format rgba -video_size 3840x2160 -framerate 60 -i pipe:0 \
+    -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p' \
+    -c:v libx264 -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 encounter.mp4
+./fjord bench --size 3840x2160 --cue gathering --at 36 --warmup 120 \
+  --frames 480 --uncapped > bank.csv
+./fjord track --size 3840x2160 --cue gathering --at 36 --frames 480 > paths.jsonl
+./fjord track --size 3424x2560 --cue great --moment 691 --at 8.6 --fps 12 --frames 25 \
+  --panels 1920x1080+0+1480,1440x2560+1984+0 --portrait-area 1920x1080+0+1480 > joined.jsonl
+./fjord --cue encounter --stats --timings windows.csv
+./fjord --span --timings queue.csv --feedback presented.csv
+```
+
+- `bench` times serial submissions with completion readback. It repeats the opening after warmup. The first interval is measured from trial start. GPU timestamps span the first to last scene pass where supported. Planning and submission times cover CPU work before waiting for completion. The uncapped trial still samples world time at the specified fps.
+- `--timings` records per-window calls to present, in session-relative milliseconds. The separate `world_s` field keeps the exact world time used to draw that picture. To render it again, keep the same cue and moment and use their elapsed world seconds (`world_s` minus `--moment`) for `--at`. `--feedback` requests presentation times from a Wayland compositor supporting `wp_presentation`. Use a separate new file for each stream. Match the panel, frame and submission fields. The compositor may discard frames or return the reports out of order. A frame still pending at exit can have no answer. Presentation times use nanoseconds relative to the first answer. The protocol also reports refresh in nanoseconds and [presentation flags](https://wayland.app/protocols/presentation-time#wp_presentation_feedback:enum:kind). A zero refresh means no prediction. A virtual compositor cannot establish physical scanout.
+- `track` evaluates the same course functions in a compute pass. A sample contains the instance index, world XYZ, normalized screen XY and an identity check. Pair the index with its band seed. Counts describe flock centres inside the panels before opacity, terrain, overlap and occlusion. The near articulated cast and reflected copies are excluded.
+- In The Awakening, the band with `kind` 8 includes `gaze.world`, the camera rectangle, and counts in `gaze.total` and `gaze.views`. Each counts the two eyes separately, the brows together and the whole bill. The views follow the order of `--panels`. `gaze.articulated` counts paths drawn with the close mesh before clipping or occlusion. Those paths are part of the same flock total. A centre in a gap contributes only to the total. The [dusk check](../trial/README.md#keep-the-flock-on-one-screen) follows those birds through the turn and blink.
+- The foreground uses four samples by default. `--single-sample` uses one. The shared flock buffer is capped by device limits and 26.6 million pixels. Its dimensions are recorded separately from the output.
+
+### Follow a wing through an exposure
+
+A still or recording normally draws one instant per frame. `--exposures` asks for 2 to 256 instants and `--shutter` sets the angle in degrees, greater than zero and at most 360. The default angle for multiple samples is 168 degrees. The [shutter](src/shutter.rs) draws the entire flight at the midpoint of each equal slice of the exposure, centred on the requested time. It averages [linear light](src/shutter.wgsl) on the GPU and reads back one sRGB picture. It costs two extra RGBA32F textures per output, or 32 bytes per rendered pixel. Check available graphics memory before a large recording.
+
+The duration in seconds is `angle / (360 × fps)`. At 60 frames per second a 90° shutter covers 1/240 second. Gentle mode advances the world at 48% speed within that interval. The first sample can precede the selected time. The foreground antialiasing setting is independent. The live view and benchmark draw one instant per frame.
+
+Watch the push from the stone at one sixth speed. The player samples 360 pictures per world second. FFmpeg presents them at 60 per second. The result runs for fifteen seconds. For the fixed camera add `--locked` and use 32 exposures. For the close view add `--locked`, choose `--cue profile` and use 64 exposures.
+
+```sh
+./fjord record --size 3840x1600 --cue lookout --moment 45694 --at 33.75 \
+  --fps 360 --frames 900 --exposures 24 --shutter 126 |
+  ffmpeg -f rawvideo -pixel_format rgba -video_size 3840x1600 -framerate 60 -i pipe:0 \
+    -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p' \
+    -c:v libx264 -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 stroke.mp4
+```
+
+The [shutter check](../trial/test_shutter.py) records the constituent instants at a higher sampling rate and computes the expected light independently in NumPy. It covers the first downstroke, gentle motion, gaps between panels and a resampled crop. Run it from the trial directory with absolute paths.
+
+```sh
+FJORD_NATIVE="$PLAYER" FJORD_PACK="$PACK" python3 -m unittest test_shutter
+```
+
+## Check a build
+
+The [engine trial](../trial/README.md) compares the three Vulkan renderers under the same conditions. Build a [screening](../trial/screening/README.md) to compare films and stills with Blender and inspect display joins.
+
+From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
+
+```sh
+cargo fmt --check
+cargo clippy --release --locked --all-targets -- -D warnings
+cargo test --release --locked
+python3 -m unittest test_compile
+player="$CARGO_TARGET_DIR/release/fjord"
+pack="$CARGO_TARGET_DIR/release/Fjord.pack"
+python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
+python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
+python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
+```
+
+The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
+
+## Credits
+
+*The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.

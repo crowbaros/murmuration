@@ -1,0 +1,421 @@
+{
+  "source": "c188f9b92b36009778bc559bd6d658ce7f1ec24a",
+  "lid_analysis": "300c6e79e43060bdb864f9a9422aa8fc53ce2beb",
+  "engine": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+  "release": "4.8.stable.official.6b1d9928d",
+  "rendering": "Vulkan Forward+",
+  "asset_inputs": {
+    "Witness.fbx": "0cc70694fbe33fb34ab824cd8d98e0e05d75998cc616fc05689a7908d6e8c6c1",
+    "Stone.fbx": "07ba191876a601a03fc7685cc5e08f9dd060155ab926e7577d01f071fde03110",
+    "Firth.fbx": "dab01a16b68e65a60caac12f9aa2da7790a746e41299c1bfd8e81dc01958ac10",
+    "Horizon.fbx": "4562bc4789bbcc2a43129947cb97b71ccd322abb4a3cf77178d632ce2a918408",
+    "Banks.fbx": "1457e74581f9c425a773bb046adaa962de258cfdab0c5f74be29764d554343da",
+    "Filaments.png": "291727041333532b1dca93382b4c9f99cb01c748db7ab00ddd05ffb693e6cc3f",
+    "North.png": "7af0f4caa246ca409eea9e4a15d0b529430871de8c5dc51c85b8a997f8751648",
+    "Slate.png": "67a63a2a85f69be103de7cf59e15de197882591901af383927bd9e454d2c44c0",
+    "Gneiss.png": "ae0aa46567e26c3c850c0df9fa830dca7fb7f3fb957b4a31e1c44bc09c4aa817",
+    "Shale.png": "808767de2a92e78b8744ba646bdcaed011cb0314b3497369d54be7ebd462c4d0",
+    "Ripples.png": "bd37287368667c4a213e23dfbaaa861bab95b3bd599c51dda7f0dd274939bf7a",
+    "Snowline.png": "11b5bffb58839eda118241a621cc6a33f81bdaee940e2b9388ec6819670f23b7",
+    "Skylight.hdr": "47d9517987086e51d2a92dd368206174aa5cffb2c2985a74af529a6d808c777c"
+  },
+  "art_project": {
+    "Lookout.tscn": "79ace47b9507b6e30b55aa8685dcf3bdad3d35e606bce51e344bb73586728010",
+    "art/Banks.fbx": "1457e74581f9c425a773bb046adaa962de258cfdab0c5f74be29764d554343da",
+    "art/Banks.fbx.import": "5a73c798d83ad76178b123b3cbef12d2f561027e5ec76d9f2b896a3d1eadfb97",
+    "art/Filaments.png": "291727041333532b1dca93382b4c9f99cb01c748db7ab00ddd05ffb693e6cc3f",
+    "art/Filaments.png.import": "54ec80f7365d9b001eea3888ae8516dc23053d39f33edb7584c7eb2725c4f48b",
+    "art/Firth.fbx": "dab01a16b68e65a60caac12f9aa2da7790a746e41299c1bfd8e81dc01958ac10",
+    "art/Firth.fbx.import": "7968682d5df8e3d277bfec7894c6c5bdedccddd06b40730e1664af9d2654003d",
+    "art/Gneiss.png": "ae0aa46567e26c3c850c0df9fa830dca7fb7f3fb957b4a31e1c44bc09c4aa817",
+    "art/Gneiss.png.import": "853f86978276a61171a5fbd795cd104670e11cf11532a784bef200c11ec13814",
+    "art/Horizon.fbx": "4562bc4789bbcc2a43129947cb97b71ccd322abb4a3cf77178d632ce2a918408",
+    "art/Horizon.fbx.import": "310896ec65db1e5535ba65a1aea8b992cf3dfc1a0f4a3b3ec6baeb8f409f082e",
+    "art/North.png": "7af0f4caa246ca409eea9e4a15d0b529430871de8c5dc51c85b8a997f8751648",
+    "art/North.png.import": "a78bcc58e59f33b99fc39d98227979454a5bf28a80079b3a3504509b82fc47dd",
+    "art/Ripples.png": "bd37287368667c4a213e23dfbaaa861bab95b3bd599c51dda7f0dd274939bf7a",
+    "art/Ripples.png.import": "4a2a96f00c7f203fd9385a80d53a0b21e2c3c36ed7efdc3ed12073e7ed072b80",
+    "art/Shale.png": "808767de2a92e78b8744ba646bdcaed011cb0314b3497369d54be7ebd462c4d0",
+    "art/Shale.png.import": "73cd0066d97057090580d800a04af4bbea6804d29eb826456332071f9db4a60e",
+    "art/Skylight.hdr": "47d9517987086e51d2a92dd368206174aa5cffb2c2985a74af529a6d808c777c",
+    "art/Skylight.hdr.import": "ca8ea7b4642168f223b84ba67fd914955dcfdf9d3cdb6ce66f95ae31632c965d",
+    "art/Slate.png": "67a63a2a85f69be103de7cf59e15de197882591901af383927bd9e454d2c44c0",
+    "art/Slate.png.import": "dcc504943ec3a8d7b73fcb334eb626c468aa7cf746e39a554edeeb643c0c560c",
+    "art/Snowline.png": "11b5bffb58839eda118241a621cc6a33f81bdaee940e2b9388ec6819670f23b7",
+    "art/Snowline.png.import": "807646e4372bcf0b8a08e61e3d92818e34706eaca23c437e647e7ee5a9edb2e3",
+    "art/Stone.fbx": "07ba191876a601a03fc7685cc5e08f9dd060155ab926e7577d01f071fde03110",
+    "art/Stone.fbx.import": "a69df99405ee057c19e82ea359ee38c0069667e239ae9c903c2ece84377ea45b",
+    "art/Witness.fbx": "0cc70694fbe33fb34ab824cd8d98e0e05d75998cc616fc05689a7908d6e8c6c1",
+    "art/Witness.fbx.import": "28093571a74918f7fdbbdb8a35ecdeb545b807be8a5a06f3a008d99c432b9ecf",
+    "geometry/Banks.res": "54d489c7be9b0cb6f245a7cca8bfd1c70bc2ec3d664b231994cb48b9d2cf51c8",
+    "geometry/Firth.res": "bc47556ea29eb93b4fac744ac0075f0ffca4547691d4de903f2cf5cb1d91b45f",
+    "geometry/Horizon.res": "c8936b550f17877a146ebf0a49631892063b770c2edd55d3cf40c3b3b45d1c80",
+    "geometry/Stone.res": "a66597ca7ccb386d3e9dea46d481548371acc0d0aacffd2d6a3ed9a09f94fc33",
+    "geometry/Witness.res": "e03b177b9089ef7bcf6baeedbcf42a50d772c2b0dbfbd89777d6480f4927bdeb",
+    "lookout.gd": "f7cfc7dc76cae519f3ef4e7ebf4106e89ca392d9086dedc10d54090b1da2edad",
+    "lookout.gd.uid": "bef87ad62a91ece284f7dd9140d41934c2c4db069b3e2010c631ddd110d96375",
+    "project.godot": "677b487a809e5597e702cd49c9a1977366a36005c653d707014a84288c50bc48",
+    "surfaces/Bill.tres": "cda22a53e666d260a6af96bee5df7b01ac96f854f2bfc632c7737105b024e51e",
+    "surfaces/Eye.tres": "afe87233ac5b6ec2ddb17591ed9ab1cb95366fc862dd833a62c23b4546804a4a",
+    "surfaces/Fells.tres": "dd538ec49c86187fa6cb7d57891e2aa4286130a9310517f7eb18e62c6f8167ae",
+    "surfaces/Firth.tres": "b92866fd92fbb7b04fbc790e7a71912d811e121854cb2a2618d1d6dcd3fcf55b",
+    "surfaces/Flights.tres": "941f3ed728bd00cfd37e1d5840d7476b0950b0c0a2a736e6b1b0303f8613e485",
+    "surfaces/Grove.tres": "f49b3ee8146a8111c4c793c9f68355ed684bc1c8d9b84be6621f23b39dbd15f5",
+    "surfaces/Horizon.tres": "9f303cc2dcdda9328b29bb6e98eca0a48aec5e294f03d10ace4f550704b5a7d2",
+    "surfaces/Ice.tres": "9dd3c535d2d35424d4fbf87551b0006abfb30d7eab5c77685009109ea92555fc",
+    "surfaces/Legs.tres": "8209f1d0a61ed9d3886bab7fdf8224d8149dcbb8415a75004e673a1d0b88b85f",
+    "surfaces/Mantle.tres": "685ef1c6635a771dea55e84e298dbd58fa3092f79eb3206109e6f713b082828b",
+    "surfaces/Orbit.tres": "4bd1c16ac926c407ab4f1ba9f263e8d59927dbb36a9039fca19319092d2eb95c",
+    "surfaces/Stone.tres": "38ba969f13909122a6c648666ffe695f9ea3df14c233d0b6eff9fca5f1d42d00",
+    "surfaces/bill.gdshader": "3defc2e3aae0191af2da7423e4e2119871e84b0c4b7c34962247bcff77aaf3ee",
+    "surfaces/bill.gdshader.uid": "4da6a1a9ce3b1f8571dadef4f25eef156d65db5d59775fffc6b239ca5341e4bd",
+    "surfaces/cloud.gdshader": "45e901be744fd70c47cb7c986a92bd6761e4c0cabb4651ae7eb2d5fd6552b265",
+    "surfaces/cloud.gdshader.uid": "70b5d0b722149ba32394ddafc4f589bf16e93df7e4769936f6be66568de21c33",
+    "surfaces/inlet.gdshader": "43765995fb30da1f94c4f1f95efa86167112df04eaa0759b1a45b3e02fada97a",
+    "surfaces/inlet.gdshader.uid": "af8967cc914933890be69dc9750edf97d6ddbdec9bec1f3e6b1a388b13db42f4",
+    "surfaces/iris.gdshader": "3d4b7294405f57cdfd6cf92a1e8b1a842d736c98391da0edab3321d474d6c8bc",
+    "surfaces/iris.gdshader.uid": "3f94dc2140ababa23b2e06dca4a7cef2af5b9ed77661a38f8c9dcbfbf8fef9ef",
+    "surfaces/ledge.gdshader": "acb6343400602800ffda3649293da00eec1ab0ee352edace6d78fb65dc5e3288",
+    "surfaces/ledge.gdshader.uid": "e49ba58459a8de1a7868b117ea638beb95442fc9aa501addf273b5c5649c35b5",
+    "surfaces/quills.gdshader": "6c3f7d531c0e77a517f28163eba2d08e40476eb1cf66fe1e236fa283079e83f0",
+    "surfaces/quills.gdshader.uid": "bdbf39346f1876775f8711f4856f12cf288df60c4929de2a9bc1893c4bae71c3",
+    "surfaces/ridge.gdshader": "dd8e98231f2da223ec76da74c32610048adbadd75d467dcf4a0b162522285876",
+    "surfaces/ridge.gdshader.uid": "9f63830b6db9b30a499ee5e985c6bbf619e85e53b5767b32dd9eff7fccc96696",
+    "surfaces/scutes.gdshader": "153096d4e902a7be26c138b07ca3d3e51f0e818c8ed9fe1f968f3d5f20056434",
+    "surfaces/scutes.gdshader.uid": "8bd7ef58ac175064ffa230f47ad4c1aa971bdd07acbac7536030a3fe7fc5c802",
+    "takes/Approach.tres": "2ebf4de919190eba63aa25827c0ceef6ba8a7873d3522ec91641b383a895c0ee",
+    "takes/Close.tres": "89d3ce20e6fa74eb6f7ba52d121c5c4fa03d9099c912a2a7bb20377580294d24",
+    "takes/Shore.tres": "3bf2e9d6edade43b9dd7f8c97ca92fa24b2312e99dda25fe42f183d0232241a2",
+    "tools/assemble.gd": "f7ab97a8e8693b32ab2c6649fd563f18811adcae2d0731d9fd0af96fda6babc9",
+    "tools/assemble.gd.uid": "8abc7d53fcf0f851b9c4a3d8dd518a002e5f1db47c8e7b4ab1450a73bf302758",
+    "tools/gesture.json": "ebe866fa81b971c3152112e7fc722f067fb8986a0440b7963604f03cf99fc692",
+    "tools/picture.gd": "6db8f406c3cef1bf85edf55ca04a8c7936f72c9780921329352643d7d033e11f",
+    "tools/picture.gd.uid": "63b239a865dc4e6d684b9c39f00542903f408a44cd384b3cccd5a16f154d9d76",
+    "tools/sample.gd": "5ed7ef64fceae3b8c9037316d8cfe9af399f0934a735e85a5bf34ca9cabd5056",
+    "tools/sample.gd.uid": "f189d6d13480460b5e14d7416817c3676583aba6dd1c3dd5b5e8093d0c154edc"
+  },
+  "on_screen": {
+    "manifest": "bce090f9980dbee5cc0e194c6a449da2138312a75d20cbc8bea11c148f36d29c",
+    "observer": "9e0b5a038b7288f4e4d4cb35e01a346d856940d3eaad27f47e8d269900a1cc0c",
+    "script": "654d952517daf27be8c757bf2196e5de5133b3fc3f282c6e35a4c126023f2747",
+    "extension": "af5e58af3a63286563d2b7d77763ac4508ba425ce29419c3714ceb7f8658d318"
+  },
+  "gesture": {
+    "samples": 721,
+    "repeated_marks": [
+      559,
+      99,
+      700,
+      190,
+      339
+    ],
+    "per_take": 726,
+    "pose_sha256": "90e95e8dc4b0a0e9b0a99a0b99b82d0ebf1ee582530eb28aff622cf112503858",
+    "maximum_errors": {
+      "Approach": {
+        "position_mm": 0.006152717222344995,
+        "direction_deg": 0.0005836036004869406,
+        "lens_deg": 5.083240984049553e-05,
+        "focus_mm": 0.005927952433634753,
+        "blink": 8.076881444885053e-06,
+        "drift_s": 3.496805831559868e-07,
+        "bone_mm": 0.017399929762431602,
+        "bone_deg": 0.017432372165886466,
+        "key_mm": 4.477995889323595e-05,
+        "key_deg": 4.503472168721109e-05
+      },
+      "Close": {
+        "position_mm": 3.2041585493869845e-05,
+        "direction_deg": 3.7047736005169015e-06,
+        "lens_deg": 5.668746467790697e-07,
+        "focus_mm": 2.8133392331042284e-05,
+        "blink": 8.076881444885053e-06,
+        "drift_s": 3.496805831559868e-07,
+        "bone_mm": 0.017399929762431602,
+        "bone_deg": 0.017432372165886466,
+        "key_mm": 4.477995889323595e-05,
+        "key_deg": 4.503472168721109e-05
+      },
+      "Shore": {
+        "position_mm": 3.818862291453605e-05,
+        "direction_deg": 4.668562355531673e-06,
+        "lens_deg": 6.660032454419706e-07,
+        "focus_mm": 0.00011444091791573685,
+        "blink": 8.076881444885053e-06,
+        "drift_s": 3.496805831559868e-07,
+        "bone_mm": 0.017399929762431602,
+        "bone_deg": 0.017432372165886466,
+        "key_mm": 4.477995889323595e-05,
+        "key_deg": 4.503472168721109e-05
+      }
+    }
+  },
+  "edit": {
+    "stages": {
+      "initial": {
+        "Approach": [
+          5.65,
+          26.680442810058594,
+          0.18696562945842743,
+          0.12436077743768692,
+          1.7036263942718506
+        ],
+        "Approach_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "Close": [
+          5.65,
+          20.81542205810547,
+          0.23399999737739563,
+          0.24299998581409454,
+          1.0299999713897705
+        ],
+        "Close_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "Shore": [
+          5.65,
+          30.510236740112305,
+          0.1251000016927719,
+          0.02160000056028366,
+          2.2100000381469727
+        ],
+        "Shore_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "rim": [
+          1.2799999713897705,
+          -1.0199999809265137,
+          1.100000023841858,
+          -0.8399999737739563
+        ],
+        "wetness": 0.71
+      },
+      "edited": {
+        "Approach": [
+          5.65,
+          25.799999237060547,
+          0.18696562945842743,
+          0.12436077743768692,
+          1.7036263942718506
+        ],
+        "Approach_head": [
+          -0.04983200505375862,
+          0.08742678165435791,
+          -0.3977900743484497,
+          0.9119410514831543
+        ],
+        "Close": [
+          5.65,
+          20.81542205810547,
+          0.23399999737739563,
+          0.24299998581409454,
+          1.0299999713897705
+        ],
+        "Close_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "Shore": [
+          5.65,
+          30.510236740112305,
+          0.1251000016927719,
+          0.02160000056028366,
+          2.2100000381469727
+        ],
+        "Shore_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "rim": [
+          0.5299999713897705,
+          -0.9599999785423279,
+          1.2100000381469727,
+          -0.6800000071525574
+        ],
+        "wetness": 0.42
+      },
+      "reloaded": {
+        "Approach": [
+          5.65,
+          25.79999542236328,
+          0.18696562945842743,
+          0.12436077743768692,
+          1.7036263942718506
+        ],
+        "Approach_head": [
+          -0.049832072108983994,
+          0.08742693066596985,
+          -0.3977900743484497,
+          0.9119411110877991
+        ],
+        "Close": [
+          5.65,
+          20.81542205810547,
+          0.23399999737739563,
+          0.24299998581409454,
+          1.0299999713897705
+        ],
+        "Close_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "Shore": [
+          5.65,
+          30.510236740112305,
+          0.1251000016927719,
+          0.02160000056028366,
+          2.2100000381469727
+        ],
+        "Shore_head": [
+          -0.03905382379889488,
+          0.0627274289727211,
+          -0.3989924192428589,
+          0.9139721393585205
+        ],
+        "rim": [
+          0.5299999713897705,
+          -0.9599999785423279,
+          1.2100000381469727,
+          -0.6800000071525574
+        ],
+        "wetness": 0.42
+      }
+    },
+    "change_degrees": 3.1000168197501625
+  },
+  "recording": {
+    "version": "4.8.stable.official.6b1d9928d",
+    "initial_project": {
+      "Lookout.tscn": "510196f1a83feba71408878d819f4e13ac75dde5b9c12368c8141fd4476c1be2",
+      "art/Banks.fbx": "1457e74581f9c425a773bb046adaa962de258cfdab0c5f74be29764d554343da",
+      "art/Banks.fbx.import": "5a73c798d83ad76178b123b3cbef12d2f561027e5ec76d9f2b896a3d1eadfb97",
+      "art/Filaments.png": "291727041333532b1dca93382b4c9f99cb01c748db7ab00ddd05ffb693e6cc3f",
+      "art/Filaments.png.import": "54ec80f7365d9b001eea3888ae8516dc23053d39f33edb7584c7eb2725c4f48b",
+      "art/Firth.fbx": "dab01a16b68e65a60caac12f9aa2da7790a746e41299c1bfd8e81dc01958ac10",
+      "art/Firth.fbx.import": "7968682d5df8e3d277bfec7894c6c5bdedccddd06b40730e1664af9d2654003d",
+      "art/Gneiss.png": "ae0aa46567e26c3c850c0df9fa830dca7fb7f3fb957b4a31e1c44bc09c4aa817",
+      "art/Gneiss.png.import": "853f86978276a61171a5fbd795cd104670e11cf11532a784bef200c11ec13814",
+      "art/Horizon.fbx": "4562bc4789bbcc2a43129947cb97b71ccd322abb4a3cf77178d632ce2a918408",
+      "art/Horizon.fbx.import": "310896ec65db1e5535ba65a1aea8b992cf3dfc1a0f4a3b3ec6baeb8f409f082e",
+      "art/North.png": "7af0f4caa246ca409eea9e4a15d0b529430871de8c5dc51c85b8a997f8751648",
+      "art/North.png.import": "a78bcc58e59f33b99fc39d98227979454a5bf28a80079b3a3504509b82fc47dd",
+      "art/Ripples.png": "bd37287368667c4a213e23dfbaaa861bab95b3bd599c51dda7f0dd274939bf7a",
+      "art/Ripples.png.import": "4a2a96f00c7f203fd9385a80d53a0b21e2c3c36ed7efdc3ed12073e7ed072b80",
+      "art/Shale.png": "808767de2a92e78b8744ba646bdcaed011cb0314b3497369d54be7ebd462c4d0",
+      "art/Shale.png.import": "73cd0066d97057090580d800a04af4bbea6804d29eb826456332071f9db4a60e",
+      "art/Skylight.hdr": "47d9517987086e51d2a92dd368206174aa5cffb2c2985a74af529a6d808c777c",
+      "art/Skylight.hdr.import": "ca8ea7b4642168f223b84ba67fd914955dcfdf9d3cdb6ce66f95ae31632c965d",
+      "art/Slate.png": "67a63a2a85f69be103de7cf59e15de197882591901af383927bd9e454d2c44c0",
+      "art/Slate.png.import": "dcc504943ec3a8d7b73fcb334eb626c468aa7cf746e39a554edeeb643c0c560c",
+      "art/Snowline.png": "11b5bffb58839eda118241a621cc6a33f81bdaee940e2b9388ec6819670f23b7",
+      "art/Snowline.png.import": "807646e4372bcf0b8a08e61e3d92818e34706eaca23c437e647e7ee5a9edb2e3",
+      "art/Stone.fbx": "07ba191876a601a03fc7685cc5e08f9dd060155ab926e7577d01f071fde03110",
+      "art/Stone.fbx.import": "a69df99405ee057c19e82ea359ee38c0069667e239ae9c903c2ece84377ea45b",
+      "art/Witness.fbx": "0cc70694fbe33fb34ab824cd8d98e0e05d75998cc616fc05689a7908d6e8c6c1",
+      "art/Witness.fbx.import": "28093571a74918f7fdbbdb8a35ecdeb545b807be8a5a06f3a008d99c432b9ecf",
+      "geometry/Banks.res": "54d489c7be9b0cb6f245a7cca8bfd1c70bc2ec3d664b231994cb48b9d2cf51c8",
+      "geometry/Firth.res": "bc47556ea29eb93b4fac744ac0075f0ffca4547691d4de903f2cf5cb1d91b45f",
+      "geometry/Horizon.res": "c8936b550f17877a146ebf0a49631892063b770c2edd55d3cf40c3b3b45d1c80",
+      "geometry/Stone.res": "a66597ca7ccb386d3e9dea46d481548371acc0d0aacffd2d6a3ed9a09f94fc33",
+      "geometry/Witness.res": "e03b177b9089ef7bcf6baeedbcf42a50d772c2b0dbfbd89777d6480f4927bdeb",
+      "lookout.gd": "f7cfc7dc76cae519f3ef4e7ebf4106e89ca392d9086dedc10d54090b1da2edad",
+      "lookout.gd.uid": "bef87ad62a91ece284f7dd9140d41934c2c4db069b3e2010c631ddd110d96375",
+      "project.godot": "857ec4fde2b9553d68a4fd9f8f54591f47b676ca9a3c870b0ee9223474bc3b9a",
+      "surfaces/Bill.tres": "cda22a53e666d260a6af96bee5df7b01ac96f854f2bfc632c7737105b024e51e",
+      "surfaces/Eye.tres": "afe87233ac5b6ec2ddb17591ed9ab1cb95366fc862dd833a62c23b4546804a4a",
+      "surfaces/Fells.tres": "dd538ec49c86187fa6cb7d57891e2aa4286130a9310517f7eb18e62c6f8167ae",
+      "surfaces/Firth.tres": "b92866fd92fbb7b04fbc790e7a71912d811e121854cb2a2618d1d6dcd3fcf55b",
+      "surfaces/Flights.tres": "941f3ed728bd00cfd37e1d5840d7476b0950b0c0a2a736e6b1b0303f8613e485",
+      "surfaces/Grove.tres": "f49b3ee8146a8111c4c793c9f68355ed684bc1c8d9b84be6621f23b39dbd15f5",
+      "surfaces/Horizon.tres": "9f303cc2dcdda9328b29bb6e98eca0a48aec5e294f03d10ace4f550704b5a7d2",
+      "surfaces/Ice.tres": "9dd3c535d2d35424d4fbf87551b0006abfb30d7eab5c77685009109ea92555fc",
+      "surfaces/Legs.tres": "8209f1d0a61ed9d3886bab7fdf8224d8149dcbb8415a75004e673a1d0b88b85f",
+      "surfaces/Mantle.tres": "685ef1c6635a771dea55e84e298dbd58fa3092f79eb3206109e6f713b082828b",
+      "surfaces/Orbit.tres": "4bd1c16ac926c407ab4f1ba9f263e8d59927dbb36a9039fca19319092d2eb95c",
+      "surfaces/Stone.tres": "38ba969f13909122a6c648666ffe695f9ea3df14c233d0b6eff9fca5f1d42d00",
+      "surfaces/bill.gdshader": "3defc2e3aae0191af2da7423e4e2119871e84b0c4b7c34962247bcff77aaf3ee",
+      "surfaces/bill.gdshader.uid": "4da6a1a9ce3b1f8571dadef4f25eef156d65db5d59775fffc6b239ca5341e4bd",
+      "surfaces/cloud.gdshader": "45e901be744fd70c47cb7c986a92bd6761e4c0cabb4651ae7eb2d5fd6552b265",
+      "surfaces/cloud.gdshader.uid": "70b5d0b722149ba32394ddafc4f589bf16e93df7e4769936f6be66568de21c33",
+      "surfaces/inlet.gdshader": "43765995fb30da1f94c4f1f95efa86167112df04eaa0759b1a45b3e02fada97a",
+      "surfaces/inlet.gdshader.uid": "af8967cc914933890be69dc9750edf97d6ddbdec9bec1f3e6b1a388b13db42f4",
+      "surfaces/iris.gdshader": "3d4b7294405f57cdfd6cf92a1e8b1a842d736c98391da0edab3321d474d6c8bc",
+      "surfaces/iris.gdshader.uid": "3f94dc2140ababa23b2e06dca4a7cef2af5b9ed77661a38f8c9dcbfbf8fef9ef",
+      "surfaces/ledge.gdshader": "acb6343400602800ffda3649293da00eec1ab0ee352edace6d78fb65dc5e3288",
+      "surfaces/ledge.gdshader.uid": "e49ba58459a8de1a7868b117ea638beb95442fc9aa501addf273b5c5649c35b5",
+      "surfaces/quills.gdshader": "6c3f7d531c0e77a517f28163eba2d08e40476eb1cf66fe1e236fa283079e83f0",
+      "surfaces/quills.gdshader.uid": "bdbf39346f1876775f8711f4856f12cf288df60c4929de2a9bc1893c4bae71c3",
+      "surfaces/ridge.gdshader": "dd8e98231f2da223ec76da74c32610048adbadd75d467dcf4a0b162522285876",
+      "surfaces/ridge.gdshader.uid": "9f63830b6db9b30a499ee5e985c6bbf619e85e53b5767b32dd9eff7fccc96696",
+      "surfaces/scutes.gdshader": "153096d4e902a7be26c138b07ca3d3e51f0e818c8ed9fe1f968f3d5f20056434",
+      "surfaces/scutes.gdshader.uid": "8bd7ef58ac175064ffa230f47ad4c1aa971bdd07acbac7536030a3fe7fc5c802",
+      "takes/Approach.tres": "80e23796513170da5931170408724c268deb058c2f46143d5833ecb3996d65df",
+      "takes/Close.tres": "2ab41903c544e7119f6bf62210b139436ec88c510617591c00720bd107eb2cb5",
+      "takes/Shore.tres": "4249e94566e7ee4ba4b925ec01a5b51a647f1154950d4df9d3d1e4b93593c2b2",
+      "tools/assemble.gd": "599ce607541fe6cf87e7c2045cfc532985138eb397edbaac01bee5c62cb622e4",
+      "tools/assemble.gd.uid": "b88e53c9439acf3ba1dfe9092a154cf10856eab56dc8552d05970121e707d906",
+      "tools/gesture.json": "ebe866fa81b971c3152112e7fc722f067fb8986a0440b7963604f03cf99fc692",
+      "tools/picture.gd": "6db8f406c3cef1bf85edf55ca04a8c7936f72c9780921329352643d7d033e11f",
+      "tools/picture.gd.uid": "63b239a865dc4e6d684b9c39f00542903f408a44cd384b3cccd5a16f154d9d76",
+      "tools/sample.gd": "d572ca51350d36eaa463616346107848f8b7e2c465df562ea65575ec21598ed4",
+      "tools/sample.gd.uid": "05405014d6b338270bd1d6188ab1970db933bb26345b7ad8022c1efec0af21dc"
+    },
+    "sample_sha256": "90e95e8dc4b0a0e9b0a99a0b99b82d0ebf1ee582530eb28aff622cf112503858",
+    "clock_hz": 60,
+    "frames": 720,
+    "first_draws": 5,
+    "other_draws": 2,
+    "bill_at_1200": [
+      [
+        814,
+        95
+      ],
+      [
+        785,
+        106
+      ]
+    ]
+  },
+  "local_playback": {
+    "angles": 18,
+    "targets": 73,
+    "widths": [
+      320,
+      340,
+      360,
+      390,
+      425,
+      600,
+      640,
+      768,
+      900,
+      910,
+      986,
+      1024,
+      1100,
+      1280,
+      1440,
+      1800,
+      2560,
+      3440,
+      3840,
+      5120
+    ]
+  }
+}

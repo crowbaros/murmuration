@@ -1,0 +1,4 @@
+camera,track,fps,pictures,ticks_per_second,distinct_scrub_frames,revisits,blink_ranges,turn_degrees
+Approach,moving,60,720,24000,61,5,2,49.5792
+Shore,fixed,60,720,24000,61,5,2,49.5792
+Close,detail,60,720,24000,61,5,2,49.5792

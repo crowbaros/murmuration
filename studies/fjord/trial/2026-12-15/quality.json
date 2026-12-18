@@ -1,0 +1,86 @@
+{
+  "player": "b21518c012a58bd6d4b4ccd2f3f02381af47df34cccd51b004368f248ba4d701",
+  "pack": "9e772dbce3afeb49de4cc1548375f4bd1b402f322382ea14bcadfbd8ab5c18d7",
+  "cases": [
+    {
+      "test": "overload",
+      "target_hz": 240,
+      "canvas": "7680x4320",
+      "passes": [
+        {
+          "level": "Full",
+          "start": 0,
+          "count": 420,
+          "buffers": [
+            "6877x3868"
+          ],
+          "min_paths": 100075,
+          "max_paths": 100075,
+          "median_work_ms": 9.85195
+        },
+        {
+          "level": "Medium",
+          "start": 420,
+          "count": 480,
+          "buffers": [
+            "6877x3868"
+          ],
+          "min_paths": 100075,
+          "max_paths": 100075,
+          "median_work_ms": 9.85232
+        },
+        {
+          "level": "Low",
+          "start": 900,
+          "count": 300,
+          "buffers": [
+            "5502x3095"
+          ],
+          "min_paths": 100075,
+          "max_paths": 100075,
+          "median_work_ms": 9.31893
+        }
+      ]
+    },
+    {
+      "test": "recovery",
+      "target_hz": 60,
+      "canvas": "1920x1080",
+      "passes": [
+        {
+          "level": "Low",
+          "start": 0,
+          "count": 420,
+          "buffers": [
+            "1536x864"
+          ],
+          "min_paths": 100075,
+          "max_paths": 100075,
+          "median_work_ms": 3.05746
+        },
+        {
+          "level": "Medium",
+          "start": 420,
+          "count": 480,
+          "buffers": [
+            "1920x1080"
+          ],
+          "min_paths": 100065,
+          "max_paths": 100075,
+          "median_work_ms": 3.53155
+        },
+        {
+          "level": "Full",
+          "start": 900,
+          "count": 300,
+          "buffers": [
+            "1920x1080"
+          ],
+          "min_paths": 100065,
+          "max_paths": 100065,
+          "median_work_ms": 3.93147
+        }
+      ]
+    }
+  ]
+}

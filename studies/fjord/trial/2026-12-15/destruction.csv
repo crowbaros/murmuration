@@ -1,0 +1,5 @@
+case,delay_frames,present_calls,pipelines_created,modules_created,pipelines_remaining,modules_remaining,destruction_reports
+empty,0,1,2,2,2,2,1
+empty,1,1,2,2,0,0,0
+live,0,23,31,38,31,38,1
+live,1,23,31,38,0,0,0

@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Twenty minutes · The Fjord</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --sixty: #a0490d;
+        --thirty: #006d83;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --sixty: #edbb82;
+          --thirty: #77dbe9;
+        }
+      }
+      body {
+        font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+        color: var(--foreground, #16202a);
+        font-variant-numeric: tabular-nums;
+        margin: 0;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        touch-action: manipulation;
+      }
+      button,
+      select {
+        min-height: 32px;
+        font-size: 13px;
+        background: transparent;
+        border-radius: var(--radius, 6px);
+        border: 1px solid transparent;
+        padding: 5px 11px;
+      }
+      button:hover {
+        color: var(--foreground);
+        background: var(--secondary);
+      }
+      button[aria-pressed='true'] {
+        background: var(--card);
+        border-color: var(--border);
+        color: var(--card-foreground);
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring, #04859b);
+        outline-offset: 3px;
+      }
+      .sky,
+      .bar,
+      .mark,
+      .options,
+      .legend,
+      .data {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .bar,
+      .options,
+      .data {
+        justify-content: space-between;
+      }
+      .sky {
+        gap: 2px;
+        padding: 2px;
+        border-radius: var(--radius, 6px);
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+      }
+      .sky button {
+        font-weight: 520;
+      }
+      .mark {
+        align-items: baseline;
+        gap: 9px;
+      }
+      .mark time {
+        font-size: 13px;
+        color: var(--muted-foreground);
+      }
+      h2 {
+        font:
+          400 24px/1.15 Georgia,
+          serif;
+        margin: 0;
+      }
+      figure {
+        margin: 10px 0 12px;
+      }
+      #image {
+        width: 100%;
+        height: auto;
+        display: block;
+        aspect-ratio: 32/9;
+        object-fit: contain;
+        border-radius: var(--radius, 6px);
+        background: #0b121a;
+      }
+      #caption {
+        margin: 10px 0 0;
+        min-height: 1.45em;
+      }
+      #gallery {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 8px;
+      }
+      #gallery button {
+        display: flex;
+        align-items: flex-start;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 1px;
+        min-width: 0;
+        background: none;
+        line-height: 1.2;
+        font-size: 12px;
+        padding: 0;
+        border: none;
+        color: var(--muted-foreground);
+        text-align: left;
+      }
+      #gallery button img {
+        width: 100%;
+        aspect-ratio: 2/1;
+        object-fit: cover;
+        display: block;
+        opacity: 0.77;
+        border-radius: calc(var(--radius, 6px) * 0.7);
+        margin: 0 0 5px;
+      }
+      #gallery button:first-child img {
+        object-position: 20% 50%;
+      }
+      #gallery button[aria-current] img {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+        opacity: 1;
+      }
+      #gallery button:is(:hover, [aria-current]) {
+        color: var(--foreground);
+      }
+      #gallery button:hover img {
+        opacity: 1;
+      }
+      #gallery button[aria-current] span {
+        font-weight: 620;
+      }
+      #gallery time {
+        margin-top: 3px;
+        font-size: 11px;
+        color: var(--muted-foreground);
+      }
+      .options {
+        border-top: 1px solid var(--border, #959da4);
+        padding-top: 14px;
+        margin-top: 16px;
+        column-gap: 15px;
+      }
+      select {
+        border-color: var(--border, #959da4);
+        font-weight: 545;
+        padding: 3px 6px;
+      }
+      option {
+        color: var(--foreground);
+        background: var(--background);
+      }
+      .legend {
+        column-gap: 14px;
+        font-size: 12px;
+      }
+      .legend span {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        white-space: nowrap;
+      }
+      .legend span::before {
+        content: '';
+        width: 18px;
+        height: 0;
+        border-top: 2.5px solid var(--sixty);
+      }
+      .legend span + span::before {
+        border-top: 2.5px dashed var(--thirty);
+      }
+      #plot {
+        height: 145px;
+        position: relative;
+        margin: 8px 0 1px;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #cursor {
+        position: absolute;
+        inset: 0 7px 20px 36px;
+        padding: 0;
+        margin: 0;
+        width: calc(100% - 43px);
+        height: calc(100% - 20px);
+        opacity: 0;
+        cursor: crosshair;
+      }
+      #plot:focus-within {
+        outline: 2px solid var(--ring, #04859b);
+        outline-offset: 1px;
+      }
+      output,
+      .hint,
+      summary,
+      details {
+        font-size: 12px;
+      }
+      #now {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 3px 18px;
+      }
+      #now b {
+        font-weight: 620;
+      }
+      #fast {
+        color: var(--sixty);
+      }
+      #slow {
+        color: var(--thirty);
+      }
+      .hint,
+      details {
+        color: var(--muted-foreground);
+      }
+      p {
+        margin: 0;
+      }
+      .hint {
+        margin: 10px 0 5px;
+      }
+      details p {
+        margin-top: 8px;
+        max-width: 88ch;
+      }
+      summary {
+        cursor: pointer;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 8px 0;
+        width: min(100%, 650px);
+      }
+      td,
+      th {
+        font-weight: 450;
+        padding: 6px 4px;
+        text-align: right;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        text-align: left;
+      }
+      td:nth-child(n + 2),
+      th:nth-child(n + 2) {
+        text-align: right;
+        white-space: nowrap;
+      }
+      @media (max-width: 630px) {
+        h2 {
+          font-size: 22px;
+        }
+        .bar {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .sky {
+          width: 100%;
+        }
+        .sky button {
+          flex: 1;
+        }
+        #gallery {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 10px 7px;
+        }
+        #gallery button {
+          font-size: 11px;
+        }
+        #gallery button span {
+          display: none;
+        }
+        #gallery button img {
+          aspect-ratio: 1.85;
+        }
+        #gallery time {
+          font-size: 12px;
+          margin-top: 0;
+        }
+        #caption {
+          font-size: 13px;
+        }
+        #plot {
+          height: 130px;
+        }
+        .options {
+          align-items: flex-start;
+          gap: 8px;
+          padding-top: 10px;
+        }
+        .legend {
+          column-gap: 12px;
+        }
+        #now {
+          gap: 3px 10px;
+        }
+        #now time {
+          width: 100%;
+        }
+        figure {
+          margin-bottom: 10px;
+        }
+        #image {
+          aspect-ratio: 2.45;
+          object-fit: cover;
+          object-position: var(--focus, 50%) 50%;
+        }
+      }
+      :root {
+        color-scheme: dark;
+        --font-sans: system-ui, sans-serif;
+        --foreground: #e9eef3;
+        --muted-foreground: #a7b7c4;
+        --primary: #f1d1a5;
+        --primary-foreground: #14181b;
+        --background: #0a1118;
+        --secondary: #1a2530;
+        --secondary-foreground: #cad6df;
+        --border: #40505a;
+        --card: #2b3943;
+        --card-foreground: #f3dac1;
+        --ring: #85e3ed;
+        --radius: 6px;
+        --sixty: #efc795;
+        --thirty: #7fd7e4;
+        background: var(--background);
+      }
+      body {
+        width: min(93%, 1640px);
+        margin: 0 auto;
+        padding: 24px 0 44px;
+        font-size: 16px;
+      }
+      header,
+      header nav,
+      footer,
+      #visit {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 28px;
+      }
+      header,
+      footer {
+        font-size: 14px;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 17px;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      h1 {
+        font:
+          400 clamp(32px, 2.7vw, 49px)/1.1 Georgia,
+          serif;
+        margin: 0;
+      }
+      h2 {
+        font-size: clamp(24px, 2.3vw, 38px);
+      }
+      a {
+        color: var(--primary);
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        color: var(--foreground);
+      }
+      #visit {
+        font-size: 15px;
+        margin: 16px 0 12px;
+      }
+      #launch {
+        color: var(--primary-foreground);
+        background: var(--primary);
+        padding: 8px 17px;
+        text-decoration: none;
+        border-radius: 99px;
+        font-weight: 550;
+      }
+      #launch:hover {
+        filter: brightness(1.08);
+      }
+      #plot {
+        height: clamp(140px, 13vw, 210px);
+      }
+      .options {
+        margin-top: 26px;
+      }
+      #caption {
+        font-size: clamp(17px, 1.52vw, 23px);
+        font-family: Georgia, serif;
+      }
+      #gallery {
+        gap: clamp(7px, 1.1vw, 18px);
+      }
+      #gallery time,
+      button,
+      select,
+      output,
+      .hint,
+      .legend {
+        font-size: 14px;
+      }
+      #gallery button {
+        font-size: clamp(12px, 1.1vw, 16px);
+      }
+      details {
+        font-size: 14px;
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        margin-top: 26px;
+        padding-top: 16px;
+      }
+      @media (min-width: 980px) and (max-height: 1150px) {
+        body {
+          max-width: 1550px;
+          padding-top: 16px;
+        }
+        header {
+          padding-bottom: 11px;
+          margin-bottom: 12px;
+        }
+        #caption {
+          font-size: 20px;
+        }
+        h1 {
+          font-size: 38px;
+        }
+        h2 {
+          font-size: 30px;
+        }
+        #gallery button img {
+          aspect-ratio: 2.65;
+        }
+        #plot {
+          height: 150px;
+        }
+        .options {
+          margin-top: 13px;
+          padding-top: 10px;
+        }
+        #visit {
+          margin-top: 12px;
+        }
+      }
+      @media (min-width: 980px) and (max-height: 940px) {
+        body {
+          max-width: 1330px;
+        }
+        #caption {
+          font-size: 18px;
+        }
+        #gallery button {
+          font-size: 14px;
+        }
+        #gallery button img {
+          aspect-ratio: 3;
+        }
+        #plot {
+          height: 130px;
+        }
+        header {
+          border: 0;
+          margin-bottom: 5px;
+        }
+        h1 {
+          font-size: 32px;
+        }
+        figure {
+          margin: 8px 0;
+        }
+        #launch {
+          padding: 5px 14px;
+        }
+      }
+      @media (min-width: 980px) and (max-height: 800px) {
+        body {
+          max-width: 1110px;
+          padding-top: 11px;
+        }
+        header {
+          margin: 0 0 9px;
+          padding: 0;
+        }
+        h1 {
+          font-size: 29px;
+        }
+        h2 {
+          font-size: 26px;
+        }
+        #plot {
+          height: 118px;
+        }
+        #visit {
+          margin: 10px 0;
+        }
+        #caption {
+          margin-top: 6px;
+        }
+        .options {
+          margin-top: 10px;
+          padding-top: 9px;
+        }
+        #gallery {
+          gap: 9px;
+        }
+        #gallery time {
+          font-size: 12px;
+        }
+      }
+      @media (min-width: 2600px) and (min-height: 1400px) {
+        body {
+          max-width: 2200px;
+        }
+        #gallery button {
+          font-size: 20px;
+        }
+        #gallery time,
+        button,
+        select,
+        output,
+        summary,
+        .hint,
+        .legend,
+        #visit,
+        header,
+        footer,
+        details {
+          font-size: 18px;
+        }
+        #plot {
+          height: 260px;
+        }
+      }
+      @media (max-width: 680px) {
+        body {
+          width: 94%;
+          padding-top: 15px;
+        }
+        header,
+        header nav,
+        footer,
+        #visit {
+          font-size: 13px;
+          gap: 11px 16px;
+        }
+        h1 {
+          width: 100%;
+        }
+        #plot {
+          height: 134px;
+        }
+        #gallery {
+          gap: 7px;
+        }
+        #gallery time,
+        .legend,
+        details,
+        output,
+        .hint {
+          font-size: 12px;
+        }
+        #caption {
+          font-size: 16px;
+        }
+        #launch {
+          padding: 6px 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Twenty minutes</h1>
+        <nav id="films" aria-label="Recorded views"></nav>
+      </header>
+      <div class="bar">
+        <div class="mark" aria-live="polite">
+          <time id="when"></time>
+          <h2 id="name"></h2>
+        </div>
+        <div class="sky" role="group" aria-label="Flight">
+          <button id="following">The Long Return</button><button id="free">Open Sky</button>
+        </div>
+      </div>
+      <figure>
+        <img id="image" alt="" width="1600" height="450" />
+        <figcaption id="caption"></figcaption>
+      </figure>
+      <div id="gallery" role="group" aria-label="Seven moments in twenty minutes"></div>
+      <nav id="visit" aria-label="From this moment">
+        <a id="launch">Enter live flight ↗</a><a id="shore">From shore ↗</a
+        ><a id="still">Full still ↗</a>
+      </nav>
+      <div class="options">
+        <select aria-label="Measurement" id="metric">
+          <option value="0">Board power · W</option>
+          <option value="1">Time on different poses · %</option>
+          <option value="2">Longest frame gap · ms</option>
+        </select>
+        <div class="legend" aria-label="Frame rate caps">
+          <span>60 fps cap</span><span>30 fps cap</span>
+        </div>
+      </div>
+      <div id="plot">
+        <canvas
+          id="chart"
+          role="img"
+          aria-label="Twenty minutes in ten-second intervals"
+        ></canvas>
+        <input
+          type="range"
+          id="cursor"
+          aria-label="Time within the measured flight"
+          min="0"
+          max="119"
+          step="1"
+        />
+      </div>
+      <output id="now" for="cursor metric"
+        ><time id="slice"></time><b id="fast"></b><b id="slow"></b
+      ></output>
+      <p class="hint">
+        Drag across the graph or use the arrow keys to follow the moving camera. Both trials
+        used two virtual 4K displays.
+      </p>
+      <details>
+        <summary>How to read the two flights</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Twenty minutes</th>
+              <th scope="col">60 fps cap</th>
+              <th scope="col">30 fps cap</th>
+            </tr>
+          </thead>
+          <tbody id="totals"></tbody>
+        </table>
+        <p>
+          Each point covers ten seconds. Choose a picture to find that moment on the graph.
+          Scrubbing shows the midpoint of each interval. The pictures were rendered separately
+          at the same world times. Compare skies on the same vertical scale. Open Sky follows
+          the same weather with spectacles turned off.
+        </p>
+        <p>
+          Board power averages the whole graphics board, including other activity. It excludes
+          the monitors. Energy above idle uses a separate one-minute baseline for each trial.
+          Sampling began near the start of flight, so the correspondence to a picture is
+          approximate.
+        </p>
+        <p>
+          The two outputs can show different moments of the flight. Different poses gives the
+          share of each interval they spent apart. The frame gap is the longest time between
+          successive presentations on either output. Results come from one native Vulkan run per
+          setting, with a minute of warmup. Virtual outputs cannot establish physical timing at
+          a bezel.
+        </p>
+      </details>
+      <footer>
+        <a href="checks/trace.csv">Ten-second measurements</a
+        ><a href="checks/visit.json">Picture record</a>__LINKS__
+      </footer>
+    </main>
+    <script>
+      'use strict'
+      const data = __VIEWS__
+      const $ = (id) => document.getElementById(id)
+      const options = __OPTIONS__
+      if (!options.live) {
+        $('launch').remove()
+        $('shore').remove()
+      }
+      const scale = $('cursor'),
+        canvas = $('chart'),
+        chart = canvas.getContext('2d')
+      const stamp = (seconds) =>
+        String(Math.floor(seconds / 60)).padStart(2, '0') +
+        ':' +
+        String(Math.floor(seconds) % 60).padStart(2, '0')
+      const skyButtons = [$('following'), $('free')]
+      let sky = 0,
+        stop = 6,
+        measure = 0
+      const item = () =>
+        stop < 0 ? data[sky].points[Number(scale.value)] : data[sky].moments[stop]
+      const series = () => data[sky].runs
+      const units = ['W', '%', 'ms']
+      const format = (x) =>
+        x.toFixed(measure === 1 ? 2 : 1) + (measure === 1 ? '' : ' ') + units[measure]
+      function metrics() {
+        const group = $('totals')
+        group.replaceChildren()
+        for (const [label, value] of [
+          ['Frames/s · left', (r) => r.fps[0].toFixed(2)],
+          ['Frames/s · right', (r) => r.fps[1].toFixed(2)],
+          ['Same pose', (r) => r.same.toFixed(2) + '%'],
+          ['Mean board power', (r) => r.mean.toFixed(1) + ' W'],
+          ['Idle board power', (r) => r.offset.toFixed(1) + ' W'],
+          ['Energy above idle', (r) => r.above.toFixed(2) + ' Wh'],
+        ]) {
+          const tr = group.insertRow(),
+            th = document.createElement('th')
+          th.scope = 'row'
+          th.textContent = label
+          tr.append(th)
+          for (const run of series()) tr.insertCell().textContent = value(run)
+        }
+      }
+      function plot() {
+        const current = +scale.value
+        const [a, b] = series().map((r) => r.trace.map((vals) => vals[measure]))
+        const ratio = Math.max(1, Math.min(3, window.devicePixelRatio || 1))
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight
+        if (!w || !h) return
+        canvas.width = Math.round(w * ratio)
+        canvas.height = Math.round(h * ratio)
+        chart.setTransform(ratio, 0, 0, ratio, 0, 0)
+        const css = getComputedStyle(document.body)
+        const colour = (key) => css.getPropertyValue('--' + key).trim()
+        const ink = css.color,
+          quiet = colour('muted-foreground') || ink
+        const size = h >= 250 ? 15 : h >= 170 ? 13 : 11
+        const l = size * 3 + 3,
+          r = w - 8,
+          top = size,
+          end = h - (size * 2 + 2)
+        scale.style.left = l + 'px'
+        scale.style.width = 'calc(100% - ' + (l + 8) + 'px)'
+        const max = Math.max(
+            1,
+            ...data.flatMap((s) => s.runs.flatMap((r) => r.trace.map((row) => row[measure]))),
+          ),
+          step = measure === 1 ? (max > 20 ? 10 : 2) : max > 150 ? 50 : max > 50 ? 20 : 10
+        const ceiling = Math.ceil(max / step) * step
+        const x = (n) => l + ((r - l) * n) / 120,
+          y = (n) => end - ((end - top) * n) / ceiling
+        function line(x1, y1, x2, y2, c, width = 1) {
+          chart.beginPath()
+          chart.strokeStyle = c
+          chart.lineWidth = width
+          chart.moveTo(x1, y1)
+          chart.lineTo(x2, y2)
+          chart.stroke()
+        }
+        chart.font = size + 'px system-ui,sans-serif'
+        chart.textAlign = 'right'
+        chart.fillStyle = quiet
+        for (const v of [0, ceiling / 2, ceiling]) {
+          const rise = y(v)
+          chart.globalAlpha = 0.19
+          line(l, rise, r, rise, quiet)
+          chart.globalAlpha = 1
+          chart.fillText(String(v), l - 7, rise + 3)
+        }
+        for (const m of [0, 5, 10, 15, 20]) {
+          chart.textAlign = m === 0 ? 'left' : m === 20 ? 'right' : 'center'
+          chart.fillText(m === 20 ? '20 min' : String(m), x(m * 6), h - 6)
+        }
+        chart.globalAlpha = 0.6
+        line(x(current + 0.5), top, x(current + 0.5), end, ink)
+        chart.globalAlpha = 1
+        for (const [i, p] of [a, b].entries()) {
+          const stroke = colour(i ? 'thirty' : 'sixty')
+          chart.strokeStyle = stroke
+          chart.lineWidth = 1.8
+          chart.lineJoin = 'round'
+          chart.setLineDash(i ? [5, 3] : [])
+          chart.beginPath()
+          p.forEach((v, k) =>
+            k ? chart.lineTo(x(k + 0.5), y(v)) : chart.moveTo(x(k + 0.5), y(v)),
+          )
+          chart.stroke()
+          chart.setLineDash([])
+          chart.beginPath()
+          chart.arc(x(current + 0.5), y(p[current]), 3.4, 0, Math.PI * 2)
+          chart.fillStyle = stroke
+          chart.fill()
+        }
+        $('slice').textContent = stamp(current * 10) + ' – ' + stamp((current + 1) * 10)
+        $('fast').textContent = '60 fps · ' + format(a[current])
+        $('slow').textContent = '30 fps · ' + format(b[current])
+        const label = $('metric').selectedOptions[0].textContent
+        scale.setAttribute(
+          'aria-valuetext',
+          [
+            $('slice').textContent,
+            item().name,
+            $('fast').textContent,
+            $('slow').textContent,
+          ].join(', '),
+        )
+        canvas.setAttribute(
+          'aria-label',
+          label +
+            ' from zero to twenty minutes for two frame rate caps. ' +
+            scale.getAttribute('aria-valuetext'),
+        )
+      }
+      function filmLinks(n) {
+        const nav = $('films')
+        const query = measure ? '?metric=' + modes[measure] : ''
+        const matches = options.films.filter((f) => n >= f.start && n < f.start + f.frames)
+        const views = matches.length ? matches : options.films.filter((f) => !f.start)
+        while (nav.children.length > views.length) nav.lastElementChild.remove()
+        for (const [i, film] of views.entries()) {
+          const a = nav.children[i] || nav.appendChild(document.createElement('a'))
+          const frame = matches.length ? n - film.start : 0
+          a.href = encodeURI(film.file) + query + '#' + film.chapters[sky] + '/' + frame
+          a.textContent = film.label + (matches.length ? ' at ' + stamp(n / 60) : ' from start')
+        }
+      }
+      function display() {
+        const mark = item()
+        filmLinks(mark.n)
+        $('image').src = mark.img
+        $('image').alt = mark.caption
+        $('image').style.setProperty('--focus', mark.n < 2300 ? '24%' : '50%')
+        $('when').textContent = stamp(mark.n / 60)
+        $('name').textContent = mark.name
+        $('caption').textContent = mark.caption
+        if (mark.links) {
+          for (const [i, id] of ['launch', 'shore', 'still'].entries())
+            if ($(id)) $(id).href = mark.links[i]
+        }
+      }
+      function pick(n, changeSky = false) {
+        stop = n
+        if (n >= 0) scale.value = Math.floor(data[sky].moments[n].n / 600)
+        display()
+        skyButtons.forEach((b, j) => b.setAttribute('aria-pressed', String(sky === j)))
+        for (const [i, b] of Array.from($('gallery').children).entries()) {
+          const m = data[sky].moments[i],
+            t = stamp(m.n / 60)
+          b.querySelector('img').src = m.thumb
+          b.querySelector('span').textContent = m.name
+          b.querySelector('time').textContent = t
+          b.setAttribute('aria-label', m.name + ' at ' + t)
+          if (i === n) b.setAttribute('aria-current', 'true')
+          else b.removeAttribute('aria-current')
+        }
+        if (changeSky) metrics()
+        plot()
+      }
+      for (const [j, m] of data[0].moments.entries()) {
+        const b = document.createElement('button'),
+          p = new Image()
+        p.alt = ''
+        b.append(p, document.createElement('span'), document.createElement('time'))
+        b.onclick = () => {
+          pick(j)
+          remember()
+        }
+        $('gallery').append(b)
+      }
+      function skies(i) {
+        if (i !== sky) {
+          sky = i
+          pick(stop, true)
+          remember()
+        }
+      }
+      skyButtons.forEach((b, i) => (b.onclick = () => skies(i)))
+      $('metric').onchange = (e) => {
+        measure = +e.target.value
+        filmLinks(item().n)
+        remember()
+        plot()
+      }
+      scale.oninput = () => {
+        if (stop >= 0) $('gallery').children[stop].removeAttribute('aria-current')
+        stop = -1
+        display()
+        plot()
+      }
+      $('gallery').onkeydown = (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return
+        const i = Array.from($('gallery').children).indexOf(e.target)
+        const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: 6 }[e.key]
+        if (next === undefined) return
+        e.preventDefault()
+        const b = $('gallery').children[Math.max(0, Math.min(6, next))]
+        b.focus()
+        b.click()
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.tagName === 'SELECT')
+          return
+        if (e.key.toLowerCase() === 's') {
+          e.preventDefault()
+          skies(1 - sky)
+        }
+      })
+      const modes = ['power', 'poses', 'gap']
+      let stored = location.hash
+      function remember() {
+        const hash = '#' + [sky ? 'open' : 'return', item().n, modes[measure]].join('/')
+        stored = hash
+        if (location.hash !== hash) location.replace(hash)
+      }
+      function restore() {
+        const match = /^#(open|return)\/(\d{1,5})\/(power|poses|gap)$/.exec(location.hash)
+        const frame = match && Number(match[2])
+        const named = data[0].moments.findIndex((m) => m.n === frame)
+        const step = data[0].points.findIndex((m) => m.n === frame)
+        if (named < 0 && step < 0) {
+          sky = 0
+          measure = 0
+          $('metric').value = 0
+          pick(6, true)
+          return
+        }
+        sky = Number(match[1] === 'open')
+        measure = modes.indexOf(match[3])
+        $('metric').value = measure
+        if (step >= 0) scale.value = step
+        pick(named, true)
+      }
+      scale.onchange = remember
+      window.addEventListener('hashchange', () => {
+        if (location.hash !== stored) {
+          stored = location.hash
+          restore()
+        }
+      })
+      restore()
+      new ResizeObserver(plot).observe($('plot'))
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', plot)
+    </script>
+  </body>
+</html>

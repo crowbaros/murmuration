@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Fjord · Blender studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+main{color:var(--foreground,inherit);font:500 13px/1.4 var(--font-sans,system-ui)}
+button{padding:0;background:transparent;color:inherit;border:0;cursor:pointer;font:inherit}
+button:focus-visible{outline:2px solid var(--ring,currentColor);outline-offset:2px}
+#field{display:block;position:relative;overflow:hidden;border-radius:var(--radius,9px);width:100%;aspect-ratio:16/9;cursor:zoom-in}
+#field[aria-pressed=true]{cursor:zoom-out}
+#field img{position:absolute;inset:0;width:100%;display:block;pointer-events:none;transform-origin:var(--x,50%) var(--y,50%)}
+#field[aria-pressed=true] img{transform:scale(2.65)}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.6vw,12px);margin:12px 0 3px}
+nav button{border-radius:calc(var(--radius,9px) * .72);text-align:left}
+nav img{width:100%;border-radius:inherit;display:block;opacity:.75;aspect-ratio:16/9;object-fit:cover}
+nav span{display:block;margin-top:6px;opacity:.72}
+nav button[aria-pressed=true] img{outline:2px solid currentColor;outline-offset:2px}
+nav button[aria-pressed=true] span,nav button:hover span,nav button:hover img,nav button[aria-pressed=true] img{opacity:1}
+nav button[aria-pressed=true] span{font-weight:630}
+@media(max-width:465px){nav{margin-top:9px;gap:6px}nav span{font-size:11px;text-align:center}}
+</style>
+</head>
+<body>
+<main>
+<button type="button" aria-label="Magnify this detail" aria-pressed="false" id="field" title="Click to magnify"><img alt="" id="image"></button>
+<nav aria-label="View a frame">@BUTTONS@</nav>
+</main>
+<script>
+const pictures=@IMAGES@;
+const field=document.getElementById('field'),img=document.getElementById('image'),tabs=[...document.querySelectorAll('nav button')];
+function magnify(zoom){
+ field.setAttribute('aria-pressed',zoom);
+ field.setAttribute('aria-label',zoom?'Show the whole frame':'Magnify this detail');
+ field.title=zoom?'Click to reset':'Click to magnify';
+}
+function show(i){
+ magnify(false);
+ tabs.forEach((tab,j)=>tab.setAttribute('aria-pressed',i===j));
+ img.alt=pictures[i].alt;
+ img.src=pictures[i].src;
+}
+function point({clientX,clientY}){
+ const r=field.getBoundingClientRect();
+ field.style.setProperty('--x',100*(clientX-r.x)/r.width+'%');
+ field.style.setProperty('--y',100*(clientY-r.y)/r.height+'%');
+}
+field.addEventListener('pointermove',point);
+field.addEventListener('click',e=>{
+ if(e.detail)point(e);
+ else {field.style.setProperty('--x','50%');field.style.setProperty('--y','50%')}
+ magnify(field.getAttribute('aria-pressed')==='false');
+});
+tabs.forEach((tab,i)=>tab.onclick=()=>show(i));
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')magnify(false);
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  const next=(tabs.findIndex(tab=>tab.getAttribute('aria-pressed')==='true')+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  show(next);tabs[next].focus();e.preventDefault();
+ }
+});
+show(0);
+</script>
+</body>
+</html>

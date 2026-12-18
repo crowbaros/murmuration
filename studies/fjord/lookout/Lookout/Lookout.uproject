@@ -1,0 +1,16 @@
+{
+  "FileVersion": 3,
+  "Category": "Rendering",
+  "Description": "The Fjord · Lookout",
+  "DisableEnginePluginsByDefault": true,
+  "Plugins": [
+    { "Name": "ACLPlugin", "Enabled": true },
+    { "Name": "Cascade", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] }
+  ],
+  "Modules": [
+    { "Name": "Lookout", "Type": "Runtime", "LoadingPhase": "PreLoadingScreen" }
+  ],
+  "TargetPlatforms": ["Linux"]
+}

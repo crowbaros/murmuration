@@ -1,0 +1,544 @@
+{
+  "source": "c049796c2be732e907cf6ce68b127499b6e6bfe7",
+  "engines": {
+    "godot": "4.8.stable.official.6b1d9928d",
+    "unreal": "5.9.0-release",
+    "unreal_source": "3eff67728f3af055923319b71972e86b39cc77bd"
+  },
+  "builds": {
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+    "godot": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+    "bridge": "432e09df062e4afddf63e0ecf177814c1fc3f6957b1c464a04a0779b3e9ac919",
+    "project": "445d607c54a20e4df921e9b18f902f3e812882d46db24ff7fb0dc7903828d963",
+    "unreal": {
+      "executable": "d727e134041029b475390d4a1ad742207a61baceb965f5193bd864ba628c90b0",
+      "bridge": "5eed8d32db7fc0b60cb916989ea85014ec7fda50e6a7bdf5f5b4b4728503daf8",
+      "project": "db4e7a09dc6dadc7f4f7df20ef46bf02b1d26c709642a32be0440fea424a12e0"
+    }
+  },
+  "inputs": {
+    "trial/compare.py": "a91029af78192822f83ae73ad15feba7a1dc2099cfdb4ffe9793a4fab899e9ef",
+    "trial/gaze_panels.py": "2ec0341b34e1c0c0890bcdc916cf7ee7699f3dd53446880d1046d832d6369c2b",
+    "trial/screening/witness.py": "568c46ff53da582e2fcf722dd4ea4aecf339ddd9dddf59390a2e4ac4a234e5c6",
+    "trial/windows.py": "254a0b05900707158d6f19adacbd21a74aac3793b949c05155377fb76a6f29b3",
+    "native/src/survey.rs": "fa235e2dd80e3ca54e9beb19d38de7b5e2a5e52c3c5fde2d755b1d290aad2678",
+    "source/river/awakening.glsl": "266ed529339138a9e0d3a7a70180f13532ccf8a891332905a06b2eb75d9a07d7",
+    "source/river/currents.mjs": "a0d544f31e0d276a4b090a74a1612fa1d9cbc5169819473cf0ffab136d72b1f2",
+    "source/river/framing.mjs": "d5e004f3da4d05cf86831b30fa0aec4477dcc498864ec30d43ff8281af1b34c8"
+  },
+  "shots": {
+    "awakening-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1
+    },
+    "pair-awakening-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "panels": [
+        [
+          0,
+          0,
+          1729,
+          1600
+        ],
+        [
+          1729,
+          0,
+          2111,
+          1600
+        ]
+      ]
+    },
+    "awakening-922": {
+      "cue": "",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1
+    },
+    "pair-awakening-922": {
+      "cue": "",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "panels": [
+        [
+          0,
+          0,
+          1729,
+          1600
+        ],
+        [
+          1729,
+          0,
+          2111,
+          1600
+        ]
+      ]
+    },
+    "awakening-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1
+    },
+    "pair-awakening-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "panels": [
+        [
+          0,
+          0,
+          1729,
+          1600
+        ],
+        [
+          1729,
+          0,
+          2111,
+          1600
+        ]
+      ]
+    },
+    "awakening-shore-922": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1
+    },
+    "pair-awakening-shore-922": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "panels": [
+        [
+          0,
+          0,
+          1729,
+          1600
+        ],
+        [
+          1729,
+          0,
+          2111,
+          1600
+        ]
+      ]
+    },
+    "awakening-open-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "natural": true
+    },
+    "pair-awakening-open-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "natural": true,
+      "panels": [
+        [
+          0,
+          0,
+          1729,
+          1600
+        ],
+        [
+          1729,
+          0,
+          2111,
+          1600
+        ]
+      ]
+    },
+    "awakening-open-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "natural": true
+    },
+    "pair-awakening-open-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3840,
+      "height": 1600,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "natural": true,
+      "panels": [
+        [
+          0,
+          0,
+          1729,
+          1600
+        ],
+        [
+          1729,
+          0,
+          2111,
+          1600
+        ]
+      ]
+    },
+    "awakening-desk-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ]
+    },
+    "pair-awakening-desk-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ],
+      "panels": [
+        [
+          0,
+          1480,
+          1920,
+          1080
+        ],
+        [
+          1984,
+          0,
+          1440,
+          2560
+        ]
+      ]
+    },
+    "awakening-desk-922": {
+      "cue": "",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ]
+    },
+    "pair-awakening-desk-922": {
+      "cue": "",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ],
+      "panels": [
+        [
+          0,
+          1480,
+          1920,
+          1080
+        ],
+        [
+          1984,
+          0,
+          1440,
+          2560
+        ]
+      ]
+    },
+    "awakening-desk-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ]
+    },
+    "pair-awakening-desk-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ],
+      "panels": [
+        [
+          0,
+          1480,
+          1920,
+          1080
+        ],
+        [
+          1984,
+          0,
+          1440,
+          2560
+        ]
+      ]
+    },
+    "awakening-desk-shore-922": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ]
+    },
+    "pair-awakening-desk-shore-922": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386544.9166666666,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ],
+      "panels": [
+        [
+          0,
+          1480,
+          1920,
+          1080
+        ],
+        [
+          1984,
+          0,
+          1440,
+          2560
+        ]
+      ]
+    },
+    "awakening-open-desk-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "natural": true,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ]
+    },
+    "pair-awakening-open-desk-840": {
+      "cue": "",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": false,
+      "fps": 60,
+      "frames": 1,
+      "natural": true,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ],
+      "panels": [
+        [
+          0,
+          1480,
+          1920,
+          1080
+        ],
+        [
+          1984,
+          0,
+          1440,
+          2560
+        ]
+      ]
+    },
+    "awakening-open-desk-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "natural": true,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ]
+    },
+    "pair-awakening-open-desk-shore-840": {
+      "cue": "lookout",
+      "moment": 0,
+      "at": 386543.55,
+      "width": 3424,
+      "height": 2560,
+      "seed": 9801,
+      "locked": true,
+      "fps": 60,
+      "frames": 1,
+      "natural": true,
+      "portrait_area": [
+        0,
+        1480,
+        1920,
+        1080
+      ],
+      "panels": [
+        [
+          0,
+          1480,
+          1920,
+          1080
+        ],
+        [
+          1984,
+          0,
+          1440,
+          2560
+        ]
+      ]
+    }
+  }
+}

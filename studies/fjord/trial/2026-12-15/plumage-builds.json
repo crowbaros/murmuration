@@ -1,0 +1,20 @@
+{
+  "trial": {
+    "executable": "e796555cf37b1232885414616bc0471be4c3d246a7b8343c5f3acffb437e741b",
+    "pack": "9e772dbce3afeb49de4cc1548375f4bd1b402f322382ea14bcadfbd8ab5c18d7"
+  },
+  "feathered": {
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "native": "310678da18c6ad863fa380a70fd7362ef4a31fcdb4a8035ac00a43fdc3d7b6f3",
+    "godot": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+    "bridge": "3952ae74790a0c51a79ed9c75a3e1a3f6f79294fff466c0ca9659f0bb64c802b",
+    "project": "3ae732b8ac7115d59c317f5b2465329a7be82d2d2bb098d83d55ff1cb3aae9ef",
+    "unreal": {
+      "executable": "f761be2ce579dc54755724b78a4d4306fa9f2e2f9123d118b20a6dd72e0eaf0f",
+      "bridge": "a16c69171fb32604ee9c32230e35d774abfffb7b1aecc02cf1d5e5b81f9a3e31",
+      "project": "8840252c9ec601d7d12b56e918a9f77decae96d0692fb63a196213d660e9e83e"
+    }
+  },
+  "trial_sources": "28b396a342a624d059f34990323b946e0aafdff9",
+  "feathered_sources": "748bb655d91a7b6d0f24dffa80528f53c3a60b90"
+}

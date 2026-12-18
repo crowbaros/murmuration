@@ -1,0 +1,5 @@
+run,take,flight,order,cap,duration_s,same_pct,mean_ms,maximum_ms,p50_ms,p95_ms,p99_ms
+current-60-open,pair,open,1,60,1199.982955,96.1253049,0.4126989,19.569685,0.0,0.0,16.655075
+current-30-natural,pair,natural,2,30,1199.9671014,97.3684983,0.8772554,39.89365,0.0,0.0,33.336398
+current-30-open,pair,open,3,30,1199.9664978,97.409538,0.8635,36.728338,0.0,0.0,33.335852
+current-60-natural,pair,natural,4,60,1199.9708847,95.5270233,0.49216,18.748421,0.0,0.0,16.654507

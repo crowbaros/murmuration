@@ -1,0 +1,26 @@
+{
+  "player": "c29202ac276be25cfeeb4fe6b9b39994c263ecf6e98cb808838c3a3e1be6b103",
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "browser": "78516816493c246f8d9265bc5771c7da9f745fe15bb938935c1c9b704734728c",
+  "browser_source": "643de8877acedb8c89e2126fb0ef7091f8779b07",
+  "source": "33f62af18b054422a97f59b241e516ae4e7c9549",
+  "programme": "39ed333a470a75ea8830382cdea541d8c1d75594",
+  "opening": 267,
+  "first": 0,
+  "last": 10799,
+  "rate": 60,
+  "base_exposures": 8,
+  "intervals": [
+    [
+      840,
+      1200,
+      64
+    ],
+    [
+      1920,
+      2160,
+      128
+    ]
+  ],
+  "shutter": 126
+}

@@ -1,0 +1,15 @@
+method,mapped,hint,trial,aim,panel,focused,fullscreen,width,height,initial,final,native,ok
+fullscreen,False,explicit,0,1,2,False,1,4096,2304,1280x720,5120x2880,1920x1080,False
+fullscreen,False,explicit,1,1,2,False,1,1152,2048,1280x720,1440x2560,3840x2160,False
+engine toggle,False,explicit,0,1,2,True,1,4096,2304,1280x720,5120x2880,1920x1080,False
+engine toggle,False,explicit,1,1,2,True,1,1152,2048,1280x720,1440x2560,3840x2160,False
+engine toggle,False,explicit,2,2,2,True,1,1152,2048,1280x720,1280x720,1440x2560,False
+engine toggle,False,explicit,3,2,2,True,1,4096,2304,1280x720,1280x720,5120x2880,False
+mapped,True,compositor,0,1,1,True,1,1920,1080,1280x720,1920x1080,1920x1080,True
+mapped,True,compositor,1,1,1,True,1,2560,1440,1280x720,3840x2160,3840x2160,True
+mapped,True,compositor,2,2,2,True,1,1152,2048,1280x720,1440x2560,1440x2560,True
+mapped,True,compositor,3,2,2,True,1,4096,2304,1280x720,5120x2880,5120x2880,True
+mapped,True,compositor,4,2,2,True,1,1920,1080,1280x720,1920x1080,1920x1080,True
+mapped,True,compositor,5,2,2,True,1,2560,1440,1280x720,3840x2160,3840x2160,True
+mapped,True,compositor,6,1,1,True,1,1152,2048,1280x720,1440x2560,1440x2560,True
+mapped,True,compositor,7,1,1,True,1,4096,2304,1280x720,5120x2880,5120x2880,True

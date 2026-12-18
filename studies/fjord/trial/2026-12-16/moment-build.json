@@ -1,0 +1,42 @@
+{
+  "scene": "54600ee7b28dc32d9a5941684891b4dfe6e2561242d83047d51d1e0e34ec5075",
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "native": "908dd9c25642ac3aa4c928f6ae359f8d437d4aa1c44f3dc9d6841ef22b0fa251",
+  "source": "fe86bf7a013df2f5ee876aad3d4d08277f8310bf",
+  "saved": 26,
+  "format": 1,
+  "examples": {
+    "witness": {
+      "sha256": "51b6a601b85364e49d7f02fbad05bd134418770b80f017a4eb93473ce4f044a8",
+      "world": "387148.25",
+      "canvas": [
+        3840,
+        1600
+      ]
+    },
+    "wings": {
+      "sha256": "8ea1060696c84af2cc9efaf005bf6f2826708f2857709807ee12ac233478e968",
+      "world": "387132.43333333335",
+      "canvas": [
+        5120,
+        2880
+      ]
+    },
+    "gaze": {
+      "sha256": "0211cbd2b63896ccdd7c675454b3e95d6d7f709a3bc4f111c39e99a6e7f1a5c7",
+      "world": "358936.18333333335",
+      "canvas": [
+        3840,
+        1600
+      ]
+    },
+    "moon": {
+      "sha256": "d307f1b8367d1f8009500edb9240edc9e6385f5bc52ff79e68d67e89b3b5cabc",
+      "world": "92092",
+      "canvas": [
+        7680,
+        2160
+      ]
+    }
+  }
+}

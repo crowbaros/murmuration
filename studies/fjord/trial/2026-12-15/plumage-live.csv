@@ -1,0 +1,9 @@
+shot,launcher,moved,compared,mean,peak,over_12
+moon,Native,6.1878086,3840x2160,0.0,0,0.0
+moon,Godot,6.1089712,3840x2160,0.0,0,0.0
+moon,Unreal,6.0264712,3840x2160,0.0,0,0.0
+moon,Watch,6.2358745,3840x2160,0.0,0,0.0
+sweep,Native,13.0180761,3840x2160,0.0,0,0.0
+sweep,Godot,13.056749,3840x2160,0.0,0,0.0
+sweep,Unreal,13.104856,3840x2160,0.0,0,0.0
+sweep,Watch,13.023251,3840x2160,0.0,0,0.0

@@ -1,0 +1,15 @@
+{
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "square": "310678da18c6ad863fa380a70fd7362ef4a31fcdb4a8035ac00a43fdc3d7b6f3",
+  "extent": "ce40c09677d508d80778c18a68548093402b027fd9330e3de9cd9dcff6120688",
+  "extent_source": "72e1ad898919fbaa78969fb844d00592a579b39f84a4d0a42b18443e1db919ae",
+  "corners": "7633059144c1be055f57e6e83037fa17effbacdf152b1fa5193cdd07f1fcfebe",
+  "corners_source": "768b030934ef3b9a7d603aae3ba6f7b62f5d66d975ae7bdddcb393d0e56fe586",
+  "square_source": "8f08ce17dfba9283b2be518a142c512367bbc042c0a9b1bb0f383bf88836807a",
+  "coverage": {
+    "seed_count": 16,
+    "poses": 61440,
+    "samples": 16506644,
+    "misses": 0
+  }
+}

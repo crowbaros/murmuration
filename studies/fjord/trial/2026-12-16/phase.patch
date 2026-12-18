@@ -1,0 +1,80 @@
+--- a/studies/fjord/native/src/flight.rs
++++ b/studies/fjord/native/src/flight.rs
+@@ -65,6 +65,14 @@
+             0.
+         } else {
+             self.start.elapsed().as_secs_f64()
++        }
++    }
++
++    pub fn sample(&self, when: Instant) -> f64 {
++        if self.paused {
++            0.
++        } else {
++            when.saturating_duration_since(self.start).as_secs_f64()
+         }
+     }
+
+--- a/studies/fjord/native/src/window.rs
++++ b/studies/fjord/native/src/window.rs
+@@ -73,6 +73,8 @@
+         start,
+         period,
+         scan: start,
++        stagger: std::env::var("PULSE_STAGGER").ok().and_then(|v| v.parse().ok()),
++        fast_first: std::env::var("PULSE_FIRST").ok().as_deref() == Some("1"),
+         frames: 0,
+     };
+     events.run_app(&mut app)?;
+@@ -267,6 +269,8 @@
+     start: Instant,
+     period: Duration,
+     scan: Instant,
++    stagger: Option<i32>,
++    fast_first: bool,
+     frames: u64,
+     timings: Option<Timings>,
+     monitor: Option<Monitor>,
+@@ -392,11 +396,24 @@
+                 win.period = win.period.max(limit);
+             }
+         }
++        let mut instant: Option<Instant> = None;
++        let mut floor = None;
++        let shared = self.windows.len() == 2 && self.windows[0].period == self.windows[1].period;
+         for (i, win) in self.windows.iter_mut().enumerate() {
+             if !std::mem::take(&mut win.ready) || !win.visible() {
+                 continue;
+             }
+-            win.next = panel_deadline(self.start, begin, win.period);
++            let shift = if let Some(part) = self.stagger.filter(|_| shared) {
++                let fast = win.monitor.as_ref().and_then(MonitorHandle::refresh_rate_millihertz)
++                    .is_some_and(|mhz| mhz > 100_000);
++                if fast == (part > 0) { win.period * part.unsigned_abs() / 16 } else { Duration::ZERO }
++            } else { Duration::ZERO };
++            win.next = panel_deadline(self.start + shift, begin, win.period);
++            if shared && self.stagger.is_some() {
++                let at = win.next - win.period - shift;
++                instant = Some(instant.map_or(at, |other| other.max(at)));
++                floor = floor.max(win.last);
++            }
+             if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
+                 images.push((wall.views[i], image));
+                 views.push(wall.views[i]);
+@@ -411,7 +428,7 @@
+             None
+         };
+         let cpu = Instant::now();
+-        let elapsed = self.flight.elapsed();
++        let elapsed = instant.filter(|&at| at <= begin && floor.is_some_and(|last| at > last)).map_or_else(|| self.flight.elapsed(), |at| self.flight.sample(at));
+         let plan = self.flight.views(
+             &self.world,
+             wall.size,
+@@ -460,6 +477,7 @@
+             );
+         }
+         self.frames += 1;
++        if self.fast_first { images.reverse(); }
+         images.sort_by_key(|(view, _)| self.windows[view.id].period);
+         for (view, image) in images {
+             let peer = &mut self.windows[view.id];

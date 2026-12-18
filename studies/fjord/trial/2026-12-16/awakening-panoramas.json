@@ -1,0 +1,233 @@
+{
+  "clock": "b00419adb32da60c6a2d384641f419e00461a3e4ddbb3556dd98d68ba6a5cb66",
+  "records": {
+    "first": {
+      "raw": "50ff4bd6a9dc29e95bc02c009f093c1c21fc0a6d754de74d9f39f1c56b0706a6",
+      "source": "2fcfb2a24df4dffe8bc50de3bbe198cb47d92fbe"
+    },
+    "framed": {
+      "raw": "804da609eb42bd2d41737d01cf2b7863fe6276a15dfc24ec6f8016a02f736058",
+      "source": "c049796c2be732e907cf6ce68b127499b6e6bfe7"
+    }
+  },
+  "offsets": {
+    "great": [
+      -1,
+      -0.5,
+      0,
+      0.5,
+      1
+    ],
+    "awakening": [
+      -2.95,
+      -2.45,
+      -1.5,
+      -0.5,
+      0.43,
+      1.78,
+      2.51,
+      3.15
+    ]
+  },
+  "cameras": [
+    "moving",
+    "fixed",
+    "shore"
+  ],
+  "layouts": [
+    {
+      "canvas": [
+        10240,
+        1440
+      ],
+      "chosen": 2,
+      "panels": [
+        [
+          0,
+          0,
+          5120,
+          1440
+        ],
+        [
+          5120,
+          0,
+          5120,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        10240,
+        1440
+      ],
+      "chosen": 1,
+      "panels": [
+        [
+          0,
+          0,
+          5120,
+          1440
+        ],
+        [
+          5120,
+          0,
+          5120,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        10304,
+        1440
+      ],
+      "chosen": 2,
+      "panels": [
+        [
+          0,
+          0,
+          5120,
+          1440
+        ],
+        [
+          5184,
+          0,
+          5120,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        10304,
+        1440
+      ],
+      "chosen": 1,
+      "panels": [
+        [
+          0,
+          0,
+          5120,
+          1440
+        ],
+        [
+          5184,
+          0,
+          5120,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        15360,
+        1440
+      ],
+      "chosen": 2,
+      "panels": [
+        [
+          0,
+          0,
+          5120,
+          1440
+        ],
+        [
+          5120,
+          0,
+          5120,
+          1440
+        ],
+        [
+          10240,
+          0,
+          5120,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        15552,
+        1440
+      ],
+      "chosen": 2,
+      "panels": [
+        [
+          0,
+          0,
+          5120,
+          1440
+        ],
+        [
+          5216,
+          0,
+          5120,
+          1440
+        ],
+        [
+          10432,
+          0,
+          5120,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        10240,
+        1440
+      ],
+      "chosen": 0,
+      "panels": [
+        [
+          0,
+          0,
+          10240,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        15360,
+        1440
+      ],
+      "chosen": 0,
+      "panels": [
+        [
+          0,
+          0,
+          15360,
+          1440
+        ]
+      ]
+    },
+    {
+      "canvas": [
+        16384,
+        1440
+      ],
+      "chosen": 0,
+      "panels": [
+        [
+          0,
+          0,
+          16384,
+          1440
+        ]
+      ]
+    }
+  ],
+  "layout_index": "zero based",
+  "chosen": "one based, zero for a single canvas",
+  "rectangles": "left, top, width, height in pixels",
+  "vertical_bounds": {
+    "great": "all bird centres",
+    "awakening": "eyes, brows and bill centres"
+  },
+  "unit": "fraction of canvas height measured from the top",
+  "projection": "sample at half size about the centre, then return to canvas coordinates before testing",
+  "passes_per_build": 5481,
+  "views_per_build": 29430
+}

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Fjord · Murmuration</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+main{color:var(--foreground,inherit);font:500 13px/1.35 var(--font-sans,system-ui);--round:var(--radius,9px)}
+[hidden]{display:none!important}
+figure{margin:0;position:relative;--aspect:calc(16 / 9)}
+figure[data-view=ultra]{--aspect:calc(64 / 27)}
+figure[data-view=wide],figure[data-view=pair]{--aspect:calc(32 / 9)}
+#gate{position:relative;width:100%;overflow:hidden;aspect-ratio:var(--aspect);border-radius:var(--round)}
+video{width:100%;height:100%;display:block;object-fit:cover;cursor:pointer;background:var(--secondary,#0b121a)}
+figure[data-view=pair] #gate::after{content:"";position:absolute;left:49.53%;width:.94%;top:0;bottom:0;pointer-events:none;background:#080d12}
+figure:fullscreen{width:100%;height:100%;display:grid;place-items:center;container-type:size;background:black}
+figure:fullscreen #gate{width:min(100%,calc(100cqh * var(--aspect)));border-radius:0}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;white-space:nowrap;gap:6px;border-radius:calc(.76 * var(--round));padding:7px 10px;min-height:32px}
+button:hover{background:var(--secondary,#8494ac20)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ring,currentColor);outline-offset:2px}
+button[aria-pressed]{opacity:.75}
+button[aria-pressed=true]{background:var(--secondary,#8798af26);opacity:1;box-shadow:inset 0 0 0 1px var(--border,#95a2b542)}
+svg{display:block;width:19px;height:18px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+#transport,#views,#views div,#moments{display:flex;align-items:center}
+#transport{margin:6px 0 4px;gap:8px}
+#play,#expand{width:31px;min-width:31px;padding:0}
+#play svg{fill:currentColor;stroke-width:.6}
+#speed{font-size:12px;padding-inline:4px;min-width:36px;font-variant-numeric:tabular-nums}
+#position{appearance:none;display:block;flex:1;min-width:40px;height:22px;background:none;margin:0 3px;--progress:0%;--track:linear-gradient(to right,currentColor var(--progress),var(--border,#91a2ba52) var(--progress))}
+#position::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:var(--track)}
+#position::-moz-range-track{height:3px;border-radius:2px;background:var(--track)}
+#position::-webkit-slider-thumb{appearance:none;border-radius:50%;width:11px;height:11px;margin-top:-4px;background:currentColor}
+#position::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:currentColor}
+output,time{font:11px/1.4 var(--font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;opacity:.75;white-space:nowrap}
+#views{justify-content:space-between;gap:9px;flex-wrap:wrap}
+#views div{gap:3px}
+#moments{justify-content:space-between;flex-wrap:wrap;gap:2px;margin-top:7px;border-top:1px solid var(--border,#8196af40);padding-top:7px}
+#moments button{gap:7px;padding:5px 7px;font-size:12px}
+#issue{margin:8px auto;font-size:13px}
+@media(max-width:640px){#views{gap:6px}#views div{justify-content:space-between;width:100%}#views div:last-child button{flex:1}#moments button{flex-direction:column;gap:2px;font-size:12px}button{font-size:12px;padding:7px 8px}#moments{margin-top:6px}}
+@media(max-width:420px){#views svg{width:16px}#views button{padding:6px;gap:5px}#moments button{font-size:11px;padding-inline:2px}#transport{gap:4px}}
+@media(max-width:345px){#views svg{display:none}#moments button{font-size:10px}#stamp{font-size:10px}}
+@STYLE@
+</style>
+</head>
+<body>
+<main>
+<figure data-view="shore">
+<div id="gate">
+<video id="shore" controls muted playsinline preload="metadata" aria-label="From the shore, two flocks join above a fjord. A crow flies past the camera." poster="@SHORE_POSTER@" src="@SHORE_MOVIE@"></video>
+<video id="wings" hidden controls muted playsinline preload="metadata" aria-label="From over the inlet, the wings separate and the formation dissolves." poster="@WINGS_POSTER@" src="@WINGS_MOVIE@"></video>
+<video id="witness" hidden controls muted playsinline preload="metadata" aria-label="On the right wing of a black crow, a single blue feather catches the light." poster="@WITNESS_POSTER@" src="@WITNESS_MOVIE@"></video>
+</div>
+</figure>
+<p id="issue" role="status" hidden></p>
+<div id="transport" hidden>
+<button type="button" id="play" aria-label="Play" title="Play"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.4 15.5 9 4 15.6Z"/></svg></button>
+<input id="position" type="range" min="0" max="38.4" step="0.001" value="0" aria-label="Playback position">
+<output id="stamp" aria-live="off">0:00 / 0:38</output>
+<button type="button" id="speed" title="Playback speed" aria-label="Playback speed, 1 times">1×</button>
+<button type="button" id="expand" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V3H7 M13 3H18V7 M2 13V17H7 M13 17H18V13"/></svg></button>
+</div>
+<nav id="views" aria-label="Choose a view" hidden>
+<div role="group" aria-label="Fixed camera">
+<button type="button" aria-pressed="true" data-view="shore" title="Standard"><svg viewBox="0 0 21 18" aria-hidden="true"><rect x="2" y="4" width="17" height="10" rx="1"/></svg>16:9</button>
+<button type="button" aria-pressed="false" data-view="ultra" title="Ultrawide"><svg viewBox="0 0 21 18" aria-hidden="true"><rect x="1.5" y="5.2" width="18" height="7.6" rx="1"/></svg>21:9</button>
+<button type="button" aria-pressed="false" data-view="wide" title="Panoramic"><svg viewBox="0 0 21 18" aria-hidden="true"><rect x="1" y="6.2" width="19" height="5.6" rx="1"/></svg>32:9</button>
+<button type="button" aria-pressed="false" data-view="pair" title="Simulated centre bezel"><svg viewBox="0 0 24 18" aria-hidden="true"><rect x=".9" y="5.8" width="9.8" height="6.4" rx=".8"/><rect x="13.3" y="5.8" width="9.8" height="6.4" rx=".8"/></svg>Dual</button>
+</div>
+<div role="group" aria-label="Moving cameras">
+<button type="button" data-view="wings" aria-pressed="false" title="A moving view of the formation">Over the inlet</button>
+<button type="button" data-view="witness" aria-pressed="false" title="Follow the Witness">Close pass</button>
+</div>
+</nav>
+<nav id="moments" aria-label="Play a moment from shore" hidden>
+<button type="button" data-start="6"><time>00:06</time>Arrival</button>
+<button type="button" data-start="16"><time>00:16</time>Great Crow</button>
+<button type="button" data-start="26"><time>00:26</time>Crossing</button>
+<button type="button" data-start="33"><time>00:33</time>Witness</button>
+</nav>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const videos=[...document.querySelectorAll('video')],views=[...document.querySelectorAll('button[data-view]')];
+const stage=document.querySelector('figure'),play=byId('play'),progress=byId('position'),stamp=byId('stamp'),expand=byId('expand'),speed=byId('speed'),issue=byId('issue');
+const timed={shore:38.4,wings:9,witness:2.2};
+let video=byId('shore'),last='shore',loop=0,rate=1;
+const fmt=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+function draw(){
+ const t=video.currentTime,d=video.duration||timed[video.id];
+ progress.max=d;progress.value=t;
+ progress.style.setProperty('--progress',Math.min(100,t/d*100)+'%');
+ stamp.value=fmt(t)+' / '+fmt(d);
+ const stopped=video.paused||video.ended;
+ const label=video.ended?'Replay':stopped?'Play':'Pause';
+ play.title=label;play.setAttribute('aria-label',label);
+ play.querySelector('path').setAttribute('d',stopped?'M4 2.4 15.5 9 4 15.6Z':'M4 3 H7 V15 H4 Z M11 3 H14 V15 H11 Z');
+ cancelAnimationFrame(loop);
+ if(!stopped)loop=requestAnimationFrame(draw);
+}
+function warn(text){issue.hidden=!text;issue.textContent=text}
+function start(){
+ const target=video;warn('');
+ if(target.ended)target.currentTime=0;
+ target.play().then(draw).catch(e=>{
+  if(target!==video||e.name==='AbortError')return;
+  if(e.name!=='NotAllowedError')warn('Playback is unavailable in this viewer. Use the MP4 file in a video player.');
+  draw();
+ });
+}
+function toggle(){if(video.paused||video.ended)start();else video.pause()}
+function show(key){
+ const alt=key==='wings'||key==='witness',next=alt?byId(key):byId('shore');
+ if(!alt)last=key;
+ stage.dataset.view=key;
+ views.forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===key));
+ if(next!==video){
+  const running=!video.paused;
+  video.pause();video.hidden=true;video=next;video.hidden=false;
+  video.playbackRate=rate;warn('');
+  if(alt)video.currentTime=0;
+  if(alt||running)start();
+ }else if(alt){video.currentTime=0;start()}
+ draw();
+}
+videos.forEach(v=>{
+ v.controls=false;
+ ['loadedmetadata','pause','play','seeked','ended','timeupdate'].forEach(e=>v.addEventListener(e,()=>{if(v===video)draw()}));
+ v.onclick=toggle;
+ v.addEventListener('error',()=>{if(v===video)warn('This viewer could not load the film. Open the MP4 directly.')});
+});
+views.forEach(button=>button.onclick=()=>show(button.dataset.view));
+document.querySelectorAll('[data-start]').forEach(button=>button.onclick=()=>{
+ if(video.id!=='shore')show(last);
+ video.currentTime=Number(button.dataset.start);start();
+});
+progress.oninput=()=>{video.currentTime=Number(progress.value);draw()};
+play.onclick=toggle;
+speed.onclick=()=>{
+ rate=rate===1?.5:rate===.5?.25:1;
+ video.playbackRate=rate;
+ speed.textContent=rate===1?'1×':rate===.5?'½×':'¼×';
+ speed.setAttribute('aria-label','Playback speed, '+rate+' times');
+};
+expand.hidden=!document.fullscreenEnabled&&!video.webkitEnterFullscreen;
+expand.onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else if(document.fullscreenEnabled)await stage.requestFullscreen();
+  else video.webkitEnterFullscreen();
+ }catch{expand.hidden=true}
+};
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='INPUT')return;
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();const step=e.shiftKey?1:1/(video.id==='shore'?30:@DETAIL_FPS@);
+  video.currentTime=Math.max(0,Math.min(timed[video.id],video.currentTime+(e.key==='ArrowRight'?step:-step)));
+ }
+});
+['transport','views','moments'].forEach(id=>byId(id).hidden=false);
+draw();
+</script>
+</body>
+</html>

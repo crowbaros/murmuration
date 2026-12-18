@@ -1,0 +1,78 @@
+--- a/studies/fjord/native/src/window.rs
++++ b/studies/fjord/native/src/window.rs
+@@ -60,6 +60,7 @@
+         outputs,
+         feedback,
+         monitor: options.adaptive.then(|| Monitor::new(&renderer)),
++        present_only: std::env::var_os("FJORD_REPEAT_TEXTURE").is_some(),
+         timings,
+         instance,
+         options,
+@@ -270,6 +271,7 @@
+     frames: u64,
+     timings: Option<Timings>,
+     monitor: Option<Monitor>,
++    present_only: bool,
+ }
+ 
+ impl Player {
+@@ -397,20 +399,29 @@
+         };
+         let cpu = Instant::now();
+         let elapsed = self.flight.elapsed();
+-        let plan = self.flight.views(
+-            &self.world,
+-            wall.size,
+-            &views,
+-            elapsed,
+-            self.options.samples(),
+-        )?;
+         let gpu = &mut self.renderer;
+         let mut cmd = gpu.device.create_command_encoder(&Default::default());
+-        gpu.encode(
+-            &plan,
+-            &mut cmd,
+-            timer.as_ref().map(crate::timing::Timer::query),
+-        )?;
++        let paths = if self.present_only && self.windows.iter().all(|w| w.frames > 0) {
++            ensure!(
++                self.monitor.is_none(),
++                "No adaptive mode for a static control"
++            );
++            0
++        } else {
++            let plan = self.flight.views(
++                &self.world,
++                wall.size,
++                &views,
++                elapsed,
++                self.options.samples(),
++            )?;
++            gpu.encode(
++                &plan,
++                &mut cmd,
++                timer.as_ref().map(crate::timing::Timer::query),
++            )?;
++            plan.paths
++        };
+         if let Some(query) = &timer {
+             query.capture(&mut cmd);
+         }
+@@ -466,7 +477,7 @@
+                     view.id,
+                     peer.frames,
+                     self.flight.time(elapsed),
+-                    plan.paths,
++                    paths,
+                     ms(now - peer.last.unwrap_or(now)),
+                     ms(now - self.start)
+                 );
+@@ -477,7 +488,7 @@
+                     elapsed: now - self.start,
+                     interval: now - peer.last.unwrap_or(now),
+                     size: view.size,
+-                    paths: plan.paths,
++                    paths,
+                 };
+                 log.record(id, time, format_args!("{detail:?}"))?;
+             }

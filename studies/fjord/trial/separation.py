@@ -1,0 +1,186 @@
+import argparse
+import json
+import math
+from bisect import bisect_left, bisect_right
+from collections import Counter
+from itertools import pairwise
+from operator import itemgetter
+from pathlib import Path
+
+from windows import measured_panels, presented_frames
+
+
+def overlap(*tracks):
+    if len(tracks) < 2:
+        raise ValueError("Choose at least two panels")
+    for frames in tracks:
+        if len(frames) < 2 or any(a[0] >= b[0] for a, b in pairwise(frames)):
+            raise ValueError("Expected increasing presentation times on each panel")
+    streams = [iter(frames) for frames in tracks]
+    visible = [next(stream) for stream in streams]
+    upcoming = [next(stream) for stream in streams]
+    start = max(frame[0] for frame in visible)
+    while True:
+        end = min(frame[0] for frame in upcoming)
+        if start < end:
+            yield end - start, *visible
+            start = end
+        for i, frame in enumerate(upcoming):
+            if frame[0] == end:
+                visible[i] = frame
+                upcoming[i] = next(streams[i], None)
+                if upcoming[i] is None:
+                    return
+
+
+def world_window(*tracks, bounds):
+    start, end = bounds
+    if not (math.isfinite(start) and math.isfinite(end) and start < end):
+        raise ValueError("Choose two increasing world times")
+    if len(tracks) < 2:
+        raise ValueError("Choose at least two panels")
+    for track in tracks:
+        if (
+            len(track) < 2
+            or not all(math.isfinite(t) for _, t in track)
+            or any(a[0] >= b[0] or a[1] >= b[1] for a, b in pairwise(track))
+        ):
+            raise ValueError("Expected increasing presentation and world times")
+    first = tracks[0]
+    if start < first[0][1] or end > first[-1][1]:
+        raise ValueError("Requested window extends beyond the first panel")
+    left, right = (
+        next(t for t, clock in first if clock >= value) for value in (start, end)
+    )
+    if left >= right or any(
+        track[0][0] > left or track[-1][0] < right for track in tracks
+    ):
+        raise ValueError("No complete presentation window across the panels")
+    selected = []
+    stamp = itemgetter(0)
+    for track in tracks:
+        begin = bisect_right(track, left, key=stamp) - 1
+        stop = bisect_left(track, right, key=stamp) + 1
+        selected.append(track[begin:stop])
+    return selected
+
+
+def spread_ms(pictures):
+    times = [picture[1] for picture in pictures]
+    return round((max(times) - min(times)) * 1000, 7)
+
+
+def visible_gaps(*tracks, threshold_ms):
+    if not math.isfinite(threshold_ms) or threshold_ms < 0:
+        raise ValueError("Choose a finite, nonnegative gap in milliseconds")
+    total = apart = holds = sustained = 0
+    consecutive = longest = maximum = 0
+    example = None
+    for length, *pictures in overlap(*tracks):
+        total += length
+        gap = spread_ms(pictures)
+        if gap <= threshold_ms:
+            consecutive = 0
+            continue
+        apart += length
+        if not consecutive:
+            holds += 1
+        if consecutive <= 16_000_000 < consecutive + length:
+            sustained += 1
+        consecutive += length
+        longest = max(longest, consecutive)
+        if length > maximum:
+            maximum = length
+            start = max(p[0] for p in pictures)
+            example = {
+                "from_ns": start,
+                "until_ns": start + length,
+                "gap_ms": gap,
+                "world_s": [p[1] for p in pictures],
+            }
+    if not total:
+        raise ValueError("The panels have no common presentation interval")
+    return {
+        "threshold_ms": threshold_ms,
+        "apart_pct": 100 * apart / total,
+        "holds": holds,
+        "over_16ms": sustained,
+        "longest_ms": longest / 1e6,
+        "longest_picture": example,
+    }
+
+
+def separation(*tracks):
+    holds = Counter()
+    for length, *pictures in overlap(*tracks):
+        holds[spread_ms(pictures)] += length
+    if not holds:
+        raise ValueError("The panels have no common presentation interval")
+    total = holds.total()
+    result = {
+        "duration_s": total / 1e9,
+        "same_pct": 100 * holds[0] / total,
+        "mean_ms": math.fsum(k * v for k, v in holds.items()) / total,
+        "maximum_ms": max(holds),
+    }
+    elapsed = 0
+    for gap, length in sorted(holds.items()):
+        elapsed += length
+        for pct in (50, 95, 99):
+            if elapsed * 100 >= pct * total:
+                result.setdefault(f"p{pct}_ms", gap)
+    return result
+
+
+def presented_tracks(folder, modes, warmup, seconds):
+    windows, _, callbacks = measured_panels(
+        folder / "windows.csv", modes, warmup, seconds, folder / "feedback.csv"
+    )
+    return [
+        [
+            (time, float(row["world_s"]))
+            for row, time, _, _ in presented_frames(w, callbacks)
+        ]
+        for w in windows
+    ]
+
+
+def measure(folder, modes, warmup, seconds):
+    return separation(*presented_tracks(folder, modes, warmup, seconds))
+
+
+def from_trial(root, layout, *, bounds=None, threshold_ms=None):
+    data = json.loads((root / "summary.json").read_bytes())
+    modes = [p["mode"] for p in data["layouts"][layout]["panels"]]
+    tracks = presented_tracks(root / layout, modes, data["warmup"], data["seconds"])
+    if bounds is not None:
+        tracks = world_window(*tracks, bounds=bounds)
+    result = separation(*tracks)
+    if threshold_ms is not None:
+        result["gaps"] = visible_gaps(*tracks, threshold_ms=threshold_ms)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("trial", type=Path)
+    parser.add_argument("layout")
+    parser.add_argument(
+        "--window",
+        nargs=2,
+        type=float,
+        metavar=("START", "END"),
+        help="World seconds at the first panel",
+    )
+    parser.add_argument(
+        "--gap-ms", type=float, help="Inspect holds farther apart than this threshold"
+    )
+    args = parser.parse_args()
+    result = from_trial(
+        args.trial, args.layout, bounds=args.window, threshold_ms=args.gap_ms
+    )
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

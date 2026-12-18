@@ -1,0 +1,4 @@
+engine,pipelines,opened_before_ready_s,return_error_s
+native,27,0.0235102,0.0894521
+godot,27,0.0182045,0.1000791
+unreal,27,0.0090709,0.0960627

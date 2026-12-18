@@ -1,0 +1,4 @@
+flight,trial_ms,feathered_ms,added_ms,min_added_ms,max_added_ms,feathered_p99_interval_ms,late
+pass,2.378755,3.0505,0.671745,0.62362,0.69478,8.719915,1
+shore,2.443525,2.978305,0.53248,0.51712,0.55756,8.923805,0
+bank,2.021375,2.817025,0.796675,0.77722,0.80896,4.748825,0

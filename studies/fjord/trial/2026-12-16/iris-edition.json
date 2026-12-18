@@ -1,0 +1,638 @@
+{
+  "source": "71c88eeda32c6b34f516d147dbb52b23bdf2a9bf",
+  "edition": {
+    "title": "Inside the gaze",
+    "creator": "Murmuration contributors",
+    "credits": "CREDITS.txt",
+    "render": "Offline OpenGL · EGL · BT.709 primaries · sRGB transfer",
+    "size": [
+      3840,
+      1600
+    ],
+    "start": 386539.55,
+    "duration_s": 30,
+    "world_seconds": 10,
+    "fps": 60,
+    "frames": 1800,
+    "speed_ratio": "1:3",
+    "shutter_degrees": 144,
+    "samples": 16,
+    "webgl": "7952698adbaa7a2b6527c8e1b6d504c3e916c08e482a4d1291918e60eaa4d74d",
+    "angles": {
+      "brow": {
+        "proof": "checks/brow.json",
+        "sha256": "e23c7d052ebc4d317f19ffb821b65fff424847e1151ba0cdcb8ad48e7d090d84",
+        "film": "brow.mp4",
+        "film_sha256": "5d1a86630296f094eabba6b9d7d8c5c94b61b005feb51add5207f5d70dc9407e"
+      },
+      "glint": {
+        "proof": "checks/glint.json",
+        "sha256": "dae5b0de06e1457844fbf0afb1c3885a571582ba3b55303bedbbd68cacb40151",
+        "film": "glint.mp4",
+        "film_sha256": "b52a176241fa701319bf39f3935840bf61065291dccccf595e48b6e543b205e4"
+      },
+      "shore": {
+        "proof": "checks/shore.json",
+        "sha256": "b229f95e12eb3f5766722865386dd4a567997cdb4f398601f3e7e55e3b9ced92",
+        "film": "shore.mp4",
+        "film_sha256": "611ce0526132398a6fa83b9249059eab65ce5d30e908738511e5daaaf24c7dc9"
+      }
+    },
+    "gallery": "46444879ebec3dd6761b0d0aa7e89a895d94bbe0deb57f46b3718b4bd19783fd",
+    "page": "df82da5d805e8a20062903b6aa028970a8f2016ab617f586e7d63c44a2a1e8f5"
+  },
+  "photos": [
+    {
+      "camera": "brow",
+      "frame": 0,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "948a94eaebb7e009bbdd854d525ddd4c7a19d82118b2ce10edf8d7990ef48100"
+    },
+    {
+      "camera": "brow",
+      "frame": 315,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "ac368e154084ded87b044543284f9fc55ec8369f6803f1872f76e0e53b2f5d05"
+    },
+    {
+      "camera": "brow",
+      "frame": 720,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "4f6bf3dd86ab3e390c52a855f47ff60017f8521a8daf729b83f22dc33e39031c"
+    },
+    {
+      "camera": "brow",
+      "frame": 966,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "6fb3900e84bf8f6ccf68f37f2345a8ff9388452422a281786f742583329d25c3"
+    },
+    {
+      "camera": "brow",
+      "frame": 1095,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "e5438d328d7ab0cb33a421f1665e21054341666135950bfb60c5349cab160642"
+    },
+    {
+      "camera": "brow",
+      "frame": 1362,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "05200c6c8ea6d7a3b67ee4f4217ea869fa9b31da6edc549a9afa05cc903c57e9"
+    },
+    {
+      "camera": "brow",
+      "frame": 1782,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "cbff5f844f5433b588f64e0fb1145a9bf41581311f6eaf2722e45828c8b99a06"
+    },
+    {
+      "camera": "glint",
+      "frame": 0,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "a75da871d32db1dee0849a03cf927debd272b284966e850c69f6cf6ac2a697a4"
+    },
+    {
+      "camera": "glint",
+      "frame": 315,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "6cbbfc4a3d5fe8505bbe03dc2be3bc0bc8c1d7bcd2b272ccd37397c1cf4b0732"
+    },
+    {
+      "camera": "glint",
+      "frame": 720,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "3c974f1a7eac8f78cd874b4f902bb3e8ecebb273e6310451c0a3717282762877"
+    },
+    {
+      "camera": "glint",
+      "frame": 966,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "be409a15860c0e36ccbc321fa2a773227a482b3f3892bcc88e7dc3cecc137a3c"
+    },
+    {
+      "camera": "glint",
+      "frame": 1095,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "0cedae61515464f519ddcd393663e8ae7936f54d9f28ccaea6162d805436f6d3"
+    },
+    {
+      "camera": "glint",
+      "frame": 1362,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "655ab1170714f428e0f960b8d4d4367f7fd5ddd133cf9ac0c2051a1ab6ab8a0e"
+    },
+    {
+      "camera": "glint",
+      "frame": 1782,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "2651445885030b41b49ca8663f2a0e7d0e32a79559d74fb81e1550fe38ca3d91"
+    },
+    {
+      "camera": "shore",
+      "frame": 0,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "85859469af0d1a8b07ea37649f89ec4feb9560f939c4ead026c06bb67b8feab5"
+    },
+    {
+      "camera": "shore",
+      "frame": 315,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "84b42ede6a60e32cf55c1f17d464cd76c9ae36ee3578499f6751b22d102f3b24"
+    },
+    {
+      "camera": "shore",
+      "frame": 720,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "a7a0c04e75893b2b71e30b8e82f1a1ca5b998059c07496aa5d6dda00a6429ad5"
+    },
+    {
+      "camera": "shore",
+      "frame": 966,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "ead594e082ef4e747dc601ce643fa89333c108883ed0b8fb74ad58f6a713d65e"
+    },
+    {
+      "camera": "shore",
+      "frame": 1095,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "a5a9aea8c59f2cb603ab6d600b5ba5a4d78a0617b2f39cc8bc7a184ef8a37b0d"
+    },
+    {
+      "camera": "shore",
+      "frame": 1362,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "0672e1828f206ae2bfdc00017901d7ff4dae38c17af2218fff252d447e2ae877"
+    },
+    {
+      "camera": "shore",
+      "frame": 1782,
+      "w": 3840,
+      "h": 1600,
+      "mean": 0.0,
+      "peak": 0,
+      "count": 0,
+      "sha256": "85c66b6c53c3619082ccf70d695735d0ea3a7c4af2fa5b06b3907c208ff3d657"
+    }
+  ],
+  "sizes": [
+    [
+      320,
+      568
+    ],
+    [
+      360,
+      780
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      425,
+      900
+    ],
+    [
+      600,
+      680
+    ],
+    [
+      640,
+      480
+    ],
+    [
+      760,
+      920
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      820,
+      560
+    ],
+    [
+      910,
+      800
+    ],
+    [
+      920,
+      680
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      1100,
+      820
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      1440,
+      900
+    ],
+    [
+      1800,
+      1080
+    ],
+    [
+      2560,
+      1080
+    ],
+    [
+      3440,
+      1440
+    ],
+    [
+      5120,
+      1440
+    ],
+    [
+      5120,
+      2880
+    ],
+    [
+      7680,
+      2160
+    ]
+  ],
+  "routes": [
+    {
+      "camera": "brow",
+      "frame": 0,
+      "live": "The%20Fjord.html#from=386539.55",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "brow",
+      "frame": 315,
+      "live": "The%20Fjord.html#from=386541.3",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "brow",
+      "frame": 720,
+      "live": "The%20Fjord.html#from=386543.55",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "brow",
+      "frame": 966,
+      "live": "The%20Fjord.html#from=386544.9166666666",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "brow",
+      "frame": 1095,
+      "live": "The%20Fjord.html#from=386545.6333333333",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "brow",
+      "frame": 1362,
+      "live": "The%20Fjord.html#from=386547.11666666664",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "brow",
+      "frame": 1782,
+      "live": "The%20Fjord.html#from=386549.45",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 0,
+      "live": "The%20Fjord.html#from=386539.55",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 315,
+      "live": "The%20Fjord.html#from=386541.3",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 720,
+      "live": "The%20Fjord.html#from=386543.55",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 966,
+      "live": "The%20Fjord.html#from=386544.9166666666",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 1095,
+      "live": "The%20Fjord.html#from=386545.6333333333",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 1362,
+      "live": "The%20Fjord.html#from=386547.11666666664",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "glint",
+      "frame": 1782,
+      "live": "The%20Fjord.html#from=386549.45",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 0,
+      "live": "The%20Fjord.html#from=386539.55&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 315,
+      "live": "The%20Fjord.html#from=386541.3&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 720,
+      "live": "The%20Fjord.html#from=386543.55&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 966,
+      "live": "The%20Fjord.html#from=386544.9166666666&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 1095,
+      "live": "The%20Fjord.html#from=386545.6333333333&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 1362,
+      "live": "The%20Fjord.html#from=386547.11666666664&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    },
+    {
+      "camera": "shore",
+      "frame": 1782,
+      "live": "The%20Fjord.html#from=386549.45&locked",
+      "programme": "iris",
+      "sky": "turn",
+      "side": ""
+    }
+  ],
+  "repeat_glint_720": [
+    {
+      "pixels": 4,
+      "max_level": 1,
+      "sha256": "22304c2abb9bf402f087204339f697a3ae6928cdb80fe0608c9be37a905c50ca"
+    },
+    {
+      "pixels": 3,
+      "max_level": 1,
+      "sha256": "efac7f9ad7055e788ba82ca9a718e1d2b1d0e1e5d5e00d1f96f2381ecac7116b"
+    },
+    {
+      "pixels": 1,
+      "max_level": 1,
+      "sha256": "bc7cc92f2477e281e9ffe72f81551d1ca214095020f6315f3e2c7520b33af62f"
+    },
+    {
+      "pixels": 5,
+      "max_level": 1,
+      "sha256": "9f737205c91a198ecde1ff0a3e125d1b273b5cf082d421001cbdade4bfe28ffb"
+    }
+  ],
+  "inputs": {
+    "scope.py": "d39d89c82b3f981a87ada63e57309f8c3cb075a51791dd7a7221163107d4a01c",
+    "pack.py": "8b3a48e121b1c5c941db1d7a38af71dca31e694ca0774a315f1b3987d83c78ca",
+    "record.py": "4cbbf1f4d12c0b6c7599b910da3e11ad448ba93ce65d517ee73a9c396b42dfe7",
+    "awakening_check.py": "1ae425e400f78fbf1c4fb7ec1aeb8ff6da686c1a8b5b8e882a6f6cddbdd101c1",
+    "formation_check.py": "02b1e35eefb4e1f8cb6c2299675264cdd8c5e2af977f7cb14f66891d2f8bf0ec",
+    "gathering_check.py": "a11f8826712c597a5e88093626e5344eccac275176585a6487c51af8ea8e38b7",
+    "alongside.mjs": "4d80083a24397af3985f20345f7000c457b3aff3852e40cee7be1b574f8f7ef9",
+    "alpine.glsl": "3b899f9d9a933d6ef6fdc5c07ed5a37685fad2ce16ee36af78b537c5c9bfb2d5",
+    "awakening.glsl": "e3e2002187402c0dfb68761f0f98507d2c6f5312c15bf5eaea5f2ae6c421f615",
+    "birds.frag": "0e5b31709bbea5ea188271d7f372f46de2fda96844c09153a5ec6feac73af90c",
+    "birds.vert": "9d050c4ab92adac39cc71539f30fc0396ba78d745c8a810e5456b541376ca78b",
+    "canopy.frag": "4f3619c10d08c44d6d1d85f418058f24f80ee69054526a0d463dc0c802357f28",
+    "canopy.vert": "43d604ea599342833cf131956dc81f6a364685da92a6b9116174a6186df93990",
+    "cataract.glsl": "763092535fc58f9044e283510e7113b87c8140fe67d77c50bb5cee40fa08b72f",
+    "coast.frag": "7c272b80cbb163511f81a023e8761c2f22bf199bac9dc3664be3ea88b35a273e",
+    "common.glsl": "e0889c1b1cd11c700e2987f4ec46b90ccf653db039633ec5a060355f4c7dc67a",
+    "course.mjs": "9cdf3d2a0cfb93a77a9ff944a30c687f9da48baaf569bfd500139a6d46c84b17",
+    "cove.mjs": "2ccfb53fdf436934035798f3c8de879943251995be0823eb3d05361e19127b6b",
+    "crest.glsl": "d9992ccaa65e87e46f0e1644844ade38431a7855c4e672bb3164f3a0a9e9aa19",
+    "crosswind.mjs": "33fe60bef186a6fb37dcc25656f86d8fa414c6c7786abb269a59f94700791ec3",
+    "currents.glsl": "f0826ff1e55abb0687d470a4eccea62fa4134ad835460cb5377342f327496b2f",
+    "currents.mjs": "a0d544f31e0d276a4b090a74a1612fa1d9cbc5169819473cf0ffab136d72b1f2",
+    "director.mjs": "9fbe74fd4d3c51c960a5b1a2b41f43e69abd0d1c870b18c1bcd4cf6e5305baa8",
+    "divide.frag": "06734cf100650ca2ada9b52e0a90eabae30dbc54f0ecd8cc4b899dfd8392f677",
+    "divide.mjs": "a90cbbb0d0363672016f9e9a49da5d7d952bcaf0d0f5362826f4de3be68d4be6",
+    "divide.vert": "2990fcb71ed6280f64d08800505354404368b0b53960da1f3c7cd8d4d21b043e",
+    "falls.mjs": "6ab74b8dbce9b5af161018fe489b3fd05390b94625546b7462c0ff6ce047ac98",
+    "flight.mjs": "669a66d32a2fdea208bb9c34bc9eb4628c2858e96b6ed8ed259526c2cbfadae6",
+    "focus.frag": "4135590e488943b38e067b2e4f0fdcff680e9ce7c8d885c8cd9407b3d19efdf5",
+    "framing.mjs": "d5e004f3da4d05cf86831b30fa0aec4477dcc498864ec30d43ff8281af1b34c8",
+    "gathering.mjs": "433896922700651528bf0f4c0343501a43956f9650fe30e8ad968cfa7b9f974c",
+    "great.glsl": "348d15f76d6bc79386e908a939cc9e0c986c2dfc629a9991acdb8a65ec256260",
+    "inlet.mjs": "206031dbcb39a8f6471ea957316056b68bf0db8af71c9aa05cd4de030bcabbc9",
+    "kin.mjs": "dd10e3a0d547af79af76558b16676677261c763e9919627c4a6c7e11ffd08287",
+    "lake.glsl": "a21413bc2a05797b77a2d7c9180f9928161a037b3d88be4d6c0a4e8f6be2bf1f",
+    "last.mjs": "0768cd9900e42aff8f5720362be20643b67410a30849ddd3427a842c9c75864a",
+    "lookout.mjs": "f431a903bb8242d9624f5af55cd68c190d9eb1d866e276dbda3c536494421e09",
+    "mist.glsl": "7f3ea83df789e244e9725e1694828c8f7c3a55471ea43dc8561a4711dbe173ab",
+    "narrows.frag": "f6f69131d4eddd3b13e2440e70e26dd2c709c46162d19f216e561952c8b00a5c",
+    "narrows.mjs": "ee476f633907e78093db17572f8063b1c0a58da46a3305c70fc1aa6cab32cb5b",
+    "narrows.vert": "2f732a50ffa0f21268685b0112c4fd8c8483f356de3679f355393a8afa47eecd",
+    "nimbus.frag": "2a2db1a1972acab9117cb552b85c3e6f7618ca11cc28fc4821a022a7d4e19283",
+    "penumbra.frag": "a8a2f87bbe4e242f01a2b93cacce008842cd98745005a88851a129320e49c7b6",
+    "promontory.mjs": "00cf55a89ad5500ef00c7714ce4ca302f166c3973b6e04bbaab92c6d4e853563",
+    "quill.glsl": "3e56287c34a8b724c243a9f035002822f40a01f0a3bcfd4c3f3e8697b9f46d35",
+    "rapids.glsl": "51b1a6e8d7b3579ba6487493e77e40471d5fe483f46c87a6b2aa23ced79f6311",
+    "roost.vert": "95ca609966fbbd8b053eab054ab3d6cf854468f5023a4b0caa89978a0dd95012",
+    "sampler.mjs": "d007a265067b3713d5c64998dc3d8d6689639743fcf9d49e67caeda3446211ca",
+    "scouts.frag": "e55a3051a1c3e0720f74836e1c8aa7b233ee46a907b079b7e661ec088f067a5c",
+    "screen.vert": "e4906c9a201e9526f0c03f0563b2750a4c803ace7243924c98908ea15af7ad01",
+    "skerries.frag": "39be23e72de2a49cb27b08e9ba7adc71edf6a60d824c8341e39e31de7f8901a1",
+    "skerries.vert": "f8361a64b39183e746f585a8ffcf4c3dc8110018007b76bc36bc3bfee260fe5c",
+    "sky.glsl": "f1d88397807076c835c4de8dead89fb71f27e54a0338722820417e573c327052",
+    "spray.frag": "46cf677fc3e27ab704a56882f3cb73ff7d4056cdbc7ce39517d513a827593424",
+    "spray.vert": "e824888722a9d9e83dcad4eebd77b205d2e25577a543480691ce486a2e9d5a96",
+    "strait.glsl": "39f859ffec5935306ce004ab88758d0346bc5d93d9ce6ccee80e1ff56f5ef9cd",
+    "stratus.frag": "5843cb3b87429911576abe58d47f7313f86bb283c73cf85e5a7d93ac64b52ee0",
+    "transport.mjs": "1044274126bc538c5dccb7581555d7a69c3c05a0f3328568dedd4b9d3b352c81",
+    "treeline.mjs": "2d606a14f3b3d12a8dace380bec0bb754800018c0d2bcd3126b1128924a4a94d",
+    "trim.frag": "ddeb08a0a5bddbbd738c5cf3af90eb3255cabae272a509f372777135100a67c7",
+    "unpack.mjs": "ba40676400dededa55f7cb638047b8b88e0a6f69584e604611c0055177367558",
+    "vigil.mjs": "35dbb3369e399a77d2ebb614c82aa48ec1653a98f290adf9f5a7a37b455e4ead",
+    "weather.mjs": "d850d9ab4ed26243c3689c2d360ad2bee4ee67a7764af96504a692957d633c38",
+    "whitewater.frag": "1e6eedfab58189fcd003792248641ff79f37f0bbe11aa8f24ddc19257da323c3",
+    "whitewater.vert": "00a5add60644cf4d8d2d15d1d90741e783dc85baeb4e275ad3284e3875e15ea3",
+    "witness.frag": "719df981119047ef22cb95082473a5c30549986ae8db4aa4758b50be1b51e0fe",
+    "witness.vert": "7305d235fe124d85c6dc78943bc611e64d453bf6c044e41f1963b44f2f017139"
+  },
+  "assets": {
+    "cape.webp": "1d26608f07808a4fc9fbf9223c141b404d3e1a4e41f59435d906a80047143341",
+    "cliff.bin": "eb52dcf6f679996f7a24900a38069149b1813f26c3150ba9677d334b0f1dff74",
+    "clouds.bin": "eb8d1cbd0c19cb4f8a4f3ad35c1b06588291a638b1c3d8d2be312d36f109e147",
+    "divide.bin": "d9c54bea32e0200fb48b1a50f7445bb03b2a2b914ebcb8a7996951d54af910e0",
+    "fronds.webp": "2d0ecd2ecce92bf1c7c0a93cbca6dab9356f12fdbbc3e3c1923ef04a81c453f4",
+    "groves.bin": "63107c2bc1480e4e68a0480f09e782edae6cf7b88104b6efe1b740c57c84046e",
+    "ledge.bin": "fc4f731303d7a7f754d859279330606e3cd6c64f515208814b3162d10928c3e0",
+    "moon.webp": "1e90ed43acc9cb2b26ed378fe1133b50f39eb3ba159d047fc0dc04d55a4b52ef",
+    "narrows.bin": "3c02c289180d69f85a7b3b592c0f52a329809f3b5312209e0fc75082dd147788",
+    "outlier.bin": "273e719205ee206c5fe64413ec9025a7d879900955ae7bbd1004a0755979256f",
+    "reflection.webp": "72105871084e32ef9fb9b8f4bf65227537d567501f35928f9e02cccaa0e575bf",
+    "relief.webp": "3843ff077490216a7061f0cc987deeebbbf0e485627b0c6b51246e3cd7f8001b",
+    "rock.webp": "fb528ca5388801c4dc632bc23b2feaa97393c262ed27a8cc4e7e2434271f4bb6",
+    "roost.bin": "7e1455a3aa95e3270f117645fc20dc661ef08afd6503870030c33417c47a889a",
+    "school.bin": "80158ea14f137ff56b23fab9d36a77d5f4e2125a5a3b9a070ec85a6d0c6b0d22",
+    "scouts.bin": "7c00f910be2d977b44c469ad09ffbf64fec342c878700d667deb870f8d9c0878",
+    "skerries.webp": "f2c9faa7c2c5561f468158c3bebcfcadd27e5c7a5331c0731bf7e7601c5c0a16",
+    "soundings.webp": "00557a0ca105569a0f4388d092f042e2fe2f9133e159e42501b4da82d477d38c",
+    "spruce.bin": "a72fe5badfa0e647ebcfb726bfeaf13b600a9a186949dd9283f42a7febef6c9c",
+    "spur.webp": "d36a5312c19d3e0dffbdc6052a79c97e97e17010964f7b2b8288ee1b798a93d3",
+    "stands.bin": "bf2fad6e585c29ec948377dd533c7d545a0a377cc553a5f6c3368117f4735726",
+    "stone.webp": "51cc2f0c187681ff20d3359ce4f4efad2ca95de9c9ad742334242ef7610ad6d2",
+    "tide.bin": "de848fce60df1650153cc8df3a07754b4094b0518f0c42b050100864085cffc5",
+    "tracks.bin": "37c9fc2f1326bacba38733391af7ce7a2898643176113e2063a09402983e07c3",
+    "unfold.bin": "b2bbff3de07180d3364b9aca20d692f6076c8ca282513ecd4dc6f9fe83062884",
+    "weather.webp": "126a6b600b9a69f2c88a45a4bf28032a8121595d0de5058a8473a3e37e73c31d",
+    "wind.webp": "94635ee983fc4dd0f0aa082c2757f48fe26cbc5fd9c26adb8ce20e860a531d10",
+    "witness.bin": "c0377bb73f3fcd1f50aeecda0d71b5b3c233766bce58e94cdbbcfa5327a95a58"
+  },
+  "flight": "5b895e8244ee68c0a225ff83bb5a9acdea41dc79807beba4ae7201b2b14630cd",
+  "player": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "manifest": "21c201465c53023dcb97ae01849c5ce7be1c165c9ea86547fdcfd78baf748d1a",
+  "projection": "11ced55d393c1d2656ae506a750ef78fdb927d59da2f95dbe9e2340abd92a040"
+}

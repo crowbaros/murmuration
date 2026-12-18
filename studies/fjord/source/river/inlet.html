@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src blob: data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="author" content="Murmuration contributors, CrowbarOS">
+<meta name="description" content="The Fjord. A continuously changing study of a flock, one crow and a northern inlet. Double-click for fullscreen. Press H for controls.">
+<title>The Fjord · Murmuration</title>
+<script id="credits" type="application/json">@CREDITS@</script>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#050a0f;color:#e7eef6}
+body{font:15px/1.6 system-ui,sans-serif}
+main{position:fixed;inset:0;background:#050a0f;overflow:hidden;display:grid;place-items:center;user-select:none;cursor:none}
+[hidden]{display:none!important}
+img,canvas{grid-area:1/1;display:block}
+canvas{touch-action:manipulation;animation:appear .9s ease-out}
+img{position:absolute;width:100%;height:100%;object-fit:cover}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+main.reading{cursor:default}
+aside,section{position:absolute;display:grid;align-content:center;justify-items:center;inset:0;background:rgba(3,9,15,.66);cursor:default}
+article{backdrop-filter:blur(24px);background:rgba(14,25,35,.8);padding:clamp(20px,5vw,42px);border:1px solid #e1f1ff21;border-radius:18px;overflow:auto;max-width:min(94%,625px);max-height:95%;box-shadow:0 28px 80px #050b1390}
+h1{font:500 clamp(26px,3.75vw,42px)/1.15 ui-serif,Georgia,serif;margin:3px 0 20px;letter-spacing:-.02em}
+p{color:#bfcedd;margin:.5em 0 0}
+label,small{color:#96aabd;font-size:12px;letter-spacing:.035em}
+dl{display:grid;grid-template-columns:max-content 1fr;align-items:baseline;margin:0 0 1.1em;gap:.4em 1.5em}
+dt{color:#d6f4ff;letter-spacing:.04em}
+dd{color:#c3d0df;margin:0}
+a{display:inline-block;margin:.25em 0;color:#b8e3f5;font-weight:500;text-decoration-thickness:.06em;text-underline-offset:.23em}
+a:focus-visible{outline:2px solid #b8e3f5;outline-offset:4px}
+#message{background:none;align-content:end;justify-items:start;pointer-events:none;padding:20px}
+#message p{background:#040b11de;padding:12px 18px;border-radius:10px;font-size:13px}
+@media(prefers-reduced-motion:reduce){canvas{animation:none}}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="The Fjord. Press H for controls.">
+<img id="still" alt="A dark headland and a murmuration above a northern inlet." src="data:image/webp;base64,@POSTER@">
+<canvas hidden aria-label="Crows gather and disperse in a changing sky, above the quiet water of a fjord."></canvas>
+<aside id="help" hidden>
+<article>
+<small>MURMURATION &nbsp; / &nbsp; FIELD STUDY</small>
+<h1>The Fjord</h1>
+<dl>
+<dt>F</dt><dd>Fullscreen, or double-click anywhere</dd>
+<dt>Space</dt><dd>Hold the picture or resume</dd>
+<dt>C</dt><dd>Lock the camera or let it drift</dd>
+<dt>D</dt><dd>Dim the image</dd>
+<dt>N</dt><dd>Ordinary flight only</dd>
+<dt>M</dt><dd>Gentler movement, with the camera fixed</dd>
+</dl>
+<dl>
+<dt>B · K · O</dt><dd>The Last Bird, The Leviathan or The Awakening</dd>
+<dt>S · J</dt><dd>Visit the treeline or the cove</dd>
+<dt>X</dt><dd>Follow a wingtip into the water</dd>
+<dt>Y · U</dt><dd>Fly through The Narrows or above The Divide</dd>
+<dt>A · L</dt><dd>Fly alongside the Witness or watch it land</dd>
+<dt>W · R</dt><dd>Meet the Witness in flight or on the rock</dd>
+<dt>Z · Q</dt><dd>Watch from the ledge or study the crow in profile</dd>
+<dt>G · P · E</dt><dd>The Great Crow, The Passage or The Eclipse</dd>
+<dt>V · T · I</dt><dd>The Feather, The Stillness or The Inversion</dd>
+<dt>1 · 2</dt><dd>Blue hour or the gathering of 100,000 birds</dd>
+<dt>3</dt><dd>Climb beside The Hanging River</dd>
+<dt>4 · 5</dt><dd>Follow both eyes at dusk or move in on the catchlight</dd>
+<dt>6</dt><dd>The Answer, from a landing at sunset to the turn of the flock</dd>
+<dt>0</dt><dd>Return to the current weather and flight</dd>
+</dl>
+<a id="replay" href="#">Watch this moment again</a>
+<p>The replay opens up to 30 seconds earlier and keeps going. Bookmark the page after opening it to come back here.</p>
+<p>Press H or click to close.</p>
+</article>
+</aside>
+<section id="message" hidden><p>The still view is open. The moving study needs WebGL 2 and a current browser.</p></section>
+<noscript><section><p>Enable JavaScript to watch the flock in motion.</p></section></noscript>
+</main>
+@ASSETS@
+<script type="module">
+@CODE@
+</script>
+</body>
+</html>

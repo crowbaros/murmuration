@@ -1,0 +1,6 @@
+launch,width,height,still_camera,still_frame,still_score,next_camera,next_frame,next_score,film_camera,film_frame,film_score,second_camera,second_frame,second_score
+1,1380,575,Approach,339,0.9974195,Approach,190,0.8442983,Approach,339,0.9980083,Shore,438,0.8254935
+2,1380,575,Shore,339,0.9985125,Shore,190,0.9856791,Shore,340,0.9990234,Approach,1,0.9875892
+3,1380,575,Close,339,0.9988902,Close,99,0.9134806,Close,339,0.9995058,Approach,608,0.8307242
+4,1380,575,Approach,339,0.9974366,Approach,190,0.8443752,Approach,339,0.9980325,Shore,438,0.8255728
+5,1380,575,Approach,339,0.9973985,Approach,190,0.8444093,Approach,339,0.9980066,Shore,438,0.8255489

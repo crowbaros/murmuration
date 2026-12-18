@@ -1,0 +1,16 @@
+{
+  "source": {
+    "repository": "https://github.com/crowbaros/murmuration",
+    "launcher": "bfde1753dd9b19fafcaa37433433f77b67cbff67",
+    "gallery": "91cb7de0f804a5ec43b19b11ca3c16af86db9f06",
+    "native_scene": "33f62af18b054422a97f59b241e516ae4e7c9549",
+    "exposure": "0372f12d0a508f640f1330c89d691fb675e601be",
+    "framing": "33f62af18b054422a97f59b241e516ae4e7c9549",
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "player": "c29202ac276be25cfeeb4fe6b9b39994c263ecf6e98cb808838c3a3e1be6b103",
+    "browser": "298ec33483c838d08ea519b2123ef83ffb017a3e29bdbdff7505a2afdc118df1"
+  },
+  "art_bytes": 67491647,
+  "browser_bytes": 49283507,
+  "native_bytes": 19327976
+}

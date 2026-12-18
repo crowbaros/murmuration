@@ -1,0 +1,16 @@
+renderer,world_s,pipelines,restored_drift,view,mean_rgb,peak
+native,1105.6924474,27,0.0,moving,0.000103,1
+native,1105.6924474,27,0.0,dim,7.2e-05,1
+native,1105.6924474,27,0.0,shore,0.000154,1
+native,1105.6924474,27,0.0,ordinary,6.2e-05,1
+native,1105.6924474,27,0.0,gentle,8.2e-05,1
+godot,1105.700102,27,0.0,moving,0.001327,1
+godot,1105.700102,27,0.0,dim,0.000854,1
+godot,1105.700102,27,0.0,shore,0.001163,1
+godot,1105.700102,27,0.0,ordinary,0.001193,1
+godot,1105.700102,27,0.0,gentle,0.001276,1
+unreal,1105.6828894,27,0.0,moving,5.1e-05,1
+unreal,1105.6828894,27,0.0,dim,3.1e-05,1
+unreal,1105.6828894,27,0.0,shore,9.3e-05,1
+unreal,1105.6828894,27,0.0,ordinary,5.1e-05,1
+unreal,1105.6828894,27,0.0,gentle,1e-05,1

@@ -1,0 +1,72 @@
+{
+  "passes_per_build": 7040,
+  "views_per_build": 33792,
+  "visits": {
+    "great": [
+      403.23333333333335,
+      [
+        -1,
+        -0.5,
+        0,
+        0.5,
+        1
+      ]
+    ],
+    "still": [
+      1389.5166666666667,
+      [
+        -0.25,
+        0,
+        0.25
+      ]
+    ],
+    "awakening": [
+      386543.55,
+      [
+        -3.3333333333333335,
+        -2.5,
+        -1.5,
+        -0.5,
+        0,
+        1.3666666666666667,
+        2,
+        2.7666666666666666
+      ]
+    ],
+    "departure": [
+      18007.069766271958,
+      [
+        -1,
+        -0.5,
+        0,
+        0.5,
+        1
+      ]
+    ],
+    "crossing": [
+      15592.467113552171,
+      [
+        -0.25,
+        0,
+        0.25
+      ]
+    ]
+  },
+  "cameras": [
+    "moving",
+    "fixed",
+    "shore",
+    "close"
+  ],
+  "input": "first rectangle in panels",
+  "source": {
+    "first": {
+      "raw": "8e11e8aa49622bf544a9924abfb88f1ea0fb023088130f35c01878cf4452232c",
+      "commit": "2fcfb2a24df4dffe8bc50de3bbe198cb47d92fbe"
+    },
+    "framed": {
+      "raw": "583126aff008e42ff1e14cc37df08ce1d2e87a491bd4c9ddd8848255adfa7598",
+      "commit": "c049796c2be732e907cf6ce68b127499b6e6bfe7"
+    }
+  }
+}

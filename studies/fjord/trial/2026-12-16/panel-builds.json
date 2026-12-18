@@ -1,0 +1,29 @@
+{
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "player": {
+    "source": "8e6ede7ab2b4239dab140cc435392a8940e861fb",
+    "native": "7633059144c1be055f57e6e83037fa17effbacdf152b1fa5193cdd07f1fcfebe"
+  },
+  "capture": {
+    "source": "52fbf20515f66bebed14a0cc1cdaef45e1c82da3",
+    "native": "e46da4ee9f54ea853bd8587450d6bb8b62eec62f4d397b31025c7b28f2944d9a"
+  },
+  "precision": {
+    "source": "8fa89f0e2ae22e029674731198dd5a47c4df4f2f",
+    "native": "39e6fdcb9634d6ebd97b4803f05c839f1614f2a2d4c6c276464615f91514b3cc"
+  },
+  "full_canvas": {
+    "full": {
+      "before": "9514c60b2760814e4b23d2b87384e0859a1ddc0f2fca503472758f3d33f47d11",
+      "after": "9514c60b2760814e4b23d2b87384e0859a1ddc0f2fca503472758f3d33f47d11"
+    },
+    "single": {
+      "before": "6cfd0e40073dc5676bbb74dfe4ff2b2c0d9792dfb7063f5eb26ed1f16cb3bf86",
+      "after": "6cfd0e40073dc5676bbb74dfe4ff2b2c0d9792dfb7063f5eb26ed1f16cb3bf86"
+    },
+    "joined": {
+      "before": "47d1e8f3335a84aa049e33e7f0f91cd1023d6f24e11a0516e879da73712f17ac",
+      "after": "47d1e8f3335a84aa049e33e7f0f91cd1023d6f24e11a0516e879da73712f17ac"
+    }
+  }
+}

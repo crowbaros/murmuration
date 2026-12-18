@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>The glance · Murmuration</title>
+<style>
+:root { color-scheme: dark; background:#090e12; color:#ecefeb; font:15px/1.45 system-ui, sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; padding:clamp(12px,3vw,48px); }
+main { max-width:1000px; margin:auto; }
+nav, footer, header, .row, figcaption { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+header, figcaption { justify-content:space-between; }
+h1 { font:normal clamp(26px,4vw,37px)/1.2 Georgia, serif; margin:0; }
+p, output, small, footer, #sceneNote { color:#a7b8bf; font-size:14px; }
+output { font:13px/1.5 ui-monospace,monospace; }
+button { padding:7px 12px; min-height:36px; border-radius:5px; background:transparent; color:inherit; font:inherit; font-size:14px; border:1px solid #364149; cursor:pointer; }
+button:hover, [aria-pressed="true"] { background:#20313b; }
+[aria-pressed="true"] { border-color:#8ad7db; }
+a, input { color:#8ad7db; text-underline-offset:4px; accent-color:#8ad7db; }
+:focus-visible { outline:2px solid #8ad7db; outline-offset:3px; }
+figure { margin:20px 0; }
+img { width:100%; display:block; height:auto; }
+#pair figcaption { display:grid; grid-template-columns:1fr 1fr; gap:0; padding-top:7px; }
+#pair span:last-child { padding-left:10px; }
+.duo, #scene { position:relative; overflow:hidden; border-radius:5px; }
+.duo::after { content:""; position:absolute; left:calc(50% - 2px); top:0; height:100%; width:4px; background:#090e12; }
+#location { position:absolute; border:1px solid #ecefeb; box-shadow:0 0 0 1px #090e1299; }
+#wide figcaption { padding-top:10px; }
+#strip { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:6px; margin:0 0 15px; }
+#strip button { border:none; padding:0; overflow:hidden; min-height:0; border-radius:3px; }
+#strip img { width:200%; margin-left:-100%; }
+#strip [aria-current="true"] { outline:2px solid #8ad7db; outline-offset:2px; }
+#motion { background:#ecefeb; color:#090e12; min-width:89px; }
+input { margin:0; flex:1; min-width:56px; height:32px; }
+footer { border-top:1px solid #273138; padding-top:14px; gap:1rem; }
+footer a:last-child { margin-left:auto; }
+@media(max-width:560px) {
+ small {display:none;}
+ button {font-size:13px; padding:5px 8px;}
+ nav,.row {gap:6px;}
+ footer {gap:10px;}
+ #strip {gap:4px;}
+ #motion {min-width:76px;}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>The glance</h1>
+<nav aria-label="View">
+<button id="moon">Moonlight</button>
+<button id="sweep">From shore</button>
+<button id="whole" aria-pressed="false">Full frame</button>
+</nav>
+</header>
+<figure id="pair">
+<div class="duo"><img id="crops" width="448" height="144" alt="The same passing crow in two studies at the same instant"></div>
+<figcaption><span>Engine trial <small>· Original pass</small></span><span>Revised flight <small>· Turn and dip</small></span></figcaption>
+</figure>
+<figure id="wide" hidden>
+<div id="scene"><img id="landscape" width="1440" height="810" alt="A passing crow above the inlet, in the upper right of the flock"><span id="location" hidden></span></div>
+<figcaption><span id="sceneNote"></span><button id="find" aria-pressed="false">Locate the crow</button></figcaption>
+</figure>
+<div id="detail">
+<div id="strip" role="group" aria-label="Step through the approach"></div>
+<div class="row">
+<button id="motion">Play ¼×</button>
+<input id="time" aria-label="Frame of the approach" type="range" min="0" step="1">
+<output id="where" for="time"></output>
+<button id="mark">The turn</button>
+</div>
+</div>
+<p id="note"></p>
+<footer>
+<a id="trial">Original 4K still</a>
+<a id="feathered">Revised 4K still</a>
+<a href="profiles.json">Tracking data</a>
+</footer>
+</main>
+<script>
+'use strict'
+const {turn, clips} = __TRACKS__
+const id = name => document.getElementById(name)
+const cells = [0, 14, 28, 42, 56, 70, turn, 95]
+let shot, step, running, raf
+const strip = cells.map(n => {
+ const button = document.createElement('button')
+ button.setAttribute('aria-label','Frame ' + (n + 1))
+ const preview = new Image(448,144)
+ preview.alt = ''
+ button.append(preview)
+ button.onclick = () => stop(n)
+ id('strip').append(button)
+ return button
+})
+function show(n) {
+ const frames = clips[shot].frames
+ step = n
+ id('time').value = n
+ id('where').textContent = String(n+1).padStart(2,'0') + ' / ' + frames.length
+ id('time').setAttribute('aria-valuetext','Frame ' + (n+1) + ' of ' + frames.length)
+ id('crops').src = frames[n]
+ const nearest = cells.reduce((a,b) => Math.abs(a-n) < Math.abs(b-n) ? a : b)
+ strip.forEach((button,i) => button.setAttribute('aria-current',String(cells[i] === nearest)))
+}
+function stop(at=step) {
+ running = false
+ cancelAnimationFrame(raf)
+ id('motion').textContent = 'Play ¼×'
+ show(at)
+}
+function toggle() {
+ if (running) return stop()
+ const last = clips[shot].frames.length - 1
+ const start = step >= turn ? 0 : step
+ const zero = performance.now()
+ running = true
+ id('motion').textContent = 'Pause'
+ show(start)
+ function advance(now) {
+   const next = start + Math.floor(Math.max(0,now-zero) * 15/1000)
+   if (next >= last) return stop(last)
+   if (step !== next) show(next)
+   raf = requestAnimationFrame(advance)
+ }
+ raf = requestAnimationFrame(advance)
+}
+function view(wide) {
+ stop(turn)
+ id('whole').setAttribute('aria-pressed',String(wide))
+ id('whole').textContent = wide ? 'Follow crow' : 'Full frame'
+ id('pair').hidden = id('detail').hidden = wide
+ id('wide').hidden = !wide
+ id('note').textContent = wide ? 'The turn at frame 86, scaled to fit. Choose “Locate the crow” to see the crop.' : 'Two 224 × 144 crops follow the same crow for 1.6 seconds. Both come directly from 4K Vulkan frames.'
+ locate(false)
+}
+function locate(visible) {
+ id('location').hidden = !visible
+ id('find').setAttribute('aria-pressed',String(visible))
+ id('find').textContent = visible ? 'Hide outline' : 'Locate the crow'
+}
+function select(name) {
+ shot = name
+ const {frames, wide, bounds} = clips[shot]
+ for (const key of ['moon','sweep']) id(key).setAttribute('aria-pressed',String(key === shot))
+ id('time').max = frames.length - 1
+ id('landscape').src = wide
+ const [x,y,w,h] = bounds
+ Object.assign(id('location').style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'})
+ id('sceneNote').textContent = shot === 'moon' ? 'Look along the Moon’s lower rim, on the right.' : 'Look above the ridge in the upper right.'
+ strip.forEach((button,i) => button.firstChild.src = frames[cells[i]])
+ for (const name of ['trial','feathered']) id(name).href = shot + '-' + name + '.png'
+ view(!id('wide').hidden)
+}
+id('moon').onclick = () => select('moon')
+id('sweep').onclick = () => select('sweep')
+id('whole').onclick = () => view(id('wide').hidden)
+id('motion').onclick = toggle
+id('mark').onclick = () => stop(turn)
+id('find').onclick = () => locate(id('location').hidden)
+id('time').oninput = event => stop(+event.target.value)
+document.addEventListener('visibilitychange',() => {if (document.hidden) stop()})
+select(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'sweep' : 'moon')
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+take,frame,view,mean,width,height
+awakening,840,all,1.54009,1354,564
+awakening-shore,840,all,1.49446,1354,564
+awakening-open,840,all,1.12569,1354,564
+awakening-open-shore,840,all,1.08919,1354,564
+awakening-desk,840,all,1.04657,1092,816
+awakening-desk,840,left,1.33988,1092,614
+awakening-desk,840,right,2.07218,404,717
+awakening-desk-shore,840,all,0.80424,1092,816
+awakening-desk-shore,840,left,0.89404,1092,614
+awakening-desk-shore,840,right,1.83212,404,717
+awakening-open-desk,840,all,0.67183,1092,816
+awakening-open-desk,840,left,1.14928,1092,614
+awakening-open-desk,840,right,1.16452,404,717
+awakening-open-desk-shore,840,all,0.61789,1092,816
+awakening-open-desk-shore,840,left,0.94076,1092,614
+awakening-open-desk-shore,840,right,1.11111,404,717

@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline';img-src 'self' data: file:;media-src 'self' file: data:;base-uri 'none';form-action 'none'"
+    />
+    <title>The Witness · The Fjord</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --foreground: #e4e9ef;
+        --muted-foreground: #9faeba;
+        --primary: #f1d1a5;
+        --primary-foreground: #191a1e;
+        --radius: 6px;
+        --border: #35434e;
+        --ring: #85e3ed;
+        --warning: #ffd29c;
+        --secondary: #1a2530;
+        background: #0a1118;
+        color: var(--foreground);
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 2048px;
+        width: min(94%, 180vh);
+        padding: 24px 0;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 16px;
+        margin-bottom: 15px;
+        display: flex;
+        justify-content: space-between;
+        gap: 6px 25px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font: 500 11px/1.4 system-ui;
+        letter-spacing: 0.23em;
+        color: var(--muted-foreground);
+      }
+      #chapters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: clamp(10px, 2vw, 35px);
+      }
+      #chapters button,
+      #chapters button:hover,
+      #chapters button[aria-pressed='true'] {
+        color: var(--muted-foreground);
+        border: 0;
+        border-radius: 0;
+        background: none;
+        padding: 5px 0;
+        font:
+          400 clamp(17px, 1.5vw, 27px)/1.3 Georgia,
+          serif;
+      }
+      #chapters button:hover,
+      #chapters button[aria-pressed='true'] {
+        color: var(--primary);
+      }
+      #chapters button[aria-pressed='true'] {
+        box-shadow: inset 0 -1px var(--primary);
+      }
+      #description {
+        font:
+          clamp(17px, 1.44vw, 25px)/1.4 Georgia,
+          serif;
+        max-width: 76ch;
+        margin: 1em 0;
+      }
+      .row {
+        margin: 18px 0;
+        justify-content: flex-start;
+        gap: 13px 28px;
+        font-size: 0.94em;
+      }
+      #live {
+        color: var(--primary);
+        font-weight: 500;
+      }
+      #fine {
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+        font-size: 0.87em;
+        color: var(--muted-foreground);
+        display: flex;
+        justify-content: space-between;
+        gap: 10px 25px;
+        flex-wrap: wrap;
+      }
+      details {
+        margin: 18px 0;
+        color: var(--muted-foreground);
+        font-size: 0.93em;
+      }
+      details p {
+        max-width: 90ch;
+        margin-top: 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 0.94em;
+        background: var(--secondary);
+        color: var(--foreground);
+        padding: 16px;
+        border-radius: var(--radius);
+      }
+      #related {
+        display: flex;
+        gap: 22px;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 610px) {
+        header {
+          padding-bottom: 8px;
+          margin-bottom: 12px;
+        }
+        body {
+          padding-top: 12px;
+        }
+        #chapters button,
+        #chapters button[aria-pressed='true'],
+        #chapters button:hover {
+          font-size: clamp(13px, 3.8vw, 19px);
+          white-space: normal;
+          text-align: left;
+        }
+        #chapters {
+          justify-content: space-between;
+          width: 100%;
+        }
+        .brand {
+          font-size: 10px;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+      }
+      button,
+      a,
+      summary,
+      input {
+        font: inherit;
+        touch-action: manipulation;
+      }
+      button,
+      summary,
+      a {
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.3em;
+        text-decoration-thickness: 1px;
+        text-decoration-color: var(--border);
+      }
+      a:hover {
+        color: var(--primary);
+        text-decoration-color: currentColor;
+      }
+      button {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        color: inherit;
+        border: 1px solid var(--border);
+        background: transparent;
+        border-radius: 99px;
+        padding: 0.43em 0.93em;
+        line-height: 1.35;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: var(--secondary);
+      }
+      button[aria-pressed='true'],
+      button#run {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: var(--primary);
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .choices,
+      .row,
+      .tools {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .choices {
+        margin-bottom: 13px;
+        align-items: baseline;
+      }
+      .cameras {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        align-items: center;
+      }
+      .cameras button {
+        font-size: 0.92em;
+        padding: 0.42em 0.91em;
+      }
+      .spec {
+        color: var(--muted-foreground);
+        font-size: 0.86em;
+      }
+      #scene {
+        display: block;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        cursor: pointer;
+        margin: 0;
+        border-radius: var(--radius);
+        background: #080d12;
+      }
+      #frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: var(--aspect);
+        overflow: hidden;
+      }
+      body.pair {
+        width: min(94%, 235vh);
+      }
+      body.single {
+        width: min(94%, 130vh);
+      }
+      body.portrait {
+        width: min(94%, 1540px);
+      }
+      .portrait #scene:not(:fullscreen) {
+        width: min(100%, max(255px, 43vh));
+        margin: 0 auto;
+      }
+      .portrait .steps button {
+        overflow-wrap: anywhere;
+      }
+      @media (min-width: 920px) and (min-aspect-ratio: 1/1) {
+        .portrait main {
+          display: grid;
+          grid-template-columns: min(42%, 48vh) minmax(0, 1fr);
+          grid-template-rows: repeat(8, auto) 1fr;
+          column-gap: clamp(20px, 3vw, 58px);
+          align-items: start;
+        }
+        .portrait #scene:not(:fullscreen) {
+          width: 100%;
+        }
+        .portrait #scene {
+          grid-column: 1;
+          grid-row: 1/10;
+        }
+        .portrait .tools {
+          flex-wrap: wrap;
+          gap: 9px;
+        }
+        .portrait #fine {
+          align-self: end;
+          grid-column: 2;
+          grid-row: 9;
+          margin-top: 15px;
+        }
+        .portrait #scrub {
+          min-width: 86px;
+        }
+        .portrait #steps {
+          margin-top: 10px;
+        }
+      }
+      #scene video,
+      #scene img,
+      .steps img {
+        position: absolute;
+        top: var(--offset-y);
+        left: var(--offset);
+        width: var(--coverage);
+        height: var(--coverage-y);
+        object-fit: contain;
+      }
+      #desk {
+        font-size: 0.9em;
+        color: var(--muted-foreground);
+        margin-bottom: 0.8em;
+      }
+      #scene:fullscreen {
+        border-radius: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #scene:fullscreen #frame {
+        width: min(100%, calc(100vh * var(--aspect)));
+      }
+      .tools {
+        gap: 13px;
+        margin: 13px 0 18px;
+        flex-wrap: nowrap;
+      }
+      #run {
+        font-weight: 560;
+        min-width: 74px;
+      }
+      #run:hover {
+        filter: brightness(0.93);
+      }
+      #time {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        line-height: 1.35;
+        color: var(--muted-foreground);
+        font-size: 0.91em;
+      }
+      #time b {
+        font-weight: 520;
+        color: var(--foreground);
+      }
+      input {
+        accent-color: var(--primary);
+        flex: 1;
+        min-width: 48px;
+        cursor: pointer;
+        height: 26px;
+        margin: 0;
+      }
+      #expand {
+        font-size: 0.9em;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: clamp(5px, 1.15vw, 15px);
+      }
+      #steps:has(> :nth-child(7)) {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      @media (max-width: 880px) {
+        #steps:has(> :nth-child(7)) {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          row-gap: 14px;
+        }
+      }
+      .steps :is(button, a) {
+        min-width: 0;
+        border: 0;
+        border-radius: 0;
+        position: relative;
+        display: grid;
+        gap: 7px;
+        justify-content: stretch;
+        text-align: start;
+        margin: 0;
+        padding: 0;
+        color: var(--muted-foreground);
+        font-size: 0.9em;
+        white-space: normal;
+        align-content: start;
+        background: transparent;
+      }
+      .steps span {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .steps .still {
+        position: relative;
+        width: 100%;
+        overflow: hidden;
+        aspect-ratio: var(--aspect);
+        border-radius: calc(0.7 * var(--radius));
+        opacity: 0.86;
+      }
+      .steps button[aria-pressed='true'],
+      .steps :is(button, a):hover {
+        color: var(--foreground);
+      }
+      .steps button[aria-pressed='true'] .still {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+        opacity: 1;
+      }
+      .steps :is(button, a):hover .still {
+        opacity: 1;
+      }
+      .steps time {
+        font-size: 0.87em;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted-foreground);
+      }
+      #later {
+        margin-top: 16px;
+      }
+      #later a {
+        text-decoration: none;
+      }
+      #later a:is(:hover, :focus-visible) span {
+        text-decoration: underline;
+      }
+      #status {
+        font-size: 0.94em;
+        margin-top: 8px;
+        color: var(--warning);
+      }
+      p {
+        margin: 0;
+      }
+      @media (max-width: 620px) {
+        .tools {
+          flex-wrap: wrap;
+          gap: 8px;
+          margin: 10px 0 13px;
+        }
+        #time {
+          order: 2;
+          margin-right: auto;
+        }
+        #rate,
+        #expand {
+          order: 3;
+          font-size: 0.88em;
+        }
+        #scrub {
+          flex-basis: 58%;
+        }
+        .steps {
+          gap: 7px;
+        }
+        #steps time {
+          display: none;
+        }
+        #later {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          row-gap: 14px;
+        }
+        #later a {
+          font-size: 13px;
+        }
+        .choices {
+          gap: 7px;
+          margin-bottom: 11px;
+        }
+        .steps :is(button, a) {
+          gap: 6px;
+          font-size: clamp(10px, 3vw, 12px);
+          line-height: 1.25;
+        }
+        .cameras button {
+          font-size: 13px;
+          padding: 0.45em 0.83em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">MURMURATION &nbsp; / &nbsp; THE FJORD</div>
+      <nav id="chapters" aria-label="Choose a film"></nav>
+    </header>
+    <main>
+      <div class="choices">
+        <div class="cameras" id="players" role="group" aria-label="Player" hidden></div>
+        <div class="cameras" id="cameras" role="group" aria-label="Camera"></div>
+        <div class="cameras" id="panels" role="group" aria-label="Visible area" hidden>
+          <button data-panel="">Panorama</button>
+          <button data-panel="left">Left</button>
+          <button data-panel="right">Right</button>
+        </div>
+        <a class="spec" id="companion" href="#" hidden></a>
+        <span class="spec" id="spec"></span>
+      </div>
+      <p id="desk" hidden>
+        The landscape screen sits low on the left. The dark gap is outside both screens. Choose
+        Portrait to follow the flock above the falls.
+      </p>
+      <div id="scene" tabindex="0" role="button" aria-label="Play or pause">
+        <div id="frame">
+          <video playsinline muted preload="metadata" id="movie"></video>
+          <img id="poster" alt="The Witness on the ledge" />
+        </div>
+      </div>
+      <div id="status" role="alert" hidden></div>
+      <div class="tools">
+        <button id="run">Play</button>
+        <input aria-label="Frame" type="range" min="0" step="1" id="scrub" value="0" />
+        <output id="time"></output>
+        <button id="rate" aria-pressed="false">½ speed</button>
+        <button id="expand">Full screen</button>
+      </div>
+      <div class="steps" id="steps" role="group" aria-label="Go to a still"></div>
+
+      <p id="description"></p>
+      <div class="row">
+        <a id="live" hidden>Continue live in the browser ↗</a>
+        <a id="otherTake" href="#" hidden></a>
+        <a id="photo" target="_blank" rel="noopener">Open still ↗</a>
+        <a id="clip" target="_blank" rel="noopener">Original film ↗</a>
+      </div>
+      <details id="beyond" hidden>
+        <summary>Beyond the film</summary>
+        <p id="lead">
+          Five moments from the next seventeen minutes. Each opens in live flight twelve seconds
+          before the time shown.
+        </p>
+        <div class="steps" id="later"></div>
+        <p id="crossing" hidden><a id="pass"></a></p>
+      </details>
+      <details id="command" hidden>
+        <summary>Return to this instant in the native player</summary>
+        <p id="soloHelp">
+          Run in this folder. Press Space to let the flight continue. Use <code>--span</code> in
+          place of <code>--fullscreen</code> to watch across displays. Time returns to its
+          ordinary pace when a slow shot opens in the living scene.
+        </p>
+        <p id="pairHelp" hidden>
+          Run in this folder to span your displays. Press Space to continue. The player fits the
+          picture to your desk. The browser and PNG keep the selected part of the film.
+        </p>
+        <pre id="native"></pre>
+        <p>
+          To keep the selected frame in the film’s original composition, choose an unused PNG
+          name.
+        </p>
+        <pre id="png"></pre>
+      </details>
+      <footer id="fine">
+        <span id="info"></span>
+        <span
+          >Space to play · ← → one frame · C camera<span id="panelKey" hidden> · P panel</span>
+          <span id="skyKey" hidden> · S sky</span>
+          <span id="playerKeys" hidden> · 1–3 player</span> · F full screen</span
+        >
+        <span id="related"
+          ><a id="clock" hidden href="The%20Fjord.html">Join the clock</a>__LINKS__</span
+        >
+      </footer>
+    </main>
+    <script>
+      'use strict'
+      const content = __VIEWS__
+      const options = __OPTIONS__
+      const $ = (id) => document.getElementById(id)
+      const visit = options.visit
+      const timeline = visit && $('related').querySelector(`a[href="${encodeURI(visit.file)}"]`)
+      const search = new URLSearchParams(location.search)
+      const metric = search.get('metric')
+      const reading = timeline && ['poses', 'gap'].includes(metric) ? metric : 'power'
+      const query = reading === 'power' ? '' : '?metric=' + reading
+      const video = $('movie'),
+        poster = $('poster'),
+        scrub = $('scrub'),
+        scene = $('scene')
+      if (options.title) document.title = options.title + ' · The Fjord'
+      const keys = Object.keys(content)
+      const pad = (n) => String(n).padStart(2, '0')
+      const stamp = (n) => pad(Math.floor(n / 3600)) + ':' + pad(Math.floor(n / 60) % 60)
+      const precise = (n) => stamp(n) + '.' + pad(Math.floor(((n % 60) * 100) / 60))
+      const players = Object.keys(options.players || {})
+      const returnPanel = ['panorama', 'left', 'right'].find((v) => v === search.get('desk'))
+      const returnPlayer = ['native', 'godot', 'unreal'].find((v) => v === search.get('player'))
+      const current = () => {
+        const camera = content[chapter].cameras[angle]
+        return player ? { ...camera, ...camera.takes[player] } : camera
+      }
+      const end = () => content[chapter].frames
+      const maxFrame = () => end() - 1
+      const active = (item, on) => item.setAttribute('aria-pressed', String(on))
+      const panels = Array.from($('panels').children)
+      let chapter = keys[0],
+        player = players[0],
+        side = '',
+        geometry = '',
+        capture = '',
+        angle = 0,
+        n = 0,
+        playing = false,
+        loaded = false,
+        finished = false,
+        sourceVersion = 0,
+        speed = 1,
+        stored = ''
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      function commit() {
+        const fields = [chapter, n, current().key]
+        if (player || side) fields.push(player || side)
+        const hash = '#' + fields.join('/')
+        stored = hash
+        if (location.hash !== hash) location.replace(hash)
+      }
+      function read() {
+        const [key, pos, view, panel] = location.hash.slice(1).split('/')
+        const id = keys.includes(key) ? key : keys[0]
+        const cams = content[id].cameras
+        let index = cams.findIndex((c) => c.key === view)
+        if (index < 0 && reduced) index = cams.findIndex((cam) => cam.locked)
+        if (index < 0) index = 0
+        const frame = /^\d{1,8}$/.test(pos) ? Number(pos) : 0
+        const engine = players.includes(panel) ? panel : players[0]
+        return [id, index, frame, false, engine ? '' : panel || '', engine]
+      }
+      function crop(film) {
+        if (side) return film.panels[side === 'left' ? 0 : 1]
+        return [0, 0, ...film.size]
+      }
+      function frame(panel) {
+        const film = content[chapter]
+        const pair = film.panels.length === 2
+        side = pair && ['left', 'right'].includes(panel) ? panel : ''
+        scene.dataset.panel = side
+        $('panels').hidden = $('panelKey').hidden = $('pairHelp').hidden = !pair
+        $('soloHelp').hidden = pair
+        for (const button of panels) active(button, button.dataset.panel === side)
+        const [x, y, width, height] = crop(film)
+        const uneven = pair && film.panels.some((rect) => rect[3] !== film.size[1])
+        $('desk').hidden = !uneven || !!side
+        panels[0].textContent = uneven ? 'Both screens' : 'Panorama'
+        panels[1].textContent = uneven ? 'Landscape' : 'Left'
+        panels[2].textContent = uneven ? 'Portrait' : 'Right'
+        document.body.classList.toggle('pair', pair)
+        document.body.classList.toggle('single', width / height <= 16 / 9)
+        document.body.classList.toggle('portrait', width < height)
+        const style = document.body.style
+        style.setProperty('--aspect', width / height)
+        style.setProperty('--offset', (-100 * x) / width + '%')
+        style.setProperty('--offset-y', (-100 * y) / height + '%')
+        style.setProperty('--coverage', (100 * film.size[0]) / width + '%')
+        style.setProperty('--coverage-y', (100 * film.size[1]) / height + '%')
+        geometry = width < height ? '&wall=' + [...crop(film), ...film.size].join(',') : ''
+        capture = ' --size ' + film.size.join('x')
+        if (pair) {
+          const rect = ([x, y, w, h]) => w + 'x' + h + '+' + x + '+' + y
+          const view = crop(film)
+          const areas = side ? [view] : film.panels
+          geometry =
+            '&wall=' +
+            [...view, ...film.size].join(',') +
+            '&portrait=' +
+            film.portrait.join(',')
+          capture +=
+            ' --panels ' + areas.map(rect).join(',') + ' --portrait-area ' + rect(film.portrait)
+          if (side) capture += ' --panel-size ' + width + 'x' + height
+        }
+        for (const [i, link] of Array.from($('later').children).entries()) {
+          const p = current().later[i]
+          link.href = options.live ? flight(film.start + p.n / film.rate - 12) : p.full
+        }
+      }
+      function flight(at) {
+        const film = content[chapter],
+          camera = current()
+        const fixed = camera.locked ? '&locked' : ''
+        const direction = camera.cue
+          ? camera.cue + '&seed=9801&moment=' + film.moment + '&'
+          : ''
+        const base =
+          direction + 'from=' + (film.moment + at) + fixed + (film.natural ? '&natural' : '')
+        return 'The%20Fjord.html#' + base + geometry
+      }
+      function matchFrame(camera) {
+        const link = $('otherTake')
+        const pairs = options.pairs
+        if (!pairs?.length) return
+        const take = player
+          ? pairs.find((p) => p.visit === chapter && p.desk === Boolean(returnPanel)) ||
+            pairs.find((p) => p.visit === chapter)
+          : pairs.find((p) => p.film === chapter && n >= p.first && n < p.stop)
+        link.hidden = !take
+        if (!take) {
+          link.removeAttribute('href')
+          return
+        }
+        const fields = player
+          ? [take.film, take.first + n, camera]
+          : [take.visit, n - take.first, camera, returnPlayer || 'native']
+        if (player && take.desk && (returnPanel === 'left' || returnPanel === 'right'))
+          fields.push(returnPanel)
+        const origin = player
+          ? '?player=' + player
+          : take.desk
+            ? '?desk=' + (side || 'panorama')
+            : ''
+        link.href = encodeURI(take.page) + origin + '#' + fields.join('/')
+        const label = player
+          ? take.desk
+            ? 'This frame across displays'
+            : 'This frame with a longer shutter'
+          : take.desk
+            ? 'Compare this instant in ultrawide'
+            : 'Compare this frame in three players'
+        if (link.textContent !== label + ' ↗') link.textContent = label + ' ↗'
+      }
+      function show(k, persist = false) {
+        const film = content[chapter],
+          camera = current()
+        n = Math.min(Math.max(0, Math.round(k)), maxFrame())
+        scrub.value = n
+        $('time').innerHTML = '<b>' + precise(finished ? end() : n) + '</b> / ' + stamp(end())
+        scrub.setAttribute('aria-valuetext', precise(n) + ' · frame ' + n)
+        const best = camera.stills.reduce((a, b) =>
+          Math.abs(a.n - n) <= Math.abs(b.n - n) ? a : b,
+        )
+        Array.from($('steps').children).forEach((item, i) =>
+          active(item, camera.stills[i] === best),
+        )
+
+        const at = film.start + n / film.rate
+        const span = camera.sampling.find(([first, stop]) => n >= first && n < stop)
+        const samples = span ? span[2] : camera.samples
+        const moment = film.moment
+        $('live').href = flight(at)
+        matchFrame(camera.key)
+        if (timeline) {
+          const frame = visit.origin + n
+          const point = visit.marks.includes(frame)
+            ? frame
+            : (Math.floor(frame / visit.step) + 0.5) * visit.step
+          const hash = '#' + [film.natural ? 'open' : 'return', point, reading].join('/')
+          if (timeline.hash !== hash) timeline.hash = hash
+        }
+        if (options.companion)
+          $('companion').href =
+            options.companion + query + '#' + [chapter, n, camera.key].join('/')
+        $('photo').href = best.full
+        $('photo').textContent = (side ? 'Panorama at ' : 'Still at ') + precise(best.n) + ' ↗'
+        const args =
+          (camera.cue ? ' --cue ' + camera.cue : '') +
+          ' --moment ' +
+          moment +
+          ' --at ' +
+          at +
+          ' --seed 9801' +
+          (camera.locked ? ' --locked' : '') +
+          (film.natural ? ' --natural' : '')
+        $('native').textContent =
+          './fjord --adaptive' +
+          args +
+          ' --paused ' +
+          (film.panels.length ? '--span' : '--fullscreen')
+        $('png').textContent =
+          './fjord still' +
+          args +
+          capture +
+          (samples > 1
+            ? ' --fps ' + film.rate + ' --exposures ' + samples + ' --shutter ' + camera.shutter
+            : '') +
+          (film.panels.length
+            ? ' --output Panorama.png'
+            : camera.cue
+              ? ' --output Witness.png'
+              : ' --output Return.png')
+        if (persist) commit()
+      }
+      function toggleLabel() {
+        const action = playing ? 'Pause' : n === maxFrame() ? 'Replay' : 'Play'
+        $('run').textContent = action
+        scene.setAttribute('aria-label', action + ' the film')
+      }
+      function present(k) {
+        const exact = current().stills.find((p) => p.n === k)
+        if (!playing && exact) {
+          poster.src = exact.full
+          poster.alt = exact.name + ' · ' + current().name
+          poster.hidden = false
+        } else poster.hidden = true
+      }
+      function seek(k, persist = true) {
+        finished = false
+        show(k, persist)
+        present(n)
+        if (loaded) video.currentTime = (n + 0.06) / 60
+        toggleLabel()
+      }
+      function readTime() {
+        if (playing && loaded && !video.seeking && !video.ended)
+          show(Math.floor(video.currentTime * 60 + 1e-4))
+      }
+      function pause() {
+        video.pause()
+        readTime()
+        playing = false
+        toggleLabel()
+        commit()
+      }
+      function problem(message) {
+        pause()
+        $('status').textContent = message
+        $('status').hidden = false
+      }
+      function start() {
+        poster.hidden = true
+        video.playbackRate = speed
+        const id = sourceVersion
+        if (loaded)
+          video.play().catch((err) => {
+            if (id === sourceVersion && playing && err.name !== 'AbortError')
+              problem('Playback failed here. The individual photographs are still available.')
+          })
+      }
+      function play() {
+        if (playing) {
+          pause()
+          return
+        }
+        if (n === maxFrame()) seek(0)
+        playing = true
+        toggleLabel()
+        start()
+      }
+      function camera(i) {
+        if (i === angle) return
+        readTime()
+        change(chapter, i, n, playing)
+      }
+      function makeButton(target, name, onclick) {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.textContent = name
+        btn.onclick = onclick
+        target.append(btn)
+        return btn
+      }
+      function thumbnail(item, p) {
+        const img = document.createElement('img'),
+          still = document.createElement('div'),
+          span = document.createElement('span'),
+          time = document.createElement('time')
+        img.alt = ''
+        if (item.tagName === 'A') img.loading = 'lazy'
+        img.src = p.thumb
+        time.textContent = precise(p.n)
+        span.append(p.name, time)
+        still.className = 'still'
+        still.append(img)
+        item.append(still, span)
+        item.setAttribute('aria-label', p.name + ' at ' + precise(p.n))
+      }
+      function change(key, index, position, run = false, panel = side, engine = player) {
+        const version = ++sourceVersion
+        video.pause()
+        loaded = false
+        finished = false
+        playing = run && position < content[key].frames - 1
+        chapter = key
+        angle = index
+        player = engine
+        Array.from($('players').children).forEach((b, i) => active(b, players[i] === player))
+        $('status').hidden = true
+        const film = content[chapter],
+          c = current()
+
+        Array.from($('chapters').children).forEach((b, i) => active(b, keys[i] === key))
+        $('description').textContent = c.caption
+        $('clip').href = c.movie
+        const counts = [c.samples, ...c.sampling.map((span) => span[2])]
+        const label = c.sampling.length
+          ? Math.min(...counts) + '–' + Math.max(...counts)
+          : c.samples
+        $('info').textContent =
+          (player ? options.players[player] + ' · Vulkan' : options.renderer || 'Vulkan') +
+          ' · ' +
+          film.size.join(' × ') +
+          ' · 60 fps' +
+          (c.samples > 1 ? ' · ' + label + ' samples · ' + c.shutter + '° shutter' : '')
+        const cameras = $('cameras')
+        cameras.replaceChildren()
+        film.cameras.forEach((cam, i) =>
+          active(
+            makeButton(cameras, cam.name, () => camera(i)),
+            i === index,
+          ),
+        )
+        const pace = film.natural ? 'Without spectacles' : 'Natural speed'
+        $('spec').textContent =
+          film.rate === 360
+            ? 'One sixth speed  ·  360 pictures per second'
+            : film.rate === 180
+              ? 'One third speed  ·  10 seconds of flight'
+              : pace + '  ·  ' + stamp(film.frames)
+        const steps = $('steps')
+        steps.replaceChildren()
+        for (const p of c.stills) {
+          const b = makeButton(steps, '', () => {
+            pause()
+            seek(p.n)
+          })
+          thumbnail(b, p)
+        }
+        const later = $('later')
+        later.replaceChildren()
+        $('beyond').hidden = !c.later.length
+        $('lead').hidden = !options.live
+        if (options.crossing) {
+          const sunset = chapter === 'answer'
+          const sky = sunset ? 'leviathan' : film.natural ? 'open' : 'still'
+          $('crossing').hidden = false
+          $('pass').href = options.crossing + query + '#' + [sky, 0, c.key].join('/')
+          $('pass').textContent = sunset
+            ? 'Watch The Leviathan in ultrawide · 24 seconds ↗'
+            : (film.natural ? 'Watch the crossing in Open Sky' : 'Watch The Stillness') +
+              ' in 4K · 24 seconds ↗'
+        }
+        if (chapter === 'leviathan') {
+          for (const link of $('related').querySelectorAll('a[href*="The%20Answer"]'))
+            link.hash = '#answer/0/' + c.key
+        }
+        for (const p of c.later) {
+          const link = document.createElement('a')
+          thumbnail(link, p)
+          later.append(link)
+        }
+        frame(panel)
+        video.poster = c.stills[0].thumb
+        video.onloadedmetadata = () => {
+          if (version !== sourceVersion) return
+          if (
+            !Number.isFinite(video.duration) ||
+            Math.abs(video.duration - film.frames / 60) > 0.03
+          )
+            return problem('Unexpected movie duration. Check the recording.')
+          loaded = true
+          seek(n, false)
+          if (playing) start()
+        }
+        video.onerror = () => {
+          if (version === sourceVersion)
+            problem('Playback is unavailable here. Use the stills to inspect the flight.')
+        }
+        video.src = c.movie
+        scrub.max = maxFrame()
+        seek(position)
+        video.load()
+      }
+      for (const button of panels)
+        button.onclick = () => {
+          frame(button.dataset.panel)
+          show(n, !playing)
+        }
+      $('clock').hidden = $('live').hidden = !options.live
+      if (options.liveLabel) $('live').textContent = options.liveLabel
+      $('command').hidden = !options.commands
+      $('skyKey').hidden = !options.matched
+      $('players').hidden = $('playerKeys').hidden = !players.length
+      for (const key of players)
+        makeButton($('players'), options.players[key], () => {
+          if (key === player) return
+          readTime()
+          change(chapter, angle, n, playing, '', key)
+        })
+      if (options.companion) {
+        $('companion').hidden = false
+        $('companion').textContent = options.companionLabel + ' ↗'
+      }
+      for (const key of keys)
+        makeButton($('chapters'), content[key].title, () => {
+          if (options.matched) {
+            if (key === chapter) return
+            readTime()
+            change(key, angle, n, playing)
+          } else change(key, Math.min(angle, content[key].cameras.length - 1), 0)
+        })
+      for (const link of document.links) link.addEventListener('click', pause)
+      $('command').ontoggle = () => {
+        if ($('command').open) pause()
+      }
+      window.onhashchange = () => {
+        if (location.hash !== stored) change(...read())
+      }
+      function step(delta) {
+        pause()
+        seek(n + delta)
+      }
+      async function full() {
+        if (document.fullscreenElement) await document.exitFullscreen()
+        else await scene.requestFullscreen()
+      }
+      if (!document.fullscreenEnabled) $('expand').hidden = true
+      $('expand').onclick = () =>
+        full().catch(() => problem('Full screen is unavailable in this view.'))
+      $('run').onclick = play
+      scene.onclick = play
+      $('rate').onclick = () => {
+        speed = speed === 1 ? 0.5 : 1
+        active($('rate'), speed !== 1)
+        video.playbackRate = speed
+      }
+      scrub.oninput = () => {
+        const frame = Number(scrub.value)
+        pause()
+        seek(frame)
+      }
+      video.onended = () => {
+        playing = false
+        finished = true
+        show(maxFrame(), true)
+        toggleLabel()
+      }
+      if (video.requestVideoFrameCallback) {
+        const feedback = (_, meta) => {
+          if (
+            playing &&
+            loaded &&
+            !video.seeking &&
+            !video.ended &&
+            Math.abs(video.currentTime - meta.mediaTime) < 0.25
+          )
+            show(Math.round(meta.mediaTime * 60))
+          video.requestVideoFrameCallback(feedback)
+        }
+        video.requestVideoFrameCallback(feedback)
+      } else video.ontimeupdate = readTime
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && playing) pause()
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return
+        if (e.target.tagName === 'INPUT' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+        if (e.key === ' ' && ['BUTTON', 'A', 'SUMMARY'].includes(e.target.tagName)) return
+        switch (e.key.toLowerCase()) {
+          case ' ':
+            play()
+            break
+          case 'enter':
+            if (e.target !== scene) return
+            play()
+            break
+          case 'arrowleft':
+            step(-1)
+            break
+          case 'arrowright':
+            step(1)
+            break
+          case 'c':
+            camera((angle + 1) % content[chapter].cameras.length)
+            break
+          case '1':
+          case '2':
+          case '3':
+            if (!players.length || e.repeat) return
+            $('players').children[Number(e.key) - 1].click()
+            break
+          case 'p':
+            if ($('panels').hidden) return
+            panels[
+              (panels.findIndex((b) => b.dataset.panel === side) + 1) % panels.length
+            ].click()
+            break
+          case 's':
+            if (!options.matched || e.repeat) return
+            $('chapters').children[1 - keys.indexOf(chapter)].click()
+            break
+          case 'f':
+            if (!document.fullscreenEnabled) return
+            full().catch(() => {})
+            break
+          default:
+            return
+        }
+        e.preventDefault()
+      })
+      change(...read())
+    </script>
+  </body>
+</html>

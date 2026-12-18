@@ -1,0 +1,87 @@
+{
+  "kloppenheim_06_puresky_16k.hdr": {
+    "creator": {
+      "Greg Zaal": "Original",
+      "Jarod Guest": "Sky edits"
+    },
+    "asset": "kloppenheim_06_puresky",
+    "role": "hdri",
+    "license": "CC0-1.0",
+    "size": 204043144,
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/16k%2B/kloppenheim_06_puresky_16k.hdr",
+    "md5": "5cf29607955557ad29e494e9c8e4fb54",
+    "sha256": "ebe6dbeff314550bcc561160035d24599a9a68bfc3d34049d52131fbe04b43dd"
+  },
+  "marble_cliff_04_diff_2k.jpg": {
+    "creator": {
+      "Amal Kumar": "All"
+    },
+    "asset": "marble_cliff_04",
+    "role": "Diffuse",
+    "license": "CC0-1.0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/marble_cliff_04/marble_cliff_04_diff_2k.jpg",
+    "md5": "8f7cbd509b70caf243a8c270fdff20d1",
+    "size": 3810176,
+    "sha256": "f89fd9d02eb3b75dda30283564f2ba5c89810156576b5328b19abc0a301c060d"
+  },
+  "marble_cliff_04_disp_2k.png": {
+    "creator": {
+      "Amal Kumar": "All"
+    },
+    "asset": "marble_cliff_04",
+    "role": "Displacement",
+    "license": "CC0-1.0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/marble_cliff_04/marble_cliff_04_disp_2k.png",
+    "md5": "9c2758dc39b9d0557627d6c99d2d3ccd",
+    "size": 5111710,
+    "sha256": "d61ece06bbc0074330fcfe0c06dfed663fc51e309764e95fe26b6858d0d792c3"
+  },
+  "marble_cliff_04_ao_2k.jpg": {
+    "creator": {
+      "Amal Kumar": "All"
+    },
+    "asset": "marble_cliff_04",
+    "role": "AO",
+    "license": "CC0-1.0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/marble_cliff_04/marble_cliff_04_ao_2k.jpg",
+    "md5": "08e0bb35764d4782ee734b38ab1b2869",
+    "size": 2049704,
+    "sha256": "0441ef9bc6a0ace2a7d821ae554d0a14021b5d849424640b5731d34ee50a2818"
+  },
+  "rock_face_04_diff_2k.jpg": {
+    "creator": {
+      "Dimitrios Savva": "All"
+    },
+    "asset": "rock_face_04",
+    "role": "Diffuse",
+    "license": "CC0-1.0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_04/rock_face_04_diff_2k.jpg",
+    "md5": "f36bdad56238f317d953b7a30047d7d1",
+    "size": 3929674,
+    "sha256": "297035d0c9c92ae8d8e17952ca527105916e06bb3160adfa4ceaa2689750688d"
+  },
+  "rock_face_04_disp_2k.png": {
+    "creator": {
+      "Dimitrios Savva": "All"
+    },
+    "asset": "rock_face_04",
+    "role": "Displacement",
+    "license": "CC0-1.0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_face_04/rock_face_04_disp_2k.png",
+    "md5": "a7093463b5eba34fc367157f346475c0",
+    "size": 5836376,
+    "sha256": "5e64834f79f60ff3549cdbb5e293e8cb08f3d6b1c9f15c7160a38cb828bd28bf"
+  },
+  "rock_face_04_ao_2k.jpg": {
+    "creator": {
+      "Dimitrios Savva": "All"
+    },
+    "asset": "rock_face_04",
+    "role": "AO",
+    "license": "CC0-1.0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_04/rock_face_04_ao_2k.jpg",
+    "md5": "5199a70c79d20c5d392900251cf9c7bf",
+    "size": 1907591,
+    "sha256": "2cb2ca78343e4e8ea87781f87940d520bfe5806bbb3896a50b19b446bdb52049"
+  }
+}

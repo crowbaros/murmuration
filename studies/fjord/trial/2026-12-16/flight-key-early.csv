@@ -1,0 +1,9 @@
+order,output,hz,scale,cap,fullscreen,last_size,native_size,resumed,validation,pipelines,submissions,gone_ms,patch_black_ms,exit_ms
+1,1920x1080,60,1,30,False,1920x1080,True,True,True,29,54,109.144,139.406,1016.65
+2,1920x1080,144,1,144,True,1920x1080,True,False,False,29,63,69.248,84.659,966.659
+3,3840x2160,60,1,60,True,3840x2160,True,True,True,29,124,70.02,100.236,765.054
+4,3840x2160,60,1,30,False,3840x2160,True,False,False,29,44,120.811,153.359,664.552
+5,5120x1440,60,1,60,True,5120x1440,True,True,False,29,105,95.311,125.63,1066.09
+6,7680x4320,60,1,60,True,7680x4320,True,True,False,29,243,78.752,166.668,614.677
+7,7680x4320,60,1,30,True,7680x4320,True,False,False,29,109,111.932,209.385,665.021
+8,5120x2880,60,1.25,60,True,4096x2304,False,True,False,29,140,63.777,109.536,564.512

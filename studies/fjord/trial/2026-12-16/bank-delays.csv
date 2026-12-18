@@ -1,0 +1,3 @@
+run,take,pair,order,flight,panel,stage,frame,world_s,interval_ms,budget_ms,client_interval_ms,paths,detail
+bank-2-open,pair,2,3,open,1,client,5333,1388.6276883966666,36.99468,16.6666667,36.99468,17065,Full
+bank-2-open,pair,2,3,open,1,presentation,5333,1388.6276883966666,33.555125,16.6666667,36.99468,17065,Full

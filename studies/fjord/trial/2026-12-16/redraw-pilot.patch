@@ -1,0 +1,68 @@
+--- a/studies/fjord/native/src/window.rs
++++ b/studies/fjord/native/src/window.rs
+@@ -75,6 +75,11 @@
+         start,
+         period,
+         scan: start,
++        grace: std::env::var("FJORD_GRACE")
++            .ok()
++            .and_then(|s| s.parse::<u32>().ok())
++            .unwrap_or(0)
++            .min(49),
+         frames: 0,
+     };
+     events.run_app(&mut app)?;
+@@ -273,6 +278,7 @@
+     start: Instant,
+     period: Duration,
+     scan: Instant,
++    grace: u32,
+     frames: u64,
+     timings: Option<Timings>,
+     monitor: Option<Monitor>,
+@@ -512,6 +518,34 @@
+         Ok(())
+     }
+
++    fn wait_for_panels(&self, now: Instant) -> Option<Instant> {
++        if self.grace == 0 || self.windows.len() < 2 || self.flight.paused {
++            return None;
++        }
++        let first = self.windows.iter().find(|win| win.ready && win.visible())?;
++        let until = first.next + first.period * self.grace / 100;
++        if now >= until || first.last.is_none() {
++            return None;
++        }
++        let hz = first.monitor.as_ref()?.refresh_rate_millihertz()?;
++        let mut waiting = false;
++        for peer in &self.windows {
++            if !peer.visible() {
++                continue;
++            }
++            if peer.period != first.period
++                || peer.next != first.next
++                || peer.monitor.as_ref()?.refresh_rate_millihertz()? != hz
++            {
++                return None;
++            }
++            if !peer.ready && peer.pending && now.duration_since(peer.last?) < first.period * 2 {
++                waiting = true;
++            }
++        }
++        waiting.then_some(until)
++    }
++
+     fn pump(&mut self, events: &ActiveEventLoop) -> Result<()> {
+         if let Some(feedback) = &mut self.feedback {
+             feedback.dispatch()?;
+@@ -523,6 +557,10 @@
+             self.reconcile(events)?;
+         }
+         if self.windows.iter().any(|p| p.ready) {
++            if let Some(when) = self.wait_for_panels(Instant::now()) {
++                events.set_control_flow(ControlFlow::WaitUntil(when));
++                return Ok(());
++            }
+             self.draw()?;
+         }
+         let now = Instant::now();

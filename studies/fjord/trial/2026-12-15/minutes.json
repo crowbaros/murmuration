@@ -1,0 +1,260 @@
+{
+  "seconds": 604800,
+  "results": {
+    "moving": {
+      "width": 3840,
+      "height": 2160,
+      "options": {},
+      "camera": {
+        "starts": 604741,
+        "distinct": 604491,
+        "repeated": 250,
+        "examples": [
+          [
+            107731,
+            108563
+          ]
+        ]
+      },
+      "flock": {
+        "starts": 604741,
+        "distinct": 587257,
+        "repeated": 11283,
+        "examples": [
+          [
+            8153,
+            8213
+          ]
+        ]
+      },
+      "together": {
+        "starts": 604741,
+        "distinct": 604741,
+        "repeated": 0,
+        "examples": []
+      }
+    },
+    "ordinary": {
+      "width": 3840,
+      "height": 2160,
+      "options": {
+        "natural": true
+      },
+      "camera": {
+        "starts": 604741,
+        "distinct": 604491,
+        "repeated": 250,
+        "examples": [
+          [
+            107731,
+            108563
+          ]
+        ]
+      },
+      "flock": {
+        "starts": 604741,
+        "distinct": 586755,
+        "repeated": 12173,
+        "examples": [
+          [
+            3004,
+            8146
+          ]
+        ]
+      },
+      "together": {
+        "starts": 604741,
+        "distinct": 604741,
+        "repeated": 0,
+        "examples": []
+      }
+    },
+    "triple": {
+      "width": 11520,
+      "height": 2160,
+      "options": {},
+      "camera": {
+        "starts": 604741,
+        "distinct": 604491,
+        "repeated": 250,
+        "examples": [
+          [
+            107731,
+            108563
+          ]
+        ]
+      },
+      "flock": {
+        "starts": 604741,
+        "distinct": 587257,
+        "repeated": 11283,
+        "examples": [
+          [
+            8153,
+            8213
+          ]
+        ]
+      },
+      "together": {
+        "starts": 604741,
+        "distinct": 604741,
+        "repeated": 0,
+        "examples": []
+      }
+    },
+    "portrait": {
+      "width": 1440,
+      "height": 2560,
+      "options": {},
+      "camera": {
+        "starts": 604741,
+        "distinct": 597543,
+        "repeated": 7193,
+        "examples": [
+          [
+            2308,
+            4363
+          ]
+        ]
+      },
+      "flock": {
+        "starts": 604741,
+        "distinct": 587500,
+        "repeated": 11584,
+        "examples": [
+          [
+            3182,
+            8153
+          ]
+        ]
+      },
+      "together": {
+        "starts": 604741,
+        "distinct": 604717,
+        "repeated": 9,
+        "examples": [
+          [
+            100412,
+            221961
+          ],
+          [
+            100412,
+            221962
+          ],
+          [
+            100412,
+            221963
+          ],
+          [
+            100412,
+            221964
+          ],
+          [
+            100412,
+            221965
+          ],
+          [
+            221960,
+            511651
+          ],
+          [
+            100412,
+            511652
+          ],
+          [
+            100412,
+            511653
+          ],
+          [
+            100412,
+            511654
+          ]
+        ]
+      }
+    },
+    "shore": {
+      "width": 3840,
+      "height": 2160,
+      "options": {
+        "locked": true
+      },
+      "camera": {
+        "starts": 604741,
+        "distinct": 1,
+        "repeated": 604681,
+        "examples": [
+          [
+            0,
+            60
+          ]
+        ]
+      },
+      "flock": {
+        "starts": 604741,
+        "distinct": 587236,
+        "repeated": 11296,
+        "examples": [
+          [
+            8153,
+            8213
+          ]
+        ]
+      },
+      "together": {
+        "starts": 604741,
+        "distinct": 587236,
+        "repeated": 11296,
+        "examples": [
+          [
+            8153,
+            8213
+          ],
+          [
+            8153,
+            8214
+          ],
+          [
+            8153,
+            8215
+          ],
+          [
+            8153,
+            8216
+          ],
+          [
+            8153,
+            8217
+          ],
+          [
+            8153,
+            8218
+          ],
+          [
+            8153,
+            8219
+          ],
+          [
+            8153,
+            8220
+          ],
+          [
+            8153,
+            8221
+          ],
+          [
+            8153,
+            8222
+          ],
+          [
+            8153,
+            8223
+          ],
+          [
+            8153,
+            8224
+          ]
+        ]
+      }
+    }
+  }
+}

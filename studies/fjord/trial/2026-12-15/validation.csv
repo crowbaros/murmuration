@@ -1,0 +1,10 @@
+build,mode,Undefined-Value-StorageImage-FormatMismatch-BufferView,Undefined-Value-StorageImage-FormatMismatch-ImageView,SYNC-HAZARD-WRITE-AFTER-READ,VUID-vkDestroyDevice-device-05137
+comparison,empty,1,1,1,1
+comparison,job,1,1,1,1
+comparison,live,1,1,1,1
+fence,empty,1,1,0,1
+fence,job,1,1,0,1
+fence,live,1,1,0,1
+review,empty,0,0,0,0
+review,job,0,0,0,0
+review,live,0,0,0,0

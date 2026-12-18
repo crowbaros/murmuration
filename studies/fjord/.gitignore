@@ -1,0 +1,14 @@
+/.venv/
+/.ruff_cache/
+__pycache__/
+/drafts/
+/frames/
+/proofs/
+/renders/
+/review/
+/inputs/*
+!/inputs/files.json
+!/inputs/lunar.json
+/*.blend*
+/*.mp4
+/*.html
