@@ -1,0 +1,49 @@
+{
+  "captures": [
+    {
+      "test": "first",
+      "reference": "0b7149409ec3b4e8b65bc12dc460410721ff45f9ff7ec303ec63de94f98669f3",
+      "first": "6f75545d65090ad61a10c5704a5d21387a0e96b64d207e0d6a9db2213433fb91",
+      "unchanged_during_pause": false
+    },
+    {
+      "test": "isolated",
+      "reference": "0b7149409ec3b4e8b65bc12dc460410721ff45f9ff7ec303ec63de94f98669f3",
+      "first": "6f75545d65090ad61a10c5704a5d21387a0e96b64d207e0d6a9db2213433fb91",
+      "unchanged_during_pause": true,
+      "resumed": true
+    },
+    {
+      "test": "isolated",
+      "reference": "0b7149409ec3b4e8b65bc12dc460410721ff45f9ff7ec303ec63de94f98669f3",
+      "first": "6f75545d65090ad61a10c5704a5d21387a0e96b64d207e0d6a9db2213433fb91",
+      "unchanged_during_pause": true,
+      "resumed": true
+    },
+    {
+      "test": "isolated",
+      "reference": "0b7149409ec3b4e8b65bc12dc460410721ff45f9ff7ec303ec63de94f98669f3",
+      "first": "6f75545d65090ad61a10c5704a5d21387a0e96b64d207e0d6a9db2213433fb91",
+      "unchanged_during_pause": true,
+      "resumed": true
+    },
+    {
+      "test": "full set",
+      "reference": "0b7149409ec3b4e8b65bc12dc460410721ff45f9ff7ec303ec63de94f98669f3",
+      "first": "6f75545d65090ad61a10c5704a5d21387a0e96b64d207e0d6a9db2213433fb91",
+      "unchanged_during_pause": true,
+      "resumed": true
+    }
+  ],
+  "seconds_between_snapshots": 0.52,
+  "unreal": {
+    "executable": "d7c58b238e3a60f34bf3caa1b0da9b781a8b3f97410a8abd9c0de25806228397",
+    "bridge": "672182de1d5355e4e3482dd6b69e6dc088d831b87289b18d5e4d1371795d73db",
+    "project": "8bb1377bd059801895e1332c4ebddeb9a75e8071b1050515518531c11b7becc8"
+  },
+  "hold": [
+    "catchlight",
+    "locked"
+  ],
+  "frame": 966
+}

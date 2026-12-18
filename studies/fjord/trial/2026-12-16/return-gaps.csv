@@ -1,0 +1,9 @@
+run,flight,take,panels,duration_s,same_pct,mean_ms,maximum_ms,p50_ms,p95_ms,p99_ms
+arrival-day-pair,day,pair,2,49.9835524,99.0063943,0.1655839,16.932238,0.0,0.0,0.0
+arrival-day-portrait,day,portrait,2,49.9792939,67.6343959,3.9237095,33.327711,0.0,13.267775,16.484959
+arrival-day-stacked,day,stacked,2,49.9830134,98.4298301,0.2616706,17.738504,0.0,0.0,16.658946
+arrival-day-triple,day,triple,3,49.9820547,98.6766662,0.2204953,17.343721,0.0,0.0,16.6561
+arrival-moon-pair,moon,pair,2,49.980889,99.0259734,0.1623166,17.025511,0.0,0.0,0.0
+arrival-moon-portrait,moon,portrait,2,49.972929,56.0308167,5.2821038,33.349347,0.0,13.493963,13.786369
+arrival-moon-stacked,moon,stacked,2,49.9862667,98.5455544,0.2423967,16.897881,0.0,0.0,16.662637
+arrival-moon-triple,moon,triple,3,49.9832834,98.7630627,0.2061265,16.947121,0.0,0.0,16.653696

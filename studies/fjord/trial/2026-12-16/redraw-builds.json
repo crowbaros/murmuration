@@ -1,0 +1,17 @@
+{
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "control": {
+    "player": "c72cfc6781d3d2d94721263f87a501c06e1cc49d127e29ba0f4ead8d486ead8a",
+    "source": "bab2ece49b94c220e1c550968751cde642c9343b"
+  },
+  "pilot": {
+    "player": "3e71fe62086a1ef3da7be566083fe4322f5d4261584a2e843bfb2311d398a99f",
+    "patch": "9b4e52ff891a8e848492895d8b619b5f51d5c43c6f2e81cef6d88b43b544480c",
+    "source_file": "c3e1e6536685d7a9cb9089d4d5febcc75c7dc0e04192f9961c9c37e8c06447e4"
+  },
+  "trial": {
+    "player": "4313b8091f42d602cb708c637ce6c9d1f9b971ce1f90d6a36440baa319cb43fe",
+    "source_file": "52d7b996665d8fb6f89835c557fe3b4314b59c6cb8c3f0c85142649d5dd220ff",
+    "patch": "d0898d6faa599be702b026fa04e3cfe67711d7c5e411db0951f026b6558b5300"
+  }
+}

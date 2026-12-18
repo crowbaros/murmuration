@@ -1,0 +1,93 @@
+{
+  "trial": {
+    "player": "c72cfc6781d3d2d94721263f87a501c06e1cc49d127e29ba0f4ead8d486ead8a",
+    "source": "bab2ece49b94c220e1c550968751cde642c9343b"
+  },
+  "feathered": {
+    "commit": "a91c740a24bd428f1cb1021ea6bcec9202eb1b7f",
+    "shader": "719df981119047ef22cb95082473a5c30549986ae8db4aa4758b50be1b51e0fe",
+    "binary": "22562f3334513c3e9d516d79b7704d8fec0a78bc1ded34a15e9c3c4fd3d1af05",
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603"
+  },
+  "shots": {
+    "moving": {
+      "cue": "lookout",
+      "moment": 387108,
+      "at": 0,
+      "panels": [],
+      "gentle": false,
+      "locked": false,
+      "samples": 4,
+      "seed": 9801,
+      "fps": 60,
+      "frames": 720,
+      "warmup": 120,
+      "paced": false,
+      "width": 3840,
+      "height": 1600
+    },
+    "fixed": {
+      "cue": "lookout",
+      "moment": 387108,
+      "at": 0,
+      "panels": [],
+      "gentle": false,
+      "locked": true,
+      "samples": 4,
+      "seed": 9801,
+      "fps": 60,
+      "frames": 720,
+      "warmup": 120,
+      "paced": false,
+      "width": 3840,
+      "height": 1600
+    },
+    "detail": {
+      "cue": "profile",
+      "moment": 387108,
+      "at": 0,
+      "panels": [],
+      "gentle": false,
+      "locked": false,
+      "samples": 4,
+      "seed": 9801,
+      "fps": 60,
+      "frames": 720,
+      "warmup": 120,
+      "paced": false,
+      "width": 3840,
+      "height": 1600
+    }
+  },
+  "web": {
+    "document": "31f39c6ce779ba8b69defeff44decd2412393d55bcd7979cd4dbec83bad8d1be",
+    "code": "bf9cd6c2e599c5c0c137e8ef628ddbe7dffd3fa5ea8d4fd67f09466ffa5ce9aa",
+    "assets": 33
+  },
+  "movies": {
+    "codec": "libx264",
+    "manifest": "fe1860bcb074e8bdf0bf246c6b038da3c24b6a314b19990c2dd478b93860db75",
+    "player_widths": [
+      320,
+      340,
+      360,
+      390,
+      425,
+      600,
+      640,
+      768,
+      900,
+      910,
+      986,
+      1024,
+      1100,
+      1280,
+      1440,
+      1800,
+      2560,
+      3440,
+      3840,
+      5120
+    ]
+  }
+}

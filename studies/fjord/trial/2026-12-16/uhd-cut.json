@@ -1,0 +1,27 @@
+{
+  "player": "c29202ac276be25cfeeb4fe6b9b39994c263ecf6e98cb808838c3a3e1be6b103",
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "source": "33f62af18b054422a97f59b241e516ae4e7c9549",
+  "programme": "39ed333a470a75ea8830382cdea541d8c1d75594",
+  "frames": 43200,
+  "checks": 896,
+  "exposures": 8,
+  "shutter": 126,
+  "intervals": [
+    [
+      720,
+      1200,
+      128
+    ],
+    [
+      1200,
+      1920,
+      32
+    ],
+    [
+      1920,
+      2160,
+      128
+    ]
+  ]
+}

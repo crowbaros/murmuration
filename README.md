@@ -10,7 +10,19 @@ Murmuration is a generative screensaver and standalone experience in development
 
 **Phase I · Visual review.** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction.
 
-**Phase II · Engine studies.** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md), [Godot](studies/fjord/godot/README.md) and [Unreal Engine](studies/fjord/unreal/README.md) draw the same flight with Vulkan. [Compare the takes](studies/fjord/trial/screening/README.md) and [measure the players](studies/fjord/trial/README.md). Visual approval, the engine choice and CrowbarOS integration remain open.
+**Phase II · Engine studies.** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md), [Godot](studies/fjord/godot/README.md) and [Unreal Engine](studies/fjord/unreal/README.md) draw the same flight with Vulkan.
+
+Start with [The Long Return](studies/fjord/trial/screening/README.md#the-long-return). Watch the bird settle on the rock and turn to look across the inlet. After it leaves, look for the same low brow in the flock. [One and Many](studies/fjord/trial/screening/README.md#one-and-many) brings those two glances together. Press **S** in The Long Return to see the three minutes without the transformation.
+
+Continue live from any frame or [explore twenty minutes from the landing](studies/fjord/trial/screening/README.md#twenty-minutes). At 18:42 the Witness banks through a flock of motionless birds. [The Stillness](studies/fjord/trial/screening/README.md#the-stillness) frames those 24 seconds for landscape and portrait screens. In [Full span](studies/fjord/trial/screening/README.md#full-span) watch the bird fly across both at once.
+
+Come back at dusk for [The Awakening](studies/fjord/trial/screening/README.md#the-awakening). One eye catches the light. A moment later the whole flock looks straight at you. Open [Inside the gaze](studies/fjord/trial/screening/README.md#inside-the-gaze) and press **C** at 00:12 to see the wings that make the glint. Try the turn over the falls on two uneven screens.
+
+To fly in at normal speed, press **9** in the [native launcher](studies/fjord/lookout/README.md#watch-the-flock-gather) and choose **Catchlight**. Watch the light pass from wing to wing. As the view opens out again, stay with the evening. The [live flight](studies/fjord/native/README.md#follow-the-light-in-the-eyes) keeps going.
+
+[Lookout](studies/fjord/lookout/README.md) puts the same head turn side by side in Blender Cycles, Unreal 5.9 with Lumen, Godot 4.8 with Forward+ and the native flight. At the turn, follow the point of light under the brow.
+
+[Compare the takes](studies/fjord/trial/screening/README.md), read the [Vulkan results](studies/fjord/trial/2026-12-15/README.md) and [follow-up studies](studies/fjord/trial/2026-12-16/README.md) or [repeat the measurements](studies/fjord/trial/README.md). The studies cover the cost of a second view, the timing of a wing crossing two virtual displays and graphics board power during sustained flight. Visual approval, the engine choice and CrowbarOS integration remain open.
 
 ## Where to start
 

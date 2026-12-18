@@ -1,0 +1,718 @@
+{
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "player": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+  "webgl": "7952698adbaa7a2b6527c8e1b6d504c3e916c08e482a4d1291918e60eaa4d74d",
+  "source": "c049796c2be732e907cf6ce68b127499b6e6bfe7",
+  "index": "03673e3eb13c0b39a38b05ed1310359d3e64f6afc977b05a9028767c544b29b8",
+  "film_pages": {
+    "The Awakening Across Displays.html": "c6f4b1e1a12f8270182013175714315f9397c234eed4a6c56d965f207d22fd5f",
+    "The Awakening.html": "de87d44f5bfc4b558a1da778d6f77a310276272476a80ebbf45bc7a7bc60e118"
+  },
+  "prints": {
+    "stills/Face to face 8K.png": {
+      "shot": {
+        "cue": "",
+        "moment": 0,
+        "at": 386543.55,
+        "width": 7680,
+        "height": 4320,
+        "seed": 9801,
+        "locked": false,
+        "fps": 60,
+        "frames": 1,
+        "exposures": 16,
+        "shutter": 126
+      },
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+      "source_png": "4e32e4322eb3401293d48b0bc421ca5ca800d027ba853e15092ff4a9f539ade2",
+      "sha256": "4e32e4322eb3401293d48b0bc421ca5ca800d027ba853e15092ff4a9f539ade2"
+    },
+    "stills/Face to face Portrait.png": {
+      "shot": {
+        "cue": "",
+        "moment": 0,
+        "at": 386543.55,
+        "width": 2160,
+        "height": 3840,
+        "seed": 9801,
+        "locked": false,
+        "fps": 60,
+        "frames": 1,
+        "exposures": 16,
+        "shutter": 126
+      },
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+      "source_png": "05174a1666b4ba0caa58699c379910324d9d7111fdc162bc88cebee241b2bae1",
+      "sha256": "05174a1666b4ba0caa58699c379910324d9d7111fdc162bc88cebee241b2bae1"
+    },
+    "posters/horizon-awakening-840.webp": {
+      "shot": {
+        "cue": "",
+        "moment": 0,
+        "at": 386543.55,
+        "width": 5120,
+        "height": 1440,
+        "seed": 9801,
+        "locked": false,
+        "fps": 60,
+        "frames": 1,
+        "exposures": 16,
+        "shutter": 126
+      },
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+      "source_png": "4efcd04f5eff50e3cd50111217ee37d5ad57398d0edc719b27dbb1d61bd559cd",
+      "sha256": "13871241ae7a4689adaf57c8b1a4843ad7ad93bc2c6fa2a9cb6cfbc7c4329846"
+    },
+    "posters/bay-awakening-840.webp": {
+      "shot": {
+        "cue": "",
+        "moment": 0,
+        "at": 386543.55,
+        "width": 7680,
+        "height": 1440,
+        "seed": 9801,
+        "locked": false,
+        "fps": 60,
+        "frames": 1,
+        "exposures": 16,
+        "shutter": 126
+      },
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+      "source_png": "be2bb36566e1ae083efc262225cebd4f712697082485f84c79fd288c05dc9448",
+      "sha256": "2a27bb093a4e0e1b16d1b585e0bd2a28cd3b2b9af42f5eb4471b152103f581ac"
+    },
+    "posters/sound-awakening-840.webp": {
+      "shot": {
+        "cue": "",
+        "moment": 0,
+        "at": 386543.55,
+        "width": 10240,
+        "height": 1440,
+        "seed": 9801,
+        "locked": false,
+        "fps": 60,
+        "frames": 1,
+        "exposures": 16,
+        "shutter": 126
+      },
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+      "source_png": "e24026ae318b90d37e63a94a4e885b8ae1a5a85cd26eb2e37232d1f4d9aa7a30",
+      "sha256": "b5a366ff1b97657aa6e3d22833f50a8005986440b1984d8987b3a2082fd84251"
+    },
+    "stills/Across the gap.png": {
+      "shot": {
+        "cue": "",
+        "moment": 0,
+        "at": 386543.55,
+        "width": 3424,
+        "height": 2560,
+        "seed": 9801,
+        "locked": false,
+        "fps": 60,
+        "frames": 1,
+        "panels": [
+          [
+            0,
+            1480,
+            1920,
+            1080
+          ],
+          [
+            1984,
+            0,
+            1440,
+            2560
+          ]
+        ],
+        "exposures": 16,
+        "shutter": 126
+      },
+      "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+      "native": "e396e76a12650891258b97092ee0b1896813b897d654e794ffb86443e86c0085",
+      "source_png": "63d21caa998d81d1614292834a7c61b005933396c843d6df161c057d10418fb1",
+      "sha256": "63d21caa998d81d1614292834a7c61b005933396c843d6df161c057d10418fb1"
+    }
+  },
+  "programme_sha256": "f08a44db0d2a4894b380569b342e2cb95b2db77cbdff58b082e71ce933f09fa8",
+  "windows": [
+    [
+      "awakening",
+      "",
+      320,
+      568,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      360,
+      780,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      390,
+      844,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      425,
+      900,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      600,
+      680,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      640,
+      480,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      760,
+      920,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      768,
+      1024,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      820,
+      560,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      910,
+      800,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      920,
+      680,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      1024,
+      768,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      1100,
+      820,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      1280,
+      720,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      1440,
+      900,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      1800,
+      1080,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      2560,
+      1080,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      3440,
+      1440,
+      0
+    ],
+    [
+      "awakening",
+      "",
+      5120,
+      1440,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      320,
+      568,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      360,
+      780,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      390,
+      844,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      425,
+      900,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      600,
+      680,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      640,
+      480,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      760,
+      920,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      768,
+      1024,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      820,
+      560,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      910,
+      800,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      920,
+      680,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      1024,
+      768,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      1100,
+      820,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      1280,
+      720,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      1440,
+      900,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      1800,
+      1080,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      2560,
+      1080,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      3440,
+      1440,
+      0
+    ],
+    [
+      "awakening-desk",
+      "",
+      5120,
+      1440,
+      0
+    ],
+    [
+      "awakening-desk",
+      "left",
+      320,
+      568,
+      5.554930000384317e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      360,
+      780,
+      3.245986779981669e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      390,
+      844,
+      7.014183162090681e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      425,
+      900,
+      4.960027687983537e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      600,
+      680,
+      4.101049868765472e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      640,
+      480,
+      2.4006452934544065e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      760,
+      920,
+      3.099396291506018e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      768,
+      1024,
+      3.3397006316215894e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      820,
+      560,
+      2.6528013582383103e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      910,
+      800,
+      2.5668345846274754e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      920,
+      680,
+      2.8947555935632252e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      1024,
+      768,
+      2.370212952462758e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      1100,
+      820,
+      1.498790975285047e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      1280,
+      720,
+      2.505344735437287e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      1440,
+      900,
+      1.3278943763350703e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      1800,
+      1080,
+      1.2944190102448516e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      2560,
+      1080,
+      1.2944190102448516e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      3440,
+      1440,
+      1.1621608511480641e-05
+    ],
+    [
+      "awakening-desk",
+      "left",
+      5120,
+      1440,
+      1.1621608511480641e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      320,
+      568,
+      4.166197500282687e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      360,
+      780,
+      4.056506141153493e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      390,
+      844,
+      1.1789939553918938e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      425,
+      900,
+      2.6447242709670693e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      600,
+      680,
+      2.4061997455193662e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      640,
+      480,
+      2.0393946647323524e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      760,
+      920,
+      1.0846707549749812e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      768,
+      1024,
+      1.833824216768143e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      820,
+      560,
+      1.2986088129440798e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      910,
+      800,
+      1.3588941319586656e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      920,
+      680,
+      1.573035033458625e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      1024,
+      768,
+      2.6177029299856436e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      1100,
+      820,
+      1.9851817213312195e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      1280,
+      720,
+      1.6557668744865417e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      1440,
+      900,
+      1.0130332353697202e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      1800,
+      1080,
+      9.812035239420425e-06
+    ],
+    [
+      "awakening-desk",
+      "right",
+      2560,
+      1080,
+      1.155353995369035e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      3440,
+      1440,
+      1.2279377221702248e-05
+    ],
+    [
+      "awakening-desk",
+      "right",
+      5120,
+      1440,
+      1.2279377221702248e-05
+    ]
+  ],
+  "visits": [
+    [
+      "awakening",
+      1194,
+      1201
+    ],
+    [
+      "awakening-shore",
+      1194,
+      1201
+    ],
+    [
+      "awakening-open",
+      1194,
+      1201
+    ],
+    [
+      "awakening-open-shore",
+      1194,
+      1201
+    ],
+    [
+      "awakening-desk",
+      1194,
+      1201
+    ],
+    [
+      "awakening-desk-shore",
+      1194,
+      1201
+    ],
+    [
+      "awakening-open-desk",
+      1194,
+      1202
+    ],
+    [
+      "awakening-open-desk-shore",
+      1194,
+      1201
+    ]
+  ]
+}

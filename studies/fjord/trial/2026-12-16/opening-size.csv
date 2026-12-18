@@ -1,0 +1,17 @@
+player,layout,width,height,scale,rotation_deg,outputs,first_width,first_height,frames,presented,other_size,other_presented,first_presented,first_native_ms,first_result,discarded,unanswered
+full_span,portrait,2160,3840,1,0,1,1280,720,73,71,1,0,2,0.0,discarded,1,1
+full_span,uhd,3840,2160,1.5,0,1,1280,720,74,73,1,0,2,0.0,discarded,1,0
+full_span,rotated,2160,3840,1.25,90,1,1280,720,74,73,1,0,2,0.0,discarded,1,0
+full_span,ultrawide,5120,1440,1,0,1,1280,720,73,71,1,0,2,0.0,discarded,1,1
+full_span,hd,1920,1080,1,0,1,1280,720,73,72,1,0,2,0.0,discarded,1,0
+full_span,pair,3840,2160,1,0,2,1280,720,74,73,1,0,2,0.0,discarded,1,0
+full_span,8k,7680,4320,2,0,1,1280,720,73,71,1,0,2,0.0,discarded,1,1
+full_span,wide,6144,2560,1.333333,0,1,1280,720,74,72,1,0,2,0.0,discarded,1,1
+fullscreen,portrait,2160,3840,1,0,1,2160,3840,73,71,0,0,2,0.0,discarded,1,1
+fullscreen,uhd,3840,2160,1.5,0,1,3840,2160,74,73,0,0,2,0.0,discarded,1,0
+fullscreen,rotated,2160,3840,1.25,90,1,2160,3840,73,71,0,0,2,0.0,discarded,1,1
+fullscreen,ultrawide,5120,1440,1,0,1,5120,1440,73,71,0,0,2,0.0,discarded,1,1
+fullscreen,hd,1920,1080,1,0,1,1920,1080,74,73,0,0,2,0.0,discarded,1,0
+fullscreen,pair,3840,2160,1,0,2,3840,2160,74,72,0,0,2,0.0,discarded,1,1
+fullscreen,8k,7680,4320,2,0,1,7680,4320,74,72,0,0,2,0.0,discarded,1,1
+fullscreen,wide,6144,2560,1.333333,0,1,6144,2560,73,71,0,0,2,0.0,discarded,1,1

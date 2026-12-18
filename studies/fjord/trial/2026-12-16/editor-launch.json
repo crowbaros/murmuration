@@ -1,0 +1,29 @@
+{
+  "source": "de7d0ebcd943530e2cd0e99223f95e6d608f7b32",
+  "default_project_files": 47,
+  "editor_launches": 5,
+  "desktop": "1920x1080",
+  "original_reference": "3840x1600",
+  "editor_frame": 339,
+  "saved_pictures": [
+    99,
+    190,
+    339,
+    559,
+    700
+  ],
+  "game_check": {
+    "viewport": "1920x800",
+    "threaded": true,
+    "settle": 4,
+    "duration": 12,
+    "gesture": {
+      "yaw_span_deg": 49.9059,
+      "drawn_blinks": 2
+    },
+    "presented_blink_samples": [
+      6,
+      6
+    ]
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "clock": "b00419adb32da60c6a2d384641f419e00461a3e4ddbb3556dd98d68ba6a5cb66",
+  "turns": "630daaaded24edfa1ca1e86a341ffb5f1ed694678528ff79dfb1d50b755078b9",
+  "source": "c049796c2be732e907cf6ce68b127499b6e6bfe7",
+  "anchors": 2911,
+  "events": 532,
+  "passes": 5656,
+  "frames": {
+    "great": 7120,
+    "still": 7896,
+    "awakening": 12800
+  },
+  "layouts": [
+    "dual",
+    "bezel",
+    "triple",
+    "mixed",
+    "stacked",
+    "desk",
+    "reverse",
+    "odd",
+    "unequal",
+    "scaled",
+    "upper",
+    "super",
+    "tall",
+    "gap",
+    "centre",
+    "wall"
+  ],
+  "counts": {
+    "free": 1098,
+    "great": 178,
+    "plume": 581,
+    "passage": 195,
+    "still": 329,
+    "eclipse": 107,
+    "inversion": 330,
+    "leviathan": 68,
+    "awakening": 25
+  },
+  "cameras": [
+    "moving",
+    "fixed",
+    "shore",
+    "profile"
+  ],
+  "offsets": {
+    "awakening": [
+      -2.95,
+      -2.45,
+      -1.5,
+      -0.5,
+      0.43,
+      1.78,
+      2.51,
+      3.15
+    ],
+    "great": [
+      -1,
+      -0.5,
+      0,
+      0.5,
+      1
+    ],
+    "still": [
+      -0.25,
+      0,
+      0.25
+    ]
+  },
+  "gap_s": {
+    "min": 6032.033191768918,
+    "max": 47827.94685288909,
+    "median": 18815.602041491977
+  }
+}

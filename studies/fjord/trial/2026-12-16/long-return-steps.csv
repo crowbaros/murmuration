@@ -1,0 +1,9 @@
+run,take,flight,order,cap,panel,full,medium,low,min_step_ms,max_step_ms,mean_step_ms,over_125,under_50
+current-60-open,pair,open,1,60,0,71984,0,0,11.944148,25.195938,16.6703716,31,0
+current-60-open,pair,open,1,60,1,71980,0,0,10.546778,29.401883,16.671298,43,0
+current-30-natural,pair,natural,2,30,0,36000,0,0,26.767304,39.89365,33.3333328,0,0
+current-30-natural,pair,natural,2,30,1,36000,0,0,26.767304,39.89365,33.3333328,0,0
+current-30-open,pair,open,3,30,0,36000,0,0,29.969533,36.728338,33.3333294,0,0
+current-30-open,pair,open,3,30,1,36000,0,0,29.969533,36.728338,33.3333294,0,0
+current-60-natural,pair,natural,4,60,0,71994,0,0,12.834805,25.024299,16.6678255,5,0
+current-60-natural,pair,natural,4,60,1,71993,0,0,12.767824,25.064236,16.668057,9,0

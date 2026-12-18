@@ -1,0 +1,104 @@
+{
+  "prior": "c891d3bcec830d6015250a67404a1f6770283d2f",
+  "source": "c049796c2be732e907cf6ce68b127499b6e6bfe7",
+  "shaders": {
+    "awakening.glsl": {
+      "prior": "48aba1f20f83a453197d74fe205b784065366dc472c430a6cbb706145b97c275",
+      "framed": "266ed529339138a9e0d3a7a70180f13532ccf8a891332905a06b2eb75d9a07d7"
+    },
+    "awakening_check.py": {
+      "prior": "b2f1a6abab04ee9de7a5953fac0c7989099f3d0ab11720af8b255c5bf7537551",
+      "framed": "1ae425e400f78fbf1c4fb7ec1aeb8ff6da686c1a8b5b8e882a6f6cddbdd101c1"
+    },
+    "currents.mjs": {
+      "prior": "042378697f8c36eefc601714bfb2a79d24a0430a5abd61c07193976057995c7a",
+      "framed": "a0d544f31e0d276a4b090a74a1612fa1d9cbc5169819473cf0ffab136d72b1f2"
+    },
+    "flight.mjs": {
+      "prior": "f452314b24bd81c898c09f8602908495f8cd8dc305bdb9b3f851a8a554b74556",
+      "framed": "669a66d32a2fdea208bb9c34bc9eb4628c2858e96b6ed8ed259526c2cbfadae6"
+    },
+    "framing.mjs": {
+      "prior": "d11fe98b63ebb8afd44a67e084eecd905e9df7475d00d3242fece0fdd718a01f",
+      "framed": "d5e004f3da4d05cf86831b30fa0aec4477dcc498864ec30d43ff8281af1b34c8"
+    }
+  },
+  "raw_sha256": {
+    "prior": "d3a38879b349a36cf9ea2be54bfd953dd0125ee4ba986d1e59e80414e716f655",
+    "framed": "b975ef2a6744c98118885d70352981b00b8a8f5f4ad628fbc3154fc15c0c72db",
+    "motion": "f4953303931acad9fe8a72f3bae84181f03e3c5bbd3f5d1aac4ce4bd341b6d9a"
+  },
+  "offsets_s": [
+    -2.95,
+    -2.45,
+    -1.5,
+    -0.5,
+    0.43,
+    1.78,
+    2.51,
+    3.15
+  ],
+  "directed": {
+    "midpoint_s": 1105.4,
+    "seeds": [
+      4,
+      9,
+      13,
+      134,
+      243,
+      9801
+    ],
+    "cameras": [
+      "moving",
+      "fixed"
+    ]
+  },
+  "dusk": {
+    "midpoint_s": 386543.1333717696,
+    "cameras": [
+      "clock",
+      "lookout",
+      "profile"
+    ]
+  },
+  "section": {
+    "eyes": 1640,
+    "brows": 2120,
+    "bill": 6680,
+    "distal_bill": 1336
+  },
+  "motion": {
+    "dt_s": 0.123,
+    "step_s": 0.5,
+    "first_s": -16,
+    "last_s": 16,
+    "seeds": [
+      4,
+      9,
+      134,
+      9801
+    ]
+  },
+  "extra_eyes_brows_and_tip": {
+    "chosen": {
+      "rows": 7920,
+      "layouts": 55,
+      "sha256": "39fdb11a6914c301e2a6c59e92d2d51eb44d69a3cfe98de7f2336b275aa1a605",
+      "minimum_eye_gap_px": 103.10715081655941,
+      "minimum_eye_sky": 0.05313934463041803,
+      "missed_eye_samples": 0,
+      "missed_tip_samples": 0,
+      "missed_brow_samples": 0
+    },
+    "mixed": {
+      "rows": 8664,
+      "layouts": 361,
+      "sha256": "32ab0feac34abefe0b1cefe0d933e955a004e4c88a0271b35401b677fe100fc0",
+      "minimum_eye_gap_px": 88.86960702854437,
+      "minimum_eye_sky": 0.02912750972641842,
+      "missed_eye_samples": 0,
+      "missed_tip_samples": 0,
+      "missed_brow_samples": 0
+    }
+  }
+}

@@ -1,0 +1,174 @@
+--- a/studies/fjord/native/src/window.rs
++++ b/studies/fjord/native/src/window.rs
+@@ -98,6 +98,43 @@
+     Ok(())
+ }
+
++#[derive(Clone, Copy)]
++struct Redraw {
++    next: Instant,
++    period: Duration,
++    refresh: Option<u32>,
++    last: Option<Instant>,
++    ready: bool,
++    pending: bool,
++}
++
++fn shared_redraw(now: Instant, mut views: impl Iterator<Item = Redraw>) -> Option<Instant> {
++    let first = views.next()?;
++    let hz = first.refresh?;
++    if hz == 0 || first.period != panel_period(Duration::ZERO, Some(hz)) {
++        return None;
++    }
++    let cutoff = first.next + (first.period / 4).min(Duration::from_micros(4167));
++    if now < first.next || now >= cutoff {
++        return None;
++    }
++    let mut ready = false;
++    let mut waiting = false;
++    for view in std::iter::once(first).chain(views) {
++        if view.next != first.next
++            || view.period != first.period
++            || view.refresh != first.refresh
++            || now.saturating_duration_since(view.last?) >= first.period * 2
++            || !(view.ready || view.pending)
++        {
++            return None;
++        }
++        ready |= view.ready;
++        waiting |= view.pending && !view.ready;
++    }
++    (ready && waiting).then_some(cutoff)
++}
++
+ struct PanelWindow {
+     window: Arc<Window>,
+     monitor: Option<MonitorHandle>,
+@@ -523,6 +560,23 @@
+             self.reconcile(events)?;
+         }
+         if self.windows.iter().any(|p| p.ready) {
++            if self.windows.len() > 1 && !self.flight.paused {
++                let views = self.windows.iter().filter(|p| p.visible()).map(|p| Redraw {
++                    next: p.next,
++                    period: p.period,
++                    refresh: p
++                        .monitor
++                        .as_ref()
++                        .and_then(MonitorHandle::refresh_rate_millihertz),
++                    last: p.last,
++                    ready: p.ready,
++                    pending: p.pending,
++                });
++                if let Some(cutoff) = shared_redraw(Instant::now(), views) {
++                    events.set_control_flow(ControlFlow::WaitUntil(cutoff.min(self.scan)));
++                    return Ok(());
++                }
++            }
+             self.draw()?;
+         }
+         let now = Instant::now();
+@@ -671,3 +725,103 @@
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn redraws() -> [Redraw; 2] {
++        let next = Instant::now();
++        let period = panel_period(Duration::ZERO, Some(60_000));
++        let visible = Redraw {
++            next,
++            period,
++            refresh: Some(60_000),
++            last: Some(next - period),
++            ready: true,
++            pending: false,
++        };
++        [
++            visible,
++            Redraw {
++                pending: true,
++                ready: false,
++                ..visible
++            },
++        ]
++    }
++
++    #[test]
++    fn a_pending_peer_gets_at_most_one_quarter_interval_from_the_deadline() {
++        let [a, b] = redraws();
++        let limit = a.next + a.period / 4;
++        let before = limit - Duration::from_nanos(1);
++        for views in [[a, b], [b, a]] {
++            assert_eq!(shared_redraw(a.next, views.into_iter()), Some(limit));
++            assert_eq!(shared_redraw(before, views.into_iter()), Some(limit));
++            assert_eq!(shared_redraw(limit, views.into_iter()), None);
++            assert_eq!(shared_redraw(a.next - a.period, views.into_iter()), None);
++        }
++        assert_eq!(shared_redraw(a.next, [a, a, b].into_iter()), Some(limit));
++        for views in [[a, a], [b, b]] {
++            assert_eq!(shared_redraw(a.next, views.into_iter()), None);
++        }
++        assert_eq!(shared_redraw(a.next, [a].into_iter()), None);
++    }
++
++    #[test]
++    fn mixed_refresh_capped_or_unresponsive_peers_do_not_hold_the_ready_view() {
++        let [a, b] = redraws();
++        for other in [
++            Redraw {
++                refresh: Some(75_000),
++                ..b
++            },
++            Redraw { refresh: None, ..b },
++            Redraw {
++                refresh: Some(0),
++                ..b
++            },
++            Redraw {
++                next: a.next + a.period,
++                ..b
++            },
++            Redraw {
++                period: b.period * 2,
++                ..b
++            },
++            Redraw { last: None, ..b },
++            Redraw {
++                last: Some(a.next - b.period * 2),
++                ..b
++            },
++            Redraw {
++                pending: false,
++                ..b
++            },
++        ] {
++            for views in [[a, b, other], [other, b, a]] {
++                assert_eq!(shared_redraw(a.next, views.into_iter()), None);
++            }
++        }
++        let capped = [a, b].map(|v| Redraw {
++            period: v.period * 2,
++            ..v
++        });
++        assert_eq!(shared_redraw(a.next, capped.into_iter()), None);
++        let fast = [a, b].map(|v| Redraw {
++            refresh: Some(144_000),
++            period: panel_period(Duration::ZERO, Some(144_000)),
++            ..v
++        });
++        assert_eq!(shared_redraw(a.next, fast.into_iter()), None);
++        let active = fast.map(|v| Redraw {
++            last: Some(v.next - v.period),
++            ..v
++        });
++        assert_eq!(
++            shared_redraw(a.next, active.into_iter()),
++            Some(a.next + active[0].period / 4)
++        );
++    }
++}

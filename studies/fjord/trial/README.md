@@ -2,6 +2,12 @@
 
 Compare the [native player](../native/README.md), [Godot](../godot/README.md) and [Unreal Engine 5.9](../unreal/README.md) with one pack, camera, world clock and draw list. The [Cycles film](../README.md) is a separate visual reference with its own light and flock simulation. See the [test plan](../../../PERFORMANCE.md) and [Phase II review criteria](../../../ROADMAP.md#ii--prove).
 
+See the [15 December 2026 comparison](2026-12-15/README.md) for measured frame intervals, power, memory, flock density, moving joins and the limits of the virtual displays. The [passing crows](2026-12-15/README.md#the-passing-crows) use a separate revision of the art.
+
+The [16 December supplement](2026-12-16/README.md) follows [one expression across the flock](2026-12-16/README.md#one-and-many), [an uneven desk](2026-12-16/README.md#full-span) and [twenty minutes across two 4K outputs](2026-12-16/README.md#twenty-minutes-from-the-landing). It also tests the effect of [staggering deadlines](2026-12-16/README.md#a-shared-clock-with-staggered-deadlines) at mixed refresh rates.
+
+For a comparison of lighting and materials, [build Lookout](../lookout/README.md). The [live head turn](2026-12-16/README.md#the-turn-in-real-time) compares the native approach with a separately lit scene in the Unreal Development editor. The [Godot camera trial](2026-12-16/README.md#the-godot-camera-in-real-time) follows the same move in Forward+. The shared Vulkan trial uses the packaged Unreal player and the Godot bridge.
+
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.

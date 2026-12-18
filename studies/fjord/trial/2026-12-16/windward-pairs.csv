@@ -1,0 +1,5 @@
+film,frames,pngs,left_max_mean,right_max_mean,half_pngs,identical,max_crop_mean,max_crop_peak,max_webgl_mean
+pair-return,3000,78,0.88563,0.59145,10,10,0.0,0,0.6020666
+pair-return-shore,3000,78,0.84678,0.58621,10,10,0.0,0,0.5656264
+pair-moon,3000,78,0.64106,0.46872,10,10,0.0,0,0.4328139
+pair-moon-shore,3000,78,0.55327,0.44141,10,10,0.0,0,0.3955756

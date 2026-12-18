@@ -1,0 +1,63 @@
+{
+  "source": "d421cc01a960192a4948212840e6049f36cc1045",
+  "capture": "9081487e2e6386edd3b245ec17ec5eb0afb371c6",
+  "engine_revision": "3eff67728f3af055923319b71972e86b39cc77bd",
+  "unreal": {
+    "warmup": 180,
+    "steps": 2,
+    "settings": {
+      "r.DynamicGlobalIlluminationMethod": 1,
+      "r.Lumen.DiffuseIndirect.Allow": 1,
+      "r.ReflectionMethod": 1,
+      "r.Lumen.Reflections.Allow": 1,
+      "r.Lumen.HardwareRayTracing": 0,
+      "r.Shadow.Virtual.Enable": 1,
+      "r.AntiAliasingMethod": 2,
+      "r.ScreenPercentage": 100,
+      "r.RayTracing": 0
+    }
+  },
+  "cycles": {
+    "source": "dbcaf528b55cedbdd65dd2f3aed87f688abf290c43d9bef4ae8104f3c863c78a",
+    "device": "GPU",
+    "gpu_denoising": true,
+    "blender": "5.3.0",
+    "samples": 96
+  },
+  "native": {
+    "binary": "07add23c7a7ecd870edbed13fd55bc456b8d7ec7baa56037cf60ac5afa96f122",
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "moment": 387108,
+    "seed": 9801,
+    "rate": 60,
+    "count": 720,
+    "size": [
+      3840,
+      1600
+    ]
+  },
+  "native_replay": "88acd5d56437cfb20c7f8bca5514cb480366e73edb15f7e0cd5bac8835fd64f5",
+  "projections": {
+    "moving": {
+      "vertices_per_pose": 638,
+      "frames": 720,
+      "peak_offset_px": 0.0067,
+      "compared_stills": 5,
+      "peak_difference": 0
+    },
+    "fixed": {
+      "vertices_per_pose": 638,
+      "frames": 720,
+      "peak_offset_px": 0.0032,
+      "compared_stills": 5,
+      "peak_difference": 0
+    },
+    "detail": {
+      "vertices_per_pose": 638,
+      "frames": 720,
+      "peak_offset_px": 0.0091,
+      "compared_stills": 5,
+      "peak_difference": 0
+    }
+  }
+}

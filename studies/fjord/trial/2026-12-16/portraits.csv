@@ -1,0 +1,5 @@
+camera,subject,start,frames,eye_x,eye_y,tip_x,peak_mean,rebuild_peak_mean,repeat_changed_frames,repeat_changed_pixels
+flight,witness,1275,480,0.38,0.41,0.673121,1.0265137,1.0166489,8,86
+flight,flock,7934,480,0.38,0.41,0.673815,1.6980588,1.6886672,14,60
+shore,witness,1275,480,0.38,0.41,0.612745,1.0186816,1.0081872,8,49
+shore,flock,7934,480,0.38,0.41,0.613586,1.6643497,1.6550904,13,36

@@ -1,0 +1,32 @@
+{
+  "source": "29ac3cbaf9e4017ced2b88dd6de51dc8a2d3fcbd",
+  "builds": {
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "native": "4fa6377f70f99531ec3c68052697e686bf4ef36da9222268c1782e954715735c",
+    "godot": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+    "bridge": "d57126f1c33043f267bb02c3b7b8fc3745e99acd749943d66dd77763e0b3f82a",
+    "project": "0c5bfdc02b56c71e9806cf1518e860dd183143779f946d624e0d5d963d3d1af6",
+    "unreal": {
+      "executable": "9d3712811f388668061141a12c2f5d6294a4667273f48c05c5c269e8874ef993",
+      "bridge": "672182de1d5355e4e3482dd6b69e6dc088d831b87289b18d5e4d1371795d73db",
+      "project": "8bb1377bd059801895e1332c4ebddeb9a75e8071b1050515518531c11b7becc8"
+    }
+  },
+  "webgl": "78b4b5dcafc2aea0fc66ea36f06257c9655dfeca1fa420ea44b6e15e4982d1e5",
+  "launcher": "e32024b171bf6bd6b685fc5dae3ed0922c9eb1497423981610f38d93f18f87be",
+  "preview_manifest": "23b4440683b9a30f2c44b98d405e7ac80e29fdb445717285ee9337378423c8e0",
+  "page": "df82da5d805e8a20062903b6aa028970a8f2016ab617f586e7d63c44a2a1e8f5",
+  "recording": "bbc0a3114895e6a06b43768a6fa8fc6d3ad2d3f853d78e762068a9f36b3fe124",
+  "recording_format": "SDR, one sample per frame, local recordings",
+  "files": "b46d399d7e86ffd5a2eaccbb2d246d42ab8f669409f7b5922cad32a2e1849567",
+  "views": 94,
+  "captures": 64,
+  "selections": 136,
+  "layout_checks": 76,
+  "windows": 19,
+  "live_comparisons": 88,
+  "menu_sizes": 9,
+  "menu_states": 36,
+  "single_launches": 18,
+  "paired_launches": 5
+}

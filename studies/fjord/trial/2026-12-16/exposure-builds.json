@@ -1,0 +1,25 @@
+{
+  "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+  "reference": {
+    "executable": "f761be2ce579dc54755724b78a4d4306fa9f2e2f9123d118b20a6dd72e0eaf0f",
+    "bridge": "cf5fd20ef6e21f6165947e7c5c2998805a10a91878f3ee8f565abad8969da118",
+    "project": "21d006d7e0fa3c0ee4ac3045ff1e9d499f67691ba5a318826012702ff0e836e4"
+  },
+  "reference_source": "8e6ede7ab2b4239dab140cc435392a8940e861fb",
+  "exposures": {
+    "executable": "a09f9bf3e895df3bca5ed67e12b7e3889003aa91485abbb78734a8ae08640d71",
+    "bridge": "023378f3fd17b2d9d4647c1c56205ac74c980c060db2d0e0aa5181195ad26216",
+    "project": "fbd0692053ed5b11b036c9487e608d979236df66130365d963d5f73ec472219e"
+  },
+  "exposure_source": "e427dbe5d3493504437513928d7f83ba6cc91043",
+  "visits_source": "0c69ccb3c2c9fbc7fd7c8e4505379c138bc3a317",
+  "native": "7633059144c1be055f57e6e83037fa17effbacdf152b1fa5193cdd07f1fcfebe",
+  "clean_project": {
+    "executable": "d727e134041029b475390d4a1ad742207a61baceb965f5193bd864ba628c90b0",
+    "bridge": "fe187b0b5cc1931e30f17727a10bd41a1c89551bc66f2f0044a2efe1a0bdac51",
+    "project": "7a5b8498ffdd1d7d9b7664c78f278408a7fe727d4b599c9197a5eff5d3384505"
+  },
+  "build_source": "454fadc2e9e6b8b2676960cb37ec2aa3131f7384",
+  "compile_limit": 6,
+  "cook_worker_count": 3
+}

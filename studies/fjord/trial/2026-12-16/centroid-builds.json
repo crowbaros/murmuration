@@ -1,0 +1,29 @@
+{
+  "original": {
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "native": "4fa6377f70f99531ec3c68052697e686bf4ef36da9222268c1782e954715735c",
+    "godot": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+    "bridge": "d57126f1c33043f267bb02c3b7b8fc3745e99acd749943d66dd77763e0b3f82a",
+    "project": "0c5bfdc02b56c71e9806cf1518e860dd183143779f946d624e0d5d963d3d1af6",
+    "unreal": {
+      "executable": "9d3712811f388668061141a12c2f5d6294a4667273f48c05c5c269e8874ef993",
+      "bridge": "672182de1d5355e4e3482dd6b69e6dc088d831b87289b18d5e4d1371795d73db",
+      "project": "8bb1377bd059801895e1332c4ebddeb9a75e8071b1050515518531c11b7becc8"
+    }
+  },
+  "original_source": "29ac3cbaf9e4017ced2b88dd6de51dc8a2d3fcbd",
+  "corrected": {
+    "pack": "5ab227da925f0324f9c4218d038cda916df068041f0945ca6f3cb9cfcd8dc603",
+    "native": "d7e9388a6ff4d6f47d5d367920a5f58a2db9a7dbfedb462d6d819207f15d0e11",
+    "godot": "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a",
+    "bridge": "d57126f1c33043f267bb02c3b7b8fc3745e99acd749943d66dd77763e0b3f82a",
+    "project": "0c5bfdc02b56c71e9806cf1518e860dd183143779f946d624e0d5d963d3d1af6",
+    "unreal": {
+      "executable": "d7c58b238e3a60f34bf3caa1b0da9b781a8b3f97410a8abd9c0de25806228397",
+      "bridge": "672182de1d5355e4e3482dd6b69e6dc088d831b87289b18d5e4d1371795d73db",
+      "project": "8bb1377bd059801895e1332c4ebddeb9a75e8071b1050515518531c11b7becc8"
+    }
+  },
+  "corrected_source": "8707f948f2fb8a748384379fcaaa100e830cf12a",
+  "previous_game": "eba58cf5217f2798a5a81d5fc5128caf52bdad70"
+}

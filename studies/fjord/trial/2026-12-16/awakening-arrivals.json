@@ -1,0 +1,100 @@
+{
+  "visits": {
+    "great": [
+      403.23333333333335,
+      [
+        -1,
+        -0.5,
+        0,
+        0.5,
+        1
+      ]
+    ],
+    "still": [
+      1389.5166666666667,
+      [
+        -0.25,
+        0,
+        0.25
+      ]
+    ],
+    "awakening": [
+      386543.55,
+      [
+        -3.3333333333333335,
+        -2.5,
+        -1.5,
+        -0.5,
+        0,
+        1.3666666666666667,
+        2,
+        2.7666666666666666
+      ]
+    ],
+    "departure": [
+      18007.069766271958,
+      [
+        -1,
+        -0.5,
+        0,
+        0.5,
+        1
+      ]
+    ],
+    "crossing": [
+      15592.467113552171,
+      [
+        -0.25,
+        0,
+        0.25
+      ]
+    ]
+  },
+  "cameras": [
+    "moving",
+    "fixed",
+    "shore",
+    "close"
+  ],
+  "geometry": [
+    "dual",
+    "bezel",
+    "triple",
+    "mixed",
+    "stacked",
+    "desk",
+    "reverse",
+    "odd",
+    "unequal",
+    "scaled",
+    "upper",
+    "super",
+    "tall",
+    "gap",
+    "centre",
+    "wall"
+  ],
+  "paired_layouts": "two-0 to two-49 in awakening-layouts.csv, first panel listed first",
+  "raw": {
+    "first": "137b17bccce1c222f35e052b3cf05000730671de90200bfe00a820c09f8bc663",
+    "framed": "c7f8e0bf4d0be7d54bc3f1b832f3b7b55f75ac3898e8e5039391ed682eb5ee7d"
+  },
+  "changes": {
+    "awakening.glsl": {
+      "first": "5f8b914d4aac8704d2638a43b7dff2f9aabe37064ec1f16195ad0452762ab2f6",
+      "framed": "266ed529339138a9e0d3a7a70180f13532ccf8a891332905a06b2eb75d9a07d7"
+    },
+    "currents.mjs": {
+      "first": "4e8aae5052a8007b45393490ce8d58fcf139380d9ef272393c00797f3a24f311",
+      "framed": "a0d544f31e0d276a4b090a74a1612fa1d9cbc5169819473cf0ffab136d72b1f2"
+    },
+    "flight.mjs": {
+      "first": "f452314b24bd81c898c09f8602908495f8cd8dc305bdb9b3f851a8a554b74556",
+      "framed": "669a66d32a2fdea208bb9c34bc9eb4628c2858e96b6ed8ed259526c2cbfadae6"
+    },
+    "framing.mjs": {
+      "first": "6552567c757fd38e23cce8ae3b917e3c32a43b62983212641b523cb732221a28",
+      "framed": "d5e004f3da4d05cf86831b30fa0aec4477dcc498864ec30d43ff8281af1b34c8"
+    }
+  }
+}
