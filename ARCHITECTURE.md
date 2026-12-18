@@ -57,6 +57,8 @@ The [Fjord weather checkpoint](studies/fjord/native/README.md#persistent-weather
 
 Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
 
+The [native Fjord player](studies/fjord/native/README.md#listen-from-shore) offers environmental sound only during interactive playback. The player publishes one set of controls per submitted scene. A separate worker synthesizes stereo audio and owns the optional PipeWire playback process. Rendering never waits for an audio write. On Linux the helper exits with the player even if no device connects.
+
 A shareable scene records the world and asset versions, seed, starting state, relative timeline, camera, preferences relevant to the shot and any directed events. Replay the composition and beats within documented tolerances. Exact pixels across GPU families are a separate question. Offer a still or video when exact appearance matters. Capture only Murmuration's own render targets in Studio. Omit private coordinates, machine identifiers, personal paths, desktop imagery and Agent state.
 
 ## Artist contributions

@@ -66,6 +66,16 @@ Before opening the first window, the player prepares the scene pipelines for the
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
 
+### Listen from shore
+
+Sound is off by default. With PipeWire running and `pw-cat` on your path, try `./fjord watch --audio --cue encounter --at 29`. Listen for wingbeats as the Witness comes close, then for the water as the bird glides. Gusts move across the stereo field as the wind turns. Rain and runoff make the wash on the shore louder.
+
+Listen to the same seven seconds in [fair weather](evidence/sound/fair.ogg) and [rain](evidence/sound/rain.ogg). These are the first seven seconds of stereo PCM sent to a private playback sink at 48 kHz during the shot above with `--span` and `--weather fair` or `--weather rain`. FFmpeg fades the last quarter second and encodes Opus at 80 kb/s without level adjustment. [Checksums](evidence/sound/SHA256SUMS) and [credits](#credits) accompany the excerpts.
+
+One stereo stream serves the whole panorama. **Space** pauses the picture and fades the sound over 10 ms. The worker allows up to 120 ms for a visible pause to drain. Dismissal, hiding and a quick resume interrupt the fade. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. The player queues at most 40 ms of sound in its pipe. A stalled reader can resume on the same stream. Device buffering adds its own delay. If the helper is missing or exits, the player continues silently.
+
+`--idle` always stays silent. Only `watch` accepts `--audio`. There is no music, network access, microphone or system audio capture.
+
 ### From the ledge
 
 ```sh
@@ -263,7 +273,10 @@ pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
 python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
+python3 tests/audio.py "$player" "$pack"
 ```
+
+The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
 
 The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 
@@ -290,5 +303,7 @@ The clock measures fixed 1/120 s steps, at most 250 ms and 32 physics steps per 
 The [private Wayland check](tests/season.py) opens two views, advances the saved time away by a day and resumes paused. Run it from the source directory with `python3 tests/season.py "$player" "$pack"` using the prerequisites above.
 
 ## Credits
+
+*The Fjord — Water, wind and wings*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [original synthesizer](src/audio/synth.rs) was written with OpenAI GPT-6.3-astra in Codex from the project's [sound direction](../../../ART_DIRECTION.md#sound), [weather](../source/river/weather.mjs) and [flight poses](../source/river/flight.mjs). No recordings or third-party samples were used. The sound is generated during playback. The system supplies `pw-cat` separately.
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.

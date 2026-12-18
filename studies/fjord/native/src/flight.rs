@@ -1,7 +1,7 @@
 use crate::{
     frame::{Plan, View},
     options::{Options, Task, epoch},
-    world::{Schedule, Shot, World},
+    world::{Scene, Schedule, Shot, World},
 };
 use anyhow::{Result, ensure};
 use std::time::Instant;
@@ -90,10 +90,11 @@ impl Flight {
         request: &Shot,
         views: &[View],
         samples: u32,
-    ) -> Result<Plan> {
+    ) -> Result<(Plan, Scene)> {
         let mut scene = world.scene_with_weather(request, self.weather)?;
         self.detail.apply(&mut scene);
-        Plan::new(&scene, views, samples, self.shot.limit)
+        let plan = Plan::new(&scene, views, samples, self.shot.limit)?;
+        Ok((plan, scene))
     }
 
     fn anchor(&mut self) {
