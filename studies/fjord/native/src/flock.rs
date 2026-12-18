@@ -30,9 +30,9 @@ pub const MAX_SPEED: f32 = 20.;
 /// Maximum change in velocity in metres per second squared, including turns.
 pub const MAX_ACCELERATION: f32 = 18.;
 const DT: f32 = 1. / HZ as f32;
-const MAX_STEPS: u32 = 8;
+pub const MAX_STEPS: u32 = 8;
 const SIGHT: f32 = 4.;
-const STAGGER_ABOVE: usize = 8192;
+pub const STAGGER_ABOVE: usize = 8192;
 const BUCKET_LIMIT: usize = 48;
 const SPACING: f32 = 1.5;
 const CRUISE: f32 = 12.;
@@ -88,6 +88,20 @@ impl Flock {
     /// Seed a travelling bank with comparable local density at different counts.
     /// An empty flock is valid. Counts above [`MAX_BIRDS`] fail before allocation.
     pub fn new(count: usize, seed: u64) -> Result<Self> {
+        Self::seeded(count, seed, false)
+    }
+
+    /// Start a loose ribbon lifting off a headland. Keep the lattice used by
+    /// the CPU trial available separately for comparisons across densities.
+    pub fn rising(count: usize, seed: u64) -> Result<Self> {
+        ensure!(
+            count <= STAGGER_ABOVE,
+            "the rising bank needs a full refresh"
+        );
+        Self::seeded(count, seed, true)
+    }
+
+    fn seeded(count: usize, seed: u64, rising: bool) -> Result<Self> {
         ensure!(count <= MAX_BIRDS, "flock exceeds {MAX_BIRDS} birds");
         let threads = std::thread::available_parallelism()
             .map(usize::from)
@@ -121,9 +135,24 @@ impl Flock {
                         let offset = cell[axis] as f32 - (dimensions[axis] - 1) as f32 * 0.5;
                         offset * 3.25 + random.signed() * 0.85
                     });
-                    // A low arch curves the launch bank along the shore.
-                    let bow = (x * 0.046).sin();
-                    [x, y + 9. * bow, ALTITUDE + z + 7. * bow + 0.18 * y]
+                    if rising {
+                        // Stagger the leading edge, curl the ribbon with
+                        // depth and leave a thinning tail behind the turn.
+                        let spread = (rows as f32 * 1.625).max(1.);
+                        let along = x / spread;
+                        let bow = (along * 3.8 + y * 0.043).sin();
+                        let width = 0.38 + 0.46 * (1. - along * along) + 0.19 * bow;
+                        let lag = random.signed().max(0.).powi(6);
+                        [
+                            x * 1.42 + y * 0.73 - 16. * lag + 2.4 * random.signed(),
+                            y + 14. * bow + 0.54 * z + 1.7 * random.signed(),
+                            ALTITUDE + z * width + 9. * bow - 0.27 * y + 3. * random.signed()
+                                - 6. * lag,
+                        ]
+                    } else {
+                        let bow = (x * 0.046).sin();
+                        [x, y + 9. * bow, ALTITUDE + z + 7. * bow + 0.18 * y]
+                    }
                 },
                 velocity: [
                     CRUISE + random.signed() * 2.,

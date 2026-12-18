@@ -68,6 +68,11 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let mut last = next;
     for index in -(i64::from(warm))..i64::from(frames) {
         if index == 0 {
+            if warm > 0 && options.flock != 0 {
+                let detail = flight.detail;
+                flight = Flight::new(&options, &world, renderer.limit)?;
+                flight.detail = detail;
+            }
             next = Instant::now();
             origin = next;
             last = next;
@@ -102,7 +107,12 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             let (plan, _) = flight.views(&world, &picture, &views, options.samples())?;
             let planned = Instant::now();
             let mut encoder = renderer.device.create_command_encoder(&Default::default());
-            renderer.encode(&plan, &mut encoder, timer.as_ref().map(Timer::query))?;
+            renderer.encode(
+                &plan,
+                flight.instances(),
+                &mut encoder,
+                timer.as_ref().map(Timer::query),
+            )?;
             let last = tap + 1 == options.exposures;
             if options.exposures > 1 {
                 shutter

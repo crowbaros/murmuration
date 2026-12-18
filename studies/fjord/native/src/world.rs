@@ -24,6 +24,10 @@ pub struct Shot {
 
 #[derive(Deserialize)]
 pub struct Scene {
+    #[serde(default)]
+    pub air_time: f64,
+    #[serde(default)]
+    pub bank_fade: f64,
     #[serde(skip)]
     pub cloud_step: u32,
     pub framed: bool,
@@ -63,6 +67,19 @@ impl World {
                 .map_err(|error| anyhow!("loading choreography: {error}"))
         })?;
         Ok(Self(ctx))
+    }
+
+    pub fn wind(&self, time: f64) -> Result<[f32; 3]> {
+        self.0.with(|js| {
+            let wind: Function = js.globals().get("flockWind")?;
+            let values: Vec<f32> = wind
+                .call((time,))
+                .catch(&js)
+                .map_err(|error| anyhow!("sampling wind: {error}"))?;
+            values
+                .try_into()
+                .map_err(|_| anyhow!("invalid wind vector"))
+        })
     }
 
     pub fn scene(&self, shot: &Shot) -> Result<Scene> {
@@ -251,6 +268,53 @@ mod tests {
                 } else {
                     assert!(gentle.vigil.is_none());
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn inlet_wind_and_the_stillness_clock_reach_the_steering_bank() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let shot = shot(Some("still"), 691., 9.6);
+        let a = world.scene(&shot).unwrap();
+        let b = world
+            .scene(&Shot {
+                time: shot.time + 0.5,
+                ..shot.clone()
+            })
+            .unwrap();
+        assert_eq!(a.air_time, b.air_time);
+        assert_eq!(a.bank_fade, 0.);
+        let ordinary = world
+            .scene(&Shot {
+                natural: true,
+                time: shot.time + 0.5,
+                ..shot.clone()
+            })
+            .unwrap();
+        assert_eq!(ordinary.air_time, shot.time + 0.5);
+        let wind = world.wind(ordinary.air_time).unwrap();
+        assert!(
+            (wind[0] - 2. * ordinary.common["uCoast"][2].as_f64().unwrap() as f32).abs() < 0.0001
+        );
+    }
+
+    #[test]
+    fn only_the_extra_bank_fades_around_each_formation() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for name in ["great", "eclipse", "passage", "plume", "inversion"] {
+            for (offset, fade) in [(-18., 0.), (-11., 0.5), (0., 1.), (11., 0.5), (18., 0.)] {
+                let shot = shot(Some(name), 691., 9.6 + offset);
+                let scene = world.scene(&shot).unwrap();
+                assert!((scene.bank_fade - fade).abs() < 1e-6, "{name} at {offset}");
+                assert_eq!(scene.common["uSilence"], 0);
+                let natural = world
+                    .scene(&Shot {
+                        natural: true,
+                        ..shot
+                    })
+                    .unwrap();
+                assert_eq!(natural.bank_fade, 0.);
             }
         }
     }

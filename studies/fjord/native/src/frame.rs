@@ -205,8 +205,11 @@ fn pair(value: &Value) -> [u32; 2] {
     [0, 1].map(|i| value[i].as_u64().unwrap() as u32)
 }
 
+pub const STEERING_KIND: u32 = 9;
+
 fn dense(flock: &Value) -> bool {
-    flock["number"].as_u64().unwrap() > 500 && flock["uFlow"][3].as_f64().unwrap() < 2.
+    flock["uWind"][1] == STEERING_KIND
+        || (flock["number"].as_u64().unwrap() > 500 && flock["uFlow"][3].as_f64().unwrap() < 2.)
 }
 
 #[derive(Serialize)]
@@ -407,13 +410,18 @@ fn flocks(
         if !dense(batch) {
             continue;
         }
+        let school = if batch["uWind"][1] == STEERING_KIND {
+            "live"
+        } else {
+            "school"
+        };
         if close < count {
-            flock.birds("birds", "school", Mode::Flat, sky.with(batch), count as u32);
+            flock.birds("birds", school, Mode::Flat, sky.with(batch), count as u32);
         }
         if batch["uFlow"][3].as_f64().unwrap() < 0.5 {
             shadow.birds(
                 "shadow",
-                "school",
+                school,
                 Mode::Shadow,
                 sky.with(batch),
                 count as u32,
@@ -675,6 +683,28 @@ mod tests {
             ]
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn a_small_steering_bank_uses_its_own_instances_once_for_both_views() {
+        let mut scene = study_flock(json!(0));
+        scene
+            .flocks
+            .push(json!({"number": 32, "uWind":[0,9,0,1], "uFlow":[0,0,0,0]}));
+        let views = [
+            View::native(0, [0, 0, 1920, 1080]),
+            View::native(1, [1920, 0, 1920, 1080]),
+        ];
+        let plan = Plan::new(&scene, &views, 1, 8192).unwrap();
+        let uses: Vec<_> = plan
+            .passes
+            .iter()
+            .flat_map(|p| &p.draws)
+            .filter(|draw| draw.mesh == "live")
+            .map(|draw| (draw.shader, draw.count))
+            .collect();
+        assert_eq!(uses, [("birds", Some(32)), ("shadow", Some(32))]);
+        assert_eq!(plan.paths, 38170 + 1300 + 15 + 32);
     }
 
     #[test]

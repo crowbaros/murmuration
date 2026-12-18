@@ -151,6 +151,7 @@ def survey(out, block):
     code = "\n".join(
         [
             "#version 450",
+            "#define STEERING_BANK",
             block,
             *samplers,
             UNIFORM.sub("", header),
@@ -186,6 +187,8 @@ def program(out, name, block, *, flip_y=True, vertex_input=input_cast):
     varyings = sorted(set(VARYING.findall(parts["vert"])))
     samplers = {n: k for k, n, _ in UNIFORM.findall(pair) if k.startswith("sampler")}
     prefix = ["#version 450", "#extension GL_EXT_spirv_intrinsics : require", block]
+    if vert == "birds":
+        prefix.append("#define STEERING_BANK")
     if define:
         prefix.append("#define " + define)
     bindings = {1: "clamp", 2: "repeat"}

@@ -486,6 +486,7 @@ impl Player {
         let mut cmd = gpu.device.create_command_encoder(&Default::default());
         gpu.encode(
             &plan,
+            self.flight.instances(),
             &mut cmd,
             timer.as_ref().map(crate::timing::Timer::query),
         )?;
@@ -546,14 +547,16 @@ impl Player {
             peer.frames = id.frame;
             if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
                 eprintln!(
-                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5}",
+                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",
                     view.id,
                     peer.frames,
                     self.flight.time(elapsed),
                     plan.paths,
                     ms(now - peer.last.unwrap_or(now)),
                     ms(now - self.start),
-                    ms(peer.period)
+                    ms(peer.period),
+                    self.options.flock,
+                    self.flight.steering_tick()
                 );
             }
             if let Some(log) = &mut self.timings {

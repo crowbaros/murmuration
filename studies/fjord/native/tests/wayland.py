@@ -152,6 +152,9 @@ def idle_sessions(binary, pack, dest, env, sway, visible, press):
             assert (
                 "target_ms=33.33333" if action == "stop" else "target_ms=16.66667"
             ) in reports()
+            assert (
+                "steering=1024 " if action == "stop" else "steering=2048 "
+            ) in reports()
             if action == "stop":
                 sway("output * power off")
                 time.sleep(0.6)
@@ -201,7 +204,18 @@ def exercise(binary, pack, dest, env, desktop_only=False):
     if desktop_only:
         return
 
-    common = [binary, "--pack", pack, "--stats", "--cue", "gathering", "--at", "28"]
+    common = [
+        binary,
+        "--pack",
+        pack,
+        "--stats",
+        "--cue",
+        "gathering",
+        "--at",
+        "28",
+        "--flock",
+        "2048",
+    ]
     times = dest / "span.csv"
 
     def reports():
@@ -251,6 +265,7 @@ def exercise(binary, pack, dest, env, desktop_only=False):
         order = [int(r["frame"]) for r in pictures if r["panel"] == panel]
         assert 4 <= len(order) <= 7 and order == list(range(1, len(order) + 1)), order
     assert reports().count("outputs=2") == 1
+    assert set(re.findall(r"steering=2048 tick=(\d+)", reports())) == {"0"}
     print("paused picture follows output position without advancing", flush=True)
 
     path = dest / "span.log"
@@ -330,6 +345,8 @@ def exercise(binary, pack, dest, env, desktop_only=False):
                 press(key)
             assert player.wait(timeout=4) == 0
             assert "paused=true" in reports() and "cue=great" in reports()
+            ticks = list(map(int, re.findall(r"steering=2048 tick=(\d+)", reports())))
+            assert ticks == sorted(ticks) and ticks[-1] > 60, ticks
             counts = re.findall(r"\bpipelines=(\d+)", reports())
             assert len(counts) == 2 and counts[0] == counts[1] != "0", (
                 "created a scene pipeline during playback",

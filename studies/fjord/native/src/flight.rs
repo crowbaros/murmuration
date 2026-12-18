@@ -10,6 +10,7 @@ pub struct Flight {
     pub shot: Shot,
     pub detail: crate::quality::Detail,
     schedule: Schedule,
+    bank: Option<crate::live::Bank>,
     start: Instant,
     pub paused: bool,
     pub weather: Option<fjord::weather::WeatherSample>,
@@ -57,6 +58,7 @@ impl Flight {
             detail: options.detail,
             shot,
             schedule,
+            bank: crate::live::Bank::new(options.flock, options.seed, options.task == Task::Watch)?,
             start: Instant::now(),
             paused: options.paused,
             weather: options.weather.map(crate::season::Front::sample),
@@ -84,14 +86,32 @@ impl Flight {
         }
     }
 
+    pub fn steering_tick(&self) -> u64 {
+        self.bank.as_ref().map_or(0, crate::live::Bank::tick)
+    }
+
+    pub fn instances(&self) -> &[u8] {
+        self.bank
+            .as_ref()
+            .map_or(&[], |bank| bank.instances.as_slice())
+    }
+
+    pub fn scene(&mut self, world: &World, request: &Shot) -> Result<Scene> {
+        let mut scene = world.scene_with_weather(request, self.weather)?;
+        if let Some(bank) = &mut self.bank {
+            bank.append(&mut scene, world, self.weather)?;
+        }
+        Ok(scene)
+    }
+
     pub fn views(
-        &self,
+        &mut self,
         world: &World,
         request: &Shot,
         views: &[View],
         samples: u32,
     ) -> Result<(Plan, Scene)> {
-        let mut scene = world.scene_with_weather(request, self.weather)?;
+        let mut scene = self.scene(world, request)?;
         self.detail.apply(&mut scene);
         let plan = Plan::new(&scene, views, samples, self.shot.limit)?;
         Ok((plan, scene))
@@ -136,6 +156,11 @@ impl Flight {
                 self.start = Instant::now();
                 self.paused = false;
             }
+        }
+        if (matches!(key, '[' | ']' | '0') || self.schedule.cues.contains_key(&key))
+            && let Some(bank) = &mut self.bank
+        {
+            bank.reanchor();
         }
         true
     }

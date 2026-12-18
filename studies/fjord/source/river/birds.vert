@@ -546,6 +546,10 @@ void main() {
     vec3 h = vec3(rand(vec2(id * .53, uSeed.y)), rand(vec2(uSeed.x, id * .77)),
                   rand(vec2(.731 * id, uSeed.z)));
 #endif
+#ifdef STEERING_BANK
+    bool live = int(uWind.y) == 9;
+    if (live) h = aSculpture.xyz / 32767.;
+#endif
     float t = uBand.x;
     if (int(uWind.y) == 4) {
         float wave = .517 * aFirst.x / 5500. + .128 * h.x - .491;
@@ -553,7 +557,11 @@ void main() {
         t = freeze(t - wave);
     }
     float phaseTime = t - .5 * uFlow.w;
+#ifdef STEERING_BANK
+    vec3 absolutePosition = live ? aKey : course(t, h);
+#else
     vec3 absolutePosition = course(t, h);
+#endif
     vec3 p = absolutePosition - parallax(absolutePosition.y);
 #ifdef PENUMBRA
     vec2 point = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
@@ -576,10 +584,19 @@ void main() {
         gl_Position = vec4(2., 2., 0., 1.);
         return;
     }
-    vec3 behind = course(t - .086, h);
-    vec3 ahead = course(t + .086, h);
-    vec3 speed = (ahead - behind) / .172;
-    vec3 acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
+    vec3 speed, acceleration;
+#ifdef STEERING_BANK
+    if (live) {
+        speed = aFirst.xyz / 1024.;
+        acceleration = aLast.xyz / 1024.;
+    } else
+#endif
+    {
+        vec3 behind = course(t - .086, h);
+        vec3 ahead = course(t + .086, h);
+        speed = (ahead - behind) / .172;
+        acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
+    }
     vec3 fwd = normalize(speed + vec3(1.5 * uBand.w, .26, 0.));
     vec3 side = normalize(vec3(-fwd.y, fwd.x, .00001));
     float bank = clamp(atan(-dot(acceleration, side), max(5., 9.81 + acceleration.z)), -.97, .97);
@@ -598,6 +615,9 @@ void main() {
     float size = frameSize * lens * uPixels.y / (uView.w * p.y);
     float beat =
         turn * (phaseTime * (2.73 + 1.21 * h.y) + h.x) + .58 * sin(2.71 * phaseTime + turn * h.z);
+#ifdef STEERING_BANK
+    if (live) beat = aFirst.w / 4096.;
+#endif
     float slow =
         .61 * sin(1.73 * phaseTime + turn * h.x) + .41 * cos(2.86 * phaseTime + h.y * turn);
     float driving = .816 - .704 * smoothstep(.19, .68, slow);
