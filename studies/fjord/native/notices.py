@@ -13,6 +13,14 @@ from pathlib import Path
 NOTICE = re.compile(
     "licen[cs]e|copying|copyright|unlicense|notice|authors|patents", re.IGNORECASE
 )
+LICENCE = re.compile(
+    r"(?:licen[cs]e|copying|unlicense)(?:[-.](?:MIT|APACHE|ZLIB|ISC|0BSD|BSD|UNICODE))?(?:\.(?:txt|md))?",
+    re.IGNORECASE,
+)
+APACHE = {
+    "profiling-1.0.18": "MIT OR Apache-2.0",
+    "spirv-0.4.0+sdk-1.4.341.0": "Apache-2.0",
+}
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
@@ -31,7 +39,7 @@ def read_crate(path, expected):
 def inventory(packages, locked, rust):
     """Keep nested notices too, including QuickJS, WebP and Wayland protocols."""
     texts = {}
-    for pkg in packages:
+    for pkg in sorted(packages, key=lambda p: (p["name"], p["version"])):
         name, version = pkg["name"], pkg["version"]
         if pkg["source"] != REGISTRY or not pkg["license"]:
             raise ValueError(f"review source and licence for {name}")
@@ -40,14 +48,29 @@ def inventory(packages, locked, rust):
         cache = source.parents[2] / "cache" / source.parent.name
         checksum = locked[name, version]
         copies = read_crate(cache / f"{package}.crate", checksum)
-        if not any(Path(key).parent == Path(package) for key in copies):
-            if name in ("profiling", "spirv") and "Apache-2.0" in pkg["license"]:
+        if not any(
+            Path(key).parent == Path(package)
+            and LICENCE.fullmatch(Path(key).name)
+            and body.strip()
+            for key, body in copies.items()
+        ):
+            if APACHE.get(package) == pkg["license"]:
                 copies[f"{package}/Apache-2.0"] = (
                     rust / "licenses/Apache-2.0.txt"
                 ).read_bytes()
-            elif name in ("rquickjs-core", "rquickjs-sys"):
-                copies[f"{package}/MIT"] = texts[f"rquickjs-{version}/LICENSE"]
-            elif package == "libwebp-sys-0.9.6":
+            elif (
+                package in ("rquickjs-core-0.15.0", "rquickjs-sys-0.15.0")
+                and pkg["license"] == "MIT"
+            ):
+                licence = texts.get(f"rquickjs-{version}/LICENSE")
+                if not licence or not licence.strip():
+                    raise ValueError(f"missing matching rquickjs notice for {package}")
+                copies[f"{package}/MIT"] = licence
+            elif (
+                package == "libwebp-sys-0.9.6"
+                and pkg["license"] == "MIT"
+                and pkg["authors"]
+            ):
                 credits = ", ".join(pkg["authors"])
                 copies[f"{package}/wrapper"] = (
                     f"Manifest authors: {credits}\n"
@@ -83,10 +106,7 @@ def collect(here, record, folder):
             record["target"],
         )
     )
-    packages = sorted(
-        (p for p in graph["packages"] if p["id"] != graph["resolve"]["root"]),
-        key=lambda p: (p["name"], p["version"]),
-    )
+    packages = [p for p in graph["packages"] if p["id"] != graph["resolve"]["root"]]
     locked = {
         (p["name"], p["version"]): p["checksum"]
         for p in tomllib.loads((here / "Cargo.lock").read_text())["package"]

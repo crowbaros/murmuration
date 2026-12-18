@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -28,7 +29,7 @@ class Pair(unittest.TestCase):
         self.record["Fjord.pack"] = stage.digest(self.pack)
         self.mock_player()
 
-    def mock_player(self, ready=stage.READY, version=2, status=0):
+    def mock_player(self, ready=stage.READY, version=2, status=0, hang=False):
         self.player.write_text(f"""#!{sys.executable}
 import json
 import os
@@ -42,7 +43,12 @@ else:
     assert sys.argv[1:] == ["watch", "--desktop-v1"]
     os.write(1, {ready!r}[:3])
     os.write(1, {ready!r}[3:])
+    if not {ready!r}:
+        sys.exit(0)
     assert os.read(0, 1) == b""
+    if {hang}:
+        import time
+        time.sleep(30)
     sys.exit({status})
 """)
         self.record["fjord"] = stage.digest(self.player)
@@ -59,6 +65,10 @@ else:
         )
         self.assertEqual(self.output.stat().st_mode & 0o777, 0o700)
         self.assertEqual((self.output / "pair.sha256").read_text(), pins)
+        self.assertEqual((self.output / "fjord").stat().st_mode & 0o777, 0o700)
+        self.assertEqual(
+            stage.digest(self.output / "Cargo.lock"), self.record["Cargo.lock"]
+        )
         self.assertEqual(
             json.loads((self.output / "Fjord.json").read_text())["version"], 2
         )
@@ -83,19 +93,38 @@ else:
             self.build_pair()
         check.assert_not_called()
 
-    def test_legacy_world_bad_handshakes_and_failed_cancellation(self):
-        for prefs in (
-            {"version": 1},
-            {"ready": b"murmuration/2 ready\n"},
-            {"ready": b""},
-            {"ready": stage.READY + b"extra"},
-            {"status": 1},
+    @patch.object(notices, "collect")
+    def test_legacy_world_bad_handshakes_and_failed_cancellation(self, collect):
+        for prefs, reason in (
+            ({"version": 1}, "offline Fjord"),
+            ({"ready": b"murmuration/2 ready\n"}, "v1 desktop greeting"),
+            ({"ready": b""}, "v1 desktop greeting"),
+            ({"ready": stage.READY + b"extra"}, "cancellation"),
+            ({"status": 1}, "cancellation"),
         ):
             with self.subTest(**prefs):
                 self.mock_player(**prefs)
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, reason):
                     self.build_pair()
                 self.assertFalse(self.output.exists())
+        collect.assert_not_called()
+
+    def test_stalled_child_is_reaped_without_pins(self):
+        self.mock_player(hang=True)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.build_pair()
+        self.assertFalse(self.output.exists())
+
+    def test_wrong_build_field_types_are_rejected_up_front(self):
+        for key, bad in [
+            ("compiler", 1),
+            ("target", ["host"]),
+            ("registry_packages", -1),
+            ("registry_packages", True),
+            ("registry_packages", "100"),
+        ]:
+            with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
+                stage.check_record(self.record | {key: bad})
 
     @patch.object(stage.select, "select", return_value=([], [], []))
     def test_ignored_greeting_fails_closed(self, _select):
@@ -139,15 +168,22 @@ else:
             "manifest_path": str(self.root / "src/index/example-1/Cargo.toml"),
         }
         locked = {("example", "1"): "0" * 64}
-        with (
-            patch.object(
-                notices,
-                "read_crate",
-                return_value={"example-1/vendor/LICENSE": b"nested"},
-            ),
-            self.assertRaisesRegex(ValueError, "missing notice"),
+        for name in (
+            "vendor/LICENSE",
+            "AUTHORS",
+            "NOTICE.md",
+            "PATENTS",
+            "license.rs",
+            "COPYRIGHT",
         ):
-            notices.inventory([pkg], locked, self.root)
+            with (
+                self.subTest(name=name),
+                patch.object(
+                    notices, "read_crate", return_value={f"example-1/{name}": b"nested"}
+                ),
+                self.assertRaisesRegex(ValueError, "missing notice"),
+            ):
+                notices.inventory([pkg], locked, self.root)
         with patch.object(
             notices, "read_crate", return_value={"example-1/LICENSE": b"here"}
         ):
@@ -155,6 +191,46 @@ else:
             self.assertIn(b"https://crates.io/crates/example/1", texts["example-1"])
             self.assertIn(locked["example", "1"].encode(), texts["example-1"])
             self.assertEqual(texts["example-1/LICENSE"], b"here")
+
+    @patch.object(notices, "read_crate", return_value={})
+    def test_manifest_fallbacks_are_specific_to_the_reviewed_crates(self, read):
+        def package(name, version, licence):
+            return {
+                "source": notices.REGISTRY,
+                "license": licence,
+                "name": name,
+                "version": version,
+                "authors": ["Example"],
+                "manifest_path": str(self.root / "src/index" / name / "Cargo.toml"),
+            }
+
+        profiling = package("profiling", "1.0.18", "MIT OR Apache-2.0")
+        system = package("rquickjs-sys", "0.15.0", "MIT")
+        js = package("rquickjs", "0.15.0", "MIT")
+        webp = package("libwebp-sys", "0.9.6", "MIT")
+        pkgs = [system, js, webp, profiling]
+        locked = {(p["name"], p["version"]): "0" * 64 for p in pkgs}
+        for pkg in [
+            profiling | {"license": "MIT AND Apache-2.0"},
+            system,
+            system | {"license": "ISC"},
+            webp | {"authors": []},
+            webp | {"source": None},
+        ]:
+            with self.subTest(pkg=pkg), self.assertRaises(ValueError):
+                notices.inventory([pkg], locked, self.root)
+        (self.root / "licenses").mkdir()
+        for code in ("MIT", "Apache-2.0"):
+            (self.root / "licenses" / (code + ".txt")).write_text(code)
+        read.side_effect = lambda path, _: (
+            {"rquickjs-0.15.0/LICENSE": b"terms"}
+            if path.name == "rquickjs-0.15.0.crate"
+            else {}
+        )
+        texts = notices.inventory(pkgs, locked, self.root)
+        self.assertEqual(texts["rquickjs-sys-0.15.0/MIT"], b"terms")
+        self.assertEqual(texts["profiling-1.0.18/Apache-2.0"], b"Apache-2.0")
+        self.assertIn(b"Example", texts["libwebp-sys-0.9.6/wrapper"])
 
     def test_notice_bytes_from_verified_archives_including_nested_code(self):
         package = self.root / "example.crate"

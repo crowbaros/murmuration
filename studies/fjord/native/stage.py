@@ -8,6 +8,7 @@ import re
 import select
 import shutil
 import subprocess
+import tarfile
 import time
 from pathlib import Path
 
@@ -26,9 +27,12 @@ def check_record(record):
     if not re.fullmatch("[0-9a-f]{40}", record["revision"]):
         raise ValueError("expected a full source revision")
     if (
-        not record.get("compiler")
-        or not record.get("target")
-        or not record.get("registry_packages")
+        any(
+            not isinstance(record.get(k), str) or not record[k].strip()
+            for k in ("compiler", "target")
+        )
+        or type(record.get("registry_packages")) is not int
+        or record["registry_packages"] <= 0
     ):
         raise ValueError("expected a native build record")
     for filename in ("Cargo.lock", "fjord", "Fjord.pack"):
@@ -69,7 +73,11 @@ def check_player(folder):
     player = folder / "fjord"
     manifest = subprocess.check_output([player, "inspect"], timeout=30)
     scene = json.loads(manifest)
-    if (scene.get("version"), scene.get("id"), scene.get("pack_version")) != (
+    if not isinstance(scene, dict) or (
+        scene.get("version"),
+        scene.get("id"),
+        scene.get("pack_version"),
+    ) != (
         2,
         "murmuration.fjord",
         1,
@@ -126,6 +134,7 @@ def main():
         ValueError,
         OSError,
         subprocess.SubprocessError,
+        tarfile.TarError,
     ) as exc:
         parser.error(str(exc))
 
