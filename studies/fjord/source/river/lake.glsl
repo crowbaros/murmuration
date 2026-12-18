@@ -279,7 +279,7 @@ vec3 lake(vec2 p, vec3 base) {
         float exposure = (.139 + .861 * near) * (1. - .71 * shoal) * (.694 + .72 * wind);
         roll += (swell * .061 + liftWave.yx * .039) * vec2(.931, 1.09) * exposure;
         mat2 angled = mat2(1.21, .117, -.098, .714);
-        float glitter = (.091 + .837 * near) * (.712 + .42 * wind + .42 * uAir.w) * exposed;
+        float glitter = (.064 + .566 * near) * (.712 + .42 * wind + .42 * uAir.w) * exposed;
         float width = max(.0, log2(max(1., footprint * 4.39)));
         float rough = 2.37 + pitch() * .46 + 1.91 * (1. - near);
         vec3 total = vec3(0.);
@@ -291,13 +291,13 @@ vec3 lake(vec2 p, vec3 base) {
             vec2 slope = surface(m, footprint) * lift * (1. - .486 * exposed) + roll;
             if (glitter > .0) {
                 vec2 first =
-                    textureLod(uGust, angled * m / 37. + uLightSwell.xy, width + .31).gb - .5;
+                    textureLod(uGust, angled * m / 37. + uLightSwell.xy, width + .67).gb - .5;
                 vec2 second =
-                    textureLod(uGust, vec2(1.711, .477) * m / 29. + uLightSwell.zw, width + .93)
+                    textureLod(uGust, vec2(1.711, .477) * m / 29. + uLightSwell.zw, width + 1.29)
                         .rg -
                     .5;
                 vec2 last =
-                    textureLod(uGust, vec2(1.341, .491) * m / 14. + uShortSwell.xy, width + 1.76)
+                    textureLod(uGust, vec2(1.341, .491) * m / 14. + uShortSwell.xy, width + 2.12)
                         .gb -
                     .5;
                 vec2 chop = first * vec2(.091, .127) + second.yx * vec2(.074, .092) +

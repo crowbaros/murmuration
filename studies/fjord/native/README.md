@@ -19,6 +19,19 @@ python3 ../../assets.py "$SCENE/drafts/river" Fjord.pack
 ./fjord --cue encounter
 ```
 
+That command is a host build for standalone playback. A player intended for CrowbarOS must use the Void root that supplies the desktop libraries. Set `VOID_SYSROOT` to a populated x86_64 Void root with its GCC, headers, pkg-config files and runtime libraries. The CrowbarOS checkout's `base/.lab/base/buildroot` is the reference root for its Base image.
+
+```sh
+export VOID_SYSROOT=/path/to/crowbaros/.lab/base/buildroot
+export CARGO_TARGET_DIR="$PWD/target-void"
+./build-void.sh
+target=x86_64-unknown-linux-gnu
+python3 assets.py "$SCENE/drafts/river" "$CARGO_TARGET_DIR/$target/release/Fjord.pack"
+"$CARGO_TARGET_DIR/$target/release/fjord" inspect
+```
+
+[`build-void.sh`](build-void.sh) takes the compiler, linker search path and system libraries from `VOID_SYSROOT`. It then checks the dynamic loader, directly linked libraries and highest glibc symbol version against that root. A successful host build can still require a newer glibc, so it is not a CrowbarOS release artifact unless it passes this check.
+
 Keep the executable beside its matching pack or supply `--pack PATH`. The decoder checks sizes, bounded decompression, names and individual asset digests. Check both files against a trusted build record before use. Embedded digests detect damage and cannot authenticate a publisher.
 
 The Witness and the near rock use centroid interpolation. At a partially covered pixel, the lighting and feather coordinates come from inside the triangle. Naga 31.0.1 can reset that choice to the pixel centre when it infers perspective interpolation from SPIR-V. The build checks the locations on both sides of each shader pair. The native loader restores them before wgpu validates the program.
@@ -42,7 +55,7 @@ python3 -B stage.py evidence/pair/2026-12-18.json "$PLAYER" "$PACK" "$DESTINATIO
     (cd "$DESTINATION" && sha256sum --strict -c pair.sha256)
 ```
 
-The player was built at [13c3d20](https://github.com/crowbaros/murmuration/commit/13c3d20329db3a3a10e0c3b8fbe799942a7048b8). In [PR #11](https://github.com/crowbaros/murmuration/pull/11), only the native README changed between that revision and the [merged player](https://github.com/crowbaros/murmuration/commit/83014bb52dc32d4000ac088a631376669a587965). Executable bytes can vary across builds. For another build, test it with the intended pack and record its source commit, native target, compiler version, registry package count and the three SHA-256 digests in the same format. Count non-root packages from `cargo metadata --offline --locked --format-version 1 --filter-platform TARGET` on this single-crate project. Keep earlier records and working directories for rollback.
+The player was built at [13c3d20](https://github.com/crowbaros/murmuration/commit/13c3d20329db3a3a10e0c3b8fbe799942a7048b8). In [PR #11](https://github.com/crowbaros/murmuration/pull/11), only the native README changed between that revision and the [merged player](https://github.com/crowbaros/murmuration/commit/83014bb52dc32d4000ac088a631376669a587965). Executable bytes can vary across builds. For another build, test it with the intended pack and record its source commit, native target, compiler version, registry package count, Void root and glibc version, and the three SHA-256 digests in the same format. Count non-root packages from `cargo metadata --offline --locked --format-version 1 --filter-platform TARGET` on this single-crate project. Keep earlier records and working directories for rollback.
 
 Staging checks the lockfile and both copies before it runs the player. It reads the adjacent pack with `inspect`, saves the checked manifest and art credits in `Fjord.json`, waits for the [desktop greeting](#desktop-idle-session-v1) and closes the pipe before playback. The new directory also keeps the source record, code licence, lockfile, Rust library copyright and [dependency notices](notices.py). After flushing the staged files to disk, the last step publishes `pair.sha256` in the order `fjord`, `Fjord.pack`. An existing directory is never replaced. Discard any interrupted staging directory without the completed pins. Installation, permissions and activation belong to the host.
 
@@ -333,7 +346,7 @@ From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the
 cargo fmt --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
-python3 -m unittest test_compile test_assets test_stage
+python3 -m unittest test_compile test_assets test_stage test_void_build
 player="$CARGO_TARGET_DIR/release/fjord"
 pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
