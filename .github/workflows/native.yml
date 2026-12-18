@@ -4,34 +4,36 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - 'studies/fjord/native/**'
-      - 'studies/fjord/source/river/**'
-      - '.github/workflows/native.yml'
 
 permissions:
   contents: read
 
-timeout-minutes: 15
-
 concurrency:
   group: native-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: studies/fjord/native
     steps:
-      - uses: actions/checkout@v4
-      - name: Install shader and Wayland build tools
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y glslc spirv-tools libwayland-dev libxkbcommon-dev libvulkan-dev pkg-config
-        working-directory: .
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install shader tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y glslc spirv-tools
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
         with:
           toolchain: stable
+          components: rustfmt, clippy
           cache-workspaces: studies/fjord/native
-      - name: Run locked tests
-        run: cargo test --locked
+          rust-src-dir: studies/fjord/native
+      - run: cargo fmt --check
+      - run: python3 -m unittest test_compile
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
