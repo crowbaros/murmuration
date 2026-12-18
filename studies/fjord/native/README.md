@@ -333,7 +333,7 @@ From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the
 cargo fmt --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
-python3 -m unittest test_compile test_assets
+python3 -m unittest test_compile test_assets test_stage
 player="$CARGO_TARGET_DIR/release/fjord"
 pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
