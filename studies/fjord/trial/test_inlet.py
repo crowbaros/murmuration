@@ -1,0 +1,190 @@
+import json
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+from inlet_report import report
+from report import rows
+
+
+class InletReport(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.visit = self.root / "eco"
+        self.visit.mkdir()
+        self.data = {
+            "binary": "a" * 64,
+            "pack": "b" * 64,
+            "warmup": 1,
+            "seconds": 2,
+            "flight": ["--flock", "1024", "--fps", "30", "--natural"],
+            "panels": [
+                {
+                    "mode": {
+                        "current_mode": {
+                            "width": 640,
+                            "height": 360,
+                            "refresh": 60000,
+                        },
+                        "scale": 1,
+                    }
+                }
+            ],
+            "pipelines": 29,
+            "weather_steps": 350,
+            "captures_s": {},
+            "last_reported_tick": 165,
+        }
+        (self.visit / "summary.json").write_text(json.dumps(self.data))
+        (self.visit / "runtime.log").write_text(
+            "private path\ndecoded_ms=17.3 prepare_ms=21.6\n"
+            "panel=0 frame=1 elapsed_ms=10 target_ms=33.333 steering=1024 tick=0\n"
+        )
+        (self.visit / "windows.csv").write_text(
+            "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths,detail\n"
+            "0,1,1,9,10,0,640,360,3000,Full\n"
+            "0,2,2,10,1010,1000,640,360,3000,Full\n"
+            "0,3,3,10.03,1040,30,640,360,4000,Medium\n"
+            "0,4,4,10.07,1080,40,640,360,4000,Medium\n"
+            "0,5,5,10.1,1110,30,640,360,500,Medium\n"
+            "0,6,6,12,3010,1900,640,360,1,Low\n"
+        )
+        (self.visit / "feedback.csv").write_text(
+            "panel,frame,submission,status,relative_ns,refresh_ns,flags\n"
+            "0,2,2,presented,1000000000,0,0\n"
+            "0,3,3,discarded,,,\n"
+            "0,4,4,presented,1070000000,0,0\n"
+            "0,5,5,presented,1100000000,0,0\n"
+        )
+        (self.visit / "process.csv").write_text(
+            "second,elapsed_s,cpu_s,peak_kib\n0,0,1,1024\n1,1,2,2048\n"
+            "2,2,3,2048\n3,3,3,3072\n"
+        )
+
+    def test_raw_files_reproduce_the_visit_without_desktop_logs(self):
+        output = self.root / "first"
+        report(output, [self.visit], archive=True)
+        (panel,) = rows(output / "live.csv")
+        self.assertEqual((panel["discarded"], panel["presented"]), ("1", "3"))
+        self.assertEqual(
+            (panel["full"], panel["medium"], panel["low"]), ("1", "3", "0")
+        )
+        self.assertEqual((panel["max_paths"], panel["min_paths"]), ("4000", "500"))
+        self.assertEqual(float(panel["within_125_pct"]), 50)
+        self.assertEqual(float(panel["target_max_ms"]), 33.333)
+        self.assertEqual(panel["tier_changes"], "1")
+        (late,) = rows(output / "hitches.csv")
+        self.assertEqual((late["frame"], float(late["interval_ms"])), ("4", 70))
+        (resource,) = rows(output / "resources.csv")
+        self.assertEqual(float(resource["average_cores"]), 0.5)
+        self.assertEqual(float(resource["peak_mib"]), 3)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            self.assertEqual(
+                set(archive.getnames()),
+                {
+                    "eco/" + name
+                    for name in (
+                        "windows.csv",
+                        "feedback.csv",
+                        "visit.json",
+                        "process.csv",
+                    )
+                },
+            )
+            for entry in archive:
+                self.assertEqual((entry.uid, entry.gid, entry.mtime), (0, 0, 0))
+                self.assertNotIn(b"private path", archive.extractfile(entry).read())
+            archive.extractall(self.root / "raw", filter="data")
+        again = self.root / "again"
+        report(again, [self.root / "raw/eco"], archive=True)
+        for file in output.iterdir():
+            self.assertEqual(file.read_bytes(), (again / file.name).read_bytes())
+
+    def test_missing_or_mismatched_measurements_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            report(self.root / "bad", [self.visit, self.visit])
+        other = self.root / "other"
+        other.mkdir()
+        (other / "visit.json").write_text(json.dumps(dict(self.data, pack="c" * 64)))
+        with self.assertRaisesRegex(ValueError, "matched"):
+            report(self.root / "bad", [self.visit, other])
+        (self.visit / "process.csv").write_text("second,elapsed_s,cpu_s,peak_kib\n")
+        with self.assertRaisesRegex(ValueError, "process"):
+            report(self.root / "bad", [self.visit])
+
+    def test_an_incomplete_presentation_interval_is_never_silently_shortened(self):
+        (self.visit / "feedback.csv").write_text(
+            "panel,frame,submission,status,relative_ns,refresh_ns,flags\n"
+        )
+        with self.assertRaisesRegex(ValueError, "Missing presentation"):
+            report(self.root / "bad", [self.visit])
+
+    def power(self):
+        self.data["ambient"] = {"samples": 1}
+        self.data["sensors"] = {}
+        (self.visit / "summary.json").write_text(json.dumps(self.data))
+        header = (
+            "seconds,rss_kib,watts,celsius,utilization,board_mib,clock_mhz,"
+            "software_thermal,hardware_thermal\n"
+        )
+        (self.visit / "ambient.csv").write_text(
+            header + "0.01,,20,40,1,1000,400,Not Active,Not Active\n"
+        )
+        (self.visit / "sensors.csv").write_text(
+            header
+            + "0.01,1000,300,90,100,5000,2000,Active,Active\n"
+            + "1.01,1000,40,50,10,1200,1200,Active,Active\n"
+            + "2.01,2000,60,60,20,1400,1500,N/A,Not Active\n"
+        )
+
+    def test_power_excludes_warmup_and_distinguishes_thermal_flags(self):
+        self.power()
+        report(self.root / "power", [self.visit], archive=True)
+        (cost,) = rows(self.root / "power/resources.csv")
+        self.assertEqual((cost["samples"], cost["idle_samples"]), ("2", "1"))
+        self.assertEqual(float(cost["delta_w"]), 30)
+        self.assertAlmostEqual(float(cost["delta_wh"]), 30 * 2 / 3600, places=4)
+        self.assertEqual(float(cost["peak_c"]), 60)
+        self.assertEqual(cost["software_active"], "1")
+        self.assertEqual(cost["hardware_active"], "1")
+        self.assertEqual(cost["software_unknown"], "1")
+        self.assertEqual(cost["hardware_unknown"], "0")
+        with tarfile.open(self.root / "power/readings.tar.xz") as archive:
+            for table in ("sensors.csv", "ambient.csv"):
+                self.assertEqual(
+                    archive.extractfile("eco/" + table).read(),
+                    (self.visit / table).read_bytes(),
+                )
+
+    def test_partial_readings_cannot_stand_for_the_whole_visit(self):
+        self.power()
+        for name, old, new in [
+            ("process", "2,2,3", "2,nan,3"),
+            ("process", "2,2,3", "2,2,1"),
+            ("sensors", "2000,60", "2000,nan"),
+            ("sensors", "2.01", "3.01"),
+        ]:
+            source = self.visit / (name + ".csv")
+            original = source.read_text()
+            with self.subTest(name=name, old=old, new=new):
+                source.write_text(original.replace(old, new))
+                with self.assertRaisesRegex(ValueError, "readings"):
+                    report(self.root / f"partial-{new}", [self.visit])
+            source.write_text(original)
+
+    def test_missing_end_of_the_baseline_and_missing_targets_are_rejected(self):
+        self.power()
+        self.data["ambient"]["samples"] = 2
+        (self.visit / "summary.json").write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "power readings"):
+            report(self.root / "baseline", [self.visit])
+        (self.visit / "runtime.log").write_text("decoded_ms=7 prepare_ms=8\n")
+        with self.assertRaisesRegex(ValueError, "target"):
+            report(self.root / "target", [self.visit])
+
+
+if __name__ == "__main__":
+    unittest.main()
