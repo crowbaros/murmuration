@@ -1,6 +1,17 @@
 # Display and power targets
 
-These are **targets for the engine trial**. No hardware results are implied. Report the actual resolution, internal render scale, bird count and sustained frame pacing together.
+These are the display, quality and power targets for Murmuration, updated with the [Phase II baseline](studies/fjord/trial/2026-12-15/README.md) and [follow-up measurements](studies/fjord/trial/2026-12-16/README.md). Report actual resolution, internal render scale, bird count and sustained frame pacing together.
+
+## Phase II baseline and Phase III defaults
+
+Phase II measured the native Rust + `wgpu` trial player on one GeForce RTX 4090-class GPU on an active desktop with virtual Sway 1.12 Wayland outputs in SDR. At 4K60 over twenty minutes it presented `59.92 fps` with `0` discards, `414 MiB` peak RSS and `44.55 W` mean GPU board draw above idle; across two 4K outputs for twenty minutes it held full detail at `59.99 / 59.98 fps` (`28.47 Wh` above idle at 60 fps vs. `13.30 Wh` at 30 fps). Dropping a 4K bank from 60 to 30 fps cut mean incremental GPU board draw from `54.30 W` to `24.07 W`.
+
+Phase III starts with these provisional defaults:
+
+- **Cadence:** `Balanced` targets **60 fps on AC**; `Eco` targets **30 fps on battery** (and is available on AC for quiet, low-power playback).
+- **Adaptive fallback:** step down distant buffer and reflection resolution first, then detail tier, then cadence cap, keeping the Witness and formation silhouette readable.
+- **Wayland pacing:** retain the current native player frame schedule as the default; experimental wait/stagger schedules traded smoothness for pose alignment on virtual mixed-rate pairs and are not enabled by default.
+- **Still unmeasured (required for Phase III exit):** integrated and lower-power discrete GPUs, battery vs. AC per-device power ceilings, quiet-desktop power baselines, physical multi-display scanout/bezels/mixed refresh, and mixed HDR/SDR presentation.
 
 ## Views to exercise
 

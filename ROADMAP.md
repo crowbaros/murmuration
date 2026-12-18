@@ -29,7 +29,7 @@ Compare native Rust with wgpu, Godot and Unreal Engine 5 against the same scene.
 | Can it sustain a session? | Frame intervals, memory, energy, thermals and adaptive quality under the [test plan](PERFORMANCE.md) |
 | Can others build on it? | Clean build, packaging size, redistributable assets, maintainability, licence review and artist workflow |
 
-**Exit** — Review the evidence with the owner, choose an engine and document the trade-offs, supported hardware, budgets and fallback behaviour. Rework a failed shot before expanding the scope.
+**Exit (accepted 17 December 2026)** — The owner accepted the Fjord Phase II visual baseline across the [screening studies](studies/fjord/trial/screening/README.md) and [Lookout comparison](studies/fjord/lookout/README.md), selected **native Rust with `wgpu` on Vulkan/Wayland** for the production runtime, and kept **Blender with versioned declarative packs** for authoring (archiving the Godot 4.8 and Unreal Engine 5.9 trial hosts under `studies/fjord/` as Phase II evidence). Trade-offs, the RTX 4090-class virtual-Wayland baseline, and provisional cadence/fallback defaults (`60 fps` Balanced on AC, `30 fps` Eco on battery, stepping down distant buffer/detail before cadence) are recorded in [architecture](ARCHITECTURE.md) and [performance](PERFORMANCE.md). Integrated/lower-power GPU, battery, quiet-desktop, physical multi-display scanout and mixed HDR/SDR checks are deferred to Phase III exit on the production simulation.
 
 ## III · Create
 
@@ -39,7 +39,7 @@ Deliver one complete offline world first. The Fjord has moving air, cloud and fo
 
 Show the same world in standalone Studio and through the CrowbarOS adapter. Verify native composition across wide and mixed displays. Demonstrate dismissal, lock, crash, display sleep and return from an absence. Run a twenty-minute viewing with ordinary event pacing and another with all spectacles disabled. Review quiet stretches as closely as the reveals.
 
-**Exit** — Publish observed limits and review playback on real hardware. Accept The Fjord before adding another world. Coordinate shipping the tested pair with CrowbarOS in its own pull request.
+**Exit** — Publish observed limits and review playback on real hardware, including integrated/lower-power GPUs, battery vs. AC power ceilings, quiet-desktop baselines, physical multi-display joins and mixed HDR/SDR where supported. Accept The Fjord before adding another world. Coordinate shipping the tested pair with CrowbarOS in its own pull request.
 
 ## After The Fjord
 

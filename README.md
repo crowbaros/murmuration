@@ -8,9 +8,11 @@ A dark ribbon lifts off the far shore. It folds in on itself, turns silver at th
 
 Murmuration is a generative screensaver and standalone experience in development for Linux and Wayland. The first world is a northern fjord. It should be beautiful on a quiet evening when nothing impossible happens.
 
-**Phase I · Visual review.** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction.
+**Phase I · Visual review (accepted).** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction.
 
-**Phase II · Engine studies.** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md), [Godot](studies/fjord/godot/README.md) and [Unreal Engine](studies/fjord/unreal/README.md) draw the same flight with Vulkan.
+**Phase II · Engine studies (complete).** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md), [Godot](studies/fjord/godot/README.md) and [Unreal Engine](studies/fjord/unreal/README.md) draw the same flight with Vulkan. Following visual review and the [Vulkan results](studies/fjord/trial/2026-12-15/README.md) and [follow-up studies](studies/fjord/trial/2026-12-16/README.md), Murmuration selected **native Rust with `wgpu`** for production and Blender with declarative packs for authoring; the Godot and Unreal hosts remain archived as Phase II evidence.
+
+**Phase III · Create (in progress).** Building the production Fjord world with real neighbour-steering flock flight, persistent weather, environmental audio, standalone Studio, CrowbarOS integration, and lower-power / physical multi-display verification. See [Architecture](ARCHITECTURE.md), [Performance](PERFORMANCE.md) and the [Roadmap](ROADMAP.md#iii--create).
 
 Start with [The Long Return](studies/fjord/trial/screening/README.md#the-long-return). Watch the bird settle on the rock and turn to look across the inlet. After it leaves, look for the same low brow in the flock. [One and Many](studies/fjord/trial/screening/README.md#one-and-many) brings those two glances together. Press **S** in The Long Return to see the three minutes without the transformation.
 
@@ -22,7 +24,7 @@ To fly in at normal speed, press **9** in the [native launcher](studies/fjord/lo
 
 [Lookout](studies/fjord/lookout/README.md) puts the same head turn side by side in Blender Cycles, Unreal 5.9 with Lumen, Godot 4.8 with Forward+ and the native flight. At the turn, follow the point of light under the brow.
 
-[Compare the takes](studies/fjord/trial/screening/README.md), read the [Vulkan results](studies/fjord/trial/2026-12-15/README.md) and [follow-up studies](studies/fjord/trial/2026-12-16/README.md) or [repeat the measurements](studies/fjord/trial/README.md). The studies cover the cost of a second view, the timing of a wing crossing two virtual displays and graphics board power during sustained flight. Visual approval, the engine choice and CrowbarOS integration remain open.
+[Compare the takes](studies/fjord/trial/screening/README.md), read the [Vulkan results](studies/fjord/trial/2026-12-15/README.md) and [follow-up studies](studies/fjord/trial/2026-12-16/README.md) or [repeat the measurements](studies/fjord/trial/README.md). The studies cover the cost of a second view, the timing of a wing crossing two virtual displays and graphics board power during sustained flight. Lower-power GPU, battery, physical multi-display and CrowbarOS integration checks carry into Phase III.
 
 ## Where to start
 
