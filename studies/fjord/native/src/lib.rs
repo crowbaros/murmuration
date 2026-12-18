@@ -7,4 +7,5 @@ pub mod outputs;
 pub mod pack;
 pub mod presentation;
 mod wayland;
+pub mod weather;
 pub mod world;

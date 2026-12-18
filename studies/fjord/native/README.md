@@ -267,6 +267,17 @@ python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 
 The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 
+## Persistent weather and clock
+
+The [weather module](src/weather.rs) is the Phase III state for the [time model](../../../ARCHITECTURE.md#time-sound-and-replay). The player does not use it yet. Its unit tests are the only evidence so far, and the renderer still draws the flight study’s analytic weather.
+
+- Simulation time advances in fixed 1/120 s steps measured by the monotonic clock. A frame turns at most 250 ms into at most 32 steps. Pausing holds simulation and weather.
+- Calendar time follows the wall clock and is what a sky should read. A disagreement of more than two seconds counts as a jump. A jump changes the calendar but never the physics step. A forward jump, a stall or a resumed checkpoint counts as an absence for the weather. A backward jump never rewinds it.
+- Weather ticks once per simulated minute and relaxes towards seeded 40-minute fronts. Rain leaves wetness and extra fog behind it. An absence simulates at most 720 ticks (12 hours). A longer absence restarts from the seeded climate before those final ticks. The result depends only on the checkpoint and the length of the absence. In the tests for four seeds it matched a full simulation exactly.
+- A checkpoint is compact JSON with a version, world and content identifiers, the seed, the 16-bit weather channels and integer clock anchors. Decoding rejects unknown fields, a different version, inputs over 1 KiB and out-of-range anchors. Resuming rejects another world or content version. Recent events are not recorded yet.
+
+These constants are provisional and await the owner’s review of the weather on screen.
+
 ## Credits
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.
