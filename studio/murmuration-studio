@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""Standalone, offline controls for The Fjord."""
+
+import argparse
+import re
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from scene import DISPLAYS, FLOCKS, FRONTS, LIGHT, SPECTACLES, Scene, command
+
+PALETTE = b"""
+window.studio {
+  --window-bg-color: #121c25;
+  --window-fg-color: #edf4f9;
+  --card-bg-color: #1e2c38;
+  --card-fg-color: #edf4f9;
+  --headerbar-bg-color: var(--window-bg-color);
+  --accent-bg-color: #75d8e5;
+  --accent-fg-color: #09242c;
+  --accent-color: #90e3ed;
+}
+.studio .subtitle, .studio .dim-label { opacity: 0.77; }
+"""
+STYLE = b"""
+.landscape { border-radius: 14px; background: #17212b; }
+.world {
+  font-weight: 700;
+  font-size: 2.15em;
+  letter-spacing: -1px;
+  padding: 40px 20px 16px;
+  color: white;
+  background: linear-gradient(transparent, rgba(5, 14, 24, 0.86));
+}
+.footer { padding: 12px 0 16px; }
+.watch { padding: 10px 28px; }
+"""
+
+
+def appearance(style):
+    provider = Gtk.CssProvider()
+
+    def refresh(*_):
+        contrast = style.get_high_contrast()
+        style.set_color_scheme(Adw.ColorScheme.DEFAULT if contrast else Adw.ColorScheme.FORCE_DARK)
+        extra = b".world { color: white; background: black; }" if contrast else PALETTE
+        provider.load_from_bytes(GLib.Bytes.new(STYLE + extra))
+
+    refresh()
+    style.connect("notify::high-contrast", refresh)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+    return provider
+
+
+def column(spacing):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
+
+
+def group(parent, title, *rows):
+    section = Adw.PreferencesGroup(title=title)
+    for row in rows:
+        section.add(row)
+    parent.append(section)
+
+
+def combo(title, choices, selected=0):
+    return Adw.ComboRow(title=title, model=Gtk.StringList.new(list(choices)), selected=selected)
+
+
+def choice(row):
+    return row.get_selected_item().get_string()
+
+
+def landscape():
+    art = Gtk.Picture.new_for_filename(str(Path(__file__).resolve().with_name("fjord.jpg")))
+    art.set_content_fit(Gtk.ContentFit.COVER)
+    art.set_alternative_text("A flock forms a great crow over the water at dusk")
+    card = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=["landscape"])
+    card.set_child(art)
+    card.add_overlay(
+        Gtk.Label(label="The Fjord", xalign=0, valign=Gtk.Align.END, css_classes=["world"])
+    )
+    return card
+
+
+def inset(child):
+    return Adw.Clamp(
+        maximum_size=860,
+        tightening_threshold=860,
+        child=child,
+        margin_start=16,
+        margin_end=16,
+    )
+
+
+class Studio(Adw.ApplicationWindow):
+    def __init__(self, app, options):
+        super().__init__(
+            application=app,
+            title="Murmuration Studio",
+            default_width=908,
+            default_height=714,
+            width_request=320,
+            height_request=360,
+        )
+        self.options = options
+        self.process = None
+        self.progress = None
+        self.picking = None
+        self.closing = False
+        self.cancelled = False
+        self.diagnostics = b""
+        self.add_css_class("studio")
+        title = Adw.WindowTitle(title=self.get_title())
+        header = Adw.HeaderBar(title_widget=title)
+        shortcuts = Gtk.Button(
+            icon_name="input-keyboard-symbolic",
+            tooltip_text="Keyboard shortcuts (F1)",
+            action_name="win.keys",
+        )
+        shortcuts.update_property([Gtk.AccessibleProperty.LABEL], ["Keyboard shortcuts"])
+        header.pack_start(shortcuts)
+        left = column(24)
+        left.append(landscape())
+        self.light = combo("Light", LIGHT)
+        self.weather = combo("Weather", ("Persistent", *FRONTS))
+        self.seed = Adw.SpinRow.new_with_range(0, 2**32 - 1, 1)
+        self.seed.set_title("Seed")
+        self.seed.set_value(9801)
+        self.paused = Adw.SwitchRow(title="Start paused", subtitle="Press Space to begin")
+        group(left, "Inlet", self.light, self.weather, self.seed, self.paused)
+
+        right = column(24)
+        self.spectacles = combo("Spectacles", SPECTACLES)
+        self.flock = combo("Live flock", [f"{n:,} birds" for n in FLOCKS], 1)
+        self.pace = combo("Pace", ["Normal", "Gentle"])
+        group(right, "Flight", self.spectacles, self.flock, self.pace)
+        self.display_mode = combo("Display", DISPLAYS)
+        self.quality = combo("Quality", ["Automatic", "Balanced", "Eco"])
+        self.fixed = Adw.SwitchRow(title="Fixed camera")
+        self.dim = Adw.SwitchRow(title="Dim light")
+        self.audio = Adw.SwitchRow(title="Environmental sound")
+        group(right, "Playback", self.display_mode, self.quality, self.fixed, self.dim, self.audio)
+        for control in (self.light, self.weather, self.quality, self.spectacles):
+            control.connect("notify::selected", self.describe)
+        self.pace.connect("notify::selected", self.change_pace)
+        self.describe()
+
+        columns = Gtk.Box(spacing=24, homogeneous=True, margin_top=12, margin_bottom=16)
+        columns.append(left)
+        columns.append(right)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll.set_child(inset(columns))
+        scroll.get_child().set_vscroll_policy(Gtk.ScrollablePolicy.NATURAL)
+
+        footer = Gtk.Box(spacing=12, css_classes=["footer"])
+        save = Gtk.Button(
+            label="Save still…", action_name="win.save", tooltip_text="Save still (Ctrl+S)"
+        )
+        footer.append(save)
+        hint = Gtk.Label(label="Esc returns to Studio", css_classes=["dim-label"])
+        spacer = Gtk.Box(hexpand=True)
+        footer.append(spacer)
+        footer.append(hint)
+        watch = Gtk.Button(
+            child=Adw.ButtonContent(icon_name="media-playback-start-symbolic", label="Watch"),
+            action_name="win.watch",
+            css_classes=["suggested-action", "watch"],
+            tooltip_text="Watch (Ctrl+Enter)",
+        )
+        footer.append(watch)
+        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 740sp"))
+        small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 355sp"))
+        small.add_setter(title, "title", "Studio")
+        for breakpoint in (compact, small):
+            breakpoint.add_setter(columns, "orientation", Gtk.Orientation.VERTICAL)
+            breakpoint.add_setter(columns, "homogeneous", False)
+            breakpoint.add_setter(hint, "visible", False)
+            self.add_breakpoint(breakpoint)
+        toolbar = Adw.ToolbarView(top_bar_style=Adw.ToolbarStyle.FLAT)
+        toolbar.add_top_bar(header)
+        toolbar.add_bottom_bar(inset(footer))
+        toolbar.set_content(scroll)
+        self.overlay = Adw.ToastOverlay(child=toolbar)
+        self.set_content(self.overlay)
+        self.add_action_key("watch", "<Control>Return", self.watch)
+        self.add_action_key("save", "<Control>s", self.save)
+        self.add_action_key("keys", "F1", self.shortcuts)
+        self.add_action_key("close", "<Control>q", self.close)
+        self.connect("close-request", self.on_close)
+        watch.grab_focus()
+
+    def on_close(self, *_):
+        if self.process is not None:
+            return True
+        self.closing = True
+        if self.picking:
+            self.picking.cancel()
+            self.picking = None
+        return False
+
+    def busy(self):
+        return self.closing or self.picking is not None or self.process is not None
+
+    def add_action_key(self, name, key, callback):
+        action = Gio.SimpleAction.new(name, None)
+
+        def activate(*_):
+            if not self.busy() and not self.get_visible_dialog():
+                callback()
+
+        action.connect("activate", activate)
+        self.add_action(action)
+        self.get_application().set_accels_for_action("win." + name, [key])
+
+    def shortcuts(self):
+        grid = Gtk.Grid(column_spacing=16, row_spacing=8)
+        keys = (
+            ("Ctrl+Enter", "Watch"),
+            ("Ctrl+S", "Save still"),
+            ("Ctrl+Q", "Quit Studio"),
+            ("", "While watching"),
+            ("Space", "Pause or resume"),
+            ("← / →", "Seek 30 seconds"),
+            ("F", "Toggle fullscreen in a single window"),
+            ("C", "Fixed camera"),
+            ("M", "Gentle motion"),
+            ("D", "Dim light"),
+            ("N", "Natural flight"),
+            ("G / O / E / P", "Crow, Awakening, Eclipse or Passage"),
+            ("0", "Return to the world clock"),
+            ("Esc", "Return to Studio"),
+        )
+        for row, (key, text) in enumerate(keys):
+            label = Gtk.Label(label=text, xalign=0, wrap=True)
+            if key:
+                grid.attach(Gtk.Label(label=key, xalign=1, css_classes=["heading"]), 0, row, 1, 1)
+                grid.attach(label, 1, row, 1, 1)
+            else:
+                label.add_css_class("heading")
+                label.set_margin_top(12)
+                grid.attach(label, 0, row, 2, 1)
+        dialog = Adw.AlertDialog(heading="Keyboard shortcuts", extra_child=grid)
+        dialog.add_response("close", "Close")
+        dialog.present(self)
+
+    def message(self, title, body):
+        dialog = Adw.AlertDialog(heading=title, body=body)
+        dialog.add_response("close", "Close")
+        dialog.present(self)
+
+    def describe(self, *_):
+        directed = SPECTACLES[choice(self.spectacles)]
+        self.light.set_subtitle(
+            ("Chosen for the spectacle" if directed else "Follow the inlet clock")
+            if self.light.get_selected() == 0
+            else "Start at a set time"
+        )
+        self.weather.set_subtitle(
+            "Continues between visits"
+            if self.weather.get_selected() == 0
+            else "Steady for this visit"
+        )
+        self.quality.set_subtitle(
+            (
+                "Adaptive • 60 fps, 30 on battery",
+                "Adaptive • Up to 60 fps",
+                "Adaptive • Up to 30 fps",
+            )[self.quality.get_selected()]
+        )
+
+    def change_pace(self, *_):
+        gentle = self.pace.get_selected() == 1
+        if gentle:
+            self.previous = self.spectacles.get_selected(), self.fixed.get_active()
+            self.spectacles.set_selected(1)
+            self.fixed.set_active(True)
+        else:
+            self.spectacles.set_selected(self.previous[0])
+            self.fixed.set_active(self.previous[1])
+        self.spectacles.set_sensitive(not gentle)
+        self.fixed.set_sensitive(not gentle)
+        self.pace.set_subtitle("Slower, fixed view without spectacles" if gentle else "")
+
+    def scene(self):
+        self.seed.update()
+        return Scene(
+            light=choice(self.light),
+            weather=choice(self.weather),
+            seed=int(self.seed.get_value()),
+            flock=FLOCKS[self.flock.get_selected()],
+            spectacles=choice(self.spectacles),
+            gentle=self.pace.get_selected() == 1,
+            fixed=self.fixed.get_active(),
+            dim=self.dim.get_active(),
+            paused=self.paused.get_active(),
+            audio=self.audio.get_active(),
+            display=choice(self.display_mode),
+            quality=choice(self.quality),
+        )
+
+    def watch(self):
+        state = Path(GLib.get_user_state_dir()) / "murmuration"
+        self.launch([*self.scene().watch(state), "--stats"])
+
+    def save(self):
+        scene = self.scene()
+        dialog = Adw.AlertDialog(
+            heading="Save a still",
+            body="Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged.",
+        )
+        front = combo(
+            "Weather", FRONTS, FRONTS.index(scene.weather) if scene.weather in FRONTS else 3
+        )
+        offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
+        offset.set_title("Seconds into flight")
+        offset.set_value(
+            {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(SPECTACLES[scene.spectacles], 0)
+        )
+        controls = column(0)
+        group(controls, "", front, offset)
+        dialog.set_extra_child(controls)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("save", "Save As…")
+        dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("save")
+
+        def respond(_, response):
+            if response == "save":
+                offset.update()
+                still = replace(scene, weather=choice(front))
+                picker = Gtk.FileDialog(title="Save still", initial_name="Fjord.png")
+                pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+                directory = (
+                    pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
+                )
+                picker.set_initial_folder(Gio.File.new_for_path(directory))
+                self.pick(picker, (still, offset.get_value()))
+
+        dialog.connect("response", respond)
+        dialog.present(self)
+
+    def pick(self, picker, settings):
+        if self.busy():
+            return
+        self.picking = Gio.Cancellable()
+        picker.save(self, self.picking, self.chosen, (self.picking, settings))
+
+    def chosen(self, picker, result, request):
+        cancellation, settings = request
+        if cancellation is not self.picking:
+            return
+        self.picking = None
+        if self.busy() or cancellation.is_cancelled():
+            return
+        try:
+            path = picker.save_finish(result).get_path()
+        except GLib.Error as error:
+            if not error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
+                self.message("Could not choose a file", error.message)
+            return
+        if not path or Path(path).suffix.lower() != ".png":
+            self.message("Choose a local PNG", "Use a filename ending in .png on a local disk.")
+            return
+        scene, offset = settings
+        try:
+            folder = TemporaryDirectory(prefix=".fjord-still-", dir=Path(path).parent)
+        except OSError as error:
+            self.message("Could not save still", str(error))
+            return
+        output = Path(folder.name) / "frame.png"
+        self.launch(scene.still(output, offset), (folder, output, Path(path)))
+
+    def launch(self, args, capture=None):
+        if self.busy():
+            if capture:
+                capture[0].cleanup()
+            return
+        argv = command(self.options.player, self.options.pack, args)
+        try:
+            self.process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDERR_PIPE)
+        except GLib.Error as error:
+            if capture:
+                capture[0].cleanup()
+            self.message(
+                "Could not start The Fjord", f"Check the player or use --player.\n\n{error.message}"
+            )
+            return
+        self.cancelled = False
+        self.progress = Adw.AlertDialog(
+            heading="Rendering still…" if capture else "Opening The Fjord…",
+            extra_child=Gtk.Spinner(spinning=True),
+        )
+        self.progress.add_response("cancel", "Cancel")
+        self.progress.connect("response", self.cancel)
+        self.progress.present(self)
+        if capture:
+            self.process.communicate_async(None, None, self.finished, capture)
+        else:
+            self.diagnostics = b""
+            self.read_status(self.process.get_stderr_pipe())
+
+    def read_status(self, stream):
+        stream.read_bytes_async(4096, GLib.PRIORITY_DEFAULT, None, self.status)
+
+    def status(self, stream, result):
+        try:
+            chunk = stream.read_bytes_finish(result).get_data()
+        except GLib.Error as error:
+            self.diagnostics = error.message.encode()
+            self.process.force_exit()
+            chunk = None
+        if not chunk:
+            self.process.wait_async(None, self.finished, None)
+            return
+        data = self.diagnostics + chunk
+        self.diagnostics = data[-2048:]
+        if self.progress and re.search(rb"(?m)^panel=[0-9]+ frame=1 ", data):
+            progress, self.progress = self.progress, None
+            progress.force_close()
+            self.set_visible(False)
+            self.unrealize()
+        self.read_status(stream)
+
+    def cancel(self, dialog, *_):
+        if self.process and self.progress == dialog:
+            self.cancelled = True
+            self.process.force_exit()
+            self.progress = None
+
+    def finished(self, process, result, capture):
+        self.process = None
+        progress, self.progress = self.progress, None
+        if progress:
+            progress.force_close()
+        try:
+            if capture:
+                _, _, stderr = process.communicate_finish(result)
+                diagnostics = stderr.get_data()
+            else:
+                process.wait_finish(result)
+                diagnostics = self.diagnostics
+                self.present()
+            if self.cancelled:
+                return
+            if not process.get_successful():
+                reason = (diagnostics or b"").decode(errors="replace").strip()[-480:]
+                self.message(
+                    "The Fjord stopped", reason or "Check the player, pack and Vulkan driver."
+                )
+            elif capture:
+                _, output, target = capture
+                output.replace(target)
+                self.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))
+        except (GLib.Error, OSError) as error:
+            if not self.cancelled:
+                self.present()
+                self.message("Could not finish", str(error))
+        finally:
+            if capture:
+                capture[0].cleanup()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--player", default="fjord", help="native player executable")
+    parser.add_argument("--pack", type=Path, help="override Fjord.pack beside the player")
+    options = parser.parse_args()
+    app_id = "org.crowbaros.Murmuration.Studio"
+    GLib.set_prgname(app_id)
+    app = Adw.Application(application_id=app_id, flags=Gio.ApplicationFlags.NON_UNIQUE)
+
+    def activate(application):
+        appearance(application.get_style_manager())
+        Studio(application, options).present()
+
+    app.connect("activate", activate)
+    return app.run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
