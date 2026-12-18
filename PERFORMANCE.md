@@ -13,6 +13,8 @@ Phase III starts with these provisional defaults:
 - **Wayland pacing:** retain the current native player frame schedule as the default; experimental wait/stagger schedules traded smoothness for pose alignment on virtual mixed-rate pairs and are not enabled by default.
 - **Still unmeasured (required for Phase III exit):** integrated and lower-power discrete GPUs, battery vs. AC per-device power ceilings, quiet-desktop power baselines, physical multi-display scanout/bezels/mixed refresh, and mixed HDR/SDR presentation.
 
+The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. Compare its tick times with full rendering and presentation measurements before choosing a flock size.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |
