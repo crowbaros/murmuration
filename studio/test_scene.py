@@ -1,0 +1,122 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from scene import EPOCH, Scene, command, on_battery
+
+
+def value(args, flag):
+    return args[args.index(flag) + 1]
+
+
+class SceneTest(unittest.TestCase):
+    @patch("scene.on_battery", return_value=False)
+    def test_first_visit_is_silent_and_follows_the_clock(self, _):
+        self.assertEqual(
+            command("fjord", None, Scene().watch("/state")),
+            ["fjord", "watch", "--seed", "9801", "--flock", "2048",
+             "--state", "/state", "--adaptive", "--fps", "60"],
+        )
+
+    def test_paths_stay_single_arguments(self):
+        player = "/opt/The Fjord/player"
+        pack = "/packs/a;' $b.pack"
+        args = Scene(quality="Eco").watch("/state dir")
+        argv = command(player, pack, args)
+        self.assertEqual(argv, [player, *args, "--pack", pack])
+        self.assertEqual(value(argv, "--state"), "/state dir")
+        self.assertTrue(Path(value(command(player, "-file", args), "--pack")).is_absolute())
+
+    def test_weather_modes_are_exclusive(self):
+        for front in ("Fair", "Mist", "Rain", "Clearing"):
+            scene = Scene(weather=front)
+            for args in (scene.watch("state"), scene.still("out.png", 0)):
+                self.assertEqual(value(args, "--weather"), front.lower())
+                self.assertNotIn("--state", args)
+        with self.assertRaises(ValueError):
+            Scene().still("out.png", 0)
+
+    def test_light_and_directed_cues(self):
+        for title, cue in (("The Great Crow", "great"), ("The Eclipse", "eclipse"),
+                           ("The Passage", "passage")):
+            scene = Scene(spectacles=title, weather="Mist")
+            for args in (scene.watch("state"), scene.still("out.png", 10)):
+                self.assertEqual(value(args, "--cue"), cue)
+                self.assertNotIn("--moment", args)
+                self.assertNotIn("--natural", args)
+        for light, moment in (("Blue hour", "691"), ("Moonlight", "7632"),
+                              ("Sunset", "386529.55")):
+            args = Scene(light=light, spectacles="The Passage").watch("state")
+            self.assertEqual(value(args, "--moment"), moment)
+            self.assertEqual(value(args, "--cue"), "passage")
+
+    def test_natural_flight_and_gentle_override(self):
+        natural = Scene(spectacles="None").watch("state")
+        self.assertIn("--natural", natural)
+        self.assertNotIn("--cue", natural)
+        self.assertNotIn("--locked", natural)
+        gentle = Scene(gentle=True, spectacles="The Eclipse").watch("state")
+        for flag in ("--gentle", "--natural", "--locked"):
+            self.assertIn(flag, gentle)
+        self.assertNotIn("--cue", gentle)
+
+    def test_seed_and_live_flock(self):
+        for flock in (1024, 2048, 4096):
+            for seed in (0, 2**32 - 1):
+                args = Scene(seed=seed, flock=flock).watch("state")
+                self.assertEqual(value(args, "--seed"), str(seed))
+                self.assertEqual(value(args, "--flock"), str(flock))
+        for scene in (Scene(seed=-1), Scene(seed=2**32), Scene(flock=1030)):
+            with self.assertRaises(ValueError):
+                scene.watch("state")
+
+    def test_viewing_choices(self):
+        for mode, flag in (("Window", None), ("Fullscreen", "--fullscreen"),
+                           ("Panorama", "--span")):
+            args = Scene(display=mode, audio=True, paused=True, dim=True, fixed=True).watch("state")
+            self.assertEqual(set(args) & {"--span", "--fullscreen"}, {flag} if flag else set())
+            self.assertTrue({"--locked", "--dim", "--audio", "--paused"} <= set(args))
+
+    @patch("scene.time.time", return_value=EPOCH + 100)
+    def test_still_carries_scene_without_playback_options(self, _):
+        for gentle, moment in ((False, 100), (True, 48)):
+            scene = Scene(weather="Rain", gentle=gentle, seed=42, fixed=True, dim=True,
+                          flock=4096, paused=True, audio=True, display="Panorama")
+            args = scene.still("The Fjord.png", 9.6)
+            self.assertEqual(args[0], "still")
+            self.assertEqual(float(value(args, "--moment")), moment)
+            self.assertEqual(value(args, "--at"), "9.6")
+            self.assertEqual(value(args, "--size"), "1920x1080")
+            self.assertEqual(value(args, "--output"), "The Fjord.png")
+            self.assertEqual(value(args, "--flock"), "4096")
+            self.assertEqual(value(args, "--seed"), "42")
+            self.assertTrue({"--locked", "--dim"} <= set(args))
+            live = {"--span", "--fullscreen", "--audio", "--paused", "--adaptive", "--fps"}
+            self.assertFalse(live.intersection(args))
+
+    def test_power_is_checked_at_each_launch_and_can_be_overridden(self):
+        with patch("scene.on_battery", side_effect=[False, True]):
+            scene = Scene()
+            self.assertEqual(value(scene.watch("state"), "--fps"), "60")
+            self.assertEqual(value(scene.watch("state"), "--fps"), "30")
+            for quality, fps in (("Balanced", "60"), ("Eco", "30")):
+                args = Scene(quality=quality).watch("state")
+                self.assertIn("--adaptive", args)
+                self.assertEqual(value(args, "--fps"), fps)
+
+    def test_power_supply_hotplug_and_peripherals(self):
+        with TemporaryDirectory() as directory:
+            supplies = Path(directory)
+            self.assertFalse(on_battery(supplies))
+            battery = supplies / "battery"
+            battery.mkdir()
+            (battery / "type").write_text("Battery\n")
+            self.assertFalse(on_battery(supplies))
+            (battery / "status").write_text("Discharging\n")
+            self.assertTrue(on_battery(supplies))
+            (battery / "scope").write_text("Device\n")
+            self.assertFalse(on_battery(supplies))
+            (battery / "scope").write_text("System\n")
+            (battery / "status").write_text("Charging\n")
+            self.assertFalse(on_battery(supplies))
