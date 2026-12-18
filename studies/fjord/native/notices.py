@@ -11,7 +11,7 @@ import tomllib
 from pathlib import Path
 
 NOTICE = re.compile(
-    "licen[cs]e|copying|copyright|unlicense|notice|authors|patents", re.IGNORECASE
+    "licen[cs]e|copying|copyright|unlicense|notice|authors|patents|legal", re.IGNORECASE
 )
 LICENCE = re.compile(
     r"(?:licen[cs]e|copying|unlicense)(?:[-.](?:MIT|APACHE|ZLIB|ISC|0BSD|BSD|UNICODE))?(?:\.(?:txt|md))?",
@@ -31,7 +31,7 @@ def read_crate(path, expected):
     texts = {}
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         for member in archive:
-            if member.isfile() and NOTICE.match(Path(member.name).name):
+            if member.isfile() and NOTICE.search(Path(member.name).name):
                 texts[member.name] = archive.extractfile(member).read()
     return texts
 

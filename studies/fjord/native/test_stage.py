@@ -232,12 +232,63 @@ else:
         self.assertEqual(texts["profiling-1.0.18/Apache-2.0"], b"Apache-2.0")
         self.assertIn(b"Example", texts["libwebp-sys-0.9.6/wrapper"])
 
+    def test_collect_uses_the_locked_host_graph_without_its_root(self):
+        rust = self.root / "share/doc/rust"
+        rust.mkdir(parents=True)
+        (rust / "COPYRIGHT-library.html").write_bytes(b"Rust")
+        pkg = {
+            "id": "example",
+            "name": "example",
+            "version": "1",
+            "source": notices.REGISTRY,
+            "license": "MIT",
+            "manifest_path": str(self.root / "src/index/example-1/Cargo.toml"),
+        }
+        graph = json.dumps(
+            {"packages": [{"id": "player"}, pkg], "resolve": {"root": "player"}}
+        )
+        compiler = self.record["compiler"] + "\nhost: " + self.record["target"]
+        (self.root / "Cargo.lock").write_text(
+            '[[package]]\nname="example"\nversion="1"\n'
+            f'source="{notices.REGISTRY}"\nchecksum="abc"\n'
+        )
+        self.output.mkdir()
+        record = self.record | {"registry_packages": 1}
+
+        def collect(**updates):
+            with patch.object(
+                notices.subprocess,
+                "check_output",
+                side_effect=[compiler, str(self.root), graph],
+            ):
+                notices.collect(self.root, record | updates, self.output)
+
+        for changes in (
+            {"compiler": "other"},
+            {"target": "other"},
+            {"registry_packages": 2},
+        ):
+            with self.subTest(**changes), self.assertRaises(ValueError):
+                collect(**changes)
+        with patch.object(
+            notices, "read_crate", return_value={"example-1/LICENSE": b"example terms"}
+        ) as read:
+            collect()
+            read.assert_called_once_with(
+                self.root / "cache/index/example-1.crate", "abc"
+            )
+        self.assertEqual((self.output / "COPYRIGHT-library.html").read_bytes(), b"Rust")
+        self.assertIn(b"example terms", (self.output / "THIRD-PARTY.txt").read_bytes())
+
     def test_notice_bytes_from_verified_archives_including_nested_code(self):
         package = self.root / "example.crate"
         with tarfile.open(package, "w:gz") as archive:
             for name in (
                 "example/LICENSE",
                 "example/src/LICENSE-MIT",
+                "example/nested/MIT-LICENSE",
+                "example/nested/ThirdPartyNotices.txt",
+                "example/nested/LEGAL",
                 "example/src/code",
             ):
                 info = tarfile.TarInfo(name)
@@ -246,7 +297,13 @@ else:
         checksum = hashlib.sha256(package.read_bytes()).hexdigest()
         self.assertEqual(
             notices.read_crate(package, checksum),
-            {"example/LICENSE": b"text", "example/src/LICENSE-MIT": b"text"},
+            {
+                "example/LICENSE": b"text",
+                "example/src/LICENSE-MIT": b"text",
+                "example/nested/MIT-LICENSE": b"text",
+                "example/nested/ThirdPartyNotices.txt": b"text",
+                "example/nested/LEGAL": b"text",
+            },
         )
         package.write_bytes(b"wrong")
         with self.assertRaisesRegex(ValueError, "registry digest"):

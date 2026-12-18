@@ -87,6 +87,21 @@ def check_player(folder):
     (folder / "Fjord.json").write_bytes(manifest)
 
 
+def publish(folder, pins):
+    temporary = folder / "pending"
+    temporary.write_text(pins)
+    for path in folder.iterdir():
+        with path.open("rb") as stream:
+            os.fsync(stream.fileno())
+    directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+        temporary.rename(folder / "pair.sha256")
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
 def stage(record, player, pack, folder):
     check_record(record)
     folder = folder.absolute()
@@ -110,10 +125,7 @@ def stage(record, player, pack, folder):
         if digest(folder / "Cargo.lock") != record["Cargo.lock"]:
             raise ValueError("lockfile changed while staging")
         (folder / "edition.json").write_text(json.dumps(record, indent=2) + "\n")
-        # Publish the launcher's completion marker only after every other check.
-        temporary = folder / "pending"
-        temporary.write_text(pins)
-        temporary.rename(folder / "pair.sha256")
+        publish(folder, pins)
     except BaseException:
         shutil.rmtree(folder)
         raise
