@@ -1,6 +1,6 @@
 # The Fjord on Vulkan
 
-A Linux [Phase II study](../../../ROADMAP.md#ii--prove). Watch the inlet indefinitely, direct a passage or record it at a known instant. The executable draws the sky, water, terrain, crows and reflections locally. It opens ordinary Wayland windows. CrowbarOS retains control of idle, sleep and authentication.
+The Linux [Phase II study](../../../ROADMAP.md#ii--prove) now includes the renderer side of a [Phase III desktop session](#desktop-idle-session-v1). Watch the inlet indefinitely, direct a passage or record it at a known instant. The executable draws the sky, water, terrain, crows and reflections locally. It opens ordinary Wayland windows. CrowbarOS retains control of idle, sleep and authentication.
 
 ## Build
 
@@ -60,7 +60,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 ./fjord --span --idle
 ```
 
-Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter would have to stop the process at lock. A renderer failure simply ends this client.
+Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
 
 Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
 
@@ -75,6 +75,18 @@ Listen to the same seven seconds in [fair weather](evidence/sound/fair.ogg) and 
 One stereo stream serves the whole panorama. **Space** pauses the picture and fades the sound over 10 ms. The worker allows up to 120 ms for a visible pause to drain. Dismissal, hiding and a quick resume interrupt the fade. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. The player queues at most 40 ms of sound in its pipe. A stalled reader can resume on the same stream. Device buffering adds its own delay. If the helper is missing or exits, the player continues silently.
 
 `--idle` always stays silent. Only `watch` accepts `--audio`. There is no music, network access, microphone or system audio capture.
+
+### Desktop idle session v1
+
+Launch `fjord watch --desktop-v1` directly with a fresh anonymous pipe for stdin and another for stdout. Keep the only writer to stdin in the host. Use `--pack PATH` for a separate pack, `--state DIRECTORY` to [remember weather](#persistent-weather-and-clock) and `--stats` for diagnostics. Idle sessions always stay silent. Drain or redirect stderr independently. Other playback and capture switches are excluded. Standalone `--idle` needs no pipes.
+
+1. Read exactly `murmuration/1 ready\n` from stdout with a short host deadline. This is the only reply and indicates protocol support. The player has yet to load the pack or open Wayland. If the greeting is missing or different, close the pipe and continue ordinary desktop behaviour.
+2. Recheck that playback is still wanted. Send one ASCII line on stdin within two seconds of the greeting. For example, send `murmuration/1 start eco fixed=1 gentle=1 dim=0 natural=1\n`. Here `\n` represents a single LF byte. Use the exact order, case and single spaces shown. The longest valid line is 62 bytes including LF.
+3. Keep stdin open and quiet. Close the writer to cancel at any point, including during loading. After start, `stop\n` also works. **Any further byte ends the session**, even a partial or repeated command. To change settings or return after sleep, start a fresh process.
+
+Both profiles enable [adaptive detail](#background-detail) and [spanning](#compose). Use `eco` for a 30 fps cap or `balanced` for 60. All four settings are required and take `0` or `1`. In order they select the fixed camera, gentle choreography, dim light and ordinary flight without spectacles. The camera setting has no desktop lock meaning. Geometry comes from Wayland.
+
+Input already waiting at launch, a malformed or incomplete start, timeout or a closed pipe cannot start playback. A protocol error or startup failure can produce a nonzero exit. Treat every exit as final. Input in the windows dismisses the player as in `--idle`. The [host](../../../ARCHITECTURE.md#desktop-idle-session-v1) must also cancel on activity, lock, display sleep or suspend. Pipe cancellation wakes a waiting event loop. Synchronous pack and graphics work can take time to return, and an already submitted frame can still arrive. Never wait for the player to exit before securing or blanking the desktop.
 
 ### From the ledge
 
@@ -277,6 +289,8 @@ python3 tests/audio.py "$player" "$pack"
 ```
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
+
+Add `--desktop-v1-only` to the Wayland command for just the private pipe tests. They cover stale and incompatible requests, cancellation during startup, both profiles across two virtual outputs, a stop while blanked, EOF, unexpected input and key dismissal. These tests exercise the renderer without a CrowbarOS session.
 
 The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 

@@ -2,6 +2,7 @@ use crate::{
     audio::Audio,
     blit::Blit,
     bookmark::Bookmark,
+    desktop,
     flight::Flight,
     frame::View,
     gpu::Renderer,
@@ -54,6 +55,9 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             )
         })
         .transpose()?;
+    if desktop::cancelled(&options) {
+        return Ok(());
+    }
     let instance = w::Instance::default();
     let before = Instant::now();
     let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
@@ -67,6 +71,9 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             ms(prepared),
             ms(start.elapsed())
         );
+    }
+    if desktop::cancelled(&options) {
+        return Ok(());
     }
     let flight = Flight::new(&options, &world, renderer.limit)?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
@@ -93,6 +100,9 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         scan: start,
         frames: 0,
     };
+    if app.options.desktop_v1 {
+        desktop::wake_on_stop(events.create_proxy())?;
+    }
     events.run_app(&mut app)?;
     app.windows.clear();
     drop(app.audio.take());
@@ -334,6 +344,10 @@ impl Player {
         let contracted = old.iter().any(|w| !monitors.contains(&w.monitor));
         old.retain(|w| monitors.contains(&w.monitor));
         for monitor in monitors {
+            if desktop::cancelled(&self.options) {
+                events.exit();
+                return Ok(());
+            }
             let mut peer = if let Some(index) = old.iter().position(|w| w.monitor == monitor) {
                 let retained = old.swap_remove(index);
                 if contracted {
@@ -479,6 +493,9 @@ impl Player {
                 &target,
             );
         }
+        if desktop::cancelled(&self.options) {
+            return Ok(None);
+        }
         gpu.queue.submit([cmd.finish()]);
         let cpu_ms = ms(cpu.elapsed());
         let detail = self.flight.detail;
@@ -503,6 +520,9 @@ impl Player {
         self.frames += 1;
         images.sort_by_key(|(view, _)| self.windows[view.id].period);
         for (view, image) in images {
+            if desktop::cancelled(&self.options) {
+                return Ok(None);
+            }
             let peer = &mut self.windows[view.id];
             let id = Frame {
                 panel: view.id,
@@ -553,10 +573,14 @@ impl Player {
         if !self.active || events.exiting() {
             return Ok(());
         }
+        if desktop::cancelled(&self.options) {
+            events.exit();
+            return Ok(());
+        }
         if self.options.span && Instant::now() >= self.scan {
             self.reconcile(events)?;
         }
-        let scene = if self.windows.iter().any(|p| p.ready) {
+        let scene = if !events.exiting() && self.windows.iter().any(|p| p.ready) {
             self.draw()?
         } else {
             None
@@ -595,6 +619,10 @@ impl Player {
 }
 
 impl ApplicationHandler for Player {
+    fn user_event(&mut self, events: &ActiveEventLoop, (): ()) {
+        events.exit();
+    }
+
     fn resumed(&mut self, events: &ActiveEventLoop) {
         self.active = true;
         if let Err(e) = self.reconcile(events) {
@@ -603,6 +631,10 @@ impl ApplicationHandler for Player {
     }
 
     fn suspended(&mut self, events: &ActiveEventLoop) {
+        if self.options.desktop_v1 {
+            events.exit();
+            return;
+        }
         self.active = false;
         if let Some(audio) = &self.audio {
             audio.silence();

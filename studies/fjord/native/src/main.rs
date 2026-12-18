@@ -1,6 +1,7 @@
 mod audio;
 mod batch;
 mod bookmark;
+mod desktop;
 mod flight;
 mod gpu;
 mod options;
@@ -14,15 +15,21 @@ mod wall;
 mod window;
 
 use anyhow::Result;
-use clap::Parser;
+use clap::FromArgMatches;
 use fjord::{blit, frame, image, mesh, outputs, pack, presentation, world};
 use options::{Options, Task};
 use std::time::Instant;
 
 fn main() -> Result<()> {
+    let mut options = Options::from_arg_matches(&Options::cli().get_matches())?;
+    if options.desktop_v1 && !desktop::start(&mut options)? {
+        return Ok(());
+    }
     let start = Instant::now();
-    let mut options = Options::parse();
     let pack = pack::Pack::open(&options.pack_path()?)?;
+    if desktop::cancelled(&options) {
+        return Ok(());
+    }
     if let Some(file) = &options.replay {
         bookmark::Bookmark::read(file, &pack.hash)?.restore(&mut options)?;
     }
