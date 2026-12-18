@@ -70,6 +70,8 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 Sound is off by default. With PipeWire running and `pw-cat` on your path, try `./fjord watch --audio --cue encounter --at 29`. Listen for wingbeats as the Witness comes close, then for the water as the bird glides. Gusts move across the stereo field as the wind turns. Rain and runoff make the wash on the shore louder.
 
+Listen to the same seven seconds in [fair weather](evidence/sound/fair.ogg) and [rain](evidence/sound/rain.ogg). These are the first seven seconds of stereo PCM sent to a private playback sink at 48 kHz during the shot above with `--span` and `--weather fair` or `--weather rain`. FFmpeg fades the last quarter second and encodes Opus at 80 kb/s without level adjustment. [Checksums](evidence/sound/SHA256SUMS) and [credits](#credits) accompany the excerpts.
+
 One stereo stream serves the whole panorama. **Space** pauses sound with the picture. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. If the helper is missing, fails or stops reading, the player continues silently.
 
 `--idle` always stays silent. Only `watch` accepts `--audio`. There is no music, network access, microphone or system audio capture.
@@ -271,7 +273,10 @@ pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
 python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
+python3 tests/audio.py "$player" "$pack"
 ```
+
+The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
 
 The reference test checks seventeen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This trial reuses the flight study’s analytic paths and articulated close birds. Independent neighbour steering, physical display timing, HDR and desktop policy remain separate work. See the [measurement plan](../../../PERFORMANCE.md).
 
