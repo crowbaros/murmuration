@@ -16,10 +16,11 @@
 //! ```
 
 use anyhow::{Result, ensure};
+use rayon::prelude::*;
 use std::{array::from_fn, f32::consts::TAU, time::Duration};
 
 /// Allocation ceiling for the two samples, spatial index and steering work space.
-pub const MAX_BIRDS: usize = 1_000_000;
+pub const MAX_BIRDS: usize = 100_000;
 /// Fixed simulation ticks per second, independent of presentation rate.
 pub const HZ: u32 = 60;
 /// Lower ground speed in metres per second.
@@ -31,6 +32,7 @@ pub const MAX_ACCELERATION: f32 = 18.;
 const DT: f32 = 1. / HZ as f32;
 const MAX_STEPS: u32 = 8;
 const SIGHT: f32 = 4.;
+const BUCKET_LIMIT: usize = 16;
 const SPACING: f32 = 1.5;
 const CRUISE: f32 = 12.;
 const ALTITUDE: f32 = 70.;
@@ -73,6 +75,9 @@ pub struct Flock {
     current: Vec<Bird>,
     previous: Vec<Bird>,
     grid: Grid,
+    steering: Vec<Vector>,
+    lanes: Vec<Vector>,
+    workers: Option<rayon::ThreadPool>,
     tick: u64,
     phase: u32,
 }
@@ -82,6 +87,20 @@ impl Flock {
     /// An empty flock is valid. Counts above [`MAX_BIRDS`] fail before allocation.
     pub fn new(count: usize, seed: u64) -> Result<Self> {
         ensure!(count <= MAX_BIRDS, "flock exceeds {MAX_BIRDS} birds");
+        let threads = std::thread::available_parallelism()
+            .map(usize::from)
+            .unwrap_or(1)
+            .min(12)
+            .min(count / 1024);
+        let workers = if threads > 1 {
+            Some(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()?,
+            )
+        } else {
+            None
+        };
         let mut random = SplitMix64(seed);
         let mut width = 1;
         while width * width * width < count {
@@ -96,10 +115,13 @@ impl Flock {
             .map(|i| Bird {
                 position: {
                     let cell = [i % rows, i / rows % width, i / (rows * width)];
-                    from_fn(|axis| {
+                    let [x, y, z] = from_fn(|axis| {
                         let offset = cell[axis] as f32 - (dimensions[axis] - 1) as f32 * 0.5;
-                        [0., 0., ALTITUDE][axis] + offset * 3.25 + random.signed() * 0.85
-                    })
+                        offset * 3.25 + random.signed() * 0.85
+                    });
+                    // A low arch curves the launch bank along the shore.
+                    let bow = (x * 0.046).sin();
+                    [x, y + 9. * bow, ALTITUDE + z + 7. * bow + 0.18 * y]
                 },
                 velocity: [
                     CRUISE + random.signed() * 2.,
@@ -110,12 +132,33 @@ impl Flock {
             })
             .collect();
         Ok(Self {
+            workers,
+            steering: vec![[0.; 3]; count],
+            // Remember a broad lane through the lift. Nearby birds can
+            // exchange places and drift across lanes in a gust.
+            lanes: current
+                .iter()
+                .map(|b| difference(b.position, [0., 0., ALTITUDE]))
+                .collect(),
             previous: current.clone(),
             current,
             grid: Grid::new(count, width.next_power_of_two().max(4)),
             tick: 0,
             phase: 0,
         })
+    }
+
+    /// Largest number of birds indexed in a single bucket in the last tick.
+    /// Nearby cells are considered separately. Distant grid aliases can share a bucket.
+    pub fn peak_bucket(&self) -> usize {
+        self.grid.peak
+    }
+
+    /// Number of CPU workers used for the last stage, including serial execution.
+    pub fn workers(&self) -> usize {
+        self.workers
+            .as_ref()
+            .map_or(1, rayon::ThreadPool::current_num_threads)
     }
 
     pub fn tick(&self) -> u64 {
@@ -157,10 +200,53 @@ impl Flock {
         } else {
             [0.; 3]
         };
-        self.grid.gather(&self.current);
-        for (id, next) in self.previous.iter_mut().enumerate() {
-            let social = self.grid.neighbours[id].steering();
-            *next = self.current[id].integrate(social, wind);
+        self.grid.index(&self.current);
+        let seconds = self.tick as f64 / f64::from(HZ);
+        let wave = [0.38, -0.31].map(|r| (seconds * r % std::f64::consts::TAU) as f32);
+        // Move the feeding ground between the headlands. The birds may
+        // leave it in the wind and make their own turns to rejoin the bank.
+        let rate = 0.067;
+        let orbit = (seconds * rate % (std::f64::consts::TAU * 5.)) as f32;
+        let (along, dx) = orbit.sin_cos();
+        let (dy, away) = (1.4 * orbit).sin_cos();
+        let coast = [152. * along, 63. * (1. - away), ALTITUDE];
+        let course = [152. * rate as f32 * dx, 63. * rate as f32 * 1.4 * dy, 0.];
+        // At high density, stagger neighbour sampling across three ticks.
+        // Even two birds at the speed limit close at most 2 m between
+        // samples, leaving the inner 1.5 m avoidance zone inside sight.
+        let refresh = self.current.len() <= 8192 || self.tick == 0;
+        let lane = (self.tick % 3) as usize;
+        let step = |(id, (next, social)): (usize, (&mut Bird, &mut Vector))| {
+            if refresh || id % 3 == lane {
+                *social = self.grid.neighbours(&self.current, id).steering();
+            }
+            let bird = self.current[id];
+            let [across, depth, height] = self.lanes[id];
+            let centre = add_scaled(coast, [across, depth, 0.], 1.);
+            let [x, y, _] = difference(centre, bird.position);
+            let offset = [x, y, 0.];
+            let correction = difference(offset, limit(offset, 15.));
+            let target = add_scaled(course, correction, 0.21);
+            let [dx, dy, _] = difference(target, bird.velocity);
+            let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
+            let force = add_scaled(force, [0., 0., height], 0.12);
+            *next = bird.integrate(force, wind, wave);
+        };
+        if let Some(pool) = &self.workers {
+            pool.install(|| {
+                self.previous
+                    .par_iter_mut()
+                    .zip(self.steering.par_iter_mut())
+                    .with_min_len(1024)
+                    .enumerate()
+                    .for_each(step)
+            });
+        } else {
+            self.previous
+                .iter_mut()
+                .zip(&mut self.steering)
+                .enumerate()
+                .for_each(step);
         }
         std::mem::swap(&mut self.previous, &mut self.current);
         self.tick += 1;
@@ -168,7 +254,7 @@ impl Flock {
 }
 
 impl Bird {
-    fn integrate(self, social: Vector, wind: Vector) -> Self {
+    fn integrate(self, social: Vector, wind: Vector, wave: [f32; 2]) -> Self {
         let speed = dot(self.velocity, self.velocity).sqrt();
         let forward = self.velocity.map(|x| x / speed);
         // Relax towards cruising airspeed. Anticipate the edge of the inlet
@@ -182,7 +268,14 @@ impl Bird {
         // A small lateral bias breaks the symmetry of a directly outward
         // course, where braking alone would pin a bird at minimum speed.
         force = add_scaled(force, [-outside[1], outside[0], 0.], 0.05);
-        force[2] += (ALTITUDE - z) * 0.16 + (30. - z).max(0.) * 0.8;
+        // Rolling lift lines pass along the shore. All birds in the same
+        // parcel of air read the same vertical shear and turning pressure.
+        let [x, y, _] = self.position;
+        let crest = (x * 0.035 + y * 0.019 + wave[0]).sin();
+        let swell = (x * 0.018 - y * 0.048 + wave[1]).sin();
+        force[2] += (ALTITUDE + 16. * crest + 11. * swell - z) * 0.14 + (30. - z).max(0.) * 0.8;
+        let turn = 1.3 * (swell - 0.65 * crest);
+        force = add_scaled(force, [-forward[1], forward[0], 0.], turn);
 
         // Project the requested change onto the minimum forward speed first.
         // Both the acceleration cap and upper speed cap can then only shorten
@@ -209,12 +302,13 @@ impl Bird {
 // rejects aliases. Insertion and traversal order are fixed, even across runs.
 struct Grid {
     side: usize,
-    heads: Vec<usize>,
-    links: Vec<usize>,
-    neighbours: Vec<Neighbours>,
+    heads: Vec<u32>,
+    links: Vec<u32>,
+    counts: Vec<u32>,
+    peak: usize,
 }
 
-const EMPTY: usize = usize::MAX;
+const EMPTY: u32 = u32::MAX;
 
 fn cell(position: Vector) -> [i32; 3] {
     position.map(|x| (x / SIGHT).floor() as i32)
@@ -226,7 +320,8 @@ impl Grid {
             side,
             heads: vec![EMPTY; side.pow(3)],
             links: vec![EMPTY; count],
-            neighbours: vec![Neighbours::default(); count],
+            counts: vec![0; side.pow(3)],
+            peak: 0,
         }
     }
 
@@ -235,31 +330,48 @@ impl Grid {
         x + self.side * (y + self.side * z)
     }
 
-    fn gather(&mut self, birds: &[Bird]) {
+    fn index(&mut self, birds: &[Bird]) {
         self.heads.fill(EMPTY);
-        // Insert after the query. Each unordered pair contributes exactly
-        // once, with opposite offsets and relative velocities for its members.
-        for (id, &bird) in birds.iter().enumerate() {
-            let [x, y, z] = cell(bird.position);
-            let mut local = Neighbours::default();
-            for k in z - 1..=z + 1 {
-                for j in y - 1..=y + 1 {
-                    for i in x - 1..=x + 1 {
-                        let mut other = self.heads[self.slot([i, j, k])];
-                        while other != EMPTY {
-                            if let Some(pair) = Neighbours::pair(birds[other], bird) {
-                                self.neighbours[other].add(pair, 1.);
-                                local.add(pair, -1.);
-                            }
-                            other = self.links[other];
+        self.counts.fill(0);
+        self.peak = 0;
+        for (id, bird) in birds.iter().enumerate() {
+            let slot = self.slot(cell(bird.position));
+            self.counts[slot] += 1;
+            self.peak = self.peak.max(self.counts[slot] as usize);
+            self.links[id] = std::mem::replace(&mut self.heads[slot], id as u32);
+        }
+    }
+
+    fn neighbours(&self, birds: &[Bird], id: usize) -> Neighbours {
+        let bird = birds[id];
+        let [x, y, z] = cell(bird.position);
+        let mut local = Neighbours::default();
+        for k in z - 1..=z + 1 {
+            for j in y - 1..=y + 1 {
+                for i in x - 1..=x + 1 {
+                    let mut at = self.heads[self.slot([i, j, k])];
+                    for _ in 0..BUCKET_LIMIT {
+                        if at == EMPTY {
+                            break;
                         }
+                        let other = at as usize;
+                        if other != id {
+                            // Always evaluate in identity order, even for coincident birds.
+                            let (a, b, sign) = if other < id {
+                                (birds[other], bird, -1.)
+                            } else {
+                                (bird, birds[other], 1.)
+                            };
+                            if let Some(pair) = Neighbours::pair(a, b) {
+                                local.add(pair, sign);
+                            }
+                        }
+                        at = self.links[other];
                     }
                 }
             }
-            self.neighbours[id] = local;
-            let slot = self.slot([x, y, z]);
-            self.links[id] = std::mem::replace(&mut self.heads[slot], id);
         }
+        local
     }
 }
 
@@ -418,7 +530,7 @@ mod tests {
         flock.current[1] = bird(0.1, 0.1);
         flock.current[2] = bird(0.1 + SIGHT * flock.grid.side as f32, 0.1);
         let birds = flock.birds().to_vec();
-        flock.grid.gather(&birds);
+        flock.grid.index(&birds);
         for (i, &bird) in birds.iter().enumerate() {
             let mut all = Neighbours::default();
             for (j, &other) in birds.iter().enumerate() {
@@ -428,8 +540,50 @@ mod tests {
                     all.add(pair, 1.);
                 }
             }
-            let actual = flock.grid.neighbours[i].steering();
+            let actual = flock.grid.neighbours(&birds, i).steering();
             assert!(length(difference(actual, all.steering())) < 1e-4);
+        }
+    }
+
+    #[test]
+    fn staggered_steering_is_identical_on_one_or_more_workers() {
+        let mut serial = Flock::new(8193, 7).unwrap();
+        serial.workers = None;
+        let mut parallel = Flock::new(8193, 7).unwrap();
+        parallel.workers = Some(
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(2)
+                .build()
+                .unwrap(),
+        );
+        for step in 0..5 {
+            let wind = [1., step as f32 * 0.25, 0.];
+            serial.step(wind);
+            parallel.step(wind);
+            assert_eq!(serial.birds(), parallel.birds());
+            assert_eq!(serial.peak_bucket(), parallel.peak_bucket());
+            for i in 0..12 {
+                if step == 0 || i % 3 == step % 3 {
+                    let neighbours = serial.grid.neighbours(serial.previous(), i);
+                    assert_eq!(serial.steering[i], neighbours.steering());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_collapsed_flock_has_bounded_work_and_finite_steering() {
+        let mut flock = Flock::new(4096, 42).unwrap();
+        flock.current.fill(bird(0., 0.));
+        flock.step(CALM);
+        assert_eq!(flock.peak_bucket(), 4096);
+        assert_eq!(
+            flock.grid.neighbours(flock.previous(), 0).weight,
+            BUCKET_LIMIT as f32
+        );
+        for bird in flock.birds() {
+            assert!(bird.position.into_iter().all(f32::is_finite));
+            assert!(bird.velocity.into_iter().all(f32::is_finite));
         }
     }
 
@@ -440,12 +594,18 @@ mod tests {
             flock
                 .current
                 .copy_from_slice(&[bird(0., gap), bird(0., -gap)]);
+            flock.lanes.fill([0.; 3]);
             flock.step(CALM);
             let [a, b] = flock.birds() else {
                 unreachable!()
             };
             assert!(a.position[1] > gap && b.position[1] < -gap);
-            assert_eq!(a.velocity[1], -b.velocity[1]);
+            // Non-coincident birds sample slightly different local winds.
+            if gap == 0. {
+                assert_eq!(a.velocity[1], -b.velocity[1]);
+            } else {
+                assert!((a.velocity[1] + b.velocity[1]).abs() < 0.005);
+            }
             assert_eq!(flock.previous(), &[bird(0., gap), bird(0., -gap)]);
         }
     }
@@ -456,6 +616,7 @@ mod tests {
         flock.current[0] = bird(-1.9, 0.);
         flock.current[1] = bird(1.9, 0.);
         flock.current[1].velocity[0] = -CRUISE;
+        flock.lanes.fill([0.; 3]);
         for _ in 0..12 {
             flock.step(CALM);
             let [a, b] = flock.birds() else {
@@ -501,8 +662,13 @@ mod tests {
         flock
             .current
             .copy_from_slice(&[bird(0., 0.), bird(0., SIGHT)]);
+        let mut alone = Flock::new(1, 4).unwrap();
+        alone.current[0] = bird(0., 0.);
+        alone.tick = flock.tick;
+        alone.lanes[0] = flock.lanes[0];
         flock.step(CALM);
-        assert_eq!(flock.birds()[0].velocity, [CRUISE, 0., 0.]);
+        alone.step(CALM);
+        assert_eq!(flock.birds()[0], alone.birds()[0]);
         flock.step([0., 5., 0.]);
         assert!(flock.birds()[0].velocity[1] > 0.);
     }
