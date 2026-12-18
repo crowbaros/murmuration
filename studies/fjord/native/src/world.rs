@@ -46,7 +46,7 @@ impl World {
         Self::from_tracks(pack.get("tracks.bin")?)
     }
 
-    fn from_tracks(tracks: &[u8]) -> Result<Self> {
+    pub fn from_tracks(tracks: &[u8]) -> Result<Self> {
         ensure!(tracks.len() == 246348, "incompatible flight tracks");
         ensure!(
             tracks

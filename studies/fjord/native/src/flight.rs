@@ -157,7 +157,8 @@ impl Flight {
                 self.paused = false;
             }
         }
-        if (matches!(key, '[' | ']' | '0') || self.schedule.cues.contains_key(&key))
+        if (matches!(key, '[' | ']' | '0' | 'n' | 'm' | 'c')
+            || self.schedule.cues.contains_key(&key))
             && let Some(bank) = &mut self.bank
         {
             bank.reanchor();
@@ -168,4 +169,34 @@ impl Flight {
 
 fn rate(gentle: bool) -> f64 {
     if gentle { 0.48 } else { 1.0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn changing_comfort_during_a_paused_stillness_keeps_every_pose() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let options = Options::try_parse_from([
+            "fjord", "watch", "--flock", "128", "--cue", "still", "--at", "10.1", "--paused",
+        ])
+        .unwrap();
+        let mut flight = Flight::new(&options, &world, 8192).unwrap();
+        let picture = |flight: &mut Flight| {
+            assert!(flight.paused);
+            let shot = flight.picture([1920, 1080], flight.elapsed());
+            flight.scene(&world, &shot).unwrap();
+            assert!(!flight.instances().is_empty());
+            (flight.steering_tick(), flight.instances().to_vec())
+        };
+        let (tick, poses) = picture(&mut flight);
+        for key in ['n', 'n', 'm', 'm', 'c', 'c'] {
+            assert!(flight.handle(key));
+            let (now, current) = picture(&mut flight);
+            assert_eq!(now, tick, "clock advanced on {key}");
+            assert!(poses == current, "steering moved on {key}");
+        }
+    }
 }
