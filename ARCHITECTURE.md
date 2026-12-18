@@ -40,6 +40,8 @@ The host keeps the sole writer open while playback is eligible. Close it on dism
 
 Base should pin a tested release and the matching Fjord pack by version and digest. [Offline staging](studies/fjord/native/README.md#stage-a-tested-pair) checks a private copy against a trusted build record, tests cancellation before playback and writes the two pins last. Stage updates, verify them and keep a working pair available for rollback. Ship integration tests with the adapter in CrowbarOS. A compatible renderer upgrade should require only a pin change. No checkout nesting or implicit fetch of the latest branch.
 
+A CrowbarOS release uses the [Void build path](studies/fjord/native/README.md#build) with the same Void sysroot that supplies Base's libraries. The build uses that root's linker, headers and pkg-config files, then checks the dynamic loader, directly linked libraries and glibc symbol ceiling before it produces a release artifact. A normal host build remains useful for standalone playback, but it is not a CrowbarOS release until it passes the Void check.
+
 ## One world, several views
 
 Use a fixed simulation step with a monotonic clock. At each step, sample weather and wind, update the spatial index, steer the flock and advance the current formation. Publish a consistent pair of time samples. Each display interpolates for its own presentation time. Moving a view or changing its refresh rate must leave the world’s speed unchanged.

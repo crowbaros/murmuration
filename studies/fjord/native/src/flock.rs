@@ -82,6 +82,7 @@ pub struct Flock {
     workers: Option<rayon::ThreadPool>,
     tick: u64,
     phase: u32,
+    rising: bool,
 }
 
 impl Flock {
@@ -145,8 +146,10 @@ impl Flock {
                         let lag = random.signed().max(0.).powi(6);
                         [
                             x * 1.42 + y * 0.73 - 16. * lag + 2.4 * random.signed(),
-                            y + 14. * bow + 0.54 * z + 1.7 * random.signed(),
-                            ALTITUDE + z * width + 9. * bow - 0.27 * y + 3. * random.signed()
+                            // Keep the bank shallow in camera depth. A broad 3-D volume
+                            // projects as separate islands from the low shore camera.
+                            0.48 * y + 8. * bow + 0.32 * z + 0.95 * random.signed(),
+                            ALTITUDE + z * width + 7. * bow - 0.12 * y + 2. * random.signed()
                                 - 6. * lag,
                         ]
                     } else {
@@ -156,8 +159,8 @@ impl Flock {
                 },
                 velocity: [
                     CRUISE + random.signed() * 2.,
-                    random.signed() * 3.,
-                    random.signed() * 1.5,
+                    random.signed() * if rising { 1.5 } else { 3. },
+                    random.signed() * if rising { 0.75 } else { 1.5 },
                 ],
                 wing_phase: (random.signed() + 1.) * (TAU / 2.),
             })
@@ -185,6 +188,7 @@ impl Flock {
             grid: Grid::new(count, width.next_power_of_two().max(4)),
             tick: 0,
             phase: 0,
+            rising,
         })
     }
 
@@ -264,20 +268,29 @@ impl Flock {
         let (coast, course) = self.feeding_ground(seconds);
         // At high density, stagger neighbour sampling across three ticks.
         // Even two birds at the speed limit close at most 2 m between
-        // samples, leaving the inner 1.5 m avoidance zone inside sight.
+        // samples, leaving the configured avoidance zone inside sight.
         let refresh = !stagger || self.tick == 0;
+        // The authored CPU flock benefits from local attraction. The rising
+        // bank keeps its broad lanes instead, using only a light attraction
+        // so the live stream does not collapse into separate clumps.
+        let spacing = if self.rising { 2.2 } else { SPACING };
+        let cohesion_gain = if self.rising { 0.12 } else { 0.75 };
+        let lane_radius = if self.rising { 0. } else { 15. };
         let lane = (self.tick % 3) as usize;
         let step = |(id, (next, social)): (usize, (&mut Bird, &mut Vector))| {
             if refresh || id % 3 == lane {
-                *social = self.grid.neighbours(&self.current, id).steering();
+                *social = self
+                    .grid
+                    .neighbours(&self.current, id, spacing)
+                    .steering(cohesion_gain);
             }
             let bird = self.current[id];
             let [across, depth, height] = self.lanes[id];
             let centre = add_scaled(coast, [across, depth, 0.], 1.);
             let [x, y, _] = difference(centre, bird.position);
             let offset = [x, y, 0.];
-            let correction = difference(offset, limit(offset, 15.));
-            let target = add_scaled(course, correction, 0.21);
+            let correction = difference(offset, limit(offset, lane_radius));
+            let target = add_scaled(course, correction, if self.rising { 0.55 } else { 0.21 });
             let [dx, dy, _] = difference(target, bird.velocity);
             let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
             let force = add_scaled(force, [0., 0., height], 0.12);
@@ -433,7 +446,7 @@ impl Grid {
         }
     }
 
-    fn neighbours(&self, birds: &[Bird], id: usize) -> Neighbours {
+    fn neighbours(&self, birds: &[Bird], id: usize, spacing: f32) -> Neighbours {
         let bird = birds[id];
         let [x, y, z] = cell(bird.position);
         let mut local = Neighbours::default();
@@ -447,7 +460,7 @@ impl Grid {
                         } else {
                             (bird, birds[other], 1.)
                         };
-                        if let Some(pair) = Neighbours::pair(a, b) {
+                        if let Some(pair) = Neighbours::pair(a, b, spacing) {
                             local.add(pair, sign);
                         }
                     });
@@ -474,7 +487,7 @@ impl Neighbours {
         self.separation = add_scaled(self.separation, pair.separation, sign);
     }
 
-    fn pair(bird: Bird, other: Bird) -> Option<Self> {
+    fn pair(bird: Bird, other: Bird, spacing: f32) -> Option<Self> {
         let offset = difference(other.position, bird.position);
         let squared = dot(offset, offset);
         if squared >= SIGHT * SIGHT {
@@ -493,9 +506,9 @@ impl Neighbours {
             offset
         };
         let distance_sq = dot(closest, closest);
-        if distance_sq < SPACING * SPACING {
+        if distance_sq < spacing * spacing {
             if distance_sq > 1e-8 {
-                let strength = 1. - SPACING / distance_sq.sqrt();
+                let strength = 1. - spacing / distance_sq.sqrt();
                 separation = closest.map(|x| x * strength);
             } else {
                 // On a collision course, turn across the line of approach.
@@ -503,9 +516,9 @@ impl Neighbours {
                 let side = [relative[1], -relative[0], 0.];
                 let length = dot(side, side).sqrt();
                 separation = if length > 1e-5 {
-                    side.map(|x| x * (SPACING / length))
+                    side.map(|x| x * (spacing / length))
                 } else {
-                    [0., SPACING, 0.]
+                    [0., spacing, 0.]
                 };
             }
         }
@@ -517,14 +530,14 @@ impl Neighbours {
         })
     }
 
-    fn steering(&self) -> Vector {
+    fn steering(&self, cohesion_gain: f32) -> Vector {
         // Smoothly fade the influence of a last, distant neighbour. Close
         // avoidance remains strong even when the whole bank is in range.
         let alignment = self.alignment.map(|v| v * (2. / (2.4 + self.weight)));
         let social = add_scaled(
             limit(alignment, 9.),
             self.cohesion,
-            0.75 / (1. + self.weight),
+            cohesion_gain / (1. + self.weight),
         );
         add_scaled(social, self.separation, 14.)
     }
@@ -618,13 +631,13 @@ mod tests {
             let mut all = Neighbours::default();
             for (j, &other) in birds.iter().enumerate() {
                 if i != j
-                    && let Some(pair) = Neighbours::pair(bird, other)
+                    && let Some(pair) = Neighbours::pair(bird, other, SPACING)
                 {
                     all.add(pair, 1.);
                 }
             }
-            let actual = flock.grid.neighbours(&birds, i).steering();
-            assert!(length(difference(actual, all.steering())) < 1e-4);
+            let actual = flock.grid.neighbours(&birds, i, SPACING).steering(0.75);
+            assert!(length(difference(actual, all.steering(0.75))) < 1e-4);
         }
     }
 
@@ -647,8 +660,8 @@ mod tests {
             assert_eq!(serial.peak_bucket(), parallel.peak_bucket());
             for i in 0..12 {
                 if step == 0 || i % 3 == step % 3 {
-                    let neighbours = serial.grid.neighbours(serial.previous(), i);
-                    assert_eq!(serial.steering[i], neighbours.steering());
+                    let neighbours = serial.grid.neighbours(serial.previous(), i, SPACING);
+                    assert_eq!(serial.steering[i], neighbours.steering(0.75));
                 }
             }
         }
@@ -798,7 +811,7 @@ mod tests {
         flock.step(CALM);
         assert_eq!(flock.peak_bucket(), 4096);
         assert_eq!(
-            flock.grid.neighbours(flock.previous(), 0).weight,
+            flock.grid.neighbours(flock.previous(), 0, SPACING).weight,
             BUCKET_LIMIT as f32
         );
         for bird in flock.birds() {
@@ -891,6 +904,41 @@ mod tests {
         assert_eq!(flock.birds()[0], alone.birds()[0]);
         flock.step([0., 5., 0.]);
         assert!(flock.birds()[0].velocity[1] > 0.);
+    }
+
+    #[test]
+    fn rising_bank_keeps_nearby_lanes_from_collapsing() {
+        let mut flock = Flock::rising(2, 42).unwrap();
+        let left = bird(0., 0.);
+        let right = bird(3., 0.);
+        flock.current.copy_from_slice(&[left, right]);
+        flock.previous.copy_from_slice(&[left, right]);
+        flock.lanes.copy_from_slice(&[[0., 0., 0.], [3., 0., 0.]]);
+        for _ in 0..30 {
+            flock.step(CALM);
+        }
+        let gap = length(difference(
+            flock.birds()[0].position,
+            flock.birds()[1].position,
+        ));
+        assert!(gap > 2.9, "nearby lanes collapsed to {gap:.3} m");
+    }
+
+    #[test]
+    fn rising_bank_starts_as_a_shallow_camera_facing_ribbon() {
+        let flock = Flock::rising(1024, 9801).unwrap();
+        let (low, high) = flock
+            .birds()
+            .iter()
+            .map(|bird| bird.position[1])
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), depth| {
+                (low.min(depth), high.max(depth))
+            });
+        assert!(
+            high - low < 40.,
+            "rising bank depth spread is {:.1} m",
+            high - low
+        );
     }
 
     #[test]
