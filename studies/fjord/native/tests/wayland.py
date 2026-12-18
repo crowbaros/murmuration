@@ -136,6 +136,7 @@ def idle_sessions(binary, pack, dest, env, sway, visible, press):
         player.stdin.close()
     assert "outputs=" not in reports() and "frame=" not in reports()
 
+    assert not state.exists(), "cancelled startup wrote a checkpoint"
     steps = 0
     for action in ("stop", "eof", "unexpected", "key"):
         with session(action) as (player, reports):

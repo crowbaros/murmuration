@@ -86,6 +86,8 @@ Launch `fjord watch --desktop-v1` directly with a fresh anonymous pipe for stdin
 
 Both profiles enable [adaptive detail](#background-detail) and [spanning](#compose). Use `eco` for a 30 fps cap or `balanced` for 60. All four settings are required and take `0` or `1`. In order they select the fixed camera, gentle choreography, dim light and ordinary flight without spectacles. The camera setting has no desktop lock meaning. Geometry comes from Wayland.
 
+For idle sessions, the player opens the weather checkpoint after graphics preparation and a fresh cancellation check. Reap the previous process before starting another one with the same state directory. The single-writer lock rejects overlapping visits to the same pack and seed.
+
 Input already waiting at launch, a malformed or incomplete start, timeout or a closed pipe cannot start playback. A protocol error or startup failure can produce a nonzero exit. Treat every exit as final. Input in the windows dismisses the player as in `--idle`. The [host](../../../ARCHITECTURE.md#desktop-idle-session-v1) must also cancel on activity, lock, display sleep or suspend. Pipe cancellation wakes a waiting event loop. Synchronous pack and graphics work can take time to return, and an already submitted frame can still arrive. Never wait for the player to exit before securing or blanking the desktop.
 
 ### From the ledge

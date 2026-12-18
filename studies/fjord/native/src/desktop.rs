@@ -33,8 +33,21 @@ pub fn start(options: &mut Options) -> Result<bool> {
 }
 
 fn signalled(pipe: &impl AsFd, timeout: Option<Duration>) -> Result<bool> {
-    let timeout = timeout.map(TryInto::try_into).transpose()?;
-    Ok(poll(&mut [PollFd::new(pipe, PollFlags::IN)], timeout.as_ref())? != 0)
+    Ok(wait_for_signal(timeout, |remaining| {
+        let ts = remaining
+            .map(TryInto::try_into)
+            .transpose()
+            .map_err(|_| rustix::io::Errno::OVERFLOW)?;
+        poll(&mut [PollFd::new(pipe, PollFlags::IN)], ts.as_ref()).map(|n| n != 0)
+    })?)
+}
+
+fn wait_for_signal(
+    timeout: Option<Duration>,
+    mut attempt: impl FnMut(Option<Duration>) -> rustix::io::Result<bool>,
+) -> rustix::io::Result<bool> {
+    let start = Instant::now();
+    rustix::io::retry_on_intr(|| attempt(timeout.map(|t| t.saturating_sub(start.elapsed()))))
 }
 
 fn receive(pipe: &impl AsFd, options: &mut Options, timeout: Duration) -> Result<bool> {
@@ -48,7 +61,10 @@ fn receive(pipe: &impl AsFd, options: &mut Options, timeout: Duration) -> Result
             "desktop start timed out"
         );
         // Read directly from the fd. Buffered stdin could hide a queued cancellation.
-        let n = read(pipe, &mut buf[len..])?;
+        let n = match read(pipe, &mut buf[len..]) {
+            Err(rustix::io::Errno::INTR) => continue,
+            result => result?,
+        };
         if n == 0 {
             return Ok(false);
         }
@@ -98,9 +114,15 @@ pub fn cancelled(options: &Options) -> bool {
 }
 
 pub fn wake_on_stop(proxy: EventLoopProxy<()>) -> Result<()> {
-    std::thread::Builder::new().spawn(move || {
-        let _ = signalled(&stdin(), None);
+    watch(stdin(), move || {
         let _ = proxy.send_event(());
+    })
+}
+
+fn watch(pipe: impl AsFd + Send + 'static, wake: impl FnOnce() + Send + 'static) -> Result<()> {
+    std::thread::Builder::new().spawn(move || {
+        let _ = signalled(&pipe, None);
+        wake();
     })?;
     Ok(())
 }
@@ -128,6 +150,53 @@ mod tests {
             ])
             .unwrap();
         Options::from_arg_matches(&matches).unwrap()
+    }
+
+    #[test]
+    fn interrupted_waits_keep_the_original_budget() {
+        for timeout in [None, Some(Duration::ZERO), Some(Duration::from_secs(5))] {
+            let mut count = 0;
+            let ready = wait_for_signal(timeout, |remaining| {
+                if count == 0 {
+                    count += 1;
+                    std::thread::sleep(Duration::from_millis(5));
+                    return Err(rustix::io::Errno::INTR);
+                }
+                if let Some(t) = timeout {
+                    assert!(remaining.unwrap() <= t.saturating_sub(Duration::from_millis(4)));
+                } else {
+                    assert!(remaining.is_none());
+                }
+                Ok(true)
+            });
+            assert_eq!(ready, Ok(true));
+        }
+        assert_eq!(
+            wait_for_signal(None, |_| Err(rustix::io::Errno::BADF)),
+            Err(rustix::io::Errno::BADF)
+        );
+    }
+
+    #[test]
+    fn a_byte_or_eof_wakes_a_waiting_player_without_a_frame_or_monitor_scan() {
+        for eof in [false, true] {
+            let (reader, mut writer) = pipe().unwrap();
+            let (send, receive) = std::sync::mpsc::channel();
+            watch(reader, move || {
+                send.send(()).unwrap();
+            })
+            .unwrap();
+            assert!(matches!(
+                receive.recv_timeout(Duration::from_millis(15)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ));
+            if eof {
+                drop(writer);
+            } else {
+                writer.write_all(b"!").unwrap();
+            }
+            receive.recv_timeout(Duration::from_secs(2)).unwrap();
+        }
     }
 
     #[test]

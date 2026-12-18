@@ -42,19 +42,25 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let outputs = (options.span || options.fullscreen)
         .then(|| Outputs::new(events.owned_display_handle()))
         .transpose()?;
-    let season = options
-        .state
-        .as_deref()
-        .map(|dir| {
-            crate::season::Season::open(
-                dir,
-                &pack.hash,
-                options.seed,
-                options.paused,
-                options.gentle,
-            )
-        })
-        .transpose()?;
+    let pack_hash = pack.hash.clone();
+    let restore = || {
+        options
+            .state
+            .as_deref()
+            .map(|dir| {
+                crate::season::Season::open(
+                    dir,
+                    &pack_hash,
+                    options.seed,
+                    options.paused,
+                    options.gentle,
+                )
+            })
+            .transpose()
+    };
+    // Standalone playback checks for an existing writer before preparing
+    // graphics. Idle startup can still be withdrawn while graphics load.
+    let mut season = if options.desktop_v1 { None } else { restore()? };
     if desktop::cancelled(&options) {
         return Ok(());
     }
@@ -62,7 +68,6 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let before = Instant::now();
     let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
     let prepared = before.elapsed();
-    let pack_hash = pack.hash.clone();
     drop(pack);
     if options.stats {
         eprintln!(
@@ -74,6 +79,9 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     if desktop::cancelled(&options) {
         return Ok(());
+    }
+    if options.desktop_v1 {
+        season = restore()?;
     }
     let flight = Flight::new(&options, &world, renderer.limit)?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
@@ -585,6 +593,10 @@ impl Player {
         } else {
             None
         };
+        if desktop::cancelled(&self.options) {
+            events.exit();
+            return Ok(());
+        }
         if let Some(audio) = &self.audio
             && audio.available()
         {
