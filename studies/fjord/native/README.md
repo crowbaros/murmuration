@@ -31,6 +31,23 @@ The `FJORD01` container starts with the eight bytes `FJORD01\n`, a little-endian
 
 Version 2 requires the world ID `murmuration.fjord`, pack version `1`, exactly the capability `fjord.v1`, an empty dependency list and every name in [the inventory](fjord.assets) exactly once. The pack retains original art credits, treatment, and the source records for the [landscape](../inputs/files.json) and [Moon](../inputs/lunar.json). The `licence` field covers original art where rights exist. Third-party contributions retain the terms in their source records. Attribution links are inert text. No network service, executable extension or external dependency is involved. Use `fjord inspect --pack Fjord.pack` to read the checked manifest offline. A usable installation still needs a trusted whole-file digest and matching player.
 
+### Stage a tested pair
+
+Use [stage.py](stage.py) on the native Linux build host, with Python 3.11+, the matching Rust toolchain including its documentation, and the offline Cargo registry cache. Start from a **trusted build record** obtained separately from the files being checked. A locally computed digest alone cannot establish where an executable came from.
+
+For the [18 December test build](evidence/pair/2026-12-18.json), set `PLAYER` and `PACK` to the two measured files. Run in this directory with a new destination under private storage.
+
+```sh
+python3 -B stage.py evidence/pair/2026-12-18.json "$PLAYER" "$PACK" "$DESTINATION"
+(cd "$DESTINATION" && sha256sum --strict -c pair.sha256)
+```
+
+The player was built at [13c3d20](https://github.com/crowbaros/murmuration/commit/13c3d20329db3a3a10e0c3b8fbe799942a7048b8). Only the native README changed between that revision and the [merged player](https://github.com/crowbaros/murmuration/commit/83014bb52dc32d4000ac088a631376669a587965). Executable bytes can vary across builds. For another build, test it with the intended pack and record its source commit, native target, compiler version, registry package count and the three SHA-256 digests in the same format. Count non-root packages from `cargo metadata --offline --locked --format-version 1 --filter-platform TARGET` on this single-crate project. Keep earlier records and working directories for rollback.
+
+Staging checks the lockfile and both copies before it runs the player. It reads the adjacent pack with `inspect`, saves the checked manifest and art credits in `Fjord.json`, waits for the [desktop greeting](#desktop-idle-session-v1) and closes the pipe before playback. The new directory also keeps the source record, code licence, lockfile, Rust library copyright and [dependency notices](notices.py). The last step publishes `pair.sha256` in the order `fjord`, `Fjord.pack`. An existing directory is never replaced. Discard any interrupted staging directory without the completed pins. Installation, permissions and activation belong to the host.
+
+The private test copy contains 91,263,195 bytes across nine files, including the 20,458,248-byte player and 67,491,823-byte pack. Staging matched all 172 registry archives to the lockfile, including build tools. It retained nested notices for QuickJS, WebP and the Wayland protocols, used the same-version rquickjs licence for its core and system crates, and included Apache 2.0 terms for spirv and profiling. The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names the authors and declares MIT. Its archive lacks a separate wrapper notice. The test copy includes the manifest credits and standard terms. **Confirm wrapper attribution and review the complete package before redistribution.** Keep the build and private notices out of Git. See [asset rights](../../../ASSETS.md).
+
 ## Watch
 
 Without a cue, the player picks up the inlet clock. A cue can stage a local event or choose a lens and starting time. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.

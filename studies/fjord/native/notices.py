@@ -1,0 +1,101 @@
+"""Collect private review copies of notices from the offline, locked build."""
+
+import hashlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import tarfile
+import tomllib
+from pathlib import Path
+
+NOTICE = re.compile(
+    "licen[cs]e|copying|copyright|unlicense|notice|authors|patents", re.IGNORECASE
+)
+REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def read_crate(path, expected):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"wrong registry digest for {path.name}")
+    texts = {}
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        for member in archive:
+            if member.isfile() and NOTICE.match(Path(member.name).name):
+                texts[member.name] = archive.extractfile(member).read()
+    return texts
+
+
+def inventory(packages, locked, rust):
+    """Keep nested notices too, including QuickJS, WebP and Wayland protocols."""
+    texts = {}
+    for pkg in packages:
+        name, version = pkg["name"], pkg["version"]
+        if pkg["source"] != REGISTRY or not pkg["license"]:
+            raise ValueError(f"review source and licence for {name}")
+        package = f"{name}-{version}"
+        source = Path(pkg["manifest_path"]).parent
+        cache = source.parents[2] / "cache" / source.parent.name
+        checksum = locked[name, version]
+        copies = read_crate(cache / f"{package}.crate", checksum)
+        if not any(Path(key).parent == Path(package) for key in copies):
+            if name in ("profiling", "spirv") and "Apache-2.0" in pkg["license"]:
+                copies[f"{package}/Apache-2.0"] = (
+                    rust / "licenses/Apache-2.0.txt"
+                ).read_bytes()
+            elif name in ("rquickjs-core", "rquickjs-sys"):
+                copies[f"{package}/MIT"] = texts[f"rquickjs-{version}/LICENSE"]
+            elif package == "libwebp-sys-0.9.6":
+                credits = ", ".join(pkg["authors"])
+                copies[f"{package}/wrapper"] = (
+                    f"Manifest authors: {credits}\n"
+                    "MIT declared. Confirm wrapper attribution before redistribution.\n"
+                ).encode() + (rust / "licenses/MIT.txt").read_bytes()
+            else:
+                raise ValueError(f"review missing notice for {package}")
+        texts[package] = (
+            f"https://crates.io/crates/{name}/{version}\n"
+            f"SHA-256 {checksum}\n{pkg['license']}\n"
+        ).encode()
+        texts.update(copies)
+    return texts
+
+
+def collect(here, record, folder):
+    def output(*args):
+        return subprocess.check_output(args, cwd=here, text=True).strip()
+
+    compiler = output("rustc", "-vV").splitlines()
+    if compiler[0] != record["compiler"] or f"host: {record['target']}" not in compiler:
+        raise ValueError("use the compiler and standard library from the build")
+    rust = Path(output("rustc", "--print", "sysroot")) / "share/doc/rust"
+    graph = json.loads(
+        output(
+            "cargo",
+            "metadata",
+            "--offline",
+            "--locked",
+            "--format-version",
+            "1",
+            "--filter-platform",
+            record["target"],
+        )
+    )
+    packages = sorted(
+        (p for p in graph["packages"] if p["id"] != graph["resolve"]["root"]),
+        key=lambda p: (p["name"], p["version"]),
+    )
+    locked = {
+        (p["name"], p["version"]): p["checksum"]
+        for p in tomllib.loads((here / "Cargo.lock").read_text())["package"]
+        if p.get("source") == REGISTRY
+    }
+    if not packages or len(packages) != record["registry_packages"]:
+        raise ValueError("unexpected registry package count")
+    texts = inventory(packages, locked, rust)
+    with (folder / "THIRD-PARTY.txt").open("wb") as out:
+        for label, body in texts.items():
+            out.write(f"\n===== {label} =====\n\n".encode() + body + b"\n")
+    shutil.copyfile(rust / "COPYRIGHT-library.html", folder / "COPYRIGHT-library.html")
