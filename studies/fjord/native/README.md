@@ -98,24 +98,14 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 ### A steering flock
 
-```sh
-./fjord watch --flock 2048 --moment 383600 --weather fair --natural
-./fjord watch --flock 2048 --moment 383600 --weather fair --natural --locked
-```
-
-Watch the [bank lift from the trees](evidence/flight/lift.mp4), or [stay on the shore](evidence/flight/shore.mp4). The leading birds turn towards the snow while the last ones are still low over the trees. Both eight-second SDR clips use those settings with seed 9801. The Vulkan player recorded them offline at 1280 × 720, 30 fps. FFmpeg encoded H.264 with libx264 at CRF 18 to preserve the distant birds. See the [credits](#credits) and [checksums](evidence/flight/SHA256SUMS).
-
-Run beside the `Fjord.pack` from [Build](#build) to record the same 240 frames. Add `--locked` to the player command and change the filename to `shore.mp4` for the shore view. The checksums identify the published clips, encoded with FFmpeg 9.1 and x264 0.165.3222. Other encoders and versions can produce different bytes.
+Watch [the turn over the ridge](evidence/flight/2026-12-19/turn.mp4) or [the same flight from shore](evidence/flight/2026-12-19/shore.mp4). The front turns back while the tail is still heading out. Follow the birds low over the rock as the upper group climbs into the clouds. The two streams meet again in the pale sky. Both offline clips begin seven seconds into this flight.
 
 ```sh
-./fjord record --size 1280x720 --fps 30 --frames 240 \
-  --moment 383600 --flock 2048 --weather fair --seed 9801 --natural \
-  | ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 30 -i - \
-    -c:v libx264 -threads 6 -crf 18 -preset slow \
-    -filter:v 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' \
-    -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-    -movflags faststart -map_metadata -1 lift.mp4
+./fjord watch --flock 2048 --moment 383600 --weather clearing --seed 9801 --natural
+./fjord watch --flock 2048 --moment 383600 --weather clearing --seed 9801 --natural --locked
 ```
+
+See the [capture instructions, credits and twenty-minute framing survey](evidence/flight/2026-12-19/README.md). The earlier eight-second studies of [the lift](evidence/flight/lift.mp4) and [the shore](evidence/flight/shore.mp4) show the original steering bank in fair weather. Use the [earlier player and recording instructions](https://github.com/crowbaros/murmuration/tree/83014bb52dc32d4000ac088a631376669a587965/studies/fjord/native#a-steering-flock) with those [checksums](evidence/flight/SHA256SUMS).
 
 `--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. The Witness, passing families and formations keep their authored paths. The bank fades back to leave a clear silhouette, holds still with the others in The Stillness and disappears during The Last Bird. It keeps steering out of view. Gentle mode slows the whole flight and keeps the requested steering count.
 
@@ -362,7 +352,7 @@ Add `--desktop-v1-only` to the Wayland command for just the private pipe tests. 
 
 The reference test checks nineteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This comparison runs with the steering bank off.
 
-The [steering check](tests/steering.py) needs OpenCV and NumPy. It compares sampled paths at 1, 30 and 60 fps, follows individual birds across a panel join, and compares rendered pixels along that seam. At their peaks, The Great Crow, The Eclipse, The Passage, Leviathan and The Awakening must match the original study pixel for pixel. It also checks the empty inlet during The Last Bird and the frozen poses in The Stillness. Physical display timing, HDR and desktop policy require separate checks. See the [measurement plan](../../../PERFORMANCE.md).
+The [steering check](tests/steering.py) needs OpenCV and NumPy. It follows individual birds out and back across a virtual panel join. It compares sampled paths at 1 and 30 fps through 28 seconds, checks the first three seconds against 60 fps and compares rendered pixels at the opening seam. At their peaks, The Great Crow, The Eclipse, The Passage, Leviathan and The Awakening must match the original study pixel for pixel. It also checks the empty inlet during The Last Bird and the frozen poses in The Stillness. Physical display timing, HDR and desktop policy require separate checks. See the [measurement plan](../../../PERFORMANCE.md).
 
 ## Persistent weather and clock
 
