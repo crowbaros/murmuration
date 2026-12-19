@@ -629,13 +629,23 @@ void main() {
     float driving = .816 - .704 * smoothstep(.19, .68, slow);
     float lift = 0.;
 #ifdef STEERING_BANK
+    float glide = 0.;
     if (live) {
-        // Individual birds spread their wings at slightly different pitches.
-        // A descending wing catches the sky as its stroke flattens.
-        float glide = smoothstep(.2, 4.8, -speed.z + 1.65 * slow - 1.85 * h.z);
+        // Even in the same downdraft a few crows take a short stroke
+        // to adjust their course while their neighbours ride the air.
+        float descent = smoothstep(.5, 5., -speed.z + 1.45 * slow - 1.75 * h.z);
         float climb = smoothstep(.5, 4., speed.z);
-        driving = mix(mix(driving, .84, .8 * climb), .035, glide);
-        lift = mix(.16 * smoothstep(.18, .88, abs(bank)), .55, glide);
+        float correction = smoothstep(.1, .71, -slow + .38 * (h.z - .5));
+        driving = mix(mix(driving, .84, .8 * climb), .07 + .12 * h.y + .57 * correction, descent);
+        glide = 1. - smoothstep(.23, .78, driving);
+        lift = mix(.16 * smoothstep(.18, .88, abs(bank)), .55, descent * glide);
+
+        // Raise the breast in a descent. Turn around the wing axis so
+        // the tips, bill and tail agree on the bird's angle to the air.
+        float pitchUp = descent * (.11 + .11 * h.z);
+        vec3 ahead = fwd * cos(pitchUp) + axis * sin(pitchUp);
+        axis = axis * cos(pitchUp) - fwd * sin(pitchUp);
+        fwd = ahead;
     }
 #endif
     if (int(uWind.y) == 0 && int(uShape.x) != 7) {
@@ -647,6 +657,17 @@ void main() {
     }
     float stroke, wrist, fold;
     wingBeat(beat, driving, stroke, wrist, fold);
+#ifdef STEERING_BANK
+    if (live) {
+        // Each bird holds its wrists at a different height. Sweep
+        // the outer primaries back as the wings settle.
+        float angle = .54 * (h.y - .5) + .19 * slow;
+        float camber = .14 + .22 * h.z;
+        stroke += glide * (angle + camber);
+        wrist += glide * (angle - camber);
+        fold += glide * (.12 + .19 * h.x);
+    }
+#endif
     wingA = vec4(spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, false),
                  spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, true));
     wingB = vec4(spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, false),
@@ -658,6 +679,19 @@ void main() {
     wingB.xy += spine.zw * .048;
     wingA.zw -= spine.zw * .113;
     wingB.zw -= spine.zw * .113;
+#ifdef STEERING_BANK
+    if (live) {
+        // Let one wing ride higher, fan the tail and trim it into the turn.
+        vec2 reach = spine.zw * glide * (.065 + .09 * h.z);
+        vec2 trim = glide * size * axis.xz * (.12 * bank + .11 * (h.y - h.z));
+        wingA -= vec4(.49 * trim, trim);
+        wingB += vec4(.49 * trim, trim);
+        wingA.xy += reach;
+        wingB.xy += reach;
+        spine.xy += glide * size * (.056 * fwd.xz + .074 * bank * lateral.xz - .052 * axis.xz);
+        bill.xy *= 1. + (.26 + .34 * h.y) * glide;
+    }
+#endif
 #endif
     float ventral = abs(dot(axis, vec3(0., 1., .159)));
     float sheen = .5 + .5 * sin(.54 * p.x + .061 * p.z + .71 * p.y + phaseTime * .54);
