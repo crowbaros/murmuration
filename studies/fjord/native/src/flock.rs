@@ -73,12 +73,21 @@ pub struct Bird {
     pub wing_phase: f32,
 }
 
+// Stable differences between birds. Keep these separate from the two
+// motion samples and out of the original density trial.
+#[derive(Clone, Copy, Default)]
+struct Gait {
+    pace: f32,
+    leeway: f32,
+}
+
 pub struct Flock {
     current: Vec<Bird>,
     previous: Vec<Bird>,
     grid: Grid,
     steering: Vec<Vector>,
     lanes: Vec<Vector>,
+    gaits: Vec<Gait>,
     orbit_scale: f32,
     workers: Option<rayon::ThreadPool>,
     tick: u64,
@@ -190,7 +199,23 @@ impl Flock {
             .fold(0., f32::max);
         let orbit_scale = ((INLET_RADIUS - 12. - radius) / 152_f32.hypot(126.)).min(1.);
         ensure!(orbit_scale > 0., "bank exceeds inlet");
+        let gaits = if rising {
+            (0..count)
+                .map(|_| {
+                    // A few slower birds let the others get well ahead
+                    // before pulling back into their lane.
+                    let lag = random.signed().max(0.).powi(12);
+                    Gait {
+                        pace: 0.8 * random.signed() - lag,
+                        leeway: 18. * lag,
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(Self {
+            gaits,
             orbit_scale,
             workers,
             steering: vec![[0.; 3]; count],
@@ -317,8 +342,8 @@ impl Flock {
         // bank keeps its broad lanes instead, using only a light attraction
         // so the live stream does not collapse into separate clumps.
         let spacing = if self.rising { RISING_SPACING } else { SPACING };
-        let cohesion_gain = if self.rising { 0.12 } else { 0.75 };
-        let lane_radius = if self.rising { 0. } else { 15. };
+        let cohesion_gain = if self.rising { 0.18 } else { 0.75 };
+        let lane_radius = if self.rising { 1.5 } else { 15. };
         let stagger_lane = (self.tick % 3) as usize;
         let step = |(id, (next, social)): (usize, (&mut Bird, &mut Vector))| {
             if refresh || id % 3 == stagger_lane {
@@ -328,6 +353,7 @@ impl Flock {
                     .steering(cohesion_gain);
             }
             let bird = self.current[id];
+            let gait = self.gaits.get(id).copied().unwrap_or_default();
             let [across, depth, height] = self.lanes[id];
             let (lane, course) = match &turn {
                 Some(turn) => turn.lane(across, depth, course),
@@ -336,12 +362,12 @@ impl Flock {
             let centre = add_scaled(coast, lane, 1.);
             let [x, y, _] = difference(centre, bird.position);
             let offset = [x, y, 0.];
-            let correction = difference(offset, limit(offset, lane_radius));
+            let correction = difference(offset, limit(offset, lane_radius + gait.leeway));
             let target = add_scaled(course, correction, if self.rising { 0.55 } else { 0.21 });
             let [dx, dy, _] = difference(target, bird.velocity);
             let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
             let force = add_scaled(force, [0., 0., height], 0.12);
-            *next = bird.integrate(force, wind, wave, turn.as_ref());
+            *next = bird.integrate(force, wind, wave, turn.as_ref(), gait.pace);
         };
         if let Some(pool) = &self.workers {
             pool.install(|| {
@@ -378,30 +404,44 @@ struct Turn {
 impl Turn {
     fn lane(&self, across: f32, depth: f32, course: Vector) -> (Vector, Vector) {
         let [forward, inward] = self.heading;
+        // Curl the ribbon around the point. At heading θ the front
+        // leads by bend·sin²θ and the tail trails by the same angle.
+        // Differentiate that offset too, so the birds fly into the bend.
+        let bend = (0.007 * across).clamp(-0.8, 0.8);
+        let yaw = self.yaw * (1. + 2. * bend * forward * inward);
+        let (s, c) = (bend * inward * inward).sin_cos();
+        let (forward, inward) = (forward * c - inward * s, inward * c + forward * s);
         let x = across * forward - depth * inward;
         let y = across * inward + depth * forward;
-        ([x, y, 0.], add_scaled(course, [-y, x, 0.], self.yaw))
+        ([x, y, 0.], add_scaled(course, [-y, x, 0.], yaw))
     }
 
     // As the birds fly away from shore the outer edge finds the lift
     // first. A sloping boundary divides the rising air from the sheltered
     // route below. Membership follows position, so it can change in a gust.
-    fn lift(&self, position: Vector) -> f32 {
+    fn lift(&self, position: Vector, ripple: f32) -> f32 {
         let [x, y, z] = difference(position, self.coast);
-        let exposure = self.side * (self.side + 0.006 * x) * self.outward;
+        let exposure = (self.side * (self.side + 0.006 * x) + 0.0015 * y) * self.outward;
         let pressure = ((exposure - 0.34) / 0.48).clamp(0., 1.);
-        let branch = ((z + 5. + 0.05 * y) / 5.).clamp(-1., 1.);
+        let branch = ((z + 5. + 0.05 * y + 1.5 * ripple) / 6.).clamp(-1., 1.);
         pressure * pressure * (3. - 2. * pressure) * branch
     }
 }
 
 impl Bird {
-    fn integrate(self, social: Vector, wind: Vector, wave: [f32; 2], turn: Option<&Turn>) -> Self {
+    fn integrate(
+        self,
+        social: Vector,
+        wind: Vector,
+        wave: [f32; 2],
+        turn: Option<&Turn>,
+        pace: f32,
+    ) -> Self {
         let speed = dot(self.velocity, self.velocity).sqrt();
         let forward = self.velocity.map(|x| x / speed);
         // Relax towards cruising airspeed. Anticipate the edge of the inlet
         // and the water ahead so these turns share the same acceleration limit.
-        let target = add_scaled(wind, forward, CRUISE);
+        let target = add_scaled(wind, forward, CRUISE + pace);
         let mut force = add_scaled(social, difference(target, self.velocity), 0.6);
         let [x, y, z] = add_scaled(self.position, self.velocity, 3.);
         let ahead = [x, y, 0.];
@@ -426,14 +466,15 @@ impl Bird {
         let mut level = ALTITUDE + 16. * crest + 11. * swell;
         let mut beat = speed;
         if let Some(turn) = turn {
-            let lift = turn.lift(self.position);
+            let lift = turn.lift(self.position, crest - swell);
             // The upper stream swings wide. Keep some of the rolling
             // motion in both streams as the air carries them apart.
             force[0] += 1.75 * turn.side * lift;
-            level += 18. * lift - 0.5 * lift.abs() * (level - ALTITUDE);
+            level += 19. * lift - 0.45 * lift.abs() * (level - ALTITUDE);
             // Work harder into a climb. A dive adds ground speed even as
             // the wings settle into a glide. Keep phase moving forward.
             beat = CRUISE + 0.25 * (speed - CRUISE) + 0.7 * self.velocity[2].clamp(-4., 4.);
+            beat *= 1. + 0.13 * pace;
         }
         force[2] += (level - z) * 0.14 + (30. - z).max(0.) * 0.8;
         let shear = 1.3 * (swell - 0.65 * crest);
@@ -1113,6 +1154,43 @@ mod tests {
             }
         }
         panic!("no complete turn, opposing flight lasted {longest} ticks");
+    }
+
+    #[test]
+    fn the_lanes_curve_in_towards_the_point_and_unwind_on_the_crossing() {
+        let flock = Flock::rising(2048, 9801).unwrap();
+        let bend = std::f64::consts::FRAC_PI_2 * f64::from(flock.orbit_scale) / 0.067;
+        // At the point the tips have both curled back from the outside
+        // edge. Between headlands they stretch out into a ribbon again.
+        for (time, curved) in [(0., false), (bend, true), (2. * bend, false)] {
+            let (_, course, turn) = flock.feeding_ground(time);
+            let turn = turn.unwrap();
+            let [a, b] = [-45., 45.].map(|x| turn.lane(x, 0., course).0);
+            let bow = length(add_scaled(a, b, 1.)) / 2.;
+            if curved {
+                assert!(bow > 8. && a[0] < 0. && b[0] < 0., "bow {bow} m");
+            } else {
+                assert!(bow < 0.1, "bow {bow} m");
+            }
+        }
+    }
+
+    #[test]
+    fn birds_with_the_same_velocity_keep_individual_wing_rhythms() {
+        let mut flock = Flock::rising(64, 9801).unwrap();
+        for b in &mut flock.current {
+            b.velocity = [CRUISE, 0., 0.];
+            b.wing_phase = 0.;
+        }
+        flock.step(CALM);
+        let mut rates: Vec<_> = flock
+            .birds()
+            .iter()
+            .map(|b| b.wing_phase / (DT * TAU))
+            .collect();
+        rates.sort_by(f32::total_cmp);
+        assert!(rates[56] - rates[8] > 0.25, "cadences too close");
+        assert!(rates[0] > 2. && rates[63] < 4.);
     }
 
     #[test]
