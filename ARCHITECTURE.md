@@ -72,7 +72,9 @@ In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/s
 
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 
-The Witness and the spectacle banks still use the authored paths. The leading steering birds give way first as a figure gathers. The last few trail through the open sky. The launch order sets a separate 1.12-second dissolve for each bird and its shadow within a 14-second transition. The bank keeps flying out of sight for four seconds on either side of the peak, then returns in the same order. A cue leaves the flight path unchanged. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
+The Witness and the spectacle banks still use the authored paths. As a figure gathers, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition. For The Great Crow the steering birds wait until the approaching wing reaches the inlet, ten seconds before the peak. Over the next six seconds a diagonal sweep clears the lower birds and those nearest the incoming wing first. The sweep combines launch order with height and position across the inlet. Every panel sees the same edge.
+
+The bank keeps flying out of sight for four seconds on either side of the peak. On the way out of each formation the leaders return first over 14 seconds. The flight path stays the same throughout. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
 
 The longer-term direction for the full flock is below.
 

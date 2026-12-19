@@ -125,8 +125,8 @@ def main(binary, pack, output):
                 s[:4] for s in bank(b)["samples"]
             ]
 
-    # Survey the visibility feeding both silhouettes and shadows. The leading
-    # birds give way first and return first. Most birds keep a solid outline.
+    # Keep the bank solid until the arriving Great Crow reaches the inlet.
+    # Silhouettes and shadows share a shorter approach than the return.
     groups = trace(1, 36, "--cue", "great", "--at", "-8.4", count=64)
     for second, frame in enumerate(groups, -18):
         if abs(second) <= 4:
@@ -134,14 +134,28 @@ def main(binary, pack, output):
             continue
         state = bank(frame)["visibility"]
         assert sum(state.values()) == 64
-        if abs(second) == 18:
+        if second <= -10 or second == 18:
             assert state["full"] == 64
-        elif abs(second) == 11:
+        elif second == -7:
+            assert min(state.values()) > 0 and state["partial"] < 32
+        elif second == 11:
             assert min(state["full"], state["hidden"]) >= 24
             assert state["partial"] > 0
     for start in [groups[:14], reversed(groups[-14:])]:
         hidden = [bank(frame)["visibility"]["hidden"] for frame in start]
         assert hidden == sorted(hidden)
+
+    # The incoming edge is in the inlet, even when we move the camera
+    # or the join. Compare every common pose through the six-second sweep.
+    arrival = ["--cue", "great", "--at", "-0.4"]
+    wide = trace(30, 6, *arrival, count=64)
+    shore = trace(60, 6, *arrival, "--locked", *split, count=64)
+    for moving, fixed in zip(wide[:-1], shore[:-1:2], strict=True):
+        assert bank(moving)["visibility"] == bank(fixed)["visibility"]
+    for frame in (wide[-1], shore[-1]):
+        assert all(b["kind"] != 9 for b in frame["bands"])
+    hidden = [bank(frame)["visibility"]["hidden"] for frame in shore[:-1]]
+    assert hidden == sorted(hidden)
 
     pause = trace(12, 1, "--cue", "still", "--at", "9.1")
     positions = [bank(f)["samples"] for f in pause]

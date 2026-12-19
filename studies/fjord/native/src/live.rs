@@ -6,7 +6,7 @@ use fjord::{
     frame::STEERING_KIND,
     mesh::SCHOOL_STRIDE,
     weather::WeatherSample,
-    world::{Scene, World},
+    world::{BankCue, Scene, World},
 };
 use serde_json::json;
 use std::f32::consts::TAU;
@@ -128,7 +128,7 @@ impl Bank {
         self.advance(scene.air_time, |t| world.wind_with_weather(t, weather))?;
         // Keep steering through a formation or The Last Bird, omitting
         // uploads, draw calls and survey records together while hidden.
-        if scene.bank_fade >= 1. || scene.common["uSilence"] == 1 {
+        if scene.bank.fade >= 1. || scene.common["uSilence"] == 1 {
             self.instances.clear();
             return Ok(());
         }
@@ -148,7 +148,7 @@ impl Bank {
                 a,
                 b,
                 self.rolls[id],
-                visibility(self.order[id], scene.bank_fade as f32, scene.bank_returning),
+                (scene.bank, self.order[id]),
                 self.fraction as f32,
             );
         }
@@ -185,22 +185,36 @@ fn launch_order(birds: &[Bird]) -> Vec<f32> {
     order
 }
 
-fn visibility(order: f32, fade: f32, returning: bool) -> f32 {
-    if fade == 0. {
+fn visibility(cue: BankCue, order: f32, [x, _, z]: [f32; 3]) -> f32 {
+    if cue.fade == 0. {
         return 1.;
     }
-    // Keep most silhouettes solid as a formation gathers and disperses.
-    // Each bird takes 1.12 seconds of the fourteen-second cue.
-    const WIDTH: f32 = 0.08;
-    let rank = if returning { 1. - order } else { order };
-    let t = ((fade - rank * (1. - WIDTH)) / WIDTH).clamp(0., 1.);
+    let (rank, width) = if cue.approach != 0. {
+        // Clear the lower edge and the side nearest the incoming wing
+        // first. At 20 m/s even a bird flying up the diagonal cannot
+        // overtake this sweep and reappear during the six-second approach.
+        let across = (0.5 + (cue.approach * x + z - 70.) / 96.).clamp(0., 1.);
+        (0.65 * order + 0.35 * across, 0.125)
+    } else {
+        // Each bird takes 1.12 seconds of the fourteen-second cue.
+        (if cue.returning { 1. - order } else { order }, 0.08)
+    };
+    let t = ((cue.fade - rank * (1. - width)) / width).clamp(0., 1.);
     1. - t * t * (3. - 2. * t)
 }
 
 // Reuse the native school's five short vectors and one full-precision key.
 // Variation, velocity, phase, roll and visibility fit the short attributes. Keep
 // metres in the key so the two halves of a panorama agree at subpixel scale.
-fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, roll: Roll, visible: f32, f: f32) {
+fn instance(
+    dst: &mut [u8],
+    mut key: u32,
+    a: &Bird,
+    b: &Bird,
+    roll: Roll,
+    (cue, order): (BankCue, f32),
+    f: f32,
+) {
     let lerp = |a: f32, b: f32| a + (b - a) * f;
     let mut attributes = [0i16; 20];
     let mut metres = [-64f32, 545., 0.];
@@ -213,7 +227,7 @@ fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, roll: Roll, visibl
     let beat = a.wing_phase + (b.wing_phase - a.wing_phase).rem_euclid(TAU) * f;
     attributes[7] = (beat.rem_euclid(TAU) * 4096.).round() as i16;
     attributes[8] = (lerp(roll.previous, roll.current) * 32767.).round() as i16;
-    attributes[9] = (visible * 32767.).round() as i16;
+    attributes[9] = (visibility(cue, order, metres) * 32767.).round() as i16;
     dst[..40].copy_from_slice(bytemuck::cast_slice(&attributes));
     dst[40..].copy_from_slice(bytemuck::cast_slice(&metres));
 }
@@ -258,7 +272,7 @@ mod tests {
             // Hold the clock so only the formation cue can change the instance.
             let mut scene: Scene = serde_json::from_value(json!({
                 "common": {"uSilence": 0}, "cast": [], "flocks": [], "framed": false,
-                "bank_fade": fade, "bank_returning": returning
+                "bank": {"fade": fade, "returning": returning, "approach": 0}
             }))
             .unwrap();
             bank.append(&mut scene, &world, None).unwrap();
@@ -299,13 +313,51 @@ mod tests {
                 let mut previous = 1.;
                 for tick in 0..=14 * HZ {
                     let progress = tick as f32 / (14 * HZ) as f32;
-                    let left = visibility(rank, progress, false);
-                    let back = visibility(rank, 1. - progress, true);
+                    let cue = BankCue {
+                        fade: progress,
+                        ..Default::default()
+                    };
+                    let back_cue = BankCue {
+                        fade: 1. - progress,
+                        returning: true,
+                        ..cue
+                    };
+                    let left = visibility(cue, rank, [0.; 3]);
+                    let back = visibility(back_cue, rank, [0.; 3]);
                     assert!((0.0..0.023).contains(&(previous - left)));
                     assert!((left + back - 1.).abs() < 0.00001);
                     previous = left;
                 }
                 assert_eq!(previous, 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn birds_cannot_outfly_the_approaching_wing() {
+        for approach in [-1., 1.] {
+            let mut cue = BankCue {
+                fade: 0.5,
+                approach,
+                ..BankCue::default()
+            };
+            assert_eq!(visibility(cue, 0.5, [-32. * approach, 545., 70.]), 0.);
+            assert_eq!(visibility(cue, 0.5, [32. * approach, 545., 70.]), 1.);
+            assert_eq!(visibility(cue, 0.5, [0., 545., 42.]), 0.);
+            assert_eq!(visibility(cue, 0.5, [0., 545., 98.]), 1.);
+            for rank in [0., 0.25, 0.5, 0.75, 1.] {
+                let mut last = 1.;
+                for tick in 0..=6 * HZ {
+                    cue.fade = tick as f32 / (6 * HZ) as f32;
+                    let travel = (cue.fade - 0.5)
+                        * 6.
+                        * fjord::flock::MAX_SPEED
+                        * std::f32::consts::FRAC_1_SQRT_2;
+                    let visible = visibility(cue, rank, [approach * travel, 545., 70. + travel]);
+                    assert!((0.0..0.06).contains(&(last - visible)));
+                    last = visible;
+                }
+                assert_eq!(last, 0.);
             }
         }
     }
@@ -446,7 +498,7 @@ mod tests {
             previous: -0.3,
             current: -0.34,
         };
-        instance(&mut bytes, 123, &a, &b, roll, 1., 0.5);
+        instance(&mut bytes, 123, &a, &b, roll, (BankCue::default(), 0.), 0.5);
         let shorts = bytemuck::pod_read_unaligned::<[i16; 20]>(&bytes[..40]);
         let position = bytemuck::pod_read_unaligned::<[f32; 3]>(&bytes[40..]);
         assert_eq!(position, [-63.5, 547., 2.]);

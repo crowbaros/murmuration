@@ -22,14 +22,20 @@ pub struct Shot {
     pub limit: u32,
 }
 
+#[derive(Clone, Copy, Default, Deserialize)]
+pub struct BankCue {
+    pub fade: f32,
+    pub returning: bool,
+    /// The Great Crow's direction across the inlet, zero outside its approach.
+    pub approach: f32,
+}
+
 #[derive(Deserialize)]
 pub struct Scene {
     #[serde(default)]
     pub air_time: f64,
     #[serde(default)]
-    pub bank_fade: f64,
-    #[serde(default)]
-    pub bank_returning: bool,
+    pub bank: BankCue,
     #[serde(skip)]
     pub cloud_step: u32,
     pub framed: bool,
@@ -296,7 +302,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(a.air_time, b.air_time);
-        assert_eq!(a.bank_fade, 0.);
+        assert_eq!(a.bank.fade, 0.);
         let ordinary = world
             .scene(&Shot {
                 natural: true,
@@ -347,12 +353,23 @@ mod tests {
             ("leviathan", 23.8),
             ("awakening", 22.4),
         ] {
-            for (offset, fade) in [(-18., 0.), (-11., 0.5), (0., 1.), (11., 0.5), (18., 0.)] {
+            let approach = if name == "great" { -10. } else { -18. };
+            for (offset, fade) in [
+                (-18., 0.),
+                (approach, 0.),
+                ((approach - 4.) / 2., 0.5),
+                (-4., 1.),
+                (0., 1.),
+                (4., 1.),
+                (11., 0.5),
+                (18., 0.),
+            ] {
                 let shot = shot(Some(name), 691., lead + offset);
                 let scene = world.scene(&shot).unwrap();
-                assert!((scene.bank_fade - fade).abs() < 1e-6, "{name} at {offset}");
+                assert!((scene.bank.fade - fade).abs() < 1e-6, "{name} at {offset}");
                 if fade > 0. && fade < 1. {
-                    assert_eq!(scene.bank_returning, offset > 0.);
+                    assert_eq!(scene.bank.returning, offset > 0.);
+                    assert_eq!(scene.bank.approach != 0., name == "great" && offset < 0.);
                 }
                 assert_eq!(scene.common["uSilence"], 0);
                 let natural = world
@@ -361,8 +378,27 @@ mod tests {
                         ..shot
                     })
                     .unwrap();
-                assert_eq!(natural.bank_fade, 0.);
-                assert!(!natural.bank_returning);
+                assert_eq!(natural.bank.fade, 0.);
+                assert!(!natural.bank.returning);
+                assert_eq!(natural.bank.approach, 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn the_sweep_follows_the_incoming_wing_from_either_shore() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for (seed, direction) in [(9801, -1.), (5, 1.)] {
+            for locked in [false, true] {
+                let scene = world
+                    .scene(&Shot {
+                        seed,
+                        locked,
+                        ..shot(Some("great"), 691., 2.6)
+                    })
+                    .unwrap();
+                assert_eq!(scene.bank.approach, direction);
+                assert_eq!(scene.bank.fade, 0.5);
             }
         }
     }

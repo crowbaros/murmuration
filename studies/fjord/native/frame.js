@@ -31,16 +31,19 @@ function sample(request) {
   // Share the Stillness time curve with the simulated bank. Camera travel
   // can retime a shot independently and must never step the birds backwards.
   const air_time = frame.hold ? time + (suspended(frame.hold.time) - frame.hold.time) : time
-  // The leaders go first on both sides of a formation. The Stillness
-  // holds the birds in view. The Last Bird has its own inlet-wide uSilence.
-  let bank_fade = 0
-  let bank_returning = false
+  // Wait for the Great Crow to reach the inlet before giving way.
+  // The Stillness holds the birds in view. The Last Bird has its own
+  // inlet-wide uSilence.
+  const bank = { fade: 0, returning: false, approach: 0 }
   for (const { uWind, uBand } of flocks) {
     if (uWind[1] === motifs.free || uWind[1] === motifs.still) continue
-    const fade = clamp((18 - Math.abs(uBand[0])) / 14)
-    if (fade > bank_fade) {
-      bank_fade = fade
-      bank_returning = uBand[0] > 0
+    const approach = uWind[1] === motifs.great && uBand[0] < 0
+    const span = approach ? 6 : 14
+    const fade = clamp((4 + span - Math.abs(uBand[0])) / span)
+    if (fade > bank.fade) {
+      bank.fade = fade
+      bank.returning = uBand[0] > 0
+      bank.approach = approach ? uBand[3] : 0
     }
   }
   return JSON.stringify({
@@ -52,8 +55,7 @@ function sample(request) {
     lens,
     framed,
     air_time,
-    bank_fade,
-    bank_returning,
+    bank,
   })
 }
 
