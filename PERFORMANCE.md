@@ -14,7 +14,7 @@ Phase III starts with these provisional defaults:
 - **Wayland pacing:** retain the current native player frame schedule as the default; experimental wait/stagger schedules traded smoothness for pose alignment on virtual mixed-rate pairs and are not enabled by default.
 - **Still unmeasured (required for Phase III exit):** integrated and lower-power discrete GPUs, battery vs. AC per-device power ceilings, quiet-desktop power baselines, physical multi-display scanout/bezels/mixed refresh, and mixed HDR/SDR presentation.
 
-The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. Compare its tick times with full rendering and presentation measurements before choosing a flock size.
+The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. The [19 December trial](studies/fjord/native/evidence/steering/2026-12-19/README.md) measures the rising bank at 1,024 to 8,192 birds, with every bird steering every tick. Scanning adjacent cells in rows reduced median tick time by 20–29% in that comparison. Compare tick times with full rendering and presentation measurements before choosing a flock size.
 
 The [18 December playback record](studies/fjord/trial/2026-12-18/README.md) is the first full-rendering check of the provisional Balanced count. One virtual 4K SDR output held 2,048 steering birds at full detail with no discarded frames over twenty minutes, but 97.65% of ordinary and 97.58% of natural presentation intervals were within the 1.25× budget. Those visits used an active desktop and included private event stills, so they do not establish quiet-machine power or the 99% goal.
 
