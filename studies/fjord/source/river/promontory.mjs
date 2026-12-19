@@ -98,11 +98,15 @@ function shoreWindow(i, sequence, when) {
   return result
 }
 
+// Open the lens before a moonlit pan, while the pair below it is
+// still crossing the water. The coastal flight starts at time zero.
+const moonLead = 18
 function shoreAt(t, k, cue, fixed, sequence, when) {
   if (fixed) return null
   for (let j = k - 2; j <= k + 1; j++) {
     const site = shoreWindow(j, sequence, when)
-    if (!site || t < site.at || t >= site.at + site.duration) continue
+    if (!site || t >= site.at + site.duration) continue
+    if (t < site.at - (site.name === 'moon' ? moonLead : 0)) continue
     if (cue) {
       const path = cue.falls ?? cue.divide ?? cue.narrows
       const from = path?.at ?? cue.at
@@ -249,4 +253,4 @@ function overPoint(site, ratio) {
   return birds
 }
 
-export { shoreWindow, shoreAt, overPoint, coastline }
+export { shoreWindow, shoreAt, overPoint, coastline, moonLead }

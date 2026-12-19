@@ -2,7 +2,7 @@ import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { approachView, placement } from './lookout.mjs'
 import { settle, frameHeight, viewfinder } from './framing.mjs'
-import { coastline } from './promontory.mjs'
+import { coastline, moonLead } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
 import { throughFlock } from './gathering.mjs'
 import { paceBird } from './alongside.mjs'
@@ -110,11 +110,14 @@ function trip(t, events, ratio, groups, sky, compact) {
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
   const frame = follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
-  // Ease into or out of the Moon view over eighteen seconds at the
-  // other end of the pan. Keep the lower edge on the low flight as the
-  // lens opens. Tilt only as the lens reaches its widest angle.
-  const moon = ease(0, 18, duration * mix(a.moon, b.moon, p))
-  const look = moon * ease(0.32, 0.72, sky.moon)
+  const moon = ease(0, moonLead, duration * mix(a.moon, b.moon, p))
+  return moonView(frame, ratio, sky, moon, compact)
+}
+
+// Keep the lower edge on the low flight as the lens opens. Tilt only
+// as the lens reaches its widest angle.
+function moonView(frame, ratio, sky, weight, compact = 1) {
+  const look = weight * ease(0.32, 0.72, sky.moon)
   if (look) {
     const span = frameHeight(ratio)
     const height = span / (1 + (frame.zoom - 1) * compact)
@@ -215,7 +218,13 @@ function compose(t, width, height, options, sky, events, groups = []) {
       travel = route.travel
     }
   if (!lock && options.coast) {
-    const route = coastline(options.coast, { x, y, zoom, travel }, ratio, sky)
+    const { time, name, duration } = options.coast
+    const start = { x, y, zoom, travel }
+    const route = time < 0 ? start : coastline(options.coast, start, ratio, sky)
+    if (name === 'moon') {
+      // Hand the lens back to the long shot once it has settled.
+      moonView(route, ratio, sky, hill(time, -moonLead, 0, 0.3 * duration, 0.4 * duration))
+    }
     x = route.x
     y = route.y
     zoom = route.zoom

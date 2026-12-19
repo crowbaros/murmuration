@@ -958,7 +958,7 @@ function score(t, width, height, options = {}) {
     gate,
     hold,
     groups,
-    coast,
+    coast: coast && coast.time >= 0 ? coast : null,
     pursuit,
     river: reduced ? null : river,
     crossing: upland && !reduced ? upland : null,

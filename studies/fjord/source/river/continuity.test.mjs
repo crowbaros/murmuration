@@ -90,11 +90,13 @@ test('reduced motion and ordinary flight exclude choreography', () => {
 test('the moonlit pans leave sky above the disc and room for a low pass', () => {
   const evening = 165900
   for (const width of [608, 1920, 3840, 5760]) {
-    // The first pan follows two circling groups. The second leaves
-    // the Great Crow, or follows a low pass with spectacles off.
+    // Follow the circling groups, the pair leading into the long
+    // Moon view, then the flight after the Great Crow.
     for (const [from, to, natural] of [
       [172, 230, false],
       [172, 210, true],
+      [480, 545, false],
+      [480, 545, true],
       [685, 765, false],
       [685, 780, true],
     ]) {
@@ -105,6 +107,7 @@ test('the moonlit pans leave sky above the disc and room for a low pass', () => 
         const [mx, my, , radius] = uMoon
         assert.ok(my - radius > y - h / 2 + 0.02, `Moon touches the top at ${s}s, width ${width}`)
         assert.ok(Math.abs(mx - x) + radius < w / 2)
+        if (s >= 480 && s <= 500) assert.ok(y + h / 2 > 0.93, 'lost water below the pair')
         if (natural && s >= 764) assert.ok(y + h / 2 > 0.83)
         if (previous) {
           assert.ok(Math.abs(y - previous[1]) < 0.01)
