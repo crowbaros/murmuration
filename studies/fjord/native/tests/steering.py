@@ -10,6 +10,62 @@ import cv2 as cv
 import numpy as np
 
 
+def check_stroke(binary, pack):
+    """Isolate one westbound bird in profile against the clearing sky."""
+    crop = [
+        "--size",
+        "7680x4320",
+        "--panels",
+        "192x96+3408+1808",
+        "--panel-size",
+        "576x288",
+        "--fps",
+        "30",
+        "--frames",
+        "10",
+        "--moment",
+        "383600",
+        "--seed",
+        "42",
+        "--weather",
+        "clearing",
+        "--natural",
+        "--locked",
+    ]
+
+    def record(count):
+        data = subprocess.check_output(
+            [binary, "record", "--pack", pack, "--flock", str(count), *crop],
+            timeout=90,
+        )
+        return np.frombuffer(data, dtype=np.uint8).reshape(10, 288, 576, 4)[:, :, :, 1]
+
+    # Subtract the same flight without the crow. Find its spine by the
+    # widest row and follow the wing from there to both ends of the beat.
+    silhouettes = record(0).astype(np.int16) - record(1) > 50
+    profiles = []
+    for mask in silhouettes:
+        spine = mask.sum(axis=1).argmax()
+        y, x = np.nonzero(mask)
+        assert x.size, "lost the crow during its wingbeat"
+        profiles.append((y - spine, x))
+    for direction in (-1, 1):
+        poses = ((direction * offset, x) for offset, x in profiles)
+        height, x = max(poses, key=lambda pair: pair[0].max())
+        span = height.max()
+        assert span >= 20, "incomplete stroke"
+        # In this view the bill points left. At full reach the outer
+        # primaries sweep back behind a broad wrist on both strokes.
+        wrist = x[(height > 0.38 * span) & (height < 0.65 * span)]
+        tips = x[height > 0.84 * span]
+        assert np.ptp(wrist) > 17 and tips.mean() - wrist.mean() > 3.5, (
+            "straight wing in profile",
+            direction,
+            np.ptp(wrist),
+            tips.mean() - wrist.mean(),
+        )
+
+
 def main(binary, pack, output):
     output.mkdir(parents=True, exist_ok=True)
     common = [
@@ -62,6 +118,7 @@ def main(binary, pack, output):
         return image
 
     cv.setNumThreads(2)
+    check_stroke(binary, pack)
     # Hold the time, seed and view geometry constant while changing both the
     # display rate and the number of panels. Compare all samples at shared times.
     full = trace(60, 3, *steady)

@@ -478,6 +478,18 @@ vec2 spreadWing(vec3 unitSide, vec3 up, vec3 fore, float sign_, float angle, flo
     vec3 tip = unitSide * (sign_ * cos(wrist)) + up * sin(wrist) - fore * flex;
     return (elbow + .515 * tip).xz * size;
 }
+#ifdef STEERING_BANK
+// Rotate the arm towards the bill, and the hand towards the tail.
+// Each segment retains its length as it folds on the recovery stroke.
+vec4 steeringWing(vec3 side, vec3 up, vec3 fore, float stroke, float wrist,
+                  float reach, float sweep, float size) {
+    vec3 arm = side * cos(stroke) + up * sin(stroke);
+    vec3 hand = side * cos(wrist) + up * sin(wrist);
+    vec3 knuckle = .49 * (arm * cos(reach) + fore * sin(reach));
+    vec3 tip = knuckle + .515 * (hand * cos(sweep) - fore * sin(sweep));
+    return vec4(knuckle.xz, tip.xz) * size;
+}
+#endif
 void wingBeat(float beat, float driving, out float stroke, out float wrist, out float fold) {
     stroke = .113 + driving * sin(beat);
     wrist = stroke - .425 * driving * cos(beat + .21) - .147;
@@ -618,6 +630,10 @@ void main() {
     fwd.xz -= fwd.y * viewDirection;
     float frameSize = .554 * (.89 + .242 * h.x) * uSeed.w;
     if (int(uWind.y) == 1) frameSize = greatWingspan(h.x);
+#ifdef STEERING_BANK
+    // Allow for the shorter span of a folded wing.
+    if (live) frameSize *= 1.065;
+#endif
     float size = frameSize * lens * uPixels.y / (uView.w * p.y);
     float beat =
         turn * (phaseTime * (2.73 + 1.21 * h.y) + h.x) + .58 * sin(2.71 * phaseTime + turn * h.z);
@@ -640,9 +656,9 @@ void main() {
         glide = 1. - smoothstep(.23, .78, driving);
         lift = mix(.16 * smoothstep(.18, .88, abs(bank)), .55, descent * glide);
 
-        // Raise the breast in a descent. Turn around the wing axis so
+        // Raise the breast on a strong stroke or in a descent so
         // the tips, bill and tail agree on the bird's angle to the air.
-        float pitchUp = descent * (.11 + .11 * h.z);
+        float pitchUp = descent * (.11 + .11 * h.z) + .08 * driving;
         vec3 ahead = fwd * cos(pitchUp) + axis * sin(pitchUp);
         axis = axis * cos(pitchUp) - fwd * sin(pitchUp);
         fwd = ahead;
@@ -659,19 +675,30 @@ void main() {
     wingBeat(beat, driving, stroke, wrist, fold);
 #ifdef STEERING_BANK
     if (live) {
-        // Each bird holds its wrists at a different height. Sweep
-        // the outer primaries back as the wings settle.
+        // Each gliding bird holds its wrists at a different height.
         float angle = .54 * (h.y - .5) + .19 * slow;
         float camber = .14 + .22 * h.z;
         stroke += glide * (angle + camber);
         wrist += glide * (angle - camber);
-        fold += glide * (.12 + .19 * h.x);
-    }
+
+        // Pass the wrists forward as the outer primaries lag.
+        float recovery = driving * cos(beat - .36);
+        float reach = .27 + .14 * h.y + .26 * recovery;
+        float sweep = fold + .32 + .21 * h.z + .12 * sin(beat) * driving;
+        float balance = .12 * bank + .11 * (h.y - h.z) + .08 * driving * sin(beat + h.z);
+        wrist -= (.27 + .21 * h.x) * max(0., recovery);
+        wingA = steeringWing(-lateral, axis, fwd, stroke - balance, wrist - balance,
+                             reach, sweep, size);
+        wingB = steeringWing(lateral, axis, fwd, stroke + balance, wrist + balance,
+                             reach, sweep, size);
+    } else
 #endif
-    wingA = vec4(spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, false),
-                 spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, true));
-    wingB = vec4(spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, false),
-                 spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, true));
+    {
+        wingA = vec4(spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, false),
+                     spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, true));
+        wingB = vec4(spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, false),
+                     spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, true));
+    }
     spine = vec4(-.472 * fwd.xz, .426 * fwd.xz) * size;
 #ifndef SMALL_GROUP
     bill = vec4(.094 * lateral.xz, .095 * axis.xz) * size;
@@ -681,19 +708,23 @@ void main() {
     wingB.zw -= spine.zw * .113;
 #ifdef STEERING_BANK
     if (live) {
-        // Let one wing ride higher, fan the tail and trim it into the turn.
-        vec2 reach = spine.zw * glide * (.065 + .09 * h.z);
-        vec2 trim = glide * size * axis.xz * (.12 * bank + .11 * (h.y - h.z));
-        wingA -= vec4(.49 * trim, trim);
-        wingB += vec4(.49 * trim, trim);
-        wingA.xy += reach;
-        wingB.xy += reach;
-        spine.xy += glide * size * (.056 * fwd.xz + .074 * bank * lateral.xz - .052 * axis.xz);
+        // Fan the tail and trim it into the turn.
+        float drop = .083 - .067 * driving * sin(beat + .7);
+        spine.xy += size * (glide * (.056 * fwd.xz + .074 * bank * lateral.xz) - drop * axis.xz);
         bill.xy *= 1. + (.26 + .34 * h.y) * glide;
     }
 #endif
 #endif
     float ventral = abs(dot(axis, vec3(0., 1., .159)));
+#ifdef STEERING_BANK
+    if (live) {
+        // A side-on crow still shows a broad wing on a strong stroke.
+        // Use the projected area of the two arms to find their mean width.
+        vec2 normal = vec2(-fwd.z, fwd.x);
+        float face = abs(dot(normal, wingA.xy)) + abs(dot(normal, wingB.xy));
+        ventral = mix(ventral, max(ventral, min(1., face / (.98 * size))), .67);
+    }
+#endif
     float sheen = .5 + .5 * sin(.54 * p.x + .061 * p.z + .71 * p.y + phaseTime * .54);
     float scaleDepth = 1.;
     if (int(uWind.y) == 1) scaleDepth = greatScale();

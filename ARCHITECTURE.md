@@ -68,7 +68,7 @@ The rising birds keep at least 6 m/s of horizontal speed through a climb or dive
 
 One simulation supplies all panels. The [player](studies/fjord/native/src/live.rs) computes roll from each bird’s lateral and vertical acceleration at every tick, even out of sight. It eases into a bank at up to three radians per second. Each submission interpolates the same positions, velocities, roll angles and wing phases for all views. The same stream feeds the Vulkan silhouettes, shadows and trajectory survey. Live playback drops any backlog beyond eight ticks. Offline capture advances the full interval.
 
-In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) lifts the breast and blends short correction strokes into a glide. Each bird holds its wrists at a different angle, sweeps its wingtips back and fans its tail into the turn. These changes affect the silhouette while the bird follows the same flight path.
+In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) lifts the breast and blends short correction strokes into a glide. Each wing bends at the wrist. As the bird draws its wrist forward the outer feathers trail behind. The projected area of the arms gives the wings their breadth in profile. The tail fans into the turn. These changes affect the silhouette while the bird follows the same flight path.
 
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 
