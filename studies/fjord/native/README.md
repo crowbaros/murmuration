@@ -98,14 +98,16 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 ### A steering flock
 
-Watch [the turn over the ridge](evidence/flight/2026-12-19/turn.mp4) or [the same flight from shore](evidence/flight/2026-12-19/shore.mp4). The front turns back while the tail is still heading out. Follow the birds low over the rock as the upper group climbs into the clouds. The two streams meet again in the pale sky. Both offline clips begin seven seconds into this flight.
+Watch [the crest from shore](evidence/flight/2026-12-19-return/west.mp4) or [move with the birds](evidence/flight/2026-12-19-return/headland.mp4). The first few roll west above the headland while the tail is still climbing. In [a smaller flock](evidence/flight/2026-12-19-return/turn.mp4) the birds low over the rock meet the ones coming back through the pale sky. [Watch the smaller turn from shore](evidence/flight/2026-12-19-return/shore.mp4).
+
+The first command opens the westbound flight. The second starts the smaller flock. Press **C** for the other camera. The offline clips begin 24 and four seconds into the respective flights.
 
 ```sh
+./fjord watch --flock 8192 --moment 383741 --weather clearing --seed 1 --natural --locked
 ./fjord watch --flock 2048 --moment 383600 --weather clearing --seed 9801 --natural
-./fjord watch --flock 2048 --moment 383600 --weather clearing --seed 9801 --natural --locked
 ```
 
-See the [capture instructions, credits and twenty-minute framing survey](evidence/flight/2026-12-19/README.md). The earlier eight-second studies of [the lift](evidence/flight/lift.mp4) and [the shore](evidence/flight/shore.mp4) show the original steering bank in fair weather. Use the [earlier player and recording instructions](https://github.com/crowbaros/murmuration/tree/83014bb52dc32d4000ac088a631376669a587965/studies/fjord/native#a-steering-flock) with those [checksums](evidence/flight/SHA256SUMS).
+See [the approach to The Great Crow, capture instructions, credits and twenty-minute survey](evidence/flight/2026-12-19-return/README.md). Compare [the first travelling turn](evidence/flight/2026-12-19/README.md) or the original steering bank in fair weather in [the lift](evidence/flight/lift.mp4) and [the shore](evidence/flight/shore.mp4). Use the [earlier player and recording instructions](https://github.com/crowbaros/murmuration/tree/83014bb52dc32d4000ac088a631376669a587965/studies/fjord/native#a-steering-flock) with those [checksums](evidence/flight/SHA256SUMS).
 
 `--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. Gentle mode slows the whole flight and keeps the requested steering count.
 
