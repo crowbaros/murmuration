@@ -75,12 +75,13 @@ class SceneTest(unittest.TestCase):
         self.assertNotIn("--cue", gentle)
 
     def test_seed_and_live_flock(self):
-        for flock in (1024, 2048, 4096):
+        for flock in (1024, 2048, 4096, 8192):
             for seed in (0, 2**32 - 1):
-                args = Scene(seed=seed, flock=flock).watch("state")
-                self.assertEqual(value(args, "--seed"), str(seed))
-                self.assertEqual(value(args, "--flock"), str(flock))
-        for scene in (Scene(seed=-1), Scene(seed=2**32), Scene(flock=1030)):
+                scene = Scene(seed=seed, flock=flock, weather="Clearing")
+                for args in (scene.watch("state"), scene.still("out.png", 0)):
+                    self.assertEqual(value(args, "--seed"), str(seed))
+                    self.assertEqual(value(args, "--flock"), str(flock))
+        for scene in (Scene(seed=-1), Scene(seed=2**32), Scene(flock=1030), Scene(flock=8193)):
             with self.assertRaises(ValueError):
                 scene.watch("state")
 

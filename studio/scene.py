@@ -8,7 +8,7 @@ from pathlib import Path
 EPOCH = 1767225600
 LIGHT = {"Automatic": None, "Blue hour": 691, "Sunset": 386529.55, "Moonlight": 7632}
 FRONTS = ("Fair", "Mist", "Rain", "Clearing")
-FLOCKS = (1024, 2048, 4096)
+FLOCKS = (1024, 2048, 4096, 8192)
 SPECTACLES = {
     "Occasional": None,
     "None": None,
