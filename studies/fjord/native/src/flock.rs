@@ -537,6 +537,12 @@ impl Bird {
             // motion in both streams as the air carries them apart.
             force[0] += 1.75 * turn.side * lift;
             level += 19. * lift - 0.45 * lift.abs() * (level - ALTITUDE);
+            // Near the inside of a bend, carry the high tail down and
+            // out over the inlet before it stalls above the near shore.
+            let shelter = ((turn.coast[1] - y) / 32.).clamp(0., 1.) * turn.side.powi(2);
+            let high = (self.position[2] - ALTITUDE - 3.).clamp(0., 20.) * shelter;
+            level -= 0.8 * high;
+            force[1] += 0.3 * high;
             // Work harder into a climb. A dive adds ground speed even as
             // the wings settle into a glide. Keep phase moving forward.
             beat = CRUISE + 0.25 * (speed - CRUISE) + 0.7 * self.velocity[2].clamp(-4., 4.);
@@ -1397,6 +1403,32 @@ mod tests {
         rates.sort_by(f32::total_cmp);
         assert!(rates[56] - rates[8] > 0.25, "cadences too close");
         assert!(rates[0] > 2. && rates[63] < 4.);
+    }
+
+    #[test]
+    fn the_high_tail_sweeps_out_over_the_inlet_as_the_lift_dies() {
+        // Once past the rising air, compare the bend with a straight
+        // crossing at the same point and phase of the rolling wind.
+        let fly = |side: f32, depth, height| {
+            let turn = Turn {
+                heading: [1. - side.abs(), side],
+                yaw: 0.,
+                coast: [0., 0., ALTITUDE],
+                side,
+                outward: 0.,
+            };
+            let mut crow = bird(0., depth);
+            crow.position[2] = ALTITUDE + height;
+            crow.integrate(CALM, CALM, [0.; 2], Some(&turn), 0.)
+                .velocity
+        };
+        for side in [-1., 1.] {
+            let straight = fly(0., -32., 18.);
+            let bend = fly(side, -32., 18.);
+            assert!(bend[1] > straight[1] && bend[2] < straight[2]);
+            assert_eq!(fly(side, -32., -8.), fly(0., -32., -8.));
+            assert_eq!(fly(side, 12., 18.), fly(0., 12., 18.));
+        }
     }
 
     #[test]
