@@ -18,6 +18,10 @@ The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/RE
 
 The [18 December playback record](studies/fjord/trial/2026-12-18/README.md) is the first full-rendering check of the provisional Balanced count. One virtual 4K SDR output held 2,048 steering birds at full detail with no discarded frames over twenty minutes, but 97.65% of ordinary and 97.58% of natural presentation intervals were within the 1.25× budget. Those visits used an active desktop and included private event stills, so they do not establish quiet-machine power or the 99% goal.
 
+The [19 December trials](studies/fjord/trial/2026-12-19/README.md) follow the [travelling turn](studies/fjord/native/evidence/flight/2026-12-19-return/README.md) and a change to single-window pacing. At 2,048 steering birds the revised player kept 99.994% of scheduled and 99.993% of natural presentation intervals within the 1.25× budget over twenty minutes. All five twenty-minute visits on one virtual 4K SDR output kept full detail with no discards. These visits used an active desktop without capture requests.
+
+The [shorter repeats](studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) found stalls at all four counts across different desktop loads. The [mixed-rate checks](studies/fjord/trial/2026-12-19/README.md#across-two-screens) also showed uneven presentation on the faster panel. The defaults remain provisional. On the long natural visit, 8,192 birds used 3.2 times as much process CPU as 2,048.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

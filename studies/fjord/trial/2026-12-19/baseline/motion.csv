@@ -1,0 +1,3 @@
+visit,panel,intervals,step_median_ms,step_p95_ms,step_p99_ms,step_maximum_ms,within_125_pct,error_median_ms,error_p95_ms,error_p99_ms,error_maximum_ms
+natural,0,70864,16.6781,17.23526,24.76876,31.2654,98.3969,0.17854,1.81604,6.67734,16.3098
+ordinary,0,70603,16.71642,17.51648,24.84057,29.07621,98.0114,0.18868,1.94334,6.02369,12.57332

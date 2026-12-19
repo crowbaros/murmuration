@@ -8,7 +8,7 @@ Start [on the shore](west.mp4). Follow the thin line of birds above the main flo
 | The split · 2,048 birds | [28 seconds](shore.mp4) | [28 seconds](turn.mp4) | At 00:11 follow the lower stream along the ridge. Watch for the two streams meeting again around 00:22. |
 | The Great Crow · 2,048 steering birds and an approaching formation | [16 seconds](great-shore.mp4) | [16 seconds](great.mp4) | Around 00:07 the first birds from the right meet the rising flock. At 00:15 look under the brow. |
 
-The first two flights have spectacles switched off. The last calls for The Great Crow at blue hour. All six are silent, offline SDR recordings from the [native Vulkan player](../../../README.md#a-steering-flock). The [live trials](../../../../trial/README.md#how-much-the-flock-moves-between-pictures) measure playback separately. The [earlier study](../2026-12-19/README.md) preserves the first travelling turn.
+The first two flights have spectacles switched off. The last calls for The Great Crow at blue hour. All six are silent, offline SDR recordings from the [native Vulkan player](../../../README.md#a-steering-flock). The [live trials](../../../../trial/2026-12-19/README.md) measure playback separately. The [earlier study](../2026-12-19/README.md) preserves the first travelling turn.
 
 ## Record the flights
 

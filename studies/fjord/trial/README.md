@@ -10,6 +10,7 @@ For a comparison of lighting and materials, [build Lookout](../lookout/README.md
 
 The [18 December Phase III playback record](2026-12-18/README.md) measures ordinary and natural 2,048-bird visits for twenty minutes at one virtual 4K SDR output. Both kept full detail and discarded no frames, but their 97.6% pacing result is below the 99% initial goal. The visits ran on an active desktop and do not close the quiet-machine or physical-display questions.
 
+The [19 December playback record](2026-12-19/README.md) compares two versions of the [travelling turn](../native/evidence/flight/2026-12-19-return/README.md). It records both presentation intervals and the advance of the world clock between pictures. The revised player cleared the target in five twenty-minute visits. Later checks missed it at every count. [Recreate the tables](2026-12-19/README.md#repeat) from the archived readings or measure another build.
 
 ## Prepare
 
