@@ -64,7 +64,9 @@ One simulation supplies all panels. The [player](studies/fjord/native/src/live.r
 
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 
-The Witness and the spectacle banks still use the authored paths. The steering bank recedes during a formation and keeps flying while hidden. It shares the time curve of The Stillness. The longer-term direction for the full flock is below.
+The Witness and the spectacle banks still use the authored paths. The leading steering birds give way first as a figure gathers. The last few trail through the open sky. The launch order sets a separate 1.12-second dissolve for each bird and its shadow within a 14-second transition. The bank keeps flying out of sight for four seconds on either side of the peak, then returns in the same order. A cue leaves the flight path unchanged. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
+
+The longer-term direction for the full flock is below.
 
 - Give each bird position, velocity, orientation, wing phase and a persistent identity. The Witness keeps its model, feather and behaviour across distances.
 - Search local cells for neighbours. Combine separation, alignment, cohesion, wind, terrain clearance and bounded steering. Measure dense cells during a spectacle. A naive all-pairs pass at 100,000 birds is impractical.

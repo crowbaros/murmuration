@@ -31,14 +31,30 @@ function sample(request) {
   // Share the Stillness time curve with the simulated bank. Camera travel
   // can retime a shot independently and must never step the birds backwards.
   const air_time = frame.hold ? time + (suspended(frame.hold.time) - frame.hold.time) : time
-  // Give each formation clear air. In the Stillness the bank remains
-  // visible with the other suspended birds.
-  let bank_fade = common.uSilence
+  // The leaders go first on both sides of a formation. The Stillness
+  // holds the birds in view. The Last Bird has its own inlet-wide uSilence.
+  let bank_fade = 0
+  let bank_returning = false
   for (const { uWind, uBand } of flocks) {
-    if (uWind[1] !== motifs.free && uWind[1] !== motifs.still)
-      bank_fade = Math.max(bank_fade, hill(uBand[0], -18, -4, 4, 18))
+    if (uWind[1] === motifs.free || uWind[1] === motifs.still) continue
+    const fade = clamp((18 - Math.abs(uBand[0])) / 14)
+    if (fade > bank_fade) {
+      bank_fade = fade
+      bank_returning = uBand[0] > 0
+    }
   }
-  return JSON.stringify({ common, flocks, trees, cast, vigil, lens, framed, air_time, bank_fade })
+  return JSON.stringify({
+    common,
+    flocks,
+    trees,
+    cast,
+    vigil,
+    lens,
+    framed,
+    air_time,
+    bank_fade,
+    bank_returning,
+  })
 }
 
 function flockWind(t) {

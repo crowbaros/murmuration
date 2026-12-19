@@ -563,13 +563,16 @@ void main() {
     vec3 absolutePosition = course(t, h);
 #endif
     vec3 p = absolutePosition - parallax(absolutePosition.y);
+    float strength = 1. - uSilence;
+#ifdef STEERING_BANK
+    if (live) strength *= aLast.y / 32767.;
+#endif
 #ifdef PENUMBRA
     vec2 point = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
     sampleOffset = point * 1.93;
-    float clear = 1. - uSilence;
-    if (int(uShape.x) == 7) clear = smoothstep(.89, 4.3, t * uBand.w - uShape.z * pow(h.x, .67));
+    if (int(uShape.x) == 7) strength = smoothstep(.89, 4.3, t * uBand.w - uShape.z * pow(h.x, .67));
     float area = (.842 + .31 * h.x) * square(uSeed.w);
-    tint = smoothstep(screens - 26., screens + 81., vec4(p.y)) * (clear * .046 * area);
+    tint = smoothstep(screens - 26., screens + 81., vec4(p.y)) * (strength * .046 * area);
     gl_Position = vec4((beamAt(p) + sampleOffset / penumbraSize) * 2. - 1., .0, 1.);
 #else
 #ifndef SMALL_GROUP
@@ -690,7 +693,6 @@ void main() {
         colour += hue * silver * show * (.641 + .377 * gleam) * (.54 + .71 * sheen) *
                   (1. - .64 * uLight.y);
     }
-    float strength = 1. - uSilence;
     if (int(uShape.x) == 7) {
         float age = t * uBand.w - uShape.z * pow(h.x, .67);
         strength = smoothstep(-3.86, -1.13, age);

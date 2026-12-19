@@ -28,6 +28,8 @@ pub struct Scene {
     pub air_time: f64,
     #[serde(default)]
     pub bank_fade: f64,
+    #[serde(default)]
+    pub bank_returning: bool,
     #[serde(skip)]
     pub cloud_step: u32,
     pub framed: bool,
@@ -315,6 +317,9 @@ mod tests {
                 let shot = shot(Some(name), 691., lead + offset);
                 let scene = world.scene(&shot).unwrap();
                 assert!((scene.bank_fade - fade).abs() < 1e-6, "{name} at {offset}");
+                if fade > 0. && fade < 1. {
+                    assert_eq!(scene.bank_returning, offset > 0.);
+                }
                 assert_eq!(scene.common["uSilence"], 0);
                 let natural = world
                     .scene(&Shot {
@@ -323,6 +328,7 @@ mod tests {
                     })
                     .unwrap();
                 assert_eq!(natural.bank_fade, 0.);
+                assert!(!natural.bank_returning);
             }
         }
     }

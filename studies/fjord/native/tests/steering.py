@@ -125,11 +125,32 @@ def main(binary, pack, output):
                 s[:4] for s in bank(b)["samples"]
             ]
 
+    # Survey the visibility feeding both silhouettes and shadows. The leading
+    # birds give way first and return first. Most birds keep a solid outline.
+    groups = trace(1, 36, "--cue", "great", "--at", "-8.4", count=64)
+    for second, frame in enumerate(groups, -18):
+        if abs(second) <= 4:
+            assert all(b["kind"] != 9 for b in frame["bands"])
+            continue
+        state = bank(frame)["visibility"]
+        assert sum(state.values()) == 64
+        if abs(second) == 18:
+            assert state["full"] == 64
+        elif abs(second) == 11:
+            assert min(state["full"], state["hidden"]) >= 24
+            assert state["partial"] > 0
+    for start in [groups[:14], reversed(groups[-14:])]:
+        hidden = [bank(frame)["visibility"]["hidden"] for frame in start]
+        assert hidden == sorted(hidden)
+
     pause = trace(12, 1, "--cue", "still", "--at", "9.1")
     positions = [bank(f)["samples"] for f in pause]
     assert all(
         [s[:4] for s in sample] == [s[:4] for s in positions[0]] for sample in positions
     )
+    # The Last Bird withdraws every bank together on the inlet-wide curve.
+    early = trace(1, 0, "--cue", "last", "--at", "8.8", count=64)[0]
+    assert bank(early)["visibility"]["partial"] == 64
     last = trace(1, 0, "--cue", "last", "--at", "30.8")[0]
     assert not last["bands"]
 

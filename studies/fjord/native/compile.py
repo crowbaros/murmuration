@@ -165,7 +165,7 @@ def survey(out, block):
             flight,
             """
     vec2 screen = cameraAt(project(p));
-    paths[id*2u] = vec4(absolutePosition,t);
+    paths[id*2u] = vec4(absolutePosition, live ? strength : t);
     paths[id*2u+1u] = vec4(screen.x, 1.-screen.y, p.y, h.x);
 }
 """,

@@ -406,6 +406,7 @@ mod tests {
                 let scene = Scene {
                     air_time: 0.,
                     bank_fade: 0.,
+                    bank_returning: false,
                     cloud_step: 0,
                     framed: false,
                     common: json!({

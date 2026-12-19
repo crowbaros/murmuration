@@ -36,6 +36,7 @@ impl Roll {
 pub struct Bank {
     flock: Flock,
     rolls: Vec<Roll>,
+    order: Vec<f32>,
     seed: u32,
     origin: Option<f64>,
     fraction: f64,
@@ -50,6 +51,7 @@ impl Bank {
         }
         let flock = Flock::rising(count as usize, seed.into())?;
         Ok(Some(Self {
+            order: launch_order(flock.birds()),
             flock,
             rolls: vec![Roll::default(); count as usize],
             seed,
@@ -134,7 +136,7 @@ impl Bank {
         })?;
         // Keep steering through a formation or The Last Bird, omitting
         // uploads, draw calls and survey records together while hidden.
-        if scene.bank_fade >= 1. {
+        if scene.bank_fade >= 1. || scene.common["uSilence"] == 1 {
             self.instances.clear();
             return Ok(());
         }
@@ -154,13 +156,13 @@ impl Bank {
                 a,
                 b,
                 self.rolls[id],
+                visibility(self.order[id], scene.bank_fade as f32, scene.bank_returning),
                 self.fraction as f32,
             );
         }
         let age = (self.tick() as f64 + self.fraction) / f64::from(HZ);
         scene.flocks.push(json!({
             "number":self.flock.birds().len(),
-            "uSilence":scene.bank_fade,
             "uWind":[0,STEERING_KIND,0,1], "uFlow":[0,0,0,0], "uShape":[0,0,0,0],
             "uBand":[age,0,0,0], "uSeed":[self.seed,0,0,1]
         }));
@@ -168,10 +170,45 @@ impl Bank {
     }
 }
 
+// Keep a travelling edge along the original ribbon, even when it doubles
+// back. Depth, height and a little individual variation soften that edge.
+// Rank once at launch so the same cue works after a seek and across panels.
+fn launch_order(birds: &[Bird]) -> Vec<f32> {
+    let mut lanes = birds
+        .iter()
+        .enumerate()
+        .map(|(id, bird)| {
+            let [x, y, z] = bird.position;
+            let along = x * bird.velocity[0].signum() + 0.4 * y - 1.4 * z + 2. * bird.wing_phase;
+            (id, along)
+        })
+        .collect::<Vec<_>>();
+    lanes.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
+    let mut order = vec![0.; birds.len()];
+    for (rank, (id, _)) in lanes.into_iter().enumerate() {
+        // Leave a few early and late birds on either side of the main flight.
+        let lane = (2. * rank as f32 + 1.) / birds.len() as f32 - 1.;
+        order[id] = 0.5 + lane * (0.29 + 0.21 * lane * lane);
+    }
+    order
+}
+
+fn visibility(order: f32, fade: f32, returning: bool) -> f32 {
+    if fade == 0. {
+        return 1.;
+    }
+    // Keep most silhouettes solid as a formation gathers and disperses.
+    // Each bird takes 1.12 seconds of the fourteen-second cue.
+    const WIDTH: f32 = 0.08;
+    let rank = if returning { 1. - order } else { order };
+    let t = ((fade - rank * (1. - WIDTH)) / WIDTH).clamp(0., 1.);
+    1. - t * t * (3. - 2. * t)
+}
+
 // Reuse the native school's five short vectors and one full-precision key.
-// Variation, velocity, phase and roll fit the short attributes. Keep
+// Variation, velocity, phase, roll and visibility fit the short attributes. Keep
 // metres in the key so the two halves of a panorama agree at subpixel scale.
-fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, roll: Roll, f: f32) {
+fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, roll: Roll, visible: f32, f: f32) {
     let lerp = |a: f32, b: f32| a + (b - a) * f;
     let mut attributes = [0i16; 20];
     let mut metres = [-64f32, 545., 0.];
@@ -184,6 +221,7 @@ fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, roll: Roll, f: f32
     let beat = a.wing_phase + (b.wing_phase - a.wing_phase).rem_euclid(TAU) * f;
     attributes[7] = (beat.rem_euclid(TAU) * 4096.).round() as i16;
     attributes[8] = (lerp(roll.previous, roll.current) * 32767.).round() as i16;
+    attributes[9] = (visible * 32767.).round() as i16;
     dst[..40].copy_from_slice(bytemuck::cast_slice(&attributes));
     dst[40..].copy_from_slice(bytemuck::cast_slice(&metres));
 }
@@ -194,6 +232,66 @@ mod tests {
 
     fn bank(watch: bool) -> Bank {
         Bank::new(64, 9801, watch).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_formation_passes_through_the_flock_in_groups() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut bank = bank(false);
+        let mut visibility = |fade: f32, returning: bool| {
+            // Hold the clock so only the formation cue can change the instance.
+            let mut scene: Scene = serde_json::from_value(json!({
+                "common": {"uSilence": 0}, "cast": [], "flocks": [], "framed": false,
+                "bank_fade": fade, "bank_returning": returning
+            }))
+            .unwrap();
+            bank.append(&mut scene, &world, None).unwrap();
+            bank.instances
+                .as_chunks::<SCHOOL_STRIDE>()
+                .0
+                .iter()
+                .map(|bytes| bytemuck::pod_read_unaligned::<[i16; 20]>(&bytes[..40])[9])
+                .collect::<Vec<_>>()
+        };
+        let full = visibility(0., false);
+        let leaving = visibility(0.5, false);
+        assert!(leaving.iter().filter(|&&v| v == i16::MAX).count() >= 24);
+        assert!(leaving.iter().filter(|&&v| v == 0).count() >= 24);
+        assert!(leaving.iter().any(|&v| (1..i16::MAX).contains(&v)));
+        assert_eq!(full, vec![i16::MAX; 64]);
+        assert!(visibility(1., false).is_empty());
+        let returning = visibility(0.5, true);
+        assert_eq!(returning.len(), leaving.len());
+        for (&a, b) in leaving.iter().zip(returning) {
+            assert!((i32::from(a) + i32::from(b) - 32767).abs() <= 1);
+        }
+        assert_eq!(visibility(0., true), full);
+        assert_eq!(visibility(0.5, false), leaving);
+    }
+
+    #[test]
+    fn leaders_leave_and_return_first_without_a_jump() {
+        for sign in [1., -1.] {
+            let row = [20., 0., -20.].map(|x| Bird {
+                position: [x * sign, 0., 70.],
+                velocity: [12. * sign, 0., 0.],
+                wing_phase: 1.,
+            });
+            let order = launch_order(&row);
+            assert!(order[0] < order[1] && order[1] < order[2]);
+            for rank in order {
+                let mut previous = 1.;
+                for tick in 0..=14 * HZ {
+                    let progress = tick as f32 / (14 * HZ) as f32;
+                    let left = visibility(rank, progress, false);
+                    let back = visibility(rank, 1. - progress, true);
+                    assert!((0.0..0.023).contains(&(previous - left)));
+                    assert!((left + back - 1.).abs() < 0.00001);
+                    previous = left;
+                }
+                assert_eq!(previous, 0.);
+            }
+        }
     }
 
     #[test]
@@ -332,7 +430,7 @@ mod tests {
             previous: -0.3,
             current: -0.34,
         };
-        instance(&mut bytes, 123, &a, &b, roll, 0.5);
+        instance(&mut bytes, 123, &a, &b, roll, 1., 0.5);
         let shorts = bytemuck::pod_read_unaligned::<[i16; 20]>(&bytes[..40]);
         let position = bytemuck::pod_read_unaligned::<[f32; 3]>(&bytes[40..]);
         assert_eq!(position, [-63.5, 547., 2.]);
