@@ -420,7 +420,9 @@ impl Flock {
             }
             let bird = self.current[id];
             let gait = self.gaits.get(id).copied().unwrap_or_default();
-            let [across, depth, height] = self.lanes[id];
+            // Faster birds favour a higher line farther out over the
+            // water. Move the lane, leaving the bird to fly there.
+            let [across, depth, height] = add_scaled(self.lanes[id], [0., 6., 6.], gait.pace);
             let (lane, course) = match &turn {
                 Some(turn) => turn.lane(across, depth, course),
                 None => ([across, depth, 0.], course),
@@ -1409,6 +1411,24 @@ mod tests {
                 assert!(bow < 0.1, "bow {bow} m");
             }
         }
+    }
+
+    #[test]
+    fn faster_birds_range_higher_and_farther_out_in_the_same_lane() {
+        // Launch one crow twice from the same point. Its pace should
+        // spread the crest in depth and height, even in still air.
+        let launch = |pace| {
+            let mut flock = Flock::rising(1, 9801).unwrap();
+            flock.current[0] = bird(0., 0.);
+            flock.lanes[0] = [0.; 3];
+            flock.gaits[0] = Gait { pace, leeway: 0. };
+            for _ in 0..HZ {
+                flock.step(CALM);
+            }
+            flock.birds()[0].position
+        };
+        let [_, depth, height] = difference(launch(0.7), launch(-0.7));
+        assert!(depth > 0.35 && height > 0.35, "spread {depth}, {height}");
     }
 
     #[test]
