@@ -93,6 +93,24 @@ Each large flock met the target twice in three tries at 30 fps. The second run a
 
 The later checks at 2,048 and 1,024 also missed the threshold, both at full detail. The longest pause across the trials was 531.96 ms at 2,048 birds, 268 seconds into this last Balanced check. Before it, ambient board power averaged 39.79 W, compared with 17.07 W before the twenty-minute natural visit. Changing the cap alone did not reliably prevent stalls. The repeats support keeping the larger flocks optional and testing under a controlled desktop load before choosing a supported limit.
 
+### Steering after a stall
+
+During the longest pause, the world advanced 515.64 ms between pictures 19,260 and 19,261. That crossed 31 steering ticks. The [live bank](../../native/src/live.rs) took eight steps and skipped 23, so the birds continued from their last positions without making up the whole absence. Each of the next two pictures took one steering step.
+
+The four twenty-minute natural visits skipped no steering ticks. Five shorter visits reached the catch-up limit and dropped one or more ticks. These counts cover the measured intervals only.
+
+| Visit in the archive | Pictures that skipped ticks | Ticks skipped | Most skipped at once |
+| --- | ---: | ---: | ---: |
+| `balanced60` | 1 | 23 | 23 |
+| `medium60` | 3 | 8 | 4 |
+| `dense60` | 1 | 2 | 2 |
+| `medium30-2` | 15 | 62 | 9 |
+| `dense30-2` | 65 | 346 | 21 |
+
+To reproduce this count, use the single-output natural visits in the revised [archive](final/readings.tar.xz). In each `windows.csv`, subtract the first `world_s` from every timestamp, including the warmup. Multiply by 60 and round down, allowing 0.00001 of a tick for rounding at the boundary. For successive rows the excess over eight whole ticks is the number skipped, with a minimum of zero. Use the same [measurement window](../windows.py) as the presentation report.
+
+The reconstructed tick counts matched all 10,378 player counter readings across the 26 visits, including warmup. The archive retains the last reported tick for each visit. The calculation excludes multiple outputs, which can share an update, and scheduled visits, where The Stillness has its own time curve.
+
 ## Across two screens
 
 Each pair ran natural flight with 2,048 steering birds, 15 seconds of warmup and one measured minute. The first pair used two scale-1 UHD outputs at 60 Hz. The mixed desk combined 1920 × 1080 at 60 Hz and scale 1 with 1440 × 900 at 75 Hz and scale 1.25. The 2:1 desk raised the right output to 120 Hz. The mixed desks each ran with a 60 fps cap, then with a 120 fps cap that let each output use its own rate. The last check followed the larger-flock repeats at 30 fps.

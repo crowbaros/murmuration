@@ -41,6 +41,8 @@ python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 
 The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.
 
+The steering birds have their own clock. The Stillness can hold them in place, and after a stall the live bank takes at most eight steps per picture. See [how many steps the birds skipped](2026-12-19/README.md#steering-after-a-stall) in the natural visits.
+
 The [visit harness](inlet.py) runs at normal speed. For each panel, both tables skip discarded pictures and compare successive presentations after warmup. Each uses the lower of the panel refresh rate and the requested cap to compute the 1.25× threshold. Only the presentation intervals count towards the [playback target](../../../PERFORMANCE.md#repeatable-run).
 
 ### First picture
