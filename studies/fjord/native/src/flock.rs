@@ -36,6 +36,7 @@ pub const STAGGER_ABOVE: usize = 8192;
 const BUCKET_LIMIT: usize = 48;
 const SPACING: f32 = 1.5;
 const RISING_SPACING: f32 = 2.2;
+const LOOK_AHEAD: f32 = 0.2;
 const CRUISE: f32 = 12.;
 const ALTITUDE: f32 = 70.;
 const INLET_RADIUS: f32 = 220.;
@@ -217,6 +218,9 @@ impl Flock {
                 previous.copy_from_slice(&current);
             }
             grid.peak = 0;
+            // Once airborne, index the point each bird is approaching.
+            // Opposing streams then see one another before they overlap.
+            grid.lead = LOOK_AHEAD;
         }
         // Leave room for the entire bank, even at a turn. Shorten the route
         // for a wider bank without changing the speed along the route.
@@ -576,6 +580,7 @@ impl Bird {
 // axis keep all 27 probes distinct. Distance rejects far-away aliases.
 struct Grid {
     side: usize,
+    lead: f32,
     ends: Vec<u32>,
     ids: Vec<u32>,
     round: u64,
@@ -590,6 +595,7 @@ impl Grid {
     fn new(count: usize, side: usize) -> Self {
         Self {
             side,
+            lead: 0.,
             ends: vec![0; side.pow(3) + 1],
             ids: vec![0; count],
             round: 0,
@@ -602,11 +608,19 @@ impl Grid {
         x + self.side * (y + self.side * z)
     }
 
+    fn location(&self, bird: Bird) -> [i32; 3] {
+        if self.lead == 0. {
+            cell(bird.position)
+        } else {
+            cell(add_scaled(bird.position, bird.velocity, self.lead))
+        }
+    }
+
     fn index(&mut self, birds: &[Bird], round: u64) {
         self.round = round;
         self.ends.fill(0);
         for bird in birds {
-            let slot = self.slot(cell(bird.position));
+            let slot = self.slot(self.location(*bird));
             self.ends[slot + 1] += 1;
         }
         // Counting sort packs each bucket in identity order. Start offsets
@@ -620,7 +634,7 @@ impl Grid {
             total += count;
         }
         for (id, bird) in birds.iter().enumerate() {
-            let slot = self.slot(cell(bird.position));
+            let slot = self.slot(self.location(*bird));
             let end = &mut self.ends[slot + 1];
             self.ids[*end as usize] = id as u32;
             *end += 1;
@@ -660,7 +674,7 @@ impl Grid {
 
     fn neighbours(&self, birds: &[Bird], id: usize, spacing: f32) -> Neighbours {
         let bird = birds[id];
-        let [x, y, z] = cell(bird.position);
+        let [x, y, z] = self.location(bird);
         let mut local = Neighbours::default();
         for k in z - 1..=z + 1 {
             for j in y - 1..=y + 1 {
@@ -672,7 +686,7 @@ impl Grid {
                         } else {
                             (bird, birds[other], 1.)
                         };
-                        if let Some(pair) = Neighbours::pair(a, b, spacing) {
+                        if let Some(pair) = Neighbours::pair(a, b, spacing, self.lead) {
                             local.add(pair, sign);
                         }
                     });
@@ -699,20 +713,26 @@ impl Neighbours {
         self.separation = add_scaled(self.separation, pair.separation, sign);
     }
 
-    fn pair(bird: Bird, other: Bird, spacing: f32) -> Option<Self> {
+    fn pair(bird: Bird, other: Bird, spacing: f32, lead: f32) -> Option<Self> {
         let offset = difference(other.position, bird.position);
-        let squared = dot(offset, offset);
-        if squared >= SIGHT * SIGHT {
+        let relative = difference(other.velocity, bird.velocity);
+        let projected = if lead == 0. {
+            offset
+        } else {
+            add_scaled(offset, relative, lead)
+        };
+        if dot(projected, projected) >= SIGHT * SIGHT {
             return None;
         }
-        let weight = 1. - squared / (SIGHT * SIGHT);
-        let relative = difference(other.velocity, bird.velocity);
+        // A distant bird on a collision course matters for avoidance
+        // alone. Keep alignment and attraction local to the present.
+        let weight = (1. - dot(offset, offset) / (SIGHT * SIGHT)).max(0.);
         let mut separation = [0.; 3];
-        // Aim away from the closest point of approach over the next quarter
-        // second. Use the current distance for parallel or receding birds.
+        // Check both sides of the projected sample. The original grid
+        // uses present positions and a quarter second of prediction.
         let closing = -dot(offset, relative);
         let closest = if closing > 0. {
-            let time = (closing / dot(relative, relative)).min(0.25);
+            let time = (closing / dot(relative, relative)).min((2. * lead).max(0.25));
             add_scaled(offset, relative, time)
         } else {
             offset
@@ -720,7 +740,13 @@ impl Neighbours {
         let distance_sq = dot(closest, closest);
         if distance_sq < spacing * spacing {
             if distance_sq > 1e-8 {
-                let strength = 1. - spacing / distance_sq.sqrt();
+                let distance = distance_sq.sqrt();
+                let mut strength = 1. - spacing / distance;
+                if lead > 0. {
+                    // Give the tightest pass priority over several
+                    // neighbours brushing the edge of the avoidance zone.
+                    strength *= 1. + (spacing - distance).powi(2);
+                }
                 separation = closest.map(|x| x * strength);
             } else {
                 // On a collision course, turn across the line of approach.
@@ -833,24 +859,47 @@ mod tests {
 
     #[test]
     fn grid_matches_all_pairs_across_negative_cells_and_hash_aliases() {
-        let mut flock = Flock::new(64, 7).unwrap();
-        flock.current[0] = bird(-0.1, -0.1);
-        flock.current[1] = bird(0.1, 0.1);
-        flock.current[2] = bird(0.1 + SIGHT * flock.grid.side as f32, 0.1);
-        let birds = flock.birds().to_vec();
-        flock.grid.index(&birds, 0);
-        for (i, &bird) in birds.iter().enumerate() {
-            let mut all = Neighbours::default();
-            for (j, &other) in birds.iter().enumerate() {
-                if i != j
-                    && let Some(pair) = Neighbours::pair(bird, other, SPACING)
-                {
-                    all.add(pair, 1.);
+        for (mut flock, spacing) in [
+            (Flock::new(64, 7).unwrap(), SPACING),
+            (Flock::rising(64, 7).unwrap(), RISING_SPACING),
+        ] {
+            flock.current[0] = bird(-0.1, -0.1);
+            flock.current[1] = bird(0.1, 0.1);
+            flock.current[2] = bird(0.1 + SIGHT * flock.grid.side as f32, 0.1);
+            // These two fall on opposite sides of the grid origin and only
+            // share a neighbourhood in the projected search.
+            flock.current[3] = bird(-4.1, -4.3);
+            flock.current[4] = bird(4.1, -4.2);
+            flock.current[4].velocity[0] = -CRUISE;
+            let birds = flock.birds().to_vec();
+            flock.grid.index(&birds, 0);
+            for (i, &bird) in birds.iter().enumerate() {
+                let mut all = Neighbours::default();
+                for (j, &other) in birds.iter().enumerate() {
+                    if i != j
+                        && let Some(pair) = Neighbours::pair(bird, other, spacing, flock.grid.lead)
+                    {
+                        all.add(pair, 1.);
+                    }
                 }
+                let actual = flock.grid.neighbours(&birds, i, spacing).steering(0.75);
+                assert!(length(difference(actual, all.steering(0.75))) < 1e-4);
             }
-            let actual = flock.grid.neighbours(&birds, i, SPACING).steering(0.75);
-            assert!(length(difference(actual, all.steering(0.75))) < 1e-4);
         }
+    }
+
+    #[test]
+    fn a_distant_oncoming_bird_only_influences_avoidance() {
+        let a = bird(-4.1, 0.);
+        let mut b = bird(4.1, 0.1);
+        b.velocity[0] = -CRUISE;
+        let pair = Neighbours::pair(a, b, RISING_SPACING, LOOK_AHEAD).unwrap();
+        assert_eq!(pair.alignment, CALM);
+        assert_eq!(pair.cohesion, CALM);
+        assert_eq!(pair.weight, 0.);
+        assert!(pair.separation[1] < 0.);
+        b.velocity[0] = CRUISE;
+        assert!(Neighbours::pair(a, b, RISING_SPACING, LOOK_AHEAD).is_none());
     }
 
     #[test]
@@ -1070,6 +1119,27 @@ mod tests {
             assert!(a.velocity[1] > 0. && b.velocity[1] < 0.);
             assert!(length(difference(a.position, b.position)) > 0.25);
         }
+    }
+
+    #[test]
+    fn opposing_streams_see_one_another_in_time_to_spread_their_wings() {
+        // The birds close at 24 m/s. Waiting for the four-metre social
+        // radius would leave only ten ticks for both to steer aside.
+        let mut flock = Flock::rising(2, 9801).unwrap();
+        flock.current[0] = bird(-5., 0.);
+        flock.current[1] = bird(5., 0.);
+        flock.current[1].velocity[0] = -CRUISE;
+        flock.lanes.fill([0.; 3]);
+        let mut gap = f32::MAX;
+        for _ in 0..40 {
+            flock.step(CALM);
+            let [a, b] = flock.birds() else {
+                unreachable!()
+            };
+            gap = gap.min(length(difference(a.position, b.position)));
+        }
+        assert!(flock.birds()[0].position[0] > flock.birds()[1].position[0]);
+        assert!(gap > 1., "closest pass {gap:.3} m");
     }
 
     #[test]
