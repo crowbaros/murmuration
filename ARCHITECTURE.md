@@ -95,6 +95,8 @@ Start the renderer with a scene-linear lighting model. Render terrain, atmospher
 
 Distinguish simulation time from calendar time. Save compact checkpoints of seed, world and content versions, weather state, recent events and clock anchors. Integrate long absences in bounded work. Treat a wall-clock jump as a change to the sky, never a giant physics step. Let the clock pause in Studio. A suspended machine does no rendering.
 
+For one window, the [player](studies/fjord/native/src/timing.rs) schedules the next frame from the previous deadline. A late compositor callback can shorten the wait by up to a quarter of a frame. An early redraw or a full frame of delay starts a fresh interval. Multiple windows keep a shared time origin so equal refresh rates can come back into step. The [playback trials](studies/fjord/trial/README.md#how-much-the-flock-moves-between-pictures) measure both the time between displayed pictures and how far the world advances.
+
 The [Fjord weather checkpoint](studies/fjord/native/README.md#persistent-weather-and-clock) belongs to one pack digest and seed. One writer saves weather and clock anchors at startup and clean exit. The event schedule remains a function of the inlet clock, so playback can sample a later instant directly without replaying intervening events. Directed weather, study bookmarks and private state are separate inputs.
 
 Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
