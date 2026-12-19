@@ -56,7 +56,7 @@ The [Fjord steering model](studies/fjord/native/src/flock.rs) advances in local 
 
 The [native player](studies/fjord/native/README.md#a-steering-flock) starts a loose ribbon of up to 8,192 birds in `Flock::rising`. Four passes through the neighbour grid ease crowded birds apart before the first sample. Every bird then steers at every tick. The [row scan](studies/fjord/native/evidence/steering/2026-12-19/README.md) reads adjacent cells together while preserving neighbour order and the sampling limit. The front curls into the turn first. The tail trails through the bend and stretches out on the crossing.
 
-Each bird has its own cruising pace and wing rhythm. Faster birds aim a few metres higher and farther out over the water at launch. These offsets turn with the lanes, leaving a loose edge on the crest. A few slower birds range farther from their lanes.
+Each bird has its own cruising pace and wing rhythm. Faster birds aim a few metres higher and farther out over the water at launch. These offsets turn with the lanes, leaving a loose edge on the crest. In smaller flocks the lanes draw closer together through the bend and open again on the crossing. A few slower birds range farther from their lanes.
 
 The seed picks an opening direction and the pace of later visits. After the first crossing, two slow changes in pace vary the intervals between turns. The feeding ground drifts from one shore to the other on a separate rhythm. Lane velocities follow both changes.
 

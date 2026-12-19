@@ -371,9 +371,15 @@ impl Flock {
             let breadth = (0.30 / self.orbit_scale.powi(2)).min(1.);
             let inward = direction * breadth * along;
             let norm = dx.hypot(inward);
+            // Smaller banks close ranks at the point. Use sin² so the
+            // lanes open smoothly on either crossing. Keep the full
+            // width of the crest when all 8,192 birds are in flight.
+            let narrow = 1. - self.current.len() as f32 / STAGGER_ABOVE as f32;
             Turn {
                 heading: [dx / norm, inward / norm],
                 yaw: direction * rate as f32 * breadth / norm.powi(2),
+                tuck: narrow * along.powi(2),
+                tuck_rate: 2. * narrow * along * dx * rate as f32,
                 coast,
                 side: direction * along,
                 outward: (dy + drift / (1.4 * rate as f32)).clamp(0., 1.),
@@ -420,12 +426,9 @@ impl Flock {
             }
             let bird = self.current[id];
             let gait = self.gaits.get(id).copied().unwrap_or_default();
-            // Faster birds favour a higher line farther out over the
-            // water. Move the lane, leaving the bird to fly there.
-            let [across, depth, height] = add_scaled(self.lanes[id], [0., 6., 6.], gait.pace);
             let (lane, course) = match &turn {
-                Some(turn) => turn.lane(across, depth, course),
-                None => ([across, depth, 0.], course),
+                Some(turn) => turn.lane(self.lanes[id], gait.pace, course),
+                None => (self.lanes[id], course),
             };
             let centre = add_scaled(coast, lane, 1.);
             let [x, y, _] = difference(centre, bird.position);
@@ -434,7 +437,7 @@ impl Flock {
             let target = add_scaled(course, correction, lane_gain);
             let [dx, dy, _] = difference(target, bird.velocity);
             let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
-            let force = add_scaled(force, [0., 0., height], 0.12);
+            let force = add_scaled(force, [0., 0., lane[2]], 0.12);
             *next = bird.integrate(force, wind, wave, turn.as_ref(), gait.pace);
         };
         if let Some(pool) = &self.workers {
@@ -464,13 +467,26 @@ impl Flock {
 struct Turn {
     heading: [f32; 2],
     yaw: f32,
+    tuck: f32,
+    tuck_rate: f32,
     coast: Vector,
     side: f32,
     outward: f32,
 }
 
 impl Turn {
-    fn lane(&self, across: f32, depth: f32, course: Vector) -> (Vector, Vector) {
+    // Return a position relative to the feeding ground and the ground
+    // velocity in the horizontal plane. Lift sets the rate of climb.
+    fn lane(&self, [across, depth, height]: Vector, pace: f32, course: Vector) -> (Vector, Vector) {
+        // Faster birds favour a higher line over deeper water. Include
+        // the change in both reach and spread in the lane's velocity.
+        let reach = 6. - 4. * self.tuck;
+        let depth = depth + reach * pace;
+        let height = (height + reach * pace) * (1. - 0.30 * self.tuck);
+        let spread = 1. - 0.15 * self.tuck;
+        let depth_rate = -self.tuck_rate * (0.15 * depth + 4. * pace * spread);
+        let depth = depth * spread;
+
         let [forward, inward] = self.heading;
         // Curl the ribbon around the point. At heading θ the front
         // leads by bend·sin²θ and the tail trails by the same angle.
@@ -481,7 +497,9 @@ impl Turn {
         let (forward, inward) = (forward * c - inward * s, inward * c + forward * s);
         let x = across * forward - depth * inward;
         let y = across * inward + depth * forward;
-        ([x, y, 0.], add_scaled(course, [-y, x, 0.], yaw))
+        let tangent = add_scaled(course, [-y, x, 0.], yaw);
+        let velocity = add_scaled(tangent, [-inward, forward, 0.], depth_rate);
+        ([x, y, height], velocity)
     }
 
     // As the birds fly away from shore the outer edge finds the lift
@@ -1275,8 +1293,8 @@ mod tests {
             let flock = Flock::rising(256, seed).unwrap();
             let sample = |t, across| {
                 let (centre, course, turn) = flock.feeding_ground(t);
-                let (lane, speed) = turn.unwrap().lane(across, 8., course);
-                (add_scaled(centre, lane, 1.), speed)
+                let ([x, y, _], speed) = turn.unwrap().lane([across, 8., 1.], 0.7, course);
+                (add_scaled(centre, [x, y, 0.], 1.), speed)
             };
             let dt = 0.02;
             for t in (0..1200).step_by(3) {
@@ -1403,7 +1421,7 @@ mod tests {
         for (time, curved) in [(0., false), (bend, true), (2. * bend, false)] {
             let (_, course, turn) = flock.feeding_ground(time);
             let turn = turn.unwrap();
-            let [a, b] = [-45., 45.].map(|x| turn.lane(x, 0., course).0);
+            let [a, b] = [-45., 45.].map(|x| turn.lane([x, 0., 0.], 0., course).0);
             let bow = length(add_scaled(a, b, 1.)) / 2.;
             if curved {
                 assert!(bow > 8. && a[0] < 0. && b[0] < 0., "bow {bow} m");
@@ -1457,6 +1475,8 @@ mod tests {
             let turn = Turn {
                 heading: [1. - side.abs(), side],
                 yaw: 0.,
+                tuck: 0.,
+                tuck_rate: 0.,
                 coast: [0., 0., ALTITUDE],
                 side,
                 outward: 0.,
@@ -1472,6 +1492,41 @@ mod tests {
             assert!(bend[1] > straight[1] && bend[2] < straight[2]);
             assert_eq!(fly(side, -32., -8.), fly(0., -32., -8.));
             assert_eq!(fly(side, 12., 18.), fly(0., 12., 18.));
+        }
+    }
+
+    #[test]
+    fn the_small_high_stream_keeps_neighbours_in_sight_through_the_bend() {
+        let mut flock = Flock::rising(256, 9801).unwrap();
+        for second in 1..=19 {
+            for _ in 0..HZ {
+                flock.step(CALM);
+            }
+            if second < 16 {
+                continue;
+            }
+            // Allow a loose fringe. At least three quarters of the upper
+            // birds should have two others from their stream within sight.
+            let high: Vec<_> = flock
+                .birds()
+                .iter()
+                .filter(|b| b.position[2] > ALTITUDE + 6.)
+                .collect();
+            let together = high
+                .iter()
+                .filter(|bird| {
+                    high.iter()
+                        .filter(|other| length(difference(bird.position, other.position)) < SIGHT)
+                        .nth(2) // including the observer
+                        .is_some()
+                })
+                .count();
+            assert!(high.len() >= flock.birds().len() / 4);
+            assert!(
+                4 * together >= 3 * high.len(),
+                "at {second}s, {together} of {} high birds",
+                high.len()
+            );
         }
     }
 
