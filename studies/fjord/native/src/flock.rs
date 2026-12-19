@@ -678,25 +678,34 @@ impl Grid {
         }
     }
 
+    // Counting sort packs consecutive x cells together. Walk one slice
+    // unless the row wraps or a bucket might need a rotating sample.
+    // Keep the three cells in the same order on both paths.
+    fn visit_row(&self, [x, y, z]: [i32; 3], id: usize, mut visit: impl FnMut(usize)) {
+        let first = self.slot([x - 1, y, z]);
+        let last = self.slot([x + 1, y, z]);
+        if first < last && self.peak <= BUCKET_LIMIT {
+            for &other in &self.ids[self.ends[first] as usize..self.ends[last + 1] as usize] {
+                if other as usize != id {
+                    visit(other as usize);
+                }
+            }
+        } else {
+            for i in x - 1..=x + 1 {
+                self.sample(self.bucket([i, y, z]), id, &mut visit);
+            }
+        }
+    }
+
     fn neighbours(&self, birds: &[Bird], id: usize, spacing: f32) -> Neighbours {
         let bird = birds[id];
         let [x, y, z] = self.location(bird);
         let mut local = Neighbours::default();
         for k in z - 1..=z + 1 {
             for j in y - 1..=y + 1 {
-                for i in x - 1..=x + 1 {
-                    self.sample(self.bucket([i, j, k]), id, |other| {
-                        // Use the same pair order for both observers, even at coincidence.
-                        let (a, b, sign) = if other < id {
-                            (birds[other], bird, -1.)
-                        } else {
-                            (bird, birds[other], 1.)
-                        };
-                        if let Some(pair) = Neighbours::pair(a, b, spacing, self.lead) {
-                            local.add(pair, sign);
-                        }
-                    });
-                }
+                self.visit_row([x, j, k], id, |other| {
+                    local.observe(bird, birds[other], spacing, self.lead, id < other);
+                });
             }
         }
         local
@@ -712,14 +721,7 @@ struct Neighbours {
 }
 
 impl Neighbours {
-    fn add(&mut self, pair: Self, sign: f32) {
-        self.weight += pair.weight;
-        self.alignment = add_scaled(self.alignment, pair.alignment, sign);
-        self.cohesion = add_scaled(self.cohesion, pair.cohesion, sign);
-        self.separation = add_scaled(self.separation, pair.separation, sign);
-    }
-
-    fn pair(bird: Bird, other: Bird, spacing: f32, lead: f32) -> Option<Self> {
+    fn observe(&mut self, bird: Bird, other: Bird, spacing: f32, lead: f32, lower_id: bool) {
         let offset = difference(other.position, bird.position);
         let relative = difference(other.velocity, bird.velocity);
         let projected = if lead == 0. {
@@ -728,7 +730,7 @@ impl Neighbours {
             add_scaled(offset, relative, lead)
         };
         if dot(projected, projected) >= SIGHT * SIGHT {
-            return None;
+            return;
         }
         // A distant bird on a collision course matters for avoidance
         // alone. Keep alignment and attraction local to the present.
@@ -762,16 +764,14 @@ impl Neighbours {
                 separation = if length > 1e-5 {
                     side.map(|x| x * (spacing / length))
                 } else {
-                    [0., spacing, 0.]
+                    [0., if lower_id { spacing } else { -spacing }, 0.]
                 };
             }
         }
-        Some(Self {
-            separation,
-            alignment: relative.map(|x| x * weight),
-            cohesion: offset.map(|x| x * weight),
-            weight,
-        })
+        self.weight += weight;
+        self.separation = add_scaled(self.separation, separation, 1.);
+        self.alignment = add_scaled(self.alignment, relative, weight);
+        self.cohesion = add_scaled(self.cohesion, offset, weight);
     }
 
     fn steering(&self, cohesion_gain: f32) -> Vector {
@@ -882,10 +882,8 @@ mod tests {
             for (i, &bird) in birds.iter().enumerate() {
                 let mut all = Neighbours::default();
                 for (j, &other) in birds.iter().enumerate() {
-                    if i != j
-                        && let Some(pair) = Neighbours::pair(bird, other, spacing, flock.grid.lead)
-                    {
-                        all.add(pair, 1.);
+                    if i != j {
+                        all.observe(bird, other, spacing, flock.grid.lead, i < j);
                     }
                 }
                 let actual = flock.grid.neighbours(&birds, i, spacing).steering(0.75);
@@ -895,17 +893,43 @@ mod tests {
     }
 
     #[test]
+    fn a_grid_row_preserves_the_order_and_limit_of_each_bucket() {
+        // Exercise both ends of the wrapped grid. The three buckets
+        // together can exceed the limit even when each fits by itself.
+        for count in [BUCKET_LIMIT, BUCKET_LIMIT + 1] {
+            let birds: Vec<_> = (0..4 * count)
+                .map(|i| bird((i % 4) as f32 * SIGHT, 0.))
+                .collect();
+            let mut grid = Grid::new(birds.len(), 4);
+            grid.index(&birds, 3);
+            for (id, bird) in birds.iter().enumerate() {
+                let [x, y, z] = cell(bird.position);
+                let mut expected = Vec::new();
+                for i in x - 1..=x + 1 {
+                    grid.sample(grid.bucket([i, y, z]), id, |other| expected.push(other));
+                }
+                let mut actual = Vec::new();
+                grid.visit_row([x, y, z], id, |other| actual.push(other));
+                assert_eq!(actual, expected);
+            }
+        }
+    }
+
+    #[test]
     fn a_distant_oncoming_bird_only_influences_avoidance() {
         let a = bird(-4.1, 0.);
         let mut b = bird(4.1, 0.1);
         b.velocity[0] = -CRUISE;
-        let pair = Neighbours::pair(a, b, RISING_SPACING, LOOK_AHEAD).unwrap();
+        let mut pair = Neighbours::default();
+        pair.observe(a, b, RISING_SPACING, LOOK_AHEAD, true);
         assert_eq!(pair.alignment, CALM);
         assert_eq!(pair.cohesion, CALM);
         assert_eq!(pair.weight, 0.);
         assert!(pair.separation[1] < 0.);
         b.velocity[0] = CRUISE;
-        assert!(Neighbours::pair(a, b, RISING_SPACING, LOOK_AHEAD).is_none());
+        let mut apart = Neighbours::default();
+        apart.observe(a, b, RISING_SPACING, LOOK_AHEAD, true);
+        assert_eq!(apart.steering(0.18), CALM);
     }
 
     #[test]
