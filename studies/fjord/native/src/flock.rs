@@ -81,6 +81,33 @@ struct Gait {
     leeway: f32,
 }
 
+// Seed the route separately from the birds so its rhythm and direction
+// survive changes in flock density.
+struct Route {
+    slow: f64,
+    fast: f64,
+    shore: f64,
+    westward: bool,
+}
+
+impl Route {
+    fn new(seed: u64) -> Self {
+        let mut random = SplitMix64(seed);
+        Self {
+            slow: 0.029 + 0.006 * f64::from(random.signed()),
+            fast: 0.057 + 0.013 * f64::from(random.signed()),
+            shore: 0.021 + 0.005 * f64::from(random.signed()),
+            westward: random.signed() < 0.,
+        }
+    }
+
+    // A westbound launch starts farther out in the open channel, with
+    // room to turn before the near headland hides the whole bank.
+    fn start(&self) -> f32 {
+        if self.westward { 0.32 } else { 0. }
+    }
+}
+
 pub struct Flock {
     current: Vec<Bird>,
     previous: Vec<Bird>,
@@ -92,7 +119,7 @@ pub struct Flock {
     workers: Option<rayon::ThreadPool>,
     tick: u64,
     phase: u32,
-    rising: bool,
+    route: Option<Route>,
 }
 
 impl Flock {
@@ -199,6 +226,15 @@ impl Flock {
             .fold(0., f32::max);
         let orbit_scale = ((INLET_RADIUS - 12. - radius) / 152_f32.hypot(126.)).min(1.);
         ensure!(orbit_scale > 0., "bank exceeds inlet");
+        let route = rising.then(|| Route::new(seed));
+        let start = route.as_ref().map_or(0., Route::start) * (152. * orbit_scale);
+        if route.as_ref().is_some_and(|r| r.westward) {
+            for bird in &mut current {
+                bird.position[0] = start - bird.position[0];
+                bird.velocity[0] = -bird.velocity[0];
+            }
+            previous.copy_from_slice(&current);
+        }
         let gaits = if rising {
             (0..count)
                 .map(|_| {
@@ -223,14 +259,14 @@ impl Flock {
             // exchange places and drift across lanes in a gust.
             lanes: current
                 .iter()
-                .map(|b| difference(b.position, [0., 0., ALTITUDE]))
+                .map(|b| difference(b.position, [start, 0., ALTITUDE]))
                 .collect(),
             previous,
             current,
             grid,
             tick: 0,
             phase: 0,
-            rising,
+            route,
         })
     }
 
@@ -281,38 +317,62 @@ impl Flock {
     fn feeding_ground(&self, seconds: f64) -> (Vector, Vector, Option<Turn>) {
         // Move the feeding ground between the headlands. The birds may
         // leave it in the wind and make their own turns to rejoin the bank.
-        let rate = 0.067 / f64::from(self.orbit_scale);
-        let orbit = (seconds * rate % (std::f64::consts::TAU * 5.)) as f32;
+        let base = 0.067 / f64::from(self.orbit_scale);
+        let (orbit, rate, shore, drift) = if let Some(route) = &self.route {
+            // Leave the first crossing alone. Integrate each change in
+            // pace so the position and tangent agree even hours later.
+            let elapsed = (seconds - std::f64::consts::PI / base).max(0.);
+            let (slow, a) = (elapsed * route.slow).sin_cos();
+            let (fast, b) = (elapsed * route.fast).sin_cos();
+            let shift = 0.32 * (a - 1.) / route.slow + 0.18 * (1. - b) / route.fast;
+            let rate = base * (1. - 0.32 * slow + 0.18 * fast);
+            let (rise, offset) = (elapsed * route.shore).sin_cos();
+            (
+                (seconds + shift) * base,
+                rate,
+                offset as f32,
+                (-rise * route.shore) as f32,
+            )
+        } else {
+            (seconds * base, base, 1., 0.)
+        };
+        let orbit = (orbit % (std::f64::consts::TAU * 5.)) as f32;
         let (along, dx) = orbit.sin_cos();
         let (dy, away) = (1.4 * orbit).sin_cos();
         let x = 152. * self.orbit_scale;
         let y = 63. * self.orbit_scale;
         // The near side of the point catches the rising flock before the
         // rock can hide the low stream from the shore.
-        let bend = if self.rising {
-            0.22 * along.max(0.)
+        let (direction, start, bend) = if let Some(route) = &self.route {
+            let start = route.start();
+            let bend = 0.22 * along.max(0.) + start * (-along).max(0.);
+            (if route.westward { -1. } else { 1. }, start, bend)
         } else {
-            0.
+            (1., 0., 0.)
         };
-        let coast = [x * along * (1. - bend), y * (1. - away), ALTITUDE];
+        let coast = [
+            x * start + direction * x * along * (1. - bend),
+            y * (shore - away),
+            ALTITUDE,
+        ];
         let course = [
-            x * rate as f32 * dx * (1. - 2. * bend),
-            y * rate as f32 * 1.4 * dy,
+            direction * x * rate as f32 * dx * (1. - 2. * bend),
+            y * rate as f32 * 1.4 * dy + y * drift,
             0.,
         ];
-        let turn = self.rising.then(|| {
+        let turn = self.route.as_ref().map(|_| {
             // Follow an ellipse through the bend. Flatten it on longer
             // routes so a small bank can still wheel sharply. The derivative
             // of its heading gives the angular velocity of the lanes.
             let breadth = (0.30 / self.orbit_scale.powi(2)).min(1.);
-            let inward = breadth * along;
+            let inward = direction * breadth * along;
             let norm = dx.hypot(inward);
             Turn {
                 heading: [dx / norm, inward / norm],
-                yaw: rate as f32 * breadth / norm.powi(2),
+                yaw: direction * rate as f32 * breadth / norm.powi(2),
                 coast,
-                side: along,
-                outward: dy.max(0.),
+                side: direction * along,
+                outward: (dy + drift / (1.4 * rate as f32)).clamp(0., 1.),
             }
         });
         (coast, course, turn)
@@ -341,9 +401,11 @@ impl Flock {
         // The authored CPU flock benefits from local attraction. The rising
         // bank keeps its broad lanes instead, using only a light attraction
         // so the live stream does not collapse into separate clumps.
-        let spacing = if self.rising { RISING_SPACING } else { SPACING };
-        let cohesion_gain = if self.rising { 0.18 } else { 0.75 };
-        let lane_radius = if self.rising { 1.5 } else { 15. };
+        let (spacing, cohesion_gain, lane_radius, lane_gain) = if turn.is_some() {
+            (RISING_SPACING, 0.18, 1.5, 0.55)
+        } else {
+            (SPACING, 0.75, 15., 0.21)
+        };
         let stagger_lane = (self.tick % 3) as usize;
         let step = |(id, (next, social)): (usize, (&mut Bird, &mut Vector))| {
             if refresh || id % 3 == stagger_lane {
@@ -363,7 +425,7 @@ impl Flock {
             let [x, y, _] = difference(centre, bird.position);
             let offset = [x, y, 0.];
             let correction = difference(offset, limit(offset, lane_radius + gait.leeway));
-            let target = add_scaled(course, correction, if self.rising { 0.55 } else { 0.21 });
+            let target = add_scaled(course, correction, lane_gain);
             let [dx, dy, _] = difference(target, bird.velocity);
             let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
             let force = add_scaled(force, [0., 0., height], 0.12);
@@ -1048,6 +1110,80 @@ mod tests {
                         "passed the shore at tick {}",
                         flock.tick()
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn later_crossings_vary_in_depth_and_timing() {
+        let mut flock = Flock::rising(8, 9801).unwrap();
+        let mut near = f32::MAX;
+        let mut far = f32::MIN;
+        let mut left = false;
+        let mut arrivals = vec![];
+        for second in 1..=600 {
+            for _ in 0..HZ {
+                flock.step(CALM);
+            }
+            let [x, y, _] = flock
+                .birds()
+                .iter()
+                .fold(CALM, |sum, bird| add_scaled(sum, bird.position, 1. / 8.));
+            near = near.min(y);
+            far = far.max(y);
+            if x < -30. {
+                left = true;
+            } else if left && x > 30. {
+                arrivals.push(second);
+                left = false;
+            }
+        }
+        assert!(arrivals.len() >= 4, "{arrivals:?}");
+        let times = arrivals.windows(2).map(|t| t[1] - t[0]);
+        assert!(
+            times.clone().max().unwrap() - times.min().unwrap() >= 12,
+            "{arrivals:?}"
+        );
+        assert!(near < -50. && far > 50., "range {near} to {far} m");
+    }
+
+    #[test]
+    fn the_seed_can_start_a_crossing_from_either_shore() {
+        let mut east = false;
+        let mut west = false;
+        for seed in 0..8 {
+            let flock = Flock::rising(32, seed).unwrap();
+            let (coast, course, _) = flock.feeding_ground(0.);
+            assert_eq!(flock.previous(), flock.birds());
+            for (bird, &lane) in flock.birds().iter().zip(&flock.lanes) {
+                let error = difference(bird.position, add_scaled(coast, lane, 1.));
+                assert!(length(error) < 1e-4);
+                assert!(bird.velocity[0] * course[0] > 0.);
+            }
+            east |= course[0] > 0.;
+            west |= course[0] < 0.;
+        }
+        assert!(east && west);
+    }
+
+    #[test]
+    fn the_lane_velocity_follows_the_curving_route_on_both_shores() {
+        for seed in [9801, 1] {
+            let flock = Flock::rising(256, seed).unwrap();
+            let sample = |t, across| {
+                let (centre, course, turn) = flock.feeding_ground(t);
+                let (lane, speed) = turn.unwrap().lane(across, 8., course);
+                (add_scaled(centre, lane, 1.), speed)
+            };
+            let dt = 0.02;
+            for t in (0..1200).step_by(3) {
+                let t = f64::from(t);
+                for x in [-50., 0., 50.] {
+                    let (_, speed) = sample(t, x);
+                    let delta = difference(sample(t + dt, x).0, sample(t - dt, x).0);
+                    let error = difference(speed, delta.map(|v| v / (2. * dt as f32)));
+                    assert!(length(error) < 0.04, "at {t}s, lane {x}, error {error:?}");
                 }
             }
         }
