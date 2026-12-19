@@ -405,11 +405,19 @@ impl Bird {
         let mut force = add_scaled(social, difference(target, self.velocity), 0.6);
         let [x, y, z] = add_scaled(self.position, self.velocity, 3.);
         let ahead = [x, y, 0.];
-        let outside = difference(ahead, limit(ahead, INLET_RADIUS));
+        // A slow bird can still fly straight out for several seconds
+        // while it banks. Reserve two more seconds at minimum speed.
+        let margin = if turn.is_some() { 2. * MIN_SPEED } else { 0. };
+        let outside = difference(ahead, limit(ahead, INLET_RADIUS - margin));
         force = add_scaled(force, outside, -0.45);
-        // A small lateral bias breaks the symmetry of a directly outward
-        // course, where braking alone would pin a bird at minimum speed.
-        force = add_scaled(force, [-outside[1], outside[0], 0.], 0.05);
+        // Turn towards the nearer tangent. Braking alone would pin a
+        // bird on a directly outward course at minimum speed.
+        let bias = if turn.is_some() {
+            0.3 * (x * self.velocity[1] - y * self.velocity[0]).signum()
+        } else {
+            0.05
+        };
+        force = add_scaled(force, [-outside[1], outside[0], 0.], bias);
         // Rolling lift lines pass along the shore. All birds in the same
         // parcel of air read the same vertical shear and turning pressure.
         let [x, y, _] = self.position;
@@ -431,13 +439,24 @@ impl Bird {
         let shear = 1.3 * (swell - 0.65 * crest);
         force = add_scaled(force, [-forward[1], forward[0], 0.], shear);
 
+        // A climb or dive cannot substitute for forward flight in a bank.
+        // Ease out of the steepest pitches and keep enough horizontal
+        // speed to steer round the bend even when the lift is strongest.
+        let (axis, along) = if turn.is_some() {
+            let [x, y, climb] = self.velocity;
+            let horizontal = (x * x + y * y).sqrt();
+            force[2] -= 0.75 * climb.signum() * (climb.abs() - 5.).max(0.).powi(2);
+            ([x / horizontal, y / horizontal, 0.], horizontal)
+        } else {
+            (forward, speed)
+        };
         // Project the requested change onto the minimum forward speed first.
         // Both the acceleration cap and upper speed cap can then only shorten
         // the change. A final minimum-speed rescale could violate the turn limit.
         let mut change = force.map(|a| a * DT);
-        let shortfall = MIN_SPEED - speed - dot(change, forward);
+        let shortfall = MIN_SPEED - along - dot(change, axis);
         if shortfall > 0. {
-            change = add_scaled(change, forward, shortfall);
+            change = add_scaled(change, axis, shortfall);
         }
         let change = limit(change, MAX_ACCELERATION * DT);
         let velocity = limit(add_scaled(self.velocity, change, 1.), MAX_SPEED);
@@ -975,6 +994,25 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_bird_turns_before_running_out_of_inlet() {
+        // Small banks take the widest route. Follow both shores twice.
+        for count in [1, 4] {
+            let mut flock = Flock::rising(count, 9801).unwrap();
+            for _ in 0..200 * HZ {
+                flock.step(CALM);
+                for b in flock.birds() {
+                    let [x, y, _] = b.position;
+                    assert!(
+                        x.hypot(y) < INLET_RADIUS,
+                        "passed the shore at tick {}",
+                        flock.tick()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn cohesion_alignment_and_wind_act_independently() {
         let mut flock = Flock::new(2, 4).unwrap();
         flock.current.copy_from_slice(&[bird(0., 0.), bird(0., 3.)]);
@@ -1154,6 +1192,27 @@ mod tests {
         assert!(samples.iter().all(|&n| n > 100));
         let [down, up] = [0, 1].map(|i| beats[i] / samples[i] as f32);
         assert!(up > down * 1.2, "climbing {up}, descending {down}");
+    }
+
+    #[test]
+    fn the_rising_flock_keeps_forward_flight_through_a_steep_bank() {
+        let mut flock = Flock::rising(96, 9801).unwrap();
+        for _ in 0..35 * HZ {
+            flock.step(CALM);
+            for (a, b) in flock.previous().iter().zip(flock.birds()) {
+                let [x, y, z] = b.velocity;
+                let horizontal = x.hypot(y);
+                // A nearly vertical velocity lets the wings flip over in
+                // a single step as the horizontal heading reverses.
+                assert!(
+                    horizontal >= MIN_SPEED - 1e-5,
+                    "only {horizontal:.2} m/s across the inlet"
+                );
+                assert!(z.abs() < 1.7 * horizontal, "pitch exceeded 60 degrees");
+                assert!(length(difference(b.velocity, a.velocity)) <= MAX_ACCELERATION * DT + 1e-5);
+                assert!((MIN_SPEED - 1e-5..=MAX_SPEED + 1e-5).contains(&length(b.velocity)));
+            }
+        }
     }
 
     #[test]

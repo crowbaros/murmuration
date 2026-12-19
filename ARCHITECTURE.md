@@ -56,6 +56,8 @@ The [Fjord steering model](studies/fjord/native/src/flock.rs) advances in local 
 
 The [native player](studies/fjord/native/README.md#a-steering-flock) starts a loose ribbon of up to 8,192 birds in `Flock::rising`. Four passes through the neighbour grid ease crowded birds apart before the first sample. Every bird then steers at every tick. The lane targets turn around the headland, drawing the leading birds back while the tail is still flying out. Where the air rises, each bird’s position determines whether it climbs or takes the lower route. As the lift subsides the lanes draw both groups together. Wind, neighbours and the same speed and acceleration limits apply throughout.
 
+The rising birds keep at least 6 m/s of horizontal speed through a climb or dive. A bird nearing the edge of the inlet steers towards the nearer tangent while it still has room to turn.
+
 One simulation supplies all panels. Each submission interpolates a shared stream of positions, velocities and wing phases. Velocity changes drive banking. In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) eases each stroke into a glide. The same stream feeds the Vulkan silhouettes, shadows and trajectory survey. Live playback drops any backlog beyond eight ticks. Offline capture advances the full interval.
 
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
