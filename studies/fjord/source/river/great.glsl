@@ -205,6 +205,22 @@ vec3 greatCrow(float t, vec3 h) {
     vec2 orbit = socket(bird.xy);
     float spacing = 1. - .49 * hold * bell(length(orbit) / 1.91);
     p += vec3(.82, .91, .677) * spacing * sin(t * vec3(1.66, 1.91, 2.083) + h * turn * 2.5);
+#ifdef STEERING_BANK
+    if (uGather.w > 0. && t < -4.) {
+        // A few leaders take a lower line through the approaching bank.
+        // Spread the meeting points out and keep each bird at its own depth.
+        vec3 across = uGather.xyz - eye;
+        across.xz += vec2(16., 10.) * (2. * h.xy - 1.) - vec2(0., 6.);
+        vec2 delta = across.xz * (p.y / across.y) - (p - eye).xz;
+        float join = envelope(t, -19.5, -9.5, -8., -4.25);
+        float flock = smoothstep(0., 2048., uGather.w);
+        float first = (.56 + .42 * leading) * smoothstep(.52, 1., h.z);
+        // The displacement peaks at 43 m and falls away for distant
+        // birds. Ease the sideways pull so the leaders keep flying forward.
+        float limit = 1. / (1. + dot(delta, delta) / (86. * 86.));
+        p.xz += vec2(.47, 1.) * delta * (first * flock * join * limit);
+    }
+#endif
     float rise = p.z - 13.;
     p.z = 10. + .5 * (rise + sqrt(rise * rise + 211.));
     return p;

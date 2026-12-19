@@ -17,6 +17,9 @@ flat out vec4 bill;
 uniform float uSilence;
 uniform vec4 uBand;
 uniform vec4 uFlockView;
+#ifdef STEERING_BANK
+uniform vec4 uGather;
+#endif
 uniform vec4 uShape;
 uniform vec4 uWind;
 uniform vec4 uFlow;

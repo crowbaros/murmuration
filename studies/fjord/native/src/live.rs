@@ -132,8 +132,9 @@ impl Bank {
             self.instances.clear();
             return Ok(());
         }
-        self.instances
-            .resize(self.flock.birds().len() * SCHOOL_STRIDE, 0);
+        let count = self.flock.birds().len();
+        self.instances.resize(count * SCHOOL_STRIDE, 0);
+        let mut sum = [0_f64; 3];
         for (id, ((a, b), dst)) in self
             .flock
             .previous()
@@ -142,7 +143,7 @@ impl Bank {
             .zip(self.instances.as_chunks_mut::<SCHOOL_STRIDE>().0)
             .enumerate()
         {
-            instance(
+            let position = instance(
                 dst,
                 self.seed ^ id as u32,
                 a,
@@ -151,10 +152,17 @@ impl Bank {
                 (scene.bank, self.order[id]),
                 self.fraction as f32,
             );
+            for i in 0..3 {
+                sum[i] += f64::from(position[i]);
+            }
         }
+        // A common bearing for the approaching Great Crow. Including
+        // fading birds keeps it steady as the last few leave the sky.
+        let [x, y, z] = sum.map(|s| s / count as f64);
+        scene.common["uGather"] = json!([x, y, z, count]);
         let age = (self.tick() as f64 + self.fraction) / f64::from(HZ);
         scene.flocks.push(json!({
-            "number":self.flock.birds().len(),
+            "number":count,
             "uWind":[0,STEERING_KIND,0,1], "uFlow":[0,0,0,0], "uShape":[0,0,0,0],
             "uBand":[age,0,0,0], "uSeed":[self.seed,0,0,1]
         }));
@@ -214,7 +222,7 @@ fn instance(
     roll: Roll,
     (cue, order): (BankCue, f32),
     f: f32,
-) {
+) -> [f32; 3] {
     let lerp = |a: f32, b: f32| a + (b - a) * f;
     let mut attributes = [0i16; 20];
     let mut metres = [-64f32, 545., 0.];
@@ -230,6 +238,7 @@ fn instance(
     attributes[9] = (visibility(cue, order, metres) * 32767.).round() as i16;
     dst[..40].copy_from_slice(bytemuck::cast_slice(&attributes));
     dst[40..].copy_from_slice(bytemuck::cast_slice(&metres));
+    metres
 }
 
 #[cfg(test)]
@@ -238,6 +247,34 @@ mod tests {
 
     fn bank(watch: bool) -> Bank {
         Bank::new(64, 9801, watch).unwrap().unwrap()
+    }
+
+    #[test]
+    fn the_approaching_wing_follows_all_interpolated_birds_even_as_they_fade() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut bank = bank(false);
+        bank.advance(0., |_| Ok([0.; 3])).unwrap();
+        let mut scene: Scene = serde_json::from_value(json!({
+            "common": {"uSilence": 0}, "cast": [], "flocks": [], "framed": false,
+            "air_time": 0.5 / f64::from(HZ),
+            "bank": {"fade": 0.5, "returning": false, "approach": 1}
+        }))
+        .unwrap();
+        bank.append(&mut scene, &world, None).unwrap();
+        assert_eq!(bank.fraction, 0.5);
+        let gather = &scene.common["uGather"];
+        assert_eq!(gather[3], 64);
+        for i in 0..3 {
+            let mean = bank
+                .instances
+                .as_chunks::<SCHOOL_STRIDE>()
+                .0
+                .iter()
+                .map(|dst| f64::from(bytemuck::pod_read_unaligned::<[f32; 3]>(&dst[40..])[i]))
+                .sum::<f64>()
+                / 64.;
+            assert!((gather[i].as_f64().unwrap() - mean).abs() < 1e-4);
+        }
     }
 
     #[test]

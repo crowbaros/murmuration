@@ -72,7 +72,11 @@ In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/s
 
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 
-The Witness and the spectacle banks still use the authored paths. As a figure gathers, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition. For The Great Crow the steering birds wait until the approaching wing reaches the inlet, ten seconds before the peak. Over the next six seconds a diagonal sweep clears the lower birds and those nearest the incoming wing first. The sweep combines launch order with height and position across the inlet. Every panel sees the same edge.
+The Witness and the spectacle banks follow authored paths. As most figures gather, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition.
+
+On the approach to [The Great Crow](studies/fjord/source/river/great.glsl), some of the leading birds bend towards the steering flock. They keep their own depth. All panels use the same centre of the flock, including birds already fading from sight. The sideways pull is weaker than the vertical one so the leaders keep flying forward. They regain their original paths before the four-second hold.
+
+The steering birds wait until the incoming wing reaches the inlet, ten seconds before the peak. Over the next six seconds a diagonal sweep clears the lower birds and those nearest the incoming wing first. The fade takes about three quarters of a second per bird, varying with its movement through the sweep. The sweep combines launch order with height and position across the inlet. Every panel sees the same edge.
 
 The bank keeps flying out of sight for four seconds on either side of the peak. On the way out of each formation the leaders return first over 14 seconds. The flight path stays the same throughout. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
 

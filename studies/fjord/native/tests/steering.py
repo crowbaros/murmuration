@@ -66,6 +66,40 @@ def check_stroke(binary, pack):
         )
 
 
+def check_approach(trace, split):
+    """A few birds from the Great Crow cross into the bank before the peak."""
+    cue = ["--cue", "great", "--at", "-14.4"]
+    solo = trace(1, 28, *cue, count=0)
+    joined = trace(4, 28, *cue)
+    pair = trace(1, 28, *cue, *split)
+
+    def samples(frame, kind):
+        (group,) = [b for b in frame["bands"] if b["kind"] == kind]
+        return np.asarray(group["samples"])
+
+    def separation(points, centre):
+        # Compare projected centres. The two groups fly at different depths.
+        pixels = (points[:, 4:6] - centre) * [1920, 1080]
+        return np.linalg.norm(pixels, axis=1).mean()
+
+    # Use the same speed limit as the other authored paths in paths.py.
+    positions = np.array([samples(f, 1)[:, 1:4] for f in joined])
+    assert 4 * np.linalg.norm(np.diff(positions, axis=0), axis=2).max() < 38
+    frames = zip(solo, joined[::4], pair, strict=True)
+    for second, (a, b, c) in enumerate(frames, -24):
+        original, gathering = samples(a, 1), samples(b, 1)
+        assert np.array_equal(gathering, samples(c, 1))
+        if second <= -20 or second >= -4:
+            assert np.array_equal(original, gathering)
+        if second == -8:
+            assert np.array_equal(original[:, 2], gathering[:, 2])
+            changed = np.linalg.norm((gathering - original)[:, 1:4], axis=1) > 1
+            assert changed.any() and not changed.all(), "no leading group"
+            centre = samples(b, 9)[:, 4:6].mean(axis=0)
+            before = separation(original[changed], centre)
+            assert separation(gathering[changed], centre) < before - 10
+
+
 def main(binary, pack, output):
     output.mkdir(parents=True, exist_ok=True)
     common = [
@@ -119,6 +153,7 @@ def main(binary, pack, output):
 
     cv.setNumThreads(2)
     check_stroke(binary, pack)
+    check_approach(trace, split)
     # Hold the time, seed and view geometry constant while changing both the
     # display rate and the number of panels. Compare all samples at shared times.
     full = trace(60, 3, *steady)
