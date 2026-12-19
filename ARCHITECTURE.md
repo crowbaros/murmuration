@@ -60,7 +60,7 @@ Where the air rises, position in the moving air determines whether a bird climbs
 
 The rising birds keep at least 6 m/s of horizontal speed through a climb or dive. A bird nearing the edge of the inlet steers towards the nearer tangent while it still has room to turn.
 
-One simulation supplies all panels. Each submission interpolates a shared stream of positions, velocities and wing phases. Velocity changes drive banking. In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) eases each stroke into a glide. The same stream feeds the Vulkan silhouettes, shadows and trajectory survey. Live playback drops any backlog beyond eight ticks. Offline capture advances the full interval.
+One simulation supplies all panels. The [player](studies/fjord/native/src/live.rs) computes roll from each bird’s lateral and vertical acceleration at every tick, even out of sight. It eases into a bank at up to three radians per second. Each submission interpolates the same positions, velocities, roll angles and wing phases for all views. In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) eases each stroke into a glide. The same stream feeds the Vulkan silhouettes, shadows and trajectory survey. Live playback drops any backlog beyond eight ticks. Offline capture advances the full interval.
 
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 

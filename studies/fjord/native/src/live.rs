@@ -11,8 +11,31 @@ use fjord::{
 use serde_json::json;
 use std::f32::consts::TAU;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Roll {
+    previous: f32,
+    current: f32,
+}
+
+impl Roll {
+    fn step(&mut self, a: &Bird, b: &Bird) {
+        let [x, y, z] = a.velocity;
+        let [u, v, w] = b.velocity;
+        let hz = HZ as f32;
+        let lateral = ((u - x) * y - (v - y) * x) * hz / (x * x + y * y).sqrt();
+        let vertical = (9.81 + (w - z) * hz).max(5.);
+        let target = lateral.atan2(vertical).clamp(-0.97, 0.97);
+        // Lean into a sustained turn over about a quarter of a second.
+        // A single avoidance impulse cannot flip the wings to the other side.
+        let change = (target - self.current) / (1. + 0.22 * hz);
+        self.previous = self.current;
+        self.current += change.clamp(-3. / hz, 3. / hz);
+    }
+}
+
 pub struct Bank {
     flock: Flock,
+    rolls: Vec<Roll>,
     seed: u32,
     origin: Option<f64>,
     fraction: f64,
@@ -28,6 +51,7 @@ impl Bank {
         let flock = Flock::rising(count as usize, seed.into())?;
         Ok(Some(Self {
             flock,
+            rolls: vec![Roll::default(); count as usize],
             seed,
             origin: None,
             fraction: 0.,
@@ -82,6 +106,9 @@ impl Bank {
         for _ in 0..steps {
             let sample = *origin + self.flock.tick() as f64 / hz;
             self.flock.step(wind(sample)?);
+            for (id, roll) in self.rolls.iter_mut().enumerate() {
+                roll.step(&self.flock.previous()[id], &self.flock.birds()[id]);
+            }
         }
         Ok(())
     }
@@ -121,7 +148,14 @@ impl Bank {
             .zip(self.instances.as_chunks_mut::<SCHOOL_STRIDE>().0)
             .enumerate()
         {
-            instance(dst, self.seed ^ id as u32, a, b, self.fraction as f32);
+            instance(
+                dst,
+                self.seed ^ id as u32,
+                a,
+                b,
+                self.rolls[id],
+                self.fraction as f32,
+            );
         }
         let age = (self.tick() as f64 + self.fraction) / f64::from(HZ);
         scene.flocks.push(json!({
@@ -135,9 +169,9 @@ impl Bank {
 }
 
 // Reuse the native school's five short vectors and one full-precision key.
-// Variation, velocity, phase and acceleration fit the short attributes. Keep
+// Variation, velocity, phase and roll fit the short attributes. Keep
 // metres in the key so the two halves of a panorama agree at subpixel scale.
-fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, f: f32) {
+fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, roll: Roll, f: f32) {
     let lerp = |a: f32, b: f32| a + (b - a) * f;
     let mut attributes = [0i16; 20];
     let mut metres = [-64f32, 545., 0.];
@@ -145,12 +179,11 @@ fn instance(dst: &mut [u8], mut key: u32, a: &Bird, b: &Bird, f: f32) {
         key = key.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
         attributes[i] = (key >> 17) as i16;
         attributes[4 + i] = (1024. * lerp(a.velocity[i], b.velocity[i])).round() as i16;
-        let acceleration = (b.velocity[i] - a.velocity[i]) * HZ as f32;
-        attributes[8 + i] = (1024. * acceleration).round() as i16;
         metres[i] += lerp(a.position[i], b.position[i]);
     }
     let beat = a.wing_phase + (b.wing_phase - a.wing_phase).rem_euclid(TAU) * f;
     attributes[7] = (beat.rem_euclid(TAU) * 4096.).round() as i16;
+    attributes[8] = (lerp(roll.previous, roll.current) * 32767.).round() as i16;
     dst[..40].copy_from_slice(bytemuck::cast_slice(&attributes));
     dst[40..].copy_from_slice(bytemuck::cast_slice(&metres));
 }
@@ -161,6 +194,36 @@ mod tests {
 
     fn bank(watch: bool) -> Bank {
         Bank::new(64, 9801, watch).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_bird_rolls_into_a_turn_and_recovers_without_snapping() {
+        let straight = Bird {
+            position: [0., 0., 70.],
+            velocity: [12., 0., 0.],
+            wing_phase: 0.,
+        };
+        let sideways = Bird {
+            velocity: [12., 0.25, 0.],
+            ..straight
+        };
+        let mut roll = Roll::default();
+        // A sustained turn, one avoidance impulse to the other side,
+        // then level flight. Even a full correction takes several ticks.
+        for tick in 0..120 {
+            let before = roll.current;
+            match tick {
+                0..60 => roll.step(&straight, &sideways),
+                60 => roll.step(&sideways, &straight),
+                _ => roll.step(&straight, &straight),
+            }
+            assert_eq!(roll.previous, before);
+            assert!((roll.current - before).abs().to_degrees() <= 3.);
+            if tick == 60 {
+                assert!(roll.current < -0.8);
+            }
+        }
+        assert!(roll.current.abs() < 0.02);
     }
 
     #[test]
@@ -181,6 +244,7 @@ mod tests {
                 times,
                 bank.flock.previous().to_vec(),
                 bank.flock.birds().to_vec(),
+                bank.rolls,
             )
         };
         let reference = replay(60);
@@ -264,12 +328,16 @@ mod tests {
             wing_phase: 0.3,
         };
         let mut bytes = [0; SCHOOL_STRIDE];
-        instance(&mut bytes, 123, &a, &b, 0.5);
+        let roll = Roll {
+            previous: -0.3,
+            current: -0.34,
+        };
+        instance(&mut bytes, 123, &a, &b, roll, 0.5);
         let shorts = bytemuck::pod_read_unaligned::<[i16; 20]>(&bytes[..40]);
         let position = bytemuck::pod_read_unaligned::<[f32; 3]>(&bytes[40..]);
         assert_eq!(position, [-63.5, 547., 2.]);
         assert_eq!(&shorts[4..7], &[10240, 128, 1024]);
-        assert_eq!(&shorts[8..11], &[0, 15360, 0]);
+        assert!((f32::from(shorts[8]) / 32767. + 0.32).abs() < 0.00002);
         assert!((f32::from(shorts[7]) / 4096. - 0.1).abs() < 0.001);
     }
 

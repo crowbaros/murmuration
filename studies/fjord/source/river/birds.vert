@@ -584,22 +584,25 @@ void main() {
         gl_Position = vec4(2., 2., 0., 1.);
         return;
     }
-    vec3 speed, acceleration;
+    vec3 speed, fwd, side;
+    float bank;
 #ifdef STEERING_BANK
     if (live) {
         speed = aFirst.xyz / 1024.;
-        acceleration = aLast.xyz / 1024.;
+        fwd = normalize(speed);
+        side = normalize(vec3(-fwd.y, fwd.x, 0.));
+        bank = aLast.x / 32767.;
     } else
 #endif
     {
         vec3 behind = course(t - .086, h);
         vec3 ahead = course(t + .086, h);
         speed = (ahead - behind) / .172;
-        acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
+        vec3 acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
+        fwd = normalize(speed + vec3(1.5 * uBand.w, .26, 0.));
+        side = normalize(vec3(-fwd.y, fwd.x, .00001));
+        bank = clamp(atan(-dot(acceleration, side), max(5., 9.81 + acceleration.z)), -.97, .97);
     }
-    vec3 fwd = normalize(speed + vec3(1.5 * uBand.w, .26, 0.));
-    vec3 side = normalize(vec3(-fwd.y, fwd.x, .00001));
-    float bank = clamp(atan(-dot(acceleration, side), max(5., 9.81 + acceleration.z)), -.97, .97);
     vec3 vertical = cross(fwd, side);
     vec3 lateral = side * cos(bank) + vertical * sin(bank);
     vec3 axis = vertical * cos(bank) - side * sin(bank);
@@ -629,7 +632,7 @@ void main() {
         float glide = smoothstep(.2, 4.8, -speed.z + 1.65 * slow - 1.85 * h.z);
         float climb = smoothstep(.5, 4., speed.z);
         driving = mix(mix(driving, .84, .8 * climb), .035, glide);
-        lift = .55 * glide;
+        lift = mix(.16 * smoothstep(.18, .88, abs(bank)), .55, glide);
     }
 #endif
     if (int(uWind.y) == 0 && int(uShape.x) != 7) {
