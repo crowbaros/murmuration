@@ -1,7 +1,7 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { approachView, placement } from './lookout.mjs'
-import { settle, viewfinder } from './framing.mjs'
+import { settle, frameHeight, viewfinder } from './framing.mjs'
 import { coastline } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
 import { throughFlock } from './gathering.mjs'
@@ -39,9 +39,10 @@ function stop(i) {
   if (sky.night > 0.61 && sky.squall < 0.37 && a > 0.597) index = 4
   if (sky.runoff > 0.65 && sky.squall > 0.52 && a < 0.268) index = 6
   let [x, y, z, east, north, rise] = stops[index]
-  if (index === 4 && sky.moon > 0.6) x = sky.x - 0.114
+  const moon = index === 4 && sky.moon > 0.6
+  if (moon) x = sky.x - 0.114
   if (index === 3 && sky.clearing > 0.29) x = -0.11
-  return [
+  const pose = [
     x + r(-0.07, 0.07),
     y + r(-0.042, 0.044),
     z * r(0.979, 1.072),
@@ -49,24 +50,27 @@ function stop(i) {
     north + r(-15, 17),
     rise + r(-0.83, 1.57),
   ]
+  return { pose, moon: moon ? 1 : 0 }
 }
 
 function absorb(a, b) {
   return mix(a, 1, b)
 }
 
-function trip(t, events, ratio, groups) {
+function trip(t, events, ratio, groups, sky, compact) {
   let i = Math.floor(t / mean)
   while (t < timeFor(i)) i--
   while (t >= timeFor(i + 1)) i++
-  const p = (t - timeFor(i)) / (timeFor(i + 1) - timeFor(i))
+  const start = timeFor(i)
+  const duration = timeFor(i + 1) - start
+  const p = (t - start) / duration
   const a = stop(i),
     b = stop(i + 1)
   const r = random(i + 241, 1881)
   const ramp = ease(r(0.012, 0.148), r(0.863, 0.992), p)
   const move = 0.58 * ramp + 0.42 * p * p * (3 - 2 * p)
   const arc = 16 * p * p * (1 - p) * (1 - p)
-  const path = a.map((v, k) => mix(v, b[k], move))
+  const path = a.pose.map((v, k) => mix(v, b.pose[k], move))
   let [x, y, zoom, east, north, rise] = path
   x += r(-0.051, 0.095) * arc + 0.024 * (2 * weatherLine(t, 56, 576) - 1)
   y += r(-0.027, 0.022) * arc + 0.006 * Math.sin(t / 26.87)
@@ -105,18 +109,35 @@ function trip(t, events, ratio, groups) {
   zoom = mix(zoom, 1 + 0.116 * weatherLine(t, 69, 287), shore)
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
-  return follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
+  const frame = follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
+  // Ease into or out of the Moon view over eighteen seconds at the
+  // other end of the pan. Keep the lower edge on the low flight as the
+  // lens opens. Tilt only as the lens reaches its widest angle.
+  const moon = ease(0, 18, duration * mix(a.moon, b.moon, p))
+  const look = moon * ease(0.32, 0.72, sky.moon)
+  if (look) {
+    const span = frameHeight(ratio)
+    const height = span / (1 + (frame.zoom - 1) * compact)
+    const top = frame.y - 0.5 * height
+    const lift = look * (top - settle(top, -1, sky.y - 0.096, 0.065))
+    const room = span - height
+    const gain = settle(lift, -1, room, Math.min(0.04, room))
+    frame.y -= lift - 0.5 * gain
+    if (gain) frame.zoom = 1 + (span / (height + gain) - 1) / compact
+  }
+  return frame
 }
 
 function compose(t, width, height, options, sky, events, groups = []) {
   const ratio = options.aspect ?? width / height
+  const compact = Math.min(1, ratio / 1.12)
   let x = 0,
     y = 0.5,
     zoom = 1,
     travel = [0, 0, 0, 0]
   const lock = options.locked || options.reduced
   if (!lock) {
-    const sweep = trip(t, events, ratio, groups)
+    const sweep = trip(t, events, ratio, groups, sky, compact)
     const altitude = options.site ? throughTrees(options.site, sweep) : sweep
     const route = options.finale ? watchWater(t, options.finale, altitude) : altitude
     x = route.x
@@ -151,7 +172,6 @@ function compose(t, width, height, options, sky, events, groups = []) {
     }
   }
   const tall = 1 - ease(0.62, 1.48, ratio)
-  const compact = Math.min(1, ratio / 1.12)
   x *= mix(0.96, 0.5, tall)
   if (tall) {
     let centre = -0.11
@@ -250,7 +270,7 @@ function compose(t, width, height, options, sky, events, groups = []) {
     y -= 0.08 * advance * (1 - enter)
     if (options.portrait) {
       const [left, top, w, h] = options.portrait
-      const span = Math.min(1, 5.41 / ratio)
+      const span = frameHeight(ratio)
       x += (0.5 - left - w * 0.5) * ratio * ((lead * span) / zoom)
       y += (0.5 - top - h * 0.5) * ((enter * span) / zoom)
     } else {

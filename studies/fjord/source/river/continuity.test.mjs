@@ -87,6 +87,38 @@ test('reduced motion and ordinary flight exclude choreography', () => {
   }
 })
 
+test('the moonlit pans leave sky above the disc and room for a low pass', () => {
+  const evening = 165900
+  for (const width of [608, 1920, 3840, 5760]) {
+    // The first pan follows two circling groups. The second leaves
+    // the Great Crow, or follows a low pass with spectacles off.
+    for (const [from, to, natural] of [
+      [172, 230, false],
+      [172, 210, true],
+      [685, 765, false],
+      [685, 780, true],
+    ]) {
+      let previous
+      for (let s = from; s <= to; s += 0.5) {
+        const { uWorld, uMoon } = score(evening + s, width, 1080, { natural }).common
+        const [x, y, w, h] = uWorld
+        const [mx, my, , radius] = uMoon
+        assert.ok(my - radius > y - h / 2 + 0.02, `Moon touches the top at ${s}s, width ${width}`)
+        assert.ok(Math.abs(mx - x) + radius < w / 2)
+        if (natural && s >= 764) assert.ok(y + h / 2 > 0.83)
+        if (previous) {
+          assert.ok(Math.abs(y - previous[1]) < 0.01)
+          assert.ok(Math.abs(h - previous[3]) < 0.01)
+        }
+        previous = uWorld
+      }
+    }
+    const fixed = (s) => score(evening + s, width, 1080, { locked: true }).common.uWorld
+    assert.deepEqual(fixed(685), fixed(720))
+    assert.deepEqual(fixed(720), fixed(780))
+  }
+})
+
 test('the same instant gives adjacent panels the same world, with a gap if requested', () => {
   for (const [width, height, layout] of [
     [

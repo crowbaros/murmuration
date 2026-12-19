@@ -80,6 +80,8 @@ The steering birds wait until the incoming wing reaches the inlet, ten seconds b
 
 The bank keeps flying out of sight for four seconds on either side of the peak. On the way out of each formation the leaders return first over 14 seconds. The flight path stays the same throughout. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
 
+When the [camera](studies/fjord/source/river/director.mjs) pans towards a bright Moon, it leaves sky above the disc. It widens the view from the lower edge to keep a low pass in sight, then tilts up as it reaches the widest angle. The same framing applies across the panorama. A fixed camera stays in place.
+
 The longer-term direction for the full flock is below.
 
 - Give each bird position, velocity, orientation, wing phase and a persistent identity. The Witness keeps its model, feather and behaviour across distances.
