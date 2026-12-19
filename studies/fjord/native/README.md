@@ -115,6 +115,8 @@ As a figure takes shape the steering birds give way in small groups. Watch the l
 
 With `watch --stats`, `steering` counts simulated birds even when hidden and `tick` identifies the earlier of the two poses being interpolated. In `track`, look for the band with `kind` 9. Its samples and shadow use the same positions as the visible birds. The `visibility` counts (`full`, `partial`, `hidden`) describe the transition across the entire bank. The `centres` count tests framing alone. Neither count accounts for terrain or overlap. During the hold at the peak the band drops out of the survey.
 
+To check close passes, run `cargo run --locked --release --example spacing -- "$PACK"` from the native crate. The [survey](examples/spacing.rs) compares the paths of the steering birds between ticks, independently of their neighbour search. The closest pass occurs at `(tick + fraction) / 60` seconds after launch. The gap measures the distance between centres. Wings can extend into that space.
+
 ### An ordinary evening
 
 Start with `./fjord watch --moment 165900 --seed 9801`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
