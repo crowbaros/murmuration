@@ -65,8 +65,8 @@ def main(binary, pack, output):
     # Hold the time, seed and view geometry constant while changing both the
     # display rate and the number of panels. Compare all samples at shared times.
     full = trace(60, 3, *steady)
-    pair = trace(30, 3, *steady, *split)
-    slow = trace(1, 3, *steady)
+    pair = trace(30, 28, *steady, *split)
+    slow = trace(1, 28, *steady)
     previous = {}
     crossings = set()
     for frame in full:
@@ -78,18 +78,28 @@ def main(binary, pack, output):
                 p, side, key = previous[i]
                 assert key == variation
                 assert 5.98 <= 60 * math.dist((x, y, z), p) <= 20.01
-                if side != (u * 1920 < 817) and 0 <= v < 1:
+                if side and u * 1920 >= 817 and 0 <= v < 1:
                     crossings.add(i)
             previous[i] = ((x, y, z), u * 1920 < 817, variation)
-    for a, b in zip(full[::2], pair, strict=True):
+    for index, a in enumerate(full[::2]):
+        b = pair[index]
         assert bank(a) == bank(b)
         assert a["centres"] == sum(b["views"])
-    for a, b in zip(full[::60], slow, strict=True):
+    for a, b in zip(slow, pair[::30], strict=True):
         assert bank(a) == bank(b)
-    assert crossings
+        assert a["centres"] == sum(b["views"])
+
+    # Follow the first birds back across the same join after the split.
+    # The trailing birds should still be coming round from the far side.
+    left, right = set(), set()
+    for i, _, _, _, u, v, _ in bank(pair[-1])["samples"]:
+        if 0 <= u < 1 and 0 <= v < 1:
+            (left if u * 1920 < 817 else right).add(i)
+    returned = crossings & left
+    assert returned and right - crossings, "no fold back across the display join"
     print(
-        "Identical sampled paths at 1, 30 and 60 fps, crossing identities",
-        sorted(crossings),
+        "Identical sampled paths at 1, 30 and 60 fps, returning identities",
+        sorted(returned),
     )
 
     for density in [1, 8192]:

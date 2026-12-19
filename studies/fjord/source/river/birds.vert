@@ -622,6 +622,16 @@ void main() {
         .61 * sin(1.73 * phaseTime + turn * h.x) + .41 * cos(2.86 * phaseTime + h.y * turn);
     float driving = .816 - .704 * smoothstep(.19, .68, slow);
     float lift = 0.;
+#ifdef STEERING_BANK
+    if (live) {
+        // Individual birds spread their wings at slightly different pitches.
+        // A descending wing catches the sky as its stroke flattens.
+        float glide = smoothstep(.2, 4.8, -speed.z + 1.65 * slow - 1.85 * h.z);
+        float climb = smoothstep(.5, 4., speed.z);
+        driving = mix(mix(driving, .84, .8 * climb), .035, glide);
+        lift = .55 * glide;
+    }
+#endif
     if (int(uWind.y) == 0 && int(uShape.x) != 7) {
         float rank = int(uShape.x) == 8 ? h.x : aFirst.x / 5500.;
         float wave = phaseTime * uWind.w - 8.46 * rank + .47 * aFirst.y / 5500.;
