@@ -32,6 +32,10 @@ function rain(t) {
   return ease(0.42, 0.896, 0.55 * weatherLine(t, 521.6, 109) + 0.45 * local)
 }
 
+function gustLine(t) {
+  return weatherLine(t, 137.3, 51)
+}
+
 function weatherAt(t, front) {
   const slow = weatherLine(t, 1609.37, 379)
   const night = ease(0.22, 0.87, 0.78 * slow + 0.22 * weatherLine(t, 675.3, 8))
@@ -47,8 +51,8 @@ function weatherAt(t, front) {
     ? 0.14 + 1.14 * front.fog + 0.43 * squall + 0.16 * clearing
     : 0.19 + 0.87 * weatherLine(t, 279.7, 11) + 0.57 * squall + 0.36 * clearing
   const gust = front
-    ? 0.12 + 0.67 * front.wind + 0.23 * weatherLine(t, 137.3, 51) + 0.08 * squall
-    : 0.22 + 0.64 * weatherLine(t, 137.3, 51) + 0.24 * squall
+    ? 0.12 + 0.67 * front.wind + 0.23 * gustLine(t) + 0.08 * squall
+    : 0.22 + 0.64 * gustLine(t) + 0.24 * squall
   const moon = ease(0.11, 0.83, night) * (1 - 0.91 * squall)
   const x = 0.28 + 0.19 * Math.sin(t * 0.000837) + 0.04 * Math.cos(t * 0.00109)
   const y = 0.179 + 0.075 * Math.sin(t * 0.000819 + 1.2) - 0.031 * Math.cos(t * 0.00042)
@@ -178,6 +182,7 @@ export {
   hash,
   random,
   weatherLine,
+  gustLine,
   weatherAt,
   illumination,
   suspended,

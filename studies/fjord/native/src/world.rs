@@ -72,12 +72,22 @@ impl World {
     }
 
     pub fn wind(&self, time: f64) -> Result<[f32; 3]> {
+        self.wind_with_weather(time, None)
+    }
+
+    pub fn wind_with_weather(
+        &self,
+        time: f64,
+        weather: Option<crate::weather::WeatherSample>,
+    ) -> Result<[f32; 3]> {
         self.0.with(|js| {
             let wind: Function = js.globals().get("flockWind")?;
-            let values: Vec<f32> = wind
-                .call((time,))
-                .catch(&js)
-                .map_err(|error| anyhow!("sampling wind: {error}"))?;
+            let values: Vec<f32> = match weather {
+                Some(air) => wind.call((time, air.wind, air.heading)),
+                None => wind.call((time,)),
+            }
+            .catch(&js)
+            .map_err(|error| anyhow!("sampling wind: {error}"))?;
             values
                 .try_into()
                 .map_err(|_| anyhow!("invalid wind vector"))
@@ -299,6 +309,30 @@ mod tests {
         assert!(
             (wind[0] - 2. * ordinary.common["uCoast"][2].as_f64().unwrap() as f32).abs() < 0.0001
         );
+    }
+
+    #[test]
+    fn gusts_share_the_water_clock_and_keep_the_front_heading() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut air = WeatherState::climate(9801, 0).sample();
+        air.wind = 0.7;
+        for heading in [0., 0.67, 2.58, 5.3] {
+            air.heading = heading;
+            for time in [-898.2, 0., 123.45, 383600., 9_999_999_999.] {
+                let scene = world
+                    .scene_with_weather(&shot(None, time, 0.), Some(air))
+                    .unwrap();
+                let gust = scene.common["uAir"][3].as_f64().unwrap() as f32;
+                let line = (gust - 0.12 - air.wind * 0.67 - air.rain * 0.08) / 0.23;
+                let [x, y, z] = world.wind_with_weather(scene.air_time, Some(air)).unwrap();
+                assert!((x.hypot(y) - air.wind * (1.5 + line)).abs() < 1e-5);
+                assert!((x * heading.sin() - y * heading.cos()).abs() < 1e-5);
+                assert!(x * heading.cos() + y * heading.sin() > 0.);
+                assert_eq!(z, 0.);
+            }
+        }
+        air.wind = 0.;
+        assert_eq!(world.wind_with_weather(691., Some(air)).unwrap(), [0.; 3]);
     }
 
     #[test]

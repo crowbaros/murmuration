@@ -57,7 +57,13 @@ function sample(request) {
   })
 }
 
-function flockWind(t) {
+function flockWind(t, strength, heading) {
+  if (strength !== undefined) {
+    // The same gust moves through the water, mist and wings. Keep the
+    // front's heading and vary its speed by at most a quarter either way.
+    const speed = strength * (1.5 + gustLine(t))
+    return [speed * Math.cos(heading), speed * Math.sin(heading), 0]
+  }
   const { wind, gust } = weatherAt(t)
   return [2 * wind, 1.5 * (gust - 0.5), 0]
 }

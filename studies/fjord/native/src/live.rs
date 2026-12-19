@@ -125,15 +125,7 @@ impl Bank {
         world: &World,
         weather: Option<WeatherSample>,
     ) -> Result<()> {
-        // Fronts supply a wind heading. The original inlet instead uses its
-        // gust curve for the crosswind at each simulation tick.
-        self.advance(scene.air_time, |t| match weather {
-            Some(air) => {
-                let (y, x) = air.heading.sin_cos();
-                Ok([2. * air.wind * x, 2. * air.wind * y, 0.])
-            }
-            None => world.wind(t),
-        })?;
+        self.advance(scene.air_time, |t| world.wind_with_weather(t, weather))?;
         // Keep steering through a formation or The Last Bird, omitting
         // uploads, draw calls and survey records together while hidden.
         if scene.bank_fade >= 1. || scene.common["uSilence"] == 1 {
@@ -232,6 +224,30 @@ mod tests {
 
     fn bank(watch: bool) -> Bank {
         Bank::new(64, 9801, watch).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_weather_preset_follows_the_inlet_gust_at_each_tick() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let fly = |start: f64, fps: u32| {
+            let mut bank = bank(false);
+            for frame in 0..=fps {
+                let mut scene: Scene = serde_json::from_value(json!({
+                    "common": {"uSilence": 0}, "cast": [], "flocks": [], "framed": false,
+                    "air_time": start + f64::from(frame) / f64::from(fps)
+                }))
+                .unwrap();
+                bank.append(
+                    &mut scene,
+                    &world,
+                    Some(crate::season::Front::Rain.sample()),
+                )
+                .unwrap();
+            }
+            bank.flock.previous()[0]
+        };
+        assert_ne!(fly(0., 30), fly(137.3, 30));
+        assert_eq!(fly(70., 1), fly(70., 144));
     }
 
     #[test]
