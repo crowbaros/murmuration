@@ -11,8 +11,8 @@ from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
-from report import live_sensors, rows
-from windows import measured_panels, presentation
+from report import cadence, distribution, live_sensors, rows
+from windows import measured_panels, presentation, presented_frames
 
 QUANTILES = ("median", "p95", "p99", "maximum")
 TABLES = ("windows.csv", "feedback.csv", "process.csv")
@@ -146,7 +146,26 @@ def costs(folder, meta):
     return result
 
 
-def panels(folder, meta, hitches):
+def motion(window, feedback, hz):
+    """How far the inlet clock advances between two presented pictures."""
+    steps, errors = [], []
+    for a, b in pairwise(presented_frames(window, feedback)):
+        before, start, _, _ = a
+        after, end, _, _ = b
+        step = 1000 * (float(after["world_s"]) - float(before["world_s"]))
+        steps.append((int(after["frame"]), step))
+        errors.append(abs(step - (end - start) / 1e6))
+    travel = cadence(steps, hz)
+    error = distribution(errors)
+    return {
+        "intervals": travel["intervals"],
+        **{"step_" + k + "_ms": travel["interval_ms"][k] for k in QUANTILES},
+        "within_125_pct": round(travel["within_125_pct"], 4),
+        **{"error_" + k + "_ms": error[k] for k in QUANTILES},
+    }
+
+
+def panels(folder, meta, hitches, movements):
     flight = meta["flight"]
     cap = int(flight[flight.index("--fps") + 1])
     modes = meta["modes"]
@@ -161,6 +180,13 @@ def panels(folder, meta, hitches):
         display = mode["current_mode"]
         hz = display["refresh"] / 1000
         data = presentation(window, min(hz, cap), feedback)
+        movements.append(
+            {
+                "visit": folder.name,
+                "panel": index,
+                **motion(window, feedback, min(hz, cap)),
+            }
+        )
         for late in data["hitches"]:
             row = window[late["frame"] - int(window[0]["frame"])]
             hitches.append(
@@ -242,11 +268,12 @@ def report(output, visits, archive=False):
     inputs = [(f, describe(f)) for f in visits]
     if len({(m["binary"], m["pack"]) for _, m in inputs}) != 1:
         raise ValueError("Expected a matched build and pack")
-    hitches = []
-    live = [row for f, m in inputs for row in panels(f, m, hitches)]
+    hitches, movements = [], []
+    live = [row for f, m in inputs for row in panels(f, m, hitches, movements)]
     resources = [costs(f, m) for f, m in inputs]
     output.mkdir(parents=True)
     table(output / "live.csv", live)
+    table(output / "motion.csv", movements)
     table(output / "resources.csv", resources)
     table(
         output / "hitches.csv",

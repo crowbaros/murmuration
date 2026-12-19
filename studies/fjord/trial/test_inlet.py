@@ -103,6 +103,23 @@ class InletReport(unittest.TestCase):
         for file in output.iterdir():
             self.assertEqual(file.read_bytes(), (again / file.name).read_bytes())
 
+    def test_motion_uses_the_world_times_of_the_pictures_actually_shown(self):
+        # Frame three was discarded. The next visible bird advances 55 ms
+        # in 70 ms, then 45 ms in 30 ms. Exclude both warmup and shutdown.
+        stamps = self.visit / "windows.csv"
+        stamps.write_text(stamps.read_text().replace("10.07,", "10.055,"))
+        output = self.root / "flight"
+        report(output, [self.visit])
+        (motion,) = rows(output / "motion.csv")
+        self.assertEqual((motion["visit"], motion["panel"]), ("eco", "0"))
+        self.assertEqual(int(motion["intervals"]), 2)
+        self.assertEqual(float(motion["step_maximum_ms"]), 55)
+        self.assertEqual(float(motion["step_median_ms"]), 50)
+        self.assertEqual(float(motion["error_p99_ms"]), 15)
+        self.assertEqual(float(motion["within_125_pct"]), 0)
+        (live,) = rows(output / "live.csv")
+        self.assertEqual(float(live["within_125_pct"]), 50)
+
     def test_missing_or_mismatched_measurements_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "distinct"):
             report(self.root / "bad", [self.visit, self.visit])
