@@ -121,6 +121,8 @@ With `watch --stats`, `steering` counts simulated birds even when hidden and `ti
 
 To check close passes, run `cargo run --locked --release --example spacing -- "$PACK"` from the native crate. Append `--dense` for [two twenty-minute flights with 8,192 birds](evidence/flight/2026-12-20/README.md#close-passes-at-8192-birds). The [survey](examples/spacing.rs) compares the paths of the steering birds between ticks, independently of their neighbour search. The closest pass occurs at `(tick + fraction) / 60` seconds after launch. The gap measures the distance between centres. Wings can extend into that space.
 
+Add `--poses` to either survey to compare a whole flight after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
+
 ### An ordinary evening
 
 Start with `./fjord watch --moment 165900 --seed 9801 --flock 2048`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.

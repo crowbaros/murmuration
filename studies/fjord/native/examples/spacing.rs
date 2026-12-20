@@ -3,11 +3,12 @@
 use anyhow::{Result, ensure};
 use clap::Parser;
 use fjord::{
-    flock::{Flock, HZ},
+    flock::{Bird, Flock, HZ},
     pack::Pack,
     weather::WeatherSample,
     world::World,
 };
+use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -17,6 +18,20 @@ struct Survey {
     /// Run two twenty-minute visits at 8,192 birds in place of the standard survey.
     #[arg(long)]
     dense: bool,
+    /// Append a SHA-256 of every pose from launch through the last tick.
+    #[arg(long)]
+    poses: bool,
+}
+
+// Hash in identity order, before sorting the paths. Include the wingbeat
+// even if two replays agree on the closest pass and every position.
+fn add_poses(hash: &mut Sha256, birds: &[Bird]) {
+    for bird in birds {
+        let [x, y, z] = bird.position;
+        let [u, v, w] = bird.velocity;
+        let words = [x, y, z, u, v, w, bird.wing_phase].map(f32::to_le_bytes);
+        hash.update(words.as_flattened());
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -106,14 +121,22 @@ fn measure(
     moment: u32,
     seconds: u32,
     front: Option<WeatherSample>,
+    poses: bool,
 ) -> Result<()> {
     let mut flock = Flock::rising(n, seed)?;
+    let mut hash = poses.then(Sha256::new);
+    if let Some(hash) = &mut hash {
+        add_poses(hash, flock.birds());
+    }
     let mut nearest = Closest::new();
     let mut paths = Vec::with_capacity(n);
     let (mut low, mut high, mut radius, mut peak) = (f32::INFINITY, f32::NEG_INFINITY, 0_f32, 0);
     for step in 0..seconds * HZ {
         let t = f64::from(moment) + f64::from(step) / f64::from(HZ);
         flock.step(world.wind_with_weather(t, front)?);
+        if let Some(hash) = &mut hash {
+            add_poses(hash, flock.birds());
+        }
         peak = peak.max(flock.peak_bucket());
         paths.clear();
         for (id, (a, b)) in flock.previous().iter().zip(flock.birds()).enumerate() {
@@ -135,8 +158,11 @@ fn measure(
     }
     let label = if front.is_some() { "clearing" } else { "inlet" };
     let [a, b] = nearest.ids;
+    let digest = hash
+        .map(|h| format!(",{:x}", h.finalize()))
+        .unwrap_or_default();
     println!(
-        "{moment},{label},{n},{seed},{seconds},{low:.3},{high:.3},{:.3},{peak},{:.5},{},{:.5},{a},{b}",
+        "{moment},{label},{n},{seed},{seconds},{low:.3},{high:.3},{:.3},{peak},{:.5},{},{:.5},{a},{b}{digest}",
         radius.sqrt(),
         nearest.squared.sqrt(),
         nearest.step,
@@ -158,25 +184,52 @@ fn main() -> Result<()> {
         heading: 0.67,
         wetness: 0.76,
     });
+    let column = if survey.poses { ",poses_sha256" } else { "" };
     println!(
-        "moment,weather,birds,seed,seconds,min_z_m,max_z_m,max_radius_m,peak_bucket,min_gap_m,tick,fraction,bird_a,bird_b"
+        "moment,weather,birds,seed,seconds,min_z_m,max_z_m,max_radius_m,peak_bucket,min_gap_m,tick,fraction,bird_a,bird_b{column}"
     );
+    let run = |n, seed, moment, seconds, front| {
+        measure(&world, n, seed, moment, seconds, front, survey.poses)
+    };
     if survey.dense {
-        measure(&world, 8192, 1, 383741, 1200, clearing)?;
-        return measure(&world, 8192, 9801, 165900, 1200, None);
+        run(8192, 1, 383741, 1200, clearing)?;
+        return run(8192, 9801, 165900, 1200, None);
     }
     for n in [1024, 2048, 4096, 8192] {
         for seed in [9801, 1] {
-            measure(&world, n, seed, 383600, 40, clearing)?;
+            run(n, seed, 383600, 40, clearing)?;
         }
     }
-    measure(&world, 8192, 1, 383741, 46, clearing)?;
-    measure(&world, 2048, 9801, 165900, 1200, None)
+    run(8192, 1, 383741, 46, clearing)?;
+    run(2048, 9801, 165900, 1200, None)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replay_covers_position_velocity_and_phase_in_tick_and_identity_order() {
+        let a = Bird {
+            position: [1., -0., 3.],
+            velocity: [4., 5., 6.],
+            wing_phase: 0.5,
+        };
+        let b = Bird {
+            wing_phase: 1.5,
+            ..a
+        };
+        let mut hash = Sha256::new();
+        add_poses(&mut hash, &[a, b]);
+        add_poses(&mut hash, &[b, a]);
+        let mut bytes = Vec::new();
+        for phase in [0.5, 1.5, 1.5, 0.5] {
+            for value in [1_f32, -0., 3., 4., 5., 6., phase] {
+                bytes.extend(value.to_le_bytes());
+            }
+        }
+        assert_eq!(hash.finalize(), Sha256::digest(bytes));
+    }
 
     #[test]
     fn detects_a_closer_pass_between_endpoints() {
