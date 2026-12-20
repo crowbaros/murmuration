@@ -68,6 +68,7 @@ class FilmTiming(unittest.TestCase):
             ("waterfall", 383600, 0, 152),
             ("overlook", 165900, 0, 172),
             ("climb", 165540, 0, 228),
+            ("squall", 91280, 0, 150),
             ("clearing", 383600, 0, 1200),
         ]:
             args = self.visit("--take", name, "--cap", "30", "--locked")

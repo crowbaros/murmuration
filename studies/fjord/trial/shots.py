@@ -140,6 +140,13 @@ FLOCK_TAKES = {
         natural=True,
         poses=(("cloud", 64), ("summit", 93), ("high", 165)),
     ),
+    "squall": FlockTake(
+        91280,
+        150,
+        seed=11322,
+        natural=True,
+        poses=(("rain", 20), ("wing", 48), ("disc", 132)),
+    ),
     "clearing": FlockTake(
         383600,
         1200,

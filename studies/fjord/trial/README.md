@@ -64,6 +64,8 @@ cmp "$RUN/inlet.csv" "$RUN/repeat.csv"
 
 For the same evening ten minutes later, use `--take clearing` alone in a fresh directory. It samples the approach at 10:31, the arch at 10:38 and the tail of The Gathering at 10:45. These three moments produce another 60 pictures. The flock starts steering at launch. Each render follows its path for more than ten minutes of world time.
 
+Use `--take squall` to follow the flight as the rain clears. Compare the near silhouettes in thick cloud at 00:20, the crow overtaking the camera at 00:48 and the far flock crossing the Moon at 02:12. This flight uses seed 11322 and the changing weather at the inlet. From shore, look for the lower flock turning above the trees.
+
 To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the default reference strips, 7.6 GB for `climb` or 40 GB for the full twenty minutes of `clearing`.
 
 ```bash
@@ -86,6 +88,7 @@ Use `--take` to start the live player with the flock, seed, weather and timing o
 | `waterfall` | 0 s | 152 s | 2,048 | Off |
 | `overlook` | 0 s | 172 s | 2,048 | Off |
 | `climb` | 0 s | 228 s | 2,048 | Off |
+| `squall` | 0 s | 150 s | 2,048 | Off |
 | `clearing` | 0 s | 20 min | 2,048 | Off |
 | `evening` | 0 s | 20 min | 2,048 | Scheduled |
 | `open` | 0 s | 20 min | 2,048 | Off |

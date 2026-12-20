@@ -29,6 +29,7 @@ class FlightPanels(unittest.TestCase):
             ),
             ("overlook", 165900, {54: "moon", 75: "bank", 113: "glide", 143: "mist"}),
             ("climb", 165540, {64: "cloud", 93: "summit", 165: "high"}),
+            ("squall", 91280, {20: "rain", 48: "wing", 132: "disc"}),
             ("clearing", 383600, {631: "approach", 638: "arch", 645: "tail"}),
         ]:
             with self.subTest(name=name):
@@ -38,6 +39,8 @@ class FlightPanels(unittest.TestCase):
                 self.assertNotIn("--at", cmd)
                 self.assertEqual("--weather" in cmd, name in ("waterfall", "clearing"))
                 self.assertEqual(cmd[cmd.index("--moment") + 1], str(moment))
+                seed = 11322 if name == "squall" else 9801
+                self.assertEqual(cmd[cmd.index("--seed") + 1], str(seed))
                 self.assertEqual(cmd[cmd.index("--frames") + 1], str(max(poses) + 1))
 
     def test_capture_names_cannot_overwrite_another_flight(self):
