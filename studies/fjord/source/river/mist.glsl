@@ -3,46 +3,69 @@ float mistBand(vec2 p, vec2 centre, vec2 radii, float tilt, float seed, vec3 dri
     d.y += d.x * tilt;
     d /= radii;
     float a = dot(d, d);
-    if (a > 5.) return 0.;
-    vec3 q = vec3(d * vec2(.239, .089), seed) + drift;
-    vec2 warp = weather(vec3(d * .093, seed + .2) + drift.yzx);
-    float liquid = cloud(q + vec3((warp - .5) * .043, .011));
-    return smoothstep(.374, .714, liquid - .039 * a) * exp(-.522 * a) * 1.12;
+    if (a > 6.) return 0.;
+    vec2 warp = weather(vec3(d * vec2(.12, .062), seed + .2) + drift.yzx) - .5;
+    vec3 q = vec3(d * vec2(.239, .083), seed) + drift;
+    float liquid = cloud(q + vec3(warp * vec2(.037, .062), .011));
+    float fade = (1. - smoothstep(3.5, 6., a)) * exp(-.522 * a);
+    return smoothstep(.366, .714, liquid - .039 * a) * fade * 1.12;
 }
+
+// Sample the water at its time of release. The spray at the foot of
+// the fall receives each surge about four seconds after the lip.
+vec2 runoffAt(float age) {
+    return weather(vec3(age / 31.381 - uTorrent.w, age / 19.497 - uTorrent.y, .246)) - .5;
+}
+
 float streamers(vec2 p, vec2 wall, float dist) {
-    if (p.y < .095 || p.y > .835) return 0.;
+    if (p.y < .095 || p.y > .835 || dist < 108.) return 0.;
     vec3 wind = vec3(uVeil.x, uAir.z, uVeil.w);
-    float a = 0.;
-    if (dist > 108.) {
-        a += .173 * mistBand(p, vec2(-.927, .389), vec2(.218, .07), .368, .67, wind);
-        a += .091 * mistBand(p, vec2(-1.583, .281), vec2(.323, .08), -.04, .82, wind);
-    }
-    if (dist > 385.) {
-        a += .492 * mistBand(p, vec2(-.13, .62), vec2(.28, .054), -.227, .42, wind.yzx);
-        a += .331 * mistBand(p, vec2(.246, .673), vec2(.265, .044), .17, .6, wind);
-        a += .28 * mistBand(p, vec2(.618, .73), vec2(.56, .029), -.044, .278, wind.yzx);
-        a += .21 * mistBand(p, vec2(1.247, .593), vec2(.468, .064), -.28, .393, wind);
-        a += .34 * mistBand(p, vec2(-1.91, .672), vec2(.49, .069), -.113, .77, wind.yzx);
-        a += .137 * mistBand(p, vec2(1.893, .592), vec2(.42, .033), .03, .16, wind);
-    }
-    if (dist > 1300.) {
-        a += .391 * mistBand(p, vec2(.556, .546), vec2(.316, .026), .123, .23, wind.zxy);
-        a += .28 * mistBand(p, vec2(.99, .48), vec2(.199, .037), -.16, .44, wind.zxy);
-        a += .51 * mistBand(p, vec2(-.172, .726), vec2(.319, .049), .021, .18, wind);
-        a += .176 * mistBand(p, vec2(1.87, .464), vec2(.461, .037), -.233, .417, wind.yxz);
-        a += .253 * mistBand(p, vec2(-2.51, .577), vec2(.371, .06), .21, .77, wind);
+    float first = .173 * mistBand(p, vec2(-.927, .389), vec2(.218, .07), .368, .67, wind);
+    first += .091 * mistBand(p, vec2(-1.583, .281), vec2(.323, .08), -.04, .82, wind);
+    float a = first * smoothstep(108., 253., dist);
+    if (dist > 335.) {
+        // The inversion rises over several minutes. Different sections
+        // of the valley open out of phase, stirred by faster local curls.
+        vec2 flow = weather(vec3(p * vec2(.174, .131), .72) + uFront.xzy) - .5;
+        float phase = turn * uFront.w - 1.89 * p.x + 2.1 * uBank.y + 1.18 * flow.x;
+        float pool = .5 + .5 * sin(phase);
+        float lift = pool * (.41 + .39 * uBank.w + .24 * uLight.w);
+        vec2 low = p + vec2(.029 * flow.y, -.026 + .103 * lift + .091 * flow.x);
+        float middle = .492 * mistBand(low, vec2(-.13, .62), vec2(.28, .054), -.227, .42, wind.yzx);
+        middle += .331 * mistBand(low, vec2(.246, .673), vec2(.265, .044), .17, .6, wind);
+        middle += .352 * mistBand(low, vec2(.618, .73), vec2(.56, .055), -.063, .278, wind.yzx);
+        middle += .21 * mistBand(low, vec2(1.247, .593), vec2(.468, .064), -.28, .393, wind);
+        middle += .34 * mistBand(low, vec2(-1.91, .672), vec2(.49, .069), -.113, .77, wind.yzx);
+        middle += .137 * mistBand(low, vec2(1.893, .592), vec2(.42, .033), .03, .16, wind);
+        a += middle * smoothstep(335., 610., dist) * (.63 + 1.05 * lift);
+        if (dist > 1050.) {
+            vec2 high = p + vec2(.038 * flow.x, .046 * flow.y + .078 * (pool - .5));
+            float far = .391 * mistBand(high, vec2(.556, .546), vec2(.316, .031), .123, .23, wind.zxy);
+            far += .28 * mistBand(high, vec2(.99, .48), vec2(.199, .037), -.16, .44, wind.zxy);
+            far += .51 * mistBand(high, vec2(-.172, .726), vec2(.319, .049), .021, .18, wind);
+            far += .176 * mistBand(high, vec2(1.87, .464), vec2(.461, .037), -.233, .417, wind.yxz);
+            far += .253 * mistBand(high, vec2(-2.51, .577), vec2(.371, .06), .21, .77, wind);
+            a += far * smoothstep(1050., 1610., dist) * (1.17 - .48 * lift);
+        }
     }
     float drift = min(.76, a * uLight.w);
-    if (dist > 1100.) {
+    if (dist > 970. && abs(wall.x - .538) < .22 && abs(wall.y - .706) < .16) {
         vec2 d = wall - vec2(.538, .706);
-        d.x += d.y * .304 * uCoast.z;
-        float column = ellipse(d / vec2(.021, .018));
-        vec3 sprayAt = vec3(d * vec2(3.33, 2.14), .173) + uVeil.zwx;
-        float spray = .058 + .597 * weather(sprayAt).y;
-        float soft = ellipse((d + vec2(.016 * uCoast.z, .002)) / vec2(.056, .023));
-        drift += (column + .416 * soft) * spray * (.407 + .812 * uCoast.x);
+        float height = max(.0, -d.y);
+        vec2 pulse = runoffAt(4.02);
+        float wind = uCoast.z + .48 * pulse.y;
+        d.x -= wind * (.005 + 1.34 * height);
+        vec3 sprayAt = vec3(d * vec2(1.47, 2.41), .173) + vec3(uVeil.x, uTorrent.w, uAir.z);
+        vec2 eddy = weather(sprayAt) - .5;
+        float width = 1. + .34 * pulse.x + .45 * eddy.y;
+        float column = ellipse(d / (vec2(.019, .018) * width));
+        vec2 curl = d + vec2(-.017 * wind, .012) + .034 * eddy;
+        float soft = ellipse(curl / (vec2(.047, .026) * width));
+        float spray = sat(.35 + .51 * eddy.x + .21 * pulse.x);
+        drift += (column + .49 * soft) * spray * (.407 + .812 * uCoast.x) *
+                 smoothstep(970., 1470., dist);
     }
-    return min(.81, drift) * (1. - smoothstep(.775, .835, p.y));
+    return min(.81, drift) * smoothstep(.095, .17, p.y) * (1. - smoothstep(.775, .835, p.y));
 }
 float seaMist(vec2 p, float depth) {
     float strength = uBank.x;
@@ -257,6 +280,9 @@ vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
     vec3 vapour = mix(vec3(.284, .383, .485), vec3(.662, .721, .788), shore);
     vapour += vec3(.17, .083, .012) * bell((p.x + .154) / .32) * level * (.32 + uLight.x);
     vapour = screenLight(vapour, p, .426);
+    float moon = uMoon.z * uLight.y * (1. - .78 * uOrbit.w);
+    float halo = bell((p.x - uMoon.x) / .576);
+    vapour += vec3(.104, .161, .239) * moon * (.23 + .77 * halo) * shore;
     float shadow = shadowAt(p, distance);
     vapour *= 1. - .389 * shadow;
     float lower = mix(1., smoothstep(339., 1584., distance), water);

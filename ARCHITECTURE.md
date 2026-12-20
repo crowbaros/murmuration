@@ -68,6 +68,8 @@ At each steering tick the player samples the [inlet wind](studies/fjord/source/r
 
 A band of rising air travels across the inlet. Each bird meets the lift and the weaker downdraft behind it at its own position and height. The [water](studies/fjord/source/river/lake.glsl) samples the same front in inlet metres. Ripples break the reflection in exposed stretches while the lee of the headland stays calmer. The front fades between gusts and as the wind changes direction.
 
+The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights. The waterfall samples [runoff](studies/fjord/source/river/coast.frag) at the time each parcel left the lip. Its travel time follows gravity, so a surge reaches the spray about four seconds later. Wind carries the spray across the rock.
+
 The rising birds keep at least 6 m/s of horizontal speed through a climb or dive. A bird nearing the edge of the inlet steers towards the nearer tangent while it still has room to turn. To spot an approaching stream, the grid indexes where each bird is heading in 0.2 seconds. Birds steer apart based on their closest predicted pass over 0.4 seconds. Alignment and attraction depend on the present distance, with a four-metre limit.
 
 The rising bank keeps those projected positions beside the bird IDs in cell order. On a continuous row the search can skip distant points before reading a bird’s full state. A small margin allows for rounding the two positions separately. The final four-metre test uses relative position and velocity. Wrapped rows and crowded grids keep the individual bucket search.

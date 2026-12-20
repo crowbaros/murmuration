@@ -51,6 +51,7 @@ def boundaries(camera):
         ("uVeil", range(4)),
         ("uAir", range(3)),
         ("uDrift", [3]),
+        ("uTorrent", range(4)),
         ("uLightSwell", range(4)),
         ("uShortSwell", range(4)),
         ("uComfort", [2, 3]),
@@ -146,6 +147,63 @@ def foreshadow(camera, locked):
     assert np.all(np.diff(shadows) > 0)
     camera.paint(band_at(-6), "flock")
     assert np.count_nonzero(coverage()) > 200
+
+
+def mist_rises(camera):
+    # Hold the sun, local eddies and rocks still. A bank climbs the slope
+    # east of the gap while the foot of the ridge comes back into view.
+    w, h = camera.size
+    for time in (691, 165900):
+        shot = camera.fetch(0, time, locked=True, natural=True)
+
+        def sample(phase, shot=shot):
+            shot["common"]["uFront"][3] = phase
+            camera.paint(shot, "quiet")
+            return camera.read().mean(axis=2)
+
+        change = sample(0.23) - sample(0.73)
+        east = slice(round(w * 0.52), round(w * 0.766))
+        ridge = change[round(h * 0.48) : round(h * 0.645), east].mean()
+        shore = change[round(h * 0.68) : round(h * 0.776), east].mean()
+        print("Mist at ridge and shore", time, np.round([ridge, shore], 2), flush=True)
+        assert ridge > 1 and shore < -1
+
+
+def mist_at_the_falls(camera):
+    # Look along the strand that once made a straight line across the
+    # waterfall. At this scale each pixel is one pixel of the 1080p view.
+    w, h = camera.size
+    shot = camera.fetch(0, 166997, locked=True, natural=True)
+    c = shot["common"]
+    c["uWorld"] = c["uView"] = [0.45, 0.715, w / 1080, h / 1080]
+    camera.paint(shot, "quiet")
+    luma = camera.read().mean(axis=2)
+    x = w // 2
+    y = h // 2
+    line = luma[y - 15 : y + 21, x - 91 : x + 38].mean(axis=1)
+    contrast = line[5:-5] - (line[:-10] + line[10:]) / 2
+    print("Narrow bright strand at the falls", round(contrast.max(), 2), flush=True)
+    assert contrast.max() < 5
+
+
+def runoff_at_the_falls(camera):
+    # Repeat one full cycle of the fine spray with the same weather.
+    # A surge arriving from the lip must still change the stream and plume.
+    w, h = camera.size
+    shot = camera.fetch(0, 691, locked=True, natural=True)
+    c = shot["common"]
+    c["uWorld"] = c["uView"] = [0.548, 0.647, w / 2160, h / 2160]
+    c["uCoast"][0] = 0.86
+    camera.paint(shot, "quiet")
+    start = camera.read().mean(axis=2)
+    c["uTorrent"] = camera.fetch(4.97, 691, locked=True)["common"]["uTorrent"]
+    camera.paint(shot, "quiet")
+    diff = np.abs(camera.read().mean(axis=2) - start)
+    x, y = w // 2, h // 2
+    fall = diff[y - 100 : y + 64, x - 24 : x + 24].mean()
+    plume = diff[y + 112 : y + 166, x - 74 : x + 24].mean()
+    print("After one spray cycle", np.round([fall, plume], 2), flush=True)
+    assert fall > 1.5 and plume > 1
 
 
 def rainfall(camera):
@@ -284,6 +342,9 @@ def main():
         shoreline(camera)
         foreshadow(camera, locked=True)
         foreshadow(camera, locked=False)
+        mist_rises(camera)
+        mist_at_the_falls(camera)
+        runoff_at_the_falls(camera)
         rainfall(camera)
         ripples(camera)
         wind_on_water(camera)
