@@ -44,6 +44,18 @@ def process_counters(pid):
     return ticks / os.sysconf("SC_CLK_TCK"), int(peak[1])
 
 
+def pressure_counters(root=Path("/proc/pressure")):
+    """System time with at least one task waiting, in microseconds."""
+    counters = {}
+    for kind in ("cpu", "memory", "io"):
+        text = (root / kind).read_text()
+        match = re.search(r"^some .*\btotal=(\d+)$", text, re.MULTILINE)
+        if not match:
+            raise ValueError(f"Missing {kind} pressure counter")
+        counters[f"{kind}_some_us"] = int(match[1])
+    return counters
+
+
 def launch(args):
     if args.take:
         flight = FLOCK_TAKES[args.take].launch()
@@ -118,14 +130,21 @@ def visit(args, env, runtime, modes):
                 sensors(folder / "sensors.csv") as sample,
             ):
                 writer = csv.writer(process)
-                writer.writerow(["second", "elapsed_s", "cpu_s", "peak_kib"])
+                first = pressure_counters() if args.pressure else {}
+                writer.writerow(["second", "elapsed_s", "cpu_s", "peak_kib", *first])
+
+                def reading(second):
+                    cpu, peak = process_counters(player.pid)
+                    now = pressure_counters() if first and second else first
+                    elapsed = time.monotonic() - origin
+                    # Keep only changes since the first picture.
+                    changes = [now[k] - first[k] for k in first]
+                    writer.writerow([second, f"{elapsed:.5f}", cpu, peak, *changes])
+
                 for second, views in requests.items():
                     if player.poll() is not None:
                         raise RuntimeError("The player ended early")
-                    cpu, peak = process_counters(player.pid)
-                    writer.writerow(
-                        [second, f"{time.monotonic() - origin:.5f}", cpu, peak]
-                    )
+                    reading(second)
                     if args.sensors:
                         sample(player.pid)
                     if second % 60 == 0:
@@ -140,10 +159,7 @@ def visit(args, env, runtime, modes):
                             image.save(folder / f"{name}.png", compress_level=1)
                         captures[name] = [before, after]
                     time.sleep(max(0, origin + second + 1 - time.monotonic()))
-                cpu, peak = process_counters(player.pid)
-                writer.writerow(
-                    [len(requests), f"{time.monotonic() - origin:.5f}", cpu, peak]
-                )
+                reading(len(requests))
             time.sleep(0.6)
             subprocess.run(
                 ["swaymsg", "-q", '[app_id="murmuration"] focus'],
@@ -214,6 +230,11 @@ def options(argv=None):
     )
     parser.add_argument(
         "--sensors", action="store_true", help="Use nvidia-smi on GPU 0"
+    )
+    parser.add_argument(
+        "--pressure",
+        action="store_true",
+        help="Sample Linux CPU, memory and I/O pressure",
     )
     args = parser.parse_args(argv)
     if args.take:

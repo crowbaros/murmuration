@@ -82,11 +82,24 @@ def process_usage(path, warmup, duration):
             raise ValueError("Invalid process readings")
     seconds = times[-1] - times[warmup]
     cpu = usage[-1] - usage[warmup]
-    return {
+    result = {
         "cpu_seconds": round(cpu, 3),
         "average_cores": round(cpu / seconds, 4),
         "peak_mib": round(max(peaks) / 1024, 3),
     }
+    # Older visits and machines without PSI have just the process counters.
+    if any(key.endswith("_some_us") for key in samples[0] if key):
+        for kind in ("cpu", "memory", "io"):
+            column = f"{kind}_some_us"
+            try:
+                values = [int(row[column]) for row in samples]
+            except (KeyError, ValueError, TypeError) as exc:
+                raise ValueError(f"Incomplete {kind} pressure readings") from exc
+            if values[0] != 0 or any(b < a for a, b in pairwise(values)):
+                raise ValueError(f"Invalid {kind} pressure readings")
+            wait_us = values[-1] - values[warmup]
+            result[f"{kind}_some_pct"] = round(100 * wait_us / (seconds * 1e6), 4)
+    return result
 
 
 def validate_power(folder, meta, idle, active):

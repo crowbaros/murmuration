@@ -85,6 +85,8 @@ python3 inlet_report.py "$RUN/timing" "$RUN/turn" "$RUN/shore" --archive
 
 Change `--layout` to `pair` for two virtual 4K outputs. For a separate visual check add `--views` to sample the first output during playback. These grabs can disturb timing. The [offline comparison](#follow-a-turn-across-displays) captures exact frames.
 
+On Linux with [pressure stall information](https://docs.kernel.org/accounting/psi.html), add `--pressure` to either visit. Once a second, `process.csv` records how long at least one task anywhere on the system waited for CPU, memory or I/O. The three `*_some_us` counters start at zero at the first reading. In `resources.csv`, the corresponding percentages use the elapsed sample time after the lead-in. Waits can overlap. The [earlier repeat](2026-12-20-load/README.md) measured the whole command including startup and shutdown. Neither measure identifies which task waited or caused a pause.
+
 The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.
 
 ### How much the flock moves between pictures

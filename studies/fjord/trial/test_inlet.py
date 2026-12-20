@@ -7,7 +7,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 
 from flight_panels import command
-from inlet import launch, options
+from inlet import launch, options, pressure_counters
 from inlet_report import report
 from report import rows
 
@@ -15,6 +15,29 @@ from report import rows
 class FilmTiming(unittest.TestCase):
     def visit(self, *flags):
         return options(["player", "pack", "output", *flags])
+
+    def test_pressure_is_opt_in_and_does_not_change_the_flight(self):
+        ordinary = self.visit("--take", "split")
+        measured = self.visit("--take", "split", "--pressure")
+        self.assertFalse(ordinary.pressure)
+        self.assertTrue(measured.pressure)
+        self.assertEqual(launch(ordinary), launch(measured))
+
+    def test_pressure_uses_the_some_total_for_each_resource(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for n, kind in enumerate(("cpu", "memory", "io"), 1):
+                (root / kind).write_text(
+                    f"some avg10=2.0 avg60=0.6 avg300=0.25 total={n}\n"
+                    "full avg10=0.1 avg60=0.1 avg300=0.1 total=0\n"
+                )
+            self.assertEqual(
+                pressure_counters(root),
+                {"cpu_some_us": 1, "memory_some_us": 2, "io_some_us": 3},
+            )
+            (root / "cpu").write_text("full avg10=0.1 total=0\n")
+            with self.assertRaisesRegex(ValueError, "cpu pressure"):
+                pressure_counters(root)
 
     def test_default_still_starts_a_minute_before_the_measured_evening(self):
         args = self.visit()
@@ -145,6 +168,45 @@ class InletReport(unittest.TestCase):
             "2,2,3,2048\n3,3,3,3072\n"
         )
 
+    def test_pressure_skips_the_lead_in_and_uses_actual_elapsed_time(self):
+        (self.visit / "process.csv").write_text(
+            "second,elapsed_s,cpu_s,peak_kib,cpu_some_us,memory_some_us,io_some_us\n"
+            "0,0,1,1024,0,0,0\n1,1.25,2,2048,600000,200000,20000\n"
+            "2,2.50,3,2048,700000,250000,25000\n3,3.75,3,3072,850000,250000,45000\n"
+        )
+        output = self.root / "pressure"
+        report(output, [self.visit], archive=True)
+        (row,) = rows(output / "resources.csv")
+        self.assertEqual(float(row["cpu_some_pct"]), 10)
+        self.assertEqual(float(row["memory_some_pct"]), 2)
+        self.assertEqual(float(row["io_some_pct"]), 1)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            archive.extractall(self.root / "raw", filter="data")
+        again = self.root / "second"
+        report(again, [self.root / "raw/eco"])
+        self.assertEqual(
+            (output / "resources.csv").read_bytes(),
+            (again / "resources.csv").read_bytes(),
+        )
+
+    def test_missing_or_reversed_pressure_readings_fail(self):
+        path = self.visit / "process.csv"
+        sample = (
+            "second,elapsed_s,cpu_s,peak_kib,cpu_some_us,memory_some_us,io_some_us\n"
+            "0,0,1,1024,0,0,0\n1,1,2,2048,600,900,3\n"
+            "2,2,3,2048,700,950,8\n3,3,3,3072,800,950,8\n"
+        )
+        for old, new in [
+            ("io_some_us", "other"),
+            ("950,8", "950,"),
+            ("700", "500"),
+            ("1024,0,0,0", "1024,1,0,0"),
+        ]:
+            with self.subTest(new=new):
+                path.write_text(sample.replace(old, new))
+                with self.assertRaisesRegex(ValueError, "pressure"):
+                    report(self.root / "bad-pressure", [self.visit])
+
     def test_raw_files_reproduce_the_visit_without_desktop_logs(self):
         output = self.root / "first"
         report(output, [self.visit], archive=True)
@@ -162,6 +224,7 @@ class InletReport(unittest.TestCase):
         (resource,) = rows(output / "resources.csv")
         self.assertEqual(float(resource["average_cores"]), 0.5)
         self.assertEqual(float(resource["peak_mib"]), 3)
+        self.assertNotIn("cpu_some_pct", resource)
         with tarfile.open(output / "readings.tar.xz") as archive:
             self.assertEqual(
                 set(archive.getnames()),
