@@ -65,6 +65,8 @@ class FilmTiming(unittest.TestCase):
             ("headland", 383754, 13, 28),
             ("split", 383604, 4, 28),
             ("crow", 676.6, 0, 72),
+            ("waterfall", 383600, 0, 138),
+            ("overlook", 165900, 0, 172),
         ]:
             args = self.visit("--take", name, "--cap", "30", "--locked")
             self.assertEqual(

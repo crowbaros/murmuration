@@ -53,13 +53,22 @@ cmp "$RUN/flight.csv" "$RUN/checked.csv"
 
 Each row gives the time in seconds since launch. Compare the matching images in `whole` and `panels`. Both use the same portrait area, so a difference in framing cannot hide a join. The PNGs show offline rendering. Use the [live trial](inlet.py) to check presentation timing.
 
-To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the reference strips.
+To follow the ordinary flock farther into the valley, select the two longer [takes](#measure-the-filmed-flights). Look for the lower stream crossing the falls at 82 seconds in `waterfall` and the ridge coming through the mist at 143 seconds in `overlook`. These six moments produce 120 pictures. Repeat the same `--take` arguments when checking them again.
+
+```bash
+python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook \
+  --binary "$PLAYER" --pack "$PACK" > "$RUN/inlet.csv"
+python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook --check-only > "$RUN/repeat.csv"
+cmp "$RUN/inlet.csv" "$RUN/repeat.csv"
+```
+
+To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the default reference strips, or 5.8 GB for the longest take, `overlook`.
 
 ```bash
 python3 flight_panels.py "$RUN/flight" --motion --binary "$PLAYER" --pack "$PACK" > "$RUN/moving.csv"
 ```
 
-The test covers the three short [flights](#measure-the-filmed-flights) from both cameras at 30 fps. Each row measures the central 128 columns of the 7680 × 2160 picture and the inner 16 columns at the join, using the [same limits as the Witness crossing](crossing.py). The frame number starts at zero on launch. Of the 8,700 frames, the 7,680 marked `in_film` fall inside the measured flights. The others are the lead-ins.
+By default the test covers the three short [flights](#measure-the-filmed-flights) from both cameras at 30 fps. Each row measures the central 128 columns of the 7680 × 2160 picture and the inner 16 columns at the join, using the [same limits as the Witness crossing](crossing.py). The frame number starts at zero on launch. Of the 8,700 frames, the 7,680 marked `in_film` fall inside the measured flights. The others are the lead-ins.
 
 Watch [The split and Headland across two screens](../native/evidence/flight/2026-12-20-span/README.md) and compare [the uncompressed edges](../native/evidence/flight/2026-12-20-span/README.md#at-the-join). The clips show both views together at reduced size.
 
@@ -72,6 +81,8 @@ Use `--take` to start the live player with the flock, seed, weather and timing o
 | `headland` | 13 s | 28 s | 8,192 | Off |
 | `split` | 4 s | 28 s | 2,048 | Off |
 | `crow` | 0 s | 72 s | 2,048 | The Great Crow |
+| `waterfall` | 0 s | 138 s | 2,048 | Off |
+| `overlook` | 0 s | 172 s | 2,048 | Off |
 | `evening` | 0 s | 20 min | 2,048 | Scheduled |
 | `open` | 0 s | 20 min | 2,048 | Off |
 

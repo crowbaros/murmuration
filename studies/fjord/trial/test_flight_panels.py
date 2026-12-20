@@ -20,6 +20,20 @@ from shots import FlockTake
 
 
 class FlightPanels(unittest.TestCase):
+    def test_the_low_crossing_and_moonlit_descent_keep_the_full_approach(self):
+        for name, moment, poses in [
+            ("waterfall", 383600, {65: "gap", 82: "spray", 108: "lift"}),
+            ("overlook", 165900, {54: "moon", 75: "bank", 143: "mist"}),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(FLIGHTS[name], (1, poses))
+                cmd = command(name, "dual", False, True)
+                self.assertIn("--natural", cmd)
+                self.assertNotIn("--at", cmd)
+                self.assertEqual("--weather" in cmd, name == "waterfall")
+                self.assertEqual(cmd[cmd.index("--moment") + 1], str(moment))
+                self.assertEqual(cmd[cmd.index("--frames") + 1], str(max(poses) + 1))
+
     def test_a_moving_join_keeps_the_lead_in_and_compares_each_frame_in_order(self):
         desk = ((240, 8), ((0, 0, 120, 8), (120, 0, 120, 8)))
         with (
@@ -154,7 +168,7 @@ class FlightPanels(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as root,
             patch.dict(PANELS, {"dual": desk}, clear=True),
-            patch.dict(FLIGHTS, {"flight": (2, {1: "turn"})}, clear=True),
+            patch.dict(FLIGHTS, {"flight": (2, {1: "turn"})}),
         ):
             args = Namespace(output=Path(root), check_only=True)
             image = np.zeros((8, 20, 3), dtype=np.uint8)
@@ -164,7 +178,7 @@ class FlightPanels(unittest.TestCase):
                 folder.mkdir()
                 for name in ("turn-dual.png", "turn-dual-shore.png"):
                     cv.imwrite(str(folder / name), image)
-            moving, shore = survey(args)
+            moving, shore = survey(args, ["flight"])
             self.assertEqual((moving["camera"], shore["camera"]), ("moving", "shore"))
             self.assertEqual((moving["seconds"], shore["seconds"]), (0.5, 0.5))
             self.assertEqual((moving["edge"], shore["edge"]), (0, 0))
@@ -172,4 +186,4 @@ class FlightPanels(unittest.TestCase):
             for kind in ("whole", "panels"):
                 cv.imwrite(str(args.output / kind / "turn-dual-shore.png"), image)
             with self.assertRaisesRegex(ValueError, "turn-dual-shore"):
-                list(survey(args))
+                list(survey(args, ["flight"]))

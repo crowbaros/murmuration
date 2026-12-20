@@ -30,6 +30,7 @@ def samples(take):
 
 
 FLIGHTS = {name: samples(take) for name, take in FLOCK_TAKES.items() if take.poses}
+DEFAULT_TAKES = ("headland", "split", "crow")
 MOTION_FPS = 30
 
 
@@ -123,9 +124,10 @@ def picture(path):
     return image
 
 
-def survey(args):
+def survey(args, takes=DEFAULT_TAKES):
     for layout, (size, panels) in PANELS.items():
-        for flight, (rate, marks) in FLIGHTS.items():
+        for flight in takes:
+            rate, marks = FLIGHTS[flight]
             for locked in (False, True):
                 whole = pictures(args, flight, layout, locked, False)
                 tiled = pictures(args, flight, layout, locked, True)
@@ -148,12 +150,19 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--pack", type=Path)
+    cli.add_argument(
+        "--take",
+        choices=FLIGHTS,
+        action="append",
+        help="Select one flight. Repeat for more. Defaults to headland, split and crow.",
+    )
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--check-only", action="store_true")
     mode.add_argument(
         "--motion", action="store_true", help="Test every frame across two 4K outputs"
     )
     args = cli.parse_args()
+    takes = dict.fromkeys(args.take or DEFAULT_TAKES)
     if not args.check_only:
         if not args.binary or not args.pack:
             cli.error("Specify --binary and --pack")
@@ -165,12 +174,12 @@ if __name__ == "__main__":
     if args.motion:
         rows = [
             row
-            for flight in FLIGHTS
+            for flight in takes
             for locked in (False, True)
             for row, _ in moving_frames(args, flight, locked)
         ]
     else:
-        rows = list(survey(args))
+        rows = list(survey(args, takes))
     writer = csv.DictWriter(sys.stdout, rows[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

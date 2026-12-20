@@ -115,6 +115,19 @@ FLOCK_TAKES = {
     "crow": FlockTake(
         691, 72, cue="great", at=-14.4, poses=(("gather", 16), ("bill", 24))
     ),
+    "waterfall": FlockTake(
+        383600,
+        138,
+        natural=True,
+        weather="clearing",
+        poses=(("gap", 65), ("spray", 82), ("lift", 108)),
+    ),
+    "overlook": FlockTake(
+        165900,
+        172,
+        natural=True,
+        poses=(("moon", 54), ("bank", 75), ("mist", 143)),
+    ),
     "evening": FlockTake(165900, 1200),
     "open": FlockTake(165900, 1200, natural=True),
 }
