@@ -39,8 +39,10 @@ function stop(i) {
   if (sky.night > 0.61 && sky.squall < 0.37 && a > 0.597) index = 4
   if (sky.runoff > 0.65 && sky.squall > 0.52 && a < 0.268) index = 6
   let [x, y, z, east, north, rise] = stops[index]
-  const moon = index === 4 && sky.moon > 0.6
-  if (moon) x = sky.x - 0.114
+  // A pale Moon still needs room above a high pass. Only turn the
+  // camera towards it when it is bright enough to lead the shot.
+  const high = index === 4
+  if (high && sky.moon > 0.6) x = sky.x - 0.114
   if (index === 3 && sky.clearing > 0.29) x = -0.11
   const pose = [
     x + r(-0.07, 0.07),
@@ -50,7 +52,7 @@ function stop(i) {
     north + r(-15, 17),
     rise + r(-0.83, 1.57),
   ]
-  return { pose, moon: moon ? 1 : 0 }
+  return { pose, high: high ? 1 : 0 }
 }
 
 function absorb(a, b) {
@@ -110,14 +112,14 @@ function trip(t, events, ratio, groups, sky, compact) {
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
   const frame = follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
-  const moon = ease(0, moonLead, duration * mix(a.moon, b.moon, p))
+  const moon = ease(0, moonLead, duration * mix(a.high, b.high, p))
   return moonView(frame, ratio, sky, moon, compact)
 }
 
 // Keep the lower edge on the low flight as the lens opens. Tilt only
 // as the lens reaches its widest angle.
 function moonView(frame, ratio, sky, weight, compact = 1) {
-  const look = weight * ease(0.32, 0.72, sky.moon)
+  const look = weight * ease(0.08, 0.28, sky.moon)
   if (look) {
     const span = frameHeight(ratio)
     const height = span / (1 + (frame.zoom - 1) * compact)
