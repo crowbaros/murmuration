@@ -316,6 +316,35 @@ def wind_on_water(camera):
     assert response[3] > response[2] + 0.5
 
 
+def wind_over_spruce(camera):
+    # Leave the light and the water clock alone. Blow across two stands
+    # of spruce on the near cape, then look at the rock under the trees.
+    shot = camera.fetch(0, 383600, locked=True, natural=True)
+    common = shot["common"]
+    common["uWorld"] = common["uView"] = [-0.70, 0.34, 1, 0.5625]
+
+    def sample(x, strength, motion=1):
+        common["uGustFront"] = [1 / 24, 0, -x / 24, strength]
+        common["uComfort"][1] = motion
+        camera.paint(shot, "quiet")
+        return camera.read().mean(axis=2)
+
+    def movement(x, motion=1):
+        delta = np.abs(sample(x, 1, motion) - sample(x, 0, motion))
+        w, h = camera.size
+        left = delta[: round(h * 0.56), : round(w * 0.35)]
+        right = delta[: round(h * 0.85), round(w * 0.67) :]
+        assert not delta[round(h * 0.83) :, : round(w * 0.45)].any()
+        return np.array([left.sum(), right.sum()])
+
+    west = movement(-99)
+    east = movement(-46)
+    gentle = movement(-46, 0.5)
+    print("Spruce tips in a gust", west.round(), east.round(), gentle.round())
+    assert west[0] > 5 * east[0] and east[1] > 5 * west[1]
+    assert 0.25 < gentle[1] / east[1] < 0.8
+
+
 def rain_front(camera):
     scene = camera.fetch(0, 1693.8, locked=True, natural=True)
     c = scene["common"]
@@ -385,6 +414,7 @@ def main():
         rainfall(camera)
         ripples(camera)
         wind_on_water(camera)
+        wind_over_spruce(camera)
         boundaries(camera)
         crosswind(camera)
     finally:

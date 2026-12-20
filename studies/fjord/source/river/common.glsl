@@ -120,8 +120,54 @@ vec2 riverPlate(vec2 p) {
 float behindRiver(float distance) {
     return uFalls.w * smoothstep(.06, .98, (1813. + uFalls.y) / distance);
 }
+// The exposed leaders on the Blender headland plate. Each triple gives
+// the east coordinate, fixed base and flexible height in metres on the
+// cape plane. The support of each bend ends before the next tree.
+vec3 nearestStem(float x, vec3 a, vec3 b, vec3 c, vec3 d) {
+    if (2. * x < b.x + c.x) return 2. * x < a.x + b.x ? a : b;
+    return 2. * x < c.x + d.x ? c : d;
+}
+vec3 spruceAt(float x) {
+    if (x < -139.45)
+        return nearestStem(x, vec3(-166.8, 21.1, 8.1), vec3(-160.0, 22.7, 8.1),
+                           vec3(-155.6, 28.1, 9.6), vec3(-145.9, 44.0, 10.4));
+    if (x < -115.55)
+        return nearestStem(x, vec3(-133.0, 50.9, 8.9), vec3(-129.2, 56.4, 8.6),
+                           vec3(-124.1, 55.5, 8.4), vec3(-117.6, 61.3, 5.4));
+    if (x < -99.10)
+        return nearestStem(x, vec3(-113.5, 64.3, 8.6), vec3(-109.5, 65.7, 5.8),
+                           vec3(-105.4, 68.8, 8.2), vec3(-102.1, 69.4, 4.3));
+    if (x < -77.55)
+        return nearestStem(x, vec3(-96.1, 67.9, 7.2), vec3(-89.8, 65.1, 6.2),
+                           vec3(-87.2, 63.3, 4.0), vec3(-80.5, 54.5, 8.1));
+    if (x < -59.55)
+        return nearestStem(x, vec3(-74.6, 49.7, 7.0), vec3(-71.1, 47.6, 3.9),
+                           vec3(-65.7, 44.1, 9.4), vec3(-62.1, 41.7, 6.7));
+    if (x < -42.45)
+        return nearestStem(x, vec3(-57.0, 38.6, 8.4), vec3(-52.0, 36.8, 5.3),
+                           vec3(-47.1, 32.8, 9.7), vec3(-43.6, 30.8, 5.7));
+    return nearestStem(x, vec3(-41.3, 29.2, 5.7), vec3(-35.9, 24.6, 3.4),
+                       vec3(-31.6, 20.7, 5.9), vec3(-26.7, 20.0, 3.4));
+}
+float leaderBend(vec2 q) {
+    vec2 p = vec2(q.x, horizon - q.y) * (capeDepth / lens) + vec2(.0, eye.z);
+    if (p.x < -169. || p.x > -25. || p.y < 20. || p.y > 79.) return .0;
+    vec3 stem = spruceAt(p.x);
+    vec2 crown = (p - stem.xy) / stem.z;
+    if (crown.y <= .0 || crown.y > 1.15 || abs(crown.x) >= .18) return .0;
+    float taper = 1. - smoothstep(.07, .18, abs(crown.x));
+    float weight = square(sat(crown.y)) * taper * (1. - smoothstep(1.01, 1.15, crown.y));
+    float front = dot(vec2(stem.x, capeDepth), uGustFront.xy) + uGustFront.z;
+    float push = sign(uGustFront.x) * uGustFront.w * bell(front);
+    float phase = stem.x * .42 + stem.z * .67;
+    float swing = sin(turn * uTorrent.x - .125 * stem.x) +
+                  .53 * cos(3. * turn * uTorrent.z + phase + crown.y);
+    float tilt = .009 * uCoast.z + .018 * push + (.0026 + .007 * uAir.w) * swing;
+    return weight * stem.z * tilt * uComfort.y * (lens / capeDepth);
+}
 vec4 headland(vec2 p, float mirrored, float lod) {
     vec2 q = plane(p, capeDepth, mirrored);
+    q.x -= leaderBend(q);
     vec2 st = vec2(1., .5) + (q - vec2(.0, .36)) * 2160. / vec2(4608., 2592.);
     if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
     return textureLod(uCape, st, lod) * (1. - uFalls.w * smoothstep(273., 279., 1813. + uFalls.y));

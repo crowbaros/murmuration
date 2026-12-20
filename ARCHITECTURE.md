@@ -68,6 +68,8 @@ At each steering tick the player samples the [inlet wind](studies/fjord/source/r
 
 A band of rising air travels across the inlet. Each bird meets the lift and the weaker downdraft behind it at its own position and height. The [water](studies/fjord/source/river/lake.glsl) samples the same front in inlet metres. Ripples break the reflection in exposed stretches while the lee of the headland stays calmer. The front fades between gusts and as the wind changes direction.
 
+The [spruce on the cape](studies/fjord/source/river/common.glsl) bend as the front reaches each tree. The fixed bases and flexible heights of 28 exposed crowns come from the Blender headland plate. Recheck those points if the planting changes. The coast, the reflection and the mask that hides birds behind the trees all sample the same bend. Gentle motion halves it.
+
 The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights. The waterfall samples [runoff](studies/fjord/source/river/coast.frag) at the time each parcel left the lip. Its travel time follows gravity, so a surge reaches the spray about four seconds later. Wind carries the spray across the rock.
 
 The [lower clouds](studies/fjord/source/river/clouds.glsl) shear as the air beneath them moves past. The sky and coast share a broad cloud layer 750 metres above the inlet. To shade the rock, mist and water, the coast traces the light back to that layer in the direction of the sun or Moon. The nearest headland sees little of this change. It stays still enough to judge the motion beyond it.
