@@ -116,9 +116,13 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 ### A steering flock
 
-Open [Flight over the fjord](evidence/flight/index.html) locally in a browser with H.264 support. The fourteen silent excerpts play straight from the checkout. Press **Space** to play or pause, **C** to change cameras, **←** and **→** to step one frame, or **F** for full screen. Pausing saves the shot, camera and frame in the address. The clock counts from the launch of the flock, including the time before the cut.
+Open [Flight over the fjord](evidence/flight/index.html) locally in a browser with H.264 support. The 30 silent excerpts play straight from the checkout. Press **Space** to play or pause, **C** to change cameras, **←** and **→** to step one frame, or **F** for full screen. Pausing saves the shot, camera and frame in the address. The clock counts from the launch of the flock, including the time before the cut.
 
-On Headland and The split, press **A** for the panorama and **J** to mark the join. Changing width holds the same moment where the cuts overlap. Outside the overlap the other film starts at its first frame. Try [the crest at 00:32.50](evidence/flight/index.html#headland/975/shore) or [the two streams at 00:27](evidence/flight/index.html#split/810/moving/wide). The page starts paused. A very wide window opens on The split, with a fixed camera if reduced motion is set.
+The page opens on Waterfall from shore, paused. Choose [The low turn at 01:27](evidence/flight/index.html#waterfall/2610/shore) to follow the flock down to the spray. Press **A** for the panorama and **J** to mark the join. A very wide window opens on that panorama. Headland and The split have panoramas too. Changing width holds the same moment where the cuts overlap. Outside the overlap the other film starts at its first frame.
+
+For the [evening on the ledge](evidence/flight/index.html#ledge/4050/moving), start on the moving camera. Watch the feathers above the legs as the crow looks up. Press **C** to stay with the flock over the ridge. In [Climb](evidence/flight/index.html#climb/1920/moving) the nearest birds clear the cloud. In [Overlook](evidence/flight/index.html#overlook/1560/moving) watch the flock pass across the Moon, then jump to [The glide](evidence/flight/index.html#overlook/3390/moving). At [10:38 in the sunset flight](evidence/flight/index.html#gathering/19140/moving) a hundred thousand distant birds rise behind the smaller flock. The [recording notes](evidence/flight/2026-12-20-waterfall/README.md) pair the views and give the launch commands.
+
+In [Squall at 00:48](evidence/flight/index.html#squall/1440/moving) a crow spreads its outer feathers beside the camera. The rain clears by [High pass at 02:12](evidence/flight/index.html#high/3960/moving). Change cameras to see the second flock turn over the trees. [Through the rain](evidence/flight/2026-12-20-squall/README.md) gives the launch and the checks for cloud light and framing.
 
 Watch [the crest from shore](evidence/flight/2026-12-19-return/west.mp4) or [move with the birds](evidence/flight/2026-12-19-return/headland.mp4). The first few roll west above the headland while the tail is still climbing. In [a smaller flock](evidence/flight/2026-12-19-return/turn.mp4) the birds low over the rock meet the ones coming back through the pale sky. [Watch the smaller turn from shore](evidence/flight/2026-12-19-return/shore.mp4).
 
@@ -131,7 +135,7 @@ The first command opens the westbound flight. The second starts the smaller floc
 
 Add `--span` to follow the flock across the desk. In [The split across two screens](evidence/flight/2026-12-20-span/README.md), watch the two streams meet over the gap in the hills. That moment comes 15 seconds into the panorama and 27 seconds after launch.
 
-Stay with the smaller flock for two minutes. A little over a minute in, the birds cross in front of the waterfall. Watch the far edge rise while the lower line follows the water. Press **C** to see the two streams from shore. On later turns the flock can disappear behind the cape. The clips above preserve the earlier flight, before the longer crossings and travelling gusts.
+Stay with the smaller flock until the Witness leaves the ledge at about 02:24. A little over a minute in, the birds cross in front of the waterfall. Watch the far edge rise while the lower line follows the water. Press **C** to see the two streams from shore. On later turns the flock can disappear behind the cape. Headland and The split preserve the earlier flight, before the longer crossings and travelling gusts.
 
 See [the approach to The Great Crow, capture instructions, credits and twenty-minute survey](evidence/flight/2026-12-19-return/README.md). Compare [the first travelling turn](evidence/flight/2026-12-19/README.md) or the original steering bank in fair weather in [the lift](evidence/flight/lift.mp4) and [the shore](evidence/flight/shore.mp4). Use the [earlier player and recording instructions](https://github.com/crowbaros/murmuration/tree/83014bb52dc32d4000ac088a631376669a587965/studies/fjord/native#a-steering-flock) with those [checksums](evidence/flight/SHA256SUMS).
 
@@ -388,7 +392,7 @@ python3 tests/audio.py "$player" "$pack"
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
 
-The optional [flight viewer check](tests/flight.cjs) uses Node, `playwright-core` and a local Chromium with H.264 support. Run `node tests/flight.cjs "$(command -v chromium)"` here with the package on Node’s search path. It checks the decoded frames after camera changes, single steps, page reloads and both panoramic cuts with network access disabled in the test page.
+The optional [flight viewer check](tests/flight.cjs) uses Node, `playwright-core` and a local Chromium with H.264 support. Run `node tests/flight.cjs "$(command -v chromium)"` here with the package on Node’s search path. It checks the decoded frames after camera changes, single steps, page reloads and all three panoramic cuts with network access disabled in the test page.
 
 Add `--desktop-v1-only` to the Wayland command for just the private pipe tests. They cover stale and incompatible requests, cancellation during startup, both profiles across two virtual outputs, a stop while blanked, EOF, unexpected input and key dismissal. These tests exercise the renderer without a CrowbarOS session.
 
