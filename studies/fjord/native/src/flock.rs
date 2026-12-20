@@ -43,6 +43,45 @@ const INLET_RADIUS: f32 = 220.;
 
 type Vector = [f32; 3];
 
+/// Position of the rising bank's local origin in inlet metres.
+pub const BANK_ORIGIN: Vector = [-64., 545., 0.];
+
+/// The prevailing wind and a moving band of lift in the inlet.
+#[derive(Clone, Copy, Default)]
+pub struct Wind {
+    pub velocity: Vector,
+    pub(crate) front: [f32; 4],
+}
+
+impl From<Vector> for Wind {
+    fn from(velocity: Vector) -> Self {
+        Self {
+            velocity,
+            front: [0.; 4],
+        }
+    }
+}
+
+impl Wind {
+    fn over_bank(self, [x, y, z]: Vector) -> Vector {
+        let [a, b, d, power] = self.front;
+        if power == 0. {
+            return self.velocity;
+        }
+        // The air at the leading edge climbs over a shallow wedge of
+        // cooler air. The higher birds meet it a little later.
+        let q = a * (x + BANK_ORIGIN[0])
+            + b * (y + BANK_ORIGIN[1])
+            + d
+            + a.abs() * 0.42 * (z - ALTITUDE);
+        let up = (1. - 0.55 * q * q).max(0.).powi(2);
+        let lee = (1. - 0.38 * (q + 1.61).powi(2)).max(0.).powi(2);
+        let push = a.signum() * up;
+        let lift = 4.5 * up - 1.7 * lee;
+        add_scaled(self.velocity, [1.63 * push, 0., lift], power)
+    }
+}
+
 fn difference(a: Vector, b: Vector) -> Vector {
     from_fn(|i| a[i] - b[i])
 }
@@ -388,14 +427,20 @@ impl Flock {
         (coast, course, turn)
     }
 
-    /// Integrate one tick. Wind is a world-space velocity in metres per second.
-    /// Limit its influence to [`MAX_SPEED`] and treat non-finite samples as calm.
-    pub fn step(&mut self, wind: [f32; 3]) {
-        let wind = if wind.into_iter().all(f32::is_finite) {
-            limit(wind, MAX_SPEED)
+    /// Integrate one tick in the inlet wind or a uniform velocity in m/s.
+    /// Treat non-finite samples as calm.
+    pub fn step(&mut self, wind: impl Into<Wind>) {
+        let mut air = wind.into();
+        let finite = air
+            .velocity
+            .into_iter()
+            .chain(air.front)
+            .all(f32::is_finite);
+        if finite {
+            air.velocity = limit(air.velocity, MAX_SPEED);
         } else {
-            [0.; 3]
-        };
+            air = Wind::default();
+        }
         let stagger = self.current.len() > STAGGER_ABOVE;
         self.grid.index(
             &self.current,
@@ -438,6 +483,7 @@ impl Flock {
             let [dx, dy, _] = difference(target, bird.velocity);
             let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
             let force = add_scaled(force, [0., 0., lane[2]], 0.12);
+            let wind = air.over_bank(bird.position);
             *next = bird.integrate(force, wind, wave, turn.as_ref(), gait.pace);
         };
         if let Some(pool) = &self.workers {
@@ -878,6 +924,24 @@ mod tests {
     }
 
     #[test]
+    fn only_the_birds_in_the_passing_front_feel_its_lift() {
+        let mut wind = Wind {
+            velocity: [1., 0., 0.],
+            front: [0.04, 0., 0., 1.],
+        };
+        let west = [-32., 0., ALTITUDE];
+        let east = [32., 0., ALTITUDE];
+        wind.front[2] = -0.04 * (BANK_ORIGIN[0] + west[0]);
+        assert!(wind.over_bank(west)[2] > 4.);
+        assert_eq!(wind.over_bank(east), wind.velocity);
+        wind.front[2] -= 0.04 * 32.;
+        assert!(wind.over_bank(west)[2] < 0.);
+        assert!(wind.over_bank(east)[2] < 0.1);
+        wind.front[2] -= 0.04 * 32.;
+        assert!(wind.over_bank(east)[2] > 4.);
+    }
+
+    #[test]
     fn different_displays_replay_the_same_seed_and_wind() {
         let mut a = Flock::new(32, 0).unwrap();
         let mut b = Flock::new(32, 0).unwrap();
@@ -919,6 +983,12 @@ mod tests {
             b.step(CALM);
             assert_eq!(a.birds(), b.birds());
         }
+        a.step(Wind {
+            velocity: [1., 0., 0.],
+            front: [0.04, 0., f32::NAN, 1.],
+        });
+        b.step(CALM);
+        assert_eq!(a.birds(), b.birds());
     }
 
     #[test]

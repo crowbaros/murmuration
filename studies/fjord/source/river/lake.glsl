@@ -185,6 +185,25 @@ vec2 flicks(vec2 xy, float footprint) {
     return vec2(a.x - .81 * b.y, a.y + .68 * b.x) * vec2(.024, .048);
 }
 
+// Cat's paws. The wind reaches some stretches of water before others.
+// Break up the advancing edge with finer, longer streaks down the inlet.
+vec2 windOnWater(vec2 xy, float footprint) {
+    // Crossfade two fields when the wind turns. Reversing a texture
+    // clock would make every patch jump to a different place.
+    vec3 field = vec3(xy * vec2(.0012, .0027), .521) + vec3(.0, uAir.z, uVeil.w);
+    vec2 east = weather(field + vec3(uVeil.x, .0, .0));
+    vec2 west = weather(field + vec3(uVeil.y, .0, .4));
+    vec2 broad = mix(west, east, smoothstep(-.16, .16, uCoast.z)) - .5;
+    vec2 line = xy + vec2(7.2 * broad.y, 3.9 * broad.x);
+    vec3 at = vec3(line * vec2(.0032, .013), .782) + vec3(uAir.y, uVeil.z, uFront.x);
+    vec2 streak = (weather(at) - .5) * (1. - smoothstep(.43, 2.86, footprint));
+    float d = dot(xy, uGustFront.xy) + uGustFront.z + 1.24 * broad.x + .59 * streak.y;
+    float front = uGustFront.w * bell(d);
+    float ridge = .86 * broad.x + .36 * broad.y + .38 * streak.x;
+    float ripples = smoothstep(-.16, .18, ridge + .131 * front);
+    return vec2(ripples - .5, front * (.39 + .61 * ripples));
+}
+
 vec4 furrow(vec2 xy, float footprint) {
     if (uBrush.y == 0. || any(greaterThan(abs(xy - uBrush.zw), vec2(3.1, 2.7)))) return vec4(.0);
     vec4 relief = vec4(.0);
@@ -232,6 +251,7 @@ vec3 lake(vec2 p, vec3 base) {
     vec2 capillary = vec2(.0);
     float waterEdge = 0.;
     float coastShadow = rocksFromHere(p, near);
+    vec2 breeze = vec2(0.);
     if (h > .008) {
         float seaLevel = max(.31, eye.z + uTravel.z);
         vec2 rayXY = vec2(p.x, lens) / h;
@@ -274,14 +294,20 @@ vec3 lake(vec2 p, vec3 base) {
             cos(vec2(dot(xy, vec2(.16, .62)), dot(xy, vec2(-.217, .957))) + turn * uShortSwell.zw);
         vec2 roll = mat2(.00057, .0027, -.000481, .00281) * bow * influence;
         float exposed = 1. - shoal;
+        breeze = windOnWater(xy, footprint) * exposed * influence * (.56 + .44 * near) *
+                 (1. - .65 * coastShadow) * (1. - .59 * uLight.z);
+        float chopScale = 1. + .91 * breeze.x + .49 * breeze.y;
+        lift *= chopScale;
         vec2 swell = textureLod(uGust, xy / 104. + uLightSwell.xy, 1.21).gb - .5;
         vec2 liftWave = textureLod(uGust, xy / 67. + uLightSwell.zw, 1.64).rg - .5;
         float exposure = (.139 + .861 * near) * (1. - .71 * shoal) * (.694 + .72 * wind);
         roll += (swell * .061 + liftWave.yx * .039) * vec2(.931, 1.09) * exposure;
+        roll *= 1. + .31 * breeze.x + .24 * breeze.y;
         mat2 angled = mat2(1.21, .117, -.098, .714);
         float glitter = (.064 + .566 * near) * (.712 + .42 * wind + .42 * uAir.w) * exposed;
+        glitter *= chopScale * (1. - .27 * coastShadow);
         float width = max(.0, log2(max(1., footprint * 4.39)));
-        float rough = 2.37 + pitch() * .46 + 1.91 * (1. - near);
+        float rough = 2.37 + pitch() * .46 + 1.91 * (1. - near) + .74 * (chopScale - 1.);
         vec3 total = vec3(0.);
         float offset = .046 * (wind - .5);
         for (int j = 0; j < 7; j++) {
@@ -297,7 +323,7 @@ vec3 lake(vec2 p, vec3 base) {
                         .rg -
                     .5;
                 vec2 last =
-                    textureLod(uGust, vec2(1.341, .491) * m / 14. + uShortSwell.xy, width + 2.12)
+                    textureLod(uGust, vec2(1.341, .491) * m / 14. + uShortSwell.xy * 5., width + 2.37)
                         .gb -
                     .5;
                 vec2 chop = first * vec2(.091, .127) + second.yx * vec2(.074, .092) +
@@ -347,6 +373,13 @@ vec3 lake(vec2 p, vec3 base) {
     c = mix(c, fog, blur);
     c += vec3(.164, .093, .053) * wetting * bell((p.x - uSun.x) / .397) * uSun.z;
     vec3 lakeLight = reflection(p, c, normal, h, coastShadow);
+    // Gather the sky in the backs of the short waves. A moving patch
+    // scatters the bright vertical reflection into shorter horizontal marks.
+    float facets = smoothstep(-.016, .029, normal.y + .26 * normal.x);
+    float broken = .194 * breeze.x + .212 * breeze.y;
+    vec3 sky = mix(vec3(.401, .517, .672), vec3(.154, .216, .332), uLight.y);
+    lakeLight = mix(lakeLight, sky * (.31 + .74 * facets), max(.0, broken));
+    lakeLight *= 1. + .82 * min(.0, broken);
     if (uFalls.w > .0) {
         float passage = behindRiver(1330.);
         float gap = bell((uFalls.x + p.x * (-uFalls.y) / lens) / 229.);

@@ -197,6 +197,31 @@ def ripples(camera):
         assert np.abs(np.diff(start[near], axis=1)).mean() > 0.4
 
 
+def wind_on_water(camera):
+    shot = camera.fetch(0, 691, locked=True, natural=True)
+    common = shot["common"]
+    # A short gust crosses the open water opposite the cape. Measure
+    # where the pixels change while all the background waves stand still.
+    w, h = camera.size
+
+    def sample(x, strength):
+        common["uGustFront"] = [1 / 24, 0, -x / 24, strength]
+        camera.paint(shot, "quiet")
+        return camera.read().mean(axis=2)
+
+    calm = sample(0, 0)
+    left = np.abs(sample(-12, 1) - calm)
+    right = np.abs(sample(18, 1) - calm)
+    # Stay clear of the main glint and the far shore.
+    row = slice(round(0.914 * h), round(0.99 * h))
+    west = (row, slice(round(0.29 * w), round(0.38 * w)))
+    east = (row, slice(round(0.74 * w), round(0.86 * w)))
+    response = [delta[side].mean() for side in (west, east) for delta in (left, right)]
+    print("Gust across the water", np.round(response, 2), flush=True)
+    assert response[0] > response[1] + 0.5
+    assert response[3] > response[2] + 0.5
+
+
 def rain_front(camera):
     scene = camera.fetch(0, 1693.8, locked=True, natural=True)
     c = scene["common"]
@@ -261,6 +286,7 @@ def main():
         foreshadow(camera, locked=False)
         rainfall(camera)
         ripples(camera)
+        wind_on_water(camera)
         boundaries(camera)
         crosswind(camera)
     finally:

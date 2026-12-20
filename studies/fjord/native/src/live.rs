@@ -2,7 +2,7 @@
 //! survey read the same interpolated school vertex stream.
 use anyhow::{Result, ensure};
 use fjord::{
-    flock::{Bird, Flock, HZ, MAX_STEPS},
+    flock::{BANK_ORIGIN, Bird, Flock, HZ, MAX_STEPS, Wind},
     frame::STEERING_KIND,
     mesh::SCHOOL_STRIDE,
     weather::WeatherSample,
@@ -67,7 +67,7 @@ impl Bank {
         self.origin = None;
     }
 
-    fn advance(&mut self, time: f64, mut wind: impl FnMut(f64) -> Result<[f32; 3]>) -> Result<()> {
+    fn advance(&mut self, time: f64, mut wind: impl FnMut(f64) -> Result<Wind>) -> Result<()> {
         ensure!(time.is_finite(), "non-finite steering time");
         let hz = f64::from(HZ);
         let elapsed = self.tick() as f64 + self.fraction;
@@ -125,7 +125,7 @@ impl Bank {
         world: &World,
         weather: Option<WeatherSample>,
     ) -> Result<()> {
-        self.advance(scene.air_time, |t| world.wind_with_weather(t, weather))?;
+        self.advance(scene.air_time, |t| world.inlet_wind(t, weather))?;
         // Keep steering through a formation or The Last Bird, omitting
         // uploads, draw calls and survey records together while hidden.
         if scene.bank.fade >= 1. || scene.common["uSilence"] == 1 {
@@ -225,7 +225,7 @@ fn instance(
 ) -> [f32; 3] {
     let lerp = |a: f32, b: f32| a + (b - a) * f;
     let mut attributes = [0i16; 20];
-    let mut metres = [-64f32, 545., 0.];
+    let mut metres = BANK_ORIGIN;
     for i in 0..3 {
         key = key.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
         attributes[i] = (key >> 17) as i16;
@@ -253,7 +253,7 @@ mod tests {
     fn the_approaching_wing_follows_all_interpolated_birds_even_as_they_fade() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         let mut bank = bank(false);
-        bank.advance(0., |_| Ok([0.; 3])).unwrap();
+        bank.advance(0., |_| Ok(Wind::default())).unwrap();
         let mut scene: Scene = serde_json::from_value(json!({
             "common": {"uSilence": 0}, "cast": [], "flocks": [], "framed": false,
             "air_time": 0.5 / f64::from(HZ),
@@ -437,7 +437,7 @@ mod tests {
             for frame in 0..=fps {
                 bank.advance(31_232_400.25 + f64::from(frame) / f64::from(fps), |t| {
                     times.push(t);
-                    Ok([t.sin() as f32, 0., 0.])
+                    Ok([t.sin() as f32, 0., 0.].into())
                 })
                 .unwrap();
             }
@@ -460,7 +460,7 @@ mod tests {
     fn extreme_inlet_times_preserve_boundaries_and_paused_subframes() {
         for start in [9_999_999_999., 19_999_999_998., -19_999_999_998.] {
             let mut bank = bank(false);
-            let still = |_| Ok([0.; 3]);
+            let still = |_| Ok(Wind::default());
             bank.advance(start, still).unwrap();
             for n in 1..=60 {
                 bank.advance(start + n as f64 / 60., still).unwrap();
@@ -486,7 +486,7 @@ mod tests {
     #[test]
     fn impossible_steering_times_do_not_reach_the_wind_sampler() {
         let mut bank = bank(true);
-        bank.advance(0., |_| Ok([0.; 3])).unwrap();
+        bank.advance(0., |_| Ok(Wind::default())).unwrap();
         for t in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, f64::MAX] {
             assert!(bank.advance(t, |_| unreachable!()).is_err());
         }
@@ -495,7 +495,7 @@ mod tests {
     #[test]
     fn pause_seek_and_stall_never_replay_a_backlog() {
         let mut bank = bank(true);
-        let still = |_| Ok([0.; 3]);
+        let still = |_| Ok(Wind::default());
         bank.advance(0., still).unwrap();
         bank.advance(0.025, still).unwrap();
         let before = bank.flock.birds().to_vec();

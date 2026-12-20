@@ -133,7 +133,7 @@ fn measure(
     let (mut low, mut high, mut radius, mut peak) = (f32::INFINITY, f32::NEG_INFINITY, 0_f32, 0);
     for step in 0..seconds * HZ {
         let t = f64::from(moment) + f64::from(step) / f64::from(HZ);
-        flock.step(world.wind_with_weather(t, front)?);
+        flock.step(world.inlet_wind(t, front)?);
         if let Some(hash) = &mut hash {
             add_poses(hash, flock.birds());
         }

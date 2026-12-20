@@ -62,7 +62,9 @@ The seed picks an opening direction and the pace of later visits. After the firs
 
 Where the air rises, position in the moving air determines whether a bird climbs or takes the lower route. On the sheltered side of the bend, the high birds sweep down and out over deeper water. As the lift subsides the lanes draw both groups together. Wind, neighbours and the same speed and acceleration limits apply throughout.
 
-At each steering tick the player samples the [inlet gust](studies/fjord/source/river/weather.mjs) on the birds’ clock. With a weather preset or a persistent front, the wind keeps the front’s heading and varies by up to a quarter of its mean speed. The original inlet uses the gust as a crosswind.
+At each steering tick the player samples the [inlet wind](studies/fjord/source/river/weather.mjs) on the birds’ clock. With a weather preset or a persistent front, the prevailing wind keeps the front’s heading and varies by up to a quarter of its mean speed. The original inlet uses the gust as a crosswind.
+
+A band of rising air travels across the inlet. Each bird meets the lift and the weaker downdraft behind it at its own position and height. The [water](studies/fjord/source/river/lake.glsl) samples the same front in inlet metres. Ripples break the reflection in exposed stretches while the lee of the headland stays calmer. The front fades between gusts and as the wind changes direction.
 
 The rising birds keep at least 6 m/s of horizontal speed through a climb or dive. A bird nearing the edge of the inlet steers towards the nearer tangent while it still has room to turn. To spot an approaching stream, the grid indexes where each bird is heading in 0.2 seconds. Birds steer apart based on their closest predicted pass over 0.4 seconds. Alignment and attraction depend on the present distance, with a four-metre limit.
 

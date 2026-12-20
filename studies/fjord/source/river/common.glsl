@@ -11,6 +11,7 @@ uniform vec4 uLight;
 uniform vec4 uMoon;
 uniform vec4 uOrbit;
 uniform vec4 uAir;
+uniform vec4 uGustFront;
 uniform vec4 uVeil;
 uniform vec4 uDrift;
 uniform vec4 uComfort;

@@ -86,6 +86,15 @@ impl World {
         time: f64,
         weather: Option<crate::weather::WeatherSample>,
     ) -> Result<[f32; 3]> {
+        Ok(self.inlet_wind(time, weather)?.velocity)
+    }
+
+    /// The prevailing wind and the travelling gust seen on the water.
+    pub fn inlet_wind(
+        &self,
+        time: f64,
+        weather: Option<crate::weather::WeatherSample>,
+    ) -> Result<crate::flock::Wind> {
         self.0.with(|js| {
             let wind: Function = js.globals().get("flockWind")?;
             let values: Vec<f32> = match weather {
@@ -94,9 +103,13 @@ impl World {
             }
             .catch(&js)
             .map_err(|error| anyhow!("sampling wind: {error}"))?;
-            values
+            let [x, y, z, a, b, d, power]: [f32; 7] = values
                 .try_into()
-                .map_err(|_| anyhow!("invalid wind vector"))
+                .map_err(|_| anyhow!("invalid inlet wind"))?;
+            Ok(crate::flock::Wind {
+                velocity: [x, y, z],
+                front: [a, b, d, power],
+            })
         })
     }
 
@@ -315,6 +328,24 @@ mod tests {
         assert!(
             (wind[0] - 2. * ordinary.common["uCoast"][2].as_f64().unwrap() as f32).abs() < 0.0001
         );
+    }
+
+    #[test]
+    fn the_gust_reaches_the_water_and_the_birds_on_the_same_clock() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let front = WeatherState::climate(9801, 0).sample();
+        for weather in [None, Some(front)] {
+            for time in [-145.2, 0., 691., 165900., 383626., 9_999_999_999.] {
+                let scene = world
+                    .scene_with_weather(&shot(None, time, 0.), weather)
+                    .unwrap();
+                let wind = world.inlet_wind(scene.air_time, weather).unwrap();
+                let sky = &scene.common["uGustFront"];
+                for (i, value) in wind.front.into_iter().enumerate() {
+                    assert!((sky[i].as_f64().unwrap() - f64::from(value)).abs() < 1e-5);
+                }
+            }
+        }
     }
 
     #[test]

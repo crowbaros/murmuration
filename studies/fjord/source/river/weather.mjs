@@ -36,6 +36,23 @@ function gustLine(t) {
   return weatherLine(t, 137.3, 51)
 }
 
+// A short line of rising air travels across the reach. The first three
+// coefficients give signed distance in widths at any point in inlet metres.
+// The last fades the gust out before the next one or a change of direction.
+function gustFront(t, wind) {
+  const interval = 79.7
+  const slot = Math.floor(t / interval)
+  const age = t - slot * interval
+  const draw = random(slot, 614)
+  const arrival = draw(0.345, 0.655) * interval
+  const distance = (age - arrival) * draw(5.1, 8.9)
+  const slope = draw(-0.17, 0.19)
+  const width = draw(24, 47)
+  const life = hill(age, 0, 12, interval - 12, interval)
+  const strength = draw(0.46, 1) * life * ease(0, 0.21, Math.abs(wind))
+  return [Math.sign(wind) / width, slope / width, -distance / width, strength]
+}
+
 function weatherAt(t, front) {
   const slow = weatherLine(t, 1609.37, 379)
   const night = ease(0.22, 0.87, 0.78 * slow + 0.22 * weatherLine(t, 675.3, 8))
@@ -134,6 +151,7 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
       umbra,
     ],
     uAir: [fract(time / 4907), fract(time / 2383), fract(time / 1463), gust],
+    uGustFront: gustFront(t, wind),
     uTorrent: [fract(t / 7.367), fract(t / 19.497), fract(t / 10.911), fract(t / 31.381)],
     uVeil: [fract(-low / 497), fract(low / 823), fract(low / 361), fract(low / 1111)],
     uDrift: [
@@ -183,6 +201,7 @@ export {
   random,
   weatherLine,
   gustLine,
+  gustFront,
   weatherAt,
   illumination,
   suspended,
