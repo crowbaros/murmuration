@@ -61,6 +61,24 @@ Staging checks the lockfile and both copies before it runs the player. It reads 
 
 The private test copy contains 91,274,612 bytes across nine files, including the 20,458,248-byte player and 67,491,823-byte pack. Staging matched all 172 registry archives to the lockfile, including build tools. It retained nested notices for QuickJS, WebP and the Wayland protocols, used the same-version rquickjs licence for its core and system crates, and included Apache 2.0 terms for spirv and profiling. The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names the authors and declares MIT. Its archive lacks a separate wrapper notice. The test copy includes the manifest credits and standard terms. **Confirm wrapper attribution and review the complete package before redistribution.** Keep the build and private notices out of Git. See [asset rights](../../../ASSETS.md).
 
+### Waterfall review builds
+
+The [standalone build](evidence/pair/2026-12-20-waterfall.json) and [Void build](evidence/pair/2026-12-20-waterfall-void.json) share the same pack. Both passed staging with 172 registry packages. The Void player needs glibc 2.39 and the checked root supplies 2.41. On the build host, the two players produced identical 960 × 540 RGBA frames at one-second intervals through 150 seconds of Squall. This checks rendering on that host. It leaves installed CrowbarOS playback and physical displays for separate review.
+
+The standalone executable matched byte for byte between a source archive and the checkout on the same host. Both used Rust 1.99.1 and fresh build directories. To repeat the path mapping used in this comparison, set `BUILD` to a new absolute directory under your home directory and run from the native crate.
+
+```sh
+(
+  : "${BUILD:?Set BUILD to a fresh directory}"
+  export CARGO_TARGET_DIR="$BUILD/target" CARGO_BUILD_BUILD_DIR="$BUILD/work"
+  export RUSTFLAGS="--remap-path-prefix=$HOME=home"
+  export CFLAGS="-ffile-prefix-map=$HOME=home -ffile-prefix-map=$CARGO_BUILD_BUILD_DIR=build"
+  cargo build --offline --release --locked --bin fjord
+)
+```
+
+Use separate output directories for the two builds. For the Void build, set `VOID_SYSROOT` as above, export `CXXFLAGS="$CFLAGS"` inside the subshell and replace the Cargo command with `./build-void.sh --offline --bin fjord`. Toolchains and build environments can change the bytes. Keep each record with its tested pair.
+
 ## Watch
 
 Without a cue, the player picks up the inlet clock. A cue can stage a local event or choose a lens and starting time. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
