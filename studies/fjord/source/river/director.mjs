@@ -276,9 +276,17 @@ function compose(t, width, height, options, sky, events, groups = []) {
   const lead = mix(advance, 1, enter)
   if (lead) {
     if (enter && !lock) {
-      x = mix(x, -0.14 - 0.097 * close, enter)
+      const focus = 1.132 + 0.419 * close
+      let aim = -0.14 - 0.097 * close
+      if (options.portraitLens.time == null && !options.portrait) {
+        // On an unprompted visit, leave spray and a little rock beyond
+        // the waterfall. Ease the background round before the close look.
+        const bank = 0.66 - (0.5 * ratio) / focus
+        aim = mix(aim, settle(aim, bank, 1, 0.091), ease(1.08, 1.38, ratio))
+      }
+      x = mix(x, aim, enter)
       y = mix(y, 0.533 + 0.011 * close, enter)
-      zoom = mix(zoom, 1.132 + 0.419 * close, enter)
+      zoom = mix(zoom, focus, enter)
     }
     y -= 0.08 * advance * (1 - enter)
     if (options.portrait) {

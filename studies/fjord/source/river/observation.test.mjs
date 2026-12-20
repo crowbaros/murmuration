@@ -46,6 +46,21 @@ test('some visits reveal a look at the water and others a stroke of the wing', (
   assert.equal(study(when(10)).bird.uLookout[0], 0)
 })
 
+test('the waterfall stays clear of the edge through the close turn on the rock', () => {
+  for (const width of [1440, 1620, 1728, 1920]) {
+    let last
+    for (let i = 0; i <= 21 * 30; i++) {
+      const t = 383722 + i / 30
+      const { scene } = study(t, { natural: true }, width, 1080)
+      const [cx, , w] = scene.common.uWorld
+      const right = cx + w / 2
+      assert.ok(right > 0.61, [width, t, right].join(' '))
+      if (last) assert.ok(Math.abs(right - last) < 0.003)
+      last = right
+    }
+  }
+})
+
 test('the close view is continuous at the lens changes and follows the chosen panel', () => {
   const { at, wait } = watch(1)
   const portrait = [0, 0.1, 0.625, 0.8]
