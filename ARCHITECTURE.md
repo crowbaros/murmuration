@@ -70,9 +70,11 @@ A band of rising air travels across the inlet. Each bird meets the lift and the 
 
 The [spruce on the cape](studies/fjord/source/river/common.glsl) bend as the front reaches each tree. The fixed bases and flexible heights of 28 exposed crowns come from the Blender headland plate. Recheck those points if the planting changes. The coast, the reflection and the mask that hides birds behind the trees all sample the same bend. Gentle motion halves it.
 
-The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights. The waterfall samples [runoff](studies/fjord/source/river/coast.frag) at the time each parcel left the lip. Its travel time follows gravity, so a surge reaches the spray about four seconds later. Wind carries the spray across the rock.
+The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights.
 
 Low mist can drift out over the inlet. The camera samples it at three distances between 357 and 821 metres. Rock and water limit how much of each layer lies in view. Each sample takes its light from the cloud above it. A shadow on a distant wave can pass behind a lit patch of mist.
+
+The distant [Hanging River](studies/fjord/source/river/coast.frag) follows the [channel](studies/fjord/source/river/falls.py) in the close view. A narrow opening in the Rain coast reveals the second drop. Both falls sample runoff at the time each parcel left the top. A surge takes 4.02 seconds to reach the first ledge, 2.4 seconds to run down the rapids and 2.24 seconds to reach the lower spray. Wind carries the spray across the rock. The lake reflects the lower drop by tracing each wave's reflected ray to a plane 1,760 metres away.
 
 The [lower clouds](studies/fjord/source/river/clouds.glsl) shear as the air beneath them moves past. The sky and coast share a broad cloud layer 750 metres above the inlet. To shade the rock, mist and water, the coast traces the light back to that layer in the direction of the sun or Moon. The nearest headland sees little of this change. It stays still enough to judge the motion beyond it.
 

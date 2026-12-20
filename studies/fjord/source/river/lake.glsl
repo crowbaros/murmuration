@@ -1,3 +1,21 @@
+// The reflection plate ends at the upper ledge. Intersect each wave's
+// reflected ray with the lower drop behind the mouth of the ravine.
+float lowerReflection(vec2 p, vec2 q, float range) {
+    const float depth = 1760.;
+    if (uFalls.w >= 1. || range >= depth || abs(p.x - .526) > .108) return .0;
+    float height = (horizon - q.y) * (depth - range) / lens;
+    float drop = max(.0, 34. - height);
+    float fall = min(lowerDropTime, (sqrt(2.64 * 2.64 + 19.62 * drop) - 2.64) / 9.81);
+    float spread = square(fall / lowerDropTime);
+    float east = mix(q.x, p.x, range / depth) * (depth / lens);
+    vec2 pulse = runoffAt(upperDropTime + rapidsTime + fall);
+    float axis = 326.86 - 2.24 * fall + spread * (2.64 * uCoast.z + 1.79 * pulse.y);
+    float width = 3.42 + 2.34 * spread + 2.18 * pulse.x;
+    float water = bell((east - axis) / width);
+    float edge = smoothstep(.0, 5., height) * (1. - smoothstep(32., 53., height));
+    float flux = (.17 + .47 * uCoast.x) * (1. + 1.13 * pulse.x);
+    return water * edge * flux * (1. - uFalls.w);
+}
 vec4 glint(vec2 p, vec2 slope, float rough, float range) {
     float h = p.y - horizon;
     vec3 n = normalize(vec3(slope, 1.));
@@ -11,9 +29,11 @@ vec4 glint(vec2 p, vec2 slope, float rough, float range) {
     float crossing = sat(range / max(1., depth - parallax(depth).y));
     vec2 projected = riverAt(mix(q, p, crossing));
     float lit = smoothstep(.012, .069, horizon - q.y);
+    float lower = lowerReflection(p, q, range);
     q.y = min(q.y, .724);
     vec2 ref = .5 + (q - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
     vec3 reflection = textureLod(uWater, ref, rough).rgb;
+    reflection += vec3(.633, .732, .846) * lower;
     vec4 rocks = headland(q, 1., rough + .58);
     vec4 west = lowerRidges(q, 1., rough + .58);
     reflection = mix(reflection, vec3(.0), west.a) + west.rgb;

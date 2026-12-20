@@ -37,7 +37,7 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
     float grade = (horizon - p.y) / lens;
     float b = 1.61 - 4.6 * grade;
     float fall = (sqrt(max(.0, b * b + 19.62 * (136.7 - 1813. * grade))) - b) / 9.81;
-    float weight = sat(fall / 4.02);
+    float weight = sat(fall / upperDropTime);
     float runoff = uCoast.x;
     float flow = smoothstep(.017, .869, runoff);
     float behind = 1813. - 4.6 * fall;
@@ -45,7 +45,7 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
     float width = (.96 + 1.24 * flow) * (1.13 + .97 * weight * weight);
     width *= 1. + (.32 + .57 * weight) * pulse.x;
     float extent = smoothstep(.562, .574, p.y) * (1. - smoothstep(.699, .718, p.y));
-    float centre = 359. - 5.58 * fall + .47 * sin(10. * fall / 4.02);
+    float centre = 359. - 5.58 * fall + .47 * sin(10. * fall / upperDropTime);
     float side = p.x * behind / lens - centre;
     float wind = uCoast.z + .37 * (weather(vec3(p.x, .562, uVeil.z)).x - .5);
     float bend = ((1.67 + 2.96 * weight) * wind + 2.73 * pulse.y) * square(weight);
@@ -68,7 +68,7 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
                       (1.269 + .73 * weight));
     float channels = smoothstep(.36, .921, runoff) * rest * (.63 + .61 * salt) * .223;
     float banks = 1. - smoothstep(.019, .072, abs(p.x - .54));
-    vec2 impact = runoffAt(4.02);
+    vec2 impact = runoffAt(upperDropTime);
     float bottom = bell((p.y - .705) / (.029 + .013 * impact.x));
     float shower = bell((p.x - .537 - .012 * wind - .007 * impact.y) / .019);
     float spindrift = bottom * shower * (.731 + .342 * gap + .4 * impact.x);
@@ -79,6 +79,40 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
     broken += vec3(.281, .351, .417) * spindrift * (.073 + .352 * flow) * banks;
     vec3 close = mix(land, stone, sat(.74 * extent * banks + spray));
     return mix(mix(land, broken, sat(extent + spindrift + .371 * spray)), close, uFalls.w);
+}
+
+// Follow the bed in falls.py from the first plunge, across the ledge
+// and over the lower lip at 34 m. Invert the projection along each reach
+// so the water keeps its speed through the change of slope.
+vec3 lowerRiver(vec3 land, vec2 p) {
+    if (abs(p.x - .53) > .065 || p.y < .701 || p.y > .796 || uFalls.w >= 1.) return land;
+    float grade = (horizon - p.y) / lens;
+    float run = sat((51.7 - 1794.51 * grade) / (23. - 26. * grade));
+    float b = 2.64 - 5.71 * grade;
+    float drop = max(.0, 28.7 - 1768.51 * grade);
+    float fall = (sqrt(b * b + 19.62 * drop) - b) / 9.81;
+    float age = upperDropTime + run * (rapidsTime + .36 * (1. - run)) + fall;
+    float depth = 1794.51 - 26. * run - 5.71 * fall;
+    float centre = 336.139 - 10. * run + 1.1 * sin(7. * run) - 2.24 * fall;
+    float spread = square(sat(fall / lowerDropTime));
+    vec2 pulse = runoffAt(age);
+    float side = p.x * depth / lens - centre;
+    float bend = spread * (2.64 * uCoast.z + 1.79 * pulse.y);
+    float t = age / 10.911 - uTorrent.z;
+    vec2 eddy = weather(vec3(.027 * side, t, .372)) - .5;
+    vec2 foam = weather(vec3(.081 * side, t * 3., .074 + .133 * run)) - .5;
+    float offset = side - bend + 1.58 * eddy.x + .81 * foam.y;
+    float flow = smoothstep(.02, .91, uCoast.x);
+    float ledge = 1. - smoothstep(.77, 1., run);
+    float width = (1.16 + 1.21 * flow) * (1. + .51 * ledge + .63 * spread + .71 * pulse.x);
+    float stream = bell(offset / width);
+    float flecks = sat(.61 + .83 * eddy.y + .72 * foam.x + .49 * pulse.x);
+    float water = stream * (.36 + .28 * flow) * (.43 + .94 * flecks);
+    float shelf = smoothstep(.19, .72, flecks + .16 * sin(31. * run));
+    water *= mix(1., .19 + .59 * shelf, ledge);
+    water += .128 * spread * bell((offset - bend) / (2.4 * width)) * flecks;
+    float end = smoothstep(.701, .717, p.y) * (1. - smoothstep(.781, .795, p.y));
+    return mix(land, vec3(.633, .732, .846), sat(water * end * (1. - uFalls.w)));
 }
 
 vec3 outcrop(vec3 colour, vec3 average, vec2 uv, float near, float elevation) {
@@ -178,6 +212,7 @@ vec3 fjord(vec2 p, out float fogDepth) {
             vec3 land = textureLod(uTerrain, st, pitch()).rgb / max(alpha, .01);
             if (plate.y < horizon) land = cascade(land, plate, data.g);
             if (water < .999) {
+                land = lowerRiver(land, plate);
                 vec3 avg = textureLod(uTerrain, st, pitch() + 2.72).rgb;
                 float edge = textureLod(uShelter, st, pitch() + 2.72).r;
                 vec3 base = avg / max(.013, edge);

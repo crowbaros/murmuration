@@ -11,6 +11,12 @@ float mistBand(vec2 p, vec2 centre, vec2 radii, float tilt, float seed, vec3 dri
     return smoothstep(.366, .714, liquid - .039 * a) * fade * 1.12;
 }
 
+// Travel times in seconds along the same channel used in the close view.
+const float upperDropTime = 4.02;
+const float rapidsTime = 2.4;
+const float lowerDropTime = 2.24;
+const float poolArrival = upperDropTime + rapidsTime + lowerDropTime;
+
 // Sample the water at its time of release. The spray at the foot of
 // the fall receives each surge about four seconds after the lip.
 vec2 runoffAt(float age) {
@@ -52,7 +58,7 @@ float streamers(vec2 p, vec2 wall, float dist) {
     if (dist > 970. && abs(wall.x - .538) < .22 && abs(wall.y - .706) < .16) {
         vec2 d = wall - vec2(.538, .706);
         float height = max(.0, -d.y);
-        vec2 pulse = runoffAt(4.02);
+        vec2 pulse = runoffAt(upperDropTime);
         float wind = uCoast.z + .48 * pulse.y;
         d.x -= wind * (.005 + 1.34 * height);
         vec3 sprayAt = vec3(d * vec2(1.47, 2.41), .173) + vec3(uVeil.x, uTorrent.w, uAir.z);
@@ -64,6 +70,16 @@ float streamers(vec2 p, vec2 wall, float dist) {
         float spray = sat(.35 + .51 * eddy.x + .21 * pulse.x);
         drift += (column + .49 * soft) * spray * (.407 + .812 * uCoast.x) *
                  smoothstep(970., 1470., dist);
+
+        vec2 foot = wall - vec2(.523, .789);
+        vec2 surge = runoffAt(poolArrival);
+        float breeze = uCoast.z + .46 * surge.y;
+        foot.x -= .006 * breeze + .93 * breeze * max(.0, -foot.y);
+        vec2 swirl = weather(vec3(foot * vec2(1.76, 2.95), .517) + uVeil.xzw) - .5;
+        float plume = ellipse((foot + .019 * swirl) / vec2(.031, .015));
+        float sprayFoot = sat(.36 + .54 * swirl.y + .47 * surge.x);
+        drift += plume * sprayFoot * (.24 + .61 * uCoast.x) * smoothstep(970., 1470., dist) *
+                 (1. - uFalls.w);
     }
     return min(.81, drift) * smoothstep(.095, .17, p.y) * (1. - smoothstep(.775, .835, p.y));
 }

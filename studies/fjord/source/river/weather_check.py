@@ -268,6 +268,33 @@ def runoff_at_the_falls(camera):
     assert fall > 1.5 and plume > 1
 
 
+def lower_river(camera):
+    # From the opposite shore the water used to disappear at the first
+    # ledge. Follow the run of rapids down to the second drop and its pool.
+    w, h = camera.size
+    shot = camera.fetch(0, 691, locked=True, natural=True)
+    c = shot["common"]
+    c["uWorld"] = c["uView"] = [0.524, 0.754, w / 2160, h / 2160]
+    c["uCoast"][0] = 0.89
+    camera.paint(shot, "quiet")
+    start = camera.read().mean(axis=2)
+    c["uTorrent"] = camera.fetch(2.67, 691, locked=True)["common"]["uTorrent"]
+    camera.paint(shot, "quiet")
+    diff = np.abs(camera.read().mean(axis=2) - start)
+    x, y = w // 2, h // 2
+    steps = diff[y - 62 : y - 36, x - 1 : x + 22].mean()
+    fall = diff[y - 13 : y + 44, x - 10 : x + 10].mean()
+    pool = diff[y + 64 : y + 86, x - 24 : x + 21].mean()
+    reflection = diff[y + 135 : y + 208, x - 19 : x + 21].mean()
+    rock = diff[y - 72 : y + 86, x + 214 : x + 265].mean()
+    print(
+        "Rapids, lower fall, spray, reflection and rock",
+        np.round([steps, fall, pool, reflection, rock], 2),
+    )
+    assert steps > 1 and fall > 1.5 and pool > 0.5
+    assert reflection > 0.1 and rock < 0.1
+
+
 def rainfall(camera):
     width, height = camera.size
     shot = camera.fetch(0, 691, locked=True)
@@ -438,6 +465,7 @@ def main():
         low_mist(camera)
         mist_at_the_falls(camera)
         runoff_at_the_falls(camera)
+        lower_river(camera)
         rainfall(camera)
         ripples(camera)
         wind_on_water(camera)

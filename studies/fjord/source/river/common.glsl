@@ -172,11 +172,29 @@ vec4 headland(vec2 p, float mirrored, float lod) {
     if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
     return textureLod(uCape, st, lod) * (1. - uFalls.w * smoothstep(273., 279., 1813. + uFalls.y));
 }
+// The Rain coast lies between the viewer and the lower falls. Open the
+// ravine on that same plane so its sides can still hide the river from
+// an oblique view. Use the same cut for reflection and bird occlusion.
+float gorge(vec2 q, vec4 rock, float lod) {
+    if (q.y < .661 || q.y > .821 || abs(q.x - .53) > .113) return .0;
+    float h = sat((.797 - q.y) / .094);
+    float west = .508 - .032 * h * h - .013 * bell((h - .41) / .164);
+    float east = .552 + .026 * h * h - .022 * bell((h - .325) / .19);
+    west += .0037 * sin(19. * h) + .0021 * sin(53. * h) + .0011 * cos(96. * h);
+    east += .0039 * cos(13. * h) - .0026 * sin(42. * h) + .0016 * cos(127. * h);
+    float stone = clamp(.486 * (rock.g - .165 * rock.a), -.006, .006);
+    float edge = min(q.x - west, east - q.x) + stone;
+    float softness = .003 + min(.024, exp2(lod) / 1392.);
+    float band = smoothstep(.661, .69, q.y) * (1. - smoothstep(.799, .821, q.y));
+    return band * smoothstep(-softness, softness, edge);
+}
+
 vec4 lowerRidges(vec2 p, float mirrored, float lod) {
     vec2 q = plane(p, spurDepth(p), mirrored);
     vec2 st = .5 + (q - vec2(.0, .54)) * 1392. / vec2(8064., 1008.);
     if (any(greaterThan(abs(st - .5), vec2(.5)))) return vec4(0.);
-    return textureLod(uSpur, st, max(0., lod - .624)) *
+    vec4 rock = textureLod(uSpur, st, max(0., lod - .624));
+    return rock * (1. - gorge(q, rock, lod)) *
            (1. - uFalls.w * smoothstep(.933, 1., (1813. + uFalls.y) / spurDepth(p)));
 }
 float summitDepth(float depth) {
