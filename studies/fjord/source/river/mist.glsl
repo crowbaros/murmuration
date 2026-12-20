@@ -270,8 +270,13 @@ vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
     float levelShift = smoothstep(.008, .068, waterAngle);
     float height = eye.z + max(.0, uTravel.z) + min(.0, uTravel.z) * levelShift;
     float range = height * lens / waterAngle;
-    if (water > .999 && range < 97.) return c;
     distance = mix(distance, range, water);
+    float light = lightThroughCloud(p, distance) * (1. - uFalls.w);
+    float reach = .13 + .87 * smoothstep(285., 1720., distance);
+    float surface = mix(alpha * reach, .59, water);
+    c *= 1. + light * surface * vec3(.334, .302, .261);
+    if (water > .0) c = mix(c, shoulder(c), water);
+    if (water > .999 && range < 97.) return c;
     vec2 valley = plane(p, 1450., .0);
     float mist = streamers(valley, p, distance);
     float level = smoothstep(.372, .811, p.y);
@@ -283,6 +288,7 @@ vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
     float moon = uMoon.z * uLight.y * (1. - .78 * uOrbit.w);
     float halo = bell((p.x - uMoon.x) / .576);
     vapour += vec3(.104, .161, .239) * moon * (.23 + .77 * halo) * shore;
+    vapour *= 1. + .32 * light;
     float shadow = shadowAt(p, distance);
     vapour *= 1. - .389 * shadow;
     float lower = mix(1., smoothstep(339., 1584., distance), water);

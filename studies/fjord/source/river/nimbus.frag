@@ -1,4 +1,5 @@
 uniform sampler3D uWeather;
+#include "clouds.glsl"
 out vec4 result;
 
 vec2 samplerAt(vec3 p) {
@@ -38,6 +39,7 @@ void main() {
     vec2 location = uTravel.xy * .000113;
     float rise = .001 * uTravel.z;
     vec2 ground = eyeRay * (.682 - rise);
+    vec2 deck = lowCloud(uTravel.xy + eyeRay * (cloudHeight - eye.z - uTravel.z));
     vec2 profile = vec2(.181, .089);
     vec3 origin = vec3(location + ground * profile, .417) + uAnvil.xyz;
     vec3 delta = vec3(eyeRay * .174 * profile, .149);
@@ -50,8 +52,8 @@ void main() {
     float moon = ellipse((p - uMoon.xy) / vec2(.139, .107)) * uMoon.z;
     float dawn = ellipse((p - vec2(-.122, .59)) / vec2(.332, .097));
     float opening = .116 * moon + .077 * dawn;
-    float bulk = sat(.61 * large.r + .47 * turbulence);
-    float moisture = water + .171 * (bulk - .478) - opening;
+    float bulk = sat(.61 * large.r + .47 * turbulence + .31 * (deck.x - .5));
+    float moisture = water + .171 * (bulk - .478) - opening + .072 * (deck.x - .5);
     float density = .442 * pow(lengthRay * .231, .71);
     vec2 q0 = vec2(p.x - .03 * p.y, p.y + .037 * p.x) * vec2(.36, .511);
     vec3 largeFlow = vec3(q0, .42) + uAnvil.xyz;
@@ -65,7 +67,10 @@ void main() {
     for (int i = 0; i < steps; i++) {
         float z = (float(i) + .5) / float(steps);
         vec3 q = origin + z * delta;
-        q.xy += shear;
+        // Faster air at the base draws a lobe out from its parent cloud.
+        // The top builds up and erodes on the slower clock above it.
+        q.xy += shear + vec2(.079 * deck.y, .029 * (deck.x - .5)) * (1. - z);
+        q.z += .023 * deck.y * z;
         vec2 bank = samplerAt(q);
         float layer = depthInBank(z, bank, moisture, bulk);
         if (layer < -.168) continue;

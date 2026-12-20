@@ -26,6 +26,7 @@ float cloud(vec3 p) {
     return dot(vec4(c, f), vec4(.57, .164, .171, .095));
 }
 
+#include "clouds.glsl"
 #include "sky.glsl"
 #include "mist.glsl"
 #include "quill.glsl"

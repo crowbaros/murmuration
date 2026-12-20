@@ -149,6 +149,42 @@ def foreshadow(camera, locked):
     assert np.count_nonzero(coverage()) > 200
 
 
+def passing_light(camera):
+    # Hold the mist and open shafts out of this test. With just the
+    # cloud moving, snow and distant water should respond in both lights.
+    w, h = camera.size
+    for moment in (383600, 165900):
+        shot = camera.fetch(0, moment, locked=True, natural=True)
+        c = shot["common"]
+        c["uLight"][2:] = [0, 0]
+        c["uBank"][0] = c["uScatter"][0] = 0
+        c["uCoast"][1] = 0
+        change = []
+        for phase in (0, 0.07, 0.15, 0.24, 0.30):
+            c["uAnvil"][0] = phase
+            camera.paint(shot, "quiet")
+            change.append(camera.read().mean(axis=2))
+        swing = np.ptp(change, axis=0)
+
+        def region(x, y, right, bottom, swing=swing):
+            return swing[round(h * y) : round(h * bottom), round(w * x) : round(w * right)].mean()
+
+        snow = region(0.686, 0.478, 0.822, 0.545)
+        water = region(0.46, 0.86, 0.90, 0.96)
+        rock = region(0.08, 0.61, 0.21, 0.733)
+        print("Cloud across snow, water and rock", moment, np.round([snow, water, rock], 2))
+        assert snow > 1 and water > 0.6 and rock < snow * 0.6
+
+    # Retain detail in the sunlit ripples as a break crosses the inlet.
+    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
+    shot = camera.fetch(15, 383600, seed=9801, locked=True, natural=True, weather=clearing)
+    for phase in (0.07, 0.15, 0.24):
+        shot["common"]["uAnvil"][0] = phase
+        camera.paint(shot, "quiet")
+        reflection = camera.read()[round(h * 0.84) :]
+        assert 220 < reflection.max() < 254, reflection.max()
+
+
 def mist_rises(camera):
     # Hold the sun, local eddies and rocks still. A bank climbs the slope
     # east of the gap while the foot of the ridge comes back into view.
@@ -342,6 +378,7 @@ def main():
         shoreline(camera)
         foreshadow(camera, locked=True)
         foreshadow(camera, locked=False)
+        passing_light(camera)
         mist_rises(camera)
         mist_at_the_falls(camera)
         runoff_at_the_falls(camera)
