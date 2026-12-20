@@ -785,7 +785,7 @@ function score(t, width, height, options = {}) {
   const groups = families(air, events, cue, reduced).filter(
     (g) => !pursuit || Math.abs(g.at - pursuit.at) >= 18
   )
-  const coast = shoreAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime)
+  const coast = shoreAt(t, Math.floor(t / spacing), cue, fixed, procession, horizonTime, natural)
   const cove = coveAt(events, t, cue, fixed)
   const site = approach(events, t, cue, fixed)
   const { world: wide, travel } = compose(

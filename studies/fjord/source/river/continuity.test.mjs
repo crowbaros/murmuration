@@ -122,6 +122,22 @@ test('the moonlit pans leave sky above the disc and room for a low pass', () => 
   }
 })
 
+test('without a spectacle the low turn can start well before the Moon shot', () => {
+  // These approaches dip below the Moon as the birds turn across the ridge.
+  for (const coast of [165107, 15624, -41132]) {
+    for (const width of [608, 1920, 5760, 7680]) {
+      for (let s = -24; s <= 0; s += 0.5) {
+        const { uWorld, uMoon } = score(coast + s, width, 1080, { natural: true }).common
+        const [x, y, w, h] = uWorld
+        const [mx, my, , radius] = uMoon
+        assert.ok(my - radius > y - 0.48 * h, `Moon clipped at ${coast + s}, width ${width}`)
+        assert.ok(Math.abs(mx - x) + radius < w / 2)
+        assert.ok(y + h / 2 > 0.77, 'lost the low birds above the falls')
+      }
+    }
+  }
+})
+
 test('the same instant gives adjacent panels the same world, with a gap if requested', () => {
   for (const [width, height, layout] of [
     [

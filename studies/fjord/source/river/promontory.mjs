@@ -98,15 +98,16 @@ function shoreWindow(i, sequence, when) {
   return result
 }
 
-// Open the lens before a moonlit pan, while the pair below it is
-// still crossing the water. The coastal flight starts at time zero.
+// The coastal flight starts at zero. Without a spectacle to hold the
+// camera, the free flight can dip towards the water a full pass earlier.
 const moonLead = 18
-function shoreAt(t, k, cue, fixed, sequence, when) {
+const moonStart = (natural) => -moonLead - (natural ? 24 : 0)
+function shoreAt(t, k, cue, fixed, sequence, when, natural) {
   if (fixed) return null
   for (let j = k - 2; j <= k + 1; j++) {
     const site = shoreWindow(j, sequence, when)
     if (!site || t >= site.at + site.duration) continue
-    if (t < site.at - (site.name === 'moon' ? moonLead : 0)) continue
+    if (t < site.at + (site.name === 'moon' ? moonStart(natural) : 0)) continue
     if (cue) {
       const path = cue.falls ?? cue.divide ?? cue.narrows
       const from = path?.at ?? cue.at
@@ -253,4 +254,4 @@ function overPoint(site, ratio) {
   return birds
 }
 
-export { shoreWindow, shoreAt, overPoint, coastline, moonLead }
+export { shoreWindow, shoreAt, overPoint, coastline, moonLead, moonStart }

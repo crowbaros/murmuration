@@ -2,7 +2,7 @@ import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { approachView, placement } from './lookout.mjs'
 import { settle, frameHeight, viewfinder } from './framing.mjs'
-import { coastline, moonLead } from './promontory.mjs'
+import { coastline, moonLead, moonStart } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
 import { throughFlock } from './gathering.mjs'
 import { paceBird } from './alongside.mjs'
@@ -223,7 +223,9 @@ function compose(t, width, height, options, sky, events, groups = []) {
     const route = time < 0 ? start : coastline(options.coast, start, ratio, sky)
     if (name === 'moon') {
       // Hand the lens back to the long shot once it has settled.
-      moonView(route, ratio, sky, hill(time, -moonLead, 0, 0.3 * duration, 0.4 * duration))
+      const begin = moonStart(options.natural)
+      const weight = hill(time, begin, begin + moonLead, 0.3 * duration, 0.4 * duration)
+      moonView(route, ratio, sky, weight)
     }
     x = route.x
     y = route.y
