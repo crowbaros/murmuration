@@ -72,6 +72,8 @@ The [spruce on the cape](studies/fjord/source/river/common.glsl) bend as the fro
 
 The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights. The waterfall samples [runoff](studies/fjord/source/river/coast.frag) at the time each parcel left the lip. Its travel time follows gravity, so a surge reaches the spray about four seconds later. Wind carries the spray across the rock.
 
+Low mist can drift out over the inlet. The camera samples it at three distances between 357 and 821 metres. Rock and water limit how much of each layer lies in view. Each sample takes its light from the cloud above it. A shadow on a distant wave can pass behind a lit patch of mist.
+
 The [lower clouds](studies/fjord/source/river/clouds.glsl) shear as the air beneath them moves past. The sky and coast share a broad cloud layer 750 metres above the inlet. To shade the rock, mist and water, the coast traces the light back to that layer in the direction of the sun or Moon. The nearest headland sees little of this change. It stays still enough to judge the motion beyond it.
 
 The rising birds keep at least 6 m/s of horizontal speed through a climb or dive. A bird nearing the edge of the inlet steers towards the nearer tangent while it still has room to turn. To spot an approaching stream, the grid indexes where each bird is heading in 0.2 seconds. Birds steer apart based on their closest predicted pass over 0.4 seconds. Alignment and attraction depend on the present distance, with a four-metre limit.

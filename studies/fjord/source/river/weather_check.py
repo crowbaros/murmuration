@@ -185,6 +185,32 @@ def passing_light(camera):
         assert 220 < reflection.max() < 254, reflection.max()
 
 
+def low_mist(camera):
+    # The mist used to drop away in the same four pixels all along the
+    # east shore. Look along that line, then out over the open water.
+    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
+    shot = camera.fetch(76, 383600, locked=True, natural=True, weather=clearing)
+    c = shot["common"]
+    w, h = camera.size
+    c["uWorld"] = c["uView"] = [0.4, 0.794, w / 1080, h / 1080]
+
+    def sample():
+        camera.paint(shot, "quiet")
+        return camera.read().mean(axis=2)
+
+    y = h // 2
+    before = sample()
+    profile = before[y - 8 : y + 40].mean(axis=1)
+    step = np.max(profile[:-4] - profile[4:])
+    c["uVeil"][1] += 0.04
+    change = np.abs(sample() - before)
+    low = change[y + 12 : y + 29].mean()
+    near = change[y + 80 : y + 112].mean()
+    print("Mist along the water", np.round([step, low, near], 2), flush=True)
+    assert step < 12
+    assert low > 1 and near < 0.1
+
+
 def mist_rises(camera):
     # Hold the sun, local eddies and rocks still. A bank climbs the slope
     # east of the gap while the foot of the ridge comes back into view.
@@ -409,6 +435,7 @@ def main():
         foreshadow(camera, locked=False)
         passing_light(camera)
         mist_rises(camera)
+        low_mist(camera)
         mist_at_the_falls(camera)
         runoff_at_the_falls(camera)
         rainfall(camera)

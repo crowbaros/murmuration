@@ -265,6 +265,35 @@ float shadowAt(vec2 p, float distance) {
     return (1. - exp(-3.43 * shade)) * uBeam.z;
 }
 
+// A shallow bank of mist hangs over the inlet. Trace its lower edge
+// out across the water, stopping at the first rock or wave on the ray.
+vec2 inletMist(vec2 p, float distance) {
+    float visible = smoothstep(.647, .724, p.y) * (1. - smoothstep(.846, .918, p.y));
+    visible *= (1. - uFalls.w) * smoothstep(286., 398., distance);
+    visible *= sat(.53 + .52 * uLight.w + .34 * uBank.x);
+    if (visible <= .0) return vec2(.0);
+    float thickness = .0;
+    float light = .0;
+    for (int i = 0; i < 3; ++i) {
+        float range = 357. + 232. * float(i);
+        vec2 at = plane(p, range, .0);
+        vec2 xz = vec2(at.x, horizon - at.y) * (range / lens) + vec2(.0, eye.z);
+        vec3 sampleAt = vec3(xz.x, range, xz.y);
+        vec2 a = weather(sampleAt * vec3(.00123, .00229, .0039) + uFront.xzy) - .5;
+        vec3 eddy = sampleAt * vec3(.00643, .0016, .023) + .081 * a.y + uVeil.xwy;
+        vec2 b = weather(eddy) - .5;
+        vec2 tendril = weather(eddy * 2. + .067 * b.x + uAir.yzx) - .5;
+        float plume = xz.y - 3.6 - 13.9 * a.x - 5.3 * b.y - 2.7 * tendril.y;
+        float height = bell(plume / (5.7 + 2.7 * uLight.w));
+        float cover = smoothstep(-.136, .232, a.y + .69 * b.x + .33 * tendril.x);
+        float path = smoothstep(.54 * range, 1.45 * range, distance);
+        float wet = path * height * (.135 + .865 * cover);
+        light += wet * lightThroughCloud(p, range);
+        thickness += wet;
+    }
+    return vec2(visible * (1. - exp(-1.26 * thickness)), light / max(.001, thickness));
+}
+
 vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
     float waterAngle = max(.003, p.y - horizon);
     float levelShift = smoothstep(.008, .068, waterAngle);
@@ -278,22 +307,30 @@ vec3 aerial(vec3 c, vec2 p, float distance, float alpha, float water) {
     if (water > .0) c = mix(c, shoulder(c), water);
     if (water > .999 && range < 97.) return c;
     vec2 valley = plane(p, 1450., .0);
+    vec2 layer = inletMist(p, distance);
+    float pool = layer.x;
+    // In thicker banks even a near wave is seen through a long column of fog.
+    float fogRange = distance + pool * max(.0, 1480. - distance);
     float mist = streamers(valley, p, distance);
     float level = smoothstep(.372, .811, p.y);
     float softness = bell((p.y - .746) / .141);
-    float shore = smoothstep(188., 1440., distance);
+    float shore = smoothstep(188., 1440., fogRange);
     vec3 vapour = mix(vec3(.284, .383, .485), vec3(.662, .721, .788), shore);
     vapour += vec3(.17, .083, .012) * bell((p.x + .154) / .32) * level * (.32 + uLight.x);
     vapour = screenLight(vapour, p, .426);
     float moon = uMoon.z * uLight.y * (1. - .78 * uOrbit.w);
     float halo = bell((p.x - uMoon.x) / .576);
     vapour += vec3(.104, .161, .239) * moon * (.23 + .77 * halo) * shore;
-    vapour *= 1. + .32 * light;
+    // The reflected light belongs to the wave. The mist between the wave
+    // and the camera sees the cloud above its own part of the inlet.
+    vapour *= 1. + .32 * mix(light, layer.y, smoothstep(.0, .44, pool));
     float shadow = shadowAt(p, distance);
     vapour *= 1. - .389 * shadow;
-    float lower = mix(1., smoothstep(339., 1584., distance), water);
+    float lower = mix(1., smoothstep(339., 1584., fogRange), water);
     c = mix(c, vapour, sat(mist + softness * (.114 + .092 * uLight.w) * shore) * lower);
-    float inlet = seaMist(p, distance);
+    float inlet = seaMist(p, fogRange);
+    float nearFog = 1. - exp(-pool * (.135 + .22 * uLight.w + .14 * uBank.x));
+    c = mix(c, vapour * .766, nearFog);
     if (inlet > .001) {
         float fire = uSun.z * bell((p.x - uSun.x) / .664);
         vec3 bank = vapour * (.847 + .111 * uBank.z) + vec3(.182, .112, .041) * fire;
