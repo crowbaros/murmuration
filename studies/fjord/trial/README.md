@@ -81,6 +81,8 @@ The steering birds have their own clock. The Stillness can hold them in place, a
 
 The [visit harness](inlet.py) runs at normal speed. For each panel, both tables skip discarded pictures and compare successive presentations after warmup. Each uses the lower of the panel refresh rate and the requested cap to compute the 1.25× threshold. Only the presentation intervals count towards the [playback target](../../../PERFORMANCE.md#repeatable-run).
 
+For visits spanning multiple outputs the report also writes `separation.csv`. Each row compares the earliest and latest world times on display, including pictures the player submitted separately. A panel holds its previous picture until its next presentation. The [comparison](separation.py) weights each gap by how long it lasted. `same_pct` gives the share of time when every panel showed the same instant. The shared columns in `live.csv` measure the arrival times of pictures submitted together.
+
 ### First picture
 
 With `grim` installed, run the [opening check](opening.py) separately from the performance trials. It samples only a private, initially black 1080p output. The first non-black picture must match the opening of Blue hour within 1.5 levels of mean absolute RGB error after reduction to 240 × 135. Check the same number of scene pipelines at launch and exit. Keep each first picture for inspection.

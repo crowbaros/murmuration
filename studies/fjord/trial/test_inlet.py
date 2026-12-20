@@ -200,6 +200,50 @@ class InletReport(unittest.TestCase):
         self.assertEqual(float(motion["within_125_pct"]), 0)
         (live,) = rows(output / "live.csv")
         self.assertEqual(float(live["within_125_pct"]), 50)
+        self.assertFalse((output / "separation.csv").exists())
+
+    def test_panel_gap_counts_independent_pictures_until_the_next_presentation(self):
+        # The left panel holds the previous picture through its discarded
+        # frame. The right panel advances alone at 50 ms. At 70 ms the
+        # left overtakes it, then they agree again from 90 to 100 ms.
+        self.data["panels"] *= 2
+        (self.visit / "summary.json").write_text(json.dumps(self.data))
+        with (self.visit / "runtime.log").open("a") as f:
+            f.write("panel=1 frame=1 elapsed_ms=10 target_ms=33.333\n")
+        with (self.visit / "windows.csv").open("a") as f:
+            f.write(
+                "1,1,11,9,10,0,640,360,3000,Full\n"
+                "1,2,12,10,1010,1000,640,360,3000,Full\n"
+                "1,3,13,10.05,1060,50,640,360,4000,Full\n"
+                "1,4,14,10.07,1100,40,640,360,4000,Full\n"
+                "1,5,15,10.1,1110,10,640,360,500,Full\n"
+                "1,6,16,12,3010,1900,640,360,1,Full\n"
+            )
+        with (self.visit / "feedback.csv").open("a") as f:
+            f.write(
+                "1,2,12,presented,1000000000,0,0\n"
+                "1,3,13,presented,1050000000,0,0\n"
+                "1,4,14,presented,1090000000,0,0\n"
+                "1,5,15,presented,1100000000,0,0\n"
+            )
+        output = self.root / "pair"
+        report(output, [self.visit], archive=True)
+        self.assertEqual([r["shared"] for r in rows(output / "live.csv")], ["0", "0"])
+        (held,) = rows(output / "separation.csv")
+        self.assertEqual((held["visit"], held["panels"]), ("eco", "2"))
+        self.assertEqual(float(held["duration_s"]), 0.1)
+        self.assertEqual(float(held["same_pct"]), 60)
+        self.assertEqual(float(held["mean_ms"]), 14)
+        self.assertEqual(float(held["p50_ms"]), 0)
+        self.assertEqual(float(held["p95_ms"]), 50)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            archive.extractall(self.root / "held", filter="data")
+        again = self.root / "again"
+        report(again, [self.root / "held/eco"])
+        self.assertEqual(
+            (output / "separation.csv").read_bytes(),
+            (again / "separation.csv").read_bytes(),
+        )
 
     def test_missing_or_mismatched_measurements_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "distinct"):

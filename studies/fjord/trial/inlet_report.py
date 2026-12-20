@@ -12,6 +12,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from report import cadence, distribution, live_sensors, rows
+from separation import separation, window_tracks
 from windows import measured_panels, presentation, presented_frames
 
 QUANTILES = ("median", "p95", "p99", "maximum")
@@ -165,7 +166,7 @@ def motion(window, feedback, hz):
     }
 
 
-def panels(folder, meta, hitches, movements):
+def panels(folder, meta, hitches, movements, gaps):
     flight = meta["flight"]
     cap = int(flight[flight.index("--fps") + 1])
     modes = meta["modes"]
@@ -176,6 +177,14 @@ def panels(folder, meta, hitches, movements):
         meta["seconds"],
         folder / "feedback.csv",
     )
+    if len(modes) > 1:
+        gaps.append(
+            {
+                "visit": folder.name,
+                "panels": len(modes),
+                **separation(*window_tracks(measured, feedback)),
+            }
+        )
     for index, (mode, window) in enumerate(zip(modes, measured, strict=True)):
         display = mode["current_mode"]
         hz = display["refresh"] / 1000
@@ -268,12 +277,14 @@ def report(output, visits, archive=False):
     inputs = [(f, describe(f)) for f in visits]
     if len({(m["binary"], m["pack"]) for _, m in inputs}) != 1:
         raise ValueError("Expected a matched build and pack")
-    hitches, movements = [], []
-    live = [row for f, m in inputs for row in panels(f, m, hitches, movements)]
+    hitches, movements, gaps = [], [], []
+    live = [row for f, m in inputs for row in panels(f, m, hitches, movements, gaps)]
     resources = [costs(f, m) for f, m in inputs]
     output.mkdir(parents=True)
     table(output / "live.csv", live)
     table(output / "motion.csv", movements)
+    if gaps:
+        table(output / "separation.csv", gaps)
     table(output / "resources.csv", resources)
     table(
         output / "hitches.csv",
