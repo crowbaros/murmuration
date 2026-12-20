@@ -1,6 +1,7 @@
 //! Measure centre separation independently of the steering grid, including
 //! the flight between simulation ticks. Run with the same pack as the player.
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
+use clap::Parser;
 use fjord::{
     flock::{Flock, HZ},
     pack::Pack,
@@ -8,6 +9,15 @@ use fjord::{
     world::World,
 };
 use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(about = "Measure the closest pass of the steering flock")]
+struct Survey {
+    pack: PathBuf,
+    /// Run two twenty-minute visits at 8,192 birds in place of the standard survey.
+    #[arg(long)]
+    dense: bool,
+}
 
 #[derive(Clone, Copy)]
 struct Path {
@@ -59,10 +69,18 @@ impl Closest {
         // minimum once their left edge is too far past our right edge.
         paths.sort_unstable_by(|a, b| a.min_x().total_cmp(&b.min_x()));
         for (i, a) in paths.iter().enumerate() {
-            let right = a.start[0].max(a.end[0]) + self.squared.sqrt();
+            let distance = self.squared.sqrt();
+            let right = a.start[0].max(a.end[0]) + distance;
+            let far = a.start[1].max(a.end[1]) + distance;
+            let near = a.start[1].min(a.end[1]) - distance;
             for b in &paths[i + 1..] {
                 if b.min_x() > right {
                     break;
+                }
+                // Most candidates lie well apart in depth. Use the
+                // full interval so two birds can still cross mid-tick.
+                if b.start[1].min(b.end[1]) > far || b.start[1].max(b.end[1]) < near {
+                    continue;
                 }
                 let (squared, fraction) = a.approach(*b);
                 if squared < self.squared {
@@ -128,13 +146,10 @@ fn measure(
 }
 
 fn main() -> Result<()> {
-    let path = std::env::args_os()
-        .nth(1)
-        .map(PathBuf::from)
-        .context("expected a Fjord pack")?;
-    let world = World::new(&Pack::open(&path)?)?;
-    // Fix the air in the short studies to the clearing preset used in
-    // the recordings. The longer visit follows the ordinary inlet wind.
+    let survey = Survey::parse();
+    let world = World::new(&Pack::open(&survey.pack)?)?;
+    // Match the clearing preset in the headland recordings. The
+    // evening visits use the ordinary inlet wind.
     let clearing = Some(WeatherSample {
         cover: 0.36,
         rain: 0.02,
@@ -146,6 +161,10 @@ fn main() -> Result<()> {
     println!(
         "moment,weather,birds,seed,seconds,min_z_m,max_z_m,max_radius_m,peak_bucket,min_gap_m,tick,fraction,bird_a,bird_b"
     );
+    if survey.dense {
+        measure(&world, 8192, 1, 383741, 1200, clearing)?;
+        return measure(&world, 8192, 9801, 165900, 1200, None);
+    }
     for n in [1024, 2048, 4096, 8192] {
         for seed in [9801, 1] {
             measure(&world, n, seed, 383600, 40, clearing)?;
@@ -181,6 +200,30 @@ mod tests {
         assert_eq!(nearest.ids, [2, 0]);
         assert!((nearest.squared - 1.).abs() < 1e-5);
         assert!((nearest.fraction - 0.75).abs() < 1e-5);
+    }
+
+    #[test]
+    fn crossing_in_depth_can_beat_the_previous_minimum() {
+        let mut paths = [
+            Path {
+                id: 0,
+                start: [0., 0.3, 0.],
+                end: [0., 0., 0.],
+            },
+            Path {
+                id: 1,
+                start: [0.1, 0., 0.],
+                end: [0.1, 0.3, 0.],
+            },
+        ];
+        let mut nearest = Closest {
+            squared: 0.04,
+            ..Closest::new()
+        };
+        nearest.check(4, &mut paths);
+        assert_eq!(nearest.step, 4);
+        assert!((nearest.squared - 0.01).abs() < 1e-6);
+        assert!((nearest.fraction - 0.5).abs() < 1e-6);
     }
 
     #[test]
