@@ -111,7 +111,7 @@ function trip(t, events, ratio, groups, sky, compact) {
   zoom = mix(zoom, 1 + 0.116 * weatherLine(t, 69, 287), shore)
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
-  const frame = follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
+  const frame = follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel, ratio)
   const moon = ease(0, moonLead, duration * mix(a.high, b.high, p))
   return moonView(frame, ratio, sky, moon, compact)
 }

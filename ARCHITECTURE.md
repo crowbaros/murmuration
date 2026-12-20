@@ -94,6 +94,8 @@ The steering birds wait until the incoming wing reaches the inlet, ten seconds b
 
 The bank keeps flying out of sight for four seconds on either side of the peak. On the way out of each formation the leaders return first over 14 seconds. The flight path stays the same throughout. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
 
+When a [line of nearby crows](studies/fjord/source/river/kin.mjs) climbs across the inlet, the camera waits for the trailing birds before it pans. The delay depends on the number of birds and the interval between them. The lens opens to keep the far shore in view through the turn. This adjustment fades out as the panorama widens and leaves the fixed camera alone.
+
 During a high pass the [camera](studies/fjord/source/river/director.mjs) leaves sky above the Moon as it fades at dawn. It turns towards the disc only in brighter moonlight. The lens widens from the lower edge to keep low birds in sight, then the camera tilts up as it reaches the widest angle.
 
 The lens can open over the eighteen seconds before a [moonlit coastal view](studies/fjord/source/river/promontory.mjs). With spectacles off, the camera can follow low birds sooner, so this movement starts 24 seconds earlier. The birds keep their original timing and the Moon can leave the frame as the flock returns. The same framing applies across the panorama. A fixed camera stays in place.
