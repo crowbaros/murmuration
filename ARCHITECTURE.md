@@ -90,7 +90,7 @@ In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/s
 
 The nearer [ridge flight](studies/fjord/source/river/divide.mjs) has its own rhythm. Each crow takes a few strokes as it rises relative to its neighbours. Its path and pace set the interval between bursts, with the same slower change of air reaching successive birds. The return leaves more time to glide. On a moonlit climb the camera opens its lens to keep the Moon and the ridge together before looking down into the high valley.
 
-During a rainy night climb, [the cloud layer](studies/fjord/source/river/stratus.frag) scatters a little skylight into the shadow of the ridge. The light varies with gaps in the cloud as the camera passes through it. This keeps the near wings visible against the mist without thinning the cloud or lighting the birds from below.
+During a rainy night climb, [the cloud layer](studies/fjord/source/river/stratus.frag) scatters a little skylight into the shadow of the ridge. The light varies with gaps in the cloud as the camera passes through it. This keeps the near wings visible against the mist without thinning the cloud or lighting the birds from below. When a group circles in rising air, the lens opens with the clearing sky so the far flock has room to cross the Moon.
 
 The outer feathers can catch the sun or Moon as a steering bird banks. Each shoulder presents a different angle to the light. The reflection follows the bird’s roll and fades under the same cloud cover that shades the water. The breast stays dark.
 

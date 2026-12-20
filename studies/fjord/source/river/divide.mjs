@@ -266,11 +266,16 @@ function divideFrame(site, frame, aspect, events, sky) {
   // Let the climbing birds pass under the Moon. Open the lens first,
   // keeping the ridge in view, then turn down into the high valley.
   zoom = settle(zoom, 1, 3, 0.04)
-  const watch = hill(p, 0.05, 0.113, 0.334, 0.413) * ease(0.29, 0.8, sky.moon)
+  const rising = hill(p, 0.05, 0.113, 0.334, 0.413) * ease(0.29, 0.8, sky.moon)
+  // Open out ahead of the circling birds. The Moon can emerge from
+  // rain well after the first climb. Leave sky for the far flock above it.
+  const circle =
+    site.wheel == null ? 0 : hill(q - site.wheel, -58, -13, 24, 68) * ease(0.24, 0.48, sky.moon)
+  const watch = mix(rising, 1, circle)
   if (watch > 0) {
     const span = frameHeight(aspect)
     const h = span / zoom
-    const top = sky.y - moonRadius - 0.054 * h
+    const top = sky.y - moonRadius - (0.054 + 0.079 * circle) * h
     const lift = watch * settle(y - h / 2 - top, 0, 0.65, 0.031)
     const gain = settle(h + lift, 0, span, Math.min(0.036, lift)) - h
     y -= lift - 0.5 * gain

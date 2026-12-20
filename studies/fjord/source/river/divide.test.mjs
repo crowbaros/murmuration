@@ -134,6 +134,21 @@ test('the climb clears the Moon before looking down into the pass', () => {
   assert.ok(uWorld[1] - 0.5 * uWorld[3] > uMoon[1] + uMoon[3])
 })
 
+test('the thermal keeps the Moon and lower ridge together as the rain clears', () => {
+  // The distant flock reached the Moon while the upper edge of the
+  // frame was still cutting through it. Keep the valley below the birds.
+  for (const width of [608, 1920, 3840, 5760]) {
+    for (let t = 101; t <= 138; t++) {
+      const { uWorld, uMoon } = score(91280 + t, width, 1080, { natural: true }).common
+      const [x, y, w, h] = uWorld
+      const [east, centre, , r] = uMoon
+      assert.ok(centre - r - (y - h / 2) > 0.09 * h, String([width, t]))
+      assert.ok(Math.abs(east - x) + r < 0.46 * w)
+      assert.ok(y + h / 2 > 0.91)
+    }
+  }
+})
+
 test('opening the lens over the ridge eases into the widest view', () => {
   // On a wide wall the pan and zoom both slowed abruptly at full width.
   for (const width of [1920, 5760]) {
