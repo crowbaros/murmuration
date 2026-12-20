@@ -9,6 +9,36 @@ from scope import Scope
 
 
 class Sunset(unittest.TestCase):
+    def test_folded_secondary_keeps_its_colour_in_the_shade(self):
+        camera = Scope(1280, 720)
+        self.addCleanup(camera.close)
+        screen = Screen(camera.ctx)
+        clearing = dict(
+            cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76
+        )
+        for t in (120, 135):
+            with self.subTest(t=t):
+                shot = camera.fetch(t, 383600, natural=True, weather=clearing)
+                uv, _ = screen.project(shot)
+                vane = uv[screen.ice] * camera.size
+                left, top = np.floor(vane.min(axis=0)).astype(int)
+                right, bottom = np.ceil(vane.max(axis=0)).astype(int)
+                camera.paint(dict(shot, flocks=[], cast=[]))
+                patch = camera.read()[top:bottom, left:right].astype(int)
+                b, g, r = patch.transpose(2, 0, 1)
+                cyan = (b - r > 32) & (g - r > 22) & (b > g)
+                self.assertGreater(cyan.sum(), 300)
+                body, highlight = np.percentile(b[cyan], [50, 95])
+                self.assertLess(body, 120)
+                self.assertGreater(highlight - body, 25)
+                self.assertLess(highlight, 196)
+                # Keep the pose and coverts still while the skylight fades.
+                shot["common"]["uLight"][1] = 1
+                shot["common"]["uBeam"][2] = 0
+                camera.paint(dict(shot, flocks=[], cast=[]))
+                dark = camera.read()[top:bottom, left:right, 0]
+                self.assertLess(np.median(dark[cyan]), 0.55 * body)
+
     def test_both_eyes_catch_a_little_light_under_the_brow(self):
         camera = Scope(2304, 960)
         self.addCleanup(camera.close)

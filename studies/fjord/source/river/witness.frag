@@ -166,14 +166,6 @@ vec3 coastalLight(vec3 color, vec3 n, vec3 v, float rim, float open) {
     if (kind == 5 || kind == 6) return eyeSky(n, v);
     if (kind == 7 || kind == 8 || kind == 10) return eyeRim(color, n, v, cool, air);
     if (kind >= 11 && kind <= 15) return billLight(color, n, v, cool, sky);
-    if (kind == 21 || kind == 22) {
-        vec3 glint = vec3(.023, .226, .291) * (.33 + .67 * sky) * (.54 + .46 * open);
-        float shaft = exp(-5.1 * abs(vane.y)) * smoothstep(.6, .81, vane.x);
-        float sun = sat(.48 + .71 * n.z) * open;
-        vec3 blue = vec3(.17, .276, .344) * (.14 + .97 * shaft) * (.71 + .47 * sun);
-        return color * vec3(.707, 1.018, 1.094) +
-               (glint + blue) * air * smoothstep(.08, .41, dorsal);
-    }
     if (kind < 5 || kind == 9 || kind == 16) {
         vec2 orbit = localPosition.xz * 54.5 - vec2(11.402, 32.867);
         orbit.y += .16 * orbit.x;
@@ -836,7 +828,8 @@ void main() {
         }
         c *= (.741 + .399 * open) * (1. - .61 * uLight.y);
     }
-    if (kind > 17 && kind <= 25 && kind != 21 && kind != 22) {
+    bool marked = kind == 21 || kind == 22;
+    if (kind > 17 && kind <= 25) {
         float stretch = abs(signal.y);
         float jitter = textureLod(uWeather, vec3(signal * 1.51, vane.z), 0.).x - .5;
         float place = signal.x - (1.12 + .56 * vane.x + .16 * vane.z + .17 * jitter) * stretch +
@@ -866,30 +859,30 @@ void main() {
         float cool = sat(.43 + .56 * n.z);
         c = mix(c, vec3(.018, .058, .083), rim * .083 * cool);
         c *= .931 + .168 * sat(.46 + n.z);
+        if (marked) {
+            // The folded secondary faces the water. Keep the reflected light
+            // on the exposed tip and the ridge along its shaft.
+            float sky = smoothstep(-.76, .46, n.z);
+            float tip = smoothstep(.59, .947, vane.x);
+            float shaft = exp(-9. * abs(vane.y));
+            float fold = (.58 + .42 * open) * (.58 + .42 * tip);
+            float water = spec(n, v, vec3(.18, -.59, -1.), 18.);
+            float glint = spec(n, v, vec3(-.24, -.72, .72), 9.);
+            float light = .428 + .65 * sky + .59 * shaft + .49 * glint;
+            light += (.14 + .33 * uBeam.z) * water * (.26 + .74 * tip);
+            float barb = .23 * striations(place, 186.) + .199 * striations(place, 311.);
+            vec3 ice = c * vec3(.82, 1.09, 1.17) * (light + barb * (1. - shaft)) * fold;
+            c = mix(c, ice, smoothstep(.044, .47, dorsal));
+        }
     }
     float ventral = 1. - smoothstep(.07, .367, localPosition.z);
-    if (kind != 21 && kind != 22) c *= 1. - .288 * ventral;
-    if (kind == 21 && dorsal > .04) {
-        c *= vec3(.67, 1.04, 1.12);
-        float centre = pow(abs(vane.y), 1.35);
-        c *= 1. - .29 * centre;
-        c *= 1. - .42 * (1. - smoothstep(.58, .991, vane.x));
-        c += vec3(.014, .143, .191) * exp(-abs(vane.y) * 33.);
-    }
+    if (!marked) c *= 1. - .288 * ventral;
     if (kind == 5) c += vec3(.171, .217, .26) * spec(n, v, vec3(.6, -.63, 1.5), 64.);
     if (kind <= 4) {
         c += vec3(.03, .041, .059) * smoothstep(.57, .83, n.z);
         float ridge = smoothstep(.21, .46, localPosition.z) * spec(n, v, vec3(.41, -.79, .66), 8.);
         float sheen = smoothstep(.51, .614, localPosition.z) * spec(n, v, vec3(.16, .79, .46), 7.);
         c += vec3(.046, .056, .083) * (ridge * .4 + sheen * .59);
-    }
-    if (kind == 21 && dorsal > .04) {
-        float barb = signal.x - (1.15 + .5 * vane.x) * abs(signal.y);
-        float ribs = textureLod(uWeather, vec3(barb * 5.1, signal.y * 1.34, .73), 0.).y - .5;
-        c *= 1. + .17 * furrows(barb, 127.) + .071 * furrows(barb, 51.) + .197 * ribs +
-             .199 * striations(barb, 636.);
-        c += vec3(.03, .116, .162) * smoothstep(.73, .991, vane.x) *
-             (.63 + .37 * spec(n, v, vec3(-.44, .28, .81), 8.));
     }
     float glow = uSun.z;
     float silk = (kind > 0 && kind < 5) || (kind > 15 && kind < 26) ? .51 + .49 * sqrt(open) : .39;
@@ -899,13 +892,13 @@ void main() {
     if (kind < 5) backlit *= .42 + .33 * smoothstep(.27, .58, localPosition.z);
     if (kind == 3) backlit *= .62;
     float warm = spec(n, v, vec3(-.43, .91, .73), 7.2);
-    if (kind != 21 && kind != 22) {
+    if (!marked) {
         c *= mix(vec3(1.), vec3(1.137, 1.032, .927), glow * (.39 + .61 * leading));
         c += vec3(.402, .224, .109) * scatter * (backlit + .143 * warm);
     }
     c +=
         vec3(.113, .141, .201) * pow(rim, 1.37) * sat(.34 + n.x * .43 + .29 * n.z) * uMoon.z * silk;
-    if (uLookout.x > .5) c = coastalLight(c, n, v, rim, open);
+    if (uLookout.x > .5 && !marked) c = coastalLight(c, n, v, rim, open);
     if (kind == 5 || kind == 6) {
         float travel = signal.x + .128 * signal.y - .211 * signal.y * signal.y;
         float front = travel - (1.284 - 2.626 * uVigil.x);
