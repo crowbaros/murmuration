@@ -121,7 +121,7 @@ With `watch --stats`, `steering` counts simulated birds even when hidden and `ti
 
 To check close passes, run `cargo run --locked --release --example spacing -- "$PACK"` from the native crate. Append `--dense` for [two twenty-minute flights with 8,192 birds](evidence/flight/2026-12-20/README.md#close-passes-at-8192-birds). The [survey](examples/spacing.rs) compares the paths of the steering birds between ticks, independently of their neighbour search. The closest pass occurs at `(tick + fraction) / 60` seconds after launch. The gap measures the distance between centres. Wings can extend into that space.
 
-Add `--poses` to either survey to compare a whole flight after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
+Add `--poses` to either survey to [compare a whole flight](evidence/steering/2026-12-20/README.md#did-the-birds-move) after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
 
 ### An ordinary evening
 
