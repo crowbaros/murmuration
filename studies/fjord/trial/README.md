@@ -57,6 +57,8 @@ python3 flight_panels.py "$RUN/flight" --motion --binary "$PLAYER" --pack "$PACK
 
 The test covers the three short [flights](#measure-the-filmed-flights) from both cameras at 30 fps. Each row measures the central 128 columns of the 7680 × 2160 picture and the inner 16 columns at the join, using the [same limits as the Witness crossing](crossing.py). The frame number starts at zero on launch. Of the 8,700 frames, the 7,680 marked `in_film` fall inside the measured flights. The others are the lead-ins.
 
+Watch [The split and Headland across two screens](../native/evidence/flight/2026-12-20-span/README.md) and compare [the uncompressed edges](../native/evidence/flight/2026-12-20-span/README.md#at-the-join). The clips show both views together at reduced size.
+
 ### Measure the filmed flights
 
 Use `--take` to start the live player with the flock, seed, weather and timing of a [recording](../native/evidence/flight/2026-12-19-return/README.md). The birds steer throughout the lead-in. Starting at the cut would put different birds in front of the camera.
