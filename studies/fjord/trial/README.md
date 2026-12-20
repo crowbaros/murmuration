@@ -53,16 +53,16 @@ cmp "$RUN/flight.csv" "$RUN/checked.csv"
 
 Each row gives the time in seconds since launch. Compare the matching images in `whole` and `panels`. Both use the same portrait area, so a difference in framing cannot hide a join. The PNGs show offline rendering. Use the [live trial](inlet.py) to check presentation timing.
 
-To follow the ordinary flock farther into the valley, select the two longer [takes](#measure-the-filmed-flights). Look for the lower stream crossing the falls at 82 seconds in `waterfall` and the ridge coming through the mist at 143 seconds in `overlook`. These six moments produce 120 pictures. Repeat the same `--take` arguments when checking them again.
+To follow the ordinary flock farther into the valley, select the three longer [takes](#measure-the-filmed-flights). Look for the low stream crossing the falls at 82 seconds and the Witness leaving the ledge at 144 seconds in `waterfall`. Compare the glide at 113 seconds in `overlook` with the ascent at 93 seconds in `climb`. These twelve moments produce 240 pictures. Repeat the same `--take` arguments when checking them again.
 
 ```bash
-python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook \
+python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook --take climb \
   --binary "$PLAYER" --pack "$PACK" > "$RUN/inlet.csv"
-python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook --check-only > "$RUN/repeat.csv"
+python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook --take climb --check-only > "$RUN/repeat.csv"
 cmp "$RUN/inlet.csv" "$RUN/repeat.csv"
 ```
 
-To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the default reference strips, or 5.8 GB for the longest take, `overlook`.
+To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the default reference strips, or 7.6 GB for the longest panel test, `climb`.
 
 ```bash
 python3 flight_panels.py "$RUN/flight" --motion --binary "$PLAYER" --pack "$PACK" > "$RUN/moving.csv"
@@ -81,8 +81,9 @@ Use `--take` to start the live player with the flock, seed, weather and timing o
 | `headland` | 13 s | 28 s | 8,192 | Off |
 | `split` | 4 s | 28 s | 2,048 | Off |
 | `crow` | 0 s | 72 s | 2,048 | The Great Crow |
-| `waterfall` | 0 s | 138 s | 2,048 | Off |
+| `waterfall` | 0 s | 152 s | 2,048 | Off |
 | `overlook` | 0 s | 172 s | 2,048 | Off |
+| `climb` | 0 s | 228 s | 2,048 | Off |
 | `evening` | 0 s | 20 min | 2,048 | Scheduled |
 | `open` | 0 s | 20 min | 2,048 | Off |
 

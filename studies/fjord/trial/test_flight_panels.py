@@ -20,10 +20,15 @@ from shots import FlockTake
 
 
 class FlightPanels(unittest.TestCase):
-    def test_the_low_crossing_and_moonlit_descent_keep_the_full_approach(self):
+    def test_ordinary_flights_keep_the_full_approach_through_the_last_pose(self):
         for name, moment, poses in [
-            ("waterfall", 383600, {65: "gap", 82: "spray", 108: "lift"}),
-            ("overlook", 165900, {54: "moon", 75: "bank", 143: "mist"}),
+            (
+                "waterfall",
+                383600,
+                {65: "gap", 82: "spray", 108: "lift", 135: "perch", 144: "departure"},
+            ),
+            ("overlook", 165900, {54: "moon", 75: "bank", 113: "glide", 143: "mist"}),
+            ("climb", 165540, {64: "cloud", 93: "summit", 165: "high"}),
         ]:
             with self.subTest(name=name):
                 self.assertEqual(FLIGHTS[name], (1, poses))
@@ -33,6 +38,10 @@ class FlightPanels(unittest.TestCase):
                 self.assertEqual("--weather" in cmd, name == "waterfall")
                 self.assertEqual(cmd[cmd.index("--moment") + 1], str(moment))
                 self.assertEqual(cmd[cmd.index("--frames") + 1], str(max(poses) + 1))
+
+    def test_capture_names_cannot_overwrite_another_flight(self):
+        names = [name for _, poses in FLIGHTS.values() for name in poses.values()]
+        self.assertEqual(len(names), len(set(names)))
 
     def test_a_moving_join_keeps_the_lead_in_and_compares_each_frame_in_order(self):
         desk = ((240, 8), ((0, 0, 120, 8), (120, 0, 120, 8)))
