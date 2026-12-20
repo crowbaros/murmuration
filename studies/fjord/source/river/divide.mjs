@@ -247,9 +247,18 @@ function divideFrame(site, frame, aspect, events, sky) {
     side * (-0.048 * climb + (0.313 * chasm + sweep * Math.sin(3.49 * p)) * across) +
     drift +
     0.146 * home
-  let y = 0.489 - 0.165 * climb + high * (0.269 + 0.087 * chasm) + home * (0.102 + 0.044 * turn)
+  // Leave room for the high flocks to cross the Moon. In daylight
+  // keep the bank of cloud below the ridge in the wider view.
+  let y =
+    0.489 -
+    0.165 * climb +
+    high * (0.225 + 0.087 * chasm - 0.133 * sky.moon) +
+    home * (0.102 + 0.044 * turn - 0.046 * sky.moon)
   let zoom =
-    1.158 + 0.659 * climb + 0.294 * home + high * (0.164 + 0.341 * Math.cos(15.27 * p + pitch))
+    1.158 +
+    0.659 * climb +
+    0.294 * home +
+    high * (-0.046 + 0.341 * Math.cos(15.27 * p + pitch) - 0.13 * home + 0.109 * sky.moon)
   x *= 1 - 0.727 * tall
   zoom = 1 + (zoom - 1) * (1 - 0.417 * tall)
   if (site.catchUp != null) {

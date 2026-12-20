@@ -133,6 +133,8 @@ Add `--poses` to either survey to [compare a whole flight](evidence/steering/202
 
 Start with `./fjord watch --moment 165900 --seed 9801 --flock 2048`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
 
+In the first minute the camera looks across the Divide. Watch the high flock cross the Moon as another bank turns below it. On the descent, the snow ridge comes back into view through breaks in the cloud. In daylight the camera leaves room for the cloud bank below the peaks. The fixed camera stays at the inlet.
+
 In [the moonlit turn](evidence/flight/2026-12-20/README.md), watch the two cameras part company after 08:14. Press **C** to stay with the flock while the moving camera follows the Moon. At 14:36, watch birds climb over the gap between the ridges. [Measure the same flights live](../trial/README.md#measure-the-filmed-flights).
 
 Omit `--flock 2048` for the earlier study. [Compare The Last Bird and ordinary flight](evidence/natural/last.webp) at 13:36.322. The left view follows the lone crow. The right shows the same world second with `--natural`. Then [follow an ordinary glide](evidence/natural/glide.mp4) or [watch from shore](evidence/natural/locked.mp4) at 15:40.896.

@@ -97,6 +97,27 @@ test('a stationary lookout above the cloud has its own flight and a gentle alter
   }
 })
 
+test('the evening crossing leaves room for the upper flight and the ridge below it', () => {
+  // The leading flock reaches y = 0.12 as it crosses from the right.
+  // The lower bank turns back over the ridge on the way down.
+  for (const [start, end, ceiling] of [
+    [52, 63, 0.1],
+    [114, 120, 0.34],
+  ]) {
+    for (let t = start; t <= end; t++) {
+      const { uWorld } = shot(165900 + t, { natural: true }).common
+      const [, y, , h] = uWorld
+      assert.ok(y - 0.5 * h < ceiling, String([t, y - 0.5 * h]))
+      assert.ok(y + 0.5 * h > 0.87, String([t, y + 0.5 * h]))
+    }
+  }
+  for (let t = 0; t <= 76; t += 2) {
+    const { uWorld, uMoon } = shot(165900 + t, { natural: true }).common
+    const top = uWorld[1] - 0.5 * uWorld[3]
+    assert.ok(uMoon[1] - uMoon[3] - top > 0.02, String([t, top]))
+  }
+})
+
 test('the camera can start on either side of a turn without snapping to the bird', () => {
   const samples = [route(27), route(264), route(273), route(389), cue.divide]
   for (const site of samples) {

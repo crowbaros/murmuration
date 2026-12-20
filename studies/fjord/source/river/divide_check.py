@@ -146,10 +146,36 @@ def mist(camera):
         assert delta.max() <= 1 and delta.mean() < 0.002
 
 
+def descent(camera):
+    # The active cloud deck used to hide the entire shore on the way
+    # back from this moonlit crossing. Keep some clear and some dense air.
+    for t in (139, 141, 143, 145):
+        shot = camera.fetch(t, 165900, locked=False, natural=True)
+        camera.paint(shot, "quiet")
+        fog = np.frombuffer(camera.shelf.read(), np.uint8).reshape(-1, 4)[:, 3]
+        broken = (fog < 185).mean()
+        dense = (fog > 220).mean()
+        print("Cloud banks on descent", t, round(broken, 3), round(dense, 3))
+        assert broken > 0.12 and dense > 0.12
+
+    # Once the high terrain has faded out, its silhouette must also
+    # disappear from the depth used to draw the remaining cloud.
+    sky = camera.fetch(146, 165900, natural=True)["common"]
+    assert sky["uThermal"][2] == 0 and sky["uSummit"][3] > 0.8
+    camera.high_country(sky)
+    before = np.frombuffer(camera.shelf.read(), np.uint8)
+    camera.peaks.write(bytes(4 * np.prod(camera.peaks.size)))
+    camera.valley.use()
+    camera.draw_stratus.render(vertices=3)
+    after = np.frombuffer(camera.shelf.read(), np.uint8)
+    np.testing.assert_array_equal(before, after)
+
+
 def main():
     camera = Scope(960, 540)
     try:
         mist(camera)
+        descent(camera)
         clearance(camera)
         silhouette = Silhouette(camera.ctx)
         for size in ASPECTS + [(5344, 2560)]:
