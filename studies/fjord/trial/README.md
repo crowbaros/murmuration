@@ -49,6 +49,14 @@ cmp "$RUN/flight.csv" "$RUN/checked.csv"
 
 Each row gives the time in seconds since launch. Compare the matching images in `whole` and `panels`. Both use the same portrait area, so a difference in framing cannot hide a join. The PNGs show offline rendering. Use the [live trial](inlet.py) to check presentation timing.
 
+To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the reference strips.
+
+```bash
+python3 flight_panels.py "$RUN/flight" --motion --binary "$PLAYER" --pack "$PACK" > "$RUN/moving.csv"
+```
+
+The test covers the three short [flights](#measure-the-filmed-flights) from both cameras at 30 fps. Each row measures the central 128 columns of the 7680 × 2160 picture and the inner 16 columns at the join, using the [same limits as the Witness crossing](crossing.py). The frame number starts at zero on launch. Of the 8,700 frames, the 7,680 marked `in_film` fall inside the measured flights. The others are the lead-ins.
+
 ### Measure the filmed flights
 
 Use `--take` to start the live player with the flock, seed, weather and timing of a [recording](../native/evidence/flight/2026-12-19-return/README.md). The birds steer throughout the lead-in. Starting at the cut would put different birds in front of the camera.

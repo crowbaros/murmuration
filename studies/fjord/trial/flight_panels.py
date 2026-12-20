@@ -8,6 +8,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
+from crossing import joined_frames
 from frames import read_frames
 from shots import FLOCK_TAKES, PANELS
 from walls import compare
@@ -29,6 +30,7 @@ def samples(take):
 
 
 FLIGHTS = {name: samples(take) for name, take in FLOCK_TAKES.items() if take.poses}
+MOTION_FPS = 30
 
 
 def rectangle(panel):
@@ -36,9 +38,19 @@ def rectangle(panel):
     return f"{width}x{height}+{x}+{y}"
 
 
-def command(flight, layout, locked, tiled):
+def motion_length(take):
+    return (take.lead + take.seconds) * MOTION_FPS
+
+
+def command(flight, layout, locked, tiled, *, motion=False):
     (width, height), panels = PANELS[layout]
-    rate, marks = FLIGHTS[flight]
+    take = FLOCK_TAKES[flight]
+    if motion:
+        rate = MOTION_FPS
+        frames = motion_length(take)
+    else:
+        rate, marks = FLIGHTS[flight]
+        frames = max(marks) + 1
     focus = panels[1 if layout == "triple" else 0]
     args = [
         "--size",
@@ -46,8 +58,8 @@ def command(flight, layout, locked, tiled):
         "--fps",
         str(rate),
         "--frames",
-        str(max(marks) + 1),
-        *FLOCK_TAKES[flight].launch(),
+        str(frames),
+        *take.launch(),
         "--portrait-area",
         rectangle(focus),
     ]
@@ -56,6 +68,35 @@ def command(flight, layout, locked, tiled):
     if tiled:
         args.extend(["--panels", ",".join(map(rectangle, panels))])
     return args
+
+
+def moving_frames(args, flight, locked):
+    launch = [args.binary.resolve(), "record", "--pack", args.pack]
+    whole, tiled = [
+        launch + command(flight, "dual", locked, panels, motion=True)
+        for panels in (False, True)
+    ]
+    take = FLOCK_TAKES[flight]
+    camera = "shore" if locked else "moving"
+    frames = joined_frames(
+        whole,
+        tiled,
+        PANELS["dual"][0],
+        motion_length(take),
+        args.output,
+        f"{flight} {camera}",
+    )
+    for i, (change, image) in enumerate(frames):
+        yield (
+            {
+                "flight": flight,
+                "camera": camera,
+                "frame": i,
+                "in_film": int(i >= take.lead * MOTION_FPS),
+                **change,
+            },
+            image,
+        )
 
 
 def pictures(args, flight, layout, locked, tiled):
@@ -107,16 +148,29 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--binary", type=Path)
     cli.add_argument("--pack", type=Path)
-    cli.add_argument("--check-only", action="store_true")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--check-only", action="store_true")
+    mode.add_argument(
+        "--motion", action="store_true", help="Test every frame across two 4K outputs"
+    )
     args = cli.parse_args()
     if not args.check_only:
         if not args.binary or not args.pack:
             cli.error("Specify --binary and --pack")
-        args.output.mkdir(parents=True)
-        (args.output / "panels").mkdir()
-        (args.output / "whole").mkdir()
+        args.output.mkdir(parents=True, exist_ok=args.motion)
+        if not args.motion:
+            (args.output / "panels").mkdir()
+            (args.output / "whole").mkdir()
     cv.setNumThreads(2)
-    rows = list(survey(args))
+    if args.motion:
+        rows = [
+            row
+            for flight in FLIGHTS
+            for locked in (False, True)
+            for row, _ in moving_frames(args, flight, locked)
+        ]
+    else:
+        rows = list(survey(args))
     writer = csv.DictWriter(sys.stdout, rows[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

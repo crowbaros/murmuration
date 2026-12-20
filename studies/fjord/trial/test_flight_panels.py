@@ -7,11 +7,73 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-from flight_panels import FLIGHTS, PANELS, command, pictures, samples, survey
+from flight_panels import (
+    FLIGHTS,
+    PANELS,
+    command,
+    moving_frames,
+    pictures,
+    samples,
+    survey,
+)
 from shots import FlockTake
 
 
 class FlightPanels(unittest.TestCase):
+    def test_a_moving_join_keeps_the_lead_in_and_compares_each_frame_in_order(self):
+        desk = ((240, 8), ((0, 0, 120, 8), (120, 0, 120, 8)))
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(PANELS, {"dual": desk}),
+            patch("crossing.read_frames") as reader,
+        ):
+            args = Namespace(
+                output=Path(root), binary=Path("player"), pack=Path("pack")
+            )
+
+            # Match the two views even when the camera moves during the lead-in.
+            def frames(cmd, size, count):
+                self.assertEqual(size, (240, 8))
+                self.assertEqual(count, (4 + 28) * 30)
+                self.assertEqual(cmd[cmd.index("--fps") + 1], "30")
+                self.assertEqual(cmd[cmd.index("--frames") + 1], str(count))
+                self.assertEqual(cmd[cmd.index("--moment") + 1], "383600")
+                self.assertIn("--locked", cmd)
+                image = np.empty((8, 240, 4), np.uint8)
+                for i in range(count):
+                    image.fill(i % 200)
+                    if "--panels" in cmd and i == 120:
+                        image[0, 119, 1] += 1
+                    yield image
+
+            reader.side_effect = frames
+            results = [row for row, _ in moving_frames(args, "split", True)]
+            self.assertEqual(reader.call_count, 2)
+            self.assertEqual(len(results), 960)
+            self.assertEqual(sum(r["in_film"] for r in results), 840)
+            self.assertEqual(results[119]["in_film"], 0)
+            self.assertEqual(results[120]["in_film"], 1)
+            self.assertEqual(results[120]["camera"], "shore")
+            self.assertEqual([r["frame"] for r in results if r["edge_peak"]], [120])
+            self.assertFalse(list(args.output.iterdir()))
+
+    def test_a_single_divergent_frame_can_fail_an_entire_panorama(self):
+        desk = ((192, 8), ((0, 0, 96, 8), (96, 0, 96, 8)))
+        with (
+            tempfile.TemporaryDirectory() as root,
+            patch.dict(PANELS, {"dual": desk}),
+            patch("crossing.read_frames") as reader,
+        ):
+            args = Namespace(
+                output=Path(root), binary=Path("player"), pack=Path("pack")
+            )
+            white = np.full((8, 192, 4), 255, np.uint8)
+            black = np.zeros_like(white)
+            reader.side_effect = [[black, white], [black, black]]
+            with self.assertRaisesRegex(AssertionError, "crow moving frame 1"):
+                list(moving_frames(args, "crow", False))
+            self.assertFalse(list(args.output.iterdir()))
+
     def test_sample_times_cannot_be_rounded_or_overwrite_another_capture(self):
         for poses in [
             (("turn", 1.25),),
