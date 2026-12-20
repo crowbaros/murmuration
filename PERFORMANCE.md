@@ -24,6 +24,8 @@ The [shorter repeats](studies/fjord/trial/2026-12-19/README.md#five-minute-repea
 
 The [20 December trials](studies/fjord/trial/2026-12-20/README.md) repeated the revised camera flights on an active desktop. At 2,048 birds on one virtual 4K output, both twenty-minute visits from the filmed launch met the target. The scheduled visit after warmup fell to 95.03% of intervals within 20.83 ms, including a drop to 30 fps. On [two matched 4K outputs](studies/fjord/trial/2026-12-20/README.md#are-the-panels-showing-the-same-moment) both panels met the target for a minute, yet the world times on display sometimes differed by more than a frame. Measure presentation and the time shown on each side of a join together.
 
+In [23 repeat visits](studies/fjord/trial/2026-12-20-load/README.md), the same 1080p flight went from 27.4 to 59.0 fps. Only two visits met the target in both series. Record desktop load alongside resolution and flock size before drawing conclusions from short flights.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

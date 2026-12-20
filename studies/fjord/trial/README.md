@@ -14,6 +14,8 @@ The [19 December playback record](2026-12-19/README.md) compares two versions of
 
 The [20 December record](2026-12-20/README.md) follows the [filmed launches](#measure-the-filmed-flights) and the same evening after a minute of steering. It includes [first pictures](2026-12-20/README.md#first-picture) and [the time gap between panels](2026-12-20/README.md#are-the-panels-showing-the-same-moment). [Rebuild the tables](2026-12-20/README.md#repeat) from the readings for 52 live visits.
 
+The [repeat on a busy desktop](2026-12-20-load/README.md) pairs 23 short visits with [Linux pressure readings](2026-12-20-load/README.md#what-was-measured) for CPU, memory and I/O.
+
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.
