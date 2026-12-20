@@ -220,7 +220,7 @@ impl Flock {
             grid.peak = 0;
             // Once airborne, index the point each bird is approaching.
             // Opposing streams then see one another before they overlap.
-            grid.lead = LOOK_AHEAD;
+            grid.projected = Some(vec![[0.; 3]; count]);
         }
         // Leave room for the entire bank, even at a turn. Shorten the route
         // for a wider bank without changing the speed along the route.
@@ -606,9 +606,10 @@ impl Bird {
 // axis keep all 27 probes distinct. Distance rejects far-away aliases.
 struct Grid {
     side: usize,
-    lead: f32,
     ends: Vec<u32>,
     ids: Vec<u32>,
+    // In bucket order, parallel to ids. Only the rising flock looks ahead.
+    projected: Option<Vec<Vector>>,
     round: u64,
     peak: usize,
 }
@@ -621,9 +622,9 @@ impl Grid {
     fn new(count: usize, side: usize) -> Self {
         Self {
             side,
-            lead: 0.,
             ends: vec![0; side.pow(3) + 1],
             ids: vec![0; count],
+            projected: None,
             round: 0,
             peak: 0,
         }
@@ -634,11 +635,19 @@ impl Grid {
         x + self.side * (y + self.side * z)
     }
 
-    fn location(&self, bird: Bird) -> [i32; 3] {
-        if self.lead == 0. {
-            cell(bird.position)
+    fn lead(&self) -> f32 {
+        if self.projected.is_some() {
+            LOOK_AHEAD
         } else {
-            cell(add_scaled(bird.position, bird.velocity, self.lead))
+            0.
+        }
+    }
+
+    fn project(&self, bird: Bird) -> Vector {
+        if self.projected.is_some() {
+            add_scaled(bird.position, bird.velocity, LOOK_AHEAD)
+        } else {
+            bird.position
         }
     }
 
@@ -646,7 +655,7 @@ impl Grid {
         self.round = round;
         self.ends.fill(0);
         for bird in birds {
-            let slot = self.slot(self.location(*bird));
+            let slot = self.slot(cell(self.project(*bird)));
             self.ends[slot + 1] += 1;
         }
         // Counting sort packs each bucket in identity order. Start offsets
@@ -660,9 +669,13 @@ impl Grid {
             total += count;
         }
         for (id, bird) in birds.iter().enumerate() {
-            let slot = self.slot(self.location(*bird));
+            let centre = self.project(*bird);
+            let slot = self.slot(cell(centre));
             let end = &mut self.ends[slot + 1];
             self.ids[*end as usize] = id as u32;
+            if let Some(projected) = &mut self.projected {
+                projected[*end as usize] = centre;
+            }
             *end += 1;
         }
     }
@@ -701,13 +714,37 @@ impl Grid {
     // Counting sort packs consecutive x cells together. Walk one slice
     // unless the row wraps or a bucket might need a rotating sample.
     // Keep the three cells in the same order on both paths.
-    fn visit_row(&self, [x, y, z]: [i32; 3], id: usize, mut visit: impl FnMut(usize)) {
+    fn visit_row(
+        &self,
+        [x, y, z]: [i32; 3],
+        id: usize,
+        centre: Vector,
+        mut visit: impl FnMut(usize),
+    ) {
         let first = self.slot([x - 1, y, z]);
         let last = self.slot([x + 1, y, z]);
         if first < last && self.peak <= BUCKET_LIMIT {
-            for &other in &self.ids[self.ends[first] as usize..self.ends[last + 1] as usize] {
-                if other as usize != id {
-                    visit(other as usize);
+            let range = self.ends[first] as usize..self.ends[last + 1] as usize;
+            let ids = &self.ids[range.clone()];
+            if let Some(projected) = &self.projected {
+                // Reject distant points before fetching the whole bird. Two
+                // separately rounded projections can disagree with relative
+                // motion at the boundary. Allow for both birds' travel near
+                // the origin. observe() still applies the exact sight test.
+                let reach = SIGHT + 2. * MAX_SPEED * LOOK_AHEAD;
+                let extent = centre.into_iter().map(f32::abs).fold(reach, f32::max);
+                let radius_sq = (SIGHT + 8. * f32::EPSILON * extent).powi(2);
+                for (&other, &point) in ids.iter().zip(&projected[range]) {
+                    let delta = difference(point, centre);
+                    if dot(delta, delta) < radius_sq && other as usize != id {
+                        visit(other as usize);
+                    }
+                }
+            } else {
+                for &other in ids {
+                    if other as usize != id {
+                        visit(other as usize);
+                    }
                 }
             }
         } else {
@@ -719,12 +756,13 @@ impl Grid {
 
     fn neighbours(&self, birds: &[Bird], id: usize, spacing: f32) -> Neighbours {
         let bird = birds[id];
-        let [x, y, z] = self.location(bird);
+        let centre = self.project(bird);
+        let [x, y, z] = cell(centre);
         let mut local = Neighbours::default();
         for k in z - 1..=z + 1 {
             for j in y - 1..=y + 1 {
-                self.visit_row([x, j, k], id, |other| {
-                    local.observe(bird, birds[other], spacing, self.lead, id < other);
+                self.visit_row([x, j, k], id, centre, |other| {
+                    local.observe(bird, birds[other], spacing, self.lead(), id < other);
                 });
             }
         }
@@ -903,7 +941,7 @@ mod tests {
                 let mut all = Neighbours::default();
                 for (j, &other) in birds.iter().enumerate() {
                     if i != j {
-                        all.observe(bird, other, spacing, flock.grid.lead, i < j);
+                        all.observe(bird, other, spacing, flock.grid.lead(), i < j);
                     }
                 }
                 let actual = flock.grid.neighbours(&birds, i, spacing).steering(0.75);
@@ -929,8 +967,74 @@ mod tests {
                     grid.sample(grid.bucket([i, y, z]), id, |other| expected.push(other));
                 }
                 let mut actual = Vec::new();
-                grid.visit_row([x, y, z], id, |other| actual.push(other));
+                grid.visit_row([x, y, z], id, bird.position, |other| actual.push(other));
                 assert_eq!(actual, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn a_projected_row_rejects_distant_birds_but_keeps_a_rounded_neighbour() {
+        let mut flock = Flock::rising(3, 1).unwrap();
+        let mut birds = [bird(132., 0.), bird(135.5, 0.), bird(137.25, 0.)];
+        birds[0].velocity[0] = 8.;
+        birds[1].velocity[0] = 10.499_999;
+        birds[2].velocity[0] = 8.;
+        let grid = &mut flock.grid;
+        grid.index(&birds, 0);
+        let projected = birds.map(|b| grid.project(b));
+        // Separately rounded positions put the second bird exactly on the
+        // boundary. Its relative motion puts it just inside the radius.
+        assert_eq!(projected[1][0] - projected[0][0], SIGHT);
+        let mut expected = Neighbours::default();
+        expected.observe(birds[0], birds[1], RISING_SPACING, grid.lead(), true);
+        assert!(expected.weight > 0.);
+        let mut seen = Vec::new();
+        grid.visit_row(cell(projected[0]), 0, projected[0], |other| {
+            seen.push(other)
+        });
+        assert_eq!(seen, [1]);
+        assert_eq!(
+            grid.neighbours(&birds, 0, RISING_SPACING).steering(0.18),
+            expected.steering(0.18)
+        );
+    }
+
+    #[test]
+    fn projected_rows_match_individual_buckets_on_every_refresh() {
+        for (count, seed) in [(0, 0), (1, 1), (197, 7), (2048, 9801)] {
+            let mut flock = Flock::rising(count, seed).unwrap();
+            for tick in 0..5 {
+                // End with a crowded bucket that needs a rotating sample.
+                if count > BUCKET_LIMIT && tick == 4 {
+                    flock.current[..=BUCKET_LIMIT].fill(bird(-10., 3.));
+                }
+                flock.step([-1., 2., 0.]);
+                let grid = &flock.grid;
+                let birds = flock.previous();
+                for (id, &bird) in birds.iter().enumerate() {
+                    let [x, y, z] = cell(add_scaled(bird.position, bird.velocity, LOOK_AHEAD));
+                    let mut expected = Neighbours::default();
+                    for k in z - 1..=z + 1 {
+                        for j in y - 1..=y + 1 {
+                            for i in x - 1..=x + 1 {
+                                grid.sample(grid.bucket([i, j, k]), id, |other| {
+                                    expected.observe(
+                                        bird,
+                                        birds[other],
+                                        RISING_SPACING,
+                                        LOOK_AHEAD,
+                                        id < other,
+                                    );
+                                });
+                            }
+                        }
+                    }
+                    assert_eq!(
+                        flock.steering[id].map(f32::to_bits),
+                        expected.steering(0.18).map(f32::to_bits)
+                    );
+                }
             }
         }
     }
