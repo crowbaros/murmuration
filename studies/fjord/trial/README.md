@@ -49,6 +49,30 @@ cmp "$RUN/flight.csv" "$RUN/checked.csv"
 
 Each row gives the time in seconds since launch. Compare the matching images in `whole` and `panels`. Both use the same portrait area, so a difference in framing cannot hide a join. The PNGs show offline rendering. Use the [live trial](inlet.py) to check presentation timing.
 
+### Measure the filmed flights
+
+Use `--take` to start the live player with the flock, seed, weather and timing of a [recording](../native/evidence/flight/2026-12-19-return/README.md). The birds steer throughout the lead-in. Starting at the cut would put different birds in front of the camera.
+
+| Take | Lead-in | Measured flight | Steering birds | Spectacles |
+| --- | ---: | ---: | ---: | --- |
+| `headland` | 13 s | 28 s | 8,192 | Off |
+| `split` | 4 s | 28 s | 2,048 | Off |
+| `crow` | 0 s | 72 s | 2,048 | The Great Crow |
+| `evening` | 0 s | 20 min | 2,048 | Scheduled |
+| `open` | 0 s | 20 min | 2,048 | Off |
+
+The report covers the full takes. The shorter headland excerpt begins 11 seconds into the measured turn. The Great Crow excerpt begins nine seconds into `crow`.
+
+```bash
+python3 inlet.py "$PLAYER" "$PACK" "$RUN/turn" --take headland --layout uhd
+python3 inlet.py "$PLAYER" "$PACK" "$RUN/shore" --take headland --layout uhd --locked
+python3 inlet_report.py "$RUN/timing" "$RUN/turn" "$RUN/shore" --archive
+```
+
+Change `--layout` to `pair` for two virtual 4K outputs. For a separate visual check add `--views` to sample the first output during playback. These grabs can disturb timing. The [offline comparison](#follow-a-turn-across-displays) captures exact frames.
+
+The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.
+
 ### How much the flock moves between pictures
 
 The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.

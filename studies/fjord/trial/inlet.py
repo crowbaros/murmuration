@@ -1,4 +1,4 @@
-"""Measure a native Fjord visit on private Sway outputs with a fresh weather clock."""
+"""Measure a native Fjord visit or a recorded flight on private Sway outputs."""
 
 import argparse
 import csv
@@ -15,6 +15,7 @@ from measure import baseline, sensors, wayland
 from opening import snapshot
 from playback import prepared
 from report import live_sensors
+from shots import FLOCK_TAKES
 from windows import LAYOUTS, configure, review
 
 # Seconds from the start of the measured stretch. Both visits use the same list.
@@ -43,36 +44,42 @@ def process_counters(pid):
     return ticks / os.sysconf("SC_CLK_TCK"), int(peak[1])
 
 
+def launch(args):
+    if args.take:
+        flight = FLOCK_TAKES[args.take].launch()
+    else:
+        flight = [
+            "--flock",
+            str(args.flock),
+            "--seed",
+            "9801",
+            "--moment",
+            str(args.moment - args.warmup),
+        ]
+    flight.extend(["--span", "--adaptive", "--fps", str(args.cap), "--stats"])
+    if not args.take and args.natural:
+        flight.append("--natural")
+    if args.locked:
+        flight.append("--locked")
+    return flight
+
+
 def visit(args, env, runtime, modes):
     folder = args.output
     log = folder / "runtime.log"
     timings = folder / "windows.csv"
     feedback = folder / "feedback.csv"
-    flight = [
-        "--flock",
-        str(args.flock),
-        "--seed",
-        "9801",
-        "--moment",
-        str(args.moment - args.warmup),
-        "--span",
-        "--adaptive",
-        "--fps",
-        str(args.cap),
-        "--stats",
-    ]
-    if args.natural:
-        flight.append("--natural")
-    if args.locked:
-        flight.append("--locked")
+    flight = launch(args)
+    # A recorded take uses the inlet wind or a steady front, without a
+    # persistent weather clock. The usual visit still exercises persistence.
+    state = None if args.take else runtime / "weather"
     cmd = [
         args.binary,
         "watch",
         "--pack",
         args.pack,
         *flight,
-        "--state",
-        runtime / "weather",
+        *(["--state", state] if state else []),
         "--timings",
         timings,
         "--feedback",
@@ -81,7 +88,8 @@ def visit(args, env, runtime, modes):
     if args.sensors:
         baseline(folder, args.baseline)
     requests = {i: [] for i in range(args.warmup + args.seconds)}
-    for name, target in VIEWS.items():
+    poses = FLOCK_TAKES[args.take].poses if args.take else ()
+    for name, target in poses or VIEWS.items():
         if args.views and target < args.seconds:
             requests[args.warmup + int(target)].append((target, name))
     captures = {}
@@ -150,8 +158,10 @@ def visit(args, env, runtime, modes):
                 raise RuntimeError("Escape did not end the visit cleanly")
         finally:
             wayland.stop(player)
-    (state,) = (runtime / "weather").glob("*.json")
-    saved = json.loads(state.read_bytes())
+    weather_steps = None
+    if state:
+        (saved,) = state.glob("*.json")
+        weather_steps = json.loads(saved.read_bytes())["clock"]["simulation_steps"]
     text = log.read_text()
     ticks = [
         int(tick) for tick in re.findall(rf"steering={args.flock} tick=(\d+)", text)
@@ -174,23 +184,28 @@ def visit(args, env, runtime, modes):
         "flight": flight,
         "pipelines": prepared(text),
         "last_reported_tick": ticks[-1],
-        "weather_steps": saved["clock"]["simulation_steps"],
+        "weather_steps": weather_steps,
         "captures_s": captures,
         "panels": panels,
         **(live_sensors(folder, args.warmup, args.seconds) if args.sensors else {}),
     }
 
 
-def main():
+def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["binary", "pack", "output"]:
         parser.add_argument(name, type=Path)
     parser.add_argument("--layout", choices=LAYOUTS, default="uhd")
-    parser.add_argument("--warmup", type=int, default=60)
-    parser.add_argument("--seconds", type=int, default=1200)
+    parser.add_argument(
+        "--take",
+        choices=FLOCK_TAKES,
+        help="Use the filmed launch, lead-in and duration",
+    )
+    parser.add_argument("--warmup", type=int)
+    parser.add_argument("--seconds", type=int)
     parser.add_argument("--baseline", type=int, default=60)
-    parser.add_argument("--moment", type=float, default=165900)
-    parser.add_argument("--flock", type=int, default=2048)
+    parser.add_argument("--moment", type=float)
+    parser.add_argument("--flock", type=int)
     parser.add_argument("--cap", type=int, default=60)
     parser.add_argument("--natural", action="store_true")
     parser.add_argument("--locked", action="store_true")
@@ -200,10 +215,31 @@ def main():
     parser.add_argument(
         "--sensors", action="store_true", help="Use nvidia-smi on GPU 0"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.take:
+        if args.natural or any(
+            v is not None for v in (args.moment, args.flock, args.warmup, args.seconds)
+        ):
+            parser.error(
+                "--take sets the moment, flock, warmup, duration and spectacle schedule"
+            )
+        take = FLOCK_TAKES[args.take]
+        args.moment = take.moment + take.at + take.lead
+        args.warmup, args.seconds = take.lead, take.seconds
+        args.flock = take.flock
+    else:
+        args.moment = 165900 if args.moment is None else args.moment
+        args.warmup = 60 if args.warmup is None else args.warmup
+        args.seconds = 1200 if args.seconds is None else args.seconds
+        args.flock = 2048 if args.flock is None else args.flock
     if args.warmup < 0 or args.seconds < 2 or args.baseline <= 0:
         parser.error("Invalid duration")
     args.binary = args.binary.resolve()
+    return args
+
+
+def main():
+    args = options()
     args.output.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

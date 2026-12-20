@@ -7,10 +7,22 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-from flight_panels import FLIGHTS, PANELS, command, pictures, survey
+from flight_panels import FLIGHTS, PANELS, command, pictures, samples, survey
+from shots import FlockTake
 
 
 class FlightPanels(unittest.TestCase):
+    def test_sample_times_cannot_be_rounded_or_overwrite_another_capture(self):
+        for poses in [
+            (("turn", 1.25),),
+            (("turn", -1),),
+            (("turn", 28),),
+            (("turn", 2), ("return", 2)),
+            (("turn", 2), ("turn", 3)),
+        ]:
+            with self.subTest(poses=poses), self.assertRaises(ValueError):
+                samples(FlockTake(691, 28, lead=4, poses=poses))
+
     def test_whole_canvas_has_the_same_director_as_the_panels(self):
         for flight in FLIGHTS:
             for locked in (False, True):
@@ -80,7 +92,7 @@ class FlightPanels(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as root,
             patch.dict(PANELS, {"dual": desk}, clear=True),
-            patch.dict(FLIGHTS, {"flight": (2, {1: "turn"}, "")}, clear=True),
+            patch.dict(FLIGHTS, {"flight": (2, {1: "turn"})}, clear=True),
         ):
             args = Namespace(output=Path(root), check_only=True)
             image = np.zeros((8, 20, 3), dtype=np.uint8)

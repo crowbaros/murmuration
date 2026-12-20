@@ -1,11 +1,92 @@
+import io
 import json
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
+from flight_panels import command
+from inlet import launch, options
 from inlet_report import report
 from report import rows
+
+
+class FilmTiming(unittest.TestCase):
+    def visit(self, *flags):
+        return options(["player", "pack", "output", *flags])
+
+    def test_default_still_starts_a_minute_before_the_measured_evening(self):
+        args = self.visit()
+        self.assertEqual((args.moment, args.warmup, args.seconds), (165900, 60, 1200))
+        self.assertEqual(
+            launch(args),
+            [
+                "--flock",
+                "2048",
+                "--seed",
+                "9801",
+                "--moment",
+                "165840",
+                "--span",
+                "--adaptive",
+                "--fps",
+                "60",
+                "--stats",
+            ],
+        )
+        self.assertIsNone(args.take)
+
+    def test_launch_and_steering_match_the_display_comparisons(self):
+        for name, start, lead, length in [
+            ("headland", 383754, 13, 28),
+            ("split", 383604, 4, 28),
+            ("crow", 676.6, 0, 72),
+        ]:
+            args = self.visit("--take", name, "--cap", "30", "--locked")
+            self.assertEqual(
+                (args.moment, args.warmup, args.seconds), (start, lead, length)
+            )
+            record = command(name, "dual", True, True)
+            live = launch(args)
+            for option in (
+                "--flock",
+                "--seed",
+                "--moment",
+                "--weather",
+                "--at",
+                "--cue",
+            ):
+                self.assertEqual(option in record, option in live)
+                if option in live:
+                    self.assertEqual(
+                        live[live.index(option) + 1], record[record.index(option) + 1]
+                    )
+            self.assertEqual("--natural" in live, name != "crow")
+            self.assertEqual(live[live.index("--fps") + 1], "30")
+            self.assertIn("--locked", live)
+
+    def test_compare_both_films_from_the_same_initial_frame(self):
+        for name in ("evening", "open"):
+            args = self.visit("--take", name)
+            self.assertEqual(
+                (args.moment, args.warmup, args.seconds), (165900, 0, 1200)
+            )
+            flight = launch(args)
+            self.assertEqual("--natural" in flight, name == "open")
+            self.assertNotIn("--weather", flight)
+            self.assertNotIn("--state", flight)
+
+    def test_a_named_take_owns_its_time_and_cast(self):
+        for option in (
+            ["--moment", "900"],
+            ["--seconds", "15"],
+            ["--warmup", "5"],
+            ["--flock", "512"],
+            ["--natural"],
+        ):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                self.visit("--take", "crow", *option)
 
 
 class InletReport(unittest.TestCase):

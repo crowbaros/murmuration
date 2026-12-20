@@ -9,28 +9,26 @@ import cv2 as cv
 import numpy as np
 
 from frames import read_frames
-from shots import PANELS
+from shots import FLOCK_TAKES, PANELS
 from walls import compare
 
+
 # Record from launch. A seek would start a different flock at the chosen time.
-# Each entry gives the recording rate, zero-based frames and launch options.
-FLIGHTS = {
-    "headland": (
-        2,
-        {65: "crest"},
-        "--moment 383741 --seed 1 --flock 8192 --weather clearing --natural",
-    ),
-    "split": (
-        1,
-        {15: "split", 27: "rejoin"},
-        "--moment 383600 --seed 9801 --flock 2048 --weather clearing --natural",
-    ),
-    "crow": (
-        1,
-        {16: "gather", 24: "bill"},
-        "--moment 691 --cue great --at -14.4 --seed 9801 --flock 2048",
-    ),
-}
+def samples(take):
+    # The crest falls halfway between whole seconds.
+    rate = 2 if any(t % 1 for _, t in take.poses) else 1
+    marks = {}
+    for name, t in take.poses:
+        frame = (take.lead + t) * rate
+        if not 0 <= t < take.seconds or frame % 1:
+            raise ValueError(f"No recorded frame for {name} at {t} s")
+        if frame in marks or name in marks.values():
+            raise ValueError(f"Duplicate capture for {name} at {t} s")
+        marks[int(frame)] = name
+    return rate, marks
+
+
+FLIGHTS = {name: samples(take) for name, take in FLOCK_TAKES.items() if take.poses}
 
 
 def rectangle(panel):
@@ -40,7 +38,7 @@ def rectangle(panel):
 
 def command(flight, layout, locked, tiled):
     (width, height), panels = PANELS[layout]
-    rate, marks, flags = FLIGHTS[flight]
+    rate, marks = FLIGHTS[flight]
     focus = panels[1 if layout == "triple" else 0]
     args = [
         "--size",
@@ -49,7 +47,7 @@ def command(flight, layout, locked, tiled):
         str(rate),
         "--frames",
         str(max(marks) + 1),
-        *flags.split(),
+        *FLOCK_TAKES[flight].launch(),
         "--portrait-area",
         rectangle(focus),
     ]
@@ -62,7 +60,7 @@ def command(flight, layout, locked, tiled):
 
 def pictures(args, flight, layout, locked, tiled):
     size, _ = PANELS[layout]
-    _, marks, _ = FLIGHTS[flight]
+    _, marks = FLIGHTS[flight]
     folder = args.output / ("panels" if tiled else "whole")
     suffix = "-shore" if locked else ""
     paths = {name: folder / f"{name}-{layout}{suffix}.png" for name in marks.values()}
@@ -86,7 +84,7 @@ def picture(path):
 
 def survey(args):
     for layout, (size, panels) in PANELS.items():
-        for flight, (rate, marks, _) in FLIGHTS.items():
+        for flight, (rate, marks) in FLIGHTS.items():
             for locked in (False, True):
                 whole = pictures(args, flight, layout, locked, False)
                 tiled = pictures(args, flight, layout, locked, True)
