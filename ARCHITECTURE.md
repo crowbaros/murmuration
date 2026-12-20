@@ -58,6 +58,8 @@ The [native player](studies/fjord/native/README.md#a-steering-flock) starts a lo
 
 Each bird has its own cruising pace and wing rhythm. Faster birds aim a few metres higher and farther out over the water at launch. These offsets turn with the lanes, leaving a loose edge on the crest. In smaller flocks the lanes draw closer together through the bend and open again on the crossing. A few slower birds range farther from their lanes.
 
+A [desktop idle session](#desktop-idle-session-v1) uses the calendar at launch to vary the steering flock. Add the number of whole minutes since 1 January 2026 UTC to the world seed, wrapping at 32 bits. Do this once, before applying gentle speed. A new visit can open on the other shore. Every panel follows the same birds for the rest of the visit. The weather still belongs to the original world seed. Directed flights and standalone playback keep the chosen seed for both.
+
 The seed picks an opening direction and the pace of later visits. After the first crossing, two slow changes in pace vary the intervals between turns. Starting 48 seconds into the flight, the feeding ground ranges farther across the inlet. The bank can swing behind the cape or come low across the eastern reach. The same seed chooses whether the first long crossing starts with a climb or a dive. Lane velocities include the change of course as the turns shorten.
 
 On a low crossing the outer birds can catch rising air above the sheltered stream. A bird's position in the slope of the updraft determines how long it stays aloft. The low stream flattens above the water, with more room to pull up in a downdraft. Both streams follow the same flight limits throughout.

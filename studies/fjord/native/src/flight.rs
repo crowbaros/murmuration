@@ -18,9 +18,27 @@ pub struct Flight {
 
 impl Flight {
     pub fn new(options: &Options, world: &World, limit: u32) -> Result<Self> {
+        Self::with_clock(options, world, limit, epoch)
+    }
+
+    fn with_clock(
+        options: &Options,
+        world: &World,
+        limit: u32,
+        clock: impl FnOnce() -> f64,
+    ) -> Result<Self> {
         let schedule = world.schedule()?;
+        let mut flock_seed = options.seed;
         let mut moment = if options.task == Task::Watch && options.cue.is_none() {
-            epoch() * rate(options.gentle)
+            let now = clock();
+            if options.desktop_v1 {
+                // Choose the bank once per visit. A restart in the same calendar
+                // minute keeps its course, even if the new visit is gentler.
+                // Leave the sky, other flights and weather checkpoint on their seed.
+                let minute = (now / 60.).floor() as i64;
+                flock_seed = flock_seed.wrapping_add(minute as u32);
+            }
+            now * rate(options.gentle)
         } else {
             691.
         };
@@ -58,7 +76,7 @@ impl Flight {
             detail: options.detail,
             shot,
             schedule,
-            bank: crate::live::Bank::new(options.flock, options.seed, options.task == Task::Watch)?,
+            bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
             start: Instant::now(),
             paused: options.paused,
             weather: options.weather.map(crate::season::Front::sample),
@@ -175,6 +193,57 @@ fn rate(gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn desktop_returns_can_start_on_either_shore_of_the_same_world() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut desktop = Options::try_parse_from(["fjord", "watch", "--desktop-v1"]).unwrap();
+        desktop.natural = true;
+        desktop.flock = 2048;
+        let visit = |options: &Options, now| {
+            let mut flight = Flight::with_clock(options, &world, 8192, || now).unwrap();
+            let picture = flight.picture([1920, 1080], 0.);
+            assert_eq!(picture.seed, 9801);
+            let scene = flight.scene(&world, &picture).unwrap();
+            assert!(!flight.instances().is_empty());
+            (
+                scene.common["uGather"][0].as_f64().unwrap(),
+                flight.instances().to_vec(),
+            )
+        };
+        let (west, first) = visit(&desktop, 383_600.);
+        let (east, later) = visit(&desktop, 383_720.);
+        assert!(
+            (west - east).abs() > 20.,
+            "the two banks began at {west} and {east} m"
+        );
+        assert!(first != later);
+        assert!(first == visit(&desktop, 383_639.9).1);
+        desktop.gentle = true;
+        desktop.locked = true;
+        assert!(first == visit(&desktop, 383_600.).1);
+
+        let preview =
+            Options::try_parse_from(["fjord", "watch", "--flock", "2048", "--natural"]).unwrap();
+        assert!(visit(&preview, 383_600.).1 == visit(&preview, 383_720.).1);
+    }
+
+    #[test]
+    fn an_open_desktop_flight_keeps_its_bank_across_the_minute() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut desktop = Options::try_parse_from(["fjord", "watch", "--desktop-v1"]).unwrap();
+        desktop.natural = true;
+        desktop.flock = 1024;
+        let mut flight = Flight::with_clock(&desktop, &world, 8192, || 383_639.95).unwrap();
+        let mut sample = |elapsed| {
+            let picture = flight.picture([1920, 1080], elapsed);
+            let scene = flight.scene(&world, &picture).unwrap();
+            scene.flocks.last().unwrap()["uSeed"][0].as_u64().unwrap()
+        };
+        assert_eq!(sample(0.), 9801 + 6393);
+        assert_eq!(sample(0.1), 9801 + 6393);
+        assert_eq!(flight.steering_tick(), 6);
+    }
 
     #[test]
     fn changing_comfort_during_a_paused_stillness_keeps_every_pose() {
