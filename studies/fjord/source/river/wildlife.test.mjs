@@ -10,6 +10,15 @@ const tracks = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength
 const blue = 691
 const cameo = screening('encounter', blue, 9801)
 
+test('the low bank leaves sky above the returning birds', () => {
+  for (let t = 24; t <= 40; t += 0.25) {
+    const shot = score(383600 + t, 1920, 1080, { natural: true })
+    const [, y, , h] = shot.common.uWorld
+    assert.ok(y - h / 2 < 0.275, `lost the sky above the return at ${t}`)
+    assert.ok(y + h / 2 > 0.855, `lost the water under the low bank at ${t}`)
+  }
+})
+
 test('a climbing group leaves room for the far bank to turn past the waterfall', () => {
   let previous
   for (let t = 62; t <= 106; t += 0.25) {

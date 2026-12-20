@@ -89,11 +89,18 @@ function trip(t, events, ratio, groups, sky, compact) {
   for (const e of events) {
     const q = t - e.at
     if (e.motif === 'free' && !e.first) {
-      const interest = e.scale * (e.anchor ? 0.51 : 0.392) * hill(q, -37, -8, 12, 41)
+      const pass = hill(q, -37, -8, 12, 41)
+      const interest = e.scale * (e.anchor ? 0.51 : 0.392) * pass
       const lead = (e.shore ?? 1) * (0.085 + 0.316 * Math.tanh(q * 0.074))
       x = mix(x, lead, interest)
       const height = 0.481 - 0.09 * (e.climb ?? 0)
       y = mix(y, height, interest)
+      if (e.anchor && !e.cue && e.climb < 0) {
+        // A falling bank can cross beneath a second stream. Let the
+        // lens open with the descent while the camera still follows it.
+        const drop = ease(0.18, 0.86, -e.climb) * (1 - ease(1.78, 2.6, ratio))
+        zoom = mix(zoom, settle(zoom, 0, 1.52, 0.12), pass * drop)
+      }
     } else {
       shore = absorb(shore, hill(q, -49, -17, 13, 56))
     }
