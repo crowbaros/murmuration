@@ -1,9 +1,15 @@
-vec3 glint(vec2 p, vec2 slope, float rough) {
+vec4 glint(vec2 p, vec2 slope, float rough, float range) {
     float h = p.y - horizon;
     vec3 n = normalize(vec3(slope, 1.));
     vec3 incident = normalize(vec3(p.x, lens, -h));
     vec3 beam = reflect(incident, n);
     vec2 q = vec2(0., horizon) + lens * vec2(beam.x, -max(.0001, beam.z)) / beam.y;
+    // The shared silhouette has no depth channel. Take the low
+    // reflections at the inlet bank and the high ones at the far bank.
+    // The eye, wave and reflected ray then give the bird's screen position.
+    float depth = mix(545., 695., smoothstep(.074, .22, horizon - q.y));
+    float crossing = sat(range / max(1., depth - parallax(depth).y));
+    vec2 projected = riverAt(mix(q, p, crossing));
     float lit = smoothstep(.012, .069, horizon - q.y);
     q.y = min(q.y, .724);
     vec2 ref = .5 + (q - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
@@ -39,12 +45,12 @@ vec3 glint(vec2 p, vec2 slope, float rough) {
     c += valley * reflection * vec3(.177, .112, .076) * (.69 + uLight.x);
     c = mix(c * .421, c, lit);
     c += vec3(.015, .037, .063) * .126;
-    vec2 projected = riverAt(q + vec2(0., 2. * eye.z * lens / 695.));
+    float shade = 0.;
     if (all(greaterThan(projected, vec2(.0))) && all(lessThan(projected, vec2(1.)))) {
-        float shade = textureLod(uFlock, projected, 1.73 + pitch() * .56).a;
-        c *= 1. - .66 * shade * (1. - uInversion.y);
+        shade = textureLod(uFlock, projected, 1.27 + pitch() * .57).a;
+        shade *= smoothstep(.0, .016, beam.z) * (1. - smoothstep(.77, 1., crossing));
     }
-    return c;
+    return vec4(c, shade);
 }
 float rings(vec2 p, vec2 slope) {
     if (uInversion.y < .001 || p.y < .775 || p.y > .959 || abs(p.x) > .91) return 0.;
@@ -242,6 +248,7 @@ vec3 lake(vec2 p, vec3 base) {
     vec2 normal = vec2(0.);
     vec3 c = base;
     float dark = 0.;
+    float flock = 0.;
     vec3 stone = vec3(.0);
     vec4 channel = vec4(0.);
     float shelter = 0.;
@@ -350,9 +357,11 @@ vec3 lake(vec2 p, vec3 base) {
                     stone += textureLod(uMirrors, ref, 1.92 + pitch() * .6).gba / 7.;
                 }
             }
-            vec3 ray = glint(p, slope, rough);
-            total += ray * ray;
+            vec4 ray = glint(p, slope, rough, seaLevel * lens / h);
+            total += ray.rgb * ray.rgb;
+            flock += ray.a / 7.;
         }
+        flock *= 1. - uInversion.y;
         vec3 radiance = sqrt(total / 7.);
         float skyWeight = (.58 + .236 * near + .141 * coastShadow) * influence;
         c = mix(base * (1. - .683 * coastShadow), radiance, skyWeight);
@@ -380,6 +389,8 @@ vec3 lake(vec2 p, vec3 base) {
     vec3 sky = mix(vec3(.401, .517, .672), vec3(.154, .216, .332), uLight.y);
     lakeLight = mix(lakeLight, sky * (.31 + .74 * facets), max(.0, broken));
     lakeLight *= 1. + .82 * min(.0, broken);
+    // Interrupt the strip of reflected light as well as the dark water.
+    lakeLight *= 1. - .74 * (1. - exp(-1.91 * flock));
     if (uFalls.w > .0) {
         float passage = behindRiver(1330.);
         float gap = bell((uFalls.x + p.x * (-uFalls.y) / lens) / 229.);

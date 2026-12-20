@@ -67,14 +67,14 @@ def check_stroke(binary, pack):
 
 
 def check_moonlight(binary, pack):
-    """A few outer feathers take light as the bank turns over dark rock."""
+    """Look for light on a few wings and a broken reflection underneath."""
     crop = [
         "--size",
         "1920x1080",
         "--panels",
-        "680x288+632+428",
+        "680x640+632+428",
         "--panel-size",
-        "680x288",
+        "680x640",
         "--fps",
         "1",
         "--frames",
@@ -92,14 +92,22 @@ def check_moonlight(binary, pack):
             [binary, "record", "--pack", pack, "--flock", str(count), *crop],
             timeout=90,
         )
-        return np.frombuffer(data, np.uint8).reshape(26, 288, 680, 4)[..., :3]
+        return np.frombuffer(data, np.uint8).reshape(26, 640, 680, 4)[..., 1].copy()
 
-    delta = record(2048).astype(np.int16) - record(0)
-    bright = np.count_nonzero(delta[..., 1] > 7, axis=(1, 2))
-    dark = np.count_nonzero(delta[..., 1] < -7, axis=(1, 2))
-    print("Moonlit wing pixels by second", bright, "peak change", delta.max())
+    delta = np.subtract(record(2048), record(0), dtype=np.int16)
+    flight = delta[:, :288]
+    bright = np.count_nonzero(flight > 7, axis=(1, 2))
+    dark = np.count_nonzero(flight < -7, axis=(1, 2))
+    print("Moonlit wing pixels by second", bright, "peak change", flight.max())
     assert not bright[0] and np.count_nonzero(bright[17:] > 4) >= 3
-    assert bright.sum() < 0.1 * dark.sum() and delta.max() < 96
+    assert bright.sum() < 0.1 * dark.sum() and flight.max() < 96
+
+    water = delta[:, 464:]
+    reflected = np.count_nonzero(water < -7, axis=(1, 2))
+    print("Reflected wing pixels by second", reflected)
+    assert np.count_nonzero(reflected[10:20] > 60) >= 6
+    assert reflected[:6].mean() < 0.1 * reflected[10:20].mean()
+    assert water.max() < 4
 
 
 def check_approach(trace, split):

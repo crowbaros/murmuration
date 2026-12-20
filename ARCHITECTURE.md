@@ -82,6 +82,8 @@ In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/s
 
 The outer feathers can catch the sun or Moon as a steering bird banks. Each shoulder presents a different angle to the light. The reflection follows the bird’s roll and fades under the same cloud cover that shades the water. The breast stays dark.
 
+On the [water](studies/fjord/source/river/lake.glsl), seven samples of the wave slope break up the flock’s reflection. Each reflected ray samples the shared silhouette before the water combines the sky and the bright path of the sun or Moon. The silhouette stores coverage without depth, so the water estimates the range from 545 metres for a low bank to 695 metres higher in the sky. Birds outside that view can be missing from the reflection.
+
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 
 The Witness and the spectacle banks follow authored paths. As most figures gather, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition.
