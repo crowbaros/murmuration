@@ -140,6 +140,13 @@ FLOCK_TAKES = {
         natural=True,
         poses=(("cloud", 64), ("summit", 93), ("high", 165)),
     ),
+    "clearing": FlockTake(
+        383600,
+        1200,
+        natural=True,
+        weather="clearing",
+        poses=(("approach", 631), ("arch", 638), ("tail", 645)),
+    ),
     "evening": FlockTake(165900, 1200),
     "open": FlockTake(165900, 1200, natural=True),
 }
