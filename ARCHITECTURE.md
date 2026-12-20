@@ -94,6 +94,8 @@ On the [water](studies/fjord/source/river/lake.glsl), seven samples of the wave 
 
 The Witness and the spectacle banks follow authored paths. As most figures gather, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition.
 
+On the rock the [perched Witness](studies/fjord/source/river/roost.vert) draws its lower belly up about 15 millimetres. The lift tapers away towards the breast and tail. The tips of the flank feathers hang over the legs. The shader adjusts the resting shape and surface normals before the bird breathes or shifts its weight. Its feet stay planted and it still unfolds into the same flying pose.
+
 On the approach to [The Great Crow](studies/fjord/source/river/great.glsl), some of the leading birds bend towards the steering flock. They keep their own depth. All panels use the same centre of the flock, including birds already fading from sight. The sideways pull is weaker than the vertical one so the leaders keep flying forward. They regain their original paths before the four-second hold.
 
 The steering birds wait until the incoming wing reaches the inlet, ten seconds before the peak. Over the next six seconds a diagonal sweep clears the lower birds and those nearest the incoming wing first. The fade takes about three quarters of a second per bird, varying with its movement through the sweep. The sweep combines launch order with height and position across the inlet. Every panel sees the same edge.
