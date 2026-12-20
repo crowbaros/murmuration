@@ -128,6 +128,8 @@ struct Route {
     fast: f64,
     shore: f64,
     westward: bool,
+    crossing: f64,
+    descent: f64,
 }
 
 impl Route {
@@ -138,6 +140,9 @@ impl Route {
             fast: 0.057 + 0.013 * f64::from(random.signed()),
             shore: 0.021 + 0.005 * f64::from(random.signed()),
             westward: random.signed() < 0.,
+            crossing: 0.029 + 0.005 * f64::from(random.signed()),
+            descent: (0.039 + 0.008 * f64::from(random.signed()))
+                .copysign(f64::from(random.signed())),
         }
     }
 
@@ -145,6 +150,45 @@ impl Route {
     // room to turn before the near headland hides the whole bank.
     fn start(&self) -> f32 {
         if self.westward { 0.32 } else { 0. }
+    }
+
+    // Once clear of the first turn, follow the feeding runs farther
+    // across the water. The birds lose height as they come closer to shore
+    // and can dive at any point in the crossing. Ease the feeding ground
+    // onto this longer course over 36 seconds.
+    fn forage(&self, seconds: f64, start: f32, coast: &mut Vector, course: &mut Vector) {
+        let t = seconds - 48.;
+        if t <= 0. {
+            return;
+        }
+        let a = (t / 36.).min(1.) as f32;
+        let weight = a * a * (3. - 2. * a);
+        let rate = a * (1. - a) / 6.;
+        let wave = |frequency: f64| {
+            let (value, slope) = (frequency * t).sin_cos();
+            (value as f32, (frequency * slope) as f32)
+        };
+        let (east, dx) = wave(if self.westward {
+            -self.crossing
+        } else {
+            self.crossing
+        });
+        let (near, dy) = wave(self.shore);
+        let (low, dz) = wave(self.descent);
+        // Shorten the local turns to leave room for the long crossing.
+        // Differentiate both the moving destination and the ease into it.
+        let shift = [
+            26. + 86. * east - 0.38 * coast[0] - 0.62 * start,
+            -72. * near - 0.42 * coast[1],
+            -9. - 34. * low - 11. * near,
+        ];
+        let velocity = [
+            86. * dx - 0.38 * course[0],
+            -72. * dy - 0.42 * course[1],
+            -34. * dz - 11. * dy,
+        ];
+        *coast = add_scaled(*coast, shift, weight);
+        *course = add_scaled(add_scaled(*course, velocity, weight), shift, rate);
     }
 }
 
@@ -393,17 +437,18 @@ impl Flock {
         } else {
             (1., 0., 0.)
         };
-        let coast = [
+        let mut coast = [
             x * start + direction * x * along * (1. - bend),
             y * (shore - away),
             ALTITUDE,
         ];
-        let course = [
+        let mut course = [
             direction * x * rate as f32 * dx * (1. - 2. * bend),
             y * rate as f32 * 1.4 * dy + y * drift,
             0.,
         ];
-        let turn = self.route.as_ref().map(|_| {
+        let turn = self.route.as_ref().map(|route| {
+            route.forage(seconds, x * start, &mut coast, &mut course);
             // Follow an ellipse through the bend. Flatten it on longer
             // routes so a small bank can still wheel sharply. The derivative
             // of its heading gives the angular velocity of the lanes.
@@ -420,8 +465,9 @@ impl Flock {
                 tuck: narrow * along.powi(2),
                 tuck_rate: 2. * narrow * along * dx * rate as f32,
                 coast,
+                low: ((ALTITUDE - coast[2]) / 53.).clamp(0., 1.),
                 side: direction * along,
-                outward: (dy + drift / (1.4 * rate as f32)).clamp(0., 1.),
+                outward: (course[1] / (y * 1.4 * rate as f32)).clamp(0., 1.),
             }
         });
         (coast, course, turn)
@@ -482,7 +528,7 @@ impl Flock {
             let target = add_scaled(course, correction, lane_gain);
             let [dx, dy, _] = difference(target, bird.velocity);
             let force = add_scaled(*social, limit([dx, dy, 0.], 18.), 0.32);
-            let force = add_scaled(force, [0., 0., lane[2]], 0.12);
+            let force = add_scaled(force, [0., 0., lane[2] + 3.5 * course[2]], 0.12);
             let wind = air.over_bank(bird.position);
             *next = bird.integrate(force, wind, wave, turn.as_ref(), gait.pace);
         };
@@ -516,6 +562,7 @@ struct Turn {
     tuck: f32,
     tuck_rate: f32,
     coast: Vector,
+    low: f32,
     side: f32,
     outward: f32,
 }
@@ -528,7 +575,7 @@ impl Turn {
         // the change in both reach and spread in the lane's velocity.
         let reach = 6. - 4. * self.tuck;
         let depth = depth + reach * pace;
-        let height = (height + reach * pace) * (1. - 0.30 * self.tuck);
+        let height = (height + reach * pace) * (1. - 0.30 * self.tuck) * (1. - 0.52 * self.low);
         let spread = 1. - 0.15 * self.tuck;
         let depth_rate = -self.tuck_rate * (0.15 * depth + 4. * pace * spread);
         let depth = depth * spread;
@@ -557,6 +604,15 @@ impl Turn {
         let pressure = ((exposure - 0.34) / 0.48).clamp(0., 1.);
         let branch = ((z + 5. + 0.05 * y + 1.5 * ripple) / 6.).clamp(-1., 1.);
         pressure * pressure * (3. - 2. * pressure) * branch
+    }
+
+    // A stream on the far side rides over the sheltered birds. The slope
+    // of the lift lets the higher birds hold it a little longer.
+    fn updraft(&self, position: Vector, crest: f32) -> f32 {
+        let [x, y, z] = difference(position, self.coast);
+        let bank = y + 0.23 * x + 0.41 * z + 5. * crest;
+        let edge = ((bank - 3.) / 22.).clamp(0., 1.);
+        self.low.powi(2) * edge.powi(2) * (3. - 2. * edge)
     }
 }
 
@@ -596,6 +652,7 @@ impl Bird {
         let crest = (x * 0.035 + y * 0.019 + wave[0]).sin();
         let swell = (x * 0.018 - y * 0.048 + wave[1]).sin();
         let mut level = ALTITUDE + 16. * crest + 11. * swell;
+        let mut clearance = 30.;
         let mut beat = speed;
         if let Some(turn) = turn {
             let lift = turn.lift(self.position, crest - swell);
@@ -606,15 +663,22 @@ impl Bird {
             // Near the inside of a bend, carry the high tail down and
             // out over the inlet before it stalls above the near shore.
             let shelter = ((turn.coast[1] - y) / 32.).clamp(0., 1.) * turn.side.powi(2);
-            let high = (self.position[2] - ALTITUDE - 3.).clamp(0., 20.) * shelter;
+            let high = (self.position[2] - turn.coast[2] - 3.).clamp(0., 20.) * shelter;
             level -= 0.8 * high;
             force[1] += 0.3 * high;
+            // The lower line follows the surface of the inlet. Keep
+            // the rolling lift but flatten the troughs above the water.
+            level = turn.coast[2] + (level - ALTITUDE) * (1. - 0.73 * turn.low);
+            level += (39. + 6. * swell) * turn.updraft(self.position, crest);
+            // Even at the bottom of a dive, leave at least a second
+            // and a half of sinking air in which to pull up.
+            clearance = (clearance - 21. * turn.low).max(-1.5 * wind[2]);
             // Work harder into a climb. A dive adds ground speed even as
             // the wings settle into a glide. Keep phase moving forward.
             beat = CRUISE + 0.25 * (speed - CRUISE) + 0.7 * self.velocity[2].clamp(-4., 4.);
             beat *= 1. + 0.13 * pace;
         }
-        force[2] += (level - z) * 0.14 + (30. - z).max(0.) * 0.8;
+        force[2] += (level - z) * 0.14 + (clearance - z).max(0.) * 0.8;
         let shear = 1.3 * (swell - 0.65 * crest);
         force = add_scaled(force, [-forward[1], forward[0], 0.], shear);
 
@@ -1443,6 +1507,75 @@ mod tests {
     }
 
     #[test]
+    fn the_bank_visits_open_water_and_returns_from_behind_the_cape() {
+        // Track the birds themselves. The camera stays on shore and no other
+        // flock or directed flight is needed to change their height or scale.
+        let mut flock = Flock::rising(48, 9801).unwrap();
+        let (mut low, mut east, mut quiet, mut longest) = (0, 0, 0, 0);
+        for _ in 0..600 {
+            for _ in 0..HZ {
+                flock.step(CALM);
+            }
+            let mut below = 0;
+            let mut across = 0;
+            let mut out = 0;
+            for bird in flock.birds() {
+                let [x, y, z] = add_scaled(BANK_ORIGIN, bird.position, 1.);
+                assert!(z > 2., "passed too low at {} ticks", flock.tick());
+                let bearing = x / y;
+                below += usize::from(z < 28. && bearing > -0.05);
+                across += usize::from(bearing > 0.1);
+                out += usize::from(bearing < -0.22 && z < 80.);
+            }
+            low += usize::from(below >= 12);
+            east += usize::from(across >= 16);
+            quiet = if out >= 36 { quiet + 1 } else { 0 };
+            longest = longest.max(quiet);
+        }
+        assert!(low >= 12, "only {low} seconds of low flight");
+        assert!(east >= 20, "only {east} seconds over the eastern reach");
+        assert!(longest >= 12, "only {longest} seconds behind the point");
+    }
+
+    #[test]
+    fn a_low_crossing_has_a_rising_edge_and_a_trailing_line_above_the_water() {
+        // The same passage should show a low stream and separate flight
+        // well above it for long enough to read the turn from shore.
+        let mut flock = Flock::rising(256, 9801).unwrap();
+        let mut sustained = 0;
+        for _ in 0..120 * HZ {
+            flock.step(CALM);
+            let mut low = 0;
+            let mut high = 0;
+            for b in flock.birds() {
+                assert!(b.position[2] > 2.);
+                low += usize::from(b.position[2] < 23.);
+                high += usize::from(b.position[2] > 47.);
+            }
+            if low >= 100 && high >= 35 {
+                sustained += 1;
+                if sustained == 3 * HZ {
+                    return;
+                }
+            } else {
+                sustained = 0;
+            }
+        }
+        panic!("no sustained split above the water");
+    }
+
+    #[test]
+    fn low_flight_keeps_clear_of_the_inlet_in_a_sustained_downdraft() {
+        let mut flock = Flock::rising(32, 9801).unwrap();
+        for _ in 0..120 * HZ {
+            flock.step([0., 0., -MAX_SPEED]);
+            for bird in flock.birds() {
+                assert!(bird.position[2] > 2., "at tick {}: {bird:?}", flock.tick());
+            }
+        }
+    }
+
+    #[test]
     fn the_seed_can_start_a_crossing_from_either_shore() {
         let mut east = false;
         let mut west = false;
@@ -1652,6 +1785,7 @@ mod tests {
                 tuck: 0.,
                 tuck_rate: 0.,
                 coast: [0., 0., ALTITUDE],
+                low: 0.,
                 side,
                 outward: 0.,
             };

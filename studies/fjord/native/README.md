@@ -113,6 +113,8 @@ The first command opens the westbound flight. The second starts the smaller floc
 
 Add `--span` to follow the flock across the desk. In [The split across two screens](evidence/flight/2026-12-20-span/README.md), watch the two streams meet over the gap in the hills. That moment comes 15 seconds into the panorama and 27 seconds after launch.
 
+Stay with the smaller flock for two minutes. A little over a minute in, the birds cross in front of the waterfall. Watch the far edge rise while the lower line follows the water. Press **C** to see the two streams from shore. On later turns the flock can disappear behind the cape. The clips above preserve the earlier flight, before the longer crossings and travelling gusts.
+
 See [the approach to The Great Crow, capture instructions, credits and twenty-minute survey](evidence/flight/2026-12-19-return/README.md). Compare [the first travelling turn](evidence/flight/2026-12-19/README.md) or the original steering bank in fair weather in [the lift](evidence/flight/lift.mp4) and [the shore](evidence/flight/shore.mp4). Use the [earlier player and recording instructions](https://github.com/crowbaros/murmuration/tree/83014bb52dc32d4000ac088a631376669a587965/studies/fjord/native#a-steering-flock) with those [checksums](evidence/flight/SHA256SUMS).
 
 `--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. Gentle mode slows the whole flight and keeps the requested steering count.

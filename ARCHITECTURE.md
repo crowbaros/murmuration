@@ -58,7 +58,9 @@ The [native player](studies/fjord/native/README.md#a-steering-flock) starts a lo
 
 Each bird has its own cruising pace and wing rhythm. Faster birds aim a few metres higher and farther out over the water at launch. These offsets turn with the lanes, leaving a loose edge on the crest. In smaller flocks the lanes draw closer together through the bend and open again on the crossing. A few slower birds range farther from their lanes.
 
-The seed picks an opening direction and the pace of later visits. After the first crossing, two slow changes in pace vary the intervals between turns. The feeding ground drifts from one shore to the other on a separate rhythm. Lane velocities follow both changes.
+The seed picks an opening direction and the pace of later visits. After the first crossing, two slow changes in pace vary the intervals between turns. Starting 48 seconds into the flight, the feeding ground ranges farther across the inlet. The bank can swing behind the cape or come low across the eastern reach. The same seed chooses whether the first long crossing starts with a climb or a dive. Lane velocities include the change of course as the turns shorten.
+
+On a low crossing the outer birds can catch rising air above the sheltered stream. A bird's position in the slope of the updraft determines how long it stays aloft. The low stream flattens above the water, with more room to pull up in a downdraft. Both streams follow the same flight limits throughout.
 
 Where the air rises, position in the moving air determines whether a bird climbs or takes the lower route. On the sheltered side of the bend, the high birds sweep down and out over deeper water. As the lift subsides the lanes draw both groups together. Wind, neighbours and the same speed and acceleration limits apply throughout.
 
