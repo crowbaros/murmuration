@@ -118,6 +118,34 @@ test('the evening crossing leaves room for the upper flight and the ridge below 
   }
 })
 
+test('the crows returning from the ridge take turns beating their wings', () => {
+  // Follow the five nearby birds over the moonlit inlet. Pairs used to
+  // start and finish nearly every burst together, then hang in the same
+  // glide for more than six seconds. Keep most of the descent unpowered.
+  const route = shot(166004, { natural: true }).crossing
+  const effort = []
+  let resting = 0
+  let longest = 0
+  for (let i = 0; i < 650; i++) {
+    const site = { ...route, time: route.duration - 81 + i / 10 }
+    const group = highFlight(site, 16 / 9).filter((bird) => !bird.witness)
+    assert.equal(group.length, 5)
+    resting = group.every((bird) => bird.power < 0.23) ? resting + 1 : 0
+    longest = Math.max(longest, resting)
+    group.forEach(({ power }, j) => (effort[j] ??= []).push(power))
+  }
+  assert.ok(longest < 40, `Whole group coasting for ${longest / 10}s`)
+  for (const [index, strokes] of effort.entries()) {
+    const beats = strokes.map((p) => p > 0.38)
+    const active = beats.filter(Boolean).length / beats.length
+    assert.ok(active > 0.1 && active < 0.42)
+    for (const other of effort.slice(0, index)) {
+      const separate = beats.filter((flap, i) => flap !== (other[i] > 0.38))
+      assert.ok(separate.length > 0.12 * strokes.length, 'repeated matching bursts')
+    }
+  }
+})
+
 test('the camera can start on either side of a turn without snapping to the bird', () => {
   const samples = [route(27), route(264), route(273), route(389), cue.divide]
   for (const site of samples) {

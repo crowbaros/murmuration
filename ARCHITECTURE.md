@@ -86,6 +86,8 @@ One simulation supplies all panels. The [player](studies/fjord/native/src/live.r
 
 In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) lifts the breast and blends short correction strokes into a glide. Each wing bends at the wrist. As the bird draws its wrist forward the outer feathers trail behind. The projected area of the arms gives the wings their breadth in profile. The tail fans into the turn. These changes affect the silhouette while the bird follows the same flight path.
 
+The nearer [ridge flight](studies/fjord/source/river/divide.mjs) has its own rhythm. Each crow takes a few strokes as it rises relative to its neighbours. Its path and pace set the interval between bursts, with the same slower change of air reaching successive birds. The return leaves more time to glide.
+
 The outer feathers can catch the sun or Moon as a steering bird banks. Each shoulder presents a different angle to the light. The reflection follows the bird’s roll and fades under the same cloud cover that shades the water. The breast stays dark.
 
 On the [water](studies/fjord/source/river/lake.glsl), seven samples of the wave slope break up the flock’s reflection. Each reflected ray samples the shared silhouette before the water combines the sky and the bright path of the sun or Moon. The silhouette stores coverage without depth, so the water estimates the range from 545 metres for a low bank to 695 metres higher in the sky. Birds outside that view can be missing from the reflection.

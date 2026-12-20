@@ -346,10 +346,19 @@ function braid(site, home) {
       return [x + course + flank * (bend + offset), y + h, Math.max(4, z + descend)]
     }
     const long = hill(elapsed, 4, 16, 83, 113)
+    // Each crow takes shorter bursts on the descent. Stagger the
+    // bursts with its own weaving rhythm and the rise along its path.
+    // The slower change of air passes down the file with the same lag.
+    const u = elapsed - centre + lag
+    const liftRate = (home ? 1 : -1) * sin(0.267 * u + phase)
+    const gust = cos(pitch + 0.13 * u)
     const rhythm =
-      sin(q * 0.864 + phase) + 0.6 * cos(q * 0.473 + stage) + 0.21 * cos(2.21 * q + phase)
+      sin((1.12 + twist) * u + phase) +
+      0.38 * sin((beat + 0.77) * u + 2.17 * phase) +
+      0.3 * liftRate -
+      0.17 * gust
     const power = home
-      ? 0.078 + 0.712 * ease(0.41, 1.24, rhythm)
+      ? 0.058 + 0.737 * ease(0.26, 1.22, rhythm)
       : 0.237 + 0.713 * ease(-1, 0.5, rhythm)
     party.push({
       path,
