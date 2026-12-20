@@ -1,4 +1,5 @@
 const sun = Math.PI * 2
+const moonRadius = 0.043
 const mix = (a, b, f) => (f === 1 ? b : a + (b - a) * f)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const fract = (x) => x - Math.floor(x)
@@ -143,7 +144,7 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
     uFront: [fract(-time / 787), fract(low / 1903), fract(low / 534), fract(time / 421.3)],
     uCoast: [runoff, clearing, wind, weatherLine(t, 213.08, 664)],
     uLight: [warmth, night, squall, Math.min(fog, 1.45)],
-    uMoon: [x, y, Math.max(moon, eclipse), 0.043 + 0.031 * eclipse],
+    uMoon: [x, y, Math.max(moon, eclipse), moonRadius + 0.031 * eclipse],
     uOrbit: [
       mix(0.997 * Math.sin(t * 0.000173 - 0.27), -0.207, eclipse),
       0.23 + 0.171 * Math.sin(t * 0.000344),
@@ -192,6 +193,7 @@ function suspended(t) {
 
 export {
   sun,
+  moonRadius,
   mix,
   clamp,
   fract,

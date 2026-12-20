@@ -118,6 +118,44 @@ test('the evening crossing leaves room for the upper flight and the ridge below 
   }
 })
 
+test('the climb clears the Moon before looking down into the pass', () => {
+  // On a long climb the top of the frame used to graze the disc for over a minute.
+  for (const width of [1920, 3840]) {
+    for (let t = 40; t <= 172; t += 2) {
+      const { uWorld, uMoon } = score(165540 + t, width, 1080, { natural: true }).common
+      const [x, y, w, h] = uWorld
+      const [east, centre, , r] = uMoon
+      assert.ok(centre - r - (y - h * 0.5) > 0.032 * h, String([width, t]))
+      assert.ok(Math.abs(east - x) + r < 0.48 * w)
+      if (t >= 93) assert.ok(y + h * 0.5 > 0.87, 'lost the ridge on the way up')
+    }
+  }
+  const { uWorld, uMoon } = shot(165780, { natural: true }).common
+  assert.ok(uWorld[1] - 0.5 * uWorld[3] > uMoon[1] + uMoon[3])
+})
+
+test('opening the lens over the ridge eases into the widest view', () => {
+  // On a wide wall the pan and zoom both slowed abruptly at full width.
+  for (const width of [1920, 5760]) {
+    let previous, speed
+    for (let i = 1150; i <= 2180; i++) {
+      const t = 165540 + i / 10
+      const { uWorld } = score(t, width, 1080, { natural: true }).common
+      if (previous) {
+        const [, , w, h] = uWorld
+        const scale = [w, h, w, h]
+        const velocity = uWorld.map((v, j) => (v - previous[j]) / scale[j])
+        if (speed) {
+          const change = Math.max(...speed.map((v, j) => Math.abs(v - velocity[j])))
+          assert.ok(change < 0.0003, String([width, t, change]))
+        }
+        speed = velocity
+      }
+      previous = uWorld
+    }
+  }
+})
+
 test('the crows returning from the ridge take turns beating their wings', () => {
   // Follow the five nearby birds over the moonlit inlet. Pairs used to
   // start and finish nearly every burst together, then hang in the same

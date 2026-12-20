@@ -9,7 +9,9 @@ import {
   weatherAt,
   weatherLine,
   sun,
+  moonRadius,
 } from './weather.mjs'
+import { frameHeight, settle } from './framing.mjs'
 import { coastAlong } from './narrows.mjs'
 
 const { sin, cos, tanh } = Math
@@ -261,6 +263,19 @@ function divideFrame(site, frame, aspect, events, sky) {
     high * (-0.046 + 0.341 * Math.cos(15.27 * p + pitch) - 0.13 * home + 0.109 * sky.moon)
   x *= 1 - 0.727 * tall
   zoom = 1 + (zoom - 1) * (1 - 0.417 * tall)
+  // Let the climbing birds pass under the Moon. Open the lens first,
+  // keeping the ridge in view, then turn down into the high valley.
+  zoom = settle(zoom, 1, 3, 0.04)
+  const watch = hill(p, 0.05, 0.113, 0.334, 0.413) * ease(0.29, 0.8, sky.moon)
+  if (watch > 0) {
+    const span = frameHeight(aspect)
+    const h = span / zoom
+    const top = sky.y - moonRadius - 0.054 * h
+    const lift = watch * settle(y - h / 2 - top, 0, 0.65, 0.031)
+    const gain = settle(h + lift, 0, span, Math.min(0.036, lift)) - h
+    y -= lift - 0.5 * gain
+    zoom = span / (h + gain)
+  }
   if (site.catchUp != null) {
     const lag = q - site.catchUp
     const alongside = hill(lag, -27, -2.7, 2.4, 25)
