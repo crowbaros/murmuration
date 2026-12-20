@@ -66,6 +66,42 @@ def check_stroke(binary, pack):
         )
 
 
+def check_moonlight(binary, pack):
+    """A few outer feathers take light as the bank turns over dark rock."""
+    crop = [
+        "--size",
+        "1920x1080",
+        "--panels",
+        "680x288+632+428",
+        "--panel-size",
+        "680x288",
+        "--fps",
+        "1",
+        "--frames",
+        "26",
+        "--moment",
+        "165900",
+        "--seed",
+        "9801",
+        "--natural",
+        "--locked",
+    ]
+
+    def record(count):
+        data = subprocess.check_output(
+            [binary, "record", "--pack", pack, "--flock", str(count), *crop],
+            timeout=90,
+        )
+        return np.frombuffer(data, np.uint8).reshape(26, 288, 680, 4)[..., :3]
+
+    delta = record(2048).astype(np.int16) - record(0)
+    bright = np.count_nonzero(delta[..., 1] > 7, axis=(1, 2))
+    dark = np.count_nonzero(delta[..., 1] < -7, axis=(1, 2))
+    print("Moonlit wing pixels by second", bright, "peak change", delta.max())
+    assert not bright[0] and np.count_nonzero(bright[17:] > 4) >= 3
+    assert bright.sum() < 0.1 * dark.sum() and delta.max() < 96
+
+
 def check_approach(trace, split):
     """A few birds from the Great Crow cross into the bank before the peak."""
     cue = ["--cue", "great", "--at", "-14.4"]
@@ -153,6 +189,7 @@ def main(binary, pack, output):
 
     cv.setNumThreads(2)
     check_stroke(binary, pack)
+    check_moonlight(binary, pack)
     check_approach(trace, split)
     # Hold the time, seed and view geometry constant while changing both the
     # display rate and the number of panels. Compare all samples at shared times.

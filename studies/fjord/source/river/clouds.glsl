@@ -10,3 +10,12 @@ vec2 lowCloud(vec2 metres) {
     float depth = dot(body, vec2(.73, .27)) + dot(shear, vec2(.237, .104));
     return vec2(smoothstep(.312, .683, depth), shear.y);
 }
+vec3 skySource() {
+    vec2 source = mix(uSun.xy, uMoon.xy, uBeam.w);
+    return vec3(source.x, lens, max(.113, horizon - source.y));
+}
+float cloudOver(vec3 hit) {
+    vec3 ray = skySource();
+    vec2 above = hit.xy + max(.0, cloudHeight - hit.z) * (ray.xy / ray.z);
+    return lowCloud(above).x;
+}

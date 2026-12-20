@@ -31,6 +31,27 @@ flat out vec4 tint;
 flat out vec4 joint;
 out vec2 sampleOffset;
 
+#if defined(STEERING_BANK) && !defined(PENUMBRA) && !defined(SMALL_GROUP)
+uniform sampler3D uWeather;
+#include "clouds.glsl"
+flat out vec2 wingLight;
+
+// The two shoulders present different angles to the light. Follow the
+// sustained roll of the bird so the reflection travels with the turn.
+vec2 catchLight(vec3 world, vec3 p, vec3 up, vec3 span, float roll, float trim) {
+    vec3 halfRay = normalize(eye - p) + normalize(skySource());
+    float length2 = dot(halfRay, halfRay);
+    vec3 bisector = halfRay * inversesqrt(max(.0001, length2));
+    float fold = .117 + .164 * trim;
+    vec2 facing = dot(up, bisector) * cos(fold) +
+                  vec2(1., -1.) * dot(span, bisector) * sin(fold);
+    float sun = mix(uSun.z, uMoon.z, uBeam.w) * (1. - uOrbit.w);
+    float power = sun * (1. - .67 * cloudOver(world)) * smoothstep(.14, .46, abs(roll));
+    power *= smoothstep(.001, .017, length2);
+    return power * smoothstep(.777, .98, facing);
+}
+#endif
+
 float envelope(float x, float a, float b, float c, float d) {
     return smoothstep(a, b, x) * (1. - smoothstep(c, d, x));
 }
@@ -624,6 +645,9 @@ void main() {
     vec3 vertical = cross(fwd, side);
     vec3 lateral = side * cos(bank) + vertical * sin(bank);
     vec3 axis = vertical * cos(bank) - side * sin(bank);
+#if defined(STEERING_BANK) && !defined(SMALL_GROUP)
+    wingLight = live ? catchLight(absolutePosition, p, axis, lateral, bank, h.z) : vec2(0.);
+#endif
 #ifdef SMALL_GROUP
     mat3 body = mat3(fwd, lateral, axis);
 #endif

@@ -80,6 +80,8 @@ One simulation supplies all panels. The [player](studies/fjord/native/src/live.r
 
 In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) lifts the breast and blends short correction strokes into a glide. Each wing bends at the wrist. As the bird draws its wrist forward the outer feathers trail behind. The projected area of the arms gives the wings their breadth in profile. The tail fans into the turn. These changes affect the silhouette while the bird follows the same flight path.
 
+The outer feathers can catch the sun or Moon as a steering bird banks. Each shoulder presents a different angle to the light. The reflection follows the bird’s roll and fades under the same cloud cover that shades the water. The breast stays dark.
+
 `Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
 
 The Witness and the spectacle banks follow authored paths. As most figures gather, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition.

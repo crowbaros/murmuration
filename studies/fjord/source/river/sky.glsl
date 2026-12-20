@@ -7,10 +7,7 @@ vec4 billows() {
 float lightThroughCloud(vec2 p, float distance) {
     vec3 ray = vec3(p.x / lens, 1., (horizon - p.y) / lens);
     vec3 hit = eye + uTravel.xyz + ray * min(distance, 4100.);
-    vec2 source = mix(uSun.xy, uMoon.xy, uBeam.w);
-    vec2 slope = vec2(source.x, lens) / max(.113, horizon - source.y);
-    vec2 above = hit.xy + max(.0, cloudHeight - hit.z) * slope;
-    float cover = lowCloud(above).x;
+    float cover = cloudOver(hit);
     float light = .48 + .52 * mix(uSun.z, uMoon.z, uBeam.w);
     return (.53 - cover) * light * (1. - .73 * uLight.z) * (1. - .85 * uOrbit.w);
 }
