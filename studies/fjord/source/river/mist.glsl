@@ -17,8 +17,7 @@ const float rapidsTime = 2.4;
 const float lowerDropTime = 2.24;
 const float poolArrival = upperDropTime + rapidsTime + lowerDropTime;
 
-// Sample the water at its time of release. The spray at the foot of
-// the fall receives each surge about four seconds after the lip.
+// Sample the water at its time of release, including at both impacts.
 vec2 runoffAt(float age) {
     return weather(vec3(age / 31.381 - uTorrent.w, age / 19.497 - uTorrent.y, .246)) - .5;
 }
@@ -56,6 +55,8 @@ float streamers(vec2 p, vec2 wall, float dist) {
     }
     float drift = min(.76, a * uLight.w);
     if (dist > 970. && abs(wall.x - .538) < .22 && abs(wall.y - .706) < .16) {
+        // At the ledge spray follows the rapids down the rock. Only
+        // the last drop throws a broad fan out over the water.
         vec2 d = wall - vec2(.538, .706);
         float height = max(.0, -d.y);
         vec2 pulse = runoffAt(upperDropTime);
@@ -64,11 +65,11 @@ float streamers(vec2 p, vec2 wall, float dist) {
         vec3 sprayAt = vec3(d * vec2(1.47, 2.41), .173) + vec3(uVeil.x, uTorrent.w, uAir.z);
         vec2 eddy = weather(sprayAt) - .5;
         float width = 1. + .34 * pulse.x + .45 * eddy.y;
-        float column = ellipse(d / (vec2(.019, .018) * width));
-        vec2 curl = d + vec2(-.017 * wind, .012) + .034 * eddy;
+        float column = ellipse((d + vec2(.004, -.019) + .012 * eddy) / (vec2(.011, .023) * width));
+        vec2 curl = d + vec2(-.017 * wind, -.009) + .031 * eddy;
         float soft = ellipse(curl / (vec2(.047, .026) * width));
         float spray = sat(.35 + .51 * eddy.x + .21 * pulse.x);
-        drift += (column + .49 * soft) * spray * (.407 + .812 * uCoast.x) *
+        drift += (.43 * column + .11 * soft) * spray * (.13 + .63 * uCoast.x) *
                  smoothstep(970., 1470., dist);
 
         vec2 foot = wall - vec2(.523, .789);
@@ -76,9 +77,11 @@ float streamers(vec2 p, vec2 wall, float dist) {
         float breeze = uCoast.z + .46 * surge.y;
         foot.x -= .006 * breeze + .93 * breeze * max(.0, -foot.y);
         vec2 swirl = weather(vec3(foot * vec2(1.76, 2.95), .517) + uVeil.xzw) - .5;
-        float plume = ellipse((foot + .019 * swirl) / vec2(.031, .015));
+        vec2 fans = foot + vec2(.0, .004) + vec2(.021, .015) * swirl;
+        float plume = ellipse(fans / vec2(.039, .014));
+        plume += .49 * ellipse((fans + vec2(.014 * breeze, .009)) / vec2(.017, .021));
         float sprayFoot = sat(.36 + .54 * swirl.y + .47 * surge.x);
-        drift += plume * sprayFoot * (.24 + .61 * uCoast.x) * smoothstep(970., 1470., dist) *
+        drift += plume * sprayFoot * (.29 + .89 * uCoast.x) * smoothstep(970., 1470., dist) *
                  (1. - uFalls.w);
     }
     return min(.81, drift) * smoothstep(.095, .17, p.y) * (1. - smoothstep(.775, .835, p.y));

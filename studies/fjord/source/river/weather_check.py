@@ -268,6 +268,30 @@ def runoff_at_the_falls(camera):
     assert fall > 1.5 and plume > 1
 
 
+def ledge_spray(camera):
+    # The first impact once left a broad, bright disc halfway down the
+    # cliff. Compare the ledge with both reaches, including the stone
+    # beside the stream. The thread of water must continue past it.
+    w, h = camera.size
+    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
+    rows = (np.arange(h) - h // 2) / 2160 + 0.712
+    channel = np.abs(np.arange(w) - w // 2) < 0.030 * 2160
+    for time in (35, 98, 120):
+        shot = camera.fetch(time, 383600, locked=True, natural=True, weather=clearing)
+        c = shot["common"]
+        c["uWorld"] = c["uView"] = [0.535, 0.712, w / 2160, h / 2160]
+        camera.paint(shot, "quiet")
+        light = camera.read()[:, channel].mean(axis=2)
+        upper = light[(rows >= 0.657) & (rows < 0.677)]
+        ledge = light[(rows >= 0.695) & (rows < 0.713)]
+        rapids = light[(rows >= 0.716) & (rows < 0.733)]
+        lower = light[(rows >= 0.745) & (rows < 0.768)]
+        halo = ledge.mean() - (upper.mean() + lower.mean()) * 0.5
+        drop = ledge.max(axis=1).mean() - rapids.max(axis=1).mean()
+        print("Ledge halo and loss at rapids", time, np.round([halo, drop], 2), flush=True)
+        assert halo < 19 and abs(drop) < 16
+
+
 def lower_river(camera):
     # From the opposite shore the water used to disappear at the first
     # ledge. Follow the run of rapids down to the second drop and its pool.
@@ -465,6 +489,7 @@ def main():
         low_mist(camera)
         mist_at_the_falls(camera)
         runoff_at_the_falls(camera)
+        ledge_spray(camera)
         lower_river(camera)
         rainfall(camera)
         ripples(camera)
