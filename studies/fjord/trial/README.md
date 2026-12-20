@@ -37,6 +37,18 @@ python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 - `crossing.py` follows the Witness through a dual 4K join at 60 fps with a moving camera and from shore. It projects the centre from the shared flight sampler, then checks 150 rendered frames per camera against the whole canvas. It tests the central 128 columns and the inner 16 separately. Add `--raw` to save a 2560 × 1440 RGBA8 crop at native scale for each camera. Allow 4.5 GB for the two clips.
 - `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
 
+### Follow a turn across displays
+
+The [flight comparison](flight_panels.py) starts each steering flock at launch. It records five poses across the headland turn, the split and the approach to The Great Crow, from both cameras. It uses the [five panel layouts](shots.py) and the same checks as [the single-frame comparison](walls.py). Keep the 100 full-size PNGs outside Git.
+
+```bash
+python3 flight_panels.py "$RUN/flight" --binary "$PLAYER" --pack "$PACK" > "$RUN/flight.csv"
+python3 flight_panels.py "$RUN/flight" --check-only > "$RUN/checked.csv"
+cmp "$RUN/flight.csv" "$RUN/checked.csv"
+```
+
+Each row gives the time in seconds since launch. Compare the matching images in `whole` and `panels`. Both use the same portrait area, so a difference in framing cannot hide a join. The PNGs show offline rendering. Use the [live trial](inlet.py) to check presentation timing.
+
 ### How much the flock moves between pictures
 
 The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.
