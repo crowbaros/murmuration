@@ -12,6 +12,8 @@ The [18 December Phase III playback record](2026-12-18/README.md) measures ordin
 
 The [19 December playback record](2026-12-19/README.md) compares two versions of the [travelling turn](../native/evidence/flight/2026-12-19-return/README.md). It records both presentation intervals and the advance of the world clock between pictures. The revised player cleared the target in five twenty-minute visits. Later checks missed it at every count. [Recreate the tables](2026-12-19/README.md#repeat) from the archived readings or measure another build.
 
+The [20 December record](2026-12-20/README.md) follows the [filmed launches](#measure-the-filmed-flights) and the same evening after a minute of steering. It includes [first pictures](2026-12-20/README.md#first-picture) and [the time gap between panels](2026-12-20/README.md#are-the-panels-showing-the-same-moment). [Rebuild the tables](2026-12-20/README.md#repeat) from the readings for 52 live visits.
+
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.

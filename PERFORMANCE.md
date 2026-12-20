@@ -22,6 +22,8 @@ The [19 December trials](studies/fjord/trial/2026-12-19/README.md) follow the [t
 
 The [shorter repeats](studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) found stalls at all four counts across different desktop loads. The [mixed-rate checks](studies/fjord/trial/2026-12-19/README.md#across-two-screens) also showed uneven presentation on the faster panel. The defaults remain provisional. On the long natural visit, 8,192 birds used 3.2 times as much process CPU as 2,048.
 
+The [20 December trials](studies/fjord/trial/2026-12-20/README.md) repeated the revised camera flights on an active desktop. At 2,048 birds on one virtual 4K output, both twenty-minute visits from the filmed launch met the target. The scheduled visit after warmup fell to 95.03% of intervals within 20.83 ms, including a drop to 30 fps. On [two matched 4K outputs](studies/fjord/trial/2026-12-20/README.md#are-the-panels-showing-the-same-moment) both panels met the target for a minute, yet the world times on display sometimes differed by more than a frame. Measure presentation and the time shown on each side of a join together.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |
