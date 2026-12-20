@@ -98,6 +98,10 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 ### A steering flock
 
+Open [Flight over the fjord](evidence/flight/index.html) locally in a browser with H.264 support. The fourteen silent excerpts play straight from the checkout. Press **Space** to play or pause, **C** to change cameras, **←** and **→** to step one frame, or **F** for full screen. Pausing saves the shot, camera and frame in the address. The clock counts from the launch of the flock, including the time before the cut.
+
+On Headland and The split, press **A** for the panorama and **J** to mark the join. Changing width holds the same moment where the cuts overlap. Outside the overlap the other film starts at its first frame. Try [the crest at 00:32.50](evidence/flight/index.html#headland/975/shore) or [the two streams at 00:27](evidence/flight/index.html#split/810/moving/wide). The page starts paused. A very wide window opens on The split, with a fixed camera if reduced motion is set.
+
 Watch [the crest from shore](evidence/flight/2026-12-19-return/west.mp4) or [move with the birds](evidence/flight/2026-12-19-return/headland.mp4). The first few roll west above the headland while the tail is still climbing. In [a smaller flock](evidence/flight/2026-12-19-return/turn.mp4) the birds low over the rock meet the ones coming back through the pale sky. [Watch the smaller turn from shore](evidence/flight/2026-12-19-return/shore.mp4).
 
 The first command opens the westbound flight. The second starts the smaller flock. Press **C** for the other camera. The offline clips begin 24 and four seconds into the respective flights.
@@ -359,6 +363,8 @@ python3 tests/audio.py "$player" "$pack"
 ```
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
+
+The optional [flight viewer check](tests/flight.cjs) uses Node, `playwright-core` and a local Chromium with H.264 support. Run `node tests/flight.cjs "$(command -v chromium)"` here with the package on Node’s search path. It checks the decoded frames after camera changes, single steps, page reloads and both panoramic cuts with network access disabled in the test page.
 
 Add `--desktop-v1-only` to the Wayland command for just the private pipe tests. They cover stale and incompatible requests, cancellation during startup, both profiles across two virtual outputs, a stop while blanked, EOF, unexpected input and key dismissal. These tests exercise the renderer without a CrowbarOS session.
 
