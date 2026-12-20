@@ -146,6 +146,22 @@ def mist(camera):
         assert delta.max() <= 1 and delta.mean() < 0.002
 
 
+def night_climb(camera):
+    # At the base of a rain cloud the near crows used to disappear
+    # against the unlit mist for most of the climb. Compare their
+    # silhouettes with the same patch of cloud without the birds.
+    for t in (12, 15, 17, 20, 22):
+        shot = camera.fetch(t, 91280, seed=11322, natural=True)
+        camera.paint(shot, "quiet")
+        mist = camera.read()[:, :, 1].astype(np.int16)
+        camera.paint(shot, "all")
+        contrast = mist - camera.read()[:, :, 1]
+        dark = np.count_nonzero(contrast > 12)
+        lo, mid, hi = np.percentile(mist, [5, 50, 95])
+        print("Storm ascent", t, "cloud", lo, mid, hi, "wing pixels", dark)
+        assert dark > 240 and 20 < mid < 49 and hi - lo > 8
+
+
 def descent(camera):
     # The active cloud deck used to hide the entire shore on the way
     # back from this moonlit crossing. Keep some clear and some dense air.
@@ -175,6 +191,7 @@ def main():
     camera = Scope(960, 540)
     try:
         mist(camera)
+        night_climb(camera)
         descent(camera)
         clearance(camera)
         silhouette = Silhouette(camera.ctx)

@@ -156,6 +156,11 @@ void main() {
         float turn = entering * (1. - remaining);
         colour += turn * air * (.31 * gust + .141 * opening);
         colour *= 1. + .204 * turn * gust;
+        // Rain dims the direct beam. Light scattered through the cloud
+        // still reaches the shadowed side of each passing fold.
+        float overcast = night * smoothstep(.16, .74, rain);
+        float diffuse = .58 + .34 * opening + .21 * glare;
+        colour += turn * overcast * diffuse * vec3(.090, .125, .155);
     }
     result = vec4(shoulder(colour), 1. - remaining);
 }
