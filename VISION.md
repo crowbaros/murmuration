@@ -8,7 +8,7 @@ That is enough for a good minute of Murmuration.
 
 ## What we are making
 
-Murmuration is a living landscape for Linux. It is the planned default screensaver for [CrowbarOS](https://github.com/crowbaros/crowbaros) and an independent Wayland application. It should reward both the person who glances up from a book and the person who sits down to watch for twenty minutes.
+Murmuration is a living landscape for Linux. It is the default screensaver on [CrowbarOS](https://github.com/crowbaros/crowbaros/blob/main/base/README.md#murmuration-idle-art) and an independent Wayland application. It should reward both the person who glances up from a book and the person who sits down to watch for twenty minutes.
 
 Aim for the credibility of a wildlife documentary. Give the impossible something real to interrupt. Thousands of independent birds can briefly become a single crow as wide as a valley. A reflection can leave the water. Most of the time the birds simply fly.
 
@@ -16,7 +16,7 @@ One crow has a single cyan feather in its wing. It has its own habits and appear
 
 ## Three ways in
 
-**At rest.** Idle time brings the landscape in gently. Within fifteen seconds there is movement worth following. The first intentional input dismisses the art immediately. The operating system decides whether the person returns to work or sees an unlock prompt. Music and ambient sound are off. The picture carries no clock, wordmark, controls, alerts or text.
+**At rest.** Idle time brings the landscape in gently. Within fifteen seconds there is movement worth following. A key dismisses the art immediately. A person can choose whether moving the mouse does too. The operating system decides whether the person returns to work or sees an unlock prompt. Music and ambient sound are off. The picture carries no clock, wordmark, controls, alerts or text.
 
 **In Studio.** Open Murmuration deliberately. Pick a world, time, weather, flock density and pace. Sit with the scene, direct the camera, call up a spectacle or try a different mix of sound. Save a clean still, record a short clip or share a small scene description that someone else can replay. Controls withdraw while watching.
 
