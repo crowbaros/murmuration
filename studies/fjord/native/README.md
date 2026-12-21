@@ -61,6 +61,24 @@ Staging checks the lockfile and both copies before it runs the player. It reads 
 
 The private test copy contains 91,274,612 bytes across nine files, including the 20,458,248-byte player and 67,491,823-byte pack. Staging matched all 172 registry archives to the lockfile, including build tools. It retained nested notices for QuickJS, WebP and the Wayland protocols, used the same-version rquickjs licence for its core and system crates, and included Apache 2.0 terms for spirv and profiling. The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names the authors and declares MIT. Its archive lacks a separate wrapper notice. The test copy includes the manifest credits and standard terms. **Confirm wrapper attribution and review the complete package before redistribution.** Keep the build and private notices out of Git. See [asset rights](../../../ASSETS.md).
 
+### Waterfall review builds
+
+The [standalone build](evidence/pair/2026-12-20-waterfall.json) and [Void build](evidence/pair/2026-12-20-waterfall-void.json) share the same pack. Both passed staging with 172 registry packages. The Void player needs glibc 2.39 and the checked root supplies 2.41. On the build host, the two players produced identical 960 × 540 RGBA frames at one-second intervals through 150 seconds of Squall. This checks rendering on that host. It leaves installed CrowbarOS playback and physical displays for separate review.
+
+The standalone executable matched byte for byte between a source archive and the checkout on the same host. Both used Rust 1.99.1 and fresh build directories. To repeat the path mapping used in this comparison, set `BUILD` to a new absolute directory under your home directory and run from the native crate.
+
+```sh
+(
+  : "${BUILD:?Set BUILD to a fresh directory}"
+  export CARGO_TARGET_DIR="$BUILD/target" CARGO_BUILD_BUILD_DIR="$BUILD/work"
+  export RUSTFLAGS="--remap-path-prefix=$HOME=home"
+  export CFLAGS="-ffile-prefix-map=$HOME=home -ffile-prefix-map=$CARGO_BUILD_BUILD_DIR=build"
+  cargo build --offline --release --locked --bin fjord
+)
+```
+
+Use separate output directories for the two builds. For the Void build, set `VOID_SYSROOT` as above, export `CXXFLAGS="$CFLAGS"` inside the subshell and replace the Cargo command with `./build-void.sh --offline --bin fjord`. Toolchains and build environments can change the bytes. Keep each record with its tested pair.
+
 ## Watch
 
 Without a cue, the player picks up the inlet clock. A cue can stage a local event or choose a lens and starting time. Weather and ordinary flight continue afterward. Use **0** to catch up with the world. The seed defaults to 9801. An explicit `--moment` sets the start in world seconds. `--at` adds an offset.
@@ -98,36 +116,50 @@ With `--stats`, `decoded_ms` measures startup through pack and world loading. Th
 
 ### A steering flock
 
+Open [Flight over the fjord](evidence/flight/index.html) locally in a browser with H.264 support. The 30 silent excerpts play straight from the checkout. Press **Space** to play or pause, **C** to change cameras, **←** and **→** to step one frame, or **F** for full screen. Pausing saves the shot, camera and frame in the address. The clock counts from the launch of the flock, including the time before the cut.
+
+The page opens on Waterfall from shore, paused. Choose [The low turn at 01:27](evidence/flight/index.html#waterfall/2610/shore) to follow the flock down to the spray. Press **A** for the panorama and **J** to mark the join. A very wide window opens on that panorama. Headland and The split have panoramas too. Changing width holds the same moment where the cuts overlap. Outside the overlap the other film starts at its first frame.
+
+For the [evening on the ledge](evidence/flight/index.html#ledge/4050/moving), start on the moving camera. Watch the feathers above the legs as the crow looks up. Press **C** to stay with the flock over the ridge. In [Climb](evidence/flight/index.html#climb/1920/moving) the nearest birds clear the cloud. In [Overlook](evidence/flight/index.html#overlook/1560/moving) watch the flock pass across the Moon, then jump to [The glide](evidence/flight/index.html#overlook/3390/moving). At [10:38 in the sunset flight](evidence/flight/index.html#gathering/19140/moving) a hundred thousand distant birds rise behind the smaller flock. The [recording notes](evidence/flight/2026-12-20-waterfall/README.md) pair the views and give the launch commands.
+
+In [Squall at 00:48](evidence/flight/index.html#squall/1440/moving) a crow spreads its outer feathers beside the camera. The rain clears by [High pass at 02:12](evidence/flight/index.html#high/3960/moving). Change cameras to see the second flock turn over the trees. [Through the rain](evidence/flight/2026-12-20-squall/README.md) gives the launch and the checks for cloud light and framing.
+
+Watch [the crest from shore](evidence/flight/2026-12-19-return/west.mp4) or [move with the birds](evidence/flight/2026-12-19-return/headland.mp4). The first few roll west above the headland while the tail is still climbing. In [a smaller flock](evidence/flight/2026-12-19-return/turn.mp4) the birds low over the rock meet the ones coming back through the pale sky. [Watch the smaller turn from shore](evidence/flight/2026-12-19-return/shore.mp4).
+
+The first command opens the westbound flight. The second starts the smaller flock. Press **C** for the other camera. The offline clips begin 24 and four seconds into the respective flights.
+
 ```sh
-./fjord watch --flock 2048 --moment 383600 --weather fair --natural
-./fjord watch --flock 2048 --moment 383600 --weather fair --natural --locked
+./fjord watch --flock 8192 --moment 383741 --weather clearing --seed 1 --natural --locked
+./fjord watch --flock 2048 --moment 383600 --weather clearing --seed 9801 --natural
 ```
 
-Watch the [bank lift from the trees](evidence/flight/lift.mp4), or [stay on the shore](evidence/flight/shore.mp4). The leading birds turn towards the snow while the last ones are still low over the trees. Both eight-second SDR clips use those settings with seed 9801. The Vulkan player recorded them offline at 1280 × 720, 30 fps. FFmpeg encoded H.264 with libx264 at CRF 18 to preserve the distant birds. See the [credits](#credits) and [checksums](evidence/flight/SHA256SUMS).
+Add `--span` to follow the flock across the desk. In [The split across two screens](evidence/flight/2026-12-20-span/README.md), watch the two streams meet over the gap in the hills. That moment comes 15 seconds into the panorama and 27 seconds after launch.
 
-Run beside the `Fjord.pack` from [Build](#build) to record the same 240 frames. Add `--locked` to the player command and change the filename to `shore.mp4` for the shore view. The checksums identify the published clips, encoded with FFmpeg 9.1 and x264 0.165.3222. Other encoders and versions can produce different bytes.
+Stay with the smaller flock until the Witness leaves the ledge at about 02:24. A little over a minute in, the birds cross in front of the waterfall. Watch the far edge rise while the lower line follows the water. Press **C** to see the two streams from shore. On later turns the flock can disappear behind the cape. Headland and The split preserve the earlier flight, before the longer crossings and travelling gusts.
 
-```sh
-./fjord record --size 1280x720 --fps 30 --frames 240 \
-  --moment 383600 --flock 2048 --weather fair --seed 9801 --natural \
-  | ffmpeg -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 30 -i - \
-    -c:v libx264 -threads 6 -crf 18 -preset slow \
-    -filter:v 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' \
-    -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-    -movflags faststart -map_metadata -1 lift.mp4
-```
+See [the approach to The Great Crow, capture instructions, credits and twenty-minute survey](evidence/flight/2026-12-19-return/README.md). Compare [the first travelling turn](evidence/flight/2026-12-19/README.md) or the original steering bank in fair weather in [the lift](evidence/flight/lift.mp4) and [the shore](evidence/flight/shore.mp4). Use the [earlier player and recording instructions](https://github.com/crowbaros/murmuration/tree/83014bb52dc32d4000ac088a631376669a587965/studies/fjord/native#a-steering-flock) with those [checksums](evidence/flight/SHA256SUMS).
 
-`--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. The Witness, passing families and formations keep their authored paths. The bank fades back to leave a clear silhouette, holds still with the others in The Stillness and disappears during The Last Bird. It keeps steering out of view. Gentle mode slows the whole flight and keeps the requested steering count.
+`--flock N` adds 1 to 8,192 steering birds to the authored flights. Omit it or use zero to see the original study. The bank turns in the wind and each bird follows its neighbours at 60 steps per world second. Gentle mode slows the whole flight and keeps the requested steering count.
+
+As a figure takes shape the steering birds give way in small groups. Watch the lower edge of the flock as The Great Crow comes in from either shore. The birds nearest the incoming wing start to disappear first. Each bird keeps flying while hidden, and the leaders return first. The bank holds still with the others in The Stillness and disappears during The Last Bird.
 
 `watch`, `still`, `record`, `track` and `bench` all start the bank at the first sampled instant. The seed and count set the opening. `--at` chooses the inlet time without simulating a lead-in. To reproduce a turn several seconds later, record from the same opening. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Bookmarks and replay exclude `--flock`.
 
-With `watch --stats`, `steering` counts simulated birds even when hidden and `tick` identifies the earlier of the two poses being interpolated. In `track`, look for the band with `kind` 9. Its samples and shadow use the same positions as the visible birds, and the band drops out of the survey when completely faded.
+With `watch --stats`, `steering` counts simulated birds even when hidden and `tick` identifies the earlier of the two poses being interpolated. In `track`, look for the band with `kind` 9. Its samples and shadow use the same positions as the visible birds. The `visibility` counts (`full`, `partial`, `hidden`) describe the transition across the entire bank. The `centres` count tests framing alone. Neither count accounts for terrain or overlap. During the hold at the peak the band drops out of the survey.
+
+To check close passes, run `cargo run --locked --release --example spacing -- "$PACK"` from the native crate. Append `--dense` for [two twenty-minute flights with 8,192 birds](evidence/flight/2026-12-20/README.md#close-passes-at-8192-birds). The [survey](examples/spacing.rs) compares the paths of the steering birds between ticks, independently of their neighbour search. The closest pass occurs at `(tick + fraction) / 60` seconds after launch. The gap measures the distance between centres. Wings can extend into that space.
+
+Add `--poses` to either survey to [compare a whole flight](evidence/steering/2026-12-20/README.md#did-the-birds-move) after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
 
 ### An ordinary evening
 
-Start with `./fjord watch --moment 165900 --seed 9801`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
+Start with `./fjord watch --moment 165900 --seed 9801 --flock 2048`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
 
-[Compare The Last Bird and ordinary flight](evidence/natural/last.webp) at 13:36.322. The left view follows the lone crow. The right shows the same world second with `--natural`. Then [follow an ordinary glide](evidence/natural/glide.mp4) or [watch from shore](evidence/natural/locked.mp4) at 15:40.896.
+In the first minute the camera looks across the Divide. Watch the high flock cross the Moon as another bank turns below it. On the descent, the snow ridge comes back into view through breaks in the cloud. In daylight the camera leaves room for the cloud bank below the peaks. The fixed camera stays at the inlet.
+
+In [the moonlit turn](evidence/flight/2026-12-20/README.md), watch the two cameras part company after 08:14. Press **C** to stay with the flock while the moving camera follows the Moon. At 14:36, watch birds climb over the gap between the ridges. [Measure the same flights live](../trial/README.md#measure-the-filmed-flights).
+
+Omit `--flock 2048` for the earlier study. [Compare The Last Bird and ordinary flight](evidence/natural/last.webp) at 13:36.322. The left view follows the lone crow. The right shows the same world second with `--natural`. Then [follow an ordinary glide](evidence/natural/glide.mp4) or [watch from shore](evidence/natural/locked.mp4) at 15:40.896.
 
 These are offline Vulkan review captures at 960 × 540 per view with seed 9801. ImageMagick joined the two stills at world second 166716.322 and encoded the comparison as WebP. Both six-second SDR clips start at 166840.896 with `--natural`, the second with `--locked`. FFmpeg encoded them at 30 fps with libx264. The [Fjord credits](#credits) apply to all three files. [Checksums](evidence/natural/SHA256SUMS) cover the review copies.
 
@@ -150,6 +182,8 @@ Launch `fjord watch --desktop-v1` directly with a fresh anonymous pipe for stdin
 3. Keep stdin open and quiet. Close the writer to cancel at any point, including during loading. After start, `stop\n` also works. **Any further byte ends the session**, even a partial or repeated command. To change settings or return after sleep, start a fresh process.
 
 Both profiles enable [adaptive detail](#background-detail) and [spanning](#compose). Use `eco` for a 30 fps cap and 1,024 [steering birds](#a-steering-flock), or `balanced` for 60 fps and 2,048 birds. All four settings are required and take `0` or `1`. In order they select the fixed camera, gentle choreography, dim light and ordinary flight without spectacles. The camera setting has no desktop lock meaning. Geometry comes from Wayland.
+
+On a desktop visit the steering flock can arrive from either shore. The player [chooses a course](../../../ARCHITECTURE.md#birds-and-air) once at launch. Two launches of the same profile in one calendar minute start those birds in the same positions. Later visits can begin with different birds without losing the weather. The flock keeps flying when the minute changes. This applies only to `--desktop-v1`. Standalone playback and captures keep the opening selected by `--seed` and `--flock`.
 
 For idle sessions, the player opens the weather checkpoint after graphics preparation and a fresh cancellation check. Reap the previous process before starting another one with the same state directory. The single-writer lock rejects overlapping visits to the same pack and seed.
 
@@ -358,11 +392,13 @@ python3 tests/audio.py "$player" "$pack"
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
 
+The optional [flight viewer check](tests/flight.cjs) uses Node, `playwright-core` and a local Chromium with H.264 support. Run `node tests/flight.cjs "$(command -v chromium)"` here with the package on Node’s search path. It checks the decoded frames after camera changes, single steps, page reloads and all three panoramic cuts with network access disabled in the test page.
+
 Add `--desktop-v1-only` to the Wayland command for just the private pipe tests. They cover stale and incompatible requests, cancellation during startup, both profiles across two virtual outputs, a stop while blanked, EOF, unexpected input and key dismissal. These tests exercise the renderer without a CrowbarOS session.
 
 The reference test checks nineteen matched views against the EGL implementation of the flight study and compares each to an uneven two-panel split. Two visits use the ordinary clock and frame the portrait on the second panel. The separate Cycles reference has its own steering simulation. This comparison runs with the steering bank off.
 
-The [steering check](tests/steering.py) needs OpenCV and NumPy. It compares sampled paths at 1, 30 and 60 fps, follows individual birds across a panel join, and compares rendered pixels along that seam. At their peaks, The Great Crow, The Eclipse, The Passage, Leviathan and The Awakening must match the original study pixel for pixel. It also checks the empty inlet during The Last Bird and the frozen poses in The Stillness. Physical display timing, HDR and desktop policy require separate checks. See the [measurement plan](../../../PERFORMANCE.md).
+The [steering check](tests/steering.py) needs OpenCV and NumPy. It follows individual birds out and back across a virtual panel join. It compares sampled paths at 1 and 30 fps through 28 seconds, checks the first three seconds against 60 fps and compares rendered pixels at the opening seam. At their peaks, The Great Crow, The Eclipse, The Passage, Leviathan and The Awakening must match the original study pixel for pixel. It also checks the empty inlet during The Last Bird and the frozen poses in The Stillness. Physical display timing, HDR and desktop policy require separate checks. See the [measurement plan](../../../PERFORMANCE.md).
 
 ## Persistent weather and clock
 

@@ -175,7 +175,12 @@ function seek(n, commit = true) {
   } else {
     id('still').hidden = true
   }
-  if (ready) video.currentTime = Math.min(frame, end() - 1) / 60
+  if (ready) {
+    // A seek rounded down to whole microseconds can land one frame early.
+    // Move just inside the picture without changing the bookmark or live clock.
+    const at = Math.min(frame, end() - 1) / 60
+    video.currentTime = at ? at + 1e-6 : 0
+  }
 }
 function fail(msg) {
   go = false

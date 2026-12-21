@@ -1,4 +1,5 @@
 const sun = Math.PI * 2
+const moonRadius = 0.043
 const mix = (a, b, f) => (f === 1 ? b : a + (b - a) * f)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const fract = (x) => x - Math.floor(x)
@@ -32,6 +33,27 @@ function rain(t) {
   return ease(0.42, 0.896, 0.55 * weatherLine(t, 521.6, 109) + 0.45 * local)
 }
 
+function gustLine(t) {
+  return weatherLine(t, 137.3, 51)
+}
+
+// A short line of rising air travels across the reach. The first three
+// coefficients give signed distance in widths at any point in inlet metres.
+// The last fades the gust out before the next one or a change of direction.
+function gustFront(t, wind) {
+  const interval = 79.7
+  const slot = Math.floor(t / interval)
+  const age = t - slot * interval
+  const draw = random(slot, 614)
+  const arrival = draw(0.345, 0.655) * interval
+  const distance = (age - arrival) * draw(5.1, 8.9)
+  const slope = draw(-0.17, 0.19)
+  const width = draw(24, 47)
+  const life = hill(age, 0, 12, interval - 12, interval)
+  const strength = draw(0.46, 1) * life * ease(0, 0.21, Math.abs(wind))
+  return [Math.sign(wind) / width, slope / width, -distance / width, strength]
+}
+
 function weatherAt(t, front) {
   const slow = weatherLine(t, 1609.37, 379)
   const night = ease(0.22, 0.87, 0.78 * slow + 0.22 * weatherLine(t, 675.3, 8))
@@ -47,8 +69,8 @@ function weatherAt(t, front) {
     ? 0.14 + 1.14 * front.fog + 0.43 * squall + 0.16 * clearing
     : 0.19 + 0.87 * weatherLine(t, 279.7, 11) + 0.57 * squall + 0.36 * clearing
   const gust = front
-    ? 0.12 + 0.67 * front.wind + 0.23 * weatherLine(t, 137.3, 51) + 0.08 * squall
-    : 0.22 + 0.64 * weatherLine(t, 137.3, 51) + 0.24 * squall
+    ? 0.12 + 0.67 * front.wind + 0.23 * gustLine(t) + 0.08 * squall
+    : 0.22 + 0.64 * gustLine(t) + 0.24 * squall
   const moon = ease(0.11, 0.83, night) * (1 - 0.91 * squall)
   const x = 0.28 + 0.19 * Math.sin(t * 0.000837) + 0.04 * Math.cos(t * 0.00109)
   const y = 0.179 + 0.075 * Math.sin(t * 0.000819 + 1.2) - 0.031 * Math.cos(t * 0.00042)
@@ -122,7 +144,7 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
     uFront: [fract(-time / 787), fract(low / 1903), fract(low / 534), fract(time / 421.3)],
     uCoast: [runoff, clearing, wind, weatherLine(t, 213.08, 664)],
     uLight: [warmth, night, squall, Math.min(fog, 1.45)],
-    uMoon: [x, y, Math.max(moon, eclipse), 0.043 + 0.031 * eclipse],
+    uMoon: [x, y, Math.max(moon, eclipse), moonRadius + 0.031 * eclipse],
     uOrbit: [
       mix(0.997 * Math.sin(t * 0.000173 - 0.27), -0.207, eclipse),
       0.23 + 0.171 * Math.sin(t * 0.000344),
@@ -130,6 +152,7 @@ function illumination(t, reduced, dim, weather, eclipse, umbra) {
       umbra,
     ],
     uAir: [fract(time / 4907), fract(time / 2383), fract(time / 1463), gust],
+    uGustFront: gustFront(t, wind),
     uTorrent: [fract(t / 7.367), fract(t / 19.497), fract(t / 10.911), fract(t / 31.381)],
     uVeil: [fract(-low / 497), fract(low / 823), fract(low / 361), fract(low / 1111)],
     uDrift: [
@@ -170,6 +193,7 @@ function suspended(t) {
 
 export {
   sun,
+  moonRadius,
   mix,
   clamp,
   fract,
@@ -178,6 +202,8 @@ export {
   hash,
   random,
   weatherLine,
+  gustLine,
+  gustFront,
   weatherAt,
   illumination,
   suspended,

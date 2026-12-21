@@ -80,6 +80,25 @@ def delta(whole, tiled):
     return result
 
 
+def joined_frames(whole, tiled, size, count, folder, name):
+    """Compare the central join at each frame. The image buffer is reused."""
+    width, height = size
+    middle = slice(width // 2 - 64, width // 2 + 64)
+    with tempfile.TemporaryFile(dir=folder) as strips:
+        for image in read_frames(whole, size, count):
+            strips.write(image[:, middle].tobytes())
+        strips.seek(0)
+        strip = np.empty((height, 128, 4), dtype=np.uint8)
+        for i, image in enumerate(read_frames(tiled, size, count)):
+            if strips.readinto(strip) != strip.nbytes:
+                raise ValueError(f"{name} frame {i}: missing reference strip")
+            try:
+                change = delta(strip, image[:, middle])
+            except AssertionError as error:
+                raise AssertionError(f"{name} frame {i}: {error}") from error
+            yield change, image
+
+
 def crossing(args, locked):
     name = "shore" if locked else "moving"
     result = track(args.scene, locked)
@@ -105,26 +124,17 @@ def crossing(args, locked):
     ]
     if locked:
         command.append("--locked")
-    middle = slice(MIDDLE - 64, MIDDLE + 64)
-    with tempfile.TemporaryFile(dir=args.output) as strips:
-        for image in read_frames(command, (WIDTH, HEIGHT), COUNT):
-            strips.write(image[:, middle].tobytes())
-        strips.seek(0)
-        tiled = [*command, "--panels", "3840x2160+0+0,3840x2160+3840+0"]
-        strip = np.empty((HEIGHT, 128, 4), dtype=np.uint8)
-        results = []
-        crop = args.output / (name + ".rgba")
-        with crop.open("xb") if args.raw else nullcontext() as film:
-            for i, image in enumerate(read_frames(tiled, (WIDTH, HEIGHT), COUNT)):
-                if strips.readinto(strip) != strip.nbytes:
-                    raise ValueError("Missing reference strip")
-                try:
-                    results.append(delta(strip, image[:, middle]))
-                except AssertionError as error:
-                    raise AssertionError(f"{name} frame {i}: {error}") from error
-                if film is not None:
-                    x, y, w, h = CROP
-                    film.write(image[y : y + h, x : x + w].tobytes())
+    tiled = [*command, "--panels", "3840x2160+0+0,3840x2160+3840+0"]
+    results = []
+    crop = args.output / (name + ".rgba")
+    with crop.open("xb") if args.raw else nullcontext() as film:
+        for change, image in joined_frames(
+            command, tiled, (WIDTH, HEIGHT), COUNT, args.output, name
+        ):
+            results.append(change)
+            if film is not None:
+                x, y, w, h = CROP
+                film.write(image[y : y + h, x : x + w].tobytes())
     result["frames"] = results
     result["worst"] = {key: max(r[key] for r in results) for key in results[0]}
     print(name, "crossing", round(result["time"], 4), "s", result["worst"], flush=True)

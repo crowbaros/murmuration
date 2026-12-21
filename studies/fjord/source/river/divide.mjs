@@ -9,7 +9,9 @@ import {
   weatherAt,
   weatherLine,
   sun,
+  moonRadius,
 } from './weather.mjs'
+import { frameHeight, settle } from './framing.mjs'
 import { coastAlong } from './narrows.mjs'
 
 const { sin, cos, tanh } = Math
@@ -247,11 +249,38 @@ function divideFrame(site, frame, aspect, events, sky) {
     side * (-0.048 * climb + (0.313 * chasm + sweep * Math.sin(3.49 * p)) * across) +
     drift +
     0.146 * home
-  let y = 0.489 - 0.165 * climb + high * (0.269 + 0.087 * chasm) + home * (0.102 + 0.044 * turn)
+  // Leave room for the high flocks to cross the Moon. In daylight
+  // keep the bank of cloud below the ridge in the wider view.
+  let y =
+    0.489 -
+    0.165 * climb +
+    high * (0.225 + 0.087 * chasm - 0.133 * sky.moon) +
+    home * (0.102 + 0.044 * turn - 0.046 * sky.moon)
   let zoom =
-    1.158 + 0.659 * climb + 0.294 * home + high * (0.164 + 0.341 * Math.cos(15.27 * p + pitch))
+    1.158 +
+    0.659 * climb +
+    0.294 * home +
+    high * (-0.046 + 0.341 * Math.cos(15.27 * p + pitch) - 0.13 * home + 0.109 * sky.moon)
   x *= 1 - 0.727 * tall
   zoom = 1 + (zoom - 1) * (1 - 0.417 * tall)
+  // Let the climbing birds pass under the Moon. Open the lens first,
+  // keeping the ridge in view, then turn down into the high valley.
+  zoom = settle(zoom, 1, 3, 0.04)
+  const rising = hill(p, 0.05, 0.113, 0.334, 0.413) * ease(0.29, 0.8, sky.moon)
+  // Open out ahead of the circling birds. The Moon can emerge from
+  // rain well after the first climb. Leave sky for the far flock above it.
+  const circle =
+    site.wheel == null ? 0 : hill(q - site.wheel, -58, -13, 24, 68) * ease(0.24, 0.48, sky.moon)
+  const watch = mix(rising, 1, circle)
+  if (watch > 0) {
+    const span = frameHeight(aspect)
+    const h = span / zoom
+    const top = sky.y - moonRadius - (0.054 + 0.079 * circle) * h
+    const lift = watch * settle(y - h / 2 - top, 0, 0.65, 0.031)
+    const gain = settle(h + lift, 0, span, Math.min(0.036, lift)) - h
+    y -= lift - 0.5 * gain
+    zoom = span / (h + gain)
+  }
   if (site.catchUp != null) {
     const lag = q - site.catchUp
     const alongside = hill(lag, -27, -2.7, 2.4, 25)
@@ -337,10 +366,19 @@ function braid(site, home) {
       return [x + course + flank * (bend + offset), y + h, Math.max(4, z + descend)]
     }
     const long = hill(elapsed, 4, 16, 83, 113)
+    // Each crow takes shorter bursts on the descent. Stagger the
+    // bursts with its own weaving rhythm and the rise along its path.
+    // The slower change of air passes down the file with the same lag.
+    const u = elapsed - centre + lag
+    const liftRate = (home ? 1 : -1) * sin(0.267 * u + phase)
+    const gust = cos(pitch + 0.13 * u)
     const rhythm =
-      sin(q * 0.864 + phase) + 0.6 * cos(q * 0.473 + stage) + 0.21 * cos(2.21 * q + phase)
+      sin((1.12 + twist) * u + phase) +
+      0.38 * sin((beat + 0.77) * u + 2.17 * phase) +
+      0.3 * liftRate -
+      0.17 * gust
     const power = home
-      ? 0.078 + 0.712 * ease(0.41, 1.24, rhythm)
+      ? 0.058 + 0.737 * ease(0.26, 1.22, rhythm)
       : 0.237 + 0.713 * ease(-1, 0.5, rhythm)
     party.push({
       path,

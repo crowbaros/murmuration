@@ -56,6 +56,27 @@ void lowerBrow(inout vec3 p, inout vec3 n) {
     n = normalize(n);
 }
 
+// Compact vertical displacement and its gradient in the resting bird's
+// coordinates. Both vanish at the boundary, including under the tail.
+vec4 contourLift(vec3 p, vec3 radius, float amount) {
+    vec3 d = p / radius;
+    float t = max(.0, 1. - dot(d, d));
+    return amount * t * vec4(-4. * d / radius, t);
+}
+void tuckBelly(inout vec3 p, inout vec3 n) {
+    if (p.z >= .31 || p.x > .202) return;
+    vec4 lift = contourLift(p - vec3(-.005, .0, .095), vec3(.195, .182, .208), .028);
+    if (lift.w == .0) return;
+    // Leave the tips of the flank feathers overlapping the two offset shanks.
+    if (kind == 1 || kind == 3) {
+        vec3 joint = p.y < .0 ? vec3(-.032, -.055, .115) : vec3(-.069, .055, .127);
+        float tip = sat(aBend.w / 127.);
+        lift -= contourLift(p - joint, vec3(.045, .032, .059), .023 * tip);
+    }
+    p.z += lift.w;
+    n = normalize(n - lift.xyz * (n.z / (1. + lift.z)));
+}
+
 void applyPortrait(int region, float weight, vec3 rest, vec3 normal, inout vec3 p, inout vec3 n) {
     vec3 posed = rest;
     vec3 surface = normal;
@@ -117,6 +138,8 @@ void main() {
         n.z += n.x * (drift + .236 * cos(crack));
         n = normalize(n);
     }
+    localPosition = p;
+    if (region == 0) tuckBelly(p, n);
     vec3 original = p;
     vec3 originalNormal = n;
     float weight = aBend.y / 127.;
@@ -256,7 +279,6 @@ void main() {
     exposure = mix(aLight / 63., vec2(.7995), region == 3 ? uReach.x * .81 : .0);
     signal = aBarb / 16384. + skirt;
     vane = vec3(aBend.w, aSpread.w, aNormal.w) / 127.;
-    localPosition = original;
     vec2 screen = uLookLens.z > .0
         ? uLookLens.xy + vec2(world.x, eye.z - world.z) * (uLookLens.z / max(.005, world.y))
         : project(world);

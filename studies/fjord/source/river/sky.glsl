@@ -2,6 +2,15 @@ vec4 billows() {
     vec2 at = (gl_FragCoord.xy - uBankView.xy) / uBankView.z;
     return textureLod(uDeck, at / vec2(textureSize(uDeck, 0)), .0);
 }
+// Follow the incoming ray back to the same cloud that lies between
+// the observer and the sun or Moon. Pass the water's true range here.
+float lightThroughCloud(vec2 p, float distance) {
+    vec3 ray = vec3(p.x / lens, 1., (horizon - p.y) / lens);
+    vec3 hit = eye + uTravel.xyz + ray * min(distance, 4100.);
+    float cover = cloudOver(hit);
+    float light = .48 + .52 * mix(uSun.z, uMoon.z, uBeam.w);
+    return (.53 - cover) * light * (1. - .73 * uLight.z) * (1. - .85 * uOrbit.w);
+}
 float blueHour() {
     return (1. - uLight.y) * (1. - .92 * uLight.z) * (1. - .86 * uSun.z);
 }
@@ -129,10 +138,11 @@ vec3 moonVeil(vec3 c, vec2 p, float base) {
     vec3 trail = vec3(uVeil.x, uAir.x, uAir.z);
     vec3 a = vec3(q, .139) + trail;
     vec2 curl = weather(vec3(q * .57, .14) + trail.zxy);
-    a.xy += .028 * (curl - .5);
+    a.xy += .076 * (curl - .5);
+    a.z += .076 * (curl.x - .5);
     vec2 low = weather(a);
     vec2 mid = weather(a * 2. + vec3(.017 * (low - .5), .0));
-    vec2 top = weather(4. * a + vec3(.024 * (mid - .5), .073));
+    vec2 top = weather(4. * a + vec3(.058 * (mid - .5), .073 + uAir.y));
     vec2 thread = weather(9. * a + vec3(.031 * (top - .5), .5));
     vec2 lace = weather(19. * a + vec3(.038 * (thread - .5), .5));
     float layers = dot(low, vec2(.36, .10)) + dot(mid, vec2(.188, .076));
@@ -161,7 +171,8 @@ vec3 dusk(vec3 c, vec2 p, float shade) {
     vec2 q = direction * vec2(.178, .317) / canopy;
     vec3 a = vec3(q, .459) + uFront.xyz;
     vec2 billow = weather(vec3(.517 * q, .286) + uAir.xyz);
-    a.xy += .063 * (billow - .5);
+    a.xy += .103 * (billow - .5);
+    a.z += .079 * (billow.x - .5);
     vec2 lower = weather(a);
     vec2 broad = weather(a * 2. + vec3(.023 * (lower - .5), .38));
     vec2 curl = weather(a * 4. + vec3(.047 * (broad - .5), .76));

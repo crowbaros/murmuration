@@ -1,8 +1,8 @@
 import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
 
 import { approachView, placement } from './lookout.mjs'
-import { settle, viewfinder } from './framing.mjs'
-import { coastline } from './promontory.mjs'
+import { settle, frameHeight, viewfinder } from './framing.mjs'
+import { coastline, moonLead, moonStart } from './promontory.mjs'
 import { riverFrame } from './falls.mjs'
 import { throughFlock } from './gathering.mjs'
 import { paceBird } from './alongside.mjs'
@@ -39,9 +39,12 @@ function stop(i) {
   if (sky.night > 0.61 && sky.squall < 0.37 && a > 0.597) index = 4
   if (sky.runoff > 0.65 && sky.squall > 0.52 && a < 0.268) index = 6
   let [x, y, z, east, north, rise] = stops[index]
-  if (index === 4 && sky.moon > 0.6) x = sky.x - 0.114
+  // A pale Moon still needs room above a high pass. Only turn the
+  // camera towards it when it is bright enough to lead the shot.
+  const high = index === 4
+  if (high && sky.moon > 0.6) x = sky.x - 0.114
   if (index === 3 && sky.clearing > 0.29) x = -0.11
-  return [
+  const pose = [
     x + r(-0.07, 0.07),
     y + r(-0.042, 0.044),
     z * r(0.979, 1.072),
@@ -49,24 +52,27 @@ function stop(i) {
     north + r(-15, 17),
     rise + r(-0.83, 1.57),
   ]
+  return { pose, high: high ? 1 : 0 }
 }
 
 function absorb(a, b) {
   return mix(a, 1, b)
 }
 
-function trip(t, events, ratio, groups) {
+function trip(t, events, ratio, groups, sky, compact) {
   let i = Math.floor(t / mean)
   while (t < timeFor(i)) i--
   while (t >= timeFor(i + 1)) i++
-  const p = (t - timeFor(i)) / (timeFor(i + 1) - timeFor(i))
+  const start = timeFor(i)
+  const duration = timeFor(i + 1) - start
+  const p = (t - start) / duration
   const a = stop(i),
     b = stop(i + 1)
   const r = random(i + 241, 1881)
   const ramp = ease(r(0.012, 0.148), r(0.863, 0.992), p)
   const move = 0.58 * ramp + 0.42 * p * p * (3 - 2 * p)
   const arc = 16 * p * p * (1 - p) * (1 - p)
-  const path = a.map((v, k) => mix(v, b[k], move))
+  const path = a.pose.map((v, k) => mix(v, b.pose[k], move))
   let [x, y, zoom, east, north, rise] = path
   x += r(-0.051, 0.095) * arc + 0.024 * (2 * weatherLine(t, 56, 576) - 1)
   y += r(-0.027, 0.022) * arc + 0.006 * Math.sin(t / 26.87)
@@ -83,11 +89,18 @@ function trip(t, events, ratio, groups) {
   for (const e of events) {
     const q = t - e.at
     if (e.motif === 'free' && !e.first) {
-      const interest = e.scale * (e.anchor ? 0.51 : 0.392) * hill(q, -37, -8, 12, 41)
+      const pass = hill(q, -37, -8, 12, 41)
+      const interest = e.scale * (e.anchor ? 0.51 : 0.392) * pass
       const lead = (e.shore ?? 1) * (0.085 + 0.316 * Math.tanh(q * 0.074))
       x = mix(x, lead, interest)
       const height = 0.481 - 0.09 * (e.climb ?? 0)
       y = mix(y, height, interest)
+      if (e.anchor && !e.cue && e.climb < 0) {
+        // A falling bank can cross beneath a second stream. Let the
+        // lens open with the descent while the camera still follows it.
+        const drop = ease(0.18, 0.86, -e.climb) * (1 - ease(1.78, 2.6, ratio))
+        zoom = mix(zoom, settle(zoom, 0, 1.52, 0.12), pass * drop)
+      }
     } else {
       shore = absorb(shore, hill(q, -49, -17, 13, 56))
     }
@@ -105,18 +118,38 @@ function trip(t, events, ratio, groups) {
   zoom = mix(zoom, 1 + 0.116 * weatherLine(t, 69, 287), shore)
   const scale = 1 - shore
   const travel = [east * scale, north * scale, rise * scale, 0].map((v) => v || 0)
-  return follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel)
+  const frame = follow(groups, x, y, settle(zoom, 1, 3, 0.021), travel, ratio)
+  const moon = ease(0, moonLead, duration * mix(a.high, b.high, p))
+  return moonView(frame, ratio, sky, moon, compact)
+}
+
+// Keep the lower edge on the low flight as the lens opens. Tilt only
+// as the lens reaches its widest angle.
+function moonView(frame, ratio, sky, weight, compact = 1) {
+  const look = weight * ease(0.08, 0.28, sky.moon)
+  if (look) {
+    const span = frameHeight(ratio)
+    const height = span / (1 + (frame.zoom - 1) * compact)
+    const top = frame.y - 0.5 * height
+    const lift = look * (top - settle(top, -1, sky.y - 0.096, 0.065))
+    const room = span - height
+    const gain = settle(lift, -1, room, Math.min(0.04, room))
+    frame.y -= lift - 0.5 * gain
+    if (gain) frame.zoom = 1 + (span / (height + gain) - 1) / compact
+  }
+  return frame
 }
 
 function compose(t, width, height, options, sky, events, groups = []) {
   const ratio = options.aspect ?? width / height
+  const compact = Math.min(1, ratio / 1.12)
   let x = 0,
     y = 0.5,
     zoom = 1,
     travel = [0, 0, 0, 0]
   const lock = options.locked || options.reduced
   if (!lock) {
-    const sweep = trip(t, events, ratio, groups)
+    const sweep = trip(t, events, ratio, groups, sky, compact)
     const altitude = options.site ? throughTrees(options.site, sweep) : sweep
     const route = options.finale ? watchWater(t, options.finale, altitude) : altitude
     x = route.x
@@ -151,7 +184,6 @@ function compose(t, width, height, options, sky, events, groups = []) {
     }
   }
   const tall = 1 - ease(0.62, 1.48, ratio)
-  const compact = Math.min(1, ratio / 1.12)
   x *= mix(0.96, 0.5, tall)
   if (tall) {
     let centre = -0.11
@@ -195,7 +227,15 @@ function compose(t, width, height, options, sky, events, groups = []) {
       travel = route.travel
     }
   if (!lock && options.coast) {
-    const route = coastline(options.coast, { x, y, zoom, travel }, ratio, sky)
+    const { time, name, duration } = options.coast
+    const start = { x, y, zoom, travel }
+    const route = time < 0 ? start : coastline(options.coast, start, ratio, sky)
+    if (name === 'moon') {
+      // Hand the lens back to the long shot once it has settled.
+      const begin = moonStart(options.natural)
+      const weight = hill(time, begin, begin + moonLead, 0.3 * duration, 0.4 * duration)
+      moonView(route, ratio, sky, weight)
+    }
     x = route.x
     y = route.y
     zoom = route.zoom
@@ -243,14 +283,22 @@ function compose(t, width, height, options, sky, events, groups = []) {
   const lead = mix(advance, 1, enter)
   if (lead) {
     if (enter && !lock) {
-      x = mix(x, -0.14 - 0.097 * close, enter)
+      const focus = 1.132 + 0.419 * close
+      let aim = -0.14 - 0.097 * close
+      if (options.portraitLens.time == null && !options.portrait) {
+        // On an unprompted visit, leave spray and a little rock beyond
+        // the waterfall. Ease the background round before the close look.
+        const bank = 0.66 - (0.5 * ratio) / focus
+        aim = mix(aim, settle(aim, bank, 1, 0.091), ease(1.08, 1.38, ratio))
+      }
+      x = mix(x, aim, enter)
       y = mix(y, 0.533 + 0.011 * close, enter)
-      zoom = mix(zoom, 1.132 + 0.419 * close, enter)
+      zoom = mix(zoom, focus, enter)
     }
     y -= 0.08 * advance * (1 - enter)
     if (options.portrait) {
       const [left, top, w, h] = options.portrait
-      const span = Math.min(1, 5.41 / ratio)
+      const span = frameHeight(ratio)
       x += (0.5 - left - w * 0.5) * ratio * ((lead * span) / zoom)
       y += (0.5 - top - h * 0.5) * ((enter * span) / zoom)
     } else {

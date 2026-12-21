@@ -10,6 +10,37 @@ const tracks = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength
 const blue = 691
 const cameo = screening('encounter', blue, 9801)
 
+test('the low bank leaves sky above the returning birds', () => {
+  for (let t = 24; t <= 40; t += 0.25) {
+    const shot = score(383600 + t, 1920, 1080, { natural: true })
+    const [, y, , h] = shot.common.uWorld
+    assert.ok(y - h / 2 < 0.275, `lost the sky above the return at ${t}`)
+    assert.ok(y + h / 2 > 0.855, `lost the water under the low bank at ${t}`)
+  }
+})
+
+test('a climbing group leaves room for the far bank to turn past the waterfall', () => {
+  let previous
+  for (let t = 62; t <= 106; t += 0.25) {
+    const shot = score(383600 + t, 1920, 1080, { natural: true })
+    const [x, y, w, h] = shot.common.uWorld
+    if (t >= 78 && t <= 94) {
+      assert.ok(x + w / 2 > 0.75, `lost the turn east of the spray at ${t}`)
+      assert.ok(y + h / 2 > 0.9, `lost the water below the climb at ${t}`)
+    }
+    if (t === 80) {
+      const across = (view) => flight(tracks, view).filter((c) => c.uPassing[0] === 3)
+      assert.ok(across(shot).length >= 6)
+      assert.equal(across(score(383600 + t, 3840, 1080, { natural: true })).length, 7)
+    }
+    if (previous) {
+      const [a, b, , height] = previous
+      assert.ok(Math.hypot(x - a, y - b) + Math.abs(h - height) / 2 < 0.009)
+    }
+    previous = shot.common.uWorld
+  }
+})
+
 test('a low flight crosses the bay after the close encounter with no second Witness', () => {
   const board = []
   for (let i = 0; i < 112; i++) {

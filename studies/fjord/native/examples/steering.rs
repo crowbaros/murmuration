@@ -10,6 +10,9 @@ struct Trial {
     seed: u64,
     #[arg(long, default_value_t = 4096)]
     birds: usize,
+    /// Use the player's rising flock, up to 8,192 birds.
+    #[arg(long)]
+    rising: bool,
     #[arg(long, default_value_t = 60)]
     warmup: u32,
     #[arg(long, default_value_t = 300, value_parser = clap::value_parser!(u32).range(1..=1_000_000))]
@@ -21,7 +24,11 @@ struct Trial {
 
 fn main() -> Result<()> {
     let trial = Trial::parse();
-    let mut flock = Flock::new(trial.birds, trial.seed)?;
+    let mut flock = if trial.rising {
+        Flock::rising(trial.birds, trial.seed)?
+    } else {
+        Flock::new(trial.birds, trial.seed)?
+    };
     let mut peak_bucket = 0;
     let mut times = Vec::with_capacity(trial.ticks as usize);
     for step in 0..u64::from(trial.ticks) + u64::from(trial.warmup) {

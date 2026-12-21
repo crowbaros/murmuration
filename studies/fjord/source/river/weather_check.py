@@ -51,6 +51,7 @@ def boundaries(camera):
         ("uVeil", range(4)),
         ("uAir", range(3)),
         ("uDrift", [3]),
+        ("uTorrent", range(4)),
         ("uLightSwell", range(4)),
         ("uShortSwell", range(4)),
         ("uComfort", [2, 3]),
@@ -148,6 +149,176 @@ def foreshadow(camera, locked):
     assert np.count_nonzero(coverage()) > 200
 
 
+def passing_light(camera):
+    # Hold the mist and open shafts out of this test. With just the
+    # cloud moving, snow and distant water should respond in both lights.
+    w, h = camera.size
+    for moment in (383600, 165900):
+        shot = camera.fetch(0, moment, locked=True, natural=True)
+        c = shot["common"]
+        c["uLight"][2:] = [0, 0]
+        c["uBank"][0] = c["uScatter"][0] = 0
+        c["uCoast"][1] = 0
+        change = []
+        for phase in (0, 0.07, 0.15, 0.24, 0.30):
+            c["uAnvil"][0] = phase
+            camera.paint(shot, "quiet")
+            change.append(camera.read().mean(axis=2))
+        swing = np.ptp(change, axis=0)
+
+        def region(x, y, right, bottom, swing=swing):
+            return swing[round(h * y) : round(h * bottom), round(w * x) : round(w * right)].mean()
+
+        snow = region(0.686, 0.478, 0.822, 0.545)
+        water = region(0.46, 0.86, 0.90, 0.96)
+        rock = region(0.08, 0.61, 0.21, 0.733)
+        print("Cloud across snow, water and rock", moment, np.round([snow, water, rock], 2))
+        assert snow > 1 and water > 0.6 and rock < snow * 0.6
+
+    # Retain detail in the sunlit ripples as a break crosses the inlet.
+    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
+    shot = camera.fetch(15, 383600, seed=9801, locked=True, natural=True, weather=clearing)
+    for phase in (0.07, 0.15, 0.24):
+        shot["common"]["uAnvil"][0] = phase
+        camera.paint(shot, "quiet")
+        reflection = camera.read()[round(h * 0.84) :]
+        assert 220 < reflection.max() < 254, reflection.max()
+
+
+def low_mist(camera):
+    # The mist used to drop away in the same four pixels all along the
+    # east shore. Look along that line, then out over the open water.
+    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
+    shot = camera.fetch(76, 383600, locked=True, natural=True, weather=clearing)
+    c = shot["common"]
+    w, h = camera.size
+    c["uWorld"] = c["uView"] = [0.4, 0.794, w / 1080, h / 1080]
+
+    def sample():
+        camera.paint(shot, "quiet")
+        return camera.read().mean(axis=2)
+
+    y = h // 2
+    before = sample()
+    profile = before[y - 8 : y + 40].mean(axis=1)
+    step = np.max(profile[:-4] - profile[4:])
+    c["uVeil"][1] += 0.04
+    change = np.abs(sample() - before)
+    low = change[y + 12 : y + 29].mean()
+    near = change[y + 80 : y + 112].mean()
+    print("Mist along the water", np.round([step, low, near], 2), flush=True)
+    assert step < 12
+    assert low > 1 and near < 0.1
+
+
+def mist_rises(camera):
+    # Hold the sun, local eddies and rocks still. A bank climbs the slope
+    # east of the gap while the foot of the ridge comes back into view.
+    w, h = camera.size
+    for time in (691, 165900):
+        shot = camera.fetch(0, time, locked=True, natural=True)
+
+        def sample(phase, shot=shot):
+            shot["common"]["uFront"][3] = phase
+            camera.paint(shot, "quiet")
+            return camera.read().mean(axis=2)
+
+        change = sample(0.23) - sample(0.73)
+        east = slice(round(w * 0.52), round(w * 0.766))
+        ridge = change[round(h * 0.48) : round(h * 0.645), east].mean()
+        shore = change[round(h * 0.68) : round(h * 0.776), east].mean()
+        print("Mist at ridge and shore", time, np.round([ridge, shore], 2), flush=True)
+        assert ridge > 1 and shore < -1
+
+
+def mist_at_the_falls(camera):
+    # Look along the strand that once made a straight line across the
+    # waterfall. At this scale each pixel is one pixel of the 1080p view.
+    w, h = camera.size
+    shot = camera.fetch(0, 166997, locked=True, natural=True)
+    c = shot["common"]
+    c["uWorld"] = c["uView"] = [0.45, 0.715, w / 1080, h / 1080]
+    camera.paint(shot, "quiet")
+    luma = camera.read().mean(axis=2)
+    x = w // 2
+    y = h // 2
+    line = luma[y - 15 : y + 21, x - 91 : x + 38].mean(axis=1)
+    contrast = line[5:-5] - (line[:-10] + line[10:]) / 2
+    print("Narrow bright strand at the falls", round(contrast.max(), 2), flush=True)
+    assert contrast.max() < 5
+
+
+def runoff_at_the_falls(camera):
+    # Repeat one full cycle of the fine spray with the same weather.
+    # A surge arriving from the lip must still change the stream and plume.
+    w, h = camera.size
+    shot = camera.fetch(0, 691, locked=True, natural=True)
+    c = shot["common"]
+    c["uWorld"] = c["uView"] = [0.548, 0.647, w / 2160, h / 2160]
+    c["uCoast"][0] = 0.86
+    camera.paint(shot, "quiet")
+    start = camera.read().mean(axis=2)
+    c["uTorrent"] = camera.fetch(4.97, 691, locked=True)["common"]["uTorrent"]
+    camera.paint(shot, "quiet")
+    diff = np.abs(camera.read().mean(axis=2) - start)
+    x, y = w // 2, h // 2
+    fall = diff[y - 100 : y + 64, x - 24 : x + 24].mean()
+    plume = diff[y + 112 : y + 166, x - 74 : x + 24].mean()
+    print("After one spray cycle", np.round([fall, plume], 2), flush=True)
+    assert fall > 1.5 and plume > 1
+
+
+def ledge_spray(camera):
+    # The first impact once left a broad, bright disc halfway down the
+    # cliff. Compare the ledge with both reaches, including the stone
+    # beside the stream. The thread of water must continue past it.
+    w, h = camera.size
+    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
+    rows = (np.arange(h) - h // 2) / 2160 + 0.712
+    channel = np.abs(np.arange(w) - w // 2) < 0.030 * 2160
+    for time in (35, 98, 120):
+        shot = camera.fetch(time, 383600, locked=True, natural=True, weather=clearing)
+        c = shot["common"]
+        c["uWorld"] = c["uView"] = [0.535, 0.712, w / 2160, h / 2160]
+        camera.paint(shot, "quiet")
+        light = camera.read()[:, channel].mean(axis=2)
+        upper = light[(rows >= 0.657) & (rows < 0.677)]
+        ledge = light[(rows >= 0.695) & (rows < 0.713)]
+        rapids = light[(rows >= 0.716) & (rows < 0.733)]
+        lower = light[(rows >= 0.745) & (rows < 0.768)]
+        halo = ledge.mean() - (upper.mean() + lower.mean()) * 0.5
+        drop = ledge.max(axis=1).mean() - rapids.max(axis=1).mean()
+        print("Ledge halo and loss at rapids", time, np.round([halo, drop], 2), flush=True)
+        assert halo < 19 and abs(drop) < 16
+
+
+def lower_river(camera):
+    # From the opposite shore the water used to disappear at the first
+    # ledge. Follow the run of rapids down to the second drop and its pool.
+    w, h = camera.size
+    shot = camera.fetch(0, 691, locked=True, natural=True)
+    c = shot["common"]
+    c["uWorld"] = c["uView"] = [0.524, 0.754, w / 2160, h / 2160]
+    c["uCoast"][0] = 0.89
+    camera.paint(shot, "quiet")
+    start = camera.read().mean(axis=2)
+    c["uTorrent"] = camera.fetch(2.67, 691, locked=True)["common"]["uTorrent"]
+    camera.paint(shot, "quiet")
+    diff = np.abs(camera.read().mean(axis=2) - start)
+    x, y = w // 2, h // 2
+    steps = diff[y - 62 : y - 36, x - 1 : x + 22].mean()
+    fall = diff[y - 13 : y + 44, x - 10 : x + 10].mean()
+    pool = diff[y + 64 : y + 86, x - 24 : x + 21].mean()
+    reflection = diff[y + 135 : y + 208, x - 19 : x + 21].mean()
+    rock = diff[y - 72 : y + 86, x + 214 : x + 265].mean()
+    print(
+        "Rapids, lower fall, spray, reflection and rock",
+        np.round([steps, fall, pool, reflection, rock], 2),
+    )
+    assert steps > 1 and fall > 1.5 and pool > 0.5
+    assert reflection > 0.1 and rock < 0.1
+
+
 def rainfall(camera):
     width, height = camera.size
     shot = camera.fetch(0, 691, locked=True)
@@ -195,6 +366,60 @@ def ripples(camera):
         assert frame[near].mean() < 0.4
         assert 0.12 < slow[far].mean() < 0.8 * slow[near].mean()
         assert np.abs(np.diff(start[near], axis=1)).mean() > 0.4
+
+
+def wind_on_water(camera):
+    shot = camera.fetch(0, 691, locked=True, natural=True)
+    common = shot["common"]
+    # A short gust crosses the open water opposite the cape. Measure
+    # where the pixels change while all the background waves stand still.
+    w, h = camera.size
+
+    def sample(x, strength):
+        common["uGustFront"] = [1 / 24, 0, -x / 24, strength]
+        camera.paint(shot, "quiet")
+        return camera.read().mean(axis=2)
+
+    calm = sample(0, 0)
+    left = np.abs(sample(-12, 1) - calm)
+    right = np.abs(sample(18, 1) - calm)
+    # Stay clear of the main glint and the far shore.
+    row = slice(round(0.914 * h), round(0.99 * h))
+    west = (row, slice(round(0.29 * w), round(0.38 * w)))
+    east = (row, slice(round(0.74 * w), round(0.86 * w)))
+    response = [delta[side].mean() for side in (west, east) for delta in (left, right)]
+    print("Gust across the water", np.round(response, 2), flush=True)
+    assert response[0] > response[1] + 0.5
+    assert response[3] > response[2] + 0.5
+
+
+def wind_over_spruce(camera):
+    # Leave the light and the water clock alone. Blow across two stands
+    # of spruce on the near cape, then look at the rock under the trees.
+    shot = camera.fetch(0, 383600, locked=True, natural=True)
+    common = shot["common"]
+    common["uWorld"] = common["uView"] = [-0.70, 0.34, 1, 0.5625]
+
+    def sample(x, strength, motion=1):
+        common["uGustFront"] = [1 / 24, 0, -x / 24, strength]
+        common["uComfort"][1] = motion
+        camera.paint(shot, "quiet")
+        return camera.read().mean(axis=2)
+
+    def movement(x, motion=1):
+        delta = np.abs(sample(x, 1, motion) - sample(x, 0, motion))
+        w, h = camera.size
+        left = delta[: round(h * 0.56), : round(w * 0.35)]
+        right = delta[: round(h * 0.85), round(w * 0.67) :]
+        assert not delta[round(h * 0.83) :, : round(w * 0.45)].any()
+        return np.array([left.sum(), right.sum()])
+
+    west = movement(-99)
+    east = movement(-46)
+    gentle = movement(-46, 0.5)
+    print("Spruce tips in a gust", west.round(), east.round(), gentle.round())
+    assert west[0] > 5 * east[0] and east[1] > 5 * west[1]
+    assert 0.25 < gentle[1] / east[1] < 0.8
 
 
 def rain_front(camera):
@@ -259,8 +484,17 @@ def main():
         shoreline(camera)
         foreshadow(camera, locked=True)
         foreshadow(camera, locked=False)
+        passing_light(camera)
+        mist_rises(camera)
+        low_mist(camera)
+        mist_at_the_falls(camera)
+        runoff_at_the_falls(camera)
+        ledge_spray(camera)
+        lower_river(camera)
         rainfall(camera)
         ripples(camera)
+        wind_on_water(camera)
+        wind_over_spruce(camera)
         boundaries(camera)
         crosswind(camera)
     finally:

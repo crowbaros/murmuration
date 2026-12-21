@@ -42,6 +42,8 @@ The recurring bird is a crow. Look for a strong bill with a subtly curved top, a
 
 Keep one cyan feather in the same anatomical place across views. For the first study, use a single secondary on the bird’s right wing. A hidden feather stays hidden. From a distance the bird can disappear into the others. Let the person make the discovery.
 
+When the wing folds, the secondary faces the water. Let a little reflected light pick out the shaft and the barbs near the tip. The rest falls into the shadow of the feathers above it.
+
 Watch the crow settle its feet, smooth a feather, check the air with a small head turn and shift its weight before leaving the rock. On a close pass the shoulders drive the stroke, the wrists fold on recovery, the tips flex and the tail trims the bank. Give the bird time to glide. Avoid a fixed stare into the camera, a glowing eye or human gestures.
 
 ## The flock

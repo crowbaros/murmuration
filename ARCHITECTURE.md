@@ -54,9 +54,69 @@ Render independent worlds with separate state and a shared resource budget. A ho
 
 The [Fjord steering model](studies/fjord/native/src/flock.rs) advances in local metres at 60 Hz. Each bird has a stable index in two consecutive samples. The birds follow moving lift along the shore. Loose feeding lanes bring the bank back together after a gust. The feeding route shortens to fit a wider bank. Each observer searches up to 48 neighbours per grid bucket and rotates through crowded buckets. Beyond 8,192 birds it staggers neighbour updates over three ticks. See the [CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) for the cost and sampling limits.
 
-The [native player](studies/fjord/native/README.md#a-steering-flock) starts a loose ribbon of up to 8,192 birds, with every bird steering at every tick. One simulation supplies all panels. Each submission interpolates a shared stream of positions, velocities and wing phases. Velocity changes drive banking. The same stream feeds the Vulkan silhouettes, shadows and trajectory survey. Live playback drops any backlog beyond eight ticks. Offline capture advances the full interval. The [steering model](studies/fjord/native/src/flock.rs) keeps the original low arch in `Flock::new` for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
+The [native player](studies/fjord/native/README.md#a-steering-flock) starts a loose ribbon of up to 8,192 birds in `Flock::rising`. Four passes through the neighbour grid ease crowded birds apart before the first sample. Every bird then steers at every tick. The [row scan](studies/fjord/native/evidence/steering/2026-12-19/README.md) reads adjacent cells together while preserving neighbour order and the sampling limit. The front curls into the turn first. The tail trails through the bend and stretches out on the crossing.
 
-The Witness and the spectacle banks still use the authored paths. The steering bank recedes during a formation and keeps flying while hidden. It shares the time curve of The Stillness. The longer-term direction for the full flock is below.
+Each bird has its own cruising pace and wing rhythm. Faster birds aim a few metres higher and farther out over the water at launch. These offsets turn with the lanes, leaving a loose edge on the crest. In smaller flocks the lanes draw closer together through the bend and open again on the crossing. A few slower birds range farther from their lanes.
+
+A [desktop idle session](#desktop-idle-session-v1) uses the calendar at launch to vary the steering flock. Add the number of whole minutes since 1 January 2026 UTC to the world seed, wrapping at 32 bits. Do this once, before applying gentle speed. A new visit can open on the other shore. Every panel follows the same birds for the rest of the visit. The weather still belongs to the original world seed. Directed flights and standalone playback keep the chosen seed for both.
+
+The seed picks an opening direction and the pace of later visits. After the first crossing, two slow changes in pace vary the intervals between turns. Starting 48 seconds into the flight, the feeding ground ranges farther across the inlet. The bank can swing behind the cape or come low across the eastern reach. The same seed chooses whether the first long crossing starts with a climb or a dive. Lane velocities include the change of course as the turns shorten.
+
+On a low crossing the outer birds can catch rising air above the sheltered stream. A bird's position in the slope of the updraft determines how long it stays aloft. The low stream flattens above the water, with more room to pull up in a downdraft. Both streams follow the same flight limits throughout.
+
+Where the air rises, position in the moving air determines whether a bird climbs or takes the lower route. On the sheltered side of the bend, the high birds sweep down and out over deeper water. As the lift subsides the lanes draw both groups together. Wind, neighbours and the same speed and acceleration limits apply throughout.
+
+At each steering tick the player samples the [inlet wind](studies/fjord/source/river/weather.mjs) on the birds’ clock. With a weather preset or a persistent front, the prevailing wind keeps the front’s heading and varies by up to a quarter of its mean speed. The original inlet uses the gust as a crosswind.
+
+A band of rising air travels across the inlet. Each bird meets the lift and the weaker downdraft behind it at its own position and height. The [water](studies/fjord/source/river/lake.glsl) samples the same front in inlet metres. Ripples break the reflection in exposed stretches while the lee of the headland stays calmer. The front fades between gusts and as the wind changes direction.
+
+The [spruce on the cape](studies/fjord/source/river/common.glsl) bend as the front reaches each tree. The fixed bases and flexible heights of 28 exposed crowns come from the Blender headland plate. Recheck those points if the planting changes. The coast, the reflection and the mask that hides birds behind the trees all sample the same bend. Gentle motion halves it.
+
+The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights.
+
+Low mist can drift out over the inlet. The camera samples it at three distances between 357 and 821 metres. Rock and water limit how much of each layer lies in view. Each sample takes its light from the cloud above it. A shadow on a distant wave can pass behind a lit patch of mist.
+
+The distant [Hanging River](studies/fjord/source/river/coast.frag) follows the [channel](studies/fjord/source/river/falls.py) in the close view. A narrow opening in the Rain coast reveals the second drop. Both falls sample runoff at the time each parcel left the top. A surge takes 4.02 seconds to reach the first ledge, 2.4 seconds to run down the rapids and 2.24 seconds to reach the lower spray. Wind bends the upper jet and carries its spray down the rapids. The channel gathers the water before the final drop fans out at the shore. The lake reflects the lower drop by tracing each wave's reflected ray to a plane 1,760 metres away.
+
+The [lower clouds](studies/fjord/source/river/clouds.glsl) shear as the air beneath them moves past. The sky and coast share a broad cloud layer 750 metres above the inlet. To shade the rock, mist and water, the coast traces the light back to that layer in the direction of the sun or Moon. The nearest headland sees little of this change. It stays still enough to judge the motion beyond it.
+
+The rising birds keep at least 6 m/s of horizontal speed through a climb or dive. A bird nearing the edge of the inlet steers towards the nearer tangent while it still has room to turn. To spot an approaching stream, the grid indexes where each bird is heading in 0.2 seconds. Birds steer apart based on their closest predicted pass over 0.4 seconds. Alignment and attraction depend on the present distance, with a four-metre limit.
+
+The rising bank keeps those projected positions beside the bird IDs in cell order. On a continuous row the search can skip distant points before reading a bird’s full state. A small margin allows for rounding the two positions separately. The final four-metre test uses relative position and velocity. Wrapped rows and crowded grids keep the individual bucket search.
+
+One simulation supplies all panels. The [player](studies/fjord/native/src/live.rs) computes roll from each bird’s lateral and vertical acceleration at every tick, even out of sight. It eases into a bank at up to three radians per second. Each submission interpolates the same positions, velocities, roll angles and wing phases for all views. The same stream feeds the Vulkan silhouettes, shadows and trajectory survey. Live playback drops any backlog beyond eight ticks. Offline capture advances the full interval.
+
+In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/source/river/birds.vert) lifts the breast and blends short correction strokes into a glide. Each wing bends at the wrist. As the bird draws its wrist forward the outer feathers trail behind. The projected area of the arms gives the wings their breadth in profile. The tail fans into the turn. These changes affect the silhouette while the bird follows the same flight path.
+
+The nearer [ridge flight](studies/fjord/source/river/divide.mjs) has its own rhythm. Each crow takes a few strokes as it rises relative to its neighbours. Its path and pace set the interval between bursts, with the same slower change of air reaching successive birds. The return leaves more time to glide. On a moonlit climb the camera opens its lens to keep the Moon and the ridge together before looking down into the high valley.
+
+During a rainy night climb, [the cloud layer](studies/fjord/source/river/stratus.frag) scatters a little skylight into the shadow of the ridge. The light varies with gaps in the cloud as the camera passes through it. This keeps the near wings visible against the mist without thinning the cloud or lighting the birds from below. When a group circles in rising air, the lens opens with the clearing sky so the far flock has room to cross the Moon.
+
+The outer feathers can catch the sun or Moon as a steering bird banks. Each shoulder presents a different angle to the light. The reflection follows the bird’s roll and fades under the same cloud cover that shades the water. The breast stays dark.
+
+On the [water](studies/fjord/source/river/lake.glsl), seven samples of the wave slope break up the flock’s reflection. Each reflected ray samples the shared silhouette before the water combines the sky and the bright path of the sun or Moon. The silhouette stores coverage without depth, so the water estimates the range from 545 metres for a low bank to 695 metres higher in the sky. Birds outside that view can be missing from the reflection.
+
+`Flock::new` keeps the original low arch and feeding route for density comparisons. Use the [measured revision](https://github.com/crowbaros/murmuration/tree/2aadbaa1c17feb48d0ddbf114968e69fab6514a3/studies/fjord/native) to reproduce the CPU trial.
+
+The Witness and the spectacle banks follow authored paths. As most figures gather, launch order sets a separate 1.12-second dissolve for each steering bird and its shadow within a 14-second transition.
+
+On the rock the [perched Witness](studies/fjord/source/river/roost.vert) draws its lower belly up about 15 millimetres. The lift tapers away towards the breast and tail. The tips of the flank feathers hang over the legs. The shader adjusts the resting shape and surface normals before the bird breathes or shifts its weight. Its feet stay planted and it still unfolds into the same flying pose.
+
+During an unprompted close look at the Witness, the camera leaves a strip of rock beyond the waterfall when the frame is wide enough. The adjustment fades on narrow screens. Directed portraits and views with a designated portrait panel keep their own framing.
+
+On the approach to [The Great Crow](studies/fjord/source/river/great.glsl), some of the leading birds bend towards the steering flock. They keep their own depth. All panels use the same centre of the flock, including birds already fading from sight. The sideways pull is weaker than the vertical one so the leaders keep flying forward. They regain their original paths before the four-second hold.
+
+The steering birds wait until the incoming wing reaches the inlet, ten seconds before the peak. Over the next six seconds a diagonal sweep clears the lower birds and those nearest the incoming wing first. The fade takes about three quarters of a second per bird, varying with its movement through the sweep. The sweep combines launch order with height and position across the inlet. Every panel sees the same edge.
+
+The bank keeps flying out of sight for four seconds on either side of the peak. On the way out of each formation the leaders return first over 14 seconds. The flight path stays the same throughout. The Stillness suspends the bank with the other birds and The Last Bird uses the shared retreat of the entire inlet.
+
+When a [line of nearby crows](studies/fjord/source/river/kin.mjs) climbs across the inlet, the camera waits for the trailing birds before it pans. The delay depends on the number of birds and the interval between them. The lens opens to keep the far shore in view through the turn. During a steep descent of the distant flock, it also leaves sky for birds passing above. Both adjustments fade out as the panorama widens and leave the fixed camera alone.
+
+During a high pass the [camera](studies/fjord/source/river/director.mjs) leaves sky above the Moon as it fades at dawn. It turns towards the disc only in brighter moonlight. The lens widens from the lower edge to keep low birds in sight, then the camera tilts up as it reaches the widest angle.
+
+The lens can open over the eighteen seconds before a [moonlit coastal view](studies/fjord/source/river/promontory.mjs). With spectacles off, the camera can follow low birds sooner, so this movement starts 24 seconds earlier. The birds keep their original timing and the Moon can leave the frame as the flock returns. The same framing applies across the panorama. A fixed camera stays in place.
+
+The longer-term direction for the full flock is below.
 
 - Give each bird position, velocity, orientation, wing phase and a persistent identity. The Witness keeps its model, feather and behaviour across distances.
 - Search local cells for neighbours. Combine separation, alignment, cohesion, wind, terrain clearance and bounded steering. Measure dense cells during a spectacle. A naive all-pairs pass at 100,000 birds is impractical.
@@ -68,6 +128,8 @@ Start the renderer with a scene-linear lighting model. Render terrain, atmospher
 ## Time, sound and replay
 
 Distinguish simulation time from calendar time. Save compact checkpoints of seed, world and content versions, weather state, recent events and clock anchors. Integrate long absences in bounded work. Treat a wall-clock jump as a change to the sky, never a giant physics step. Let the clock pause in Studio. A suspended machine does no rendering.
+
+For one window, the [player](studies/fjord/native/src/timing.rs) schedules the next frame from the previous deadline. A late compositor callback can shorten the wait by up to a quarter of a frame. An early redraw or a full frame of delay starts a fresh interval. Multiple windows keep a shared time origin so equal refresh rates can come back into step. The [playback trials](studies/fjord/trial/README.md#how-much-the-flock-moves-between-pictures) measure both the time between displayed pictures and how far the world advances.
 
 The [Fjord weather checkpoint](studies/fjord/native/README.md#persistent-weather-and-clock) belongs to one pack digest and seed. One writer saves weather and clock anchors at startup and clean exit. The event schedule remains a function of the inlet clock, so playback can sample a later instant directly without replaying intervening events. Directed weather, study bookmarks and private state are separate inputs.
 

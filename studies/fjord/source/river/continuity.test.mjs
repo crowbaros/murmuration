@@ -87,6 +87,60 @@ test('reduced motion and ordinary flight exclude choreography', () => {
   }
 })
 
+test('the moonlit pans leave sky above the disc and room for a low pass', () => {
+  const evening = 165900
+  for (const width of [608, 1920, 3840, 5760]) {
+    // Follow the circling groups, the pair leading into the long
+    // Moon view, the flight after the Great Crow and the return at dawn.
+    for (const [from, to, natural] of [
+      [172, 230, false],
+      [172, 210, true],
+      [480, 545, false],
+      [480, 545, true],
+      [685, 765, false],
+      [685, 780, true],
+      [810, 924, true],
+      [875, 924, false],
+    ]) {
+      let previous
+      for (let s = from; s <= to; s += 0.5) {
+        const { uWorld, uMoon } = score(evening + s, width, 1080, { natural }).common
+        const [x, y, w, h] = uWorld
+        const [mx, my, , radius] = uMoon
+        assert.ok(my - radius > y - h / 2 + 0.02, `Moon touches the top at ${s}s, width ${width}`)
+        assert.ok(Math.abs(mx - x) + radius < w / 2)
+        if (s >= 480 && s <= 500) assert.ok(y + h / 2 > 0.93, 'lost water below the pair')
+        if (natural && s >= 764 && s <= 780) assert.ok(y + h / 2 > 0.83)
+        if (s >= 810) assert.ok(y + h / 2 > 0.7, 'lost the valley at dawn')
+        if (previous) {
+          assert.ok(Math.abs(y - previous[1]) < 0.01)
+          assert.ok(Math.abs(h - previous[3]) < 0.01)
+        }
+        previous = uWorld
+      }
+    }
+    const fixed = (s) => score(evening + s, width, 1080, { locked: true }).common.uWorld
+    assert.deepEqual(fixed(685), fixed(720))
+    assert.deepEqual(fixed(720), fixed(780))
+  }
+})
+
+test('without a spectacle the low turn can start well before the Moon shot', () => {
+  // These approaches dip below the Moon as the birds turn across the ridge.
+  for (const coast of [165107, 15624, -41132]) {
+    for (const width of [608, 1920, 5760, 7680]) {
+      for (let s = -24; s <= 0; s += 0.5) {
+        const { uWorld, uMoon } = score(coast + s, width, 1080, { natural: true }).common
+        const [x, y, w, h] = uWorld
+        const [mx, my, , radius] = uMoon
+        assert.ok(my - radius > y - 0.48 * h, `Moon clipped at ${coast + s}, width ${width}`)
+        assert.ok(Math.abs(mx - x) + radius < w / 2)
+        assert.ok(y + h / 2 > 0.77, 'lost the low birds above the falls')
+      }
+    }
+  }
+})
+
 test('the same instant gives adjacent panels the same world, with a gap if requested', () => {
   for (const [width, height, layout] of [
     [

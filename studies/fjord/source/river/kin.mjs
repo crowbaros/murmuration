@@ -2,6 +2,7 @@ import { random, hash, weatherLine, weatherAt, mix, ease, hill, sun } from './we
 
 const { sin, cos, abs, exp, max, tanh } = Math
 const spacing = 38.157
+const stagger = 0.584
 const when = (i) => i * spacing + random(i, 7061)(-9, 10) + 41 * (weatherLine(i, 7.97, 6311) - 0.5)
 
 function passage(at, seed, forced, heading) {
@@ -63,12 +64,16 @@ function families(t, events, cue, reduced) {
   return groups
 }
 
-function follow(groups, x, y, zoom, travel) {
+function follow(groups, x, y, zoom, travel, ratio) {
   for (const g of groups) {
     const { q, course, sign, strength } = g
     const weight = hill(q, -26, -6, 6, 27) * strength
     const low = course === 'skim'
     const rising = course === 'wheel'
+    // Give a long climbing file time to clear the far shore. In a wide
+    // panorama both ends of the file already fit in the picture.
+    const spread = course === 'climb' ? ease(2, 7, g.count) * (1 - ease(1.78, 2.6, ratio)) : 0
+    const pan = q - spread * (stagger * (g.count - 1) + 1.8)
     const height = low
       ? 0.714
       : rising
@@ -76,10 +81,16 @@ function follow(groups, x, y, zoom, travel) {
         : 0.566 - 0.083 * tanh(q * 0.16)
     const centre = rising
       ? -0.164 + 0.124 * sign * tanh(q * 0.197)
-      : 0.027 + 0.227 * sign * tanh(q * 0.136)
+      : 0.027 + 0.227 * sign * tanh(pan * 0.136)
     x = mix(x, centre, weight)
     y = mix(y, height, weight)
     zoom = mix(zoom, low ? 1.62 : 1.41, weight)
+    if (spread) {
+      // Open the lens through the tail of the climb, even after the
+      // leaders have flown past the camera and the pan starts to ease.
+      const tail = hill(q, -22, -2, 10, 28) * strength
+      zoom = mix(zoom, 1, spread * tail * (2 - tail))
+    }
     travel = travel.map((v, j) =>
       mix(v, j === 0 ? sign * 14 * tanh(q * 0.136) : 0, weight * (low ? 1 : 0.57))
     )
@@ -92,7 +103,7 @@ function crossing(g, index) {
   const r = random(seed, 404 + index)
   const phi = r(0, sun)
   const f = index / max(1, count - 1)
-  const lag = 0.584 * (index - 0.5 * (count - 1)) + r(-0.065, 0.064)
+  const lag = stagger * (index - 0.5 * (count - 1)) + r(-0.065, 0.064)
   const lane = (index % 2 === 1 ? -1 : 1) * (2.73 + index * 1.29) + r(-1.19, 1.29)
   const height = r(-0.3, 0.97)
   const freq = r(0.61, 1.39)

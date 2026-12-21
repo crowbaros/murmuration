@@ -99,6 +99,16 @@ pub fn panel_deadline(epoch: Instant, now: Instant, period: Duration) -> Instant
         }
 }
 
+// A single window can follow the compositor as its callbacks drift away
+// from the launch clock. Recover at most a quarter of a period at once.
+pub fn single_deadline(previous: Instant, now: Instant, period: Duration) -> Instant {
+    if previous > now || now >= previous + period {
+        now + period
+    } else {
+        (previous + period).max(now + period * 3 / 4)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,6 +119,39 @@ mod tests {
         assert_eq!(deadline(t, t + Duration::from_millis(2), step), t + step);
         let wake = t + Duration::from_secs(300);
         assert_eq!(deadline(t, wake, step), wake + step);
+    }
+
+    #[test]
+    fn a_single_window_recovers_small_delays_without_a_burst() {
+        let start = Instant::now();
+        let ms = Duration::from_millis;
+        let due = |late| single_deadline(start, start + ms(late), ms(16));
+        assert_eq!(due(0), start + ms(16));
+        assert_eq!(due(2), start + ms(16));
+        assert_eq!(due(7), start + ms(19));
+        assert_eq!(due(15), start + ms(27));
+        assert_eq!(due(16), start + ms(32));
+    }
+
+    #[test]
+    fn a_slow_frame_callback_does_not_cost_a_second_wait() {
+        let start = Instant::now();
+        let period = Duration::from_millis(16);
+        let mut due = start;
+        for i in 1..128 {
+            // A compositor a little slower than the advertised refresh
+            // drifts in and out of phase with the first submission.
+            let callback = start + Duration::from_micros(i * 16_300);
+            due = single_deadline(due, callback, period);
+            assert!(due <= callback + period, "extra wait at callback {i}");
+            assert!(due > callback, "immediate backlog at callback {i}");
+        }
+        // A drawing request due to resize can arrive early. Restart the
+        // cap there and after suspend without inheriting a backlog.
+        let early = due - Duration::from_millis(5);
+        assert_eq!(single_deadline(due, early, period), early + period);
+        let late = due + Duration::from_secs(10);
+        assert_eq!(single_deadline(due, late, period), late + period);
     }
 
     #[test]

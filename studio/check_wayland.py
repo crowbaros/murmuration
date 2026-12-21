@@ -42,9 +42,11 @@ def matched(root, window, player, pack, until, picker, studio):
     window.options.player = str(player)
     window.options.pack = pack
     window.seed.set_value(9801)
+    window.flock.set_selected(3)
     window.display_mode.set_selected(2)
     window.audio.set_active(True)
     initial = window.scene()
+    assert initial.flock == 8192
     window.watch()
     until(lambda: any(p.stat().st_size >= 19200 for p in root.glob("*.pcm")))
     until(panorama)
@@ -71,6 +73,7 @@ def matched(root, window, player, pack, until, picker, studio):
         _, _, complete, request = picker.save.call_args.args
         scene, offset = request[1]
         assert scene.weather == "Fair" and scene.spectacles == "The Eclipse"
+        assert scene.flock == 8192
         assert offset == 12.6
         complete(picker, None, request)
     until(lambda: window.process is None)
@@ -88,7 +91,7 @@ def matched(root, window, player, pack, until, picker, studio):
             "--size",
             "1920x1080",
             "--flock",
-            "2048",
+            "8192",
             "--cue",
             "eclipse",
             "--weather",
@@ -165,6 +168,10 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        for index, count in enumerate((1024, 2048, 4096, 8192)):
+            window.flock.set_selected(index)
+            assert window.scene().flock == count
+        window.flock.set_selected(1)
         window.spectacles.set_selected(3)
         window.pace.set_selected(1)
         assert window.scene().spectacles == "None" and window.scene().fixed

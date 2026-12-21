@@ -104,6 +104,44 @@ def grip(rock):
                 assert -0.0024 < pads.min() < 0.0019, pads.min()
 
 
+def underside(source):
+    # Check the resting contour before breathing and the weight shift.
+    # The ventral feathers should soften the junction with the two legs.
+    src = (OUT / "roost.bin").read_bytes()
+    count, _ = struct.unpack_from("<II", src)
+    data = np.frombuffer(src, POINT, count=count, offset=8)
+    parts = data["type"] // 1024
+    selected = (parts == 0) | (parts == 4)
+    attrs = data[selected]
+    target = np.fromfile(OUT / "unfold.bin", AIRSTREAM)[selected]
+    test = Projection(source.ctx, attrs, target)
+    shot = source.fetch(12, 691, "landing")
+    neutral = [0, 0, 0, 0]
+    shot["vigil"].update(
+        uHead=[0, 0, 0, 1], uPoise=neutral, uGroom=neutral, uBreath=neutral
+    )
+    _, eye = test.project(shot)
+    posed = relative(eye, shot)
+    rest = attrs["where"] / 28000
+    x, y, z = rest.T
+    kind = attrs["type"] % 32
+    core = (kind == 0) & (abs(x) < 0.035) & (abs(y) < 0.022) & (z < 0.13)
+    lift = posed[core, 2].min() - z[core].min()
+    fixed = (z > 0.32) | (x > 0.16) | (kind >= 27)
+    assert np.abs(posed[fixed] - rest[fixed]).max() < 0.00001
+    lift_mm = 1000 * shot["vigil"]["uCentre"][3] * lift
+    print("Resting belly lift in mm", round(lift_mm, 1), flush=True)
+    assert 11 < lift_mm < 18
+    for side in (-1, 1):
+        ankle = (kind == 29) & (side * y > 0)
+        axis = posed[ankle & (z > 0.12) & (z < 0.15), :2].mean(axis=0)
+        around = np.linalg.norm(posed[:, :2] - axis, axis=1) < 0.018
+        skin = posed[around & (kind == 0), 2].min()
+        tips = posed[around & (kind == 3), 2]
+        assert skin < posed[ankle, 2].max() - 0.01
+        assert 0.012 < skin - np.percentile(tips, 1) < 0.041
+
+
 def relative(to_lens, shot):
     root = shot["vigil"]
     s, c = root["uBody"][2:]
@@ -244,6 +282,7 @@ def main():
         rock = Surface()
         shoreline(source, rock)
         grip(rock)
+        underside(source)
         shadows(rock)
         low, seeds, times = contact(source, test, rock, SEEDS)
         print("clearance", low, seeds, times, flush=True)

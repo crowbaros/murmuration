@@ -1,11 +1,120 @@
+import io
 import json
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
+from flight_plan import command
+from inlet import launch, options, pressure_counters
 from inlet_report import report
 from report import rows
+
+
+class FilmTiming(unittest.TestCase):
+    def visit(self, *flags):
+        return options(["player", "pack", "output", *flags])
+
+    def test_pressure_is_opt_in_and_does_not_change_the_flight(self):
+        ordinary = self.visit("--take", "split")
+        measured = self.visit("--take", "split", "--pressure")
+        self.assertFalse(ordinary.pressure)
+        self.assertTrue(measured.pressure)
+        self.assertEqual(launch(ordinary), launch(measured))
+
+    def test_pressure_uses_the_some_total_for_each_resource(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for n, kind in enumerate(("cpu", "memory", "io"), 1):
+                (root / kind).write_text(
+                    f"some avg10=2.0 avg60=0.6 avg300=0.25 total={n}\n"
+                    "full avg10=0.1 avg60=0.1 avg300=0.1 total=0\n"
+                )
+            self.assertEqual(
+                pressure_counters(root),
+                {"cpu_some_us": 1, "memory_some_us": 2, "io_some_us": 3},
+            )
+            (root / "cpu").write_text("full avg10=0.1 total=0\n")
+            with self.assertRaisesRegex(ValueError, "cpu pressure"):
+                pressure_counters(root)
+
+    def test_default_still_starts_a_minute_before_the_measured_evening(self):
+        args = self.visit()
+        self.assertEqual((args.moment, args.warmup, args.seconds), (165900, 60, 1200))
+        self.assertEqual(
+            launch(args),
+            [
+                "--flock",
+                "2048",
+                "--seed",
+                "9801",
+                "--moment",
+                "165840",
+                "--span",
+                "--adaptive",
+                "--fps",
+                "60",
+                "--stats",
+            ],
+        )
+        self.assertIsNone(args.take)
+
+    def test_launch_and_steering_match_the_display_comparisons(self):
+        for name, start, lead, length in [
+            ("headland", 383754, 13, 28),
+            ("split", 383604, 4, 28),
+            ("crow", 676.6, 0, 72),
+            ("waterfall", 383600, 0, 152),
+            ("overlook", 165900, 0, 172),
+            ("climb", 165540, 0, 228),
+            ("squall", 91280, 0, 150),
+            ("clearing", 383600, 0, 1200),
+        ]:
+            args = self.visit("--take", name, "--cap", "30", "--locked")
+            self.assertEqual(
+                (args.moment, args.warmup, args.seconds), (start, lead, length)
+            )
+            record = command(name, "dual", True, True)
+            live = launch(args)
+            for option in (
+                "--flock",
+                "--seed",
+                "--moment",
+                "--weather",
+                "--at",
+                "--cue",
+            ):
+                self.assertEqual(option in record, option in live)
+                if option in live:
+                    self.assertEqual(
+                        live[live.index(option) + 1], record[record.index(option) + 1]
+                    )
+            self.assertEqual("--natural" in live, name != "crow")
+            self.assertEqual(live[live.index("--fps") + 1], "30")
+            self.assertIn("--locked", live)
+
+    def test_compare_both_films_from_the_same_initial_frame(self):
+        for name in ("evening", "open"):
+            args = self.visit("--take", name)
+            self.assertEqual(
+                (args.moment, args.warmup, args.seconds), (165900, 0, 1200)
+            )
+            flight = launch(args)
+            self.assertEqual("--natural" in flight, name == "open")
+            self.assertNotIn("--weather", flight)
+            self.assertNotIn("--state", flight)
+
+    def test_a_named_take_owns_its_time_and_cast(self):
+        for option in (
+            ["--moment", "900"],
+            ["--seconds", "15"],
+            ["--warmup", "5"],
+            ["--flock", "512"],
+            ["--natural"],
+        ):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                self.visit("--take", "crow", *option)
 
 
 class InletReport(unittest.TestCase):
@@ -64,6 +173,45 @@ class InletReport(unittest.TestCase):
             "2,2,3,2048\n3,3,3,3072\n"
         )
 
+    def test_pressure_skips_the_lead_in_and_uses_actual_elapsed_time(self):
+        (self.visit / "process.csv").write_text(
+            "second,elapsed_s,cpu_s,peak_kib,cpu_some_us,memory_some_us,io_some_us\n"
+            "0,0,1,1024,0,0,0\n1,1.25,2,2048,600000,200000,20000\n"
+            "2,2.50,3,2048,700000,250000,25000\n3,3.75,3,3072,850000,250000,45000\n"
+        )
+        output = self.root / "pressure"
+        report(output, [self.visit], archive=True)
+        (row,) = rows(output / "resources.csv")
+        self.assertEqual(float(row["cpu_some_pct"]), 10)
+        self.assertEqual(float(row["memory_some_pct"]), 2)
+        self.assertEqual(float(row["io_some_pct"]), 1)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            archive.extractall(self.root / "raw", filter="data")
+        again = self.root / "second"
+        report(again, [self.root / "raw/eco"])
+        self.assertEqual(
+            (output / "resources.csv").read_bytes(),
+            (again / "resources.csv").read_bytes(),
+        )
+
+    def test_missing_or_reversed_pressure_readings_fail(self):
+        path = self.visit / "process.csv"
+        sample = (
+            "second,elapsed_s,cpu_s,peak_kib,cpu_some_us,memory_some_us,io_some_us\n"
+            "0,0,1,1024,0,0,0\n1,1,2,2048,600,900,3\n"
+            "2,2,3,2048,700,950,8\n3,3,3,3072,800,950,8\n"
+        )
+        for old, new in [
+            ("io_some_us", "other"),
+            ("950,8", "950,"),
+            ("700", "500"),
+            ("1024,0,0,0", "1024,1,0,0"),
+        ]:
+            with self.subTest(new=new):
+                path.write_text(sample.replace(old, new))
+                with self.assertRaisesRegex(ValueError, "pressure"):
+                    report(self.root / "bad-pressure", [self.visit])
+
     def test_raw_files_reproduce_the_visit_without_desktop_logs(self):
         output = self.root / "first"
         report(output, [self.visit], archive=True)
@@ -81,6 +229,7 @@ class InletReport(unittest.TestCase):
         (resource,) = rows(output / "resources.csv")
         self.assertEqual(float(resource["average_cores"]), 0.5)
         self.assertEqual(float(resource["peak_mib"]), 3)
+        self.assertNotIn("cpu_some_pct", resource)
         with tarfile.open(output / "readings.tar.xz") as archive:
             self.assertEqual(
                 set(archive.getnames()),
@@ -102,6 +251,67 @@ class InletReport(unittest.TestCase):
         report(again, [self.root / "raw/eco"], archive=True)
         for file in output.iterdir():
             self.assertEqual(file.read_bytes(), (again / file.name).read_bytes())
+
+    def test_motion_uses_the_world_times_of_the_pictures_actually_shown(self):
+        # Frame three was discarded. The next visible bird advances 55 ms
+        # in 70 ms, then 45 ms in 30 ms. Exclude both warmup and shutdown.
+        stamps = self.visit / "windows.csv"
+        stamps.write_text(stamps.read_text().replace("10.07,", "10.055,"))
+        output = self.root / "flight"
+        report(output, [self.visit])
+        (motion,) = rows(output / "motion.csv")
+        self.assertEqual((motion["visit"], motion["panel"]), ("eco", "0"))
+        self.assertEqual(int(motion["intervals"]), 2)
+        self.assertEqual(float(motion["step_maximum_ms"]), 55)
+        self.assertEqual(float(motion["step_median_ms"]), 50)
+        self.assertEqual(float(motion["error_p99_ms"]), 15)
+        self.assertEqual(float(motion["within_125_pct"]), 0)
+        (live,) = rows(output / "live.csv")
+        self.assertEqual(float(live["within_125_pct"]), 50)
+        self.assertFalse((output / "separation.csv").exists())
+
+    def test_panel_gap_counts_independent_pictures_until_the_next_presentation(self):
+        # The left panel holds the previous picture through its discarded
+        # frame. The right panel advances alone at 50 ms. At 70 ms the
+        # left overtakes it, then they agree again from 90 to 100 ms.
+        self.data["panels"] *= 2
+        (self.visit / "summary.json").write_text(json.dumps(self.data))
+        with (self.visit / "runtime.log").open("a") as f:
+            f.write("panel=1 frame=1 elapsed_ms=10 target_ms=33.333\n")
+        with (self.visit / "windows.csv").open("a") as f:
+            f.write(
+                "1,1,11,9,10,0,640,360,3000,Full\n"
+                "1,2,12,10,1010,1000,640,360,3000,Full\n"
+                "1,3,13,10.05,1060,50,640,360,4000,Full\n"
+                "1,4,14,10.07,1100,40,640,360,4000,Full\n"
+                "1,5,15,10.1,1110,10,640,360,500,Full\n"
+                "1,6,16,12,3010,1900,640,360,1,Full\n"
+            )
+        with (self.visit / "feedback.csv").open("a") as f:
+            f.write(
+                "1,2,12,presented,1000000000,0,0\n"
+                "1,3,13,presented,1050000000,0,0\n"
+                "1,4,14,presented,1090000000,0,0\n"
+                "1,5,15,presented,1100000000,0,0\n"
+            )
+        output = self.root / "pair"
+        report(output, [self.visit], archive=True)
+        self.assertEqual([r["shared"] for r in rows(output / "live.csv")], ["0", "0"])
+        (held,) = rows(output / "separation.csv")
+        self.assertEqual((held["visit"], held["panels"]), ("eco", "2"))
+        self.assertEqual(float(held["duration_s"]), 0.1)
+        self.assertEqual(float(held["same_pct"]), 60)
+        self.assertEqual(float(held["mean_ms"]), 14)
+        self.assertEqual(float(held["p50_ms"]), 0)
+        self.assertEqual(float(held["p95_ms"]), 50)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            archive.extractall(self.root / "held", filter="data")
+        again = self.root / "again"
+        report(again, [self.root / "held/eco"])
+        self.assertEqual(
+            (output / "separation.csv").read_bytes(),
+            (again / "separation.csv").read_bytes(),
+        )
 
     def test_missing_or_mismatched_measurements_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "distinct"):

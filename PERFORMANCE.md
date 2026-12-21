@@ -14,9 +14,21 @@ Phase III starts with these provisional defaults:
 - **Wayland pacing:** retain the current native player frame schedule as the default; experimental wait/stagger schedules traded smoothness for pose alignment on virtual mixed-rate pairs and are not enabled by default.
 - **Still unmeasured (required for Phase III exit):** integrated and lower-power discrete GPUs, battery vs. AC per-device power ceilings, quiet-desktop power baselines, physical multi-display scanout/bezels/mixed refresh, and mixed HDR/SDR presentation.
 
-The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. Compare its tick times with full rendering and presentation measurements before choosing a flock size.
+The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. The [19 December trial](studies/fjord/native/evidence/steering/2026-12-19/README.md) measures the rising bank at 1,024 to 8,192 birds, with every bird steering every tick. Scanning adjacent cells in rows reduced median tick time by 20–29% in that comparison. Compare tick times with full rendering and presentation measurements before choosing a flock size.
+
+The [20 December steering comparison](studies/fjord/native/evidence/steering/2026-12-20/README.md) kept predicted positions alongside those rows. At 2,048 birds the median saving across six pairs was 12.4% in elapsed time per tick and 12.7% in process CPU time per step. The twelve flight replays matched through every wingbeat. One step at 8,192 birds still took longer than a 60 fps frame.
 
 The [18 December playback record](studies/fjord/trial/2026-12-18/README.md) is the first full-rendering check of the provisional Balanced count. One virtual 4K SDR output held 2,048 steering birds at full detail with no discarded frames over twenty minutes, but 97.65% of ordinary and 97.58% of natural presentation intervals were within the 1.25× budget. Those visits used an active desktop and included private event stills, so they do not establish quiet-machine power or the 99% goal.
+
+The [19 December trials](studies/fjord/trial/2026-12-19/README.md) follow the [travelling turn](studies/fjord/native/evidence/flight/2026-12-19-return/README.md) and a change to single-window pacing. At 2,048 steering birds the revised player kept 99.994% of scheduled and 99.993% of natural presentation intervals within the 1.25× budget over twenty minutes. All five twenty-minute visits on one virtual 4K SDR output kept full detail with no discards. These visits used an active desktop without capture requests.
+
+The [shorter repeats](studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) found stalls at all four counts across different desktop loads. The [mixed-rate checks](studies/fjord/trial/2026-12-19/README.md#across-two-screens) also showed uneven presentation on the faster panel. The defaults remain provisional. On the long natural visit, 8,192 birds used 3.2 times as much process CPU as 2,048.
+
+The [20 December trials](studies/fjord/trial/2026-12-20/README.md) repeated the revised camera flights on an active desktop. At 2,048 birds on one virtual 4K output, both twenty-minute visits from the filmed launch met the target. The scheduled visit after warmup fell to 95.03% of intervals within 20.83 ms, including a drop to 30 fps. On [two matched 4K outputs](studies/fjord/trial/2026-12-20/README.md#are-the-panels-showing-the-same-moment) both panels met the target for a minute, yet the world times on display sometimes differed by more than a frame. Measure presentation and the time shown on each side of a join together.
+
+In [23 repeat visits](studies/fjord/trial/2026-12-20-load/README.md), the same 1080p flight went from 27.4 to 59.0 fps. Only two visits met the target in both series. Record desktop load alongside resolution and flock size before drawing conclusions from short flights.
+
+The [Waterfall trials](studies/fjord/trial/2026-12-21-waterfall/README.md) measured the same evening with 2,048 steering birds and spectacles off. Two of five twenty-minute visits met the 99% target after warmup. The fixed 1080p60 view reached 99.50% and the moving 4K60 view reached 99.25%. The moving 1080p views missed it at both 60 and 120 Hz. Across two 4K screens the player reduced detail and reached the 30 fps setting. These were virtual SDR outputs on an active desktop.
 
 ## Views to exercise
 

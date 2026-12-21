@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 
-def measure(program, birds, raw):
+def measure(program, birds, raw, rising):
     command = [
         program,
         "--seed",
@@ -22,6 +22,8 @@ def measure(program, birds, raw):
         "--samples",
         raw,
     ]
+    if rising:
+        command.append("--rising")
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as proc:
         peak = 0
         status = Path(f"/proc/{proc.pid}/status")
@@ -42,8 +44,11 @@ def measure(program, birds, raw):
     return names, row, peak, values
 
 
-def sweep(program, directory):
+def sweep(program, directory, rising):
     directory.mkdir()
+    counts = (1024, 2048, 4096, 8192)
+    if not rising:
+        counts += (8193, 100000)
     durations = {}
     with (
         tempfile.TemporaryDirectory() as temp,
@@ -51,8 +56,10 @@ def sweep(program, directory):
     ):
         output = csv.writer(fp, lineterminator="\n")
         for run in range(1, 4):
-            for birds in (1024, 2048, 4096, 8192, 8193, 100000):
-                names, row, peak, values = measure(program, birds, Path(temp) / "ns")
+            for birds in counts:
+                names, row, peak, values = measure(
+                    program, birds, Path(temp) / "ns", rising
+                )
                 if not durations:
                     output.writerow(["run", *names, "peak_rss_kib"])
                 durations[f"{birds}_{run}"] = values
@@ -68,5 +75,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("program", type=Path)
     parser.add_argument("directory", type=Path, help="new directory for both CSV files")
+    parser.add_argument(
+        "--rising",
+        action="store_true",
+        help="measure the live bank through 8,192 birds",
+    )
     args = parser.parse_args()
-    sweep(args.program.resolve(), args.directory)
+    sweep(args.program.resolve(), args.directory, args.rising)

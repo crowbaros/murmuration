@@ -17,6 +17,9 @@ flat out vec4 bill;
 uniform float uSilence;
 uniform vec4 uBand;
 uniform vec4 uFlockView;
+#ifdef STEERING_BANK
+uniform vec4 uGather;
+#endif
 uniform vec4 uShape;
 uniform vec4 uWind;
 uniform vec4 uFlow;
@@ -27,6 +30,27 @@ flat out vec4 wingB;
 flat out vec4 tint;
 flat out vec4 joint;
 out vec2 sampleOffset;
+
+#if defined(STEERING_BANK) && !defined(PENUMBRA) && !defined(SMALL_GROUP)
+uniform sampler3D uWeather;
+#include "clouds.glsl"
+flat out vec2 wingLight;
+
+// The two shoulders present different angles to the light. Follow the
+// sustained roll of the bird so the reflection travels with the turn.
+vec2 catchLight(vec3 world, vec3 p, vec3 up, vec3 span, float roll, float trim) {
+    vec3 halfRay = normalize(eye - p) + normalize(skySource());
+    float length2 = dot(halfRay, halfRay);
+    vec3 bisector = halfRay * inversesqrt(max(.0001, length2));
+    float fold = .117 + .164 * trim;
+    vec2 facing = dot(up, bisector) * cos(fold) +
+                  vec2(1., -1.) * dot(span, bisector) * sin(fold);
+    float sun = mix(uSun.z, uMoon.z, uBeam.w) * (1. - uOrbit.w);
+    float power = sun * (1. - .67 * cloudOver(world)) * smoothstep(.14, .46, abs(roll));
+    power *= smoothstep(.001, .017, length2);
+    return power * smoothstep(.777, .98, facing);
+}
+#endif
 
 float envelope(float x, float a, float b, float c, float d) {
     return smoothstep(a, b, x) * (1. - smoothstep(c, d, x));
@@ -478,6 +502,18 @@ vec2 spreadWing(vec3 unitSide, vec3 up, vec3 fore, float sign_, float angle, flo
     vec3 tip = unitSide * (sign_ * cos(wrist)) + up * sin(wrist) - fore * flex;
     return (elbow + .515 * tip).xz * size;
 }
+#ifdef STEERING_BANK
+// Rotate the arm towards the bill, and the hand towards the tail.
+// Each segment retains its length as it folds on the recovery stroke.
+vec4 steeringWing(vec3 side, vec3 up, vec3 fore, float stroke, float wrist,
+                  float reach, float sweep, float size) {
+    vec3 arm = side * cos(stroke) + up * sin(stroke);
+    vec3 hand = side * cos(wrist) + up * sin(wrist);
+    vec3 knuckle = .49 * (arm * cos(reach) + fore * sin(reach));
+    vec3 tip = knuckle + .515 * (hand * cos(sweep) - fore * sin(sweep));
+    return vec4(knuckle.xz, tip.xz) * size;
+}
+#endif
 void wingBeat(float beat, float driving, out float stroke, out float wrist, out float fold) {
     stroke = .113 + driving * sin(beat);
     wrist = stroke - .425 * driving * cos(beat + .21) - .147;
@@ -563,13 +599,16 @@ void main() {
     vec3 absolutePosition = course(t, h);
 #endif
     vec3 p = absolutePosition - parallax(absolutePosition.y);
+    float strength = 1. - uSilence;
+#ifdef STEERING_BANK
+    if (live) strength *= aLast.y / 32767.;
+#endif
 #ifdef PENUMBRA
     vec2 point = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
     sampleOffset = point * 1.93;
-    float clear = 1. - uSilence;
-    if (int(uShape.x) == 7) clear = smoothstep(.89, 4.3, t * uBand.w - uShape.z * pow(h.x, .67));
+    if (int(uShape.x) == 7) strength = smoothstep(.89, 4.3, t * uBand.w - uShape.z * pow(h.x, .67));
     float area = (.842 + .31 * h.x) * square(uSeed.w);
-    tint = smoothstep(screens - 26., screens + 81., vec4(p.y)) * (clear * .046 * area);
+    tint = smoothstep(screens - 26., screens + 81., vec4(p.y)) * (strength * .046 * area);
     gl_Position = vec4((beamAt(p) + sampleOffset / penumbraSize) * 2. - 1., .0, 1.);
 #else
 #ifndef SMALL_GROUP
@@ -584,25 +623,31 @@ void main() {
         gl_Position = vec4(2., 2., 0., 1.);
         return;
     }
-    vec3 speed, acceleration;
+    vec3 speed, fwd, side;
+    float bank;
 #ifdef STEERING_BANK
     if (live) {
         speed = aFirst.xyz / 1024.;
-        acceleration = aLast.xyz / 1024.;
+        fwd = normalize(speed);
+        side = normalize(vec3(-fwd.y, fwd.x, 0.));
+        bank = aLast.x / 32767.;
     } else
 #endif
     {
         vec3 behind = course(t - .086, h);
         vec3 ahead = course(t + .086, h);
         speed = (ahead - behind) / .172;
-        acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
+        vec3 acceleration = (ahead + behind - 2. * absolutePosition) / .007396;
+        fwd = normalize(speed + vec3(1.5 * uBand.w, .26, 0.));
+        side = normalize(vec3(-fwd.y, fwd.x, .00001));
+        bank = clamp(atan(-dot(acceleration, side), max(5., 9.81 + acceleration.z)), -.97, .97);
     }
-    vec3 fwd = normalize(speed + vec3(1.5 * uBand.w, .26, 0.));
-    vec3 side = normalize(vec3(-fwd.y, fwd.x, .00001));
-    float bank = clamp(atan(-dot(acceleration, side), max(5., 9.81 + acceleration.z)), -.97, .97);
     vec3 vertical = cross(fwd, side);
     vec3 lateral = side * cos(bank) + vertical * sin(bank);
     vec3 axis = vertical * cos(bank) - side * sin(bank);
+#if defined(STEERING_BANK) && !defined(SMALL_GROUP)
+    wingLight = live ? catchLight(absolutePosition, p, axis, lateral, bank, h.z) : vec2(0.);
+#endif
 #ifdef SMALL_GROUP
     mat3 body = mat3(fwd, lateral, axis);
 #endif
@@ -612,6 +657,10 @@ void main() {
     fwd.xz -= fwd.y * viewDirection;
     float frameSize = .554 * (.89 + .242 * h.x) * uSeed.w;
     if (int(uWind.y) == 1) frameSize = greatWingspan(h.x);
+#ifdef STEERING_BANK
+    // Allow for the shorter span of a folded wing.
+    if (live) frameSize *= 1.065;
+#endif
     float size = frameSize * lens * uPixels.y / (uView.w * p.y);
     float beat =
         turn * (phaseTime * (2.73 + 1.21 * h.y) + h.x) + .58 * sin(2.71 * phaseTime + turn * h.z);
@@ -622,6 +671,26 @@ void main() {
         .61 * sin(1.73 * phaseTime + turn * h.x) + .41 * cos(2.86 * phaseTime + h.y * turn);
     float driving = .816 - .704 * smoothstep(.19, .68, slow);
     float lift = 0.;
+#ifdef STEERING_BANK
+    float glide = 0.;
+    if (live) {
+        // Even in the same downdraft a few crows take a short stroke
+        // to adjust their course while their neighbours ride the air.
+        float descent = smoothstep(.5, 5., -speed.z + 1.45 * slow - 1.75 * h.z);
+        float climb = smoothstep(.5, 4., speed.z);
+        float correction = smoothstep(.1, .71, -slow + .38 * (h.z - .5));
+        driving = mix(mix(driving, .84, .8 * climb), .07 + .12 * h.y + .57 * correction, descent);
+        glide = 1. - smoothstep(.23, .78, driving);
+        lift = mix(.16 * smoothstep(.18, .88, abs(bank)), .55, descent * glide);
+
+        // Raise the breast on a strong stroke or in a descent so
+        // the tips, bill and tail agree on the bird's angle to the air.
+        float pitchUp = descent * (.11 + .11 * h.z) + .08 * driving;
+        vec3 ahead = fwd * cos(pitchUp) + axis * sin(pitchUp);
+        axis = axis * cos(pitchUp) - fwd * sin(pitchUp);
+        fwd = ahead;
+    }
+#endif
     if (int(uWind.y) == 0 && int(uShape.x) != 7) {
         float rank = int(uShape.x) == 8 ? h.x : aFirst.x / 5500.;
         float wave = phaseTime * uWind.w - 8.46 * rank + .47 * aFirst.y / 5500.;
@@ -631,10 +700,32 @@ void main() {
     }
     float stroke, wrist, fold;
     wingBeat(beat, driving, stroke, wrist, fold);
-    wingA = vec4(spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, false),
-                 spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, true));
-    wingB = vec4(spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, false),
-                 spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, true));
+#ifdef STEERING_BANK
+    if (live) {
+        // Each gliding bird holds its wrists at a different height.
+        float angle = .54 * (h.y - .5) + .19 * slow;
+        float camber = .14 + .22 * h.z;
+        stroke += glide * (angle + camber);
+        wrist += glide * (angle - camber);
+
+        // Pass the wrists forward as the outer primaries lag.
+        float recovery = driving * cos(beat - .36);
+        float reach = .27 + .14 * h.y + .26 * recovery;
+        float sweep = fold + .32 + .21 * h.z + .12 * sin(beat) * driving;
+        float balance = .12 * bank + .11 * (h.y - h.z) + .08 * driving * sin(beat + h.z);
+        wrist -= (.27 + .21 * h.x) * max(0., recovery);
+        wingA = steeringWing(-lateral, axis, fwd, stroke - balance, wrist - balance,
+                             reach, sweep, size);
+        wingB = steeringWing(lateral, axis, fwd, stroke + balance, wrist + balance,
+                             reach, sweep, size);
+    } else
+#endif
+    {
+        wingA = vec4(spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, false),
+                     spreadWing(lateral, axis, fwd, -1., stroke, wrist, fold, size, true));
+        wingB = vec4(spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, false),
+                     spreadWing(lateral, axis, fwd, 1., stroke, wrist, fold, size, true));
+    }
     spine = vec4(-.472 * fwd.xz, .426 * fwd.xz) * size;
 #ifndef SMALL_GROUP
     bill = vec4(.094 * lateral.xz, .095 * axis.xz) * size;
@@ -642,8 +733,25 @@ void main() {
     wingB.xy += spine.zw * .048;
     wingA.zw -= spine.zw * .113;
     wingB.zw -= spine.zw * .113;
+#ifdef STEERING_BANK
+    if (live) {
+        // Fan the tail and trim it into the turn.
+        float drop = .083 - .067 * driving * sin(beat + .7);
+        spine.xy += size * (glide * (.056 * fwd.xz + .074 * bank * lateral.xz) - drop * axis.xz);
+        bill.xy *= 1. + (.26 + .34 * h.y) * glide;
+    }
+#endif
 #endif
     float ventral = abs(dot(axis, vec3(0., 1., .159)));
+#ifdef STEERING_BANK
+    if (live) {
+        // A side-on crow still shows a broad wing on a strong stroke.
+        // Use the projected area of the two arms to find their mean width.
+        vec2 normal = vec2(-fwd.z, fwd.x);
+        float face = abs(dot(normal, wingA.xy)) + abs(dot(normal, wingB.xy));
+        ventral = mix(ventral, max(ventral, min(1., face / (.98 * size))), .67);
+    }
+#endif
     float sheen = .5 + .5 * sin(.54 * p.x + .061 * p.z + .71 * p.y + phaseTime * .54);
     float scaleDepth = 1.;
     if (int(uWind.y) == 1) scaleDepth = greatScale();
@@ -677,7 +785,6 @@ void main() {
         colour += hue * silver * show * (.641 + .377 * gleam) * (.54 + .71 * sheen) *
                   (1. - .64 * uLight.y);
     }
-    float strength = 1. - uSilence;
     if (int(uShape.x) == 7) {
         float age = t * uBand.w - uShape.z * pow(h.x, .67);
         strength = smoothstep(-3.86, -1.13, age);

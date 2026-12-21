@@ -11,7 +11,7 @@ use crate::{
     pack::Pack,
     presentation::{Feedback, Frame, Timing, Timings},
     quality::{Detail, Monitor},
-    timing::{ms, panel_deadline, panel_period},
+    timing::{ms, panel_deadline, panel_period, single_deadline},
     wall::{Panel, Wall},
     world::{Scene, Shot, World},
 };
@@ -451,11 +451,16 @@ impl Player {
                 win.period = win.period.max(limit);
             }
         }
+        let single = self.windows.len() == 1;
         for (i, win) in self.windows.iter_mut().enumerate() {
             if !std::mem::take(&mut win.ready) || !win.visible() {
                 continue;
             }
-            win.next = panel_deadline(self.start, begin, win.period);
+            win.next = if single {
+                single_deadline(win.next, begin, win.period)
+            } else {
+                panel_deadline(self.start, begin, win.period)
+            };
             if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
                 images.push((wall.views[i], image));
                 views.push(wall.views[i]);

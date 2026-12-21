@@ -1,0 +1,9 @@
+{
+  "revision": "4352f7bb6284104edd6aba74585cd8bda9f17abf",
+  "target": "x86_64-unknown-linux-gnu",
+  "compiler": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "registry_packages": 172,
+  "Cargo.lock": "c7396d0c2bdac95cb806c9b4ac8d7e4921c10cddc7fcc0ee432b3299742430ac",
+  "fjord": "d53e276be6fa9d34158a048a47c6dccd58486c59b7cf993545b36c067b056a63",
+  "Fjord.pack": "7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a"
+}

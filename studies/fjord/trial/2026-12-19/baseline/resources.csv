@@ -1,0 +1,3 @@
+visit,cpu_seconds,average_cores,peak_mib,decode_ms,prepare_ms,first_submit_ms,reported_tick,weather_steps,idle_samples,samples,idle_w,active_w,delta_w,total_wh,delta_wh,early_c,late_c,peak_c,peak_board_mib,software_active,software_unknown,hardware_active,hardware_unknown
+natural,233.69,0.1947,720.996,188.1,866.29,1199.20432,75599,151324,60,1200,17.884,51.324,33.44,17.1079,11.1466,48.38,51.52,53.73,3238.0,0,0,0,0
+ordinary,269.37,0.2245,711.434,212.03,1036.69,1407.22442,75633,151328,60,1200,20.516,52.852,32.336,17.6174,10.7787,44.07,50.23,52.21,3228.0,0,0,0,0

@@ -278,6 +278,15 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
                 .collect::<Vec<_>>();
             let mut summary = json!({"seed":band["uSeed"],"kind":band["uWind"][1],"shape":band["uShape"][0],
                 "count":count,"centres":inside,"samples":traces});
+            if !instances.is_empty() {
+                // The steering shader shares this multiplier with the shadow
+                // pass. Count the entire bank, before projection and occlusion.
+                let hidden = records.iter().filter(|p| p[3] == 0.).count();
+                let full = records.iter().filter(|p| p[3] == 1.).count();
+                summary["visibility"] = json!({
+                    "hidden": hidden, "full": full, "partial": records.len() - hidden - full
+                });
+            }
             if let Some(views) = gaze {
                 summary["gaze"] = json!({
                     "world":scene.common["uWorld"], "total":face, "views":views,

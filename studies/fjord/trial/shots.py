@@ -66,6 +66,99 @@ class Shot:
         return request
 
 
+@dataclass(frozen=True)
+class FlockTake:
+    """A recorded flight. The birds start steering before the cut."""
+
+    moment: int
+    seconds: int
+    lead: int = 0
+    seed: int = 9801
+    flock: int = 2048
+    natural: bool = False
+    weather: str = ""
+    cue: str = ""
+    at: float = 0
+    poses: tuple = ()  # Name and seconds from the start of the film.
+
+    def launch(self):
+        args = ["--moment", str(self.moment)]
+        if self.cue:
+            args.extend(["--cue", self.cue, "--at", str(self.at)])
+        args.extend(["--seed", str(self.seed), "--flock", str(self.flock)])
+        if self.weather:
+            args.extend(["--weather", self.weather])
+        if self.natural:
+            args.append("--natural")
+        return args
+
+
+FLOCK_TAKES = {
+    "headland": FlockTake(
+        383741,
+        28,
+        lead=13,
+        seed=1,
+        flock=8192,
+        natural=True,
+        weather="clearing",
+        poses=(("crest", 19.5),),
+    ),
+    "split": FlockTake(
+        383600,
+        28,
+        lead=4,
+        natural=True,
+        weather="clearing",
+        poses=(("split", 11), ("rejoin", 23)),
+    ),
+    "crow": FlockTake(
+        691, 72, cue="great", at=-14.4, poses=(("gather", 16), ("bill", 24))
+    ),
+    "waterfall": FlockTake(
+        383600,
+        152,
+        natural=True,
+        weather="clearing",
+        poses=(
+            ("gap", 65),
+            ("spray", 82),
+            ("lift", 108),
+            ("perch", 135),
+            ("departure", 144),
+        ),
+    ),
+    "overlook": FlockTake(
+        165900,
+        172,
+        natural=True,
+        poses=(("moon", 54), ("bank", 75), ("glide", 113), ("mist", 143)),
+    ),
+    "climb": FlockTake(
+        165540,
+        228,
+        natural=True,
+        poses=(("cloud", 64), ("summit", 93), ("high", 165)),
+    ),
+    "squall": FlockTake(
+        91280,
+        150,
+        seed=11322,
+        natural=True,
+        poses=(("rain", 20), ("wing", 48), ("disc", 132)),
+    ),
+    "clearing": FlockTake(
+        383600,
+        1200,
+        natural=True,
+        weather="clearing",
+        poses=(("approach", 631), ("arch", 638), ("tail", 645)),
+    ),
+    "evening": FlockTake(165900, 1200),
+    "open": FlockTake(165900, 1200, natural=True),
+}
+
+
 BANK = Shot("uhd", "gathering", 590, 38)
 OPENING = Shot("opening", "encounter", 691, 0)
 SIZES = {

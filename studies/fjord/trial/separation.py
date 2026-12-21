@@ -136,6 +136,10 @@ def presented_tracks(folder, modes, warmup, seconds):
     windows, _, callbacks = measured_panels(
         folder / "windows.csv", modes, warmup, seconds, folder / "feedback.csv"
     )
+    return window_tracks(windows, callbacks)
+
+
+def window_tracks(windows, callbacks):
     return [
         [
             (time, float(row["world_s"]))

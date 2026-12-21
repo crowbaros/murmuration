@@ -1,0 +1,13 @@
+flight,repeat,cache,pipelines,last_black_begin_ms,first_picture_end_ms,observations,mean_error
+open,1,fresh,29,2618.248,2685.372,70,0.168
+open,1,reuse,29,1320.487,1386.789,39,0.17192
+open,2,fresh,29,2325.314,2390.46,68,0.18274
+open,2,reuse,29,1358.458,1422.649,42,0.16455
+open,3,fresh,29,2297.592,2361.771,67,0.17857
+open,3,reuse,29,1281.86,1365.417,38,0.16209
+headland,1,fresh,29,2331.678,2408.373,69,0.43191
+headland,1,reuse,29,1287.287,1353.729,39,0.50058
+headland,2,fresh,29,2802.369,2881.773,70,0.49219
+headland,2,reuse,29,1371.905,1468.51,38,0.70853
+headland,3,fresh,29,2575.418,2656.779,66,0.44803
+headland,3,reuse,29,1367.354,1451.848,39,0.43901

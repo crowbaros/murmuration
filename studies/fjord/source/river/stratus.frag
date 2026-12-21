@@ -50,7 +50,9 @@ void main() {
     vec3 ray = vec3(screen.x / lens, 1., (horizon - screen.y) / lens);
     vec3 start = uSummit.xyz;
     float top = uMountain.x + 164.;
-    float cap = min(depth, 10420.);
+    // Fade the mountain's depth with its image. Otherwise the last
+    // spur still cuts a hole in the cloud after the coast returns.
+    float cap = 1. / mix(1. / 10420., 1. / clamp(depth, 1., 10420.), uThermal.z);
     float vertical = abs(ray.z) < .00001 ? .00001 : ray.z;
     float a = (top - start.z) / vertical;
     float b = (uThermal.w - 41. - start.z) / vertical;
@@ -76,6 +78,9 @@ void main() {
     vec3 moon = vec3(.254, .359, .551) * (.466 + .58 * uMoon.z);
     float weight = sat(.413 + uBeam.z * .526 + .093 * fire - .292 * rain);
     float thickness = .0068 + .0046 * uMountain.w;
+    // A bank thins unevenly where it meets the drier air over the
+    // inlet. Keep the deep cap overhead and the thick rain curtains.
+    float fringeAir = (1. - uThermal.z) * (1. - .61 * rain);
     float lengthRay = length(ray);
     float span = min(6810., 419. / max(.02, abs(vertical)));
     vec2 pixel = gl_FragCoord.xy;
@@ -96,8 +101,8 @@ void main() {
         float y = begin + stepSize * mix(.197, .803, seed);
         vec3 world = start + ray * y;
         vec3 p = drift(world);
-        float base =
-            uThermal.w + 64. * (textureLod(uWeather, p * 2. + vec3(.16, .44, .0), .0).x - .5);
+        vec2 lower = textureLod(uWeather, p * 2. + vec3(.16, .44, .0), .0).rg - .5;
+        float base = uThermal.w + 64. * lower.x;
         float spiral = .0;
         float amount = liquid(p, world.z, spiral) * smoothstep(base - 26., base + 31., world.z);
         if (amount < .001) continue;
@@ -119,7 +124,9 @@ void main() {
         cloud = mix(cloud, moon * cloud * (.717 + .613 * glare), night);
         vec3 distant = mix(wash, moon * .51, night);
         cloud = mix(cloud, distant, .71 * (1. - exp(-.000117 * y)));
-        float opacity = 1. - exp(-amount * stepSize * lengthRay * thickness);
+        float gap = smoothstep(-.12, .23, lower.y + .49 * lower.x + .18 * (spiral - .5));
+        float density = thickness * mix(1., .55 - .43 * gap, fringeAir);
+        float opacity = 1. - exp(-amount * stepSize * lengthRay * density);
         colour += cloud * (opacity * remaining);
         centre += y * (opacity * remaining);
         remaining *= 1. - opacity;
@@ -149,6 +156,11 @@ void main() {
         float turn = entering * (1. - remaining);
         colour += turn * air * (.31 * gust + .141 * opening);
         colour *= 1. + .204 * turn * gust;
+        // Rain dims the direct beam. Light scattered through the cloud
+        // still reaches the shadowed side of each passing fold.
+        float overcast = night * smoothstep(.16, .74, rain);
+        float diffuse = .58 + .34 * opening + .21 * glare;
+        colour += turn * overcast * diffuse * vec3(.090, .125, .155);
     }
     result = vec4(shoulder(colour), 1. - remaining);
 }

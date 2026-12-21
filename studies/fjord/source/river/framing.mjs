@@ -193,4 +193,4 @@ function gazeFlight(panel, ratio, world, fromRock) {
   return { offset, spread, altitude: 0.786 - y }
 }
 
-export { settle, viewfinder, stillLane, greatFlight, gazeFlight, gazePanel }
+export { settle, frameHeight, viewfinder, stillLane, greatFlight, gazeFlight, gazePanel }

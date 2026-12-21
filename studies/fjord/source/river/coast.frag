@@ -26,6 +26,7 @@ float cloud(vec3 p) {
     return dot(vec4(c, f), vec4(.57, .164, .171, .095));
 }
 
+#include "clouds.glsl"
 #include "sky.glsl"
 #include "mist.glsl"
 #include "quill.glsl"
@@ -36,26 +37,29 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
     float grade = (horizon - p.y) / lens;
     float b = 1.61 - 4.6 * grade;
     float fall = (sqrt(max(.0, b * b + 19.62 * (136.7 - 1813. * grade))) - b) / 9.81;
-    float weight = sat(fall / 4.02);
+    float weight = sat(fall / upperDropTime);
     float runoff = uCoast.x;
     float flow = smoothstep(.017, .869, runoff);
     float behind = 1813. - 4.6 * fall;
+    vec2 pulse = runoffAt(fall);
     float width = (.96 + 1.24 * flow) * (1.13 + .97 * weight * weight);
-    float extent = smoothstep(.562, .574, p.y) * (1. - smoothstep(.699, .718, p.y));
-    float centre = 359. - 5.58 * fall + .47 * sin(10. * fall / 4.02);
+    width *= 1. + (.32 + .57 * weight) * pulse.x;
+    float extent = smoothstep(.562, .574, p.y) * (1. - smoothstep(.684, .718, p.y));
+    float centre = 359. - 5.58 * fall + .47 * sin(10. * fall / upperDropTime);
     float side = p.x * behind / lens - centre;
     float wind = uCoast.z + .37 * (weather(vec3(p.x, .562, uVeil.z)).x - .5);
-    float bend = (1.67 + 2.96 * weight) * wind * square(weight);
+    float bend = ((1.67 + 2.96 * weight) * wind + 2.73 * pulse.y) * square(weight);
     float lateral = side - bend;
     float through = fall / 4.97 - uDrift.w;
     float air = .019 * side;
-    vec2 chain = weather(vec3(air, through, .637));
-    vec2 fleck = weather(vec3(air * 2., through * 2., .138));
+    float roll = fall / 10.911 - uTorrent.z;
+    vec2 chain = weather(vec3(air, through, roll + .637 + .062 * pulse.y));
+    vec2 fleck = weather(vec3(air * 2., roll * 3., .138 + .112 * pulse.x));
     float salt = .817 * chain.x + .183 * fleck.y - .5;
     float vapour = cloud(vec3(.023 * side, .326 * fall - uVeil.z, .563 + uVeil.x));
     float rope = bell((lateral + .487 * salt) / (width + .114));
     float drift = bell((lateral - .91 - .72 * bend) / (width * (1.144 + .78 * weight)));
-    float silk = rope * (.33 + .49 * flow) * (.877 + salt);
+    float silk = rope * (.33 + .49 * flow) * (.877 + salt + .43 * pulse.x);
     float sprayCover = smoothstep(.19, 1., weight) * (.476 + .94 * flow) * drift;
     float tail = bell((lateral - 2.31 * bend) / (2.17 * width)) * smoothstep(.513, .946, weight);
     float gap = smoothstep(.39, .73, vapour);
@@ -64,16 +68,49 @@ vec3 cascade(vec3 land, vec2 p, float spray) {
                       (1.269 + .73 * weight));
     float channels = smoothstep(.36, .921, runoff) * rest * (.63 + .61 * salt) * .223;
     float banks = 1. - smoothstep(.019, .072, abs(p.x - .54));
-    float bottom = bell((p.y - .705) / .033);
-    float shower = bell((p.x - .537 - .012 * wind) / .019);
-    float spindrift = bottom * shower * (.731 + .342 * gap);
     vec3 stone = textureLod(uTerrain, coast(p + vec2(.016, .0)), pitch() + 1.31).rgb;
     vec3 canyon = mix(land, stone, sat(spray * .891));
     vec3 white = vec3(.683, .78, .919);
     vec3 broken = mix(canyon, white, sat((silk + channels + fog) * extent));
-    broken += vec3(.281, .351, .417) * spindrift * (.073 + .352 * flow) * banks;
     vec3 close = mix(land, stone, sat(.74 * extent * banks + spray));
-    return mix(mix(land, broken, sat(extent + spindrift + .371 * spray)), close, uFalls.w);
+    return mix(mix(land, broken, sat(extent + .371 * spray)), close, uFalls.w);
+}
+
+// Follow the bed in falls.py from the first plunge, across the ledge
+// and over the lower lip at 34 m. Invert the projection along each reach
+// so the water keeps its speed through the change of slope.
+vec3 lowerRiver(vec3 land, vec2 p) {
+    if (abs(p.x - .53) > .065 || p.y < .69 || p.y > .796 || uFalls.w >= 1.) return land;
+    float grade = (horizon - p.y) / lens;
+    float run = sat((51.7 - 1794.51 * grade) / (23. - 26. * grade));
+    float b = 2.64 - 5.71 * grade;
+    float drop = max(.0, 28.7 - 1768.51 * grade);
+    float fall = (sqrt(b * b + 19.62 * drop) - b) / 9.81;
+    float age = upperDropTime + run * (rapidsTime + .36 * (1. - run)) + fall;
+    float depth = 1794.51 - 26. * run - 5.71 * fall;
+    float centre = 336.139 - 10. * run + 1.1 * sin(7. * run) - 2.24 * fall;
+    float spread = square(sat(fall / lowerDropTime));
+    vec2 pulse = runoffAt(age);
+    float side = p.x * depth / lens - centre;
+    float bend = spread * (2.64 * uCoast.z + 1.79 * pulse.y);
+    float t = age / 10.911 - uTorrent.z;
+    vec2 eddy = weather(vec3(.027 * side, t, .372)) - .5;
+    vec2 foam = weather(vec3(.081 * side, t * 3., .074 + .133 * run)) - .5;
+    // At the first impact inherit the wind deflection of the upper
+    // jet. The banks gather the flow again before the lower drop.
+    float jet = 4.63 * uCoast.z + 2.73 * pulse.y;
+    float offset = side - bend - jet * (1. - run) + 1.58 * eddy.x + .81 * foam.y;
+    float flow = smoothstep(.02, .91, uCoast.x);
+    float ledge = 1. - smoothstep(.77, 1., run);
+    float width = (1.35 + 1.6 * flow) * (1.14 + .53 * ledge + .69 * spread + .6 * pulse.x);
+    float stream = bell(offset / width);
+    float flecks = sat(.61 + .83 * eddy.y + .72 * foam.x + .49 * pulse.x);
+    float water = stream * (.35 + .38 * flow) * (.62 + .82 * flecks);
+    float shelf = smoothstep(.19, .72, flecks + .16 * sin(31. * run));
+    water *= mix(1., .59 + .37 * shelf, ledge);
+    water += (.14 + .125 * spread) * bell((offset - bend) / (2.4 * width)) * flecks;
+    float end = smoothstep(.69, .715, p.y) * (1. - smoothstep(.77, .79, p.y));
+    return mix(land, vec3(.633, .732, .846), sat(water * end * (1. - uFalls.w)));
 }
 
 vec3 outcrop(vec3 colour, vec3 average, vec2 uv, float near, float elevation) {
@@ -173,6 +210,7 @@ vec3 fjord(vec2 p, out float fogDepth) {
             vec3 land = textureLod(uTerrain, st, pitch()).rgb / max(alpha, .01);
             if (plate.y < horizon) land = cascade(land, plate, data.g);
             if (water < .999) {
+                land = lowerRiver(land, plate);
                 vec3 avg = textureLod(uTerrain, st, pitch() + 2.72).rgb;
                 float edge = textureLod(uShelter, st, pitch() + 2.72).r;
                 vec3 base = avg / max(.013, edge);

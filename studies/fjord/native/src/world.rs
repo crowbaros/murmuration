@@ -22,12 +22,20 @@ pub struct Shot {
     pub limit: u32,
 }
 
+#[derive(Clone, Copy, Default, Deserialize)]
+pub struct BankCue {
+    pub fade: f32,
+    pub returning: bool,
+    /// The Great Crow's direction across the inlet, zero outside its approach.
+    pub approach: f32,
+}
+
 #[derive(Deserialize)]
 pub struct Scene {
     #[serde(default)]
     pub air_time: f64,
     #[serde(default)]
-    pub bank_fade: f64,
+    pub bank: BankCue,
     #[serde(skip)]
     pub cloud_step: u32,
     pub framed: bool,
@@ -70,15 +78,38 @@ impl World {
     }
 
     pub fn wind(&self, time: f64) -> Result<[f32; 3]> {
+        self.wind_with_weather(time, None)
+    }
+
+    pub fn wind_with_weather(
+        &self,
+        time: f64,
+        weather: Option<crate::weather::WeatherSample>,
+    ) -> Result<[f32; 3]> {
+        Ok(self.inlet_wind(time, weather)?.velocity)
+    }
+
+    /// The prevailing wind and the travelling gust seen on the water.
+    pub fn inlet_wind(
+        &self,
+        time: f64,
+        weather: Option<crate::weather::WeatherSample>,
+    ) -> Result<crate::flock::Wind> {
         self.0.with(|js| {
             let wind: Function = js.globals().get("flockWind")?;
-            let values: Vec<f32> = wind
-                .call((time,))
-                .catch(&js)
-                .map_err(|error| anyhow!("sampling wind: {error}"))?;
-            values
+            let values: Vec<f32> = match weather {
+                Some(air) => wind.call((time, air.wind, air.heading)),
+                None => wind.call((time,)),
+            }
+            .catch(&js)
+            .map_err(|error| anyhow!("sampling wind: {error}"))?;
+            let [x, y, z, a, b, d, power]: [f32; 7] = values
                 .try_into()
-                .map_err(|_| anyhow!("invalid wind vector"))
+                .map_err(|_| anyhow!("invalid inlet wind"))?;
+            Ok(crate::flock::Wind {
+                velocity: [x, y, z],
+                front: [a, b, d, power],
+            })
         })
     }
 
@@ -284,7 +315,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(a.air_time, b.air_time);
-        assert_eq!(a.bank_fade, 0.);
+        assert_eq!(a.bank.fade, 0.);
         let ordinary = world
             .scene(&Shot {
                 natural: true,
@@ -300,6 +331,48 @@ mod tests {
     }
 
     #[test]
+    fn the_gust_reaches_the_water_and_the_birds_on_the_same_clock() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let front = WeatherState::climate(9801, 0).sample();
+        for weather in [None, Some(front)] {
+            for time in [-145.2, 0., 691., 165900., 383626., 9_999_999_999.] {
+                let scene = world
+                    .scene_with_weather(&shot(None, time, 0.), weather)
+                    .unwrap();
+                let wind = world.inlet_wind(scene.air_time, weather).unwrap();
+                let sky = &scene.common["uGustFront"];
+                for (i, value) in wind.front.into_iter().enumerate() {
+                    assert!((sky[i].as_f64().unwrap() - f64::from(value)).abs() < 1e-5);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn gusts_share_the_water_clock_and_keep_the_front_heading() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut air = WeatherState::climate(9801, 0).sample();
+        air.wind = 0.7;
+        for heading in [0., 0.67, 2.58, 5.3] {
+            air.heading = heading;
+            for time in [-898.2, 0., 123.45, 383600., 9_999_999_999.] {
+                let scene = world
+                    .scene_with_weather(&shot(None, time, 0.), Some(air))
+                    .unwrap();
+                let gust = scene.common["uAir"][3].as_f64().unwrap() as f32;
+                let line = (gust - 0.12 - air.wind * 0.67 - air.rain * 0.08) / 0.23;
+                let [x, y, z] = world.wind_with_weather(scene.air_time, Some(air)).unwrap();
+                assert!((x.hypot(y) - air.wind * (1.5 + line)).abs() < 1e-5);
+                assert!((x * heading.sin() - y * heading.cos()).abs() < 1e-5);
+                assert!(x * heading.cos() + y * heading.sin() > 0.);
+                assert_eq!(z, 0.);
+            }
+        }
+        air.wind = 0.;
+        assert_eq!(world.wind_with_weather(691., Some(air)).unwrap(), [0.; 3]);
+    }
+
+    #[test]
     fn only_the_extra_bank_fades_around_each_formation() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         for (name, lead) in [
@@ -311,10 +384,24 @@ mod tests {
             ("leviathan", 23.8),
             ("awakening", 22.4),
         ] {
-            for (offset, fade) in [(-18., 0.), (-11., 0.5), (0., 1.), (11., 0.5), (18., 0.)] {
+            let approach = if name == "great" { -10. } else { -18. };
+            for (offset, fade) in [
+                (-18., 0.),
+                (approach, 0.),
+                ((approach - 4.) / 2., 0.5),
+                (-4., 1.),
+                (0., 1.),
+                (4., 1.),
+                (11., 0.5),
+                (18., 0.),
+            ] {
                 let shot = shot(Some(name), 691., lead + offset);
                 let scene = world.scene(&shot).unwrap();
-                assert!((scene.bank_fade - fade).abs() < 1e-6, "{name} at {offset}");
+                assert!((scene.bank.fade - fade).abs() < 1e-6, "{name} at {offset}");
+                if fade > 0. && fade < 1. {
+                    assert_eq!(scene.bank.returning, offset > 0.);
+                    assert_eq!(scene.bank.approach != 0., name == "great" && offset < 0.);
+                }
                 assert_eq!(scene.common["uSilence"], 0);
                 let natural = world
                     .scene(&Shot {
@@ -322,7 +409,27 @@ mod tests {
                         ..shot
                     })
                     .unwrap();
-                assert_eq!(natural.bank_fade, 0.);
+                assert_eq!(natural.bank.fade, 0.);
+                assert!(!natural.bank.returning);
+                assert_eq!(natural.bank.approach, 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn the_sweep_follows_the_incoming_wing_from_either_shore() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for (seed, direction) in [(9801, -1.), (5, 1.)] {
+            for locked in [false, true] {
+                let scene = world
+                    .scene(&Shot {
+                        seed,
+                        locked,
+                        ..shot(Some("great"), 691., 2.6)
+                    })
+                    .unwrap();
+                assert_eq!(scene.bank.approach, direction);
+                assert_eq!(scene.bank.fade, 0.5);
             }
         }
     }

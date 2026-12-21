@@ -4,6 +4,9 @@ flat in vec4 wingA;
 flat in vec4 wingB;
 flat in vec4 tint;
 flat in vec4 joint;
+#ifdef STEERING_BANK
+flat in vec2 wingLight;
+#endif
 in vec2 sampleOffset;
 uniform vec4 uFlow;
 out vec4 result;
@@ -108,5 +111,16 @@ void main() {
         clear = max(clear, sound.g * openWater);
     }
     float alpha = level * clear * tint.a;
-    result = vec4(tint.rgb * alpha, alpha);
+    vec3 colour = tint.rgb;
+#ifdef STEERING_BANK
+    if (max(wingLight.x, wingLight.y) > .0) {
+        // Catch the light on the spread feathers and leave the breast dark.
+        vec2 reach = vec2(dot(sampleOffset, wingA.zw), dot(sampleOffset, wingB.zw));
+        vec2 outer = smoothstep(.066, .297, reach / max(.01, size * size));
+        vec2 lit = wingLight * outer;
+        vec3 silver = mix(vec3(.319, .402, .537), vec3(.627, .426, .261), uLight.x);
+        colour += silver * max(lit.x, lit.y);
+    }
+#endif
+    result = vec4(colour * alpha, alpha);
 }

@@ -405,7 +405,7 @@ mod tests {
             for strait in [0, 1] {
                 let scene = Scene {
                     air_time: 0.,
-                    bank_fade: 0.,
+                    bank: Default::default(),
                     cloud_step: 0,
                     framed: false,
                     common: json!({

@@ -97,6 +97,108 @@ test('a stationary lookout above the cloud has its own flight and a gentle alter
   }
 })
 
+test('the evening crossing leaves room for the upper flight and the ridge below it', () => {
+  // The leading flock reaches y = 0.12 as it crosses from the right.
+  // The lower bank turns back over the ridge on the way down.
+  for (const [start, end, ceiling] of [
+    [52, 63, 0.1],
+    [114, 120, 0.34],
+  ]) {
+    for (let t = start; t <= end; t++) {
+      const { uWorld } = shot(165900 + t, { natural: true }).common
+      const [, y, , h] = uWorld
+      assert.ok(y - 0.5 * h < ceiling, String([t, y - 0.5 * h]))
+      assert.ok(y + 0.5 * h > 0.87, String([t, y + 0.5 * h]))
+    }
+  }
+  for (let t = 0; t <= 76; t += 2) {
+    const { uWorld, uMoon } = shot(165900 + t, { natural: true }).common
+    const top = uWorld[1] - 0.5 * uWorld[3]
+    assert.ok(uMoon[1] - uMoon[3] - top > 0.02, String([t, top]))
+  }
+})
+
+test('the climb clears the Moon before looking down into the pass', () => {
+  // On a long climb the top of the frame used to graze the disc for over a minute.
+  for (const width of [1920, 3840]) {
+    for (let t = 40; t <= 172; t += 2) {
+      const { uWorld, uMoon } = score(165540 + t, width, 1080, { natural: true }).common
+      const [x, y, w, h] = uWorld
+      const [east, centre, , r] = uMoon
+      assert.ok(centre - r - (y - h * 0.5) > 0.032 * h, String([width, t]))
+      assert.ok(Math.abs(east - x) + r < 0.48 * w)
+      if (t >= 93) assert.ok(y + h * 0.5 > 0.87, 'lost the ridge on the way up')
+    }
+  }
+  const { uWorld, uMoon } = shot(165780, { natural: true }).common
+  assert.ok(uWorld[1] - 0.5 * uWorld[3] > uMoon[1] + uMoon[3])
+})
+
+test('the thermal keeps the Moon and lower ridge together as the rain clears', () => {
+  // The distant flock reached the Moon while the upper edge of the
+  // frame was still cutting through it. Keep the valley below the birds.
+  for (const width of [608, 1920, 3840, 5760]) {
+    for (let t = 101; t <= 138; t++) {
+      const { uWorld, uMoon } = score(91280 + t, width, 1080, { natural: true }).common
+      const [x, y, w, h] = uWorld
+      const [east, centre, , r] = uMoon
+      assert.ok(centre - r - (y - h / 2) > 0.09 * h, String([width, t]))
+      assert.ok(Math.abs(east - x) + r < 0.46 * w)
+      assert.ok(y + h / 2 > 0.91)
+    }
+  }
+})
+
+test('opening the lens over the ridge eases into the widest view', () => {
+  // On a wide wall the pan and zoom both slowed abruptly at full width.
+  for (const width of [1920, 5760]) {
+    let previous, speed
+    for (let i = 1150; i <= 2180; i++) {
+      const t = 165540 + i / 10
+      const { uWorld } = score(t, width, 1080, { natural: true }).common
+      if (previous) {
+        const [, , w, h] = uWorld
+        const scale = [w, h, w, h]
+        const velocity = uWorld.map((v, j) => (v - previous[j]) / scale[j])
+        if (speed) {
+          const change = Math.max(...speed.map((v, j) => Math.abs(v - velocity[j])))
+          assert.ok(change < 0.0003, String([width, t, change]))
+        }
+        speed = velocity
+      }
+      previous = uWorld
+    }
+  }
+})
+
+test('the crows returning from the ridge take turns beating their wings', () => {
+  // Follow the five nearby birds over the moonlit inlet. Pairs used to
+  // start and finish nearly every burst together, then hang in the same
+  // glide for more than six seconds. Keep most of the descent unpowered.
+  const route = shot(166004, { natural: true }).crossing
+  const effort = []
+  let resting = 0
+  let longest = 0
+  for (let i = 0; i < 650; i++) {
+    const site = { ...route, time: route.duration - 81 + i / 10 }
+    const group = highFlight(site, 16 / 9).filter((bird) => !bird.witness)
+    assert.equal(group.length, 5)
+    resting = group.every((bird) => bird.power < 0.23) ? resting + 1 : 0
+    longest = Math.max(longest, resting)
+    group.forEach(({ power }, j) => (effort[j] ??= []).push(power))
+  }
+  assert.ok(longest < 40, `Whole group coasting for ${longest / 10}s`)
+  for (const [index, strokes] of effort.entries()) {
+    const beats = strokes.map((p) => p > 0.38)
+    const active = beats.filter(Boolean).length / beats.length
+    assert.ok(active > 0.1 && active < 0.42)
+    for (const other of effort.slice(0, index)) {
+      const separate = beats.filter((flap, i) => flap !== (other[i] > 0.38))
+      assert.ok(separate.length > 0.12 * strokes.length, 'repeated matching bursts')
+    }
+  }
+})
+
 test('the camera can start on either side of a turn without snapping to the bird', () => {
   const samples = [route(27), route(264), route(273), route(389), cue.divide]
   for (const site of samples) {

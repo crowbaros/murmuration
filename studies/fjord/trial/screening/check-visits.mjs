@@ -31,6 +31,13 @@ const pines = {
   frames: 12240,
   marks: [0, 1020, 1331, 2820, 7740],
 }
+function checkSeek(video, frame) {
+  // Chromium can truncate a seek to whole microseconds while the decoder
+  // rounds the frame timestamp. The seek must reach the selected picture.
+  const us = Math.trunc(video.currentTime * 1e6)
+  const stamp = Math.round((frame * 1e6) / 60)
+  assert(us >= stamp && us <= stamp + 1, `Frame ${frame} sought at ${us} µs`)
+}
 const pass = (hash = '', reduced = false, callback = false) => {
   const doc = new JSDOM(src, {
     url: pathToFileURL(file).href + hash,
@@ -139,6 +146,12 @@ for (const callback of [false, true]) {
   const { w, check, el, video, loaded, move, key, pressed } = pass('', false, callback)
   loaded()
   check(current, false, 0)
+  key('ArrowRight')
+  check(current, false, 1)
+  checkSeek(video, 1)
+  key('ArrowLeft')
+  check(current, false, 0)
+  checkSeek(video, 0)
   for (const visit of [current, pines]) {
     el(visit.key).click()
     loaded()
@@ -150,12 +163,13 @@ for (const callback of [false, true]) {
         check(visit, fixed, visit.marks[i])
         assert(!el('still').hidden)
         assert.equal(el('still').src, el('plate').href)
-        assert.equal(video.currentTime, visit.marks[i] / 60)
+        checkSeek(video, visit.marks[i])
       }
       for (let i = 0; i <= 32; i++) {
         const pos = Math.round((visit.frames * i) / 32)
         move(pos)
         check(visit, fixed, pos)
+        checkSeek(video, Math.min(pos, visit.frames - 1))
       }
       el('play').click()
       assert(video.state)

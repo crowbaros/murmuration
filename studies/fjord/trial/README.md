@@ -10,6 +10,13 @@ For a comparison of lighting and materials, [build Lookout](../lookout/README.md
 
 The [18 December Phase III playback record](2026-12-18/README.md) measures ordinary and natural 2,048-bird visits for twenty minutes at one virtual 4K SDR output. Both kept full detail and discarded no frames, but their 97.6% pacing result is below the 99% initial goal. The visits ran on an active desktop and do not close the quiet-machine or physical-display questions.
 
+The [19 December playback record](2026-12-19/README.md) compares two versions of the [travelling turn](../native/evidence/flight/2026-12-19-return/README.md). It records both presentation intervals and the advance of the world clock between pictures. The revised player cleared the target in five twenty-minute visits. Later checks missed it at every count. [Recreate the tables](2026-12-19/README.md#repeat) from the archived readings or measure another build.
+
+The [20 December record](2026-12-20/README.md) follows the [filmed launches](#measure-the-filmed-flights) and the same evening after a minute of steering. It includes [first pictures](2026-12-20/README.md#first-picture) and [the time gap between panels](2026-12-20/README.md#are-the-panels-showing-the-same-moment). [Rebuild the tables](2026-12-20/README.md#repeat) from the readings for 52 live visits.
+
+The [repeat on a busy desktop](2026-12-20-load/README.md) pairs 23 short visits with [Linux pressure readings](2026-12-20-load/README.md#what-was-measured) for CPU, memory and I/O.
+
+The [Waterfall trials](2026-12-21-waterfall/README.md) follow the flock through 17 live visits with spectacles off. Two of five twenty-minute visits met the pacing target after warmup. Compare [what reached each screen](2026-12-21-waterfall/README.md#across-two-screens) with [4K rendering times](2026-12-21-waterfall/README.md#rendering-the-filmed-sections-at-4k) for seven excerpts from both cameras.
 
 ## Prepare
 
@@ -35,6 +42,82 @@ python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 - `walls.py` compares the native whole frame with separately rendered views. It checks black gaps, then measures the largest channel error per pixel across the covered area and along the eight pixels inside each join. Both regions must have fewer than 0.1% of pixels above five, with mean edge error under 0.25. Use `--check-only` with the image directory to check again without rendering.
 - `crossing.py` follows the Witness through a dual 4K join at 60 fps with a moving camera and from shore. It projects the centre from the shared flight sampler, then checks 150 rendered frames per camera against the whole canvas. It tests the central 128 columns and the inner 16 separately. Add `--raw` to save a 2560 × 1440 RGBA8 crop at native scale for each camera. Allow 4.5 GB for the two clips.
 - `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
+
+### Follow a turn across displays
+
+The [flight comparison](flight_panels.py) starts each steering flock at launch. It records five poses across the headland turn, the split and the approach to The Great Crow, from both cameras. It uses the [five panel layouts](shots.py) and the same checks as [the single-frame comparison](walls.py). Keep the 100 full-size PNGs outside Git.
+
+```bash
+python3 flight_panels.py "$RUN/flight" --binary "$PLAYER" --pack "$PACK" > "$RUN/flight.csv"
+python3 flight_panels.py "$RUN/flight" --check-only > "$RUN/checked.csv"
+cmp "$RUN/flight.csv" "$RUN/checked.csv"
+```
+
+Each row gives the time in seconds since launch. Compare the matching images in `whole` and `panels`. Both use the same portrait area, so a difference in framing cannot hide a join. The PNGs show offline rendering. Use the [live trial](inlet.py) to check presentation timing.
+
+To follow the ordinary flock farther into the valley, select the three longer [takes](#measure-the-filmed-flights). Look for the low stream crossing the falls at 82 seconds and the Witness leaving the ledge at 144 seconds in `waterfall`. Compare the glide at 113 seconds in `overlook` with the ascent at 93 seconds in `climb`. These twelve moments produce 240 pictures. Repeat the same `--take` arguments when checking them again.
+
+```bash
+python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook --take climb \
+  --binary "$PLAYER" --pack "$PACK" > "$RUN/inlet.csv"
+python3 flight_panels.py "$RUN/inlet" --take waterfall --take overlook --take climb --check-only > "$RUN/repeat.csv"
+cmp "$RUN/inlet.csv" "$RUN/repeat.csv"
+```
+
+For the same evening ten minutes later, use `--take clearing` alone in a fresh directory. It samples the approach at 10:31, the arch at 10:38 and the tail of The Gathering at 10:45. These three moments produce another 60 pictures. The flock starts steering at launch. Each render follows its path for more than ten minutes of world time.
+
+Use `--take squall` to follow the flight as the rain clears. Compare the near silhouettes in thick cloud at 00:20, the crow overtaking the camera at 00:48 and the far flock crossing the Moon at 02:12. This flight uses seed 11322 and the changing weather at the inlet. From shore, look for the lower flock turning above the trees.
+
+To check for a brief break in a moving flock, compare **every frame** across the middle of two 4K panels. Allow 2.4 GB of temporary space for the default reference strips, 7.6 GB for `climb` or 40 GB for the full twenty minutes of `clearing`.
+
+```bash
+python3 flight_panels.py "$RUN/flight" --motion --binary "$PLAYER" --pack "$PACK" > "$RUN/moving.csv"
+```
+
+By default the test covers the three short [flights](#measure-the-filmed-flights) from both cameras at 30 fps. Each row measures the central 128 columns of the 7680 × 2160 picture and the inner 16 columns at the join, using the [same limits as the Witness crossing](crossing.py). The frame number starts at zero on launch. Of the 8,700 frames, the 7,680 marked `in_film` fall inside the measured flights. The others are the lead-ins.
+
+Watch [The split and Headland across two screens](../native/evidence/flight/2026-12-20-span/README.md) and compare [the uncompressed edges](../native/evidence/flight/2026-12-20-span/README.md#at-the-join). The clips show both views together at reduced size.
+
+### Measure the filmed flights
+
+Use `--take` to start the live player with the flock, seed, weather and timing of a [recording](../native/evidence/flight/2026-12-19-return/README.md). The birds steer throughout the lead-in. Starting at the cut would put different birds in front of the camera.
+
+| Take | Lead-in | Measured flight | Steering birds | Spectacles |
+| --- | ---: | ---: | ---: | --- |
+| `headland` | 13 s | 28 s | 8,192 | Off |
+| `split` | 4 s | 28 s | 2,048 | Off |
+| `crow` | 0 s | 72 s | 2,048 | The Great Crow |
+| `waterfall` | 0 s | 152 s | 2,048 | Off |
+| `overlook` | 0 s | 172 s | 2,048 | Off |
+| `climb` | 0 s | 228 s | 2,048 | Off |
+| `squall` | 0 s | 150 s | 2,048 | Off |
+| `clearing` | 0 s | 20 min | 2,048 | Off |
+| `evening` | 0 s | 20 min | 2,048 | Scheduled |
+| `open` | 0 s | 20 min | 2,048 | Off |
+
+The report covers the full takes. The shorter headland excerpt begins 11 seconds into the measured turn. The Great Crow excerpt begins nine seconds into `crow`.
+
+```bash
+python3 inlet.py "$PLAYER" "$PACK" "$RUN/turn" --take headland --layout uhd
+python3 inlet.py "$PLAYER" "$PACK" "$RUN/shore" --take headland --layout uhd --locked
+python3 inlet_report.py "$RUN/timing" "$RUN/turn" "$RUN/shore" --archive
+```
+
+Change `--layout` to `pair` for two virtual 4K outputs. For a separate visual check add `--views` to sample the first output during playback. These grabs can disturb timing. The [offline comparison](#follow-a-turn-across-displays) captures exact frames.
+
+On Linux with [pressure stall information](https://docs.kernel.org/accounting/psi.html), add `--pressure` to either visit. Once a second, `process.csv` records how long at least one task anywhere on the system waited for CPU, memory or I/O. The three `*_some_us` counters start at zero at the first reading. In `resources.csv`, the corresponding percentages use the elapsed sample time after the lead-in. Waits can overlap. The [earlier repeat](2026-12-20-load/README.md) measured the whole command including startup and shutdown. Neither measure identifies which task waited or caused a pause.
+
+The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.
+
+### How much the flock moves between pictures
+
+The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.
+
+The steering birds have their own clock. The Stillness can hold them in place, and after a stall the live bank takes at most eight steps per picture. See [how many steps the birds skipped](2026-12-19/README.md#steering-after-a-stall) in the natural visits.
+
+The [visit harness](inlet.py) runs at normal speed. For each panel, both tables skip discarded pictures and compare successive presentations after warmup. Each uses the lower of the panel refresh rate and the requested cap to compute the 1.25× threshold. Only the presentation intervals count towards the [playback target](../../../PERFORMANCE.md#repeatable-run).
+
+For visits spanning multiple outputs the report also writes `separation.csv`. Each row compares the earliest and latest world times on display, including pictures the player submitted separately. A panel holds its previous picture until its next presentation. The [comparison](separation.py) weights each gap by how long it lasted. `same_pct` gives the share of time when every panel showed the same instant. The shared columns in `live.csv` measure the arrival times of pictures submitted together.
 
 ### First picture
 
