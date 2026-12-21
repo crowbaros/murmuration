@@ -12,7 +12,11 @@ Murmuration is a generative screensaver and standalone experience in development
 
 **Phase II · Engine studies (complete).** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md), [Godot](studies/fjord/godot/README.md) and [Unreal Engine](studies/fjord/unreal/README.md) draw the same flight with Vulkan. Following visual review and the [Vulkan results](studies/fjord/trial/2026-12-15/README.md) and [follow-up studies](studies/fjord/trial/2026-12-16/README.md), Murmuration selected **native Rust with `wgpu`** for production and Blender with declarative packs for authoring; the Godot and Unreal hosts remain archived as Phase II evidence.
 
-**Phase III · Create (in progress).** Open [Murmuration Studio](studio/README.md) to direct the offline Fjord, choose a [steering flock](studies/fjord/native/README.md#a-steering-flock) and watch the same weather continue between visits. Sound starts off. Studio can call up The Great Crow, The Eclipse or The Passage and save a clean still. CrowbarOS integration and hardware review are in progress. See [Architecture](ARCHITECTURE.md), [Performance](PERFORMANCE.md) and the [Roadmap](ROADMAP.md#iii--create).
+**Phase III · Create (in progress).** Open [Murmuration Studio](studio/README.md) to direct the offline Fjord, choose a [steering flock](studies/fjord/native/README.md#a-steering-flock) and watch the same weather continue between visits. Sound starts off. Studio can call up The Great Crow, The Eclipse or The Passage and save a clean still. Hardware testing and visual review continue. See [Architecture](ARCHITECTURE.md), [Performance](PERFORMANCE.md) and the [Roadmap](ROADMAP.md#iii--create).
+
+**On CrowbarOS.** The [standard Base image](https://github.com/crowbaros/crowbaros/blob/main/base/README.md#murmuration-idle-art) includes the silent, offline Fjord. On a fresh install it starts after two idle minutes. Upgrades preserve existing preferences. Press **Super**, type **screensaver** and choose **Start Screensaver** to watch once, even with automatic starts off. Press any key to return.
+
+In **Studio Settings → Power**, turn off **Wake on mouse** for keyboard-only dismissal. **Start Fjord when idle** controls automatic playback. Set **Screen lock** separately to require a password.
 
 Watch the flock turn [low over the waterfall](studies/fjord/native/evidence/flight/2026-12-20-waterfall/waterfall.mp4), then watch again [from shore](studies/fjord/native/evidence/flight/2026-12-20-waterfall/waterfall-shore.mp4). Seven crows climb through the pass while the lower flock crosses the spray. On [the ledge](studies/fjord/native/evidence/flight/2026-12-20-waterfall/ledge.mp4) a single blue feather catches the last light. Ten minutes into [the same flight](studies/fjord/native/evidence/flight/2026-12-20-waterfall/README.md), [an arch of birds](studies/fjord/native/evidence/flight/2026-12-20-waterfall/gathering.mp4) spans the pass.
 
@@ -44,7 +48,7 @@ To fly in at normal speed, press **9** in the [native launcher](studies/fjord/lo
 | Direct the first minute or study the bird | [Art direction](ART_DIRECTION.md) |
 | Explore six places and the clues they share | [Worlds](WORLDS.md) |
 | Choreograph a flock into an impossible shape | [Spectacles](SPECTACLES.md) |
-| See how the engine will fit into CrowbarOS | [Architecture](ARCHITECTURE.md) |
+| See how CrowbarOS starts and stops playback | [Desktop idle session](ARCHITECTURE.md#desktop-idle-session-v1) |
 | Evaluate high resolution, wide displays and power use | [Performance](PERFORMANCE.md) |
 | Follow the milestones and review criteria | [Roadmap](ROADMAP.md) |
 

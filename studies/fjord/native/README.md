@@ -80,7 +80,7 @@ python3 -B stage.py evidence/pair/2026-12-20-waterfall-void.json "$PLAYER" "$PAC
 sha256sum "$ARCHIVE"
 ```
 
-Pin the archive digest independently in the image builder. Keep the build record with the matching source revision. A release archive contains the installed artwork and credits. Editable sources and review recordings stay separate.
+The [Void prerelease](https://github.com/crowbaros/murmuration/releases/tag/fjord-void-2026.12.21) contains the player, pack and credits for this build. [CrowbarOS Base](https://github.com/crowbaros/crowbaros/blob/main/base/config.json) pins both the archive digest and the digest of the nine unpacked files. Keep the build record with the matching source revision. Editable sources and review recordings stay separate.
 
 ### Waterfall review builds
 
@@ -208,7 +208,11 @@ On a desktop visit the steering flock can arrive from either shore. The player [
 
 For idle sessions, the player opens the weather checkpoint after graphics preparation and a fresh cancellation check. Reap the previous process before starting another one with the same state directory. The single-writer lock rejects overlapping visits to the same pack and seed.
 
-Input already waiting at launch, a malformed or incomplete start, timeout or a closed pipe cannot start playback. A protocol error or startup failure can produce a nonzero exit. Treat every exit as final. Input in the windows dismisses the player as in `--idle`. The [host](../../../ARCHITECTURE.md#desktop-idle-session-v1) must also cancel on activity, lock, display sleep or suspend. Pipe cancellation wakes a waiting event loop. Synchronous pack and graphics work can take time to return, and an already submitted frame can still arrive. Never wait for the player to exit before securing or blanking the desktop.
+Input already waiting at launch, a malformed or incomplete start, timeout or a closed pipe cannot start playback. A protocol error or startup failure can produce a nonzero exit. Treat every exit as final.
+
+The [host](../../../ARCHITECTURE.md#desktop-idle-session-v1) must cancel on a wake event, lock, display sleep or suspend. Input delivered directly to a player window also dismisses it as in `--idle`. On CrowbarOS, Fulcrum handles input itself and applies **Wake on mouse** to both manual and timed visits. The player receives no input events.
+
+Pipe cancellation wakes a waiting event loop. Synchronous pack and graphics work can take time to return, and an already submitted frame can still arrive. Never wait for the player to exit before securing or blanking the desktop.
 
 ### From the ledge
 
