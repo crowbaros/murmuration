@@ -28,6 +28,8 @@ The [20 December trials](studies/fjord/trial/2026-12-20/README.md) repeated the 
 
 In [23 repeat visits](studies/fjord/trial/2026-12-20-load/README.md), the same 1080p flight went from 27.4 to 59.0 fps. Only two visits met the target in both series. Record desktop load alongside resolution and flock size before drawing conclusions from short flights.
 
+The [Waterfall trials](studies/fjord/trial/2026-12-21-waterfall/README.md) measured the same evening with 2,048 steering birds and spectacles off. Two of five twenty-minute visits met the 99% target after warmup. The fixed 1080p60 view reached 99.50% and the moving 4K60 view reached 99.25%. The moving 1080p views missed it at both 60 and 120 Hz. Across two 4K screens the player reduced detail and reached the 30 fps setting. These were virtual SDR outputs on an active desktop.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

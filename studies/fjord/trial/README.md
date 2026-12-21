@@ -16,6 +16,8 @@ The [20 December record](2026-12-20/README.md) follows the [filmed launches](#me
 
 The [repeat on a busy desktop](2026-12-20-load/README.md) pairs 23 short visits with [Linux pressure readings](2026-12-20-load/README.md#what-was-measured) for CPU, memory and I/O.
 
+The [Waterfall trials](2026-12-21-waterfall/README.md) follow the flock through 17 live visits with spectacles off. Two of five twenty-minute visits met the pacing target after warmup. Compare [what reached each screen](2026-12-21-waterfall/README.md#across-two-screens) with [4K rendering times](2026-12-21-waterfall/README.md#rendering-the-filmed-sections-at-4k) for seven excerpts from both cameras.
+
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.
