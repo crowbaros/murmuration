@@ -1,4 +1,4 @@
-"""Collect private review copies of notices from the offline, locked build."""
+"""Collect the notices from the offline, locked build."""
 
 import hashlib
 import io
@@ -36,6 +36,17 @@ def read_crate(path, expected):
     return texts
 
 
+def webp_notice(authors, rust):
+    template = (rust / "licenses/MIT.txt").read_bytes()
+    line = b"Copyright (c) <year> <copyright holders>"
+    if template.count(line) != 1:
+        raise ValueError("review the Rust MIT template for libwebp-sys")
+    credits = ", ".join(authors)
+    return template.replace(
+        line, f"Copyright (c) {credits} and the libwebp-sys contributors".encode()
+    )
+
+
 def inventory(packages, locked, rust):
     """Keep nested notices too, including QuickJS, WebP and Wayland protocols."""
     texts = {}
@@ -71,11 +82,7 @@ def inventory(packages, locked, rust):
                 and pkg["license"] == "MIT"
                 and pkg["authors"]
             ):
-                credits = ", ".join(pkg["authors"])
-                copies[f"{package}/wrapper"] = (
-                    f"Manifest authors: {credits}\n"
-                    "MIT declared. Confirm wrapper attribution before redistribution.\n"
-                ).encode() + (rust / "licenses/MIT.txt").read_bytes()
+                copies[f"{package}/wrapper"] = webp_notice(pkg["authors"], rust)
             else:
                 raise ValueError(f"review missing notice for {package}")
         texts[package] = (
