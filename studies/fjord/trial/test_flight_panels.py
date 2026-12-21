@@ -7,16 +7,9 @@ from unittest.mock import patch
 import cv2 as cv
 import numpy as np
 
-from flight_panels import (
-    FLIGHTS,
-    PANELS,
-    command,
-    moving_frames,
-    pictures,
-    samples,
-    survey,
-)
-from shots import FlockTake
+from flight_panels import moving_frames, pictures, survey
+from flight_plan import FLIGHTS, command, samples
+from shots import PANELS, FlockTake
 
 
 class FlightPanels(unittest.TestCase):

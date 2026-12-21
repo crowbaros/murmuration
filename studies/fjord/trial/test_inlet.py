@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
-from flight_panels import command
+from flight_plan import command
 from inlet import launch, options, pressure_counters
 from inlet_report import report
 from report import rows

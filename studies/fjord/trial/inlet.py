@@ -12,7 +12,6 @@ from pathlib import Path
 
 from builds import sha
 from measure import baseline, sensors, wayland
-from opening import snapshot
 from playback import prepared
 from report import live_sensors
 from shots import FLOCK_TAKES
@@ -77,6 +76,9 @@ def launch(args):
 
 
 def visit(args, env, runtime, modes):
+    if args.views:
+        from opening import snapshot
+
     folder = args.output
     log = folder / "runtime.log"
     timings = folder / "windows.csv"
