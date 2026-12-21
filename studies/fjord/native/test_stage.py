@@ -220,8 +220,12 @@ else:
             with self.subTest(pkg=pkg), self.assertRaises(ValueError):
                 notices.inventory([pkg], locked, self.root)
         (self.root / "licenses").mkdir()
-        for code in ("MIT", "Apache-2.0"):
-            (self.root / "licenses" / (code + ".txt")).write_text(code)
+        (self.root / "licenses/Apache-2.0.txt").write_text("Apache-2.0")
+        template = self.root / "licenses/MIT.txt"
+        template.write_text(
+            "MIT License\n\nCopyright (c) <year> <copyright holders>\n\n"
+            "Permission is hereby granted, free of charge, to any person"
+        )
         read.side_effect = lambda path, _: (
             {"rquickjs-0.15.0/LICENSE": b"terms"}
             if path.name == "rquickjs-0.15.0.crate"
@@ -230,7 +234,14 @@ else:
         texts = notices.inventory(pkgs, locked, self.root)
         self.assertEqual(texts["rquickjs-sys-0.15.0/MIT"], b"terms")
         self.assertEqual(texts["profiling-1.0.18/Apache-2.0"], b"Apache-2.0")
-        self.assertIn(b"Example", texts["libwebp-sys-0.9.6/wrapper"])
+        wrapper = texts["libwebp-sys-0.9.6/wrapper"]
+        self.assertIn(b"Example", wrapper)
+        self.assertIn(b"Permission is hereby granted", wrapper)
+        self.assertNotIn(b"<copyright holders>", wrapper)
+        self.assertNotIn(b"Confirm wrapper", wrapper)
+        template.write_text("unrecognised licence")
+        with self.assertRaisesRegex(ValueError, "MIT template"):
+            notices.inventory(pkgs, locked, self.root)
 
     def test_collect_uses_the_locked_host_graph_without_its_root(self):
         rust = self.root / "share/doc/rust"

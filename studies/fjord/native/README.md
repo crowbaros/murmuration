@@ -19,7 +19,7 @@ python3 ../../assets.py "$SCENE/drafts/river" Fjord.pack
 ./fjord --cue encounter
 ```
 
-That command is a host build for standalone playback. A player intended for CrowbarOS must use the Void root that supplies the desktop libraries. Set `VOID_SYSROOT` to a populated x86_64 Void root with its GCC, headers, pkg-config files and runtime libraries. The CrowbarOS checkout's `base/.lab/base/buildroot` is the reference root for its Base image.
+That command is a host build for standalone playback. A player intended for CrowbarOS must use the Void root that supplies the desktop libraries. Set `VOID_SYSROOT` to a populated x86_64 Void root with its GCC, headers, pkg-config files and runtime libraries. The CrowbarOS checkout's `.lab/base/buildroot` is the reference root for its Base image.
 
 ```sh
 export VOID_SYSROOT=/path/to/crowbaros/.lab/base/buildroot
@@ -59,7 +59,28 @@ The player was built at [13c3d20](https://github.com/crowbaros/murmuration/commi
 
 Staging checks the lockfile and both copies before it runs the player. It reads the adjacent pack with `inspect`, saves the checked manifest and art credits in `Fjord.json`, waits for the [desktop greeting](#desktop-idle-session-v1) and closes the pipe before playback. The new directory also keeps the source record, code licence, lockfile, Rust library copyright and [dependency notices](notices.py). After flushing the staged files to disk, the last step publishes `pair.sha256` in the order `fjord`, `Fjord.pack`. An existing directory is never replaced. Discard any interrupted staging directory without the completed pins. Installation, permissions and activation belong to the host.
 
-The private test copy contains 91,274,612 bytes across nine files, including the 20,458,248-byte player and 67,491,823-byte pack. Staging matched all 172 registry archives to the lockfile, including build tools. It retained nested notices for QuickJS, WebP and the Wayland protocols, used the same-version rquickjs licence for its core and system crates, and included Apache 2.0 terms for spirv and profiling. The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names the authors and declares MIT. Its archive lacks a separate wrapper notice. The test copy includes the manifest credits and standard terms. **Confirm wrapper attribution and review the complete package before redistribution.** Keep the build and private notices out of Git. See [asset rights](../../../ASSETS.md).
+The private test copy contains 91,274,612 bytes across nine files, including the 20,458,248-byte player and 67,491,823-byte pack. Staging matched all 172 registry archives to the lockfile, including build tools. It retained nested notices for QuickJS, WebP and the Wayland protocols, used the same-version rquickjs licence for its core and system crates, and included Apache 2.0 terms for spirv and profiling.
+
+The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names XianYou and Kornel Lesiński as authors and declares MIT. The crate supplies no separate wrapper licence file. Staging credits those authors and the contributors in the MIT terms from the build toolchain. The bundled WebP library keeps its own authors, licence and patent notice. Review the complete package against the [asset rights](../../../ASSETS.md) before redistribution. Keep the build and notices out of Git.
+
+### Package a Void build
+
+For the [Waterfall Void build](evidence/pair/2026-12-20-waterfall-void.json), use Rust 1.99.1 and set `PLAYER` and `PACK` to the measured Void files. Set `DESTINATION` to a fresh directory outside the checkout and `ARCHIVE` to a new absolute path ending in `.tar.xz`. The archive carries only the nine runtime and verification files. GNU tar 1.35 and XZ Utils 5.8.5 produced the same bytes on two runs with these inputs.
+
+```bash
+set -eo pipefail
+python3 -B stage.py evidence/pair/2026-12-20-waterfall-void.json "$PLAYER" "$PACK" "$DESTINATION"
+(
+  cd "$DESTINATION"
+  sha256sum --strict -c pair.sha256
+  tar --format=ustar --mtime=@0 --owner=0 --group=0 --numeric-owner \
+    --mode=u+rw,go+rX,go-w -cf - COPYRIGHT-library.html Cargo.lock Fjord.json \
+    Fjord.pack LICENSE THIRD-PARTY.txt edition.json fjord pair.sha256 | xz -T1 -6 > "$ARCHIVE"
+)
+sha256sum "$ARCHIVE"
+```
+
+Pin the archive digest independently in the image builder. Keep the build record with the matching source revision. A release archive contains the installed artwork and credits. Editable sources and review recordings stay separate.
 
 ### Waterfall review builds
 
