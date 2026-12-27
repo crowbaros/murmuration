@@ -173,6 +173,25 @@ class InletReport(unittest.TestCase):
             "2,2,3,2048\n3,3,3,3072\n"
         )
 
+    def test_keep_the_largest_reported_rss_when_a_later_estimate_is_lower(self):
+        log = self.visit / "process.csv"
+        log.write_text(
+            "second,elapsed_s,cpu_s,peak_kib\n"
+            "0,0,1,956020\n1,1,2,966060\n2,2,3,966012\n3,3,3,965820\n"
+        )
+        output = self.root / "variable-peak"
+        report(output, [self.visit], archive=True)
+        (row,) = rows(output / "resources.csv")
+        self.assertEqual(float(row["peak_mib"]), round(966060 / 1024, 3))
+        self.assertEqual(float(row["cpu_seconds"]), 1)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            self.assertEqual(
+                archive.extractfile("eco/process.csv").read(), log.read_bytes()
+            )
+        log.write_text(log.read_text().replace("966012", "0"))
+        with self.assertRaisesRegex(ValueError, "process readings"):
+            report(self.root / "zero-peak", [self.visit])
+
     def test_pressure_skips_the_lead_in_and_uses_actual_elapsed_time(self):
         (self.visit / "process.csv").write_text(
             "second,elapsed_s,cpu_s,peak_kib,cpu_some_us,memory_some_us,io_some_us\n"

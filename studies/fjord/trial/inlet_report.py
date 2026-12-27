@@ -77,7 +77,7 @@ def process_usage(path, warmup, duration):
             or not math.isfinite(cpu)
             or cpu < 0
             or peak <= 0
-            or (i and (cpu < usage[i - 1] or peak < peaks[i - 1]))
+            or (i and cpu < usage[i - 1])
         ):
             raise ValueError("Invalid process readings")
     seconds = times[-1] - times[warmup]
@@ -85,6 +85,8 @@ def process_usage(path, warmup, duration):
     result = {
         "cpu_seconds": round(cpu, 3),
         "average_cores": round(cpu / seconds, 4),
+        # Linux VmHWM is approximate. A lower reading later in the
+        # same process does not invalidate the earlier high-water mark.
         "peak_mib": round(max(peaks) / 1024, 3),
     }
     # Older visits and machines without PSI have just the process counters.
