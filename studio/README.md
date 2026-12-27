@@ -16,6 +16,8 @@ For packaging, keep the executable, [scene.py](scene.py) and [fjord.jpg](fjord.j
 
 ## Choose a sky
 
+[Open the March Moon scene or watch both cameras](../studies/fjord/native/evidence/flight/2026-12-27-calendar/README.md). At six seconds, follow the thin line of birds climbing into the light.
+
 Choose **Light → Calendar**, then **Date and place**. Leave the date blank or select **Now** to start at the current time. Enter a UTC date from 2000 through 2099 as `YYYY-MM-DD HH:MM`. Seconds are optional. Try **March Moon** with **Fair** weather, **Spectacles → None** and **Fixed camera**. Look above the falls. Turn off **Fixed camera** to bring the Moon closer.
 
 **The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The landscape and weather stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
