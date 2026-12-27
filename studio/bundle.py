@@ -107,6 +107,11 @@ def add_scenes(output):
     scenes = output / "scenes"
     scenes.mkdir()
     player = output / "player/fjord"
+    # Earlier players can replay the entire gallery but reject Studio's
+    # idle launch. Check the staged binary without starting a desktop visit.
+    options = subprocess.check_output([player, "--help"], timeout=5).split()
+    if b"--ignore-pointer-motion" not in options:
+        raise ValueError("Studio needs a Fjord player with idle preview support")
     for item in ARTWORK:
         write_scene([player], item, scenes)
 

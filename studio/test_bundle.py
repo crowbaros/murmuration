@@ -34,12 +34,14 @@ class ReviewFolder(unittest.TestCase):
         path = folder / f"{item.name}.json"
         path.write_text(item.name)
 
-    def assemble(self):
+    def assemble(self, options=b"  --ignore-pointer-motion\n"):
         with (
             patch.object(bundle.subprocess, "run", self.stage),
+            patch.object(bundle.subprocess, "check_output", return_value=options) as help_text,
             patch.object(bundle, "write_scene", self.opening),
         ):
             bundle.build(*self.native, self.out)
+            help_text.assert_called_once_with([self.out / "player/fjord", "--help"], timeout=5)
 
     def test_never_replace_an_existing_folder(self):
         self.out.mkdir()
@@ -52,10 +54,18 @@ class ReviewFolder(unittest.TestCase):
     def test_failed_checks_leave_no_review_copy(self):
         with (
             patch.object(bundle.subprocess, "run", self.stage),
+            patch.object(
+                bundle.subprocess, "check_output", return_value=b"--ignore-pointer-motion"
+            ),
             patch.object(bundle, "write_scene", side_effect=ValueError("incompatible flight")),
             self.assertRaisesRegex(ValueError, "incompatible"),
         ):
             bundle.build(*self.native, self.out)
+        self.assertFalse(self.out.exists())
+
+    def test_an_older_player_can_replay_every_scene_but_cannot_preview_idle(self):
+        with self.assertRaisesRegex(ValueError, "idle preview"):
+            self.assemble(b"--idle\n--ready\n")
         self.assertFalse(self.out.exists())
 
     def test_move_and_launch_from_another_folder_then_detect_damage(self):
