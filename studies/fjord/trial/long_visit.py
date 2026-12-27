@@ -4,6 +4,7 @@ import argparse
 import json
 import subprocess
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 from shots import FLOCK_TAKES
@@ -74,11 +75,30 @@ def verify(probe, name):
     if (
         (video["width"], video["height"]) != SIZE
         or video["codec_name"] != "h264"
+        or video.get("pix_fmt") != "yuv420p"
+        or video.get("color_range") != "tv"
+        or any(
+            video.get(k) != "bt709"
+            for k in ("color_space", "color_primaries", "color_transfer")
+        )
         or video["avg_frame_rate"] != f"{FPS}/1"
         or int(video["nb_read_packets"]) != seconds * FPS
         or float(video["duration"]) != seconds
     ):
         raise ValueError("Incomplete flight or unexpected recording format")
+    # A track can have the right duration and count with a repeated or
+    # missing presentation time. H.264 packets arrive in decode order.
+    step = Fraction(1, FPS) / Fraction(video["time_base"])
+    pictures = [p for p in probe["packets"] if p["stream_index"] == video["index"]]
+    if (
+        step.denominator != 1
+        or step <= 0
+        or len(pictures) != seconds * FPS
+        or any(p.get("duration") != step.numerator for p in pictures)
+        or sorted(p.get("pts", -1) for p in pictures)
+        != list(range(0, len(pictures) * step.numerator, step.numerator))
+    ):
+        raise ValueError("Expected one picture at every frame boundary")
     actual = [
         (float(c["start_time"]), float(c["end_time"]), c["tags"]["title"])
         for c in probe["chapters"]
@@ -117,14 +137,18 @@ def add_chapters(raw, film, name):
         input=metadata(name).encode(),
         check=True,
     )
+    verify_file(film, name)
+
+
+def verify_file(film, name):
     probe = subprocess.check_output(
         [
             "ffprobe",
             "-v",
             "error",
             "-count_packets",
-            "-show_streams",
-            "-show_chapters",
+            "-show_entries",
+            "packet=stream_index,pts,duration:stream:chapter:chapter_tags",
             "-of",
             "json",
             film,

@@ -35,8 +35,15 @@ class LongVisitTest(unittest.TestCase):
 
     def test_an_incomplete_or_mislabelled_recording_stays_unpublished(self):
         video = {
+            "index": 0,
             "codec_type": "video",
             "codec_name": "h264",
+            "pix_fmt": "yuv420p",
+            "color_range": "tv",
+            "color_primaries": "bt709",
+            "color_transfer": "bt709",
+            "color_space": "bt709",
+            "time_base": "1/15360",
             "width": 1920,
             "height": 1080,
             "duration": "1200.000000",
@@ -45,12 +52,32 @@ class LongVisitTest(unittest.TestCase):
         }
         probe = {
             "streams": [video, {"codec_type": "data"}],
+            "packets": [
+                {"stream_index": 0, "pts": i * 512, "duration": 512}
+                for i in range(36000)
+            ],
             "chapters": [
                 {"start_time": start, "end_time": end, "tags": {"title": name}}
                 for start, end, name in chapters("open")
             ],
         }
+        # H.264 decode order can differ from presentation order.
+        packets = probe["packets"]
+        packets[1], packets[2] = packets[2], packets[1]
+        packets.append({"stream_index": 1})
         verify(probe, "open")
+        for changes in (
+            {"pts": 0},
+            {"pts": 1023},
+            {"duration": 511},
+            {"stream_index": 1},
+        ):
+            with (
+                self.subTest(packet=changes),
+                patch.dict(packets[1], changes),
+                self.assertRaisesRegex(ValueError, "picture"),
+            ):
+                verify(probe, "open")
         with self.assertRaises(ValueError):
             verify(probe, "evening")
         for changes in (
@@ -59,6 +86,11 @@ class LongVisitTest(unittest.TestCase):
             {"duration": 1199},
             {"width": 640},
             {"codec_name": "rawvideo"},
+            {"color_range": "pc"},
+            {"color_primaries": "bt2020"},
+            {"color_space": "smpte170m"},
+            {"color_transfer": "unknown"},
+            {"pix_fmt": "yuv444p"},
         ):
             with self.assertRaises(ValueError):
                 verify(dict(probe, streams=[dict(video, **changes)]), "open")

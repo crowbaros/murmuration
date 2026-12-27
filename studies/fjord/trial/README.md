@@ -131,7 +131,7 @@ for take in evening open; do
 done
 ```
 
-Each MP4 comes with a [Studio scene](../../../studio/README.md#share-an-opening) for live playback. The script checks the scene with the player before recording, copies the video stream unchanged when adding chapters and checks timing, track types and packet count. Each silent film has 36,000 pictures at 1920 × 1080 and 30 fps.
+Each MP4 comes with a [Studio scene](../../../studio/README.md#share-an-opening) for live playback. The script checks the scene with the player before recording, copies the video stream unchanged when adding chapters and checks the chapter titles, colour tags and every picture’s presentation time and duration. Each silent film has 36,000 pictures at 1920 × 1080 and 30 fps in limited-range BT.709.
 
 All four flocks start at world second 165900 with Changing weather. These films share the launch settings of `inlet.py --take evening` and `--take open`. The [persistent visits](#measure-the-filmed-flights) warm up for a minute before this point and have their own weather. Only the live player can skip steering steps to recover from a stall. Keep film review separate from presentation and power measurements.
 
