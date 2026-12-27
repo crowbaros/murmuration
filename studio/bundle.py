@@ -45,13 +45,18 @@ In Panorama, choose Measure… to enter the lit widths and positions
 in millimetres for this session. Use the arrow to reset them.
 Press Ctrl+F to preview a fixed camera. Choose Picture size for a
 portrait, a wider view or a 4K still or clip.
+Inside Save still (Ctrl+S) or Record clip (Ctrl+R), use the camera
+menu to switch views. Ctrl+F here frames the selected time for this
+export alone. Watch and shared scenes keep their own camera.
 Choose Preview still or Preview first frame to check a picture before
 saving. Back keeps your settings and the same opening light.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
 For a later crossing, set Spectacles to None and choose Save still.
-Enter 17:40.3, then try Fixed camera for the same flight from shore.
+Enter 17:40.3 and preview the birds behind the gliding crow.
+Go Back, press Ctrl+F and try Zoom 160%, Across 60%, Down 70%.
+Apply and preview the same crossing beside the waterfall.
 Choose any start through 20:00. Use 17:40:09 for steps of one frame
 with the up and down arrows. Each world second has 30 frames.
 Choose Set a timer beside Watch to return to Studio after 20 minutes.

@@ -118,6 +118,8 @@ Measure requires two to eight named screens with reported sizes. If a checked sc
 
 Choose **Frame…** beside **Fixed camera** or press **Ctrl+F**. Set **Picture size** for the shape you want to keep. Try Portrait with Last light. Click a detail in the picture to start at 150%. Drag the white frame to place it. For a precise adjustment, use the arrow keys on **Zoom**, **Across** and **Down**. Zoom goes up to 200%. **Reset** shows the whole inlet again. **Apply** fixes the camera and keeps that view for watching, captures and saved scenes. **Cancel** leaves the camera as it was.
 
+To frame a single picture or film without changing Watch, press **Ctrl+F** inside [Save still or Record clip](#save-a-still-or-a-clip).
+
 The player renders a small, silent preview at the chosen proportions, at the opening or the peak of a directed spectacle. Switching shapes draws the wider or taller coast with the same zoom and position. Cancelling that render keeps your previous preview. With Persistent weather it uses Clearing for the preview and leaves your checkpoint alone. The caption shows the weather and the time into the flight. The preview file stays in a temporary folder in your runtime directory until Studio loads the picture. The guides stay in Studio.
 
 The frame applies once across a panorama. A wider or taller display reveals a different part of the coast, so use the preview as a guide. While watching, **C** switches between the moving camera and your fixed view. Gentle keeps the camera still. Back in Studio, turn off **Fixed camera** to follow the birds. Turn it on again to recover the frame. Opening another scene replaces it.
@@ -154,13 +156,15 @@ Choose **Picture size** in either dialog. Landscape starts at 1920 × 1080. To w
 
 Studio keeps the last size you saved or applied in [Frame](#frame-a-fixed-view) for this session. The choice leaves live playback, F12 and shared scenes alone. A zoomed view uses the same relative position in each shape.
 
-Pick Changing or a steady front. Choose a starting instant anywhere from **0:00** through **20:00**. Try **Long evening** in [Explore The Fjord](#explore-the-fjord) with **Spectacles → None**. Enter `17:40.3` to see a [bank of birds cross behind the gliding crow](../studies/fjord/trial/2026-12-27-crossings/README.md). Turn on **Fixed camera** to see the same instant from shore.
+Pick Changing or a steady front. Choose a starting instant anywhere from **0:00** through **20:00**. Try **Long evening** in [Explore The Fjord](#explore-the-fjord) with **Spectacles → None**. Enter `17:40.3` to see a [bank of birds cross behind the gliding crow](../studies/fjord/trial/2026-12-27-crossings/README.md). Open **Moving** at the top of the dialog and choose **Fixed camera** to see the same instant from shore.
+
+Press **Ctrl+F** inside the dialog, or choose **Frame fixed view…** in the camera menu. The viewfinder shows the first instant you chose, with the selected weather and picture shape. Try **Zoom 160%**, **Across 60%** and **Down 70%** at `17:40.3` to frame the birds between the spruce and the waterfall. **Apply** keeps the frame for this export. Switch to **Moving camera** and back to compare. Gentle keeps the camera fixed. Closing the dialog leaves Watch and shared scenes as they were.
 
 Enter seconds (`1060.3`), minutes and seconds (`17:40.3`) or a timecode (`17:40:09`). All three reach the same picture. Use **↑** and **↓** or the **+** and **−** buttons to move by a tenth of a second. In a timecode they move one frame. Frames run from 00 through 29 in each **world** second, even when you slow the flight. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
 
-For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds steer from the opening to the selected instant before rendering begins. A late start or a dense flock can take time. Previewing and recording a clip each fly the approach.
+For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds steer from the opening to the selected instant before rendering begins. A late start or a dense flock can take time. The viewfinder, full preview and recording each fly the approach.
 
-Choose **Preview still** or **Preview first frame** to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. On the first preview Studio holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
+Choose **Preview still** or **Preview first frame** to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. The first viewfinder or preview holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
 
 **Save As…** in the preview saves the full PNG you just saw or records a clip from the same first frame. Video compression can change fine detail. You can also go straight to **Save As…** without a preview.
 
@@ -200,7 +204,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 
 - **Playback.** Mirror the flight on a private Wayland desktop with one screen black and dismiss it from that screen. Compare an F12 picture with the focused panel at fractional scale. Check panoramic playback with a private sound sink, Escape and a weather checkpoint. In the idle preview F12 must return silently without a picture or a change to the next Watch.
 - **Stills.** Use **Ctrl+S** and type `0` and `19.5` for **Last light**. Compare each saved 1080p PNG with continuous flight from both cameras, with 2,048 steering birds and with Live flock off. Only the file chooser is replaced in this comparison. Check an Eclipse still against a direct render.
-- **Preview and export.** Cancel a preview on the way to 20:00. Check a portrait preview, stop a blocked encoder and decode a one-second clip. Reopen a scene and check that incompatible files leave the controls unchanged.
+- **Preview and export.** Frame a clip at `7:40:16`, change its shape and switch cameras. Check that cancelling a second framing keeps the first and leaves Watch alone. Cancel a preview on the way to 20:00. Check a portrait preview, stop a blocked encoder and decode a one-second clip. Reopen a scene and check that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"

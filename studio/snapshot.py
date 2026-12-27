@@ -15,7 +15,7 @@ gi.require_version("Graphene", "1.0")
 from display_layout import Box
 from display_layout import dimensions as pixel_label
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
-from scene import MAX_OFFSET, capture_text, capture_time
+from scene import MAX_OFFSET, PICTURE_SIZES, capture_text, capture_time
 from widgets import weak_callback
 
 
@@ -127,13 +127,16 @@ class FlightTime(Adw.EntryRow):
 class CaptureDialog(Adw.Dialog):
     """Keep both actions in reach while the picture settings scroll."""
 
-    def __init__(self, clip, controls, offset):
+    def __init__(self, clip, controls, offset, sizes, scene):
         title = "Record a clip" if clip else "Save a still"
         super().__init__(title=title, content_width=388)
         self.controls = controls
+        self.sizes = sizes
+        self.framing = scene.framing
         self.description = "Silent MP4 · 30 fps" if clip else "PNG"
         self.heading = Adw.WindowTitle(title=title, subtitle=self.description)
         header = Adw.HeaderBar(title_widget=self.heading)
+        header.pack_start(self.camera_menu(scene))
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
         controls.add_css_class("capture-controls")
@@ -168,16 +171,71 @@ class CaptureDialog(Adw.Dialog):
         self.check_time(offset)
         self.set_child(toolbar)
 
+    def camera_menu(self, scene):
+        menu = Gio.Menu()
+        menu.append("Moving camera", "capture.mode::moving")
+        menu.append("Fixed camera", "capture.mode::fixed")
+        frame = Gio.Menu()
+        frame.append("Frame fixed view…", "capture.frame")
+        menu.append_section(None, frame)
+        self.camera = Gtk.MenuButton(menu_model=menu)
+        self.camera.get_popover().set_halign(Gtk.Align.START)
+        self.camera.set_tooltip_text("Camera for this export · Frame a fixed view with Ctrl+F")
+
+        mode = "fixed" if scene.fixed or scene.gentle else "moving"
+        self.mode = Gio.SimpleAction.new_stateful(
+            "mode", GLib.VariantType.new("s"), GLib.Variant("s", mode)
+        )
+        self.mode.set_enabled(not scene.gentle)
+        self.mode.connect("change-state", weak_callback(self.change_mode))
+        self.frame = Gio.SimpleAction.new("frame", None)
+        actions = Gio.SimpleActionGroup()
+        actions.add_action(self.mode)
+        actions.add_action(self.frame)
+        self.insert_action_group("capture", actions)
+        self.change_mode(self.mode, self.mode.get_state())
+        keys = Gtk.ShortcutController()
+        keys.add_shortcut(
+            Gtk.Shortcut.new(
+                Gtk.ShortcutTrigger.parse_string("<Control>f"), Gtk.NamedAction.new("capture.frame")
+            )
+        )
+        self.add_controller(keys)
+        return self.camera
+
+    @property
+    def fixed(self):
+        return self.mode.get_state().get_string() == "fixed"
+
+    def change_mode(self, action, mode):
+        action.set_state(mode)
+        label = "Fixed" if self.fixed else "Moving"
+        if self.fixed and self.framing:
+            label += f" {self.framing.zoom}%"
+        self.camera.set_label(label)
+        self.camera.update_property(
+            [Gtk.AccessibleProperty.LABEL], [f"Camera for export · {label}"]
+        )
+
+    def use_frame(self, framing, size):
+        self.framing = framing
+        self.sizes.set_selected(PICTURE_SIZES.index(size))
+        self.change_mode(self.mode, GLib.Variant("s", "fixed"))
+
     def check_time(self, row):
         hint = row.validate()
         valid = row.seconds is not None
+        self.frame.set_enabled(valid)
         self.preview.set_sensitive(valid)
         self.save.set_sensitive(valid)
         self.hint.set_text(hint)
         self.hint.set_css_classes(["caption", "dim-label" if valid else "error"])
 
     def hold_light(self):
-        self.heading.set_subtitle(self.description + " · Opening light held")
+        self.heading.set_subtitle("Light held")
+        info = self.description + " · Opening light held for this export"
+        self.heading.set_tooltip_text(info)
+        self.heading.update_property([Gtk.AccessibleProperty.DESCRIPTION], [info])
 
 
 class Photograph(Gtk.Widget):

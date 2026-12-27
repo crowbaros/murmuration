@@ -33,6 +33,7 @@ from scene import (
     available_spectacles,
     calendar_text,
     calendar_time,
+    capture_text,
     command,
     coordinates,
     flight_speed,
@@ -191,7 +192,7 @@ class Export:
 class Destination:
     request: Export
     target: Path | None
-    editor: FrameDialog | None = None
+    editor: FrameDialog | CaptureDialog | None = None
     review: Callable[[Path], None] | None = None
 
     def __post_init__(self):
@@ -787,23 +788,28 @@ class Studio(Adw.ApplicationWindow):
         request = preview.request
         if f"{picture.get_width()}x{picture.get_height()}" != request.size.preview:
             raise ValueError("The preview has the wrong picture size.")
-        caption = f"{request.size.ratio} preview · {request.scene.weather} · {request.offset:g} s"
-        if preview.editor is not None:
+        time = capture_text(request.offset)
+        caption = f"{request.size.ratio} preview · {request.scene.weather} · {time}"
+        if isinstance(preview.editor, FrameDialog):
             preview.editor.replace_preview(picture, request.size, caption)
             return
-
-        def apply(framing, size):
-            self.picture_size = size
-            self.framing = framing
-            self.fixed.set_active(True)
-            if self.pace.get_selected() == 1:
-                self.previous = self.previous[0], True
-            self.describe_camera()
 
         def resize(size, editor):
             self.render_frame(replace(request, size=size), editor)
 
-        FrameDialog(picture, self.framing, caption, apply, request.size, resize).present(self)
+        # A frame chosen inside a still or clip belongs only to that export.
+        owner = preview.editor or self
+        FrameDialog(
+            picture, owner.framing, caption, weak_callback(owner.use_frame), request.size, resize
+        ).present(self)
+
+    def use_frame(self, framing, size):
+        self.picture_size = size
+        self.framing = framing
+        self.fixed.set_active(True)
+        if self.pace.get_selected() == 1:
+            self.previous = self.previous[0], True
+        self.describe_camera()
 
     def describe_screens(self, *_):
         row = self.display_mode
@@ -1242,29 +1248,47 @@ class Studio(Adw.ApplicationWindow):
             duration.set_value(seconds)
             rows.append(duration)
         group(controls, "", *rows)
-        dialog = CaptureDialog(clip, controls, offset)
+        dialog = CaptureDialog(clip, controls, offset, sizes, scene)
         editor = dialog.weak_ref()
 
         def settings():
             if clip:
                 duration.update()
+            current = editor()
             return Export(
-                replace(scene, weather=choice(front)),
+                replace(
+                    scene,
+                    weather=choice(front),
+                    fixed=current.fixed,
+                    framing=current.framing if current.fixed else None,
+                ),
                 kind,
                 offset.seconds,
                 int(duration.get_value()) if clip else 0,
                 PICTURE_SIZES[sizes.get_selected()],
             )
 
-        def preview(*_):
+        def prepare():
             nonlocal scene
             if self.busy() or offset.seconds is None:
-                return
+                return None
             held = scene.freeze_light()
             if held is not scene:
                 scene = held
                 editor().hold_light()
-            request = settings()
+            return settings()
+
+        def frame(*_):
+            if request := prepare():
+                view = Export(
+                    request.scene.viewfinder(), "preview", request.offset, size=request.size
+                )
+                self.render_frame(view, editor())
+
+        def preview(*_):
+            request = prepare()
+            if request is None:
+                return
 
             def accepted(target):
                 if current := editor():
@@ -1283,6 +1307,7 @@ class Studio(Adw.ApplicationWindow):
             editor().close()
             self.pick(save_dialog(kind, request.suffix), request)
 
+        dialog.frame.connect("activate", frame)
         dialog.preview.connect("clicked", preview)
         dialog.save.connect("clicked", save_as)
         dialog.present(self)

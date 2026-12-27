@@ -1317,6 +1317,151 @@ def picture_controls(app, studio, options, root, until):
         window.destroy()
 
 
+def frame_export(app, studio, options, until):
+    """Frame a chosen instant without redirecting playback or the next export."""
+    from scene import EPOCH, Framing, capture_time
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    sizes = studio["PICTURE_SIZES"]
+    original = window.scene()
+
+    def choose_camera(dialog, index):
+        dialog.camera.grab_focus()
+        dialog.camera.popup()
+        menu = dialog.camera.get_popover()
+        until(menu.get_mapped, 4)
+        args = ["-k", "Down"] * index
+        keys = subprocess.Popen(["wtype", "-s", "160", "-d", "80", *args, "-k", "Return"])
+        until(lambda: keys.poll() is not None and not menu.get_mapped(), 4)
+        assert keys.returncode == 0
+
+    def close(dialog, parent=None):
+        dialog.close()
+        until(lambda: window.get_visible_dialog() == parent)
+
+    def show_frame(dialog):
+        keys = subprocess.Popen(["wtype", "-s", "160", "-M", "ctrl", "f", "-m", "ctrl"])
+        until(lambda: keys.poll() is not None and window.get_visible_dialog() != dialog)
+        assert keys.returncode == 0
+        until(lambda: not window.process)
+        return window.get_visible_dialog()
+
+    # Keep only the command. A mock retaining the destination would also
+    # retain the nested editors and their textures after window teardown.
+    launch = window.launch
+    commands = []
+
+    def observe(args, *rest, **kwargs):
+        commands.append(args)
+        return launch(args, *rest, **kwargs)
+
+    try:
+        with (
+            patch("scene.time", SimpleNamespace(time=lambda: EPOCH + 5376900)) as clock,
+            patch.object(window, "launch", observe),
+        ):
+            window.record()
+            dialog = window.get_visible_dialog()
+            until(dialog.get_mapped)
+            assert not dialog.fixed
+            dialog.offset.set_text("20:01")
+            assert not dialog.frame.get_enabled()
+            dialog.offset.set_text("7:40:16")
+            assert dialog.frame.get_enabled() and not window.process
+            dialog.offset.grab_focus()
+            dialog.offset.set_position(-1)
+            finder = show_frame(dialog)
+            args = commands[-1]
+            assert float(args[args.index("--moment") + 1]) == 5376900
+            assert "--locked" in args and "--framing" not in args and "--from-launch" in args
+            assert float(args[args.index("--at") + 1]) == capture_time("7:40:16")
+            assert "7:40:16" in finder.caption.get_text()
+            first = finder.weak_ref()
+            clock.time = lambda: EPOCH + 8139200
+            chosen = Framing(157, 31, 54)
+            finder.set_frame(chosen)
+            finder.sizes.set_selected(1)
+            until(lambda: not window.process and finder.size == sizes[1])
+            args = commands[-1]
+            assert float(args[args.index("--moment") + 1]) == 5376900
+            finder.apply.emit("clicked")
+            until(lambda: window.get_visible_dialog() == dialog)
+            assert dialog.sizes.get_selected() == 1 and dialog.fixed and dialog.framing == chosen
+            assert dialog.offset.get_text() == "7:40:16"
+            assert window.scene() == original and window.picture_size == sizes[0]
+            # Move to the camera before GTK reparents the selected time field
+            # into the narrow sheet. It can otherwise restart cursor blinking.
+            dialog.camera.grab_focus()
+            resize(window, until, 320, 360)
+            until(lambda: 0 < dialog.get_width() <= 320)
+            heading = dialog.heading
+            _, natural, *_ = heading.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
+            assert 0 < natural <= heading.get_width(), "Camera hid the held light"
+            choose_camera(dialog, 0)
+            assert not dialog.fixed
+            choose_camera(dialog, 1)
+            assert dialog.fixed and dialog.framing == chosen
+            choose_camera(dialog, 2)
+            until(lambda: not window.process and window.get_visible_dialog() != dialog)
+            finder = window.get_visible_dialog()
+            assert finder.finder.frame == chosen and finder.size == sizes[1]
+            until(lambda: first() is None, timeout=4)
+            finder.reset.emit("clicked")
+            close(finder, dialog)
+            for response in ("stall", "bad"):
+                with patch.dict(os.environ, PREVIEW_RESULT=response):
+                    dialog.frame.activate(None)
+                if response == "stall":
+                    window.progress.close()
+                until(lambda: window.process is None)
+                if response == "bad":
+                    error = window.get_visible_dialog()
+                    assert error.get_heading() == "Could not finish"
+                    close(error, dialog)
+                assert window.get_visible_dialog() == dialog
+                assert (
+                    dialog.fixed and dialog.framing == chosen and dialog.sizes.get_selected() == 1
+                )
+            editors = (dialog.weak_ref(), finder.weak_ref(), finder.finder.picture.weak_ref())
+            with patch.object(window, "pick") as pick:
+                dialog.save.emit("clicked")
+                request = pick.call_args.args[1]
+            assert request.scene == replace(
+                original.freeze_light(),
+                custom_time=5376900,
+                fixed=True,
+                framing=chosen,
+                weather="Clearing",
+            )
+            assert request.offset == capture_time("7:40:16")
+            assert request.size == sizes[1] and request.seconds == 12
+            until(lambda: not window.get_visible_dialog())
+            assert window.scene() == original and window.picture_size == sizes[0]
+        dialog = finder = heading = None
+        until(lambda: all(ref() is None for ref in editors), timeout=4)
+        window.save()
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.get_mapped() and dialog.get_width() > 0)
+        assert not dialog.fixed and not dialog.framing and dialog.sizes.get_selected() == 0
+        close(dialog)
+        window.pace.set_selected(1)
+        window.save()
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.get_mapped() and dialog.get_width() > 0)
+        assert dialog.fixed and not dialog.mode.get_enabled()
+        dialog.mode.activate(studio["GLib"].Variant("s", "moving"))
+        assert dialog.fixed and dialog.frame.get_enabled()
+        close(dialog)
+        print("A late fixed frame stays with one export through resize, cancellation and retry")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
 def timer_controls(window, studio, until):
     from openings import SCENES
 
@@ -1505,6 +1650,9 @@ def preview_controls(app, studio, options, root, until, real):
                 return False
 
             until(preview_visible, timeout=3)
+            heading = settings.heading
+            _, natural, *_ = heading.measure(Gtk.Orientation.HORIZONTAL, -1)
+            assert 0 < natural <= heading.get_width(), "Camera hid the export format"
             ok, hint = settings.hint.compute_bounds(settings)
             assert ok and 0 < hint.get_height() and hint.get_y() >= 0
             last = fields["Clip length (s)"] if clip else offset
@@ -2454,6 +2602,7 @@ time.sleep(0.3)
         subprocess.run(["swaymsg", "-q", f"[pid={os.getpid()}] focus"], check=True, timeout=4)
         camera_controls(root, window, until)
         picture_controls(app, studio, options, root, until)
+        frame_export(app, studio, options, until)
         preview_controls(app, studio, options, root, until, real)
         speed_controls(window, until)
         highlight_controls(window, until)
