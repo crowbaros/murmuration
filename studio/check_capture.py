@@ -371,10 +371,68 @@ def check_encoder(player, pack, root):
     print("The player rejects an existing clip and missing or incomplete encodes")
 
 
+def check_seasons(player, pack, root):
+    """Hold the same sky and birds while the land changes below them."""
+    base = Scene(
+        light="Calendar", custom_time=2678400, weather="Fair", fixed=True, spectacles="None"
+    )
+    width, height = 960, 540
+    size = f"{width}x{height}"
+
+    def run(scene, *options):
+        return subprocess.run(
+            command(player, pack, list(options)),
+            input=scene.sky_input(),
+            capture_output=True,
+            check=True,
+            timeout=120,
+        ).stdout
+
+    def frame(scene, *options):
+        raw = run(scene, "record", *scene.arguments(), "--size", size, "--frames", "1", *options)
+        assert len(raw) == width * height * 4
+        assert raw[3::4] == b"\xff" * (width * height)
+        return raw
+
+    noon = replace(base, custom_time=base.custom_time + 48300)
+    original = frame(noon)
+    held = {}
+    for name in ("Winter", "Spring", "Summer", "Autumn"):
+        held[name] = frame(replace(noon, season=name))
+        # The top strip looks out above the headland. Shadows and sky
+        # illumination stay on the original weather and solar clock.
+        sky = 4 * width * 70
+        assert held[name][:sky] == original[:sky]
+    assert len({original, *held.values()}) == 5
+    for location, name in ((None, "Winter"), ((-62, -6), "Summer")):
+        dated = replace(base, location=location, season="Follow date")
+        assert frame(dated) == frame(replace(dated, season=name))
+    limited = replace(noon, season="Winter", dim=True, highlights=57)
+    dim = frame(limited)
+    assert all(max(dim[c::4]) <= 255 * 57 // 100 for c in range(3))
+    print("Four seasons share the same sky. February follows the chosen hemisphere.")
+
+    winter = replace(noon, fixed=False, season="Follow date")
+    path = root / "season.json"
+    path.write_bytes(run(winter, *winter.opening()))
+    assert Scene.from_opening(path.read_bytes()) == winter
+    record = ["record", "--replay", str(path), "--size", size]
+    sequence = run(winter, *record, "--sample-at", "0,2,7.25")
+    shot = root / "season.png"
+    run(winter, *winter.still(shot, 7.25, size=size))
+    assert len(sequence) == 3 * len(original)
+    assert pixels(shot) == sequence[-len(original) :]
+    tiled = run(winter, *record, "--panels", "417x540+0+0,543x540+417+0", "--frames", "1")
+    peak = max(abs(a - b) for a, b in zip(tiled, sequence[: len(original)], strict=True))
+    assert peak <= 1, peak
+    print(f"Seasonal still matches the moving replay at 7.25 s. Split maximum {peak}.")
+
+
 def check_private_sky(player, pack, root):
     # Only synthetic values. A player that ignores stdin could pass a check
     # against the fictional inlet, so also render a different hemisphere.
     opening = Scene(light="Calendar", custom_time=5376900, weather="Fair", fixed=True)
+    opening = replace(opening, season="Follow date")
     private = replace(opening, location=(-51.234567, 128.765432))
     markers = [str(v).encode() for v in private.location]
 
@@ -426,5 +484,6 @@ if __name__ == "__main__":
         check_passage_light(options.player, options.pack)
         check_changing(options.player, options.pack, Path(folder))
         check_exclusions(options.player, options.pack, Path(folder))
+        check_seasons(options.player, options.pack, Path(folder))
         check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

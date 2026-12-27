@@ -64,9 +64,17 @@ Choose **March Moon** in the gallery or [watch both cameras](../studies/fjord/na
 
 Choose **Light → Calendar**, then **Date and place**. Leave the date blank or select **Now** to start at the current time. Enter a UTC date from 2000 through 2099 as `YYYY-MM-DD HH:MM`. Seconds are optional. Try **March Moon** with **Fair** weather, **Spectacles → None** and **Fixed camera**. Look above the falls. Turn off **Fixed camera** to bring the Moon closer.
 
-**The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The landscape and weather stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
+**The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The place sets the sky and the hemisphere for **Follow date**. Weather and geography stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
 
 Gentle starts at the same date and slows the passage of time. **Space** pauses. In the player, press **E** for the flock Eclipse under its directed light. Press **0** to return to the current sky. A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
+
+## Choose a season
+
+Under **Inlet → Season**, choose **Winter**, **Spring**, **Summer** or **Autumn** with any light. Look for frost on the spruce, a stronger waterfall in spring, green on the sheltered slopes in summer and copper on the ledges in autumn. **Original** is the earlier landscape and remains the default.
+
+For a slow change through the year, choose **Light → Calendar** and **Season → Follow date**. Leave **Date and place** on **Now** to return to the current season each visit. A southern latitude moves the seasonal cycle by half a year. Leaving Calendar resets **Follow date** to **Original**. A season you chose by name stays in place.
+
+Try **3 February 2026 at 16:00:50 UTC** at **The Fjord**, **Clearing** weather and **Spectacles → None**. Watch the flock through the snowy pass. Keep the light and switch to **Summer** to compare the same slopes and their reflection. The [player](../studies/fjord/native/README.md#seasons-on-the-inlet) changes the snowline and runoff without rewriting your saved weather.
 
 ## Choose screens
 
@@ -148,7 +156,7 @@ Choose a local file ending in `.png` or `.mp4`. Follow the progress of the fligh
 
 Try **Last light** in the gallery or [watch both films](../studies/fjord/native/evidence/flight/2026-12-27-last-light/README.md). Choose **Last light**, **Clearing**, **2,048 birds**, seed **9801** and **Spectacles → None**. At 19.5 seconds the flock curls through the bright gap above the water. Turn on **Fixed camera** to see the waterfall alongside it. **Custom** lets you enter a starting time in world seconds.
 
-Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick Changing or a steady front. With Automatic light, choose a starting light for replay or let a directed spectacle choose it. The file contains the flight settings and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
+Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick Changing or a steady front. With Automatic light, choose a starting light for replay or let a directed spectacle choose it. The file contains the flight settings, including any season you chose, and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Nothing starts until you press **Watch**.
 

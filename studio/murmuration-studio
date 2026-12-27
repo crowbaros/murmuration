@@ -26,6 +26,7 @@ from scene import (
     MULTI_OUTPUT,
     ORIGINAL_MIX,
     PICTURE_SIZES,
+    SEASONS,
     SPECTACLES,
     PictureSize,
     Scene,
@@ -60,6 +61,7 @@ window.studio {
 STYLE = (
     GALLERY_STYLE
     + b"""
+.directions list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
 .opening-title { font-weight: 700; font-size: 1.7em; letter-spacing: -0.5px; }
@@ -492,6 +494,8 @@ class Studio(Adw.ApplicationWindow):
         self.calendar = Adw.ActionRow(title="Date and place", activatable=True)
         self.calendar.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         self.calendar.connect("activated", self.edit_calendar)
+        self.season = combo("Season", list(SEASONS)[:-1])
+        self.season.connect("notify::use-subtitle", self.describe_season)
         self.weather = combo("Weather", ("Persistent", *FRONTS))
         self.seed = Adw.SpinRow.new_with_range(0, 2**32 - 1, 1)
         self.seed.set_title("Seed")
@@ -503,9 +507,9 @@ class Studio(Adw.ApplicationWindow):
             self.light,
             self.inlet,
             self.calendar,
+            self.season,
             self.weather,
             self.seed,
-            self.paused,
         )
 
         right = column(24)
@@ -578,18 +582,28 @@ class Studio(Adw.ApplicationWindow):
         buttons.add_widget(self.frame_button)
         buttons.add_widget(self.limiter)
         buttons.add_widget(self.mixer)
-        group(right, "Playback", self.display_mode, self.quality, self.camera, self.dim, self.audio)
+        group(
+            right,
+            "Playback",
+            self.display_mode,
+            self.quality,
+            self.camera,
+            self.dim,
+            self.audio,
+            self.paused,
+        )
         self.light.connect("notify::selected", self.change_light)
-        for control in (self.weather, self.quality, self.spectacles):
+        for control in (self.season, self.weather, self.quality, self.spectacles):
             control.connect("notify::selected", self.describe)
         on_choice(self.pace, self.change_pace, self.leave_opening)
         self.describe()
-        for row in (self.light, self.weather, self.flock, self.spectacles):
+        for row in (self.light, self.season, self.weather, self.flock, self.spectacles):
             on_choice(row, self.leave_opening)
         self.inlet.connect("changed", self.leave_opening)
         self.seed.connect("notify::value", self.leave_opening)
 
         columns = Gtk.Box(spacing=24, homogeneous=True, margin_top=12, margin_bottom=16)
+        columns.add_css_class("directions")
         columns.append(left)
         columns.append(right)
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -648,6 +662,7 @@ class Studio(Adw.ApplicationWindow):
         small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 480sp"))
         small.add_setter(title, "title", "Studio")
         small.add_setter(shortcuts, "visible", False)
+        small.add_setter(self.season, "use-subtitle", True)
         small.add_setter(self.spectacles, "use-subtitle", True)
         small.add_setter(self.pace, "use-subtitle", True)
         small.add_setter(self.display_mode, "use-subtitle", True)
@@ -886,8 +901,15 @@ class Studio(Adw.ApplicationWindow):
 
     def change_light(self, *_):
         calendar = choice(self.light) == "Calendar"
+        model = self.season.get_model()
         if not calendar:
             self.location = None
+            if choice(self.season) == "Follow date":
+                self.season.set_selected(0)
+            if model.get_n_items() == len(SEASONS):
+                model.remove(len(SEASONS) - 1)
+        elif model.get_n_items() < len(SEASONS):
+            model.append("Follow date")
         self.update_spectacles(choice(self.spectacles))
         self.describe()
 
@@ -923,6 +945,21 @@ class Studio(Adw.ApplicationWindow):
 
         SpectacleDialog(self.exclude, apply).present(self)
 
+    def describe_season(self, *_):
+        if self.season.get_use_subtitle():
+            self.season.set_subtitle(choice(self.season))
+            return
+        self.season.set_subtitle(
+            {
+                "Original": "Snow on the high peaks",
+                "Winter": "Frost on the spruce",
+                "Spring": "Meltwater in the falls",
+                "Summer": "Green on the slopes",
+                "Autumn": "Copper on the ledges",
+                "Follow date": "Uses the date and place",
+            }[choice(self.season)]
+        )
+
     def describe(self, *_):
         directed = SPECTACLES[choice(self.spectacles)]
         self.inlet.set_visible(choice(self.light) == "Custom")
@@ -939,6 +976,7 @@ class Studio(Adw.ApplicationWindow):
             )
         else:
             self.light.set_subtitle("Start at a set time")
+        self.describe_season()
         self.weather.set_subtitle(
             {
                 "Persistent": "Continues between visits",
@@ -977,6 +1015,7 @@ class Studio(Adw.ApplicationWindow):
             light=choice(self.light),
             custom_time=moment,
             location=self.location,
+            season=choice(self.season),
             weather=choice(self.weather),
             seed=int(self.seed.get_value()),
             flock=FLOCKS[self.flock.get_selected()],
@@ -1067,6 +1106,7 @@ class Studio(Adw.ApplicationWindow):
         self.location = None
         self.moment = scene.custom_time if scene.light == "Calendar" else None
         self.light.set_selected(list(LIGHT).index(scene.light))
+        self.season.set_selected(list(SEASONS).index(scene.season))
         self.describe()
         if scene.light == "Custom":
             self.inlet.set_text(str(scene.custom_time))

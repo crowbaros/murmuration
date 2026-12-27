@@ -54,6 +54,38 @@ class SceneTest(unittest.TestCase):
                 scene.still("still.png", 0), scene.freeze_light().still("still.png", 0)
             )
 
+    def test_held_seasons_work_with_a_sky_or_a_cue_and_follow_date_requires_calendar(self):
+        for selected in ("Winter", "Spring", "Summer", "Autumn", "Follow date"):
+            scene = Scene(light="Calendar", custom_time=2678400, season=selected, weather="Fair")
+            name = "calendar" if selected == "Follow date" else selected.lower()
+            for args in (
+                scene.watch("state"),
+                scene.still("still.png", 0),
+                scene.viewfinder().still("preview.png", 5),
+                scene.clip("take.mp4", 1, 3),
+                scene.opening(),
+            ):
+                self.assertEqual(value(args, "--season"), name)
+                self.assertEqual(value(args, "--sky"), "fjord")
+            if selected != "Follow date":
+                held = Scene(spectacles="The Eclipse", season=selected, weather="Mist")
+                self.assertEqual(value(held.opening(), "--season"), name)
+                self.assertNotIn("--sky", held.opening())
+        for invalid in ("Follow date", "Local", "Fall", "Snow"):
+            with self.assertRaises(ValueError):
+                Scene(season=invalid).watch("state")
+        self.assertNotIn("--season", Scene(light="Calendar").watch("state"))
+        local = Scene(light="Calendar", season="Follow date", location=(-40.23, -13.7))
+        self.assertIn("--state", local.watch("state"))
+        self.assertNotIn("40.23", " ".join(local.watch("state")))
+        with self.assertRaisesRegex(ValueError, "Private"):
+            local.check_sharing()
+        with patch("scene.time.time", return_value=EPOCH + 2678400):
+            preview = local.viewfinder().freeze_light()
+        self.assertEqual(preview.custom_time, 2678400)
+        self.assertEqual(preview.season, "Follow date")
+        self.assertEqual(preview.sky_input(), local.sky_input())
+
     def test_every_picture_size_keeps_the_opening_clock_and_native_aspect(self):
         expected = {"1920x1080", "3840x2160", "1080x1920", "1080x1080", "2560x1080", "3840x1080"}
         self.assertEqual({p.dimensions for p in PICTURE_SIZES}, expected)
@@ -418,6 +450,12 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(custom.spectacles, "Occasional")
         dated = Scene.from_opening(json.dumps({**data, "cue": None, "calendar": True}))
         self.assertEqual(dated.light, "Calendar")
+        self.assertEqual(dated.season, "Original")
+        for name in ("winter", "spring", "summer", "autumn", "calendar"):
+            record = {**data, "cue": None, "calendar": True, "season": name}
+            reopened = Scene.from_opening(json.dumps(record))
+            self.assertEqual(value(reopened.opening(), "--season"), name)
+            self.assertIsNone(reopened.location)
         self.assertEqual(dated.custom_time, 7632)
         self.assertIsNone(dated.location)
         self.assertEqual(value(dated.opening(), "--sky"), "fjord")
@@ -458,6 +496,13 @@ class SceneTest(unittest.TestCase):
             ("framing", [True, 0, 0]),
             ("framing", [130, 33, 4.5]),
             ("framing", "150,10,10"),
+            ("season", "calendar"),
+            ("season", "unknown"),
+            ("season", "Original"),
+            ("season", "Winter"),
+            ("season", None),
+            ("season", {"winter": None}),
+            ("season", True),
             ("calendar", "local"),
             ("calendar", True),
             ("version", 1),

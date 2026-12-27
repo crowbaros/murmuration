@@ -21,6 +21,14 @@ LIGHT = {
     "Calendar": None,
     "Custom": None,
 }
+SEASONS = {
+    "Original": None,
+    "Winter": "winter",
+    "Spring": "spring",
+    "Summer": "summer",
+    "Autumn": "autumn",
+    "Follow date": "calendar",
+}
 FRONTS = ("Fair", "Mist", "Rain", "Clearing", "Changing")
 FLOCKS = (1024, 2048, 4096, 8192, 0)
 SPECTACLES = {
@@ -232,6 +240,7 @@ class Scene:
     light: str = "Automatic"
     custom_time: float | None = None
     location: tuple[float, float] | None = field(default=None, repr=False)
+    season: str = "Original"
     weather: str = "Persistent"
     flock: int = 2048
     spectacles: str = "Occasional"
@@ -317,6 +326,12 @@ class Scene:
             moment = self.automatic_time()
         if moment is not None:
             args.extend(["--moment", str(moment)])
+        if self.season not in SEASONS:
+            raise ValueError("Choose a season or the original landscape.")
+        if self.season == "Follow date" and self.light != "Calendar":
+            raise ValueError("Choose Calendar light to follow the date.")
+        if season := SEASONS[self.season]:
+            args.extend(["--season", season])
         if self.weather in FRONTS:
             args.extend(["--weather", self.weather.lower()])
         elif capture or self.weather != "Persistent":
@@ -437,6 +452,11 @@ class Scene:
                 light = "Calendar"
             elif "calendar" in item and item["calendar"] is not False:
                 raise ValueError
+            season = "Original"
+            if "season" in item:
+                season = next(
+                    name for name, code in SEASONS.items() if code and code == item["season"]
+                )
             front = item["weather"].capitalize()
             if front not in FRONTS or item["flock"] not in FLOCKS:
                 raise ValueError
@@ -451,6 +471,7 @@ class Scene:
                 seed=item["seed"],
                 light=light,
                 custom_time=moment if light in ("Custom", "Calendar") else None,
+                season=season,
                 weather=front,
                 flock=item["flock"],
                 spectacles=spectacle,

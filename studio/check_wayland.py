@@ -624,7 +624,7 @@ def reflow_controls(app, studio, options, until):
     try:
         opening = SCENES[0]
         window.apply_opening(opening.scene, opening)
-        for row in (window.pace, window.spectacles):
+        for row in (window.pace, window.spectacles, window.season):
             for narrow in (True, False):
                 row.set_use_subtitle(narrow)
                 assert window.opening == opening, "a layout change left the gallery opening"
@@ -638,6 +638,31 @@ def reflow_controls(app, studio, options, until):
             assert window.scene().fixed and window.scene().spectacles == "None"
         window.pace.set_selected(0)
         assert window.scene() == before, "resizing during Gentle lost the previous camera or cue"
+        window.light.set_selected(list(studio["LIGHT"]).index("Calendar"))
+        window.season.set_selected(list(studio["SEASONS"]).index("Follow date"))
+        expected = window.scene()
+        resize(window, until, 320, 360)
+        # A resize can allocate the new window before Adw applies the
+        # breakpoint. Wait for the columns to reflow in both directions.
+        until(
+            lambda: window.poster.get_width() > window.get_width() / 2 and window.get_focus(),
+            timeout=4,
+        )
+        assert window.season.get_subtitle() == "Follow date"
+        assert window.scene() == expected
+        assert window.season.grab_focus()
+        for key, target in (("Home", "Original"), ("End", "Follow date")):
+            for press in ("Return", key, "Return"):
+                proc = subprocess.Popen(["wtype", "-s", "160", "-k", press])
+                until(lambda proc=proc: proc.poll() is not None, timeout=4)
+                assert proc.returncode == 0
+            until(lambda name=target: window.season.get_subtitle() == name, timeout=4)
+            assert window.scene() == replace(expected, season=target)
+        resize(window, until, 908, 714)
+        until(lambda: 0 < window.poster.get_width() < window.get_width() / 2, timeout=4)
+        assert window.scene() == expected
+        adjustment = window.overlay.get_child().get_vadjustment()
+        assert adjustment.get_upper() <= adjustment.get_page_size(), "Calendar needs to scroll"
         print("Narrow and wide layouts keep the gallery timing and pre-Gentle direction")
     finally:
         window.destroy()
@@ -908,6 +933,21 @@ def camera_controls(root, window, until):
 
 
 def resize(window, until, width, height):
+    # On its first configure Studio may already be active but still report
+    # its default size. Let it commit the compositor's tiled size first.
+    def configured():
+        node = json.loads(subprocess.check_output(["swaymsg", "-rt", "get_tree"], timeout=4))
+        while not node.get("focused") and node["focus"]:
+            children = node["nodes"] + node.get("floating_nodes", [])
+            node = next(child for child in children if child["id"] == node["focus"][0])
+        rect = node["rect"]
+        return (
+            node.get("pid") == os.getpid()
+            and rect["width"] == window.get_width()
+            and rect["height"] == window.get_height()
+        )
+
+    until(configured, timeout=4)
     subprocess.run(
         ["swaymsg", "-q", f"floating enable, resize set width {width} px height {height} px"],
         check=True,
@@ -1411,7 +1451,13 @@ def calendar_controls(window, studio, until):
     def set_light(name):
         window.light.set_selected(list(studio["LIGHT"]).index(name))
 
+    choices = list(studio["SEASONS"])
+    assert [row.get_string() for row in window.season.get_model()] == choices[:-1]
+    window.season.set_selected(choices.index("Autumn"))
     set_light("Calendar")
+    assert [row.get_string() for row in window.season.get_model()] == choices
+    assert window.scene().season == "Autumn"
+    window.season.set_selected(choices.index("Follow date"))
     assert window.calendar.get_visible() and not window.inlet.get_visible()
     assert window.scene().spectacles == "Occasional"
     assert window.spectacles.get_model().get_n_items() == 2
@@ -1435,6 +1481,7 @@ def calendar_controls(window, studio, until):
     until(lambda: window.get_visible_dialog() is None)
     private = window.scene()
     assert private.location == (62, -6) and private.custom_time == 5376900
+    assert private.season == "Follow date"
     assert window.calendar.get_subtitle() == "2026-03-04 05:35 UTC · Private"
     window.lookup_action("share").activate(None)
     assert "Private" in window.get_visible_dialog().get_body() and not window.picking
@@ -1466,6 +1513,8 @@ def calendar_controls(window, studio, until):
     assert window.get_visible_dialog() is None
     set_light("Automatic")
     assert window.scene().sky_input() is None
+    assert window.scene().season == "Original"
+    assert [row.get_string() for row in window.season.get_model()] == choices[:-1]
     window.spectacles.set_selected(3)
     window.pace.set_selected(1)
     set_light("Calendar")
@@ -1740,10 +1789,10 @@ def matched(root, window, player, pack, until, picker, studio):
 
     # Capture from a frozen private request after changing the controls.
     # The local pair here is the fictional inlet, so the pictures must match.
-    dated = studio["Scene"](light="Calendar", custom_time=5376900, weather="Fair", fixed=True)
-    private = studio["Scene"](
-        light="Calendar", custom_time=5376900, weather="Fair", fixed=True, location=(62, -6)
+    dated = studio["Scene"](
+        light="Calendar", custom_time=5376900, season="Follow date", weather="Fair", fixed=True
     )
+    private = replace(dated, location=(62, -6))
     window.pace.set_selected(0)
     window.filter_button.emit("clicked")
     dialog = window.get_visible_dialog()
@@ -1767,6 +1816,7 @@ def matched(root, window, player, pack, until, picker, studio):
     until(lambda: window.process is None)
     opening = json.loads(calendar_file.read_bytes())
     assert opening["calendar"] is True and opening["moment_s"] == "5376900"
+    assert opening["season"] == "calendar"
     assert not opening.keys() & {"location", "observer", "latitude", "longitude"}
     window.launch(["scene", "--replay", str(calendar_file)])
     until(lambda: window.process is None)
