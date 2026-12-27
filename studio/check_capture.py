@@ -19,9 +19,7 @@ def pixels(path):
     )
 
 
-def check(player, pack, root, fixed):
-    scene = Scene(light="Last light", weather="Clearing", spectacles="None", fixed=fixed)
-    camera = "fixed" if fixed else "moving"
+def turn_frames(player, pack, scene):
     # At 2 fps frame 39 is exactly 19.5 seconds. The offline player still
     # steers at 60 Hz. Read one picture at a time, before any video encoding.
     args = ["record", *scene.arguments(), "--size", "1920x1080", "--fps", "2", "--frames", "40"]
@@ -34,6 +32,13 @@ def check(player, pack, root, fixed):
                 reference[index / 2] = frame
         assert not flight.stdout.read(1) and flight.wait(timeout=10) == 0
 
+    return reference
+
+
+def check(player, pack, root, fixed):
+    scene = Scene(light="Last light", weather="Clearing", spectacles="None", fixed=fixed)
+    camera = "fixed" if fixed else "moving"
+    reference = turn_frames(player, pack, scene)
     for offset, expected in reference.items():
         target = root / f"{camera}-{offset}.png"
         result = subprocess.run(

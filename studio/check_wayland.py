@@ -1898,6 +1898,62 @@ with Path.home().joinpath('encoding').open('w') as handle:
         encoder.unlink()
 
 
+def save_turn(app, studio, root, real, until):
+    """Use the real time field and Save action. Substitute only the local chooser."""
+    from check_capture import pixels, turn_frames
+    from openings import SCENES
+
+    window = studio["Studio"](app, real)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+
+    def type_keys(*args):
+        keys = subprocess.Popen(["wtype", "-s", "150", "-d", "25", *args])
+        until(lambda: keys.poll() is not None, timeout=5)
+        assert keys.returncode == 0
+
+    def save(text, scene, target):
+        type_keys("-M", "ctrl", "s", "-m", "ctrl")
+        until(lambda: window.get_visible_dialog() is not None)
+        dialog = window.get_visible_dialog()
+        dialog.offset.grab_focus()
+        dialog.offset.select_region(0, -1)
+        type_keys(text)
+        assert dialog.offset.get_text() == text and dialog.save.get_sensitive()
+        picker = Mock()
+        picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(target))
+        with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+            dialog.save.emit("clicked")
+        _, _, finish, request = picker.save.call_args.args
+        assert request[1] == studio["Export"](scene, "still", float(text))
+        finish(picker, None, request)
+        until(lambda: window.process is None, timeout=120)
+        assert not window.get_visible_dialog() and window.scene() == scene
+        assert not list(root.glob(".fjord-still-*"))
+
+    try:
+        window.apply_opening(SCENES[0].scene)
+        for count in (2048, 0):
+            window.flock.set_selected(studio["FLOCKS"].index(count))
+            for fixed in (False, True):
+                window.fixed.set_active(fixed)
+                scene = replace(SCENES[0].scene, flock=count, fixed=fixed)
+                assert window.scene() == scene
+                frames = turn_frames(real.player, real.pack, scene)
+                for text in ("0", "19.5"):
+                    target = root / f"Turn {fixed}-{count}-{text}.png"
+                    save(text, scene, target)
+                    assert pixels(target) == frames[float(text)], (count, fixed, text)
+                print(
+                    f"Ctrl+S at 0 and 19.5 s matches continuous flight, flock={count}, fixed={fixed}"
+                )
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
 def matched(root, window, player, pack, until, picker, studio):
     from openings import SEASONAL
 
@@ -2557,6 +2613,7 @@ time.sleep(0.3)
         try:
             if real.player:
                 matched(root, window, real.player, real.pack, until, picker, studio)
+                save_turn(app, studio, root, real, until)
             window.pick(picker, settings)
             _, cancellation, complete, request = picker.save.call_args.args
             window.close()
