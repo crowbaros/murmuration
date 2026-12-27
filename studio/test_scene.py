@@ -26,6 +26,34 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    @patch("scene.time.time", return_value=EPOCH + 100)
+    def test_speed_keeps_the_opening_and_camera_independent_of_gentle(self, _):
+        for speed in (25, 37, 48, 63, 100):
+            for gentle in (False, True):
+                scene = Scene(speed=speed, gentle=gentle, weather="Fair")
+                still = scene.still("out.png", 19.5)
+                self.assertEqual(float(value(still, "--moment")), 48 if gentle else 100)
+                self.assertEqual(value(still, "--at"), "19.5")
+                self.assertEqual(scene.rate, min(speed, 48 if gentle else 100) / 100)
+                self.assertEqual("--locked" in still, gentle)
+                self.assertEqual("--natural" in still, gentle)
+                clip = scene.clip("out.mp4", 19.5, 10)
+                self.assertEqual(value(clip, "--frames"), "300")
+                for args in (
+                    scene.watch("state"),
+                    still,
+                    clip,
+                    scene.viewfinder().still("preview.png", 19.5),
+                    Scene(light="Last light", weather="Fair", speed=speed).opening(),
+                ):
+                    if speed < 100:
+                        self.assertEqual(value(args, "--speed"), str(speed))
+                    else:
+                        self.assertNotIn("--speed", args)
+        for bad in (0, 24, 101, True, 65.5, "78", None):
+            with self.assertRaises(ValueError):
+                Scene(speed=bad).watch("weather")
+
     def test_highlights_apply_to_all_pictures_independently_of_dim(self):
         for limit in (1, 61, 99, 100):
             for dim in (False, True):
@@ -344,6 +372,10 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(framed.highlights, 100)
         limited = Scene.from_opening(json.dumps({**data, "highlights": 61}))
         self.assertEqual(limited.highlights, 61)
+        self.assertEqual(limited.speed, 100)
+        slow = Scene.from_opening(json.dumps({**data, "speed": 37}))
+        self.assertEqual(slow.speed, 37)
+        self.assertEqual(value(slow.opening(), "--speed"), "37")
         filtered = Scene.from_opening(json.dumps({**data, "exclude": ["last", "still"]}))
         self.assertEqual(filtered.exclude, {"last", "still"})
         self.assertEqual(value(filtered.opening(), "--exclude"), "still,last")
@@ -359,6 +391,11 @@ class SceneTest(unittest.TestCase):
             ("highlights", None),
             ("highlights", 101),
             ("highlights", True),
+            ("speed", None),
+            ("speed", 101),
+            ("speed", 24),
+            ("speed", True),
+            ("speed", 47.5),
             ("framing", [201, 50, 50]),
             ("framing", [120, -1, 100]),
             ("framing", [131, 100, 101]),

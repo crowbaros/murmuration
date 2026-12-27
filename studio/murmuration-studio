@@ -29,6 +29,7 @@ from scene import (
     calendar_time,
     command,
     coordinates,
+    flight_speed,
     highlight_sample,
     world_time,
 )
@@ -62,7 +63,7 @@ STYLE = (
 }
 .footer { padding: 12px 0 16px; }
 .watch { padding: 10px 28px; }
-.mix-presets button { padding: 6px 8px; }
+.presets button { padding: 6px 8px; }
 """
 )
 
@@ -162,6 +163,72 @@ class Destination:
         self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
 
 
+def percentage_scale(title, minimum=0):
+    scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, minimum, 100, 1)
+    scale.set_round_digits(0)
+    scale.set_increments(1, 10)
+    scale.update_property([Gtk.AccessibleProperty.LABEL], [title])
+
+    def accept(_, key, code, state):
+        if (
+            key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
+            and not state & Gtk.accelerator_get_default_mod_mask()
+        ):
+            scale.activate_default()
+            return True
+        return False
+
+    keys = Gtk.EventControllerKey()
+    keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    keys.connect("key-pressed", accept)
+    scale.add_controller(keys)
+    return scale
+
+
+class SpeedDialog(Adw.AlertDialog):
+    def __init__(self, speed, gentle):
+        super().__init__(
+            heading="Flight speed",
+            body="Gentle caps speed at 48%." if gentle else "Slow the birds and the sky.",
+        )
+        self.gentle = gentle
+        body = column(8)
+        header = Gtk.Box(spacing=8)
+        header.append(Gtk.Label(label="Speed limit", xalign=0, hexpand=True))
+        self.value = Gtk.Label(css_classes=["numeric", "heading"])
+        header.append(self.value)
+        body.append(header)
+        self.scale = percentage_scale("Speed limit", 25)
+        body.append(self.scale)
+        presets = Gtk.Box(spacing=6, homogeneous=True, css_classes=["presets"])
+        self.presets = {}
+        for percent in (25, 50, 75, 100):
+            button = Gtk.Button(label=f"{percent}%")
+            button.connect("clicked", lambda _, value: self.scale.set_value(value), percent)
+            presets.append(button)
+            self.presets[percent] = button
+        body.append(presets)
+        self.example = Gtk.Label(wrap=True, xalign=0, margin_top=4)
+        body.append(self.example)
+        self.scale.set_value(speed)
+        self.scale.connect("value-changed", self.update_speed)
+        self.update_speed(self.scale)
+        self.set_extra_child(body)
+        self.add_response("cancel", "Cancel")
+        self.add_response("apply", "Apply")
+        self.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+        self.set_close_response("cancel")
+        self.set_default_response("apply")
+        self.set_focus(self.scale)
+
+    def update_speed(self, scale):
+        self.speed = round(scale.get_value())
+        self.value.set_text(f"{self.speed}%")
+        scale.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [self.value.get_text()])
+        travel = flight_speed(self.speed, self.gentle) / 10
+        self.example.set_text(f"A 10 s clip covers {travel:g} s of flight.")
+
+
 class HighlightDialog(Adw.AlertDialog):
     def __init__(self, limit):
         super().__init__(
@@ -195,10 +262,7 @@ class HighlightDialog(Adw.AlertDialog):
         self.reset.connect("clicked", lambda *_: self.scale.set_value(100))
         header.append(self.reset)
         body.append(header)
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
-        self.scale.set_round_digits(0)
-        self.scale.set_increments(1, 10)
-        self.scale.update_property([Gtk.AccessibleProperty.LABEL], ["Highlight limit"])
+        self.scale = percentage_scale("Highlight limit", 1)
         self.scale.set_value(limit)
         self.scale.connect("value-changed", self.update_limit)
         self.update_limit(self.scale)
@@ -239,10 +303,7 @@ class SoundDialog(Adw.AlertDialog):
             row = column(0)
             header = Gtk.Box(spacing=12)
             value = Gtk.Label(xalign=1, css_classes=["numeric"])
-            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-            scale.set_round_digits(0)
-            scale.set_increments(1, 10)
-            scale.update_property([Gtk.AccessibleProperty.LABEL], [name])
+            scale = percentage_scale(name)
             scale.connect("value-changed", self.update_level, value)
             scale.set_value(level)
             self.update_level(scale, value)
@@ -252,7 +313,7 @@ class SoundDialog(Adw.AlertDialog):
             row.append(scale)
             body.append(row)
             self.sliders.append(scale)
-        presets = Gtk.Box(spacing=6, css_classes=["mix-presets"])
+        presets = Gtk.Box(spacing=6, css_classes=["presets"])
         self.presets = {}
         for label, mix, tip in [
             ("Shore", (100, 40, 30), "Bring the water forward"),
@@ -426,7 +487,15 @@ class Studio(Adw.ApplicationWindow):
         )
         self.spectacles.add_suffix(self.filter_button)
         self.flock = combo("Live flock", [f"{n:,} birds" if n else "Off" for n in FLOCKS], 1)
-        self.pace = combo("Pace", ["Normal", "Gentle"])
+        self.pace = combo("Motion", ["Standard", "Gentle"])
+        self.speed = 100
+        self.pace.connect("notify::use-subtitle", self.describe_speed)
+        self.speed_button = Gtk.Button(
+            label="Speed…", valign=Gtk.Align.CENTER, tooltip_text="Set flight speed"
+        )
+        self.speed_button.update_property([Gtk.AccessibleProperty.LABEL], ["Flight speed"])
+        self.speed_button.connect("clicked", self.edit_speed)
+        self.pace.add_suffix(self.speed_button)
         group(right, "Flight", self.spectacles, self.flock, self.pace)
         self.display_mode = combo("Display", DISPLAYS)
         self.quality = combo("Quality", ["Automatic", "Balanced", "Eco"])
@@ -505,6 +574,7 @@ class Studio(Adw.ApplicationWindow):
         small.add_setter(title, "title", "Studio")
         small.add_setter(shortcuts, "visible", False)
         small.add_setter(self.spectacles, "use-subtitle", True)
+        small.add_setter(self.pace, "use-subtitle", True)
         for button, label, icon in [
             (save, "Save still", "camera-photo-symbolic"),
             (record, "Record clip", "camera-video-symbolic"),
@@ -580,6 +650,7 @@ class Studio(Adw.ApplicationWindow):
             ("", "While watching"),
             ("Space", "Pause or resume"),
             ("← / →", "Seek 30 seconds"),
+            ("↓ / ↑", "Slow down or speed up"),
             ("F", "Toggle fullscreen in a single window"),
             ("C", "Fixed camera"),
             ("M", "Gentle motion"),
@@ -644,6 +715,33 @@ class Studio(Adw.ApplicationWindow):
             self.describe_camera()
 
         FrameDialog(picture, self.framing, caption, apply).present(self)
+
+    def set_speed(self, speed):
+        self.speed = speed
+        self.describe_speed()
+
+    def describe_speed(self, *_):
+        gentle = self.pace.get_selected() == 1
+        speed = flight_speed(self.speed, gentle)
+        if self.pace.get_use_subtitle():
+            self.pace.set_title(f"Motion · {speed}%" if speed < 100 else "Motion")
+            self.pace.set_subtitle(choice(self.pace))
+        else:
+            self.pace.set_title("Motion")
+            detail = f"{speed}% speed" if speed < 100 else ""
+            self.pace.set_subtitle(f"{speed}% · Fixed view, no spectacles" if gentle else detail)
+
+    def edit_speed(self, *_):
+        if self.busy() or self.get_visible_dialog():
+            return
+        dialog = SpeedDialog(self.speed, self.pace.get_selected() == 1)
+
+        def apply(dialog, response):
+            if response == "apply":
+                self.set_speed(dialog.speed)
+
+        dialog.connect("response", apply)
+        dialog.present(self)
 
     def set_highlights(self, limit):
         self.highlights = limit
@@ -776,7 +874,7 @@ class Studio(Adw.ApplicationWindow):
         self.lookup_action("spectacles").set_enabled(not gentle)
         self.fixed.set_sensitive(not gentle)
         self.camera.set_activatable(not gentle)
-        self.pace.set_subtitle("Slower, fixed view without spectacles" if gentle else "")
+        self.describe_speed()
 
     def scene(self):
         self.seed.update()
@@ -793,6 +891,7 @@ class Studio(Adw.ApplicationWindow):
             spectacles=choice(self.spectacles),
             exclude=self.exclude,
             gentle=self.pace.get_selected() == 1,
+            speed=self.speed,
             fixed=self.fixed.get_active(),
             framing=self.framing if self.fixed.get_active() else None,
             dim=self.dim.get_active(),
@@ -873,19 +972,30 @@ class Studio(Adw.ApplicationWindow):
         self.describe_camera()
         self.dim.set_active(dim)
         self.set_highlights(min(self.highlights, scene.highlights))
+        self.set_speed(min(self.speed, scene.speed))
         self.pace.set_selected(int(gentle))
-        kept = (gentle, fixed, dim, choice(self.spectacles), self.highlights, self.exclude) != (
+        kept = (
+            gentle,
+            fixed,
+            dim,
+            choice(self.spectacles),
+            self.highlights,
+            self.exclude,
+            self.speed,
+        ) != (
             scene.gentle,
             scene.fixed,
             scene.dim,
             scene.spectacles,
             scene.highlights,
             scene.exclude,
+            scene.speed,
         )
         if opening is None:
             # Match the validated settings only. A renamed file still has
             # its illustration and timing. A different seed gets neither.
-            opening = next((item for item in SCENES if item.scene == scene), None)
+            direction = replace(scene, speed=100)
+            opening = next((item for item in SCENES if item.scene == direction), None)
         self.illustrate(opening)
         if opening:
             self.keep_fixed, self.keep_natural = keep_fixed, keep_natural
@@ -959,14 +1069,10 @@ class Studio(Adw.ApplicationWindow):
             if not clip:
                 offset.set_value(self.still_time(scene))
             else:
-                start, seconds = scene.clip_timing()
-                if self.opening:
-                    # Centre the illustrated moment at either pace.
-                    lead = 6 * (0.48 if scene.gentle else 1)
-                    start = max(0, round(self.opening.second - lead, 1))
+                start, seconds = scene.clip_timing(self.opening.second if self.opening else None)
                 offset.set_value(start)
-            if scene.gentle:
-                offset.set_subtitle("World seconds at Gentle pace")
+            if scene.rate < 1:
+                offset.set_subtitle(f"World seconds at {scene.rate:.0%} speed")
             rows.append(offset)
             if clip:
                 duration = Adw.SpinRow.new_with_range(1, 30, 1)

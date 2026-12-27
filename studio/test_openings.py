@@ -2,6 +2,7 @@
 
 import hashlib
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,6 +12,21 @@ from scene import ILLUSTRATIONS, SPECTACLES, Scene
 
 
 class OpeningTest(unittest.TestCase):
+    def test_slow_clips_keep_the_illustrated_moment_in_the_picture(self):
+        for speed in range(25, 101):
+            for item in ARTWORK:
+                scene = replace(item.scene, speed=speed)
+                start, seconds = scene.clip_timing(item.second)
+                self.assertEqual(seconds, 12)
+                self.assertGreaterEqual(start, 0)
+                self.assertAlmostEqual(start, max(0, item.second - 6 * scene.rate), delta=0.051)
+                if item in FIGURES:
+                    start, seconds = scene.clip_timing()
+                    self.assertIn(seconds, (24, 30))
+                    reveal = (item.second - start) / scene.rate
+                    self.assertGreaterEqual(reveal, 6)
+                    self.assertLessEqual(reveal, seconds - 6)
+
     def test_every_directed_spectacle_has_the_matching_picture_and_capture_time(self):
         self.assertEqual([item.name for item in FIGURES], list(ILLUSTRATIONS))
         self.assertEqual([item.title for item in FIGURES], list(SPECTACLES)[2:])

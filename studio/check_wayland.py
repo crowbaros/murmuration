@@ -7,6 +7,7 @@ import os
 import runpy
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -82,6 +83,16 @@ def illustrated_controls(app, studio, options, until):
         assert capture("still").offset == window.opening.second
         clip = capture("clip")
         assert clip.offset == window.opening.second - 6 and clip.seconds == 12
+        window.set_speed(37)
+        assert capture("still").offset == window.opening.second
+        clip = capture("clip")
+        assert clip.seconds == 12 and clip.offset == 57.8
+        window.apply_opening(replace(SCENES[0].scene, speed=50))
+        assert window.scene().speed == 37 and window.opening == SCENES[0]
+        assert capture("clip").offset == 17.3
+        window.apply_opening(SCENES[-1].scene, SCENES[-1])
+        assert window.scene().spectacles == "Occasional"
+        window.set_speed(100)
         window.fixed.set_active(True)
         window.spectacles.set_selected(1)
         for item in (SCENES[0], SCENES[-1]):
@@ -104,12 +115,15 @@ def illustrated_controls(app, studio, options, until):
         assert scene.spectacles == "None" and window.process is None
         clip = capture("clip")
         assert clip.offset < window.opening.second < clip.offset + 0.48 * clip.seconds
+        window.set_speed(25)
+        assert capture("clip").offset == window.opening.second - 1.5
         window.seed.set_value(314)
         assert window.opening is None and window.still_time(window.scene()) == 0
         assert not window.poster_caption.get_visible()
         window.apply_opening(SCENES[1].scene)
         assert window.opening == SCENES[1] and window.still_time(window.scene()) == 6.2
         assert window.scene().gentle and window.scene().highlights == 61
+        assert window.scene().speed == 25
         print("Local scenes load without playback and keep comfort and sound choices")
     finally:
         window.destroy()
@@ -300,6 +314,45 @@ def apply_dialog(dialog, window, until):
     dialog.emit("response", "apply")
     dialog.force_close()
     until(lambda: window.get_visible_dialog() is None)
+
+
+def speed_controls(window, until):
+    original = window.scene()
+    window.speed_button.emit("clicked")
+    dialog = window.get_visible_dialog()
+    until(dialog.scale.is_focus)
+    for speed in (50, 25, 100, 75):
+        dialog.presets[speed].emit("clicked")
+        assert dialog.speed == speed and dialog.value.get_text() == f"{speed}%"
+    dialog.close()
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene() == original
+    window.speed_button.emit("clicked")
+    dialog = window.get_visible_dialog()
+    until(dialog.scale.is_focus)
+    dialog.scale.set_value(64)
+    keys = subprocess.Popen(["wtype", "-s", "160", "-d", "65", "-k", "Left", "-k", "Return"])
+    until(lambda: window.get_visible_dialog() is None)
+    assert keys.wait(timeout=4) == 0
+    assert window.scene() == replace(original, speed=63)
+    assert "63%" in window.pace.get_subtitle()
+    window.pace.set_selected(1)
+    assert window.scene().rate == 0.48 and "48%" in window.pace.get_subtitle()
+    window.speed_button.emit("clicked")
+    dialog = window.get_visible_dialog()
+    assert dialog.speed == 63 and "4.8 s" in dialog.example.get_text()
+    dialog.presets[25].emit("clicked")
+    assert "2.5 s" in dialog.example.get_text()
+    apply_dialog(dialog, window, until)
+    assert window.scene().rate == 0.25 and "25%" in window.pace.get_subtitle()
+    window.pace.set_selected(0)
+    assert window.scene() == replace(original, speed=25)
+    window.speed_button.emit("clicked")
+    dialog = window.get_visible_dialog()
+    dialog.presets[100].emit("clicked")
+    apply_dialog(dialog, window, until)
+    assert window.scene() == original and not window.pace.get_subtitle()
+    print("Flight speed cancels, trims by keyboard and works independently of Gentle")
 
 
 def highlight_controls(window, until):
@@ -516,6 +569,7 @@ def matched(root, window, player, pack, until, picker, studio):
         scale.set_value(value)
     apply_dialog(dialog, window, until)
     window.set_highlights(61)
+    window.set_speed(63)
     initial = window.scene()
     assert initial.flock == 8192 and initial.mix == (73, 32, 90)
     window.watch()
@@ -617,6 +671,7 @@ def matched(root, window, player, pack, until, picker, studio):
         assert opening["moment_s"] == "7632" and opening["cue"] == "eclipse"
         assert opening["weather"] == "fair" and opening["flock"] == 8192
         assert opening["highlights"] == 61
+        assert opening["speed"] == 63
         assert not opening.keys() & {"state", "audio", "mix", "display", "paused", "agent", "path"}
         window.seed.set_value(1)
         window.flock.set_selected(0)
@@ -624,6 +679,7 @@ def matched(root, window, player, pack, until, picker, studio):
         window.spectacles.set_selected(0)
         window.dim.set_active(True)
         window.set_highlights(82)
+        window.set_speed(75)
         window.audio.set_active(False)
         window.display_mode.set_selected(0)
 
@@ -640,6 +696,7 @@ def matched(root, window, player, pack, until, picker, studio):
         assert chosen.weather == "Fair" and chosen.spectacles == "The Eclipse"
         assert chosen.light == "Moonlight" and chosen.dim
         assert chosen.highlights == 61
+        assert chosen.speed == 63
         assert not chosen.audio and chosen.display == "Window" and not chosen.paused
         assert chosen.mix == initial.mix
 
@@ -688,8 +745,10 @@ def matched(root, window, player, pack, until, picker, studio):
         print("Dropped and local exclusions combine without changing the chosen light")
         window.pace.set_selected(1)
         window.set_highlights(37)
+        window.set_speed(33)
         load()
         assert window.scene().gentle and window.scene().fixed
+        assert window.scene().speed == 33
         assert window.scene().highlights == 37
         assert window.scene().spectacles == "None"
         assert window.scene().exclude == {"eclipse", "passage", "last"}
@@ -719,6 +778,7 @@ def matched(root, window, player, pack, until, picker, studio):
     until(lambda: window.get_visible_dialog() is None)
     window.dim.set_active(False)
     window.set_highlights(100)
+    window.set_speed(100)
     window.mixer.emit("clicked")
     dialog = window.get_visible_dialog()
     dialog.presets["Original"].emit("clicked")
@@ -899,6 +959,7 @@ time.sleep(0.3)
         spectacle_controls(app, studio, options, until)
         window.present()
         camera_controls(root, window, until)
+        speed_controls(window, until)
         highlight_controls(window, until)
         sound_controls(window, studio, until)
         for index, count in enumerate((1024, 2048, 4096, 8192)):

@@ -63,6 +63,47 @@ def check(player, pack, root, fixed):
     print(f"{camera} camera scene reopens on the same turn")
 
 
+def check_speed(player, pack, root, fixed):
+    scene = Scene(light="Last light", weather="Clearing", spectacles="None", fixed=fixed)
+    slow = replace(scene, speed=25)
+    path = root / "slow.json"
+    path.write_bytes(subprocess.check_output(command(player, pack, slow.opening()), timeout=15))
+    assert Scene.from_opening(path.read_bytes()) == slow
+
+    def render(args, *options):
+        return subprocess.check_output(
+            command(player, pack, ["record", *args, "--size", "320x180", *options]), timeout=60
+        )
+
+    # Each frame represents the same eighth of a world second. Even the
+    # sub-frame taps must travel through the same air at both speeds.
+    size = 320 * 180 * 4
+    replay = ["--replay", str(path)]
+    for exposures in ("1", "3"):
+        options = ["--frames", "9", "--exposures", exposures]
+        full = render(scene.arguments(), "--fps", "8", *options)
+        assert len(full) == 9 * size and full[:size] != full[-size:]
+        assert render(slow.arguments(), "--fps", "2", *options) == full
+        assert render(replay, "--fps", "2", *options) == full
+        turn = render(
+            replay,
+            "--fps",
+            "2",
+            "--frames",
+            "1",
+            "--from-launch",
+            "--at",
+            "1",
+            "--exposures",
+            exposures,
+        )
+        assert turn == full[-size:]
+        if exposures == "1":
+            samples = render(replay, "--sample-at", "0,0.125,1")
+            assert samples == full[: 2 * size] + full[-size:]
+    print(f"Quarter speed preserves the same turn and shutter with fixed={fixed}")
+
+
 def check_framing(player, pack, root):
     scene = Scene(
         light="Calendar", custom_time=5376900, weather="Fair", spectacles="None", fixed=True
@@ -329,6 +370,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
+            check_speed(options.player, options.pack, Path(folder), fixed)
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_passage_light(options.player, options.pack)

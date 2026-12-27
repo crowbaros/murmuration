@@ -48,6 +48,10 @@ DISPLAYS = {"Window": None, "Fullscreen": "--fullscreen", "Panorama": "--span"}
 ORIGINAL_MIX = (100, 100, 100)
 
 
+def flight_speed(speed, gentle):
+    return min(speed, 48) if gentle else speed
+
+
 def available_spectacles(calendar, exclude):
     return [
         title
@@ -187,6 +191,7 @@ class Scene:
     spectacles: str = "Occasional"
     exclude: frozenset[str] = frozenset()
     gentle: bool = False
+    speed: int = 100
     fixed: bool = False
     framing: Framing | None = None
     dim: bool = False
@@ -197,6 +202,11 @@ class Scene:
     display: str = "Window"
     quality: str = "Automatic"
 
+    @property
+    def rate(self):
+        """World seconds per second of playback."""
+        return flight_speed(self.speed, self.gentle) / 100
+
     def sky_input(self):
         if self.light == "Calendar" and self.location is not None:
             return json.dumps(coordinates(*self.location), allow_nan=False).encode("ascii")
@@ -206,6 +216,10 @@ class Scene:
         if not 0 <= self.seed < 2**32 or self.flock not in FLOCKS:
             raise ValueError("Invalid seed or flock size")
         args = ["--seed", str(self.seed), "--flock", str(self.flock)]
+        if type(self.speed) is not int or not 25 <= self.speed <= 100:
+            raise ValueError("Choose a flight speed from 25 to 100%.")
+        if self.speed < 100:
+            args.extend(["--speed", str(self.speed)])
         cue = SPECTACLES[self.spectacles]
         if self.exclude:
             if not self.exclude.issubset(ILLUSTRATIONS) or cue in self.exclude:
@@ -270,13 +284,15 @@ class Scene:
     def still_time(self):
         return ILLUSTRATIONS.get(SPECTACLES[self.spectacles], 0)
 
-    def clip_timing(self):
-        """Leave room for a long approach and the birds' return to flight."""
+    def clip_timing(self, illustration=None):
+        """Return a start in world seconds and a duration in playback seconds."""
+        if illustration is not None:
+            return max(0, round(illustration - 6 * self.rate, 1)), 12
         second = self.still_time()
         if self.gentle or not second:
             return 0, 12
-        if second > 18:
-            return round(second - 15, 1), 30
+        if second > 18 * self.rate:
+            return round(second - 15 * self.rate, 1), 30
         return 0, 24
 
     def viewfinder(self):
@@ -368,6 +384,7 @@ class Scene:
                 fixed=item["locked"] or item["gentle"],
                 framing=Framing(*item["framing"]) if "framing" in item else None,
                 gentle=item["gentle"],
+                speed=item.get("speed", 100),
                 dim=item["dim"],
                 highlights=item.get("highlights", 100),
             )

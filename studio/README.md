@@ -9,7 +9,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
-- Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles.
+- Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
 - Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). **Changing** follows the flight’s clock. Return to the same opening to see the rain pass and water run off the rocks again. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. See the [playback trials](../studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) for the observed limits.
@@ -24,7 +24,17 @@ For [The Eclipse](../studies/fjord/native/evidence/flight/2026-12-27-inlet/READM
 
 The illustration shows the original direction at the time printed below its title. Your own comfort choices still apply when you browse. For example, turning on **Fixed camera** keeps the camera still in every opening. Switching from June morning to Squall alone leaves the camera free to follow the bird. Sound, display, quality and Start paused stay as you set them.
 
-**Save still** and **Frame** start at the illustrated time. **Record clip** starts up to six seconds earlier in the default twelve-second clip, allowing for the slower clock at Gentle pace. Edit the timing before saving. The pictures are illustrations of the original settings. Changes to the camera, pace, light or spectacles can change the view.
+**Save still** and **Frame** start at the illustrated time. **Record clip** starts up to six seconds earlier in the default twelve-second clip, allowing for the speed you chose. Edit the timing before saving. The pictures are illustrations of the original settings. Changes to the camera, pace, light or spectacles can change the view.
+
+## Slow the flight
+
+Choose **Speed…** beside **Motion**. Try **50%** with **Last light**. Watch individual birds on the leading edge of the turn. Use the arrow keys on the slider for a change of one percentage point. **Enter** applies the choice. **Esc** leaves it unchanged.
+
+**Standard** keeps the camera and spectacles you chose. **Gentle** also fixes the camera, thins the flock and omits spectacles. It uses the lower of your setting and 48%. The Motion row shows the speed you’ll see. Earlier versions called these choices **Pace → Normal** and **Pace → Gentle**.
+
+While watching, **↓** and **↑** step through 25%, 50%, 75% and your chosen limit, skipping any faster speeds. **Space** holds the picture while you change speed. These keys affect only this visit. Return to Studio and choose **100%** for full speed with Standard motion.
+
+Illustration times and capture starts are in world seconds. At half speed the Last light turn at 19.5 seconds arrives after 39 seconds on screen. Choose **Record clip** from the gallery to put the turn six seconds into the film. Sound keeps its pitch. The [native player](../studies/fjord/native/README.md#slow-the-flight) keeps the same frame cap.
 
 ## Choose the spectacles
 
@@ -70,7 +80,7 @@ While watching, **F2** mutes or resumes the mix. Press **−** to lower the volu
 
 Choose **Save still** (**Ctrl+S**) for a 1920 × 1080 PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent 1920 × 1080 video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
 
-Pick Changing or a steady front and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. Gentle keeps its slower pace throughout the clip. Ten seconds of film at that pace cover 4.8 world seconds.
+Pick Changing or a steady front and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
 
 Choose a local file ending in `.png` or `.mp4`. Follow the progress of the flight and the recording, or choose **Cancel** to keep the previous file. Studio uses a hidden temporary folder beside the destination and replaces the chosen file only after success. A crash can leave a `.fjord-still-*`, `.fjord-clip-*` or `.fjord-scene-*` folder there. Export leaves persistent weather alone.
 
@@ -82,7 +92,7 @@ Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a smal
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Nothing starts until you press **Watch**.
 
-Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower highlight limit. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
+Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
 ## Make a local review copy
 
@@ -108,7 +118,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
-With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It checks that the same wingbeats match at quarter and full speed with one and three exposures. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
 
 ## Artwork
 
