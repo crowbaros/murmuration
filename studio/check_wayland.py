@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "studies/fjord/native/tests"))
 from audio import SINK
-from wayland import desktop
+from wayland import desktop, stop
 
 
 def panorama():
@@ -50,7 +50,7 @@ def screen_controls(app, studio, options, until, real):
     settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
     window = studio["Studio"](app, settings)
     window.present()
-    until(lambda: window.get_mapped() and window.get_width() > 0)
+    until(lambda: window.is_active() and window.get_width() > 0)
     left, right = "HEADLESS-1", "HEADLESS-2"
 
     def sway(action):
@@ -311,7 +311,7 @@ def snapshot_controls(app, studio, options, root, until, real):
         app, SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
     )
     window.present()
-    until(lambda: window.get_mapped() and window.get_width() > 0)
+    until(lambda: window.is_active() and window.get_width() > 0)
     window.apply_opening(SCENES[0].scene, SCENES[0])
     window.display_mode.set_selected(2)
     window.set_highlights(61)
@@ -447,7 +447,7 @@ def shortcut_controls(app, studio, options, until):
 
     window = studio["Studio"](app, options)
     window.present()
-    until(lambda: window.get_mapped() and window.get_width() > 0)
+    until(lambda: window.is_active() and window.get_width() > 0)
     opening = SCENES[-1]
     window.apply_opening(opening.scene, opening)
     window.exclude = frozenset({"passage", "awakening"})
@@ -504,7 +504,7 @@ def reflow_controls(app, studio, options, until):
 
     window = studio["Studio"](app, options)
     window.present()
-    until(lambda: window.get_mapped() and window.get_width() > 0)
+    until(lambda: window.is_active() and window.get_width() > 0)
     try:
         opening = SCENES[0]
         window.apply_opening(opening.scene, opening)
@@ -542,7 +542,7 @@ def illustrated_controls(app, studio, options, until):
             return pick.call_args.args[1]
 
     window.present()
-    until(lambda: window.get_mapped() and window.get_width() > 0)
+    until(lambda: window.is_active() and window.get_width() > 0)
     try:
         window.lookup_action("explore").activate(None)
         dialog = window.get_visible_dialog()
@@ -617,7 +617,7 @@ def spectacle_controls(app, studio, options, until):
 
     window = studio["Studio"](app, options)
     window.present()
-    until(lambda: window.get_mapped() and window.get_width() > 0)
+    until(lambda: window.is_active() and window.get_width() > 0)
     names = [item.name for item in FIGURES]
 
     def edit():
@@ -791,6 +791,134 @@ def camera_controls(root, window, until):
         assert not list(root.glob(".fjord-preview-*"))
         assert window.scene() == original
     print("Framing follows click, drag, keyboard values and Gentle and discards failed previews")
+
+
+def picture_controls(app, studio, options, root, until):
+    window = studio["Studio"](app, options)
+    window.present()
+    sizes = studio["PICTURE_SIZES"]
+    until(lambda: window.is_active() and window.get_width() > 0)
+    original = window.scene()
+
+    def close(button):
+        button.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None)
+        assert not list(root.glob(".fjord-preview-*"))
+
+    def resize(width, height):
+        subprocess.run(
+            ["swaymsg", "-q", f"floating enable, resize set width {width} px height {height} px"],
+            check=True,
+            timeout=4,
+        )
+        until(lambda: window.get_height() == height and window.get_width() == width)
+
+    def choices(widget):
+        if isinstance(widget, studio["Adw"].ComboRow) and widget.get_title() == "Picture size":
+            yield widget
+        child = widget.get_first_child()
+        while child is not None:
+            yield from choices(child)
+            child = child.get_next_sibling()
+
+    try:
+        editor = viewfinder(window, until)
+        finder = editor.finder
+        assert editor.sizes.get_subtitle() == sizes[0].label
+        editor.sizes.set_selected(1)
+        until(lambda: window.process is None and editor.size == sizes[1], timeout=4)
+        until(lambda: finder.area().x > 0 and finder.get_width() > 0)
+        area = finder.area()
+        assert "9∶16" in editor.caption.get_text()
+        assert abs(area.width * 16 / 9 - area.height) < 1e-6
+        finder.drag.emit("drag-begin", area.x / 2, area.height / 2)
+        finder.drag.emit("drag-update", area.width / 2, area.height / 2)
+        finder.drag.emit("drag-end", area.width / 2, area.height / 2)
+        assert finder.frame.zoom == 100, "A click outside the portrait moved it"
+        finder.drag.emit("drag-begin", area.x + area.width / 2, area.y + area.height / 2)
+        finder.drag.emit("drag-update", area.width / 12, -area.height / 12)
+        finder.drag.emit("drag-end", area.width / 12, -area.height / 12)
+        assert (finder.frame.zoom, finder.frame.left, finder.frame.top) == (150, 75, 25)
+        current = finder.frame
+        before = finder.picture
+        for result in ("stall", "bad"):
+            with patch.dict(os.environ, PREVIEW_RESULT=result):
+                editor.sizes.set_selected(3)
+            if result == "stall":
+                window.progress.close()
+            until(lambda: window.process is None)
+            if result == "bad":
+                error = window.get_visible_dialog()
+                assert error.get_heading() == "Could not finish"
+                error.force_close()
+            until(lambda: window.get_visible_dialog() == editor)
+            assert finder.picture == before and editor.sizes.get_selected() == 1
+            assert finder.frame == current and editor.size == sizes[1]
+            assert editor.sizes.get_subtitle() == sizes[1].label
+        close(editor.cancel)
+        assert window.picture_size == sizes[0] and window.scene() == original
+
+        editor = viewfinder(window, until)
+        for i in (5, 2, 3, 4, 1):
+            editor.sizes.set_selected(i)
+            until(
+                lambda active=i: window.process is None and editor.size == sizes[active], timeout=4
+            )
+            assert editor.sizes.get_subtitle() == sizes[i].label
+            image = editor.finder.picture
+            assert f"{image.get_width()}x{image.get_height()}" == sizes[i].preview
+        # Portrait must fit above the fold even at Studio's minimum height.
+        resize(320, 360)
+        finder = editor.finder
+        until(lambda: 0 < finder.get_width() <= 320)
+        scroll = editor.get_child().get_content()
+        until(lambda: finder.get_height() <= scroll.get_height(), timeout=4)
+        valid, bounds = finder.compute_bounds(scroll)
+        assert (
+            valid
+            and bounds.get_y() >= 0
+            and bounds.get_y() + bounds.get_height() <= scroll.get_height()
+        ), "The bottom of the portrait is outside the visible preview"
+        resize(908, 714)
+        until(lambda: finder.get_height() == 340, timeout=4)
+        close(editor.apply)
+        assert window.picture_size == sizes[1]
+        for kind in ("still", "clip", "scene"):
+            window.save(kind)
+            dialog = window.get_visible_dialog()
+            controls = list(choices(dialog.get_extra_child()))
+            if kind == "scene":
+                assert not controls
+            else:
+                (size,) = controls
+                assert size.get_selected() == 1
+                assert size.get_subtitle() == sizes[1].label
+                size.set_selected(4)
+                assert size.get_subtitle() == sizes[4].label
+                with patch.object(window, "pick") as pick:
+                    dialog.emit("response", "save")
+                    request = pick.call_args.args[1]
+                assert request.size == sizes[4]
+                assert window.picture_size == sizes[1], "The chooser has not saved anything yet"
+            dialog.force_close()
+            until(lambda: not window.get_visible_dialog())
+        picker = Mock()
+        path = root / "wide.png"
+        picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(path))
+        request = studio["Export"](studio["Scene"](weather="Fair"), "still", size=sizes[4])
+        choose(window, picker, request)
+        until(lambda: window.process is None)
+        assert path.read_bytes() == b"new" and window.picture_size == sizes[4]
+        window.apply_opening(replace(original, weather="Clearing"))
+        assert window.picture_size == sizes[4]
+        print(
+            "Six sizes preserve the framed picture through resize, preview failure and cancellation"
+        )
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
 
 
 def apply_dialog(dialog, window, until):
@@ -1297,6 +1425,10 @@ def matched(root, window, player, pack, until, picker, studio):
     dialog = viewfinder(window, until)
     picture = dialog.finder.picture
     assert (picture.get_width(), picture.get_height()) == (960, 540)
+    dialog.sizes.set_selected(1)
+    until(lambda: window.process is None and dialog.sizes.get_selected() == 1, timeout=120)
+    picture = dialog.finder.picture
+    assert (picture.get_width(), picture.get_height()) == (540, 960)
     assert not list(root.glob(".fjord-preview-*"))
     for scale, level in zip(dialog.scales, (150, 25, 75), strict=True):
         scale.set_value(level)
@@ -1361,6 +1493,12 @@ def exercise(root, env, real):
 
         texture = studio["Gdk"].Texture.new_from_filename(str(HERE / "fjord.jpg"))
         assert texture.save_to_png(str(root / "sample.png"))
+        pix = studio["GdkPixbuf"]
+        for size in {p.preview for p in studio["PICTURE_SIZES"]}:
+            w, h = map(int, size.split("x"))
+            sample = pix.Pixbuf.new(pix.Colorspace.RGB, False, 8, w, h)
+            sample.fill(0x1B303FFF)
+            assert sample.savev(str(root / f"{size}.png"), "png", [], [])
         player = root / "test player"
         player.write_text(r"""#!/usr/bin/env python3
 import json
@@ -1393,12 +1531,14 @@ if '--sky' in sys.argv and sys.argv[sys.argv.index('--sky') + 1] == 'local':
     assert '62.0' not in sys.argv and '-6.0' not in sys.argv
 if sys.argv[1] == 'still':
     target = Path(sys.argv[sys.argv.index('--output') + 1])
-    if '960x540' in sys.argv:
+    size = sys.argv[sys.argv.index('--size') + 1]
+    reference = Path.home() / (size + '.png')
+    if reference.exists():
         assert '--locked' in sys.argv and '--framing' not in sys.argv and '--state' not in sys.argv
         result = os.getenv('PREVIEW_RESULT')
         if result == 'stall':
             time.sleep(30)
-        target.write_bytes(b'invalid' if result == 'bad' else Path.home().joinpath('sample.png').read_bytes())
+        target.write_bytes(b'invalid' if result == 'bad' else reference.read_bytes())
     else:
         target.write_bytes(b'new')
 elif sys.argv[1] == 'record':
@@ -1456,7 +1596,7 @@ time.sleep(0.3)
             assert test(), "GTK transition timed out"
             GLib.source_remove(timer)
 
-        until(lambda: window.get_width() > 0)
+        until(lambda: window.is_active() and window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
@@ -1469,6 +1609,7 @@ time.sleep(0.3)
         # Studio windows close. Direct the virtual keyboard to the survivor.
         subprocess.run(["swaymsg", "-q", f"[pid={os.getpid()}] focus"], check=True, timeout=4)
         camera_controls(root, window, until)
+        picture_controls(app, studio, options, root, until)
         speed_controls(window, until)
         highlight_controls(window, until)
         sound_controls(window, studio, until)
@@ -1665,4 +1806,11 @@ if __name__ == "__main__":
             "GIO_USE_VFS": "local",
         }
         with patch.dict(os.environ, private, clear=True), desktop(root, root) as env:
-            exercise(root, env, args)
+            # Headless Sway has no keyboard between wtype calls. Keep a
+            # virtual keyboard connected so GTK can confirm which window
+            # actually has focus before we send the first key.
+            keyboard = subprocess.Popen(["wtype", "-s", "600000"], env=env)
+            try:
+                exercise(root, env, args)
+            finally:
+                stop(keyboard)

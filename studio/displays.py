@@ -14,6 +14,7 @@ from display_layout import (
     Screen,
     arrange,
     bounds,
+    dimensions,
     estimate,
     for_preview,
     measured,
@@ -24,11 +25,6 @@ from display_layout import (
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
 from openings import SCENES
 from viewfinder import colour
-
-
-def dimensions(width, height):
-    # Keep width first in a right-to-left interface.
-    return f"\u2066{width} × {height}\u2069"
 
 
 def connected(monitors):

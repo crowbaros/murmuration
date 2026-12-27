@@ -7,6 +7,11 @@ from math import isclose
 from typing import NamedTuple
 
 
+def dimensions(width, height):
+    # Keep width first in a right-to-left interface.
+    return f"\u2066{width} × {height}\u2069"
+
+
 class Box(NamedTuple):
     x: float
     y: float

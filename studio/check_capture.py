@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scene import Framing, Scene, command, highlight_sample
+from scene import PICTURE_SIZES, Framing, Scene, command, highlight_sample
 
 
 def pixels(path):
@@ -61,6 +61,55 @@ def check(player, pack, root, fixed):
     assert len(samples) == 3 * size
     assert samples[:size] == reference[0] and samples[-size:] == reference[19.5]
     print(f"{camera} camera scene reopens on the same turn")
+
+
+def check_picture_sizes(player, pack, root):
+    """Check every export canvas before compression and after encoding."""
+
+    def render(args):
+        return subprocess.run(
+            command(player, pack, args), capture_output=True, timeout=150, check=True
+        ).stdout
+
+    for i, size in enumerate(PICTURE_SIZES):
+        scene = Scene(
+            light="Last light",
+            weather="Clearing",
+            spectacles="None",
+            fixed=bool(i % 2),
+            framing=Framing(135, 25, 75) if i % 2 else None,
+        )
+        args = ["record", *scene.arguments(), "--size", size.dimensions, "--sample-at", "0,19.5"]
+        reference = render(args)
+        stride = size.width * size.height * 4
+        assert len(reference) == 2 * stride
+        image = root / f"{size.dimensions}.png"
+        render(scene.still(image, 19.5, size=size.dimensions))
+        assert pixels(image) == reference[stride:]
+        del reference
+        preview = root / f"{size.dimensions}-preview.png"
+        render(scene.viewfinder().still(preview, 19.5, size=size.preview))
+        header = preview.read_bytes()
+        assert (
+            "x".join(str(int.from_bytes(header[i : i + 4], "big")) for i in (16, 20))
+            == size.preview
+        )
+        movie = root / f"{size.dimensions}.mp4"
+        render(scene.clip(movie, 19.5, 1, size=size.dimensions))
+        headers = subprocess.check_output(
+            ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", movie],
+            timeout=30,
+        )
+        (stream,) = json.loads(headers)["streams"]
+        assert (stream["width"], stream["height"]) == (size.width, size.height)
+        assert stream["codec_name"] == "h264" and stream["avg_frame_rate"] == "30/1"
+        assert stream["nb_read_frames"] == "30" and stream["color_range"] == "tv"
+        assert all(
+            stream[k] == "bt709" for k in ("color_space", "color_transfer", "color_primaries")
+        )
+        print(
+            size.dimensions, "matches the 19.5 s turn, its preview shape and a silent 30-frame clip"
+        )
 
 
 def check_speed(player, pack, root, fixed):
@@ -371,6 +420,7 @@ if __name__ == "__main__":
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
             check_speed(options.player, options.pack, Path(folder), fixed)
+        check_picture_sizes(options.player, options.pack, Path(folder))
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_passage_light(options.player, options.pack)

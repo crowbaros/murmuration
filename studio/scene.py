@@ -5,9 +5,10 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from math import gcd
 from pathlib import Path
 
-from display_layout import Measurement, selectable, validate
+from display_layout import Measurement, dimensions, selectable, validate
 
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
@@ -154,6 +155,43 @@ def on_battery(supplies=Path("/sys/class/power_supply")):
         except OSError:
             continue
     return False
+
+
+@dataclass(frozen=True)
+class PictureSize:
+    """An export canvas. The preview keeps the same proportions."""
+
+    name: str
+    width: int
+    height: int
+
+    @property
+    def dimensions(self):
+        return f"{self.width}x{self.height}"
+
+    @property
+    def preview(self):
+        edge = max(self.width, self.height)
+        return f"{960 * self.width // edge}x{960 * self.height // edge}"
+
+    @property
+    def ratio(self):
+        divisor = gcd(self.width, self.height)
+        return f"{self.width // divisor}∶{self.height // divisor}"
+
+    @property
+    def label(self):
+        return f"{self.name} · {dimensions(self.width, self.height)}"
+
+
+PICTURE_SIZES = (
+    PictureSize("Landscape", 1920, 1080),
+    PictureSize("Portrait", 1080, 1920),
+    PictureSize("Square", 1080, 1080),
+    PictureSize("Wide", 2560, 1080),
+    PictureSize("Double wide", 3840, 1080),
+    PictureSize("4K", 3840, 2160),
+)
 
 
 @dataclass(frozen=True)
@@ -324,7 +362,7 @@ class Scene:
         front = "Clearing" if self.weather == "Persistent" else self.weather
         return replace(self, fixed=True, framing=None, weather=front, paused=False, audio=False)
 
-    def capture(self, offset, size="1920x1080"):
+    def capture(self, offset, size=PICTURE_SIZES[0].dimensions):
         if not 0 <= offset <= 120:
             raise ValueError("Choose an offset from 0 to 120 seconds")
         return [
@@ -337,15 +375,15 @@ class Scene:
             "--stats",
         ]
 
-    def still(self, output, offset, *, size="1920x1080"):
+    def still(self, output, offset, *, size=PICTURE_SIZES[0].dimensions):
         return ["still", *self.capture(offset, size), "--output", str(output)]
 
-    def clip(self, output, offset, seconds):
+    def clip(self, output, offset, seconds, *, size=PICTURE_SIZES[0].dimensions):
         if type(seconds) is not int or not 1 <= seconds <= 30:
             raise ValueError("Choose a clip length from 1 to 30 seconds")
         return [
             "record",
-            *self.capture(offset),
+            *self.capture(offset, size),
             "--fps",
             "30",
             "--frames",

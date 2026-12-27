@@ -69,7 +69,7 @@ Under **Playback → Display**, choose **Panorama** to extend the view across th
 - **Panorama** starts with the positions, gaps and scale set by the compositor. You can also [measure the screens](#measure-a-panorama). Only checked screens contribute to the frame.
 - **Mirror** fits the whole film on every checked screen, adding black bars where needed. The [player](../studies/fjord/native/README.md#compose) takes the film size from the checked screen with the most pixels. The wider screen wins a tie.
 - Uncheck a screen to leave it black. New screens stay black with a selection in effect. **Use all** includes newly connected displays. At least one connected screen must be selected.
-- **Window** and **Fullscreen** ignore this selection. Returning to Panorama or Mirror restores it. The screen names stay local to this Studio session, including when you open or save a scene. The **Save still** and **Record clip** commands use their own 16∶9 canvas.
+- **Window** and **Fullscreen** ignore this selection. Returning to Panorama or Mirror restores it. The screen names stay local to this Studio session, including when you open or save a scene. The **Save still** and **Record clip** commands use the [picture size](#save-a-still-or-a-clip) you choose.
 
 The map updates when you move, rotate or reconnect a screen. It uses the desktop layout and asks the player for each screen’s pixel size. If the sizes are unavailable the diagram is approximate. Individual choices require distinct Wayland connector names. While watching, press **Esc** from any screen to return. A black window does not lock the screen or turn off a display.
 
@@ -92,9 +92,9 @@ Measure requires two to eight named screens with reported sizes. If a checked sc
 
 ## Frame a fixed view
 
-Choose **Frame…** beside **Fixed camera** or press **Ctrl+F**. Click a detail in the picture to start at 150%. Drag the white frame to place it. For a precise adjustment, use the arrow keys on **Zoom**, **Across** and **Down**. Zoom goes up to 200%. **Reset** shows the whole inlet again. **Apply** fixes the camera and keeps that view for watching, captures and saved scenes. **Cancel** leaves the camera as it was.
+Choose **Frame…** beside **Fixed camera** or press **Ctrl+F**. Set **Picture size** for the shape you want to keep. Try Portrait with Last light. Click a detail in the picture to start at 150%. Drag the white frame to place it. For a precise adjustment, use the arrow keys on **Zoom**, **Across** and **Down**. Zoom goes up to 200%. **Reset** shows the whole inlet again. **Apply** fixes the camera and keeps that view for watching, captures and saved scenes. **Cancel** leaves the camera as it was.
 
-The player renders a silent 16∶9 preview of the opening or the peak of a directed spectacle. With Persistent weather it uses Clearing for the preview and leaves your checkpoint alone. The caption shows the weather and the time into the flight. The preview file stays in a temporary folder in your runtime directory until Studio loads the picture. The guides stay in Studio.
+The player renders a small, silent preview at the chosen proportions, at the opening or the peak of a directed spectacle. Switching shapes draws the wider or taller coast with the same zoom and position. Cancelling that render keeps your previous preview. With Persistent weather it uses Clearing for the preview and leaves your checkpoint alone. The caption shows the weather and the time into the flight. The preview file stays in a temporary folder in your runtime directory until Studio loads the picture. The guides stay in Studio.
 
 The frame applies once across a panorama. A wider or taller display reveals a different part of the coast, so use the preview as a guide. While watching, **C** switches between the moving camera and your fixed view. Gentle keeps the camera still. Back in Studio, turn off **Fixed camera** to follow the birds. Turn it on again to recover the frame. Opening another scene replaces it.
 
@@ -122,7 +122,11 @@ In **Panorama**, focus the screen you want to keep. **Mirror** saves the latest 
 
 ## Save a still or a clip
 
-Choose **Save still** (**Ctrl+S**) for a 1920 × 1080 PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent 1920 × 1080 video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
+Choose **Save still** (**Ctrl+S**) for a PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
+
+Choose **Picture size** in either dialog. Landscape starts at 1920 × 1080. To watch the same flock clear the trees in a taller frame, switch to Portrait (1080 × 1920). Other choices include Square (1080 × 1080), Wide (2560 × 1080), Double wide (3840 × 1080) and 4K (3840 × 2160). Each size renders its own composition. The wider views include more of the shore. A larger picture can take longer to record.
+
+Studio keeps the last size you saved or applied in [Frame](#frame-a-fixed-view) for this session. The choice leaves live playback, F12 and shared scenes alone. A zoomed view uses the same relative position in each shape.
 
 Pick Changing or a steady front and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
 
@@ -156,13 +160,13 @@ Playback still needs the host libraries and driver listed above. The folder is f
 
 Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, retries after a failed F12 save, sound presets, missing audio service, window return and file handling.
 
-To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
+To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks a portrait preview, the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
-With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It checks that the same wingbeats match at quarter and full speed with one and three exposures. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. The same check renders the turn at all six sizes and reads back a second of video from each one. It checks that the same wingbeats match at quarter and full speed with one and three exposures. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
 
 ## Artwork
 

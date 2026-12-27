@@ -5,8 +5,9 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gdk, Graphene, Gtk
-from scene import Framing
+from display_layout import Box
+from gi.repository import Adw, Gdk, GLib, Graphene, Gtk
+from scene import PICTURE_SIZES, Framing
 
 WHOLE = Framing(100, 50, 50)
 
@@ -24,6 +25,7 @@ class Finder(Gtk.Widget):
         self.picture = picture
         self.move = move
         self.origin = None
+        self.height_limit = 340
         self.set_frame(WHOLE)
         self.shade = colour("rgba(0, 0, 0, 0.59)")
         self.white = colour("white")
@@ -40,8 +42,30 @@ class Finder(Gtk.Widget):
     def do_measure(self, orientation, for_size):
         if orientation == Gtk.Orientation.HORIZONTAL:
             return 0, 560, -1, -1
-        height = round((560 if for_size < 0 else for_size) * 9 / 16)
+        width = 560 if for_size < 0 else for_size
+        height = min(
+            self.height_limit, round(width * self.picture.get_height() / self.picture.get_width())
+        )
         return height, height, -1, -1
+
+    def fit_height(self, viewport, *_):
+        # Leave room for Picture size above a portrait on short screens.
+        limit = max(120, min(340, round(viewport.get_page_size() * 2 / 3)))
+        if limit != self.height_limit:
+            self.height_limit = limit
+            # The scroller is still allocating its child during this signal.
+            GLib.idle_add(self.queue_resize)
+
+    def area(self):
+        return Box(0, 0, self.get_width(), self.get_height()).fit(
+            self.picture.get_width(), self.picture.get_height()
+        )
+
+    def show_picture(self, picture):
+        self.origin = None
+        self.picture = picture
+        self.queue_resize()
+        self.queue_draw()
 
     def set_frame(self, frame):
         self.frame = frame
@@ -49,7 +73,11 @@ class Finder(Gtk.Widget):
         self.queue_draw()
 
     def begin(self, _, x, y):
-        px, py = x / self.get_width(), y / self.get_height()
+        area = self.area()
+        if not area.contains(x, y):
+            self.origin = None
+            return
+        px, py = (x - area.x) / area.width, (y - area.y) / area.height
         frame = self.frame
         left, top, w, h = frame.rectangle()
         if frame.zoom == 100 or not (left <= px <= left + w and top <= py <= top + h):
@@ -64,14 +92,21 @@ class Finder(Gtk.Widget):
     def update(self, _, dx, dy):
         if self.origin:
             x, y, *_ = self.origin.rectangle()
-            self.move(self.origin.at(x + dx / self.get_width(), y + dy / self.get_height()))
+            area = self.area()
+            self.move(self.origin.at(x + dx / area.width, y + dy / area.height))
 
     def end(self, *_):
         self.origin = None
         self.queue_draw()
 
     def do_snapshot(self, snapshot):
-        width, height = self.get_width(), self.get_height()
+        left, top, width, height = self.area()
+        snapshot.save()
+        snapshot.translate(Graphene.Point().init(left, top))
+        self.draw_picture(snapshot, width, height)
+        snapshot.restore()
+
+    def draw_picture(self, snapshot, width, height):
         snapshot.append_texture(self.picture, Graphene.Rect().init(0, 0, width, height))
         if self.frame.zoom == 100:
             return
@@ -98,8 +133,22 @@ class Finder(Gtk.Widget):
                 paint(self.guide, x, y + round(h * i / 3), w, 1)
 
 
+def size_row(size):
+    choices = Gtk.StringList.new([item.label for item in PICTURE_SIZES])
+    row = Adw.ComboRow(
+        title="Picture size", model=choices, selected=PICTURE_SIZES.index(size), use_subtitle=True
+    )
+
+    def describe(control, *_):
+        control.set_subtitle(control.get_selected_item().get_string())
+
+    describe(row)
+    row.connect("notify::selected", describe)
+    return row
+
+
 class FrameDialog(Adw.Dialog):
-    def __init__(self, picture, framing, caption, apply):
+    def __init__(self, picture, framing, caption, apply, size, render):
         super().__init__(title="Fixed camera", content_width=600)
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
@@ -110,7 +159,7 @@ class FrameDialog(Adw.Dialog):
 
         def keep(*_):
             frame = self.finder.frame
-            apply(frame if frame.zoom > 100 else None)
+            apply(frame if frame.zoom > 100 else None, self.size)
             self.close()
 
         self.apply.connect("clicked", keep)
@@ -124,6 +173,13 @@ class FrameDialog(Adw.Dialog):
             margin_top=6,
             margin_bottom=16,
         )
+        self.size = size
+        self.render = render
+        self.sizes = size_row(size)
+        self.sizes.connect("notify::selected", self.resize_picture)
+        section = Adw.PreferencesGroup()
+        section.add(self.sizes)
+        content.append(section)
         self.finder = Finder(picture, self.set_frame)
         content.append(self.finder)
         bar = Gtk.Box(spacing=8)
@@ -159,10 +215,27 @@ class FrameDialog(Adw.Dialog):
         scroll = Gtk.ScrolledWindow(
             child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True
         )
+        scroll.get_vadjustment().connect("notify::page-size", self.finder.fit_height)
         toolbar.set_content(scroll)
         self.set_child(toolbar)
         self.set_default_widget(self.apply)
         self.set_frame(framing or WHOLE)
+
+    def resize_picture(self, *_):
+        selected = PICTURE_SIZES[self.sizes.get_selected()]
+        if selected.preview == self.size.preview:
+            self.size = selected
+            return
+        # Keep the current choice, picture and draft frame until the new
+        # render succeeds. Cancellation or failure leaves them together.
+        self.sizes.set_selected(PICTURE_SIZES.index(self.size))
+        self.render(selected, self)
+
+    def replace_preview(self, picture, size, caption):
+        self.size = size
+        self.finder.show_picture(picture)
+        self.caption.set_text(caption)
+        self.sizes.set_selected(PICTURE_SIZES.index(size))
 
     def set_frame(self, frame):
         for scale, n in zip(self.scales, (frame.zoom, frame.left, frame.top), strict=True):

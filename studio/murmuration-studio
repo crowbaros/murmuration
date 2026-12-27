@@ -24,7 +24,9 @@ from scene import (
     LIGHT,
     MULTI_OUTPUT,
     ORIGINAL_MIX,
+    PICTURE_SIZES,
     SPECTACLES,
+    PictureSize,
     Scene,
     available_spectacles,
     calendar_text,
@@ -37,7 +39,7 @@ from scene import (
 )
 from shortcuts import ShortcutDialog
 from snapshot import SnapshotDialog, dimensions, save_dialog, start_watch
-from viewfinder import FrameDialog
+from viewfinder import FrameDialog, size_row
 
 PALETTE = b"""
 window.studio {
@@ -167,6 +169,7 @@ class Export:
     kind: str
     offset: float = 0
     seconds: int = 0
+    size: PictureSize = PICTURE_SIZES[0]
 
     @property
     def suffix(self):
@@ -177,6 +180,7 @@ class Export:
 class Destination:
     request: Export
     target: Path | None
+    editor: FrameDialog | None = None
 
     def __post_init__(self):
         folder = self.target.parent if self.target else GLib.get_user_runtime_dir()
@@ -519,6 +523,7 @@ class Studio(Adw.ApplicationWindow):
         self.pace.add_suffix(self.speed_button)
         group(right, "Flight", self.spectacles, self.flock, self.pace)
         self.display_mode = combo("Display", DISPLAYS)
+        self.picture_size = PICTURE_SIZES[0]
         self.show_on = ()
         self.measurements = ()
         self.screens = Gtk.Button(
@@ -687,16 +692,20 @@ class Studio(Adw.ApplicationWindow):
         view = self.framing if self.fixed.get_active() else None
         self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
 
-    def frame(self):
+    def frame(self, size=None, editor=None):
+        if self.busy():
+            return
         preview = self.scene().viewfinder()
-        request = Export(preview, "preview", self.still_time(preview))
+        request = Export(
+            preview, "preview", self.still_time(preview), size=size or self.picture_size
+        )
         try:
-            dest = Destination(request, None)
+            dest = Destination(request, None, editor)
         except OSError as error:
             self.message("Could not prepare the view", str(error))
             return
         try:
-            args = preview.still(dest.output, request.offset, size="960x540")
+            args = preview.still(dest.output, request.offset, size=request.size.preview)
             sky = preview.sky_input()
         except ValueError:
             dest.folder.cleanup()
@@ -706,16 +715,22 @@ class Studio(Adw.ApplicationWindow):
     def compose(self, preview):
         picture = Gdk.Texture.new_from_filename(str(preview.output))
         request = preview.request
-        caption = f"16∶9 preview · {request.scene.weather} · {request.offset:g} s"
+        if f"{picture.get_width()}x{picture.get_height()}" != request.size.preview:
+            raise ValueError("The preview has the wrong picture size.")
+        caption = f"{request.size.ratio} preview · {request.scene.weather} · {request.offset:g} s"
+        if preview.editor is not None:
+            preview.editor.replace_preview(picture, request.size, caption)
+            return
 
-        def apply(framing):
+        def apply(framing, size):
+            self.picture_size = size
             self.framing = framing
             self.fixed.set_active(True)
             if self.pace.get_selected() == 1:
                 self.previous = self.previous[0], True
             self.describe_camera()
 
-        FrameDialog(picture, self.framing, caption, apply).present(self)
+        FrameDialog(picture, self.framing, caption, apply, request.size, self.frame).present(self)
 
     def describe_screens(self, *_):
         row = self.display_mode
@@ -1086,11 +1101,11 @@ class Studio(Adw.ApplicationWindow):
             ),
             "still": (
                 "Save a still",
-                "Render a 1920 × 1080 PNG. Saved weather stays unchanged.",
+                "Render a PNG. Saved weather stays unchanged.",
             ),
             "clip": (
                 "Record a clip",
-                "Render a silent 1920 × 1080 MP4 at 30 fps. Only The Fjord appears in the recording.",
+                "Render a silent MP4 at 30 fps. Only The Fjord appears in the recording.",
             ),
         }[kind]
         dialog = Adw.AlertDialog(heading=heading, body=body)
@@ -1108,6 +1123,8 @@ class Studio(Adw.ApplicationWindow):
                 light.set_subtitle("Use a set time for replay")
                 rows.insert(0, light)
         else:
+            sizes = size_row(self.picture_size)
+            rows.insert(0, sizes)
             offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
             offset.set_title("Seconds into flight")
             if not clip:
@@ -1146,6 +1163,7 @@ class Studio(Adw.ApplicationWindow):
                 kind,
                 0 if sharing else offset.get_value(),
                 int(duration.get_value()) if clip else 0,
+                PICTURE_SIZES[0] if sharing else PICTURE_SIZES[sizes.get_selected()],
             )
             picker = save_dialog(kind, request.suffix)
             self.pick(picker, request)
@@ -1191,9 +1209,13 @@ class Studio(Adw.ApplicationWindow):
             if settings.kind == "scene":
                 args = settings.scene.opening()
             elif settings.kind == "clip":
-                args = settings.scene.clip(dest.output, settings.offset, settings.seconds)
+                args = settings.scene.clip(
+                    dest.output, settings.offset, settings.seconds, size=settings.size.dimensions
+                )
             else:
-                args = settings.scene.still(dest.output, settings.offset)
+                args = settings.scene.still(
+                    dest.output, settings.offset, size=settings.size.dimensions
+                )
         except ValueError as error:
             dest.folder.cleanup()
             self.message("Check the scene", str(error))
@@ -1372,6 +1394,8 @@ class Studio(Adw.ApplicationWindow):
                 if capture.output.stat().st_size == 0:
                     raise ValueError("The player returned an empty file.")
                 capture.output.replace(capture.target)
+                if capture.request.kind in ("still", "clip"):
+                    self.picture_size = capture.request.size
                 self.overlay.add_toast(
                     Adw.Toast(title=f"Saved {capture.target.name}", use_markup=False)
                 )

@@ -7,6 +7,7 @@ from unittest.mock import patch
 from scene import (
     EPOCH,
     ILLUSTRATIONS,
+    PICTURE_SIZES,
     SPECTACLES,
     Framing,
     Scene,
@@ -26,6 +27,33 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_every_picture_size_keeps_the_opening_clock_and_native_aspect(self):
+        expected = {"1920x1080", "3840x2160", "1080x1920", "1080x1080", "2560x1080", "3840x1080"}
+        self.assertEqual({p.dimensions for p in PICTURE_SIZES}, expected)
+        self.assertEqual(PICTURE_SIZES[0].dimensions, "1920x1080")
+        scene = Scene(
+            light="Last light", weather="Clearing", fixed=True, framing=Framing(140, 25, 50)
+        )
+        self.assertNotIn("--size", scene.opening())
+        self.assertNotIn("--size", scene.watch("state"))
+        self.assertEqual(value(scene.clip("a.mp4", 0, 12), "--size"), PICTURE_SIZES[0].dimensions)
+        for picture in PICTURE_SIZES:
+            w, h = map(int, picture.dimensions.split("x"))
+            x, y = map(int, picture.preview.split("x"))
+            self.assertEqual(w * y, h * x)
+            self.assertEqual(max(x, y), 960)
+            self.assertEqual((w % 2, h % 2), (0, 0))
+            self.assertIn(f"{w} × {h}", picture.label)
+            movie = scene.clip("out.mp4", 19.5, 9, size=picture.dimensions)
+            still = scene.still("out.png", 19.5, size=picture.dimensions)
+            for args in (movie, still):
+                self.assertEqual(value(args, "--size"), picture.dimensions)
+                self.assertEqual(value(args, "--at"), "19.5")
+                self.assertIn("--from-launch", args)
+                self.assertIn("140,25,50", args)
+            self.assertEqual(value(movie, "--frames"), "270")
+            self.assertEqual(value(movie, "--fps"), "30")
+
     @patch("scene.time.time", return_value=EPOCH + 100)
     def test_speed_keeps_the_opening_and_camera_independent_of_gentle(self, _):
         for speed in (25, 37, 48, 63, 100):
