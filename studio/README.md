@@ -46,7 +46,7 @@ The frame applies once across a panorama. A wider or taller display reveals a di
 
 ## Limit highlights
 
-Choose **Limit…** beside **Dim light**. Move the slider and watch the sky between the spruce trees in the Low sun example. Try **61%** to soften the sunlight while keeping the darkest trees unchanged. The arrow resets the limit to **100%**. Choose **Apply** to use it for playback, the viewfinder, stills, clips and saved scenes. The gallery keeps its original illustrations.
+Choose **Limit…** beside **Dim light**. Move the slider and watch the sky between the spruce trees in the Low sun example. Try **61%** to soften the sunlight while keeping the darkest trees unchanged. [Compare three stills](../studies/fjord/native/evidence/flight/2026-12-27-highlights/README.md). The arrow resets the limit to **100%**. Choose **Apply** to use it for playback, the viewfinder, stills, clips and saved scenes. The gallery keeps its original illustrations.
 
 **Dim light** lowers the whole picture. You can use either control alone or both together. The [highlight limit](../studies/fjord/native/README.md#limit-highlights) applies to the colours in an SDR picture before video compression. Your monitor and the desktop still control the brightness you see.
 
