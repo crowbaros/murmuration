@@ -232,7 +232,7 @@ Add `--poses` to either survey to [compare a whole flight](evidence/steering/202
 
 ### The first fifteen seconds
 
-Some idle visits open on a pan across the outer coast. Look above the snow for a fold of birds coming over the ridge. It passes while the steering flock is still out over the inlet.
+Some idle visits open on a pan across the outer coast. Look above the snow for a fold of birds coming over the ridge. It passes while the steering flock is still out over the inlet. Compare [two moving and fixed views](evidence/flight/2026-12-27-arrival/README.md) and check the first fifteen seconds of 48 openings.
 
 ```sh
 ./fjord watch --idle --moment 209076 --flock 2048 --seed 9801 --natural

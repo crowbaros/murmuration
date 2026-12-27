@@ -18,6 +18,8 @@ Murmuration is a generative screensaver and standalone experience in development
 
 In **Studio Settings → Power**, turn off **Wake on mouse** for keyboard-only dismissal. **Start Fjord when idle** controls automatic playback. Set **Screen lock** separately to require a password.
 
+In the new [idle opening](studies/fjord/native/evidence/flight/2026-12-27-arrival/README.md), follow the birds [above the snow](studies/fjord/native/evidence/flight/2026-12-27-arrival/ridge-moving.mp4). Nine seconds in, a gap opens in the flock. [Watch from shore](studies/fjord/native/evidence/flight/2026-12-27-arrival/ridge-shore.mp4) for a fixed view across the water.
+
 Start [on the shore](studies/fjord/native/evidence/flight/2026-12-27-evening/open-shore.mp4). As the birds clear the Moon, watch [The Passage](studies/fjord/native/evidence/flight/2026-12-27-evening/evening-moving.mp4) from inside the flock. The [four-way comparison](studies/fjord/native/evidence/flight/2026-12-27-evening/README.md) pairs each camera with ordinary flight and shows how to record the full twenty minutes.
 
 Press **Ctrl+E** in Studio to [explore six openings](studio/README.md#explore-the-fjord). In [March Moon](studies/fjord/native/evidence/flight/2026-12-27-calendar/moon-moving.mp4), the first birds reach the Moon six seconds into the flight. [Watch from shore](studies/fjord/native/evidence/flight/2026-12-27-calendar/moon-shore.mp4) or fly [through the spruce](studies/fjord/native/evidence/flight/2026-12-27-calendar/spruce-moving.mp4) in low sunlight. The [calendar sky](studio/README.md#choose-a-sky) follows the Sun and Moon offline. Choose a date, follow the clock or supply a private position.
