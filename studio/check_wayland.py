@@ -98,6 +98,7 @@ def matched(root, window, player, pack, until, picker, studio):
             "fair",
             "--at",
             "12.6",
+            "--from-launch",
             "--output",
             reference,
         ],

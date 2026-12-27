@@ -4,7 +4,7 @@ use crate::{
     gpu::Renderer,
     options::{Options, Task},
     pack::Pack,
-    shutter::{self, Shutter},
+    shutter::Shutter,
     timing::{Timer, deadline, ms},
     world::World,
 };
@@ -92,17 +92,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             / options.fps as f64;
         let mut tap = 0;
         let (plan, planned) = loop {
-            let time = if options.exposures == 1 {
-                elapsed
-            } else {
-                elapsed
-                    + shutter::offset(
-                        tap,
-                        options.exposures,
-                        options.shutter.unwrap_or(168.),
-                        options.fps,
-                    )
-            };
+            let time = elapsed + options.exposure_offset(tap);
             let picture = flight.picture(layout.size, time);
             let (plan, _) = flight.views(&world, &picture, &views, options.samples())?;
             let planned = Instant::now();

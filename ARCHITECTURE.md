@@ -141,6 +141,8 @@ The [native Fjord player](studies/fjord/native/README.md#listen-from-shore) offe
 
 A shareable scene records the world and asset versions, seed, starting state, relative timeline, camera, preferences relevant to the shot and any directed events. Replay the composition and beats within documented tolerances. Exact pixels across GPU families are a separate question. Offer a still or video when exact appearance matters. Capture only Murmuration's own render targets in Studio. Omit private coordinates, machine identifiers, personal paths, desktop imagery and Agent state.
 
+For a [Studio capture](studio/README.md), the offset is measured in world seconds from the opening. The [player](studies/fjord/native/src/flight.rs) samples the opening on the birds’ clock, including the first shutter exposure and any suspension during The Stillness. It then integrates the same wind, steering, roll and wingbeats as a continuous recording. The lead-in is limited to two minutes and only available offline. Ordinary playback still starts with a fresh bank.
+
 ## Artist contributions
 
 Design a versioned, declarative pack for environments, species, formations, weather, music and exhibition sequences. Each pack needs an identifier, version, required capabilities, dependencies, licence and attribution records, file sizes and digests. Validate compatibility, path containment, decoded sizes and memory bounds before activation. Reject executable extensions, external references, path escapes and unbounded expansions. Keep the last usable scene when validation fails.

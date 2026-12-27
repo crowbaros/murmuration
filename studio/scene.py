@@ -99,6 +99,7 @@ class Scene:
             *self.arguments(still=True),
             "--at",
             str(offset),
+            "--from-launch",
             "--size",
             "1920x1080",
             "--output",

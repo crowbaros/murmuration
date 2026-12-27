@@ -72,7 +72,7 @@ impl Flight {
             portrait_area: options.portrait_area,
             limit,
         };
-        Ok(Self {
+        let mut flight = Self {
             detail: options.detail,
             shot,
             schedule,
@@ -80,7 +80,18 @@ impl Flight {
             start: Instant::now(),
             paused: options.paused,
             weather: options.weather.map(crate::season::Front::sample),
-        })
+        };
+        if options.from_launch && options.at > 0. && flight.bank.is_some() {
+            // Anchor on the same first exposure as an uninterrupted recording,
+            // including the Stillness clock. The first requested picture then
+            // advances every wind and steering tick without drawing the lead-in.
+            let opening = Shot {
+                time: moment + rate(options.gentle) * options.exposure_offset(0),
+                ..flight.shot.clone()
+            };
+            flight.scene(world, &opening)?;
+        }
+        Ok(flight)
     }
 
     pub fn elapsed(&self) -> f64 {
@@ -193,6 +204,90 @@ fn rate(gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn a_studio_still_matches_the_continuous_flight_in_both_cameras() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for flags in [
+            &["--natural"][..],
+            &["--natural", "--locked"],
+            &["--cue", "still"],
+            &["--gentle", "--moment", "31232400.25"],
+            &["--exposures", "3", "--shutter", "210"],
+        ] {
+            let mut opts = Options::try_parse_from(
+                [
+                    "fjord",
+                    "record",
+                    "--flock",
+                    "16",
+                    "--weather",
+                    "clearing",
+                    "--fps",
+                    "2",
+                ]
+                .into_iter()
+                .chain(flags.iter().copied()),
+            )
+            .unwrap();
+            let mut recording = Flight::new(&opts, &world, 8192).unwrap();
+            for frame in 0..=39 {
+                let elapsed = f64::from(frame) / f64::from(opts.fps);
+                // Compare the launch, a held wingbeat and the returning bank.
+                let mut capture = matches!(frame, 0 | 19 | 39).then(|| {
+                    opts.at = elapsed * rate(opts.gentle);
+                    opts.from_launch = true;
+                    opts.task = Task::Still;
+                    Flight::new(&opts, &world, 8192).unwrap()
+                });
+                for tap in 0..opts.exposures {
+                    let sample = opts.exposure_offset(tap);
+                    let shot = recording.picture([1920, 1080], elapsed + sample);
+                    recording.scene(&world, &shot).unwrap();
+                    if let Some(still) = &mut capture {
+                        let shot = still.picture([1920, 1080], sample);
+                        still.scene(&world, &shot).unwrap();
+                        assert_eq!(still.steering_tick(), recording.steering_tick());
+                        assert!(!still.instances().is_empty());
+                        assert!(
+                            still.instances() == recording.instances(),
+                            "{flags:?}, {elapsed}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn clock_offsets_still_allow_a_fresh_launch_and_a_flock_free_study() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for task in ["watch", "still", "record", "bench", "track"] {
+            let mut opts = Options::try_parse_from([
+                "fjord", task, "--moment", "691", "--at", "812", "--flock", "16",
+            ])
+            .unwrap();
+            let mut flight = Flight::new(&opts, &world, 8192).unwrap();
+            let shot = flight.picture([1920, 1080], 0.);
+            flight.scene(&world, &shot).unwrap();
+            assert_eq!(shot.time, 1503.);
+            assert_eq!(flight.steering_tick(), 0);
+            assert!(!flight.instances().is_empty());
+            if matches!(opts.task, Task::Still | Task::Record | Task::Track) {
+                opts.flock = 0;
+                opts.at = 19.5;
+                let mut sample = |from_launch| {
+                    opts.from_launch = from_launch;
+                    let mut flight = Flight::new(&opts, &world, 8192).unwrap();
+                    let shot = flight.picture([1920, 1080], 0.);
+                    let scene = flight.scene(&world, &shot).unwrap();
+                    assert!(flight.instances().is_empty());
+                    (scene.common, scene.flocks, scene.cast)
+                };
+                assert_eq!(sample(false), sample(true));
+            }
+        }
+    }
 
     #[test]
     fn desktop_returns_can_start_on_either_shore_of_the_same_world() {

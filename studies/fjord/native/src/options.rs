@@ -68,6 +68,11 @@ pub struct Options {
     pub moment: Option<f64>,
     #[arg(long,default_value="0",value_parser=time,allow_hyphen_values=true,help="Start this many world seconds into the flight")]
     pub at: f64,
+    #[arg(
+        long,
+        help = "Advance the steering flock through --at (0–120 world seconds) in still, record or track"
+    )]
+    pub from_launch: bool,
     #[arg(long, default_value_t = 9801)]
     pub seed: u32,
     #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=fjord::flock::STAGGER_ABOVE as i64), conflicts_with_all = ["bookmarks","replay"], help = "Add a steering bank of up to 8192 birds, 0 for the original study")]
@@ -197,6 +202,16 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        if self.from_launch {
+            ensure!(
+                matches!(self.task, Task::Still | Task::Record | Task::Track),
+                "--from-launch requires still, record or track"
+            );
+            ensure!(
+                (0.0..=120.).contains(&self.at),
+                "--from-launch needs --at between 0 and 120 world seconds"
+            );
+        }
         ensure!(
             self.flock == 0 || self.task != Task::Inspect,
             "--flock requires playback or capture"
@@ -291,6 +306,10 @@ impl Options {
         if self.single_sample { 1 } else { 4 }
     }
 
+    pub fn exposure_offset(&self, tap: u32) -> f64 {
+        crate::shutter::offset(tap, self.exposures, self.shutter.unwrap_or(168.), self.fps)
+    }
+
     pub fn pack_path(&self) -> Result<PathBuf> {
         if let Some(path) = &self.pack {
             return Ok(path.clone());
@@ -302,6 +321,28 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lead_in_is_bounded_and_never_part_of_a_desktop_launch() {
+        for task in ["still", "record", "track", "bench", "watch", "inspect"] {
+            for offset in ["-1", "0", "19.5", "120", "120.1", "999999999"] {
+                let opts =
+                    Options::try_parse_from(["fjord", task, "--at", offset, "--from-launch"])
+                        .unwrap();
+                assert_eq!(
+                    opts.check().is_ok(),
+                    matches!(task, "still" | "record" | "track")
+                        && matches!(offset, "0" | "19.5" | "120")
+                );
+            }
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--desktop-v1", "--from-launch"])
+                .is_err()
+        );
+    }
+
     #[test]
     fn steering_is_explicit_and_never_silently_lost_in_a_bookmark() {
         for task in ["watch", "still", "track", "record", "bench"] {

@@ -113,6 +113,8 @@ class SceneTest(unittest.TestCase):
             self.assertEqual(args[0], "still")
             self.assertEqual(float(value(args, "--moment")), moment)
             self.assertEqual(value(args, "--at"), "9.6")
+            self.assertIn("--from-launch", args)
+            self.assertNotIn("--from-launch", scene.watch("state"))
             self.assertEqual(value(args, "--size"), "1920x1080")
             self.assertEqual(value(args, "--output"), "The Fjord.png")
             self.assertEqual(value(args, "--flock"), "4096")

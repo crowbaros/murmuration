@@ -164,7 +164,14 @@ See [the approach to The Great Crow, capture instructions, credits and twenty-mi
 
 As a figure takes shape the steering birds give way in small groups. Watch the lower edge of the flock as The Great Crow comes in from either shore. The birds nearest the incoming wing start to disappear first. Each bird keeps flying while hidden, and the leaders return first. The bank holds still with the others in The Stillness and disappears during The Last Bird.
 
-`watch`, `still`, `record`, `track` and `bench` all start the bank at the first sampled instant. The seed and count set the opening. `--at` chooses the inlet time without simulating a lead-in. To reproduce a turn several seconds later, record from the same opening. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Bookmarks and replay exclude `--flock`.
+By default, the bank starts at the first sampled instant. The seed and count set the opening. `--at` alone chooses the inlet time and starts a fresh flock there. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Bookmarks and replay exclude `--flock`.
+
+To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 120 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following turn from both cameras.
+
+```sh
+./fjord still --moment 691 --seed 9801 --weather clearing --flock 2048 \
+  --natural --from-launch --at 19.5 --output Turn.png
+```
 
 With `watch --stats`, `steering` counts simulated birds even when hidden and `tick` identifies the earlier of the two poses being interpolated. In `track`, look for the band with `kind` 9. Its samples and shadow use the same positions as the visible birds. The `visibility` counts (`full`, `partial`, `hidden`) describe the transition across the entire bank. The `centres` count tests framing alone. Neither count accounts for terrain or overlap. During the hold at the peak the band drops out of the survey.
 

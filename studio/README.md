@@ -13,7 +13,7 @@ For packaging, keep the executable, [scene.py](scene.py) and [fjord.jpg](fjord.j
 - Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit.
 - Persistent weather uses the [player’s private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). A steady front leaves them untouched.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. See the [playback trials](../studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) for the observed limits.
-- **Ctrl+S** renders a fresh 1920 × 1080 PNG from the scene settings. Pick a steady front and an offset in world seconds. The offset sets the inlet clock. The steering birds start at their opening positions. The player renders into a hidden temporary folder beside the destination. Studio replaces the chosen file only after success. If Studio crashes during a render, a hidden `.fjord-still-*` folder can remain beside the destination.
+- **Ctrl+S** renders a fresh 1920 × 1080 PNG from the scene settings. Pick a steady front and an offset from 0 to 120 world seconds. The birds fly from the opening to that instant, so a late turn can take longer to render. For a repeatable opening, choose a named light or direct a spectacle. The player renders into a hidden temporary folder beside the destination. Studio replaces the chosen file only after success. If Studio crashes during a render, a hidden `.fjord-still-*` folder can remain beside the destination.
 
 ## Checks
 
@@ -24,6 +24,8 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
+
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. This check needs Vulkan and runs without a display.
 
 ## Artwork
 
