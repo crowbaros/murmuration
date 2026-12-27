@@ -53,6 +53,11 @@ def check(player, pack, root, fixed):
     args = ["record", "--replay", str(opening), "--from-launch", "--at", "19.5", "--frames", "1"]
     replay = subprocess.check_output(command(player, pack, args), timeout=120)
     assert replay == reference[19.5], f"{camera} camera replay differs at 19.5 s"
+    args = ["record", "--replay", str(opening), "--sample-at", "0,0.137,19.5"]
+    samples = subprocess.check_output(command(player, pack, args), timeout=120)
+    size = len(reference[0])
+    assert len(samples) == 3 * size
+    assert samples[:size] == reference[0] and samples[-size:] == reference[19.5]
     print(f"{camera} camera scene reopens on the same turn")
 
 

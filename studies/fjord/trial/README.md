@@ -287,6 +287,27 @@ python3 live_crossing.py "$PLAYER" "$PACK" "$SCENE" "$RUN/join144" --refresh 60 
 
 Each flight warms up for five seconds and records two. The sampler projects the centre of the Witness at the world time of each presented picture from 33.25 to 34.25 seconds in Blue hour. It uses the last visible picture on each side until the next presentation. If the right panel crosses first, both halves briefly contain the centre. If the left crosses first, neither does. The report gives the duration and largest distance in pixels between the two projected centres during that interval. The fields `left_s` and `right_s` give the offsets into Blue hour at the largest separation. For a simultaneous handoff they identify the first crossing frames. This is a prediction from the flight path and compositor feedback. The feathers can span both views throughout. The separate [moving seam test](crossing.py) checks actual rendered pixels at matching instants.
 
+### A steering bird on the way back
+
+Follow [one bird across the join in both directions](return_crossing.py) on two virtual 1920 × 1080 outputs. The player caps both at 60 fps, warms for three seconds and measures the next 24. It flies 2,048 steering birds from Last light with Clearing weather and the camera on shore. Spectacles and sound are off.
+
+```sh
+python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/outbound" --refresh 60 120 --measure-only
+python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/reversed" --refresh 120 60 --measure-only
+python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/outbound" --replay --strips
+python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/reversed" --replay --strips
+```
+
+Use `--refresh 60 60` for a matched pair or `--refresh 60` for the single-screen pacing control. Use a fresh directory per visit. Without `--measure-only` the survey runs after the player closes. For a comparison, finish all live visits before starting offline work. Keep both CSV logs and the matching player and pack. The replay checks their build digests.
+
+In `summary.json`, read each panel's `presentation` for what the compositor showed. In `crossing.json`, `world_s_per_s` compares the world clock with elapsed presentation time. An uneven step advances by less than half or more than one and a half 60 fps frames. The pair's `separation` weights gaps by how long the two pictures stayed on screen together.
+
+The [sparse survey](../native/README.md#a-steering-flock) follows bird 1026 at those exact world times from 4.4 to 6.1 and 19.3 to 21.2 seconds after the first submission. The flight begins with that submission, even if the compositor discarded it. A reversed clock, dropped steering steps or a change of detail leaves timing evidence without a reconstructed crossing.
+
+At each handoff, `interval_ms` measures how long the centre falls on both panels or neither. At the largest split, `gap_px` measures the distance between the two projections and `world_gap_ms` gives the time between those poses. A simultaneous handoff has zero split. The bird still travels `step_px` between the last centre on the departing panel and the first on the receiving panel. Terrain, wings and other birds can obscure a centre.
+
+Add `--strips` with NumPy and Pillow to check both poses against whole-frame renders. For each direction the 384 × 216 PNG ending in `held` combines the two views as timed. Compare it with `left` and `right`, each drawn at one common instant. The join lies between columns 191 and 192, counting from zero. A still can exaggerate a brief error. Physical scanout and bezel alignment need a separate test.
+
 ### The cost of a closer crow
 
 Keep a native executable and its matching pack from each art revision. The comparison needs a Vulkan device with timestamp queries. Run it without any other trial, recording or encoding.

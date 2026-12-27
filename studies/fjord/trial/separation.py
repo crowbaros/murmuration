@@ -33,6 +33,43 @@ def overlap(*tracks):
                     return
 
 
+def handoff(left, right, size, *, rightward):
+    """Compare centres in panorama pixels over the complete held crossing."""
+    width, height = size
+    middle = width / 2
+
+    def crossing(track):
+        if any(not (0 <= x < width and 0 <= y < height) for _, x, y in track):
+            raise ValueError("The centre went out of view")
+        changes = [
+            b[0] for a, b in pairwise(track) if (a[1] < middle) != (b[1] < middle)
+        ]
+        if len(changes) != 1 or (track[0][1] < middle) != rightward:
+            raise ValueError("Expected one crossing in the specified direction")
+        return changes[0]
+
+    a, b = crossing(left), crossing(right)
+    interval = 0
+    gap = 0.0
+    stamps = (a, b)
+    for length, (t, x, y), (s, u, v) in overlap(left, right):
+        if (x < middle) != (u < middle):
+            interval += length
+            distance = math.hypot(x - u, y - v)
+            if distance > gap:
+                gap = distance
+                stamps = (t, s)
+    if interval != abs(a - b):
+        raise ValueError("The logs do not cover the entire crossing")
+    departure, arrival = (a, b) if rightward else (b, a)
+    return {
+        "centre": "once" if a == b else "neither" if departure < arrival else "both",
+        "interval_ms": interval / 1e6,
+        "gap_px": gap,
+        "stamps": stamps,
+    }
+
+
 def world_window(*tracks, bounds):
     start, end = bounds
     if not (math.isfinite(start) and math.isfinite(end) and start < end):

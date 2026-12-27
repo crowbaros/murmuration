@@ -35,6 +35,7 @@ BASELINE_LAYOUTS = {
 LAYOUTS = {
     **BASELINE_LAYOUTS,
     "hd": (60, [(1920, 1080, 60, 1)], ["--adaptive"]),
+    "hdpair": (60, [(1920, 1080, 60, 1), (1920, 1080, 120, 1)], ["--adaptive"]),
     "qhd": (60, [(2560, 1440, 60, 1)], ["--adaptive"]),
     "wide": (60, [(3440, 1440, 60, 1)], ["--adaptive"]),
     "doublewide": (60, [(7680, 2160, 60, 1)], ["--adaptive"]),
