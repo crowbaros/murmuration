@@ -115,6 +115,8 @@ On Linux with [pressure stall information](https://docs.kernel.org/accounting/ps
 
 The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.
 
+The [27 December playback record](2026-12-27-shore/README.md) compares two such twenty-minute visits on one virtual 4K screen. Rebuild the presentation, motion and power tables from the archived readings or compare the same thirty seconds around each of six scheduled events with spectacles on and off.
+
 ### Watch twenty minutes from either camera
 
 Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.
