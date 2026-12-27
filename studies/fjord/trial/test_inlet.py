@@ -385,6 +385,31 @@ class InletReport(unittest.TestCase):
                     report(self.root / f"partial-{new}", [self.visit])
             source.write_text(original)
 
+    def test_late_samples_allow_timing_evidence_but_no_cost_estimates(self):
+        self.power()
+        path = self.visit / "process.csv"
+        path.write_text(path.read_text().replace("2,2,3", "2,3.01,3"))
+        with self.assertRaisesRegex(ValueError, "process readings"):
+            report(self.root / "bad", [self.visit])
+        output = self.root / "timing"
+        report(output, [self.visit], archive=True, timing_only=True)
+        self.assertFalse((output / "resources.csv").exists())
+        (late,) = rows(output / "hitches.csv")
+        self.assertEqual((late["frame"], float(late["interval_ms"])), ("4", 70))
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            self.assertEqual(
+                archive.extractfile("eco/process.csv").read(), path.read_bytes()
+            )
+            archive.extractall(self.root / "late", filter="data")
+        raw = self.root / "late/eco"
+        with self.assertRaisesRegex(ValueError, "process readings"):
+            report(self.root / "still-bad", [raw])
+        (raw / "feedback.csv").write_text(
+            (raw / "feedback.csv").read_text().split("0,5,5")[0]
+        )
+        with self.assertRaisesRegex(ValueError, "Missing presentation"):
+            report(self.root / "bad-timing", [raw], timing_only=True)
+
     def test_missing_end_of_the_baseline_and_missing_targets_are_rejected(self):
         self.power()
         self.data["ambient"]["samples"] = 2

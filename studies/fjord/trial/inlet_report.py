@@ -281,7 +281,7 @@ def table(path, records, fields=None):
         writer.writerows(records)
 
 
-def report(output, visits, archive=False):
+def report(output, visits, archive=False, *, timing_only=False):
     visits = sorted(visits, key=lambda f: f.name)
     if len({f.name for f in visits}) != len(visits) or not all(
         re.fullmatch("[a-z0-9][a-z0-9-]*", f.name) for f in visits
@@ -292,13 +292,14 @@ def report(output, visits, archive=False):
         raise ValueError("Expected a matched build and pack")
     hitches, movements, gaps = [], [], []
     live = [row for f, m in inputs for row in panels(f, m, hitches, movements, gaps)]
-    resources = [costs(f, m) for f, m in inputs]
+    resources = [] if timing_only else [costs(f, m) for f, m in inputs]
     output.mkdir(parents=True)
     table(output / "live.csv", live)
     table(output / "motion.csv", movements)
     if gaps:
         table(output / "separation.csv", gaps)
-    table(output / "resources.csv", resources)
+    if resources:
+        table(output / "resources.csv", resources)
     table(
         output / "hitches.csv",
         hitches,
@@ -315,5 +316,10 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("visits", type=Path, nargs="+")
     cli.add_argument("--archive", action="store_true")
+    cli.add_argument(
+        "--timing-only",
+        action="store_true",
+        help="omit all resource estimates when process or board readings are incomplete",
+    )
     args = cli.parse_args()
-    report(args.output, args.visits, args.archive)
+    report(args.output, args.visits, args.archive, timing_only=args.timing_only)
