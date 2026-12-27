@@ -6,8 +6,11 @@ from unittest.mock import patch
 
 from scene import (
     EPOCH,
+    ILLUSTRATIONS,
+    SPECTACLES,
     Framing,
     Scene,
+    available_spectacles,
     calendar_text,
     calendar_time,
     command,
@@ -182,12 +185,23 @@ class SceneTest(unittest.TestCase):
             ("The Great Crow", "great"),
             ("The Eclipse", "eclipse"),
             ("The Passage", "passage"),
+            ("The Feather", "plume"),
+            ("The Stillness", "still"),
+            ("The Inversion", "inversion"),
+            ("The Leviathan", "leviathan"),
+            ("The Awakening", "awakening"),
+            ("The Last Bird", "last"),
         ):
             scene = Scene(spectacles=title, weather="Mist")
+            start, duration = scene.clip_timing()
+            self.assertLess(start, scene.still_time())
+            self.assertLess(scene.still_time(), start + duration)
+            self.assertEqual(duration, 30 if cue in ("last", "leviathan", "awakening") else 24)
             for args in (
                 scene.watch("state"),
-                scene.still("out.png", 10),
-                scene.clip("out.mp4", 10, 24),
+                scene.still("out.png", scene.still_time()),
+                scene.clip("out.mp4", start, duration),
+                scene.opening(),
             ):
                 self.assertEqual(value(args, "--cue"), cue)
                 self.assertNotIn("--moment", args)
@@ -196,6 +210,31 @@ class SceneTest(unittest.TestCase):
             args = Scene(light=light, spectacles="The Passage").watch("state")
             self.assertEqual(value(args, "--moment"), moment)
             self.assertEqual(value(args, "--cue"), "passage")
+
+    def test_filter_keeps_the_other_cues_in_order_and_reaches_every_view(self):
+        omitted = frozenset(("last", "passage", "plume"))
+        choices = available_spectacles(False, omitted)
+        self.assertEqual(choices, [name for name, cue in SPECTACLES.items() if cue not in omitted])
+        self.assertEqual(available_spectacles(True, omitted), ["Occasional", "None"])
+        self.assertEqual(available_spectacles(False, ILLUSTRATIONS), ["Occasional", "None"])
+        for title in choices:
+            scene = Scene(light="Last light", weather="Changing", spectacles=title, exclude=omitted)
+            for args in (
+                scene.watch("state"),
+                scene.still("out.png", 0),
+                scene.clip("out.mp4", *scene.clip_timing()),
+                scene.viewfinder().still("preview.png", 0),
+                scene.opening(),
+            ):
+                self.assertEqual(value(args, "--exclude"), "passage,plume,last")
+                self.assertEqual("--natural" in args, title == "None")
+                self.assertEqual("--cue" in args, bool(SPECTACLES[title]))
+        for invalid in (omitted, frozenset(["feather"])):
+            with self.assertRaises(ValueError):
+                Scene(spectacles="The Passage", exclude=invalid).watch("state")
+        self.assertEqual(Scene(spectacles="None").clip_timing(), (0, 12))
+        self.assertEqual(Scene().clip_timing(), (0, 12))
+        self.assertEqual(Scene(spectacles="The Last Bird").clip_timing(), (15.8, 30))
 
     def test_natural_flight_and_gentle_override(self):
         natural = Scene(spectacles="None").watch("state")
@@ -305,7 +344,18 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(framed.highlights, 100)
         limited = Scene.from_opening(json.dumps({**data, "highlights": 61}))
         self.assertEqual(limited.highlights, 61)
+        filtered = Scene.from_opening(json.dumps({**data, "exclude": ["last", "still"]}))
+        self.assertEqual(filtered.exclude, {"last", "still"})
+        self.assertEqual(value(filtered.opening(), "--exclude"), "still,last")
         for key, invalid in (
+            ("exclude", ["eclipse"]),
+            ("exclude", ["passage", "passage"]),
+            ("exclude", ["unknown"]),
+            ("exclude", [None]),
+            ("exclude", [[]]),
+            ("exclude", "great"),
+            ("exclude", None),
+            ("exclude", False),
             ("highlights", None),
             ("highlights", 101),
             ("highlights", True),

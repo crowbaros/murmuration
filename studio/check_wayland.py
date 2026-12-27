@@ -115,6 +115,132 @@ def illustrated_controls(app, studio, options, until):
         window.destroy()
 
 
+def spectacle_controls(app, studio, options, until):
+    from openings import FIGURES, SCENES
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.get_mapped() and window.get_width() > 0)
+    names = [item.name for item in FIGURES]
+
+    def edit():
+        window.filter_button.emit("clicked")
+        dialog = window.get_visible_dialog()
+        until(dialog.choices[0].is_focus, timeout=4)
+        assert dialog.exclude == window.scene().exclude
+        for name, check in zip(names, dialog.checks, strict=True):
+            assert check.get_active() == (name not in dialog.exclude)
+        return dialog
+
+    def close(button):
+        button.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None)
+        assert window.process is None
+
+    def select(name):
+        values = [item.get_string() for item in window.spectacles.get_model()]
+        window.spectacles.set_selected(values.index(name))
+
+    def keys(*actions):
+        proc = subprocess.Popen(["wtype", "-s", "160", "-d", "40", *actions])
+        until(lambda: proc.poll() is not None, timeout=4)
+        assert proc.returncode == 0
+
+    try:
+        keys("-M", "ctrl", "-k", "k", "-m", "ctrl")
+        until(lambda: window.get_visible_dialog() is not None, timeout=4)
+        dialog = window.get_visible_dialog()
+        until(dialog.choices[0].is_focus, timeout=4)
+        keys("-k", "Right", "-k", "Right", "-k", "space")
+        until(lambda: dialog.exclude == {"passage"}, timeout=4)
+        keys("-k", "Tab")
+        until(dialog.choices[3].is_focus, timeout=4)
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is None, timeout=4)
+        assert not window.scene().exclude
+        keys("-M", "ctrl", "-k", "e", "-m", "ctrl")
+        until(lambda: window.get_visible_dialog() is not None, timeout=4)
+        gallery = window.get_visible_dialog()
+        until(
+            lambda: gallery.choices[0].get_width() > 0 and gallery.choices[0].is_focus(), timeout=4
+        )
+        keys("-k", "Right")
+        until(gallery.choices[1].is_focus, timeout=4)
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is None, timeout=4)
+        dialog = edit()
+        dialog.none.emit("clicked")
+        assert dialog.exclude == set(names)
+        close(dialog.cancel)
+        assert window.scene() == studio["Scene"]()
+        for item in FIGURES:
+            select(item.title)
+            assert window.poster_title.get_text() == item.title
+            assert window.poster.get_child().get_alternative_text() == item.subject
+            assert window.still_time(window.scene()) == item.second
+        dialog = edit()
+        dialog.choices[0].activate()
+        close(dialog.apply)
+        assert window.scene().spectacles == "The Last Bird"
+        assert window.scene().exclude == {"great"}
+        window.spectacles.set_use_subtitle(True)
+        assert window.spectacles.get_subtitle() == "The Last Bird"
+        assert "8 of 9" in window.spectacles.get_title()
+        window.spectacles.set_use_subtitle(False)
+        assert window.spectacles.get_subtitle() == "8 of 9 included"
+        dialog = edit()
+        dialog.choices[0].activate()
+        dialog.choices[-1].activate()
+        close(dialog.apply)
+        assert window.scene().spectacles == "Occasional"
+        assert window.scene().exclude == {"last"}
+        select("The Great Crow")
+        window.pace.set_selected(1)
+        assert window.scene().spectacles == "None"
+        window.pace.set_selected(0)
+        assert window.scene().spectacles == "The Great Crow"
+        window.light.set_selected(list(studio["LIGHT"]).index("Calendar"))
+        assert window.scene().spectacles == "Occasional"
+        assert window.spectacles.get_model().get_n_items() == 2
+        dialog = edit()
+        dialog.none.emit("clicked")
+        close(dialog.apply)
+        assert window.scene().exclude == set(names)
+        window.apply_opening(SCENES[-1].scene, SCENES[-1])
+        assert window.scene().exclude == set(names)
+        window.browse.emit("clicked")
+        gallery = window.get_visible_dialog()
+        gallery.choices[0].get_parent().set_direction(studio["Gtk"].TextDirection.RTL)
+        until(
+            lambda: gallery.choices[-1].get_width() > 0 and gallery.choices[-1].is_focus(),
+            timeout=4,
+        )
+        keys("-k", "Right")
+        until(gallery.choices[-2].is_focus, timeout=4)
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is None, timeout=4)
+        dialog = edit()
+        dialog.all.emit("clicked")
+        dialog.choices[2].activate()
+        close(dialog.apply)
+        assert window.opening == SCENES[-1]
+        assert window.still_time(window.scene()) == SCENES[-1].second
+        assert window.scene().exclude == {"passage"}
+        assert window.scene().spectacles == "Occasional"
+        window.apply_opening(FIGURES[2].scene)
+        assert window.scene().spectacles == "Occasional"
+        assert window.scene().light == FIGURES[2].scene.light
+        assert window.scene().exclude == {"passage"}
+        select("None")
+        dialog = edit()
+        dialog.all.emit("clicked")
+        close(dialog.apply)
+        assert not window.scene().exclude and window.scene().spectacles == "None"
+        print("Filters keep the selected name, gallery timing and local comfort choices")
+    finally:
+        window.destroy()
+
+
 def camera_controls(root, window, until):
     def close(button):
         button.emit("clicked")
@@ -544,12 +670,30 @@ def matched(root, window, player, pack, until, picker, studio):
         assert window.get_mapped() and window.scene() == chosen
         assert window.get_visible_dialog() is None and state.read_bytes() == saved
         print("One dropped scene restores controls without starting a flight")
+        window.filter_button.emit("clicked")
+        dialog = window.get_visible_dialog()
+        dialog.choices[1].activate()  # Locally exclude the directed Eclipse.
+        dialog.apply.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None)
+        location.write_text(json.dumps({**opening, "exclude": ["passage", "last"]}))
+        assert drop(local)
+        until(lambda: window.process is None)
+        assert window.scene().exclude == {"eclipse", "passage", "last"}
+        assert window.scene().light == "Moonlight" and window.scene().spectacles == "Occasional"
+        choose(window, picker, studio["Export"](window.scene(), "scene"))
+        until(lambda: window.process is None)
+        filtered = json.loads(location.read_bytes())
+        assert filtered["cue"] is None and filtered["moment_s"] == "7632"
+        assert filtered["exclude"] == ["eclipse", "passage", "last"]
+        print("Dropped and local exclusions combine without changing the chosen light")
         window.pace.set_selected(1)
         window.set_highlights(37)
         load()
         assert window.scene().gentle and window.scene().fixed
         assert window.scene().highlights == 37
         assert window.scene().spectacles == "None"
+        assert window.scene().exclude == {"eclipse", "passage", "last"}
+        assert not window.lookup_action("spectacles").get_enabled()
         before = window.scene()
         for contents in (json.dumps({**opening, "pack": "other"}), "a" * 8193):
             location.write_text(contents)
@@ -568,6 +712,11 @@ def matched(root, window, player, pack, until, picker, studio):
         light="Calendar", custom_time=5376900, weather="Fair", fixed=True, location=(62, -6)
     )
     window.pace.set_selected(0)
+    window.filter_button.emit("clicked")
+    dialog = window.get_visible_dialog()
+    dialog.all.emit("clicked")
+    dialog.apply.emit("clicked")
+    until(lambda: window.get_visible_dialog() is None)
     window.dim.set_active(False)
     window.set_highlights(100)
     window.mixer.emit("clicked")
@@ -747,6 +896,7 @@ time.sleep(0.3)
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
         illustrated_controls(app, studio, options, until)
+        spectacle_controls(app, studio, options, until)
         window.present()
         camera_controls(root, window, until)
         highlight_controls(window, until)

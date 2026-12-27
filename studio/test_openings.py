@@ -5,20 +5,27 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from openings import SCENES
+from openings import ARTWORK, FIGURES
 from render_openings import render
-from scene import Scene
+from scene import ILLUSTRATIONS, SPECTACLES, Scene
 
 
 class OpeningTest(unittest.TestCase):
+    def test_every_directed_spectacle_has_the_matching_picture_and_capture_time(self):
+        self.assertEqual([item.name for item in FIGURES], list(ILLUSTRATIONS))
+        self.assertEqual([item.title for item in FIGURES], list(SPECTACLES)[2:])
+        for item in FIGURES:
+            self.assertEqual(item.name, SPECTACLES[item.scene.spectacles])
+            self.assertEqual(item.second, item.scene.still_time())
+
     def test_every_picture_has_a_matching_digest(self):
         pictures = Path(__file__).resolve().with_name("scenes")
         actual = "".join(
             f"{hashlib.sha256(o.picture.read_bytes()).hexdigest()}  {o.picture.name}\n"
-            for o in SCENES
+            for o in ARTWORK
         )
         self.assertEqual((pictures / "SHA256SUMS").read_text(), actual)
-        self.assertEqual(set(pictures.glob("*.jpg")), {o.picture for o in SCENES})
+        self.assertEqual(set(pictures.glob("*.jpg")), {o.picture for o in ARTWORK})
         title = hashlib.sha256((pictures.parent / "fjord.jpg").read_bytes()).hexdigest()
         self.assertIn(title, (pictures / "README.md").read_text())
 
@@ -27,9 +34,9 @@ class OpeningTest(unittest.TestCase):
             render(None, None, Path(tmp))
 
     def test_all_openings_support_playback_and_clean_capture(self):
-        self.assertEqual(len(SCENES), len({o.picture for o in SCENES}))
-        self.assertEqual(len(SCENES), len({o.title for o in SCENES}))
-        for opening in SCENES:
+        self.assertEqual(len(ARTWORK), len({o.picture for o in ARTWORK}))
+        self.assertEqual(len(ARTWORK), len({o.title for o in ARTWORK}))
+        for opening in ARTWORK:
             scene = opening.scene
             with self.subTest(scene=opening.title):
                 self.assertTrue(opening.picture.is_file())

@@ -26,9 +26,34 @@ SPECTACLES = {
     "The Great Crow": "great",
     "The Eclipse": "eclipse",
     "The Passage": "passage",
+    "The Feather": "plume",
+    "The Stillness": "still",
+    "The Inversion": "inversion",
+    "The Leviathan": "leviathan",
+    "The Awakening": "awakening",
+    "The Last Bird": "last",
+}
+ILLUSTRATIONS = {
+    "great": 9.6,
+    "eclipse": 12.6,
+    "passage": 10.4,
+    "plume": 7.8,
+    "still": 9.6,
+    "inversion": 7.8,
+    "leviathan": 23.8,
+    "awakening": 22.4,
+    "last": 30.8,
 }
 DISPLAYS = {"Window": None, "Fullscreen": "--fullscreen", "Panorama": "--span"}
 ORIGINAL_MIX = (100, 100, 100)
+
+
+def available_spectacles(calendar, exclude):
+    return [
+        title
+        for title, cue in SPECTACLES.items()
+        if cue is None or (not calendar and cue not in exclude)
+    ]
 
 
 def highlight_sample(rgb, percent):
@@ -160,6 +185,7 @@ class Scene:
     weather: str = "Persistent"
     flock: int = 2048
     spectacles: str = "Occasional"
+    exclude: frozenset[str] = frozenset()
     gentle: bool = False
     fixed: bool = False
     framing: Framing | None = None
@@ -181,6 +207,11 @@ class Scene:
             raise ValueError("Invalid seed or flock size")
         args = ["--seed", str(self.seed), "--flock", str(self.flock)]
         cue = SPECTACLES[self.spectacles]
+        if self.exclude:
+            if not self.exclude.issubset(ILLUSTRATIONS) or cue in self.exclude:
+                raise ValueError("Choose an included spectacle or Occasional.")
+            names = [name for name in ILLUSTRATIONS if name in self.exclude]
+            args.extend(["--exclude", ",".join(names)])
         if self.gentle:
             args.append("--gentle")
             cue = None
@@ -237,7 +268,16 @@ class Scene:
         return [*args, "--adaptive", "--fps", "30" if eco else "60"]
 
     def still_time(self):
-        return {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(SPECTACLES[self.spectacles], 0)
+        return ILLUSTRATIONS.get(SPECTACLES[self.spectacles], 0)
+
+    def clip_timing(self):
+        """Leave room for a long approach and the birds' return to flight."""
+        second = self.still_time()
+        if self.gentle or not second:
+            return 0, 12
+        if second > 18:
+            return round(second - 15, 1), 30
+        return 0, 24
 
     def viewfinder(self):
         front = "Clearing" if self.weather == "Persistent" else self.weather
@@ -310,6 +350,9 @@ class Scene:
             front = item["weather"].capitalize()
             if front not in FRONTS or item["flock"] not in FLOCKS:
                 raise ValueError
+            excluded = item.get("exclude", [])
+            if not isinstance(excluded, list) or len(excluded) != len(set(excluded)):
+                raise ValueError
             if item["natural"] or item["gentle"]:
                 spectacle = "None"
             else:
@@ -321,6 +364,7 @@ class Scene:
                 weather=front,
                 flock=item["flock"],
                 spectacles=spectacle,
+                exclude=frozenset(excluded),
                 fixed=item["locked"] or item["gentle"],
                 framing=Framing(*item["framing"]) if "framing" in item else None,
                 gentle=item["gentle"],

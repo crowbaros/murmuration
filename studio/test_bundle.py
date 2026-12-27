@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import bundle
-from openings import SCENES
+from openings import ARTWORK, SCENES
 from render_openings import write_scene
 
 
@@ -68,7 +68,7 @@ class ReviewFolder(unittest.TestCase):
         self.assertEqual(moved.stat().st_mode & 0o777, 0o700)
         self.assertIn("studio/scenes/README.md", paths)
         self.assertNotIn("studio/check_wayland.py", paths)
-        for item in SCENES:
+        for item in ARTWORK:
             self.assertIn(f"scenes/{item.name}.json", paths)
             self.assertIn(f"studio/scenes/{item.picture.name}", paths)
 

@@ -13,9 +13,9 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 from gallery import STYLE as GALLERY_STYLE
-from gallery import SceneDialog
+from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-from openings import SCENES
+from openings import FIGURES, SCENES
 from scene import (
     DISPLAYS,
     FLOCKS,
@@ -24,6 +24,7 @@ from scene import (
     ORIGINAL_MIX,
     SPECTACLES,
     Scene,
+    available_spectacles,
     calendar_text,
     calendar_time,
     command,
@@ -379,6 +380,7 @@ class Studio(Adw.ApplicationWindow):
         shortcuts.update_property([Gtk.AccessibleProperty.LABEL], ["Keyboard shortcuts"])
         files = Gio.Menu()
         files.append("Explore The Fjord…", "win.explore")
+        files.append("Filter spectacles…", "win.spectacles")
         files.append("Open scene…", "win.open")
         files.append("Save scene…", "win.share")
         help_menu = Gio.Menu()
@@ -388,7 +390,6 @@ class Studio(Adw.ApplicationWindow):
         header.pack_end(shortcuts)
         left = column(24)
         self.poster, self.browse, self.poster_title, self.poster_caption = landscape()
-        self.illustrate(None)
         left.append(self.poster)
         self.light = combo("Light", LIGHT)
         self.inlet = Adw.EntryRow(title="Opening in world seconds", text="383600")
@@ -413,7 +414,17 @@ class Studio(Adw.ApplicationWindow):
         )
 
         right = column(24)
+        self.exclude = frozenset()
         self.spectacles = combo("Spectacles", SPECTACLES)
+        self.spectacles.connect("notify::use-subtitle", self.describe_spectacles)
+        self.illustrate(None)
+        self.filter_button = Gtk.Button(
+            label="Filter…",
+            action_name="win.spectacles",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Choose which spectacles can appear (Ctrl+K)",
+        )
+        self.spectacles.add_suffix(self.filter_button)
         self.flock = combo("Live flock", [f"{n:,} birds" if n else "Off" for n in FLOCKS], 1)
         self.pace = combo("Pace", ["Normal", "Gentle"])
         group(right, "Flight", self.spectacles, self.flock, self.pace)
@@ -493,9 +504,11 @@ class Studio(Adw.ApplicationWindow):
         small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 480sp"))
         small.add_setter(title, "title", "Studio")
         small.add_setter(shortcuts, "visible", False)
+        small.add_setter(self.spectacles, "use-subtitle", True)
         for button, label, icon in [
             (save, "Save still", "camera-photo-symbolic"),
             (record, "Record clip", "camera-video-symbolic"),
+            (self.filter_button, "Filter spectacles", "view-list-symbolic"),
         ]:
             button.update_property([Gtk.AccessibleProperty.LABEL], [label])
             small.add_setter(button, "child", Gtk.Image(icon_name=icon))
@@ -514,6 +527,7 @@ class Studio(Adw.ApplicationWindow):
         self.drop.connect("drop", self.drop_scene)
         self.add_controller(self.drop)
         self.add_action_key("explore", "<Control>e", self.explore)
+        self.add_action_key("spectacles", "<Control>k", self.edit_spectacles)
         self.add_action_key("watch", "<Control>Return", self.watch)
         self.add_action_key("save", "<Control>s", self.save)
         self.add_action_key("record", "<Control>r", self.record)
@@ -559,6 +573,7 @@ class Studio(Adw.ApplicationWindow):
             ("Ctrl+R", "Record clip"),
             ("Ctrl+F", "Frame a fixed view"),
             ("Ctrl+E", "Explore The Fjord"),
+            ("Ctrl+K", "Filter spectacles"),
             ("Ctrl+O", "Open scene"),
             ("Ctrl+Shift+S", "Save scene"),
             ("Ctrl+Q", "Quit Studio"),
@@ -683,12 +698,40 @@ class Studio(Adw.ApplicationWindow):
         calendar = choice(self.light) == "Calendar"
         if not calendar:
             self.location = None
-        choices = list(SPECTACLES)[:2] if calendar else list(SPECTACLES)
-        if self.spectacles.get_model().get_n_items() != len(choices):
-            selected = self.spectacles.get_selected()
-            self.spectacles.set_model(Gtk.StringList.new(choices))
-            self.spectacles.set_selected(selected if selected < len(choices) else 0)
+        self.update_spectacles(choice(self.spectacles))
         self.describe()
+
+    def update_spectacles(self, selected):
+        choices = available_spectacles(choice(self.light) == "Calendar", self.exclude)
+        model = self.spectacles.get_model()
+        with self.spectacles.freeze_notify():
+            # Keep Occasional and None in place. A new model would announce
+            # a selection change and clear the illustrated opening's timing.
+            if [item.get_string() for item in model] != choices:
+                model.splice(2, model.get_n_items() - 2, choices[2:])
+            self.spectacles.set_selected(choices.index(selected) if selected in choices else 0)
+        self.describe_spectacles()
+
+    def describe_spectacles(self, *_):
+        row = self.spectacles
+        included = len(FIGURES) - len(self.exclude)
+        count = f"{included} of {len(FIGURES)}"
+        if row.get_use_subtitle():
+            # On narrow screens the combo row puts the full name below its title.
+            row.set_title(f"Spectacles · {count}" if self.exclude else "Spectacles")
+            row.set_subtitle(choice(row))
+        else:
+            row.set_title("Spectacles")
+            message = f"{count} included" if included else "All filtered out"
+            row.set_subtitle(message if self.exclude else "")
+
+    def edit_spectacles(self):
+        def apply(exclude):
+            if exclude != self.exclude:
+                self.exclude = exclude
+                self.update_spectacles(choice(self.spectacles))
+
+        SpectacleDialog(self.exclude, apply).present(self)
 
     def describe(self, *_):
         directed = SPECTACLES[choice(self.spectacles)]
@@ -723,16 +766,14 @@ class Studio(Adw.ApplicationWindow):
     def change_pace(self, *_):
         gentle = self.pace.get_selected() == 1
         if gentle:
-            self.previous = self.spectacles.get_selected(), self.fixed.get_active()
+            self.previous = choice(self.spectacles), self.fixed.get_active()
             self.spectacles.set_selected(1)
             self.fixed.set_active(True)
         else:
-            previous = self.previous[0]
-            self.spectacles.set_selected(
-                previous if previous < self.spectacles.get_model().get_n_items() else 0
-            )
+            self.update_spectacles(self.previous[0])
             self.fixed.set_active(self.previous[1])
         self.spectacles.set_sensitive(not gentle)
+        self.lookup_action("spectacles").set_enabled(not gentle)
         self.fixed.set_sensitive(not gentle)
         self.camera.set_activatable(not gentle)
         self.pace.set_subtitle("Slower, fixed view without spectacles" if gentle else "")
@@ -750,6 +791,7 @@ class Studio(Adw.ApplicationWindow):
             seed=int(self.seed.get_value()),
             flock=FLOCKS[self.flock.get_selected()],
             spectacles=choice(self.spectacles),
+            exclude=self.exclude,
             gentle=self.pace.get_selected() == 1,
             fixed=self.fixed.get_active(),
             framing=self.framing if self.fixed.get_active() else None,
@@ -770,19 +812,24 @@ class Studio(Adw.ApplicationWindow):
     def illustrate(self, opening):
         self.opening = opening
         art = self.poster.get_child()
-        self.poster_caption.set_visible(opening is not None)
-        self.poster_title.set_text(opening.title if opening else "The Fjord")
-        self.poster_title.set_css_classes(["opening-title" if opening else "world-title"])
-        if opening:
-            self.poster_caption.set_text(f"The Fjord · Picture at {opening.second:g} s")
-            art.set_filename(str(opening.picture))
-            art.set_alternative_text(opening.subject)
+        example = opening
+        if not example:
+            cue = SPECTACLES[choice(self.spectacles)]
+            example = next((item for item in FIGURES if item.name == cue), None)
+        self.poster_caption.set_visible(example is not None)
+        self.poster_title.set_text(example.title if example else "The Fjord")
+        self.poster_title.set_css_classes(["opening-title" if example else "world-title"])
+        if example:
+            subject = "Original" if opening else "Example"
+            self.poster_caption.set_text(f"The Fjord · {subject} at {example.second:g} s")
+            art.set_filename(str(example.picture))
+            art.set_alternative_text(example.subject)
         else:
             art.set_filename(str(Path(__file__).resolve().with_name("fjord.jpg")))
             art.set_alternative_text("A flock forms a great crow over the water at dusk")
 
-    def leave_opening(self, *_):
-        if self.opening:
+    def leave_opening(self, control=None, *_):
+        if self.opening or control is self.spectacles:
             self.illustrate(None)
 
     def still_time(self, scene):
@@ -810,6 +857,7 @@ class Studio(Adw.ApplicationWindow):
         natural = gentle or keep_natural
         spectacle = "None" if natural else scene.spectacles
         self.pace.set_selected(0)
+        self.exclude |= scene.exclude
         self.seed.set_value(scene.seed)
         self.flock.set_selected(FLOCKS.index(scene.flock))
         self.location = None
@@ -819,19 +867,20 @@ class Studio(Adw.ApplicationWindow):
         if scene.light == "Custom":
             self.inlet.set_text(str(scene.custom_time))
         self.weather.set_selected(1 + FRONTS.index(scene.weather))
-        self.spectacles.set_selected(list(SPECTACLES).index(spectacle))
+        self.update_spectacles(spectacle)
         self.framing = scene.framing
         self.fixed.set_active(fixed)
         self.describe_camera()
         self.dim.set_active(dim)
         self.set_highlights(min(self.highlights, scene.highlights))
         self.pace.set_selected(int(gentle))
-        kept = (gentle, fixed, dim, spectacle, self.highlights) != (
+        kept = (gentle, fixed, dim, choice(self.spectacles), self.highlights, self.exclude) != (
             scene.gentle,
             scene.fixed,
             scene.dim,
             scene.spectacles,
             scene.highlights,
+            scene.exclude,
         )
         if opening is None:
             # Match the validated settings only. A renamed file still has
@@ -909,18 +958,20 @@ class Studio(Adw.ApplicationWindow):
             offset.set_title("Seconds into flight")
             if not clip:
                 offset.set_value(self.still_time(scene))
-            elif self.opening:
-                # Place the illustrated moment halfway through the default
-                # twelve-second clip, allowing for Gentle's slower clock.
-                lead = 6 * (0.48 if scene.gentle else 1)
-                offset.set_value(max(0, round(self.opening.second - lead, 1)))
+            else:
+                start, seconds = scene.clip_timing()
+                if self.opening:
+                    # Centre the illustrated moment at either pace.
+                    lead = 6 * (0.48 if scene.gentle else 1)
+                    start = max(0, round(self.opening.second - lead, 1))
+                offset.set_value(start)
             if scene.gentle:
                 offset.set_subtitle("World seconds at Gentle pace")
             rows.append(offset)
             if clip:
                 duration = Adw.SpinRow.new_with_range(1, 30, 1)
                 duration.set_title("Clip length in seconds")
-                duration.set_value(24 if SPECTACLES[scene.spectacles] else 12)
+                duration.set_value(seconds)
                 rows.append(duration)
         controls = column(0)
         group(controls, "", *rows)

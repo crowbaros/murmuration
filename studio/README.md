@@ -26,6 +26,16 @@ The illustration shows the original direction at the time printed below its titl
 
 **Save still** and **Frame** start at the illustrated time. **Record clip** starts up to six seconds earlier in the default twelve-second clip, allowing for the slower clock at Gentle pace. Edit the timing before saving. The pictures are illustrations of the original settings. Changes to the camera, pace, light or spectacles can change the view.
 
+## Choose the spectacles
+
+Press **Ctrl+K** or choose **Filter…** beside **Spectacles**. Uncheck [the figures](scenes/README.md#nine-spectacles) you want to skip. You can use the arrow keys and Space. **Apply** keeps the selection. **Esc** leaves it as it was.
+
+Try **Long evening** with **Occasional** and uncheck **The Passage**. Watch the birds turn under the Moon about a minute in. The Great Crow still arrives in its own time. The [player](../studies/fjord/native/README.md#an-ordinary-evening) also skips unchecked figures when you press a shortcut. **All** in the filter restores the full list. **None** in the Spectacles row starts an ordinary flight with your filter still in place. Press **N** while watching to switch between ordinary and scheduled flight. Gentle keeps every spectacle off.
+
+To direct a spectacle, choose its name in the **Spectacles** row. Try **The Leviathan** at Blue hour with Fair weather. The picture shows an example. **Save still** and **Frame** start at the illustrated instant. **Record clip** offers 24 seconds for a short approach or 30 seconds around a later reveal. Calendar light follows the sky and offers only **Occasional** and **None**.
+
+The filter stays with you when browsing. Saved scenes include it. Opening someone else's scene combines both lists of skipped spectacles. If that rules out the directed figure, Studio keeps the scene's starting light and returns to **Occasional** unless you chose **None** or Gentle.
+
 ## Choose a sky
 
 Choose **March Moon** in the gallery or [watch both cameras](../studies/fjord/native/evidence/flight/2026-12-27-calendar/README.md). At six seconds, follow the thin line of birds climbing into the light.
@@ -76,7 +86,7 @@ Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in ef
 
 ## Make a local review copy
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [inlet record](../studies/fjord/native/evidence/pair/2026-12-27-inlet.json) identifies one such build.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [spectacles record](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) identifies one such build.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
@@ -84,13 +94,13 @@ cd "$RUN/The Fjord"
 ./Studio scenes/march-moon.json
 ```
 
-The folder holds Studio, the checked native pair with notices, six replayed scene files, pictures and their credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
+The folder holds Studio, the checked native pair with notices, the six openings and nine directed spectacles as replayed scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
 Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.
 
 ## Checks
 
-Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks each illustrated opening, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
+Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
 
 To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with FFmpeg, libx264 and ffprobe available. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
@@ -102,7 +112,7 @@ With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack 
 
 ## Artwork
 
-See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and six illustrations. The [build record](../studies/fjord/native/evidence/pair/2026-12-27-inlet.json) identifies the player and pack. To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and fifteen illustrations. The [build record](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) identifies the player and pack. To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
 
 ```sh
 python3 -B render_openings.py "$PLAYER" "$PACK" "$RUN/openings"

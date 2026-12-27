@@ -221,6 +221,37 @@ def check_changing(player, pack, root):
     print("Changing weather matches four pictures with the original inlet wind and steering")
 
 
+def check_exclusions(player, pack, root):
+    def run(args):
+        return subprocess.check_output(command(player, pack, args), timeout=120)
+
+    # Long evening opens beneath the Moon. Remove just the corridor. A
+    # second, local exclusion must leave the original file and clock alone.
+    opening = Scene(light="Custom", custom_time=165939, weather="Changing")
+    filtered = replace(opening, exclude=frozenset({"passage"}))
+    path = root / "without the passage.json"
+    data = run(filtered.opening())
+    path.write_bytes(data)
+    assert Scene.from_opening(data) == filtered
+    merged = run(["scene", "--replay", str(path), "--exclude", "passage,last"])
+    assert Scene.from_opening(merged) == replace(filtered, exclude=frozenset({"passage", "last"}))
+    sample = ["record", "--size", "640x360", "--sample-at", "0,14,18,21,27"]
+    normal = run([*sample, *opening.arguments(), "--natural"])
+    assert len(normal) == 640 * 360 * 4 * 5
+    assert run([*sample, "--replay", str(path), "--exclude", "last"]) == normal
+    assert run([*sample, *opening.arguments(), "--exclude", "last"]) != normal
+    assert path.read_bytes() == data
+
+    # The camera used to drop the Moon during the approach to a skipped
+    # Stillness. The flock, steering time and camera must all match.
+    opening = replace(opening, custom_time=166356)
+    sample = ["record", "--size", "360x640", "--sample-at", "0,7,12,20,28"]
+    normal = run([*sample, *opening.arguments(), "--natural"])
+    assert len(normal) == 360 * 640 * 4 * 5
+    assert run([*sample, *opening.arguments(), "--exclude", "still"]) == normal
+    print("Saved and local filters skip the right flight, including the approach to the Moon")
+
+
 def check_encoder(player, pack, root):
     destination = root / "flight clip.mp4"
     args = ["record", "--size", "320x180", "--frames", "1", "--mp4", str(destination)]
@@ -302,5 +333,6 @@ if __name__ == "__main__":
         check_highlights(options.player, options.pack, Path(folder))
         check_passage_light(options.player, options.pack)
         check_changing(options.player, options.pack, Path(folder))
+        check_exclusions(options.player, options.pack, Path(folder))
         check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from scene import Framing, Scene
+from scene import ILLUSTRATIONS, SPECTACLES, Framing, Scene
 
 
 @dataclass(frozen=True)
@@ -70,3 +70,29 @@ SCENES = (
         Scene(light="Custom", custom_time=165900, weather="Changing"),
     ),
 )
+
+
+def spectacle(title, subject, light, weather):
+    cue = SPECTACLES[title]
+    return Opening(
+        title,
+        subject,
+        cue,
+        ILLUSTRATIONS[cue],
+        Scene(light=light, weather=weather, spectacles=title),
+    )
+
+
+FIGURES = (
+    spectacle("The Great Crow", "A crow as wide as the valley", "Last light", "Clearing"),
+    spectacle("The Eclipse", "The flock crosses the Moon", "Moonlight", "Fair"),
+    spectacle("The Passage", "A corridor opens in the flock", "Blue hour", "Clearing"),
+    spectacle("The Feather", "Birds trace the barbs of a feather", "Sunset", "Clearing"),
+    spectacle("The Stillness", "One crow flies through a suspended flock", "Blue hour", "Fair"),
+    spectacle("The Inversion", "A reflection lifts from the water", "Last light", "Clearing"),
+    spectacle("The Leviathan", "A whale rises through the mist", "Blue hour", "Fair"),
+    spectacle("The Awakening", "The flock turns towards you", "Sunset", "Clearing"),
+    spectacle("The Last Bird", "The Witness leaves the ledge", "Blue hour", "Clearing"),
+)
+
+ARTWORK = SCENES + FIGURES

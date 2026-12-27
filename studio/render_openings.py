@@ -5,7 +5,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-from openings import SCENES
+from openings import ARTWORK
 from scene import Scene
 
 
@@ -27,7 +27,7 @@ def render(player, pack, folder):
     folder.mkdir(mode=0o700)
     native = [player.absolute(), "--pack", pack.absolute()]
     sums = []
-    for item in SCENES:
+    for item in ARTWORK:
         path = write_scene(native, item, folder)
         still = path.with_suffix(".png")
         subprocess.run(

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openings import SCENES
+from openings import ARTWORK
 from render_openings import write_scene
 
 HERE = Path(__file__).resolve().parent
@@ -26,7 +26,8 @@ The Fjord
 
 Run ./Studio under Wayland. To open a scene, drop it on the window
 or run ./Studio scenes/march-moon.json. No flight starts until Watch.
-Use Ctrl+E to explore the six openings. Esc returns from the flight.
+Use Ctrl+E to explore the six openings. Press Ctrl+K to choose which
+of the nine spectacles can appear. Esc returns from the flight.
 Try Long evening and look up at the Moon about a minute in.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.
@@ -68,9 +69,9 @@ def add_studio(output):
         shutil.copyfile(HERE / name, studio / name)
     pics = studio / "scenes"
     pics.mkdir()
-    for item in SCENES:
+    for item in ARTWORK:
         shutil.copyfile(item.picture, pics / item.picture.name)
-    pins = "".join(f"{digest(pics / i.picture.name)}  {i.picture.name}\n" for i in SCENES)
+    pins = "".join(f"{digest(pics / i.picture.name)}  {i.picture.name}\n" for i in ARTWORK)
     if pins != (HERE / "scenes/SHA256SUMS").read_text():
         raise ValueError("opening picture changed")
     shutil.copyfile(HERE / "scenes/README.md", pics / "README.md")
@@ -81,7 +82,7 @@ def add_scenes(output):
     scenes = output / "scenes"
     scenes.mkdir()
     player = output / "player/fjord"
-    for item in SCENES:
+    for item in ARTWORK:
         write_scene([player], item, scenes)
 
 
