@@ -19,7 +19,7 @@ The [15 December comparison](studies/fjord/trial/2026-12-15/README.md) and [16�
 | CrowbarOS | Installation, idle policy, accessibility settings, power, Agent consent, authentication and the return to the desktop |
 | Other Wayland desktops | Their own activation, idle and lock policy. Standalone playback works independently of a desktop adapter. |
 
-[Studio](studio/README.md) is a separate Python 3 launcher using PyGObject, GTK 4.16+ and libadwaita 1.6+. It directs one native player through the command-line options for `watch`, `still`, `record` and `scene`. During startup it keeps Cancel available until `--stats` reports the first frame submission. Rendering belongs to the player. Authentication, locking and idle policy stay with the desktop.
+[Studio](studio/README.md) is a separate Python 3 launcher using PyGObject, GTK 4.16+ and libadwaita 1.6+. It directs one native player through the command-line options for `watch`, `still`, `record` and `scene`. Studio keeps Cancel available until `--ready` signals the first frame submission. One short line on standard error serves all panels. The launcher needs no periodic timing reports during playback. Rendering belongs to the player. Authentication, locking and idle policy stay with the desktop.
 
 Murmuration runs as an ordinary client. The simulation must have a useful standalone entry point and a repeatable benchmark without a running CrowbarOS session. Keep desktop policy outside the engine. Keep graphics libraries out of Fulcrum.
 
@@ -155,7 +155,9 @@ The [flight director](studies/fjord/source/river/currents.mjs) applies individua
 
 The standalone player applies the [SDR highlight limit](studies/fjord/native/README.md#limit-highlights) to the final picture before surface conversion or encoding. A scene can lower the local limit. It cannot raise it. The desktop owns monitor settings and colour management.
 
-For a [Studio capture](studio/README.md), the offset is measured in world seconds from the opening. The [player](studies/fjord/native/src/flight.rs) samples the opening on the birds’ clock, including the first shutter exposure and any suspension during The Stillness. It then integrates the same wind, steering, roll and wingbeats as a continuous recording. The lead-in is limited to two minutes and only available offline. Ordinary playback still starts with a fresh bank.
+During a [Studio flight](studio/README.md#keep-a-picture-while-watching), the player retains a handle to the last picture submitted for each view. A paused crop magnifies the chosen view across the whole canvas before splitting it across panels. The crop leaves world time, steering and the camera settings alone. Resuming clears it. On **F12** the player ends playback before reading back the selected texture and applying the same highlight limit. The private output descriptor carries one PNG to Studio. Studio owns the preview and the choice of destination. Dismissal with Escape leaves the descriptor empty. Idle playback has no capture channel.
+
+For a [Studio capture](studio/README.md#save-a-still-or-a-clip), the offset is measured in world seconds from the opening. The [player](studies/fjord/native/src/flight.rs) samples the opening on the birds’ clock, including the first shutter exposure and any suspension during The Stillness. It then integrates the same wind, steering, roll and wingbeats as a continuous recording. The lead-in is limited to two minutes and only available offline. Ordinary playback still starts with a fresh bank.
 
 For a [clip](studies/fjord/native/src/movie.rs), the player pipes its own RGBA frames to a local FFmpeg process at a fixed rate. It waits for the encoder to finish the silent MP4. Studio follows progress on standard error and replaces the destination only after a successful export. Cancel stops the player and its encoder. Playback, PNG capture and scene sharing work without FFmpeg.
 

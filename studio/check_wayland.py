@@ -197,6 +197,145 @@ def screen_controls(app, studio, options, until, real):
         sway(f"output {right} enable transform normal pos 1920 0")
 
 
+def snapshot_controls(app, studio, options, root, until, real):
+    from openings import SCENES
+
+    Gio, GLib = studio["Gio"], studio["GLib"]
+    window = studio["Studio"](
+        app, SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    )
+    window.present()
+    until(lambda: window.get_mapped() and window.get_width() > 0)
+    window.apply_opening(SCENES[0].scene, SCENES[0])
+    window.display_mode.set_selected(2)
+    window.set_highlights(61)
+    window.paused.set_active(True)
+    initial = window.scene()
+    target = root / "Last <light>.PNG"
+    target.write_bytes(b"previous")
+    picker = Mock()
+
+    def choose_file(dialog, path=None):
+        with (
+            patch.object(studio["Gtk"], "FileDialog", return_value=picker),
+            patch.object(GLib, "get_user_special_dir", return_value=None),
+        ):
+            dialog.save.emit("clicked")
+        assert picker.set_initial_folder.called, "missing default folder without Pictures"
+        assert picker.set_initial_folder.call_args.args[0].get_path() == str(root)
+        parent, cancel, complete = picker.save.call_args.args
+        assert parent == window and not cancel.is_cancelled() and not dialog.get_can_close()
+        assert not dialog.discard.get_sensitive() and not dialog.save.get_sensitive()
+        if path:
+            picker.save_finish.side_effect = None
+            picker.save_finish.return_value = Gio.File.new_for_path(str(path))
+        else:
+            picker.save_finish.side_effect = GLib.Error.new_literal(
+                studio["Gtk"].dialog_error_quark(), "Cancelled", studio["Gtk"].DialogError.DISMISSED
+            )
+        complete(picker, None)
+
+    def review():
+        until(
+            lambda: window.get_mapped() and window.process is None and window.get_visible_dialog(),
+            timeout=30,
+        )
+        dialog = window.get_visible_dialog()
+        assert isinstance(dialog, studio["SnapshotDialog"])
+        until(lambda: dialog.save.get_sensitive() and dialog.preview.get_paintable())
+        assert dialog.note.get_text() == dialog.caption and window.scene() == initial
+        assert not dialog.picture.closed
+        assert os.fstat(dialog.picture.fileno()).st_nlink == 0
+        return dialog
+
+    try:
+        if real.player:
+            window.watch()
+            until(lambda: not window.get_visible() and panorama(), timeout=30)
+            subprocess.run(["swaymsg", "-q", "focus output HEADLESS-2"], check=True, timeout=4)
+
+            def right():
+                frame = subprocess.check_output(
+                    ["grim", "-t", "ppm", "-o", "HEADLESS-2", "-"], timeout=5
+                )
+                return frame.split(b"\n", 3)[-1]
+
+            until(lambda: any(right()), timeout=6)
+            expected = right()
+            subprocess.run(["wtype", "-s", "170", "-k", "F12"], check=True, timeout=4)
+        else:
+            with patch.dict(os.environ, RETURN_PICTURE="valid"):
+                window.watch()
+        dialog = review()
+        if real.player:
+            assert dialog.caption == "1440 × 900 · PNG"
+        window.lookup_action("watch").activate(None)
+        assert window.process is None
+        choose_file(dialog)
+        assert dialog.save.get_sensitive() and not dialog.note.has_css_class("error")
+        choose_file(dialog, target.with_suffix(".jpg"))
+        assert dialog.save.get_sensitive() and dialog.note.has_css_class("error")
+        impossible = root / "not-a-file.png"
+        impossible.mkdir()
+        choose_file(dialog, impossible)
+        until(lambda: dialog.save.get_sensitive())
+        assert dialog.note.has_css_class("error") and target.read_bytes() == b"previous"
+        assert impossible.is_dir() and not list(root.glob(".fjord-still-*"))
+        choose_file(dialog, target)
+        until(lambda: dialog.picture.closed and not window.get_visible_dialog())
+        assert not list(root.glob(".fjord-still-*"))
+        assert target.stat().st_mode & 0o777 == 0o600
+        if real.player:
+            rgb = subprocess.check_output(
+                ["ffmpeg", "-v", "error", "-i", target, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                timeout=10,
+            )
+            assert rgb == expected
+            print("F12 returned from a native flight and saved the focused panel pixel for pixel")
+        else:
+            assert target.read_bytes() == (root / "sample.png").read_bytes()
+            with patch.dict(os.environ, RETURN_PICTURE="valid"):
+                window.watch()
+            again = review()
+            again.discard.emit("clicked")
+            until(lambda: again.picture.closed and not window.get_visible_dialog())
+            with patch.dict(os.environ, RETURN_PICTURE="truncated"):
+                window.watch()
+            until(lambda: window.process is None and window.get_visible_dialog())
+            broken = window.get_visible_dialog()
+            until(lambda: broken.note.has_css_class("error"))
+            assert broken.discard.get_sensitive() and not broken.save.get_sensitive()
+            broken.discard.emit("clicked")
+            until(lambda: broken.picture.closed and not window.get_visible_dialog())
+            with patch.dict(os.environ, RETURN_PICTURE="crash"):
+                window.watch()
+            until(lambda: window.process is None and window.get_visible_dialog())
+            failed = window.get_visible_dialog()
+            assert failed.get_heading() == "The Fjord stopped"
+            assert failed.get_body() == "Check the player, pack and Vulkan driver."
+            failed.force_close()
+            until(lambda: not window.get_visible_dialog())
+            with patch.dict(os.environ, RETURN_PICTURE="bad"):
+                window.watch()
+            until(
+                lambda: (
+                    window.get_mapped() and window.process is None and window.get_visible_dialog()
+                )
+            )
+            assert window.get_visible_dialog().get_heading() == "Could not finish"
+            window.get_visible_dialog().force_close()
+            until(lambda: not window.get_visible_dialog())
+            assert target.read_bytes() == (root / "sample.png").read_bytes()
+            print(
+                "F12 retries a failed destination, cancels, discards and rejects a broken picture"
+            )
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
 def reflow_controls(app, studio, options, until):
     from openings import SCENES
 
@@ -658,7 +797,7 @@ def calendar_controls(window, studio, until):
     assert window.scene() == private
     failed = Mock()
     failed.get_stdin_pipe.return_value.write_all.side_effect = studio["GLib"].Error("Pipe closed")
-    with patch.object(studio["Gio"].Subprocess, "new", return_value=failed):
+    with patch.object(studio["Gio"].SubprocessLauncher, "spawnv", return_value=failed):
         window.watch()
     failed.force_exit.assert_called_once()
     failed.wait_async.assert_called_once()
@@ -1073,6 +1212,8 @@ if sys.argv[1] == '--list-screens':
         time.sleep(12)
     print("unavailable")
     sys.exit(0)
+if sys.argv[1] == 'watch':
+    assert '--stats' not in sys.argv and '--ready' in sys.argv and '--snapshot' in sys.argv
 if '--audio' in sys.argv:
     assert sys.argv[1] == 'watch' and sys.argv[sys.argv.index('--mix') + 1] == '30,30,100'
     print("Environmental aud", file=sys.stderr, end="", flush=True)
@@ -1111,13 +1252,22 @@ elif sys.argv[1] == 'record':
     if mode == 'cancel':
         time.sleep(10)
     print(f'recorded={total} total={total}', file=sys.stderr, flush=True)
+elif sys.argv[1] == 'watch' and os.getenv('RETURN_PICTURE'):
+    assert '--snapshot' in sys.argv and '--output' not in sys.argv
+    print("ready", file=sys.stderr, flush=True)
+    image = Path.home().joinpath("sample.png").read_bytes()
+    mode = os.environ['RETURN_PICTURE']
+    if mode == 'crash':
+        sys.stdout.buffer.write(image)
+        sys.exit(1)
+    sys.stdout.buffer.write({'valid': image, 'truncated': image[:24], 'bad': b'broken'}[mode])
 elif '--paused' in sys.argv:
     print("initializing", file=sys.stderr, flush=True)
     time.sleep(4)
 else:
-    print("panel=0 fra", file=sys.stderr, end="", flush=True)
+    print("not ready\nrea", file=sys.stderr, end="", flush=True)
     time.sleep(0.04)
-    print("me=1 time=10.0", file=sys.stderr, flush=True)
+    print("dy", file=sys.stderr, flush=True)
 time.sleep(0.3)
 """)
         player.chmod(0o700)
@@ -1143,6 +1293,7 @@ time.sleep(0.3)
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
         screen_controls(app, studio, options, until, real)
+        snapshot_controls(app, studio, options, root, until, real)
         reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
         spectacle_controls(app, studio, options, until)
@@ -1289,7 +1440,7 @@ time.sleep(0.3)
         window.process = failed
         window.progress = spinner = Mock()
         staging = studio["Destination"](settings, path)
-        window.finished(failed, None, ("still", staging))
+        window.finished(failed, None, ("still", staging, None))
         spinner.force_close.assert_called_once()
         assert not Path(staging.folder.name).exists() and not window.progress
         assert window.get_visible_dialog().get_heading() == "Could not finish"

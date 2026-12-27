@@ -28,6 +28,9 @@ Run ./Studio under Wayland. To open a scene, drop it on the window
 or run ./Studio scenes/march-moon.json. No flight starts until Watch.
 Use Ctrl+E to explore the six openings. Press Ctrl+K to choose which
 of the nine spectacles can appear. Esc returns from the flight.
+F12 returns with the current picture to save or discard. Press Space
+first to pause. Zoom with Page Up or Page Down, move with Shift and
+an arrow, then press F12. Home restores the original view.
 Choose Panorama or Mirror under Display, then Screens… to leave a
 screen black. Window and Fullscreen ignore that selection.
 Try Long evening and look up at the Moon about a minute in.
@@ -35,9 +38,9 @@ Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.
 
 Requires Linux, a Vulkan driver, Wayland, Python 3.10+, PyGObject,
-GTK 4.16+, libadwaita 1.6+ and GNU sha256sum. Sound uses PipeWire
-and pw-cat. Silent MP4 capture uses FFmpeg with libx264. These
-programs come from the host.
+GTK 4.16+, libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection
+bindings and GNU sha256sum. Sound uses PipeWire and pw-cat. Silent
+MP4 capture uses FFmpeg with libx264. These come from the host.
 
 Each launch checks the included files for accidental changes. Keep
 personal captures and new scenes outside this folder. The checksums
@@ -63,6 +66,7 @@ def add_studio(output):
     for name in (
         "murmuration-studio",
         "scene.py",
+        "snapshot.py",
         "viewfinder.py",
         "display_layout.py",
         "displays.py",

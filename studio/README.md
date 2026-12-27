@@ -1,14 +1,14 @@
 # Murmuration Studio
 
-Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.10+, PyGObject, GTK 4.16+ and libadwaita 1.6+. Studio looks for [the native player](../studies/fjord/native/README.md) as `fjord` on PATH and uses the matching pack beside it. Use the player and [offline pack](../studies/fjord/native/README.md#offline-fjord-packs) built from this revision. Set `PLAYER` and `PACK` to their respective paths to choose them explicitly. Optional sound requires PipeWire and `pw-cat`.
+Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.10+, PyGObject, GTK 4.16+, libadwaita 1.6+ and the GioUnix and GdkPixbuf 2.0 introspection bindings. Studio looks for [the native player](../studies/fjord/native/README.md) as `fjord` on PATH and uses the matching pack beside it. Use the player and [offline pack](../studies/fjord/native/README.md#offline-fjord-packs) built from this revision. Set `PLAYER` and `PACK` to their respective paths to choose them explicitly. Optional sound requires PipeWire and `pw-cat`.
 
 ```sh
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot.py), [viewfinder.py](viewfinder.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
-- **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
+- **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio shows the keys. Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
 - Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). **Changing** follows the flight’s clock. Return to the same opening to see the rain pass and water run off the rocks again. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
@@ -63,7 +63,7 @@ Under **Playback → Display**, choose **Panorama** to extend the view across th
 - **Panorama** uses the positions, gaps and scale set by the compositor. Only checked screens contribute to the frame.
 - **Mirror** fits the whole film on every checked screen, adding black bars where needed. The [player](../studies/fjord/native/README.md#compose) takes the film size from the checked screen with the most pixels. The wider screen wins a tie.
 - Uncheck a screen to leave it black. New screens stay black with a selection in effect. **Use all** includes newly connected displays. At least one connected screen must be selected.
-- **Window** and **Fullscreen** ignore this selection. Returning to Panorama or Mirror restores it. The screen names stay local to this Studio session, including when you open or save a scene. Stills and clips use their own 16∶9 canvas.
+- **Window** and **Fullscreen** ignore this selection. Returning to Panorama or Mirror restores it. The screen names stay local to this Studio session, including when you open or save a scene. The **Save still** and **Record clip** commands use their own 16∶9 canvas.
 
 The map updates when you move, rotate or reconnect a screen. It uses the desktop layout and asks the player for each screen’s pixel size. If the sizes are unavailable the diagram is approximate. Individual choices require distinct Wayland connector names. While watching, press **Esc** from any screen to return. A black window does not lock the screen or turn off a display.
 
@@ -86,6 +86,16 @@ Choose **Limit…** beside **Dim light**. Move the slider and watch the sky betw
 Choose **Mix** beside **Sound**. Try **Shore** to bring the water forward or **Flight** to hear the nearest wingbeats. [Compare the two mixes](../studies/fjord/native/evidence/sound/2026-12-27-mix/README.md) as the bird glides. Change any level from 0 to 100% or choose **Original** to restore all three. **Apply** keeps the mix for this Studio session. Turn on **Sound** when you want to hear it.
 
 While watching, **F2** mutes or resumes the mix. Press **−** to lower the volume or **+** to bring it back up. **Space** pauses both picture and sound. The next flight starts at the levels you set in Studio. Opening a scene leaves those levels and your Sound switch alone. If the [player](../studies/fjord/native/README.md#listen-from-shore) cannot play sound, the picture continues and Studio lets you know when you return.
+
+## Keep a picture while watching
+
+Press **F12** when you see something you want to keep. The flight ends and Studio shows the picture and its pixel size. Choose **Save As…** and a local filename ending in `.png`. If you cancel the file chooser or the write fails, you can still choose another name. **Discard** or **Esc** in the preview lets the picture go.
+
+For a precise choice, pause with **Space** first. The [player](../studies/fjord/native/README.md#keep-the-picture-on-screen) returns the last picture it submitted, which can be ahead of the screen. You can do this any time, including after a change of camera or a long visit with Persistent weather. The flight saves its usual weather checkpoint.
+
+To frame a detail, press **Space**. Use **Page Up** to zoom in, **Page Down** to pull back and **Shift** with the arrow keys to move around. Try following the leading bird in a turn. The closest view doubles its size. **Home** restores the view you paused on. **F12** keeps the new picture. Resuming with **Space** leaves the original camera in place.
+
+In **Panorama**, focus the screen you want to keep. **Mirror** saves the latest shared picture without black bars. An unchecked screen ignores F12. The PNG keeps the detail and highlight limit you saw. It contains only the artwork. Studio holds the preview in a private temporary file until you save or discard it.
 
 ## Save a still or a clip
 
@@ -121,9 +131,9 @@ Playback still needs the host libraries and driver listed above. The folder is f
 
 ## Checks
 
-Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
+Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, retries after a failed F12 save, sound presets, missing audio service, window return and file handling.
 
-To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks the pixels of a mirrored flight with one screen black and dismisses it from that screen. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
+To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
