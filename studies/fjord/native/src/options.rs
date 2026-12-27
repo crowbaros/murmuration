@@ -100,6 +100,12 @@ pub struct Options {
         help = "Press F12 to end an interactive flight and write its picture as PNG to stdout"
     )]
     pub snapshot: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["idle", "stats"],
+        help = "Print ready once on standard error after the first interactive picture"
+    )]
+    pub ready: bool,
     #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Open a Studio scene or study bookmark, optionally shifted in world seconds by --at")]
     pub replay: Option<PathBuf>,
     #[arg(skip)]
@@ -495,6 +501,7 @@ impl Options {
                     && !self.multi_output()
                     && !self.idle
                     && !self.snapshot
+                    && !self.ready
                     && !self.audio
                     && !self.paused
                     && self.timings.is_none()),
@@ -937,6 +944,26 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+
+    #[test]
+    fn ready_is_only_for_interactive_launchers() {
+        let accepts = |args: &[&str]| {
+            Options::try_parse_from(["fjord"].iter().chain(args))
+                .is_ok_and(|options| options.check().is_ok())
+        };
+        assert!(accepts(&["watch", "--ready", "--paused"]));
+        assert!(accepts(&["--snapshot", "--ready", "--state", "inlet"]));
+        for arg in [
+            "--stats", "--idle", "record", "still", "bench", "track", "inspect", "scene",
+        ] {
+            assert!(!accepts(&[arg, "--ready"]));
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--ready"])
+                .is_err()
+        );
     }
 
     #[test]

@@ -349,6 +349,8 @@ The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening
 
 ### Keep the picture on screen
 
+Launchers can add `--ready` to an interactive flight. The player writes one line, `ready`, on standard error after submitting the first picture on any lit panel. The launcher can then hide its controls. This says nothing about physical scanout. For recurring frame reports use `--stats` instead. Idle and desktop playback cannot request this notification.
+
 Start an interactive flight with `--snapshot`. Press **F12** to end the flight and send one clean SDR PNG to standard output. Press **Esc** to finish without sending an image. The normal [weather checkpoint](#persistent-weather-and-clock) still applies. The shortcut is off unless requested and unavailable in idle or desktop sessions.
 
 In Bash, use a new filename and keep only a nonempty result. The shell opens the file before the player starts.

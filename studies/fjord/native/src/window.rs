@@ -17,7 +17,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use std::{
-    io::{self, IsTerminal},
+    io::{self, IsTerminal, Write},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -571,6 +571,11 @@ impl Player {
             self.renderer.queue.present(image);
             let now = Instant::now();
             peer.frames = id.frame;
+            if std::mem::take(&mut self.options.ready) {
+                // One short line across all panels. Keep the render loop
+                // independent of the launcher after it hides its window.
+                let _ = writeln!(io::stderr().lock(), "ready");
+            }
             if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
                 eprintln!(
                     "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",

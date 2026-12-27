@@ -112,6 +112,57 @@ def exercise(binary, pack, root, env):
 
     sway(f"output {left} mode 1024x576@60Hz scale 1 pos 0 0")
     sway(f"output {right} mode 1024x768@75Hz scale 1 pos 1024 0")
+    # Studio needs to know when to hide its window. After that the launcher
+    # may be busy. Keep its small status pipe unread until after dismissal.
+    with tempfile.TemporaryFile() as still:
+        player = subprocess.Popen(
+            [
+                binary,
+                "watch",
+                "--pack",
+                pack,
+                "--ready",
+                "--snapshot",
+                "--paused",
+                "--natural",
+                "--moment",
+                "383600",
+                "--mirror",
+                "--size",
+                "1024x576",
+            ],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=still,
+            stderr=subprocess.PIPE,
+            pipesize=4096,
+        )
+        try:
+
+            def showing():
+                if player.poll() is not None:
+                    raise AssertionError(player.stderr.read()[-300:])
+                return any(pixels(left)) and any(pixels(right))
+
+            wait(showing, "no picture with a quiet launcher", timeout=30)
+            sway(f"focus output {right}")
+            # 128 changes can fill a small pipe with status messages. The
+            # picture stays paused and at the same brightness throughout.
+            changes = ["-k", "Down", "-k", "Up"] * 64
+            command("wtype", "-s", "150", *changes, "-s", "150", "-k", "F12")
+            assert player.wait(timeout=8) == 0
+            lines = player.stderr.read().splitlines()
+            assert lines.count(b"ready") == 1
+            assert not any(
+                row.startswith((b"panel=", b"paused=", b"exit ")) for row in lines
+            )
+            still.seek(0)
+            assert decode(still.read())
+            print("One readiness report across both screens, even with a busy launcher")
+        finally:
+            stop(player)
+            player.stderr.close()
+
     with watch("--snapshot", "--mirror", "--size", "1024x576") as (_, finish):
         wait(lambda: any(pixels(left)), "missing mirror")
         first = pixels(left)
