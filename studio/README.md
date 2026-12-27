@@ -174,6 +174,8 @@ Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in ef
 
 ## Make a local review copy
 
+The [tested standalone player](../studies/fjord/native/evidence/pair/2026-12-27-idle.json) supports all twelve openings, nine spectacles and idle preview. See the [checks with the Void build](../studies/fjord/native/evidence/pair/2026-12-27-idle-void.md) for the tested revisions and archives.
+
 Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks that the player offers the mouse movement option for [idle preview](#preview-idle-playback). Older players can replay every opening and still lack that option.
 
 ```sh
