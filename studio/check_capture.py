@@ -168,6 +168,43 @@ def check_highlights(player, pack, root):
     print("The highlight example matches replay, PNG, shutter, split and single-panel captures")
 
 
+def check_passage_light(player, pack):
+    # Long evening at 00:57 from shore. Look through the corridor, below
+    # the actual Moon. Use a percentile to tolerate individual wing edges.
+    def upper_blue(start, natural=False, light="Custom", weather="Changing"):
+        scene = Scene(light=light, custom_time=start, weather=weather, fixed=True)
+        if natural:
+            scene = replace(scene, spectacles="None")
+        args = [
+            "record",
+            *scene.arguments(),
+            "--size",
+            "1280x720",
+            "--frames",
+            "1",
+            "--at",
+            "57",
+            "--from-launch",
+        ]
+        image = subprocess.check_output(command(player, pack, args), timeout=120)
+        assert len(image) == 1280 * 720 * 4
+        gap = sorted(
+            image[(y * 1280 + x) * 4 + 2] for y in range(408, 504) for x in range(476, 618)
+        )
+        return gap[len(gap) * 99 // 100]
+
+    base = upper_blue(165900, natural=True)
+    night = upper_blue(165900)
+    assert base + 5 < night < base + 65, f"Moonlit gap went from {base} to {night}"
+    assert upper_blue(117563) < night, "Rain should soften the opening"
+    assert upper_blue(1132) > 200, "Lost the sunlit opening by day"
+    # 18 March at 17:03:51 UTC. The calendar Sun is above the right ridge.
+    fair = upper_blue(6627774, light="Calendar", weather="Fair")
+    rain = upper_blue(6627774, light="Calendar", weather="Rain")
+    assert rain < 180 and rain < fair < 225, f"Second sun in the gap ({fair}, rain {rain})"
+    print(f"The moonlit gap rises from {base} to {night} blue levels during the Passage")
+
+
 def check_changing(player, pack, root):
     scene = Scene(light="Custom", custom_time=165840, weather="Changing", spectacles="None")
     path = root / "inlet.json"
@@ -263,6 +300,7 @@ if __name__ == "__main__":
             check(options.player, options.pack, Path(folder), fixed)
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
+        check_passage_light(options.player, options.pack)
         check_changing(options.player, options.pack, Path(folder))
         check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

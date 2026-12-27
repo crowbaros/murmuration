@@ -724,9 +724,13 @@ function score(t, width, height, options = {}) {
     const { motif, at, visitor, seed } = event
     if (motif === 'passage' && Math.abs(t - at) < 16) {
       gate = { seed, time: t - at, locked: !!options.locked }
+      // Give the water, mist and passing wings one change of light. At
+      // night only scattered skylight and the visible Moon can fill the gap.
+      const day = calendar ? 0.14 + 0.36 * sky.sun : 1
+      const light = mix(day, 0.046 + 0.211 * sky.moon, ease(0.32, 0.89, sky.night))
       shaft = [
         hill(t - at, -10, -2.7, 3.8, 12.1),
-        hill(t - at, -5.8, 1.63, 6.3, 15.8),
+        light * hill(t - at, -5.8, 1.63, 6.3, 15.8),
         t - at,
         random(seed, 826)(),
       ]

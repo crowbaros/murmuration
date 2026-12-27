@@ -154,8 +154,9 @@ vec3 reflection(vec2 p, vec3 c, vec2 slope, float h, float coastShadow) {
         float z = bell(x / (.064 + .479 * h));
         float rim = bell((x + 2.68 * slope.x) / (.011 + .192 * h));
         float sparks = smoothstep(-.002, .032, slope.y + .002 - .067 * h);
-        float path = .182 * z + rim * (.134 + .728 * sparks * sparks);
-        vec3 tint = mix(vec3(.989, .641, .38), vec3(.418, .632, .958), smoothstep(.32, .89, night));
+        float cool = smoothstep(.32, .89, night);
+        float path = .182 * z + rim * (.134 + .728 * sparks * sparks) * passageSun(cool);
+        vec3 tint = mix(vec3(.989, .641, .38), vec3(.579, .733, .928), cool);
         c += tint * uShaft.y * path * (.718 + .396 * reach);
     }
     float trace = rings(p, slope);

@@ -154,6 +154,16 @@ test('a solar transit changes daylight without summoning a flock or drawing a se
   assert.equal(previous, 0)
 })
 
+test('a calendar Passage leaves the direct light to the Sun above the ridge', () => {
+  const t = utc('2026-03-18T17:03:51')
+  const { uShaft, uSun, uSolarDisc } = picture(t).common
+  assert.ok(uSolarDisc[3] > 0.9 && uSun[0] > 0.2 && uSun[1] < 0.35)
+  assert.ok(uShaft[1] > 0.2 && uShaft[1] < 0.6)
+  const rain = picture(t, { weather: { ...weather, rain: 1 } }).common
+  assert.ok(rain.uShaft[1] > 0 && rain.uShaft[1] < 0.5 * uShaft[1])
+  assert.deepEqual(picture(t, { locked: true }, 608).common.uShaft, uShaft)
+})
+
 test('the calendar releases a scheduled Eclipse and keeps time through the Stillness', () => {
   const t = 3293.355
   const authored = score(t, 1920, 1080)

@@ -133,12 +133,17 @@ vec2 afternoon(vec2 p) {
     return vec2(lamp, shaft) * clear;
 }
 
+// Only the imagined daylight can put a low sun in the opening. Both the
+// Moon and the calendar Sun already cast their own glints across the water.
+float passageSun(float cool) {
+    return uSolarDisc.x > 0. ? 0. : 1. - cool;
+}
 vec3 passageLight(vec3 c, vec2 p, float depth, float land) {
     if (uShaft.x + uShaft.y < .0001) return c;
     float after = uShaft.y;
     float near = land * (1. - smoothstep(115., 1140., depth));
     float cool = smoothstep(.32, .89, uLight.y);
-    vec3 flame = mix(vec3(1., .568, .262), vec3(.387, .618, 1.), cool);
+    vec3 flame = mix(vec3(1., .568, .262), vec3(.579, .733, .928), cool);
     vec2 d = p - vec2(-.142 + .038 * (uShaft.w - .5), .617);
     float haze = ellipse(d / vec2(.462, .224));
     float cloud = ellipse((d + vec2(.08, -.064)) / vec2(.323, .066));
@@ -151,7 +156,7 @@ vec3 passageLight(vec3 c, vec2 p, float depth, float land) {
     float light = after * (1. - .23 * uLight.z) * (1. - .91 * near);
     c *= 1. - (.109 - .072 * haze) * uShaft.x;
     c += flame * light * (.145 * haze + .112 * cloud + .142 * reach + .298 * pillar);
-    c += mix(vec3(1., .901, .756), flame, cool) * light * .392 * sun;
+    c += mix(vec3(1., .901, .756), flame, cool) * light * .392 * sun * passageSun(cool);
     vec3 shoulder = max(vec3(0.), c - .865);
     return c - shoulder + vec3(.133) * (1. - exp(-shoulder / .133));
 }

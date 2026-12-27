@@ -108,6 +108,30 @@ test('the Passage keeps the Moon and low flight in view as the corridor closes',
   }
 })
 
+test('the Passage borrows its night light from the Moon and lets the rain shade it', () => {
+  for (const locked of [false, true]) {
+    const light = (start) => live(start + 57, { locked }).common.uShaft[1]
+    const day = light(1132)
+    const dusk = light(20731)
+    const night = light(165900)
+    const rain = light(117563)
+    assert.ok(day > 0.9)
+    assert.ok(night > 0.1 && night < 0.3, 'a second bright source appears over the water')
+    assert.ok(night < dusk && dusk < day)
+    assert.ok(rain > 0 && rain < night)
+
+    const cue = screening('passage', 7632, 9801)
+    let prior = 0
+    for (let s = -12; s <= 17; s += 0.125) {
+      const scene = live(cue.at + s, { locked, cue })
+      const shaft = scene.common.uShaft[1]
+      assert.ok(shaft < 0.3 && Math.abs(shaft - prior) < 0.012)
+      prior = shaft
+    }
+    assert.equal(prior, 0)
+  }
+})
+
 test('the moonlit pans leave sky above the disc and room for a low pass', () => {
   const evening = 165900
   for (const width of [608, 1920, 3840, 5760]) {
