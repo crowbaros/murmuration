@@ -465,10 +465,48 @@ class SceneTest(unittest.TestCase):
             ("Window", None),
             ("Fullscreen", "--fullscreen"),
             ("Panorama", "--span"),
+            ("Mirror", "--mirror"),
         ):
             args = Scene(display=mode, audio=True, paused=True, dim=True, fixed=True).watch("state")
-            self.assertEqual(set(args) & {"--span", "--fullscreen"}, {flag} if flag else set())
+            self.assertEqual(
+                set(args) & {"--span", "--mirror", "--fullscreen"}, {flag} if flag else set()
+            )
             self.assertTrue({"--locked", "--dim", "--audio", "--paused"} <= set(args))
+
+    def test_screen_choices_are_local_to_multi_output_playback(self):
+        chosen = ("DP-2", "VIRTUAL_1.0")
+        for mode in ("Panorama", "Mirror", "Window", "Fullscreen"):
+            scene = Scene(display=mode, show_on=chosen, light="Last light", weather="Fair")
+            self.assertNotIn(chosen[1], repr(scene))
+            args = scene.watch("state")
+            if mode in ("Panorama", "Mirror"):
+                self.assertEqual(value(args, "--show-on"), ",".join(chosen))
+            else:
+                self.assertNotIn("--show-on", args)
+            for offline in (scene.opening(), scene.still("test", 0), scene.clip("out", 0, 1)):
+                self.assertFalse(set(offline) & {"--mirror", "--span", "--show-on"})
+                self.assertNotIn(chosen[1], " ".join(offline))
+            self.assertNotIn("--show-on", Scene(display=mode).watch("state"))
+
+    def test_rejects_ambiguous_or_unsupported_screen_selections(self):
+        for names in (
+            ("",),
+            ("A", "A"),
+            (None,),
+            ("x" * 129,),
+            ("One,Two",),
+            ("A B",),
+            ("文",),
+            tuple(str(i) for i in range(9)),
+            "DP-1",
+        ):
+            with self.assertRaises(ValueError):
+                Scene(display="Mirror", show_on=names).watch("state")
+        option_like = Scene(display="Mirror", show_on=("-left",)).watch("state")
+        self.assertIn("--show-on=-left", option_like)
+        names = tuple(str(i) for i in range(8))
+        args = Scene(display="Panorama", show_on=names).watch("state")
+        self.assertEqual(value(args, "--show-on"), ",".join(names))
 
     def test_mixing_is_confined_to_playback_when_sound_is_enabled(self):
         for mix in [(0, 0, 0), (7, 100, 45), (0, 100, 0)]:

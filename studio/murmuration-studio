@@ -12,6 +12,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
+from displays import ScreenDialog, connected
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
@@ -21,6 +22,7 @@ from scene import (
     FLOCKS,
     FRONTS,
     LIGHT,
+    MULTI_OUTPUT,
     ORIGINAL_MIX,
     SPECTACLES,
     Scene,
@@ -514,6 +516,17 @@ class Studio(Adw.ApplicationWindow):
         self.pace.add_suffix(self.speed_button)
         group(right, "Flight", self.spectacles, self.flock, self.pace)
         self.display_mode = combo("Display", DISPLAYS)
+        self.show_on = ()
+        self.screens = Gtk.Button(
+            label="Screens…",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Choose which screens show the flight",
+        )
+        self.screens.connect("clicked", self.edit_screens)
+        self.display_mode.add_suffix(self.screens)
+        self.display_mode.connect("notify::selected", self.describe_screens)
+        self.display_mode.connect("notify::use-subtitle", self.describe_screens)
+        self.describe_screens()
         self.quality = combo("Quality", ["Automatic", "Balanced", "Eco"])
         self.framing = None
         self.camera = Adw.ActionRow(title="Fixed camera")
@@ -591,10 +604,12 @@ class Studio(Adw.ApplicationWindow):
         small.add_setter(shortcuts, "visible", False)
         small.add_setter(self.spectacles, "use-subtitle", True)
         small.add_setter(self.pace, "use-subtitle", True)
+        small.add_setter(self.display_mode, "use-subtitle", True)
         for button, label, icon in [
             (save, "Save still", "camera-photo-symbolic"),
             (record, "Record clip", "camera-video-symbolic"),
             (self.filter_button, "Filter spectacles", "view-list-symbolic"),
+            (self.screens, "Choose screens", "video-joined-displays-symbolic"),
         ]:
             button.update_property([Gtk.AccessibleProperty.LABEL], [label])
             small.add_setter(button, "child", Gtk.Image(icon_name=icon))
@@ -731,6 +746,33 @@ class Studio(Adw.ApplicationWindow):
             self.describe_camera()
 
         FrameDialog(picture, self.framing, caption, apply).present(self)
+
+    def describe_screens(self, *_):
+        row = self.display_mode
+        mode = choice(row)
+        multi = mode in MULTI_OUTPUT
+        self.screens.set_visible(multi)
+        total = len(self.show_on)
+        count = "All screens" if not total else "1 screen" if total == 1 else f"{total} screens"
+        if row.get_use_subtitle():
+            row.set_title(f"Display · {count}" if multi else "Display")
+            row.set_subtitle(mode)
+        else:
+            row.set_title("Display")
+            row.set_subtitle(count if multi else "")
+
+    def edit_screens(self, *_):
+        if self.busy() or self.get_visible_dialog():
+            return
+
+        def apply(show_on):
+            self.show_on = show_on
+            self.describe_screens()
+
+        monitors = self.get_display().get_monitors()
+        ScreenDialog(
+            monitors, choice(self.display_mode), self.show_on, self.options.player, apply
+        ).present(self)
 
     def set_speed(self, speed):
         self.speed = speed
@@ -916,12 +958,21 @@ class Studio(Adw.ApplicationWindow):
             audio=self.audio.get_active(),
             mix=self.mix,
             display=choice(self.display_mode),
+            show_on=self.show_on,
             quality=choice(self.quality),
         )
 
     def watch(self):
         state = Path(GLib.get_user_state_dir()) / "murmuration"
         scene = self.scene()
+        if scene.display in MULTI_OUTPUT and self.show_on:
+            screens = connected(self.get_display().get_monitors())
+            if not any(s.connector in self.show_on for s in screens):
+                self.message(
+                    "No selected screen is connected",
+                    "Choose Screens… in Playback to update the selection.",
+                )
+                return
         self.launch([*scene.watch(state), "--stats"], sky_input=scene.sky_input())
 
     def illustrate(self, opening):

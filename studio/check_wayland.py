@@ -44,6 +44,159 @@ def viewfinder(window, until):
     return dialog
 
 
+def screen_controls(app, studio, options, until, real):
+    from openings import SCENES
+
+    settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    window = studio["Studio"](app, settings)
+    window.present()
+    until(lambda: window.get_mapped() and window.get_width() > 0)
+    left, right = "HEADLESS-1", "HEADLESS-2"
+
+    def sway(action):
+        subprocess.run(["swaymsg", "-q", action], check=True, timeout=5)
+
+    def key(name):
+        proc = subprocess.Popen(["wtype", "-s", "170", "-k", name])
+        until(lambda: proc.poll() is not None, timeout=4)
+        assert proc.returncode == 0
+
+    def edit():
+        window.screens.emit("clicked")
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.diagram.get_width() > 0 and dialog.query is None, timeout=5)
+        assert dialog.names == (left, right)
+        return dialog
+
+    def close(dialog, button):
+        button.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None and not dialog.watchers)
+        assert dialog.query is None and dialog.pending is None and dialog.deadline is None
+
+    try:
+        assert not window.screens.get_visible()
+        window.display_mode.set_selected(1)
+        assert not window.screens.get_visible()
+        window.display_mode.set_selected(2)
+        assert window.screens.get_visible()
+        dialog = edit()
+        assert dialog.diagram.active == [True, True] and dialog.apply.get_sensitive()
+        assert not dialog.reset.get_sensitive()
+        first, second = dialog.diagram.layout()
+        assert first.film == second.film and first.sample == second.sample
+        until(dialog.checks[0].is_focus, timeout=4)
+        key("space")
+        until(lambda: dialog.diagram.active == [False, True], timeout=4)
+        box = second.screen
+        dialog.diagram.press(None, 1, box.x + box.width / 2, box.y + box.height / 2)
+        assert not dialog.apply.get_sensitive()
+        assert not any(item.film for item in dialog.diagram.layout())
+        dialog.reset.emit("clicked")
+        assert dialog.diagram.active == [True, True]
+        dialog.checks[1].set_active(False)
+        key("Escape")
+        until(lambda: window.get_visible_dialog() is None and not dialog.watchers)
+        assert window.scene().show_on == ()
+        dialog = edit()
+        dialog.checks[1].set_active(False)
+        close(dialog, dialog.apply)
+        assert window.scene().show_on == (left,)
+        assert window.display_mode.get_subtitle() == "1 screen"
+        window.display_mode.set_selected(0)
+        window.apply_opening(SCENES[0].scene, SCENES[0])
+        assert window.show_on == (left,) and "--show-on" not in window.scene().watch("state")
+        window.display_mode.set_selected(3)
+        window.display_mode.set_use_subtitle(True)
+        assert window.opening == SCENES[0]
+        assert window.display_mode.get_subtitle() == "Mirror"
+        window.display_mode.set_use_subtitle(False)
+        dialog = edit()
+        assert dialog.diagram.mirror and dialog.diagram.active == [True, False]
+        if real.player:
+            assert [s.reported for s in dialog.diagram.screens] == [(1920, 1080), (1440, 900)]
+        dialog.checks[1].grab_focus()
+        until(dialog.checks[1].is_focus, timeout=4)
+        sway(f"output {right} transform 90")
+        until(
+            lambda: dialog.diagram.screens[1].area.width == 720 and dialog.query is None, timeout=6
+        )
+        assert dialog.checks[1].is_focus(), "rotation moved focus to a different screen"
+        if real.player:
+            assert dialog.diagram.screens[1].reported == (900, 1440)
+        assert dialog.diagram.active == [True, False]
+        sway(f"output {right} pos -720 -100")
+        until(lambda: dialog.names == (right, left), timeout=5)
+        assert dialog.diagram.active == [False, True] and dialog.checks[0].is_focus()
+        key("space")
+        until(lambda: dialog.diagram.active == [True, True], timeout=4)
+        key("space")
+        until(lambda: dialog.diagram.active == [False, True], timeout=4)
+        sway(f"output {right} pos 1920 0")
+        until(lambda: dialog.names == (left, right) and dialog.query is None, timeout=5)
+        assert dialog.diagram.active == [True, False] and dialog.checks[1].is_focus()
+        dialog.reset.emit("clicked")
+        a, b = dialog.diagram.layout()
+        if real.player:
+            assert [s.reported for s in dialog.diagram.screens] == [(1920, 1080), (900, 1440)]
+            assert a.film == a.screen and b.film.height < b.screen.height
+        dialog.checks[1].set_active(False)
+        sway(f"output {right} disable")
+        until(lambda: dialog.names == (left,), timeout=6)
+        assert dialog.picked == {left}
+        sway(f"output {right} enable transform normal pos 1920 0")
+        until(lambda: dialog.names == (left, right), timeout=6)
+        assert dialog.diagram.active == [True, False]
+        close(dialog, dialog.apply)
+        saved = window.scene()
+        assert saved.show_on == (left,) and saved.display == "Mirror"
+        window.show_on = ("MISSING",)
+        window.watch()
+        error = window.get_visible_dialog()
+        assert error.get_heading() == "No selected screen is connected"
+        assert "MISSING" not in error.get_body() and window.process is None
+        error.force_close()
+        until(lambda: not window.get_visible_dialog())
+        window.show_on = saved.show_on
+        if real.player:
+            window.paused.set_active(True)
+            window.watch()
+            until(lambda: not window.get_visible() and panorama(), timeout=40)
+
+            def lit(which):
+                frame = subprocess.check_output(["grim", "-t", "ppm", "-o", which, "-"], timeout=5)
+                return any(frame.split(b"\n", 3)[-1])
+
+            until(lambda: lit(left) and not lit(right), timeout=8)
+            sway(f"focus output {right}")
+            key("Escape")
+            until(lambda: window.get_mapped() and window.process is None, timeout=8)
+            assert window.scene() == replace(saved, paused=True)
+            assert window.get_visible_dialog() is None
+            assert all(name.encode() not in window.diagnostics for name in (left, right))
+            print(
+                "Native Mirror shows the selected screen and accepts Escape from the black screen"
+            )
+        dialog = edit()
+        dialog.reset.emit("clicked")
+        close(dialog, dialog.apply)
+        assert not window.show_on
+        if not real.player:
+            with patch.dict(os.environ, SCREEN_QUERY="stall"):
+                window.screens.emit("clicked")
+                dialog = window.get_visible_dialog()
+                until(lambda: dialog.query is not None, timeout=4)
+                close(dialog, dialog.cancel)
+        print(
+            "The map follows rotation and hotplug, cancels edits and preserves local display choices"
+        )
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+        sway(f"output {right} enable transform normal pos 1920 0")
+
+
 def reflow_controls(app, studio, options, until):
     from openings import SCENES
 
@@ -914,6 +1067,12 @@ from pathlib import Path
 import sys
 import time
 
+if sys.argv[1] == '--list-screens':
+    assert len(sys.argv) == 2
+    if os.environ.get("SCREEN_QUERY") == "stall":
+        time.sleep(12)
+    print("unavailable")
+    sys.exit(0)
 if '--audio' in sys.argv:
     assert sys.argv[1] == 'watch' and sys.argv[sys.argv.index('--mix') + 1] == '30,30,100'
     print("Environmental aud", file=sys.stderr, end="", flush=True)
@@ -983,10 +1142,14 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        screen_controls(app, studio, options, until, real)
         reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
         spectacle_controls(app, studio, options, until)
         window.present()
+        # The dark screen can still have compositor focus when the other
+        # Studio windows close. Direct the virtual keyboard to the survivor.
+        subprocess.run(["swaymsg", "-q", f"[pid={os.getpid()}] focus"], check=True, timeout=4)
         camera_controls(root, window, until)
         speed_controls(window, until)
         highlight_controls(window, until)

@@ -44,8 +44,24 @@ ILLUSTRATIONS = {
     "awakening": 22.4,
     "last": 30.8,
 }
-DISPLAYS = {"Window": None, "Fullscreen": "--fullscreen", "Panorama": "--span"}
+DISPLAYS = {
+    "Window": None,
+    "Fullscreen": "--fullscreen",
+    "Panorama": "--span",
+    "Mirror": "--mirror",
+}
+MULTI_OUTPUT = ("Panorama", "Mirror")
 ORIGINAL_MIX = (100, 100, 100)
+
+
+def selectable(names):
+    """Match Wayland output names accepted by the player."""
+    return (
+        isinstance(names, tuple)
+        and 1 <= len(names) <= 8
+        and all(isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", n) for n in names)
+        and len(set(names)) == len(names)
+    )
 
 
 def flight_speed(speed, gentle):
@@ -200,6 +216,7 @@ class Scene:
     audio: bool = False
     mix: tuple[int, int, int] = ORIGINAL_MIX
     display: str = "Window"
+    show_on: tuple[str, ...] = field(default=(), repr=False)
     quality: str = "Automatic"
 
     @property
@@ -270,6 +287,14 @@ class Scene:
             args.extend(["--state", str(state)])
         if display := DISPLAYS[self.display]:
             args.append(display)
+        if self.display in MULTI_OUTPUT and self.show_on:
+            if not selectable(self.show_on):
+                raise ValueError("Choose up to eight screens or use All screens.")
+            outputs = ",".join(self.show_on)
+            if outputs.startswith("-"):
+                args.append("--show-on=" + outputs)
+            else:
+                args.extend(["--show-on", outputs])
         if self.paused:
             args.append("--paused")
         if self.audio:

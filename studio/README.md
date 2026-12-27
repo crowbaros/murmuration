@@ -6,7 +6,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
@@ -55,6 +55,17 @@ Choose **Light → Calendar**, then **Date and place**. Leave the date blank or 
 **The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The landscape and weather stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
 
 Gentle starts at the same date and slows the passage of time. **Space** pauses. In the player, press **E** for the flock Eclipse under its directed light. Press **0** to return to the current sky. A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
+
+## Choose screens
+
+Under **Playback → Display**, choose **Panorama** to extend the view across the desk or **Mirror** to repeat one complete picture. Open **Screens…** to see your display arrangement illustrated with Last light. Click a screen in the map or use the numbered checkboxes below. **Apply** keeps the selection. **Esc** cancels the edit.
+
+- **Panorama** uses the positions, gaps and scale set by the compositor. Only checked screens contribute to the frame.
+- **Mirror** fits the whole film on every checked screen, adding black bars where needed. The [player](../studies/fjord/native/README.md#compose) takes the film size from the checked screen with the most pixels. The wider screen wins a tie.
+- Uncheck a screen to leave it black. New screens stay black with a selection in effect. **Use all** includes newly connected displays. At least one connected screen must be selected.
+- **Window** and **Fullscreen** ignore this selection. Returning to Panorama or Mirror restores it. The screen names stay local to this Studio session, including when you open or save a scene. Stills and clips use their own 16∶9 canvas.
+
+The map updates when you move, rotate or reconnect a screen. It uses the desktop layout and asks the player for each screen’s pixel size. If the sizes are unavailable the diagram is approximate. Individual choices require distinct Wayland connector names. While watching, press **Esc** from any screen to return. A black window does not lock the screen or turn off a display.
 
 ## Frame a fixed view
 
@@ -110,9 +121,9 @@ Playback still needs the host libraries and driver listed above. The folder is f
 
 ## Checks
 
-Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
+Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
 
-To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with FFmpeg, libx264 and ffprobe available. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
+To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks the pixels of a mirrored flight with one screen black and dismisses it from that screen. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"

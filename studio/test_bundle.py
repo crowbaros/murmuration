@@ -67,6 +67,8 @@ class ReviewFolder(unittest.TestCase):
         self.assertNotIn(str(self.root), pins)
         self.assertEqual(moved.stat().st_mode & 0o777, 0o700)
         self.assertIn("studio/scenes/README.md", paths)
+        self.assertTrue({"studio/display_layout.py", "studio/displays.py"} <= paths)
+        self.assertIn("Panorama or Mirror", (moved / "Read me.txt").read_text())
         self.assertNotIn("studio/check_wayland.py", paths)
         for item in ARTWORK:
             self.assertIn(f"scenes/{item.name}.json", paths)

@@ -28,6 +28,8 @@ Run ./Studio under Wayland. To open a scene, drop it on the window
 or run ./Studio scenes/march-moon.json. No flight starts until Watch.
 Use Ctrl+E to explore the six openings. Press Ctrl+K to choose which
 of the nine spectacles can appear. Esc returns from the flight.
+Choose Panorama or Mirror under Display, then Screens… to leave a
+screen black. Window and Fullscreen ignore that selection.
 Try Long evening and look up at the Moon about a minute in.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.
@@ -62,6 +64,8 @@ def add_studio(output):
         "murmuration-studio",
         "scene.py",
         "viewfinder.py",
+        "display_layout.py",
+        "displays.py",
         "gallery.py",
         "openings.py",
         "fjord.jpg",
