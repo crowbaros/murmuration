@@ -1,6 +1,6 @@
 use crate::{
     audio::Audio,
-    blit::Blit,
+    blit::{Blit, Entrance},
     bookmark::Bookmark,
     desktop,
     flight::Flight,
@@ -104,6 +104,8 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {
         audio: Audio::new(&options, period),
+        entrance: (options.idle && !options.paused)
+            .then(|| Entrance::new(&renderer.device, options.highlights)),
         pack_hash,
         outputs,
         feedback,
@@ -177,6 +179,7 @@ struct PanelWindow {
     surface: w::Surface<'static>,
     config: w::SurfaceConfiguration,
     blit: Blit,
+    opening: Option<Blit>,
     configured: bool,
     hidden: bool,
     occluded: bool,
@@ -243,6 +246,7 @@ impl PanelWindow {
             surface,
             config,
             blit,
+            opening: None,
             configured: false,
             hidden: false,
             occluded: false,
@@ -344,7 +348,10 @@ impl PanelWindow {
         let target = image.texture.create_view(&Default::default());
         let viewport =
             mirror.then(|| crate::wall::contain([view.rect[2], view.rect[3]], view.size));
-        self.blit.copy_into(device, cmd, source, &target, viewport);
+        self.opening
+            .as_ref()
+            .unwrap_or(&self.blit)
+            .copy_into(device, cmd, source, &target, viewport);
     }
 
     fn acquire(
@@ -403,6 +410,7 @@ type Surface = (View, w::SurfaceTexture);
 
 struct Player {
     audio: Option<Audio>,
+    entrance: Option<Entrance>,
     pack_hash: String,
     outputs: Option<Outputs>,
     feedback: Option<Feedback>,
@@ -497,6 +505,11 @@ impl Player {
                 PanelWindow::open(events, self, monitor)?
             };
             if i < lit {
+                if let Some(entrance) = &self.entrance {
+                    peer.opening.get_or_insert_with(|| {
+                        entrance.display(&self.renderer.device, peer.config.format)
+                    });
+                }
                 if !self.options.screen_mm.is_empty() {
                     peer.measured = peer
                         .monitor
@@ -621,6 +634,9 @@ impl Player {
             peer.window.pre_present_notify();
             self.renderer.queue.present(image);
             let now = Instant::now();
+            if let Some(entrance) = &mut self.entrance {
+                entrance.presented(now);
+            }
             peer.frames = id.frame;
             if let Some(seconds) = self.options.stop_after.take() {
                 self.ends = Some(now + Duration::from_secs(seconds));
@@ -796,6 +812,14 @@ impl Player {
             for view in &views {
                 let id = source(view);
                 held.pixels[id] = Some(gpu.output(id).view.clone());
+            }
+        }
+        if let Some(entrance) = &self.entrance
+            && !entrance.prepare(&gpu.queue, Instant::now())
+        {
+            self.entrance = None;
+            for win in &mut self.windows {
+                win.opening = None;
             }
         }
         for (view, image) in &images {

@@ -277,7 +277,7 @@ pub struct Options {
     pub screen_mm: Vec<crate::calibration::Measurement>,
     #[arg(
         long,
-        help = "Use the idle opening in watch, still, record or track. In watch, dismiss on input"
+        help = "Use the idle opening in watch, still, record or track. Live playback fades in and dismisses on input"
     )]
     pub idle: bool,
     #[arg(

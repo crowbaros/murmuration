@@ -30,7 +30,7 @@ def exercise(binary, pack, root, env):
         command("wtype", "-s", "150", "-k", name, "-s", "150")
 
     @contextmanager
-    def watch(name, *args):
+    def watch(name, *args, paused=True):
         log = root / f"{name}.log"
         with log.open("w") as reports:
             player = subprocess.Popen(
@@ -40,7 +40,7 @@ def exercise(binary, pack, root, env):
                     "--pack",
                     pack,
                     "--stats",
-                    "--paused",
+                    *(["--paused"] if paused else []),
                     "--moment",
                     "383600",
                     "--weather",
@@ -128,6 +128,46 @@ def exercise(binary, pack, root, env):
     print("The screen list follows a rotated 125% output without opening playback")
     sway(f"output {left} mode 1024x576@60Hz scale 1 pos 0 0")
     sway(f"output {right} mode 1024x768@75Hz scale 1 pos 1024 0")
+    # The same 61% ceiling applies throughout a visit. Keep a quarter-speed
+    # view of the sun so both copies have a stable white point to sample.
+    idle = (
+        "--idle",
+        "--mirror",
+        "--size",
+        "1024x576",
+        "--locked",
+        "--highlights",
+        "61",
+        "--speed",
+        "25",
+        "--fps",
+        "30",
+    )
+
+    def peak(output):
+        return max(screen(output)[2])
+
+    with watch("idle-held", *idle):
+        wait(lambda: peak(left) == 155, "a paused preview stayed dim")
+    with watch("idle-rise", *idle, paused=False) as log:
+        wait(lambda: "panel=1 frame=1 " in log.read_text(), "second idle view")
+        for output in (left, right):
+            wait(lambda output=output: peak(output) > 0, "no idle picture")
+            first = peak(output)
+            assert 57 <= first < 110, ("idle opening", output, first)
+        wait(
+            lambda: peak(left) == peak(right) == 155,
+            "the idle light must settle independently of flight speed",
+            timeout=2,
+        )
+        sway(f"output {right} disable")
+        wait(lambda: "outputs=1" in log.read_text(), "removing the idle copy")
+        sway(f"output {right} enable")
+        wait(lambda: log.read_text().count("outputs=2") >= 2, "returning the idle copy")
+        wait(lambda: peak(right) > 0, "no returning picture")
+        assert peak(right) == peak(left) == 155, "hotplug repeated the entrance"
+    print("Idle light rises once across both screens and leaves a paused preview alone")
+
     held = root / "held.csv"
     with watch("mirror", "--mirror", "--size", "1024x576", "--timings", held) as log:
         wait(lambda: "panel=1 frame=1 " in log.read_text(), "second view")

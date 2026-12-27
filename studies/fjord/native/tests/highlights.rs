@@ -1,5 +1,9 @@
 //! Read the actual presentation shader back without opening a desktop window.
-use fjord::{blit::Blit, highlights::Highlights};
+use fjord::{
+    blit::{Blit, Entrance},
+    highlights::Highlights,
+};
+use std::time::{Duration, Instant};
 use wgpu::{self as w, TextureFormat::*};
 
 #[test]
@@ -66,55 +70,79 @@ fn the_presentation_curve_matches_capture_before_and_after_srgb_conversion() {
                     pixel.swap(0, 2);
                 }
             }
-            let mut cmd = device.create_command_encoder(&Default::default());
-            Blit::display(&device, format, highlights).copy(
-                &device,
-                &mut cmd,
-                &source,
-                &target.create_view(&Default::default()),
-            );
-            cmd.copy_texture_to_buffer(
-                target.as_image_copy(),
-                w::TexelCopyBufferInfo {
-                    buffer: &output,
-                    layout,
-                },
-                size,
-            );
-            queue.submit([cmd.finish()]);
-            output.slice(..).map_async(w::MapMode::Read, |r| r.unwrap());
-            device.poll(w::PollType::wait_indefinitely()).unwrap();
-            {
-                let data = output.slice(..).get_mapped_range().unwrap();
-                let mut worst = 0;
-                let mut peak = 0;
-                // Live presentation flips the render target vertically.
-                for (actual, expected) in data
-                    .as_chunks::<1024>()
-                    .0
-                    .iter()
-                    .rev()
-                    .zip(reference.as_chunks::<1024>().0.iter())
+            let check = |blit: &Blit, sixteenths: u16| {
+                let mut cmd = device.create_command_encoder(&Default::default());
+                blit.copy(
+                    &device,
+                    &mut cmd,
+                    &source,
+                    &target.create_view(&Default::default()),
+                );
+                cmd.copy_texture_to_buffer(
+                    target.as_image_copy(),
+                    w::TexelCopyBufferInfo {
+                        buffer: &output,
+                        layout,
+                    },
+                    size,
+                );
+                queue.submit([cmd.finish()]);
+                output.slice(..).map_async(w::MapMode::Read, |r| r.unwrap());
+                device.poll(w::PollType::wait_indefinitely()).unwrap();
                 {
-                    for (pixel, other) in actual
-                        .as_chunks::<4>()
+                    let data = output.slice(..).get_mapped_range().unwrap();
+                    let mut worst = 0;
+                    let mut peak = 0;
+                    // Live presentation flips the render target vertically.
+                    for (actual, expected) in data
+                        .as_chunks::<1024>()
                         .0
                         .iter()
-                        .zip(expected.as_chunks::<4>().0.iter())
+                        .rev()
+                        .zip(reference.as_chunks::<1024>().0.iter())
                     {
-                        assert_eq!(pixel[3], 255);
-                        for i in 0..3 {
-                            worst = worst.max(pixel[i].abs_diff(other[i]));
-                            peak = peak.max(pixel[i]);
+                        for (pixel, other) in actual
+                            .as_chunks::<4>()
+                            .0
+                            .iter()
+                            .zip(expected.as_chunks::<4>().0.iter())
+                        {
+                            assert_eq!(pixel[3], 255);
+                            for i in 0..3 {
+                                let expected = ((u16::from(other[i]) * sixteenths + 8) / 16) as u8;
+                                worst = worst.max(pixel[i].abs_diff(expected));
+                                peak = peak.max(pixel[i]);
+                            }
                         }
                     }
+                    println!(
+                        "{format:?} {percent}% {sixteenths}/16 peak {peak} maximum error {worst}"
+                    );
+                    let tolerance = u8::from(matches!(format, Rgba8UnormSrgb | Bgra8UnormSrgb));
+                    // The reference rounds twice during the rise. The shader
+                    // combines both gains and rounds the final colour just once.
+                    assert!(worst <= tolerance + u8::from(sixteenths < 16));
+                    assert!(
+                        u16::from(peak) <= u16::from(percent) * 255 / 100 + u16::from(tolerance)
+                    );
                 }
-                println!("{format:?} {percent}% peak {peak} maximum error {worst}");
-                let tolerance = u8::from(matches!(format, Rgba8UnormSrgb | Bgra8UnormSrgb));
-                assert!(worst <= tolerance);
-                assert!(u16::from(peak) <= u16::from(percent) * 255 / 100 + u16::from(tolerance));
-            }
-            output.unmap();
+                output.unmap();
+            };
+            let display = Blit::display(&device, format, highlights);
+            let mut entrance = Entrance::new(&device, highlights);
+            let opening = entrance.display(&device, format);
+            let loaded = Instant::now();
+            assert!(entrance.prepare(&queue, loaded));
+            check(&opening, 6);
+            let first = loaded + Duration::from_secs(5);
+            entrance.presented(first);
+            entrance.presented(first + Duration::from_millis(400));
+            assert!(entrance.prepare(&queue, first + Duration::from_millis(600)));
+            check(&opening, 11);
+            // A returning panel must pick up the same light immediately.
+            check(&entrance.display(&device, format), 11);
+            assert!(!entrance.prepare(&queue, first + Duration::from_millis(1200)));
+            check(&display, 16);
         }
     }
 }

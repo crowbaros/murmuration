@@ -135,6 +135,8 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 
 Gentle mode caps the clock at 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
 
+In `watch --idle` and a [desktop visit](#desktop-idle-session-v1), the first landscape is already visible. It brightens smoothly over 1.2 seconds, even at quarter speed. All screens follow the same change in light. The [highlight limit](#limit-highlights) still applies. Input can end the visit throughout. A paused preview goes straight to the selected light. Offline pictures, flight recordings and saved scene files omit the transition.
+
 For a visit with a definite end, try `./fjord watch --span --stop-after 1200 --moment 165900 --flock 2048 --adaptive`. The timer counts twenty real minutes from the first picture. Speed, pause and display changes leave its deadline in place. **Esc** still ends the flight immediately. Use 1 to 86400 whole seconds. Standalone `--idle` previews can use the timer. The desktop protocol keeps its own stop signal.
 
 With `--stats` and `--stop-after`, the player reports each view’s film rectangle, pixel size, scale and refresh rate in millihertz alongside the ordinary periodic reports. A zero rate means the compositor did not supply one. No connector names enter the log. Use the [screen visit](../trial/README.md#measure-playback-on-the-current-desktop) to collect timing and available battery readings on the current Wayland desktop.
