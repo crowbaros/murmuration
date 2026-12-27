@@ -109,6 +109,20 @@ impl Flight {
         }
     }
 
+    pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
+        // A live trace already includes the pace of the flight. Apply Gentle
+        // only to elapsed recording time, never twice to a world offset.
+        let time = if options.sample_at.is_empty() {
+            self.time(f64::from(frame) / f64::from(options.fps) + options.exposure_offset(tap))
+        } else {
+            self.shot.time + options.sample_at[frame as usize]
+        };
+        Shot {
+            time,
+            ..self.shot.clone()
+        }
+    }
+
     pub fn steering_tick(&self) -> u64 {
         self.bank.as_ref().map_or(0, crate::live::Bank::tick)
     }
@@ -198,6 +212,49 @@ fn rate(gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn a_sparse_survey_follows_the_same_birds_at_the_reported_world_times() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for pace in ["--natural", "--gentle"] {
+            let opts = Options::try_parse_from([
+                "fjord",
+                "track",
+                pace,
+                "--moment",
+                "383600",
+                "--at",
+                "0.032269614",
+                "--flock",
+                "32",
+                "--weather",
+                "clearing",
+                "--sample-at",
+                "0,0.025,0.034,1.02,5.12,20.14372",
+            ])
+            .unwrap();
+            opts.check().unwrap();
+            let mut sparse = Flight::new(&opts, &world, 8192).unwrap();
+            let mut full = Flight::new(&opts, &world, 8192).unwrap();
+            let mut tick = 0;
+            assert_eq!(opts.frame_count(), 6);
+            for i in 0..opts.frame_count() {
+                let offset = opts.sample_at[i as usize];
+                let request = sparse.capture(&opts, i, 0);
+                assert_eq!(request.time, 383600.032269614 + offset);
+                sparse.scene(&world, &request).unwrap();
+                while f64::from(tick) / 60. < offset {
+                    let shot =
+                        full.picture([1920, 1080], f64::from(tick) / 60. / rate(opts.gentle));
+                    full.scene(&world, &shot).unwrap();
+                    tick += 1;
+                }
+                full.scene(&world, &request).unwrap();
+                assert!(!sparse.instances().is_empty());
+                assert!(sparse.instances() == full.instances());
+            }
+        }
+    }
 
     #[test]
     fn a_studio_still_matches_the_continuous_flight_in_both_cameras() {

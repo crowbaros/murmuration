@@ -5,7 +5,7 @@ use crate::{
     mesh,
     options::Options,
     pack::Pack,
-    world::{Shot, World},
+    world::World,
 };
 use anyhow::{Result, ensure};
 use serde::Serialize;
@@ -227,12 +227,9 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
         .map(feature)
         .collect();
     let mut output = BufWriter::new(io::stdout().lock());
-    for frame in 0..options.frames {
-        let time = flight.time(frame as f64 / options.fps as f64);
-        let request = Shot {
-            time,
-            ..flight.shot.clone()
-        };
+    for frame in 0..options.frame_count() {
+        let request = flight.capture(options, frame, 0);
+        let time = request.time;
         let scene = flight.scene(world, &request)?;
         let mut common = Block([0.; UNIFORM_BYTES / 4]);
         common.fill(&scene.common);

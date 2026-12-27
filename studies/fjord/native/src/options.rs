@@ -104,6 +104,12 @@ pub struct Options {
     #[arg(long,default_value_t=300,value_parser=clap::value_parser!(u32).range(1..),help="Frames in a recording or measured trial")]
     pub frames: u32,
     #[arg(
+        long, value_name = "0,S,...", value_delimiter = ',', value_parser = time,
+        conflicts_with_all = ["fps", "frames", "mp4", "exposures", "shutter", "from_launch"],
+        help = "Sample a flight at increasing world offsets from 0 to 120 seconds in track or raw record"
+    )]
+    pub sample_at: Vec<f64>,
+    #[arg(
         long,
         default_value_t = 60,
         help = "Warmup frames before a measured trial"
@@ -211,6 +217,20 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        if !self.sample_at.is_empty() {
+            ensure!(
+                matches!(self.task, Task::Track | Task::Record),
+                "--sample-at requires track or raw record"
+            );
+            ensure!(
+                self.sample_at[0] == 0.
+                    && self
+                        .sample_at
+                        .windows(2)
+                        .all(|p| p[0] < p[1] && p[1] <= 120.),
+                "start --sample-at at zero and increase up to 120 world seconds"
+            );
+        }
         if self.from_launch {
             ensure!(
                 matches!(self.task, Task::Still | Task::Record | Task::Track),
@@ -340,6 +360,16 @@ impl Options {
         if self.single_sample { 1 } else { 4 }
     }
 
+    pub fn frame_count(&self) -> u32 {
+        if self.task == Task::Still {
+            1
+        } else if self.sample_at.is_empty() {
+            self.frames
+        } else {
+            self.sample_at.len() as u32
+        }
+    }
+
     pub fn exposure_offset(&self, tap: u32) -> f64 {
         crate::shutter::offset(tap, self.exposures, self.shutter.unwrap_or(168.), self.fps)
     }
@@ -355,6 +385,45 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sparse_samples_always_begin_at_the_first_exposure() {
+        let accepts = |task, times, extra: &[&str]| {
+            Options::try_parse_from(
+                ["fjord", task, "--sample-at", times]
+                    .into_iter()
+                    .chain(extra.iter().copied()),
+            )
+            .is_ok_and(|o| o.check().is_ok())
+        };
+        for task in [
+            "watch", "bench", "still", "inspect", "scene", "track", "record",
+        ] {
+            assert_eq!(
+                accepts(task, "0,0.008,1.3,120", &[]),
+                matches!(task, "track" | "record")
+            );
+        }
+        for times in [
+            "", "3", "0,1,1", "0,3,1", "0,-1", "0,120.01", "0,NaN", "0,inf",
+        ] {
+            assert!(!accepts("track", times, &[]));
+        }
+        for extra in [
+            &["--frames", "1"][..],
+            &["--fps", "60"],
+            &["--exposures", "2"],
+            &["--from-launch"],
+            &["--mp4", "test.mp4"],
+        ] {
+            assert!(!accepts("record", "0,1", extra));
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--desktop-v1", "--sample-at", "0,1"])
+                .is_err()
+        );
+    }
 
     #[test]
     fn only_an_even_recording_can_be_sent_to_an_encoder() {

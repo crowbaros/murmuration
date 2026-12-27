@@ -48,7 +48,11 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             layout.size[0],
             layout.size[1],
             layout.panels.len(),
-            if options.uncapped { 0 } else { options.fps },
+            if options.uncapped || !options.sample_at.is_empty() {
+                0
+            } else {
+                options.fps
+            },
             flight.shot.seed,
             flight.time(0.)
         );
@@ -57,11 +61,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let trial = options.task == Task::Bench;
     let timer = if trial { Timer::new(&renderer) } else { None };
     let warm = if trial { options.warmup } else { 0 };
-    let frames = if options.task == Task::Still {
-        1
-    } else {
-        options.frames
-    };
+    let frames = options.frame_count();
     if trial {
         writeln!(
             out,
@@ -90,16 +90,14 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             std::thread::sleep(next.saturating_duration_since(Instant::now()));
         }
         let begin = Instant::now();
-        let elapsed = if index < 0 {
+        let frame = if index < 0 {
             index + i64::from(warm)
         } else {
             index
-        } as f64
-            / options.fps as f64;
+        } as u32;
         let mut tap = 0;
         let (plan, planned) = loop {
-            let time = elapsed + options.exposure_offset(tap);
-            let picture = flight.picture(layout.size, time);
+            let picture = flight.capture(&options, frame, tap);
             let (plan, _) = flight.views(&world, &picture, &views, options.samples())?;
             let planned = Instant::now();
             let mut encoder = renderer.device.create_command_encoder(&Default::default());
@@ -140,7 +138,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
                 writeln!(
                     out,
                     "{index},{:.7},{:.5},{:.5},{:.5},{:.5},{:.5},{gpu:.5},{},{},{},{},{:?}",
-                    flight.time(elapsed),
+                    flight.time(f64::from(frame) / f64::from(options.fps)),
                     ms(end - origin),
                     ms(end - last),
                     ms(end - begin),
