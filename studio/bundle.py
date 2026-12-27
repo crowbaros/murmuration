@@ -33,6 +33,8 @@ first to pause. Zoom with Page Up or Page Down, move with Shift and
 an arrow, then press F12. Home restores the original view.
 Choose Panorama or Mirror under Display, then Screens… to leave a
 screen black. Window and Fullscreen ignore that selection.
+In Panorama, choose Measure… to enter the lit widths and positions
+in millimetres for this session. Use the arrow to reset them.
 Try Long evening and look up at the Moon about a minute in.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.

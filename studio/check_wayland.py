@@ -112,6 +112,8 @@ def screen_controls(app, studio, options, until, real):
         window.display_mode.set_use_subtitle(False)
         dialog = edit()
         assert dialog.diagram.mirror and dialog.diagram.active == [True, False]
+        scroll = dialog.get_child().get_content().get_vadjustment()
+        assert scroll.get_upper() <= scroll.get_page_size(), "Mirror hid a screen row"
         if real.player:
             assert [s.reported for s in dialog.diagram.screens] == [(1920, 1080), (1440, 900)]
         dialog.checks[1].grab_focus()
@@ -180,6 +182,110 @@ def screen_controls(app, studio, options, until, real):
         dialog.reset.emit("clicked")
         close(dialog, dialog.apply)
         assert not window.show_on
+
+        def measure():
+            dialog.measure.emit("clicked")
+            until(lambda: dialog.editor and dialog.editor.diagram.get_width() > 0, timeout=4)
+            assert window.get_visible_dialog() == dialog.editor
+            return dialog.editor
+
+        def place(editor):
+            editor.width.grab_focus()
+            editor.width.select_region(0, -1)
+            typed = subprocess.Popen(["wtype", "-s", "150", "480", "-k", "Tab"])
+            until(lambda: typed.poll() is not None and editor.width.get_value() == 480, timeout=4)
+            assert typed.returncode == 0
+            editor.top.set_value(40)
+            assert editor.width.get_subtitle() == "Height · 270 mm"
+            tile = editor.diagram.layout()[1].screen
+            editor.diagram.press(None, 1, tile.x + tile.width / 2, tile.y + tile.height / 2)
+            assert editor.selector.get_selected() == 1
+            editor.width.set_value(320)
+            editor.left.set_value(479)
+            assert not editor.done.get_sensitive() and "overlap" in editor.note.get_text()
+            editor.left.set_value(501)
+            assert editor.done.get_sensitive()
+            editor.left.set_text("500")
+            assert editor.width.get_subtitle() == "Height · 200 mm"
+            editor.done.emit("clicked")
+            until(lambda: not dialog.editor, timeout=4)
+            assert window.get_visible_dialog() == dialog and dialog.measurements
+            a, b = dialog.diagram.layout()
+            assert a.film == b.film
+            assert abs((b.screen.x - a.screen.x) / a.screen.width - 500 / 480) < 1e-7
+            # The taller measured diagram must leave both rows visible
+            # when the window has room for them.
+            scroll = dialog.get_child().get_content().get_vadjustment()
+            assert scroll.get_upper() <= scroll.get_page_size(), "measurement hid a screen row"
+
+        window.display_mode.set_selected(2)
+        with patch.dict(os.environ, SCREEN_QUERY="sizes"):
+            dialog = edit()
+            until(dialog.measure.get_sensitive, timeout=4)
+            editor = measure()
+            editor.width.set_value(700)
+            key("Escape")
+            until(lambda: not dialog.editor, timeout=4)
+            assert not dialog.measurements
+            place(measure())
+            close(dialog, dialog.cancel)
+            assert not window.scene().measurements
+            dialog = edit()
+            place(measure())
+            close(dialog, dialog.apply)
+            marks = window.scene().measurements
+            assert [m.value() for m in marks] == [left + ",0,40,480,270", right + ",500,0,320,200"]
+            window.apply_opening(SCENES[-1].scene, SCENES[-1])
+            assert window.scene().measurements == marks
+            assert window.scene().watch("state").count("--screen-mm") == 2
+            assert not any(s in a for s in (left, right) for a in window.scene().opening())
+            window.display_mode.set_selected(3)
+            dialog = edit()
+            assert not dialog.measure.get_visible() and not dialog.automatic.get_visible()
+            assert "--screen-mm" not in window.scene().watch("state")
+            close(dialog, dialog.apply)
+            window.display_mode.set_selected(2)
+            dialog = edit()
+            editor = measure()
+            assert editor.width.get_value() == 480
+            sway(f"output {right} pos 1980 0")
+            until(lambda: editor.changed_layout and not editor.done.get_sensitive(), timeout=5)
+            assert "Screens changed" in editor.note.get_text()
+            editor.cancel.emit("clicked")
+            until(lambda: not dialog.editor, timeout=4)
+            sway(f"output {right} pos 1920 0")
+            until(lambda: dialog.logical[1].area.x == 1920 and dialog.query is None, timeout=5)
+            assert dialog.measurements == marks
+            if real.player:
+                # Put a new output first in the desktop order. Leave it
+                # dark and check that clicks still reach the numbered row.
+                sway("create_output")
+                until(lambda: len(dialog.names) == 3, timeout=5)
+                extra = next(n for n in dialog.names if n not in (left, right))
+                try:
+                    sway(f"output {extra} mode 1280x720 pos -1280 0")
+                    until(
+                        lambda: dialog.names == (extra, left, right) and dialog.query is None,
+                        timeout=5,
+                    )
+                    assert "Desktop layout" in dialog.caption.get_text()
+                    dialog.checks[0].set_active(False)
+                    assert dialog.diagram.indices == [1, 2]
+                    tile = dialog.diagram.layout()[0].screen
+                    dialog.diagram.press(None, 1, tile.x + tile.width / 2, tile.y + tile.height / 2)
+                    assert dialog.picked == {right}
+                    dialog.checks[1].set_active(True)
+                    assert dialog.diagram.indices == [1, 2]
+                    dialog.reset.emit("clicked")
+                finally:
+                    sway(f"output {extra} disable")
+                until(lambda: dialog.names == (left, right) and dialog.query is None, timeout=6)
+                assert dialog.caption.get_text() == "Measured layout"
+            dialog.automatic.emit("clicked")
+            close(dialog, dialog.apply)
+            assert not window.scene().measurements
+            assert "--screen-mm" not in window.scene().watch("state")
+        print("Measured gaps stay local to Panorama, cancel, reset and follow the connectors")
         if not real.player:
             with patch.dict(os.environ, SCREEN_QUERY="stall"):
                 window.screens.emit("clicked")
@@ -1267,7 +1373,10 @@ if sys.argv[1] == '--list-screens':
     assert len(sys.argv) == 2
     if os.environ.get("SCREEN_QUERY") == "stall":
         time.sleep(12)
-    print("unavailable")
+    if os.environ.get("SCREEN_QUERY") == "sizes":
+        print('[{"connector":"HEADLESS-1","pixels":[1920,1080]},{"connector":"HEADLESS-2","pixels":[1440,900]}]')
+    else:
+        print("unavailable")
     sys.exit(0)
 if sys.argv[1] == 'watch':
     assert '--stats' not in sys.argv and '--ready' in sys.argv and '--snapshot' in sys.argv

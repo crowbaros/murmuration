@@ -520,6 +520,7 @@ class Studio(Adw.ApplicationWindow):
         group(right, "Flight", self.spectacles, self.flock, self.pace)
         self.display_mode = combo("Display", DISPLAYS)
         self.show_on = ()
+        self.measurements = ()
         self.screens = Gtk.Button(
             label="Screens…",
             valign=Gtk.Align.CENTER,
@@ -734,13 +735,19 @@ class Studio(Adw.ApplicationWindow):
         if self.busy() or self.get_visible_dialog():
             return
 
-        def apply(show_on):
+        def apply(show_on, measurements):
             self.show_on = show_on
+            self.measurements = measurements
             self.describe_screens()
 
         monitors = self.get_display().get_monitors()
         ScreenDialog(
-            monitors, choice(self.display_mode), self.show_on, self.options.player, apply
+            monitors,
+            choice(self.display_mode),
+            self.show_on,
+            self.measurements,
+            self.options.player,
+            apply,
         ).present(self)
 
     def set_speed(self, speed):
@@ -928,6 +935,7 @@ class Studio(Adw.ApplicationWindow):
             mix=self.mix,
             display=choice(self.display_mode),
             show_on=self.show_on,
+            measurements=self.measurements,
             quality=choice(self.quality),
         )
 

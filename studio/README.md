@@ -66,12 +66,27 @@ Gentle starts at the same date and slows the passage of time. **Space** pauses. 
 
 Under **Playback → Display**, choose **Panorama** to extend the view across the desk or **Mirror** to repeat one complete picture. Open **Screens…** to see your display arrangement illustrated with Last light. Click a screen in the map or use the numbered checkboxes below. **Apply** keeps the selection. **Esc** cancels the edit.
 
-- **Panorama** uses the positions, gaps and scale set by the compositor. Only checked screens contribute to the frame.
+- **Panorama** starts with the positions, gaps and scale set by the compositor. You can also [measure the screens](#measure-a-panorama). Only checked screens contribute to the frame.
 - **Mirror** fits the whole film on every checked screen, adding black bars where needed. The [player](../studies/fjord/native/README.md#compose) takes the film size from the checked screen with the most pixels. The wider screen wins a tie.
 - Uncheck a screen to leave it black. New screens stay black with a selection in effect. **Use all** includes newly connected displays. At least one connected screen must be selected.
 - **Window** and **Fullscreen** ignore this selection. Returning to Panorama or Mirror restores it. The screen names stay local to this Studio session, including when you open or save a scene. The **Save still** and **Record clip** commands use their own 16∶9 canvas.
 
 The map updates when you move, rotate or reconnect a screen. It uses the desktop layout and asks the player for each screen’s pixel size. If the sizes are unavailable the diagram is approximate. Individual choices require distinct Wayland connector names. While watching, press **Esc** from any screen to return. A black window does not lock the screen or turn off a display.
+
+### Measure a panorama
+
+For flat screens in one plane, choose **Panorama → Screens… → Measure…**. The map starts with estimates. Choose a screen by number or click it in the picture. Measure the width of the illuminated picture in whole millimetres. The height follows the screen’s pixel proportions. Give the position of each picture’s top left corner from the same starting point. Count the space the bird flies through behind the bezels.
+
+For example, put a 480 mm wide landscape screen 40 mm below the top of a 200 mm wide portrait screen, with 20 mm between their lit edges.
+
+| Screen | Width | Left | Top |
+| --- | ---: | ---: | ---: |
+| Landscape | 480 | 0 | 40 |
+| Portrait | 200 | 500 | 0 |
+
+Check the outline and the calculated height for each screen. Overlapping pictures need another measurement. Choose **Done** to see the result on the map, then **Apply**. To go back to desktop positions, use the arrow beside **Measure…** and choose **Apply**. These settings stay in this Studio session. Moving an image on the map leaves the desktop itself alone.
+
+Measure requires two to eight named screens with reported sizes. If a checked screen is new or has changed shape, the [player](../studies/fjord/native/README.md#measure-a-flat-panorama) uses the desktop layout for the whole view. It returns to your measurements when the checked screens fit again. An unmeasured screen left black can still be selected in the list. Check the fit again after moving a screen. Curved and angled arrangements are approximate.
 
 ## Frame a fixed view
 

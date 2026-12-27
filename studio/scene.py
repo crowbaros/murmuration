@@ -7,6 +7,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from display_layout import Measurement, selectable, validate
+
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
 LIGHT = {
@@ -52,16 +54,6 @@ DISPLAYS = {
 }
 MULTI_OUTPUT = ("Panorama", "Mirror")
 ORIGINAL_MIX = (100, 100, 100)
-
-
-def selectable(names):
-    """Match Wayland output names accepted by the player."""
-    return (
-        isinstance(names, tuple)
-        and 1 <= len(names) <= 8
-        and all(isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", n) for n in names)
-        and len(set(names)) == len(names)
-    )
 
 
 def flight_speed(speed, gentle):
@@ -217,6 +209,7 @@ class Scene:
     mix: tuple[int, int, int] = ORIGINAL_MIX
     display: str = "Window"
     show_on: tuple[str, ...] = field(default=(), repr=False)
+    measurements: tuple[Measurement, ...] = field(default=(), repr=False)
     quality: str = "Automatic"
 
     @property
@@ -295,6 +288,13 @@ class Scene:
                 args.append("--show-on=" + outputs)
             else:
                 args.extend(["--show-on", outputs])
+        if self.display == "Panorama" and self.measurements:
+            validate(self.measurements)
+            for mark in self.measurements:
+                if mark.connector.startswith("-"):
+                    args.append("--screen-mm=" + mark.value())
+                else:
+                    args.extend(["--screen-mm", mark.value()])
         if self.paused:
             args.append("--paused")
         if self.audio:
