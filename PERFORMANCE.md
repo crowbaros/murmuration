@@ -16,6 +16,8 @@ Phase III starts with these provisional defaults:
 
 The [27 December startup comparison](studies/fjord/trial/2026-12-27-startup/README.md) withdrew idle visits during loading on two virtual screens. At 50 ms after the pack report, median time to exit fell from 990 to 57 ms. Once both panels had a first submission, it increased from 94 to 100 ms. The desktop still needs to return or lock independently of cleanup.
 
+In the [first-light trial](studies/fjord/native/evidence/flight/2026-12-27-light/README.md) on a virtual 4K output, the revised player’s p99 presentation interval during the opening 1.2 seconds was 34.72 ms at a 30 fps cap and 17.31 ms at 60. Two mirrored virtual screens reached the same highlight limit at quarter speed. The trial also covers dismissal while the light rises.
+
 The [18 December CPU trial](studies/fjord/native/evidence/steering/2026-12-18/README.md) isolates the cost of steering up to 100,000 birds. The [19 December trial](studies/fjord/native/evidence/steering/2026-12-19/README.md) measures the rising bank at 1,024 to 8,192 birds, with every bird steering every tick. Scanning adjacent cells in rows reduced median tick time by 20–29% in that comparison. Compare tick times with full rendering and presentation measurements before choosing a flock size.
 
 The [20 December steering comparison](studies/fjord/native/evidence/steering/2026-12-20/README.md) kept predicted positions alongside those rows. At 2,048 birds the median saving across six pairs was 12.4% in elapsed time per tick and 12.7% in process CPU time per step. The twelve flight replays matched through every wingbeat. One step at 8,192 birds still took longer than a 60 fps frame.

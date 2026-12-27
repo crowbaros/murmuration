@@ -20,6 +20,8 @@ In **Studio Settings → Power**, turn off **Wake on mouse** for keyboard-only d
 
 In the new [idle opening](studies/fjord/native/evidence/flight/2026-12-27-arrival/README.md), follow the birds [above the snow](studies/fjord/native/evidence/flight/2026-12-27-arrival/ridge-moving.mp4). Nine seconds in, a gap opens in the flock. [Watch from shore](studies/fjord/native/evidence/flight/2026-12-27-arrival/ridge-shore.mp4) for a fixed view across the water.
 
+Watch the [first light](studies/fjord/native/evidence/flight/2026-12-27-light/README.md) rise on a live idle visit. Follow two flights [over the ridge](studies/fjord/native/evidence/flight/2026-12-27-light/sunset-moving.mp4) or [from shore](studies/fjord/native/evidence/flight/2026-12-27-light/sunset-shore.mp4).
+
 Start [on the shore](studies/fjord/native/evidence/flight/2026-12-27-evening/open-shore.mp4). As the birds clear the Moon, watch [The Passage](studies/fjord/native/evidence/flight/2026-12-27-evening/evening-moving.mp4) from inside the flock. The [four-way comparison](studies/fjord/native/evidence/flight/2026-12-27-evening/README.md) pairs each camera with ordinary flight and shows how to record the full twenty minutes.
 
 Press **Ctrl+E** in Studio to [explore twelve openings](studio/README.md#explore-the-fjord). Choose [Seasons](studies/fjord/native/evidence/flight/2026-12-27-seasons/README.md) to follow a crow [between the snowy cliffs](studies/fjord/native/evidence/flight/2026-12-27-seasons/winter-narrows-moving.mp4) or watch [the Witness take flight](studies/fjord/native/evidence/flight/2026-12-27-seasons/june-dawn-moving.mp4). Hold a [season](studio/README.md#choose-a-season) or let it change with the date.

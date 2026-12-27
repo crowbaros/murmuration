@@ -245,6 +245,12 @@ The [idle opening](../../../ARCHITECTURE.md#birds-and-air) needs a moving camera
 
 Use `--idle` with `still`, `record` or `track` to sample the same crossing offline. Choose the start with `--moment` and advance from it with `--at` and `--from-launch`. These commands keep the steering seed you choose. A [desktop visit](#desktop-idle-session-v1) also varies the steering seed with the launch minute.
 
+Watch [the first light](evidence/flight/2026-12-27-light/README.md) on a live Wayland output. Compare the moving and fixed cameras, try the same sunset in Studio and check the rise on two mirrored screens.
+
+```sh
+./fjord watch --idle --moment 386529 --flock 2048 --seed 9801 --natural --stop-after 16 --fps 30
+```
+
 ### An ordinary evening
 
 Start with `./fjord watch --moment 165900 --seed 9801 --flock 2048`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
