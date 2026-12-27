@@ -461,6 +461,20 @@ The `readings` directory contains numerical logs and `visit.json`. The latter in
 
 Keep the results local until reviewed. For a public record add the GPU class and driver, CPU class, compositor and version, colour path, desktop activity, power settings and any separate temperature or external meter readings. Avoid personal device details. No data is sent anywhere. To regenerate the tables, use `python3 -BS inlet_report.py "$RUN/recomputed" "$RUN/check/readings"`. Add `--timing-only` to omit CPU and memory estimates for late process readings.
 
+#### Carry the checks to another desktop
+
+With a trusted [build record](../native/README.md#stage-a-tested-pair), assemble the player, pack, notices and [measurement scripts](screen_kit.py) in one new private folder. The build host needs the same staging tools as the player. Use a build compatible with the destination system.
+
+```sh
+python3 -BS screen_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord checks"
+cd "$RUN/Fjord checks"
+./Check
+```
+
+Move the folder as a unit. `./Check` verifies all the included files with GNU sha256sum and prints the available commands without opening any windows. Trust the source of the copy independently. The destination needs the player’s host libraries and driver, a Wayland compositor with presentation feedback, and Python 3.11 or newer. No Rust, GTK or build checkout is needed there.
+
+Use `./Check visit physical "$RUN/desk"` for a short visit or `./Check crossing physical "$RUN/pair"` to [check a join](#try-the-join-on-an-existing-desktop). Choose `virtual` instead inside a test compositor. Use a new directory outside the kit each time. The kit also supports `./Check replay "$RUN/pair"` after a crossing. Add `--strips` for the three views of each crossing when NumPy and Pillow are available.
+
 ### Power during live playback
 
 Both `playback.py` and `windows.py` accept `--sensors`. Before each flight, the harness sets the output modes and samples the black desktop for a minute. Use `--baseline` for another length in seconds. It starts a second log after the player reports the first picture. Warmup contributes to the flight but stays out of the energy estimate. There can be a small offset between the readiness message and the first logged frame. Check the sample count against the measured seconds. The compositor continues to work during the trial.

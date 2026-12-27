@@ -1,0 +1,173 @@
+"""Assemble a relocatable pair and the offline checks for the current desktop."""
+
+import argparse
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NATIVE = HERE.parent / "native"
+MODULES = (
+    "screen_visit",
+    "discharge",
+    "return_crossing",
+    "inlet",
+    "inlet_report",
+    "windows",
+    "playback",
+    "report",
+    "separation",
+    "builds",
+    "measure",
+    "unreal_player",
+    "shots",
+    "frames",
+    "crossing",
+)
+
+START = """#!/bin/sh
+set -eu
+base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+(cd "$base" && sha256sum --check --strict --quiet SHA256SUMS)
+usage() {
+  cat <<'END'
+A visit or crossing opens a silent flight on every current Wayland display.
+Input ends it early. Choose physical or virtual and a new output directory.
+
+  ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
+  ./Check visit virtual OUTPUT [--length check|five|twenty]
+  ./Check crossing physical OUTPUT
+  ./Check crossing virtual OUTPUT
+  ./Check replay OUTPUT [--strips]
+
+Replay uses a completed crossing and opens no windows. See Read me.txt.
+END
+}
+case "${1:-}" in
+  ""|-h|--help) usage; exit 0 ;;
+  replay)
+    shift
+    exec python3 -B "$base/trial/return_crossing.py" "$base/player/fjord" \\
+      "$base/player/Fjord.pack" --replay "$@" ;;
+  visit|crossing) action=$1 ;;
+  *) usage >&2; exit 2 ;;
+esac
+case "${2:-}" in
+  physical|virtual) display=$2 ;;
+  *) usage >&2; exit 2 ;;
+esac
+shift 2
+if [ "$action" = visit ]; then
+  exec python3 -BS "$base/trial/screen_visit.py" "$base/player/fjord" \\
+    "$base/player/Fjord.pack" --display "$display" "$@"
+fi
+exec python3 -BS "$base/trial/return_crossing.py" "$base/player/fjord" \\
+  "$base/player/Fjord.pack" --current "$display" --measure-only "$@"
+"""
+
+HELP = """The Fjord · Screen checks
+
+Use a trusted copy of this whole folder. ./Check verifies the included
+files for accidental changes. It sends no readings anywhere. The local
+player and pack, build record, licences and notices are under player/.
+
+Requires a compatible Linux system, Python 3.11+, GNU sha256sum and a
+Vulkan driver. Live visits require Wayland presentation feedback. Choose
+physical for a real desktop and virtual for a test compositor. You supply
+this label. A flight takes over all screens until the timer ends, a key
+is pressed or the pointer moves. Normal lock and sleep rules still apply.
+
+From this folder, set RUN to a private directory outside it. Use a new
+name for each visit. Start with a short check. For example, on a laptop
+with integrated graphics running on battery power, use
+
+  ./Check visit physical "$RUN/example" --gpu integrated --power battery
+
+Use --power ac for mains power or omit the flag when unsure. Only battery
+collects wattage, from discharging system batteries. The check compares
+whole-machine drain with the desktop before launch. External panels can
+have separate power. The short result checks the setup. Allow a minute
+of warmup before a five- or twenty-minute measurement by choosing
+--length five or --length twenty. Compare --profile eco and --profile
+balanced in alternating order under the same conditions. Add --natural
+to skip spectacles, --locked to hold the camera still.
+
+Read tables/live.csv for cadence and tables/hitches.csv for long gaps.
+When complete, tables/battery.csv gives the discharge rate and energy
+for the measured interval. Missing readings give no estimate. Compare
+only visits with the same conditions. See tables/resources.csv for CPU
+and memory if the process samples arrived on time. The readings/ folder
+contains numerical logs, file digests and the selected settings. Keep
+partial runs separate. Review the files before sharing anything.
+
+To follow a bird across two adjacent 1920 × 1080 screens at scale one,
+align the top edges and use 60 Hz with 60 or 120 Hz in either order.
+
+  ./Check crossing physical "$RUN/join"
+  ./Check replay "$RUN/join" --strips
+
+The flight lasts 30 seconds. The player checks the number of screens
+and their sizes before launch. Other layout and timing checks follow
+the flight. Read summary.json for presentation timings.
+After the live checks, replay the same folder to write crossing.json.
+Optional --strips needs NumPy and Pillow and redraws the held views from
+the reported times. No part of the check photographs the desktop. Check
+the actual join separately. Presentation times cannot establish scanout.
+
+For instructions and measurement limits, see
+https://github.com/crowbaros/murmuration/tree/main/studies/fjord/trial
+"""
+
+
+def build(record, player, pack, output):
+    output = output.absolute()
+    output.mkdir(mode=0o700)
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                NATIVE / "stage.py",
+                record,
+                player,
+                pack,
+                output / "player",
+            ],
+            check=True,
+        )
+        tools = output / "trial"
+        tools.mkdir()
+        for name in MODULES:
+            shutil.copyfile(HERE / f"{name}.py", tools / f"{name}.py")
+        tests = output / "native/tests"
+        tests.mkdir(parents=True)
+        shutil.copyfile(NATIVE / "tests/wayland.py", tests / "wayland.py")
+        (output / "Read me.txt").write_text(HELP)
+        start = output / "Check"
+        start.write_text(START)
+        pins = []
+        for source in sorted(output.rglob("*")):
+            if source.is_file():
+                with source.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                pins.append(f"{digest}  {source.relative_to(output)}\n")
+        (output / "SHA256SUMS").write_text("".join(pins))
+        start.chmod(0o700)
+    except BaseException:
+        shutil.rmtree(output)
+        raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("record", type=Path, help="trusted native build record")
+    parser.add_argument("player", type=Path)
+    parser.add_argument("pack", type=Path)
+    parser.add_argument("output", type=Path, help="new folder in private storage")
+    args = parser.parse_args()
+    try:
+        build(args.record, args.player, args.pack, args.output)
+    except (OSError, subprocess.CalledProcessError) as problem:
+        parser.error(str(problem))
