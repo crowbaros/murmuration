@@ -54,6 +54,8 @@ Choose any start through 20:00. Use 17:40:09 for steps of one frame
 with the up and down arrows. Each world second has 30 frames.
 Choose Set a timer beside Watch to return to Studio after 20 minutes.
 The timer keeps running while the picture is paused.
+Automatic quality follows battery use during playback. Choose Eco to
+keep a 30 fps cap even when plugged in, or Balanced for a 60 fps cap.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.
 

@@ -180,22 +180,6 @@ def coordinates(latitude, longitude):
     raise ValueError("Use latitude from −90 to 90 and longitude from −180 to 180.")
 
 
-def on_battery(supplies=Path("/sys/class/power_supply")):
-    """Check at launch. Ignore peripherals and supplies that disappear mid-read."""
-    for supply in supplies.glob("*"):
-        try:
-            if (supply / "type").read_text().strip() != "Battery":
-                continue
-            scope = supply / "scope"
-            if scope.exists() and scope.read_text().strip() == "Device":
-                continue
-            if (supply / "status").read_text().strip() == "Discharging":
-                return True
-        except OSError:
-            continue
-    return False
-
-
 @dataclass(frozen=True)
 class PictureSize:
     """An export canvas. The preview keeps the same proportions."""
@@ -398,8 +382,9 @@ class Scene:
             args.append("--audio")
             if self.mix != ORIGINAL_MIX:
                 args.extend(["--mix", ",".join(map(str, self.mix))])
-        eco = self.quality == "Eco" or (self.quality == "Automatic" and on_battery())
-        return [*args, "--adaptive", "--fps", "30" if eco else "60"]
+        if self.quality == "Automatic":
+            args.append("--follow-power")
+        return [*args, "--adaptive", "--fps", "30" if self.quality == "Eco" else "60"]
 
     def idle_preview(self, state, *, wake_on_motion):
         # A short live visit uses the current light, weather and display choices.

@@ -69,6 +69,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     if desktop::cancelled(&options) {
         return Ok(());
     }
+    let power = crate::power::Supply::start(options.follow_power, options.fps);
     let instance = w::Instance::default();
     let before = Instant::now();
     let Some(renderer) = desktop::load(&options, |check| {
@@ -115,6 +116,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         options,
         world,
         renderer,
+        power,
         flight,
         season,
         windows: vec![],
@@ -418,6 +420,7 @@ struct Player {
     options: Options,
     world: World,
     renderer: Renderer,
+    power: Option<crate::power::Supply>,
     flight: Flight,
     season: Option<crate::season::Season>,
     windows: Vec<PanelWindow>,
@@ -879,6 +882,15 @@ impl Player {
             self.reconcile(events)?;
         }
         let scene = if !events.exiting() && self.windows.iter().any(|p| p.ready) {
+            if let Some(power) = &mut self.power
+                && !self.flight.paused
+                && self
+                    .windows
+                    .iter()
+                    .any(|p| p.ready && p.visible() && !p.occluded)
+            {
+                self.period = power.period(Instant::now());
+            }
             self.draw()?
         } else {
             None

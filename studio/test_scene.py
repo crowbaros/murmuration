@@ -1,7 +1,6 @@
 import json
 import unittest
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from scene import (
@@ -19,7 +18,6 @@ from scene import (
     command,
     coordinates,
     highlight_sample,
-    on_battery,
     world_time,
 )
 
@@ -243,8 +241,7 @@ class SceneTest(unittest.TestCase):
             scene.opening()
         self.assertIsNone(Scene(light="Moonlight", location=location).sky_input())
 
-    @patch("scene.on_battery", return_value=False)
-    def test_first_visit_is_silent_and_follows_the_clock(self, _):
+    def test_first_visit_is_silent_and_follows_the_clock(self):
         self.assertEqual(
             command("fjord", None, Scene().watch("/state")),
             [
@@ -256,6 +253,7 @@ class SceneTest(unittest.TestCase):
                 "2048",
                 "--state",
                 "/state",
+                "--follow-power",
                 "--adaptive",
                 "--fps",
                 "60",
@@ -708,15 +706,20 @@ class SceneTest(unittest.TestCase):
             live = {"--span", "--fullscreen", "--audio", "--paused", "--adaptive", "--fps"}
             self.assertFalse(live.intersection(args))
 
-    def test_power_is_checked_at_each_launch_and_can_be_overridden(self):
-        with patch("scene.on_battery", side_effect=[False, True]):
-            scene = Scene()
-            self.assertEqual(value(scene.watch("state"), "--fps"), "60")
-            self.assertEqual(value(scene.watch("state"), "--fps"), "30")
-            for quality, fps in (("Balanced", "60"), ("Eco", "30")):
-                args = Scene(quality=quality).watch("state")
+    def test_automatic_follows_power_only_during_visits(self):
+        scene = Scene(light="Last light", weather="Changing")
+        for args in (scene.watch("state"), scene.idle_preview("state", wake_on_motion=False)):
+            self.assertIn("--follow-power", args)
+            self.assertIn("--adaptive", args)
+            self.assertEqual(value(args, "--fps"), "60")
+        for quality, fps in (("Balanced", "60"), ("Eco", "30")):
+            chosen = Scene(quality=quality)
+            for args in (chosen.watch("state"), chosen.idle_preview("state", wake_on_motion=True)):
+                self.assertNotIn("--follow-power", args)
                 self.assertIn("--adaptive", args)
                 self.assertEqual(value(args, "--fps"), fps)
+        for args in (scene.still("frame.png", 0), scene.clip("turn.mp4", 0, 1), scene.opening()):
+            self.assertNotIn("--follow-power", args)
 
     def test_clip_is_a_fixed_step_render_from_the_still_opening(self):
         scene = Scene(
@@ -813,19 +816,3 @@ class SceneTest(unittest.TestCase):
                 scene.clip("out.mp4", offset, 12)
             with self.assertRaises(ValueError):
                 scene.still("out.png", offset)
-
-    def test_power_supply_hotplug_and_peripherals(self):
-        with TemporaryDirectory() as directory:
-            supplies = Path(directory)
-            self.assertFalse(on_battery(supplies))
-            battery = supplies / "battery"
-            battery.mkdir()
-            (battery / "type").write_text("Battery\n")
-            self.assertFalse(on_battery(supplies))
-            (battery / "status").write_text("Discharging\n")
-            self.assertTrue(on_battery(supplies))
-            (battery / "scope").write_text("Device\n")
-            self.assertFalse(on_battery(supplies))
-            (battery / "scope").write_text("System\n")
-            (battery / "status").write_text("Charging\n")
-            self.assertFalse(on_battery(supplies))

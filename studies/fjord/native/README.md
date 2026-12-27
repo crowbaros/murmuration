@@ -431,6 +431,14 @@ If low detail still exceeds that threshold, live playback doubles the shortest f
 
 Use `--stats` to see `target_ms` per panel. The [load and recovery check](../trial/README.md#load-and-recovery) changes the cost of a frame during a single flight.
 
+### Follow power
+
+Run `./fjord watch --adaptive --follow-power --fps 60 --flock 2048`. This is the quality setting Studio calls **Automatic**. A discharging system battery limits the visit to 30 fps. When discharge stops, the requested cap returns. The display refresh rate and [adaptive limits](#background-detail) still apply. The birds, weather, camera and visit timer continue across the change.
+
+The player reads the type, scope and status of Linux power supplies while preparing graphics. It starts conservatively at 30 fps until the first reading. A missing status or a peripheral battery does not count as discharge. The player asks for another reading about every five seconds of active playback. Checks add no wake timer. A visit capped at 30 fps or less needs no readings.
+
+Omit `--follow-power` for a fixed ceiling. This option also works with a standalone `watch --idle`. In a [desktop visit](#desktop-idle-session-v1) the host chooses the profile.
+
 ## Compose
 
 With `--fullscreen`, the compositor chooses the display for one window. If the desktop has one output or all available outputs share a size and scale, the player uses that geometry for its first picture, including rotation and fractional scale. If the outputs disagree or the geometry is unavailable, the requested window size is the starting point until the compositor configures the surface.
@@ -583,6 +591,8 @@ python3 tests/audio.py "$player" "$pack"
 ```
 
 Run `python3 tests/timer.py "$player" "$pack"` for the [timed visit check](tests/timer.py). It tests a paused window, a quarter-speed panorama, virtual display sleep and early dismissal.
+
+For a [simulated power change](tests/power.py), run `python3 tests/power.py "$player" "$pack"` with Bubblewrap and user namespaces available. Only the test player sees the temporary power supplies. The test checks the frame targets on both virtual outputs, a peripheral battery, manual limits and dismissal during a blocked status read. It measures neither energy consumption nor battery life.
 
 With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [screen checks](tests/screens.py). They compare pixels from private outputs before and after a seek, rotation and reconnection, then check mirror bars, the highlight limit and the clock while both screens play. They also remove the only selected view, bring it back and check that unselected screens stay black without repeated submissions. The measured panorama check compares a 20 mm gap with explicit pixel crops and tests the return to desktop geometry when one panel rotates.
 

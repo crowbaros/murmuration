@@ -197,6 +197,8 @@ pub struct Options {
     pub highlights: fjord::highlights::Highlights,
     #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u32).range(1..=360),help="Frame cap or fixed capture rate")]
     pub fps: u32,
+    #[arg(long, help = "Limit watch to 30 fps while a system battery discharges")]
+    pub follow_power: bool,
     #[arg(long, default_value_t = 1, value_parser=clap::value_parser!(u32).range(1..=256), help="Instants of linear light per picture in still or record")]
     pub exposures: u32,
     #[arg(
@@ -543,6 +545,7 @@ impl Options {
                 || (!self.fullscreen
                     && !self.multi_output()
                     && !self.snapshot
+                    && !self.follow_power
                     && !self.ignore_pointer_motion
                     && !self.ready
                     && self.stop_after.is_none()
@@ -1075,6 +1078,31 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+
+    #[test]
+    fn only_standalone_visits_can_follow_power() {
+        let accepts = |args: &[&str]| {
+            Options::try_parse_from(["fjord"].iter().chain(args))
+                .is_ok_and(|options| options.check().is_ok())
+        };
+        assert!(accepts(&[
+            "watch",
+            "--follow-power",
+            "--adaptive",
+            "--fps",
+            "60"
+        ]));
+        assert!(accepts(&["--follow-power", "--idle", "--ready", "--span"]));
+        assert!(accepts(&["watch", "--follow-power", "--fps", "24"]));
+        for task in ["record", "still", "bench", "track", "inspect", "scene"] {
+            assert!(!accepts(&[task, "--follow-power"]));
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--follow-power"])
+                .is_err()
+        );
     }
 
     #[test]

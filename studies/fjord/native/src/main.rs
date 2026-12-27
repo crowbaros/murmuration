@@ -14,6 +14,7 @@ mod movie;
 mod opening;
 mod options;
 mod pipeline;
+mod power;
 mod quality;
 mod season;
 mod shutter;
