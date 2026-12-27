@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import subprocess
 import tempfile
 from itertools import pairwise
@@ -144,21 +145,126 @@ def crossing(tracks, points, rightward):
     }
 
 
+def pair_rates(rates):
+    """Allow 59.94 and 119.88, retaining the original millihertz for cadence."""
+    return any(
+        len(rates) == 2
+        and all(abs(a - b) <= b * 0.005 for a, b in zip(rates, expected, strict=True))
+        for expected in ((60000, 60000), (60000, 120000), (120000, 60000))
+    )
+
+
+def active_modes(text):
+    from screen_visit import displays
+
+    modes = displays(text)
+    if not pair_rates([m["current_mode"]["refresh"] for m in modes]):
+        raise ValueError("Expected two screens at 60 and 120 Hz or 60 and 60 Hz")
+    views = [row for row in text.splitlines() if row.startswith("viewport=")]
+    if len(views) != 2:
+        raise ValueError("The flight layout was missing or changed")
+    for i, mode in enumerate(modes):
+        screen = mode["current_mode"]
+        if (
+            mode["scale"] != 1
+            or (screen["width"], screen["height"]) != (1920, 1080)
+            or f"viewport={i} film=3840x1080 crop=1920x1080+{i * 1920}+0" not in views
+        ):
+            raise ValueError(
+                "This flight requires adjacent 1920 × 1080 views at scale one"
+            )
+        # Relative film space. The desktop's absolute positions are unnecessary.
+        mode["rect"] = {"x": i * 1920, "y": 0, "width": 1920, "height": 1080}
+    return modes
+
+
+def check_pair(binary):
+    """Reject a different desk before the flight. Discard connector names."""
+    query = subprocess.run(
+        [binary, "--list-screens"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=True,
+        timeout=5,
+    )
+    screens = json.loads(query.stdout)
+    if (
+        not isinstance(screens, list)
+        or len(screens) != 2
+        or not all(
+            isinstance(s, dict) and s.get("pixels") == [1920, 1080] for s in screens
+        )
+    ):
+        raise ValueError("This flight requires two 1920 × 1080 screens.")
+
+
+def current_pair(args):
+    """Use the running compositor as-is. Only the player's own timer ends a full visit."""
+    from screen_visit import TAIL, play, readings
+    from windows import review
+
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        raise ValueError("Choose an existing Wayland session")
+    check_pair(args.binary)
+    args.output.mkdir(mode=0o700)
+    duration = WARMUP + SECONDS
+    with readings(args.output) as scratch:
+        command = [
+            args.binary,
+            "watch",
+            "--pack",
+            args.pack,
+            *FLIGHT,
+            "--span",
+            "--idle",
+            "--adaptive",
+            "--stats",
+            "--fps",
+            str(CAP),
+            "--stop-after",
+            str(duration + TAIL),
+            "--timings",
+            scratch / "windows.csv",
+            "--feedback",
+            scratch / "feedback.csv",
+        ]
+        print("Watching on all screens. Input ends the visit early.", flush=True)
+        log = scratch / "runtime.log"
+        play(command, scratch, log, None, duration)
+        modes = active_modes(log.read_text())
+    panels = review(
+        args.output / "windows.csv",
+        modes,
+        CAP,
+        WARMUP,
+        SECONDS,
+        args.output / "feedback.csv",
+    )
+    return {
+        "current": args.current,
+        "panels": panels,
+        "cap": CAP,
+        "refresh": [mode["current_mode"]["refresh"] / 1000 for mode in modes],
+    }
+
+
 def capture(args, build):
     folder = args.output
-    layout = "hdpair" if len(args.refresh) == 2 else "hd"
-    settings(layout, CAP, args.refresh)
-    folder.mkdir(parents=True)
-    with (
-        tempfile.TemporaryDirectory() as tmp,
-        wayland.desktop(Path(tmp), folder) as env,
-    ):
-        trial = exercise(
-            args, folder, layout, env, FLIGHT, cap=CAP, refresh=args.refresh
-        )
-    trial.update(
-        **build, warmup=WARMUP, seconds=SECONDS, flight=FLIGHT, refresh=args.refresh
-    )
+    if args.current:
+        trial = current_pair(args)
+    else:
+        layout = "hdpair" if len(args.refresh) == 2 else "hd"
+        settings(layout, CAP, args.refresh)
+        folder.mkdir(parents=True)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            wayland.desktop(Path(tmp), folder) as env,
+        ):
+            trial = exercise(
+                args, folder, layout, env, FLIGHT, cap=CAP, refresh=args.refresh
+            )
+        trial["refresh"] = args.refresh
+    trial.update(**build, warmup=WARMUP, seconds=SECONDS, flight=FLIGHT)
     (folder / "summary.json").write_text(json.dumps(trial, indent=2) + "\n")
     return trial
 
@@ -166,17 +272,26 @@ def capture(args, build):
 def analyse(args, trial):
     folder = args.output
     modes = [p["mode"] for p in trial["panels"]]
+    current = trial.get("current")
+    rates = [m["current_mode"]["refresh"] for m in modes]
+    if current is not None and (
+        current not in ("physical", "virtual") or not pair_rates(rates)
+    ):
+        raise ValueError("Unexpected desktop display type or panel rates")
+
     if (
         trial["flight"] != FLIGHT
         or (trial["cap"], trial["warmup"], trial["seconds"]) != (CAP, WARMUP, SECONDS)
         or len(modes) not in (1, 2)
-        or trial["refresh"] not in ([60], [60, 60], [60, 120], [120, 60])
-        or [p["current_mode"]["refresh"] for p in modes]
-        != [hz * 1000 for hz in trial["refresh"]]
+        or (
+            current is None
+            and trial["refresh"] not in ([60], [60, 60], [60, 120], [120, 60])
+        )
+        or trial["refresh"] != [rate / 1000 for rate in rates]
         or any(
             mode["rect"] != {"x": i * 1920, "y": 0, "width": 1920, "height": 1080}
             or mode["scale"] != 1
-            or mode["transform"] != "normal"
+            or (current is None and mode["transform"] != "normal")
             or (mode["current_mode"]["width"], mode["current_mode"]["height"])
             != (1920, 1080)
             for i, mode in enumerate(modes)
@@ -190,6 +305,8 @@ def analyse(args, trial):
     ):
         raise ValueError("Presentation count changed")
     result = {"motion": [motion(track) for track in tracks]}
+    if current is not None:
+        result.update(current=current, refresh=trial["refresh"])
     if len(tracks) == 1:
         return result
     result["separation"] = separation(*tracks)
@@ -267,6 +384,11 @@ def main():
         "--refresh", type=int, nargs="+", help="Hz per output, default 60 120"
     )
     action = parser.add_mutually_exclusive_group()
+    parser.add_argument(
+        "--current",
+        choices=("physical", "virtual"),
+        help="Open a silent 30-second flight on the current Wayland desktop as configured",
+    )
     action.add_argument("--measure-only", action="store_true")
     action.add_argument("--replay", action="store_true")
     parser.add_argument(
@@ -276,6 +398,10 @@ def main():
     )
     parser.set_defaults(seconds=SECONDS, warmup=WARMUP, feedback=True, sensors=False)
     args = parser.parse_args()
+    if args.current and (args.refresh or args.replay):
+        parser.error(
+            "--current measures the existing layout and cannot set a refresh rate or replay"
+        )
     if args.replay and args.refresh:
         parser.error("--replay uses the measured panel rates")
     args.refresh = args.refresh or [60, 120]
@@ -306,4 +432,19 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileExistsError:
+        raise SystemExit("Use a new output directory.") from None
+    except (ValueError, RuntimeError) as problem:
+        raise SystemExit(str(problem)) from None
+    except (TimeoutError, subprocess.TimeoutExpired):
+        raise SystemExit("The screen check timed out.") from None
+    except subprocess.CalledProcessError:
+        raise SystemExit("Check Wayland, Vulkan and the player and pack.") from None
+    except OSError:
+        raise SystemExit(
+            "Check the player, pack and access to the output directory."
+        ) from None
+    except ImportError:
+        raise SystemExit("Redrawing the join requires NumPy and Pillow.") from None

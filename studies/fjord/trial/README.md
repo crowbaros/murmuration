@@ -346,6 +346,19 @@ At each handoff, `interval_ms` measures how long the centre falls on both panels
 
 Add `--strips` with NumPy and Pillow to check both poses against whole-frame renders. For each direction the 384 × 216 PNG ending in `held` combines the two views as timed. Compare it with `left` and `right`, each drawn at one common instant. The join lies between columns 191 and 192, counting from zero. A still can exaggerate a brief error. Physical scanout and bezel alignment need a separate test.
 
+#### Try the join on an existing desktop
+
+Use `--current physical` to watch on the **current Wayland desktop** with a trusted player and pack. The command opens a silent fullscreen panorama on all outputs for 30 seconds. A key or deliberate pointer movement ends it early. It sends no input and changes no display settings. Leave the desktop’s lock and sleep timers in place. Choose a new output directory inside a private folder.
+
+```sh
+python3 -BS return_crossing.py "$PLAYER" "$PACK" "$RUN/desk" --current physical --measure-only
+python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/desk" --replay --strips
+```
+
+Use `--current virtual` if the running compositor is nested or headless. The operator supplies this label. The check needs two 1920 × 1080 screens, scale one, adjoining left and right with the top edges level. It accepts 60/60, 60/120 or 120/60 Hz within 0.5%, using the reported rates in millihertz for the timing calculation. It checks the screen count and pixel sizes before opening a window. It verifies the layout and rates from the finished flight. Use the separate [screen visit](#measure-playback-on-the-current-desktop) for other arrangements.
+
+The first three seconds warm the scene. The next 24 cover both crossings. The final three allow time for presentation feedback. A matching player and pack can reconstruct the held images offline with NumPy and Pillow. These strips come from the renderer. The tool takes no desktop screenshots and records no connector names. Check the actual join separately. Even on physical screens the compositor’s timestamps cannot measure the entire path to scanout.
+
 ### The cost of a closer crow
 
 Keep a native executable and its matching pack from each art revision. The comparison needs a Vulkan device with timestamp queries. Run it without any other trial, recording or encoding.
