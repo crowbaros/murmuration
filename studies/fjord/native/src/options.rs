@@ -72,6 +72,12 @@ pub struct Options {
     pub task: Task,
     #[arg(
         long,
+        exclusive = true,
+        help = "List local Wayland connectors and their pixel sizes as JSON, then exit"
+    )]
+    pub list_screens: bool,
+    #[arg(
+        long,
         help = "Scene data, defaults to Fjord.pack beside this executable"
     )]
     pub pack: Option<PathBuf>,
@@ -577,6 +583,22 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listing_screens_is_separate_from_playback_and_the_desktop() {
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--list-screens"])
+                .is_ok()
+        );
+        for flag in ["--span", "--stats", "--desktop-v1", "scene", "watch"] {
+            assert!(
+                Options::cli()
+                    .try_get_matches_from(["fjord", "--list-screens", flag])
+                    .is_err()
+            );
+        }
+    }
 
     #[test]
     fn only_selected_outputs_join_the_flight() {

@@ -29,6 +29,10 @@ use std::time::Instant;
 
 fn main() -> Result<()> {
     let mut options = Options::from_arg_matches(&Options::cli().get_matches())?;
+    if options.list_screens {
+        println!("{}", serde_json::to_string(&outputs::screens()?)?);
+        return Ok(());
+    }
     if options.desktop_v1 && !desktop::start(&mut options)? {
         return Ok(());
     }

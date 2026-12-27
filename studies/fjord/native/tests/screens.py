@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 import subprocess
 import tempfile
 from contextlib import contextmanager
@@ -67,6 +68,18 @@ def exercise(binary, pack, root, env):
                 stop(player)
 
     left, right = "HEADLESS-1", "HEADLESS-2"
+    # GTK can report the integer buffer scale on a rotated fractional
+    # display. Studio needs the same pixel dimensions used by the player.
+    def listed():
+        screens = json.loads(command(binary, "--list-screens"))
+        assert all(set(o) == {"connector", "pixels"} for o in screens)
+        return {o["connector"]: o["pixels"] for o in screens}
+
+    assert listed() == {left: [1920, 1080], right: [1440, 900]}
+    sway(f"output {right} transform 90")
+    wait(lambda: listed().get(right) == [900, 1440], "rotated fractional screen")
+    sway(f"output {right} transform normal")
+    print("The screen list follows a rotated 125% output without opening playback")
     sway(f"output {left} mode 1024x576@60Hz scale 1 pos 0 0")
     sway(f"output {right} mode 1024x768@75Hz scale 1 pos 1024 0")
     held = root / "held.csv"
@@ -107,6 +120,7 @@ def exercise(binary, pack, root, env):
         assert screen(left)[2] == next_picture
         sway(f"output {right} disable")
         wait(lambda: "outputs=1" in log.read_text(), "removing the copy")
+        assert listed() == {left: [1024, 576]}
         assert screen(left)[2] == next_picture
         sway(f"output {right} enable transform normal")
         wait(lambda: log.read_text().count("outputs=2") >= 2, "returning the copy")

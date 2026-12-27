@@ -2,12 +2,13 @@ use crate::wayland::Client;
 use anyhow::Result;
 use smithay_client_toolkit::{
     delegate_output, delegate_registry,
-    output::{OutputHandler, OutputState},
+    output::{OutputHandler, OutputInfo, OutputState},
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
 };
 use wayland_client::{
     Connection, QueueHandle,
+    globals::registry_queue_init,
     protocol::wl_output::{Transform, WlOutput},
 };
 use winit::{
@@ -40,6 +41,38 @@ impl OutputHandler for State {
 
 delegate_registry!(State);
 delegate_output!(State);
+
+/// Studio matches these local names to its logical display map. Keep
+/// make, model, descriptions and other identifying information out.
+#[derive(serde::Serialize)]
+pub struct Screen {
+    connector: Option<String>,
+    pixels: [u32; 2],
+}
+
+pub fn screens() -> Result<Vec<Screen>> {
+    let connection = Connection::connect_to_env()?;
+    let (globals, mut queue) = registry_queue_init::<State>(&connection)?;
+    let mut state = State {
+        registry: RegistryState::new(&globals),
+        outputs: OutputState::new(&globals, &queue.handle()),
+    };
+    queue.roundtrip(&mut state)?;
+    let outputs = &state.outputs;
+    let mut screens: Vec<_> = outputs
+        .outputs()
+        .filter_map(|output| {
+            let info = outputs.info(&output)?;
+            let (size, _) = current(&info)?;
+            Some(Screen {
+                connector: info.name,
+                pixels: size.into(),
+            })
+        })
+        .collect();
+    screens.sort_by(|a, b| a.connector.cmp(&b.connector));
+    Ok(screens)
+}
 
 pub struct Outputs {
     state: State,
@@ -80,14 +113,18 @@ impl Outputs {
             .outputs()
             .filter_map(|o| outputs.info(&o))
             .find(|o| o.id == monitor.native_id())?;
-        let mode = info.modes.iter().find(|m| m.current)?;
-        geometry(
-            mode.dimensions,
-            info.transform,
-            info.logical_size,
-            info.scale_factor,
-        )
+        current(&info)
     }
+}
+
+fn current(info: &OutputInfo) -> Option<(PhysicalSize<u32>, f64)> {
+    let mode = info.modes.iter().find(|m| m.current)?;
+    geometry(
+        mode.dimensions,
+        info.transform,
+        info.logical_size,
+        info.scale_factor,
+    )
 }
 
 fn geometry(
