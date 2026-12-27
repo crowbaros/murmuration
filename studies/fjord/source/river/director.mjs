@@ -146,6 +146,7 @@ function compose(t, width, height, options, sky, events, groups = []) {
   let x = 0,
     y = 0.5,
     zoom = 1,
+    passage = 0,
     travel = [0, 0, 0, 0]
   const lock = options.locked || options.reduced
   if (!lock) {
@@ -165,6 +166,7 @@ function compose(t, width, height, options, sky, events, groups = []) {
         y = mix(y, e.motif === 'inversion' ? 0.543 : e.motif === 'passage' ? 0.534 : 0.495, weight)
         const lane = e.motif === 'passage' ? hill(u, -9, 2.63, 3.79, 17.5) : 0
         zoom = mix(zoom, 1.008 + 0.262 * lane, weight)
+        if (e.motif === 'passage') passage = hill(u, -18, -7, 10, 21)
       }
       if (e.visitor != null) {
         const q = t - e.visitor
@@ -306,7 +308,11 @@ function compose(t, width, height, options, sky, events, groups = []) {
       x += (lead * left * Math.min(ratio, 5.41)) / zoom
     }
   }
-  const world = viewfinder({ x, y, zoom }, ratio, inland)
+  // The ridge has its own approach to the corridor. Leave sky above the
+  // Moon after both routes have set their lenses, keeping the low edge.
+  const frame = { x, y, zoom }
+  if (passage) moonView(frame, ratio, sky, passage)
+  const world = viewfinder(frame, ratio, inland)
   if (!lock)
     for (const e of events)
       if (e.glide && e.visitor != null) travel = paceBird(t - e.visitor, e.seed, world, travel)

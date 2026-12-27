@@ -87,6 +87,27 @@ test('reduced motion and ordinary flight exclude choreography', () => {
   }
 })
 
+test('the Passage keeps the Moon and low flight in view as the corridor closes', () => {
+  for (const width of [608, 1080, 1440, 1920, 3840, 5760]) {
+    let previous
+    for (let s = 42; s <= 75; s += 0.25) {
+      const { uWorld, uMoon } = score(165900 + s, width, 1080).common
+      const [x, y, w, h] = uWorld
+      const [mx, my, light, radius] = uMoon
+      assert.ok(light > 0.8)
+      assert.ok(my - radius > y - h / 2 + 0.02, `Moon touches the top at ${s}s, width ${width}`)
+      assert.ok(Math.abs(mx - x) + radius < w / 2)
+      assert.ok(y + h / 2 > 0.93, 'lost low birds below the opening')
+      if (s === 60) assert.ok(h < 0.91, 'the camera never enters the corridor')
+      if (previous) {
+        assert.ok(Math.abs(y - previous[1]) < 0.006)
+        assert.ok(Math.abs(h - previous[3]) < 0.01)
+      }
+      previous = uWorld
+    }
+  }
+})
+
 test('the moonlit pans leave sky above the disc and room for a low pass', () => {
   const evening = 165900
   for (const width of [608, 1920, 3840, 5760]) {
