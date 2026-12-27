@@ -230,6 +230,19 @@ To check close passes, run `cargo run --locked --release --example spacing -- "$
 
 Add `--poses` to either survey to [compare a whole flight](evidence/steering/2026-12-20/README.md#did-the-birds-move) after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
 
+### The first fifteen seconds
+
+Some idle visits open on a pan across the outer coast. Look above the snow for a fold of birds coming over the ridge. It passes while the steering flock is still out over the inlet.
+
+```sh
+./fjord watch --idle --moment 209076 --flock 2048 --seed 9801 --natural
+./fjord still --idle --moment 209076 --flock 2048 --seed 9801 --natural --at 9 --from-launch --output ridge.png
+```
+
+The [idle opening](../../../ARCHITECTURE.md#birds-and-air) needs a moving camera and a nonzero steering flock. The extra birds follow an authored path. Fixed camera, Gentle, Calendar, a directed cue, a replay and ordinary Studio playback keep their own choreography. In `watch`, input dismisses the idle preview.
+
+Use `--idle` with `still`, `record` or `track` to sample the same crossing offline. Choose the start with `--moment` and advance from it with `--at` and `--from-launch`. These commands keep the steering seed you choose. A [desktop visit](#desktop-idle-session-v1) also varies the steering seed with the launch minute.
+
 ### An ordinary evening
 
 Start with `./fjord watch --moment 165900 --seed 9801 --flock 2048`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.

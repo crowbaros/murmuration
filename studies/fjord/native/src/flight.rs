@@ -17,6 +17,7 @@ pub struct Flight {
     framing: Option<crate::framing::Framing>,
     pub crop: crate::crop::Crop,
     bank: Option<crate::live::Bank>,
+    arrival: Option<crate::world::Arrival>,
     start: Instant,
     pub paused: bool,
     pub weather: Option<fjord::weather::WeatherSample>,
@@ -72,7 +73,20 @@ impl Flight {
             portrait_area: options.portrait_area,
             limit,
         };
+        let arrival = if options.idle
+            && options.flock > 0
+            && options.replay.is_none()
+            && options.cue.is_none()
+            && !calendar
+            && !shot.locked
+            && !shot.reduced
+        {
+            world.arrival(&shot)?
+        } else {
+            None
+        };
         let mut flight = Self {
+            arrival,
             detail: options.detail,
             shot,
             schedule,
@@ -167,6 +181,9 @@ impl Flight {
 
     pub fn scene(&mut self, world: &World, request: &Shot) -> Result<Scene> {
         let mut scene = world.scene_with_weather(request, self.weather)?;
+        if let Some(arrival) = &self.arrival {
+            arrival.append(&mut scene);
+        }
         if let Some(bank) = &mut self.bank {
             bank.append(&mut scene, world, self.weather)?;
         }
@@ -262,6 +279,113 @@ fn automatic_clock(now: f64, gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn idle_openings_over_the_outer_coast_get_one_passing_flock() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let render = |moment: &str, size: &str, elapsed: f64, flags: &[&str]| {
+            let opts = Options::try_parse_from(
+                ["fjord", "record", "--moment", moment, "--size", size]
+                    .into_iter()
+                    .chain(flags.iter().copied()),
+            )
+            .unwrap();
+            opts.check().unwrap();
+            let mut flight = Flight::new(&opts, &world, 8192).unwrap();
+            let shot = flight.picture([flight.shot.width, flight.shot.height], elapsed);
+            let scene = flight.scene(&world, &shot).unwrap();
+            (scene.common, scene.flocks, flight.instances().to_vec())
+        };
+        let ordinary = ["--natural", "--flock", "64"];
+        let idle = ["--natural", "--flock", "64", "--idle"];
+        let hd = "1920x1080";
+        for coast in ["209076", "237860", "250453"] {
+            let mut passage = None;
+            for size in [hd, "1080x1920", "3840x1080"] {
+                let control = render(coast, size, 8., &ordinary);
+                let (camera, mut bands, steering) = render(coast, size, 8., &idle);
+                assert_eq!(camera, control.0);
+                assert_eq!(steering, control.2);
+                assert_eq!(bands.len(), control.1.len() + 1, "empty shore at {coast}");
+                let birds = bands.remove(bands.len() - 2);
+                assert_eq!(bands, control.1);
+                assert_eq!(birds["uWind"][1], 0);
+                assert!(birds["number"].as_u64().unwrap() <= 1500);
+                if let Some(before) = passage.replace(birds.clone()) {
+                    assert_eq!(birds, before, "the birds followed the screen shape");
+                }
+            }
+            let mut earlier = passage.unwrap();
+            let later = render(coast, hd, 10., &idle).1;
+            let later = &later[later.len() - 2];
+            let age = |v: &serde_json::Value| v["uBand"][0].as_f64().unwrap();
+            assert!((age(later) - age(&earlier) - 2.).abs() < 1e-6);
+            earlier["uBand"][0] = later["uBand"][0].clone();
+            assert_eq!(&earlier, later);
+            assert_eq!(
+                render(coast, hd, 120., &idle),
+                render(coast, hd, 120., &ordinary)
+            );
+        }
+        for moment in ["165900", "174895", "212674", "228865", "246855", "383600"] {
+            assert_eq!(
+                render(moment, hd, 8., &idle),
+                render(moment, hd, 8., &ordinary)
+            );
+        }
+        for args in [
+            vec!["--natural"],
+            vec!["--flock", "64", "--locked"],
+            vec!["--flock", "64", "--gentle"],
+            vec!["--flock", "64", "--cue", "great"],
+            vec!["--flock", "64", "--sky", "fjord"],
+        ] {
+            let mut flags = args.clone();
+            flags.push("--idle");
+            assert_eq!(
+                render("209076", hd, 8., &flags),
+                render("209076", hd, 8., &args)
+            );
+        }
+    }
+
+    #[test]
+    fn idle_openings_apply_on_a_desktop_but_never_rewrite_a_replay() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut desktop = Options::try_parse_from(["fjord", "watch", "--desktop-v1"]).unwrap();
+        desktop.idle = true;
+        desktop.flock = 2048;
+        let has_crossing = |options: &Options| {
+            Flight::with_clock(options, &world, 8192, || 209_076.)
+                .unwrap()
+                .arrival
+                .is_some()
+        };
+        assert!(has_crossing(&desktop));
+        desktop.gentle = true;
+        assert!(!has_crossing(&desktop));
+
+        let opts = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--moment",
+            "209076",
+            "--flock",
+            "2048",
+            "--weather",
+            "mist",
+        ])
+        .unwrap();
+        let scene =
+            crate::opening::Opening::new(&opts, "test", &world.schedule().unwrap()).unwrap();
+        let mut replay =
+            Options::try_parse_from(["fjord", "watch", "--idle", "--replay", "flight.json"])
+                .unwrap();
+        scene.restore(&mut replay).unwrap();
+        replay.check().unwrap();
+        assert_eq!(replay.flock, 2048);
+        assert!(!has_crossing(&replay));
+    }
 
     #[test]
     fn slowing_a_flight_keeps_its_opening_and_scales_elapsed_time_only() {

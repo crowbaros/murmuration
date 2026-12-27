@@ -272,7 +272,10 @@ pub struct Options {
         help = "Place one panorama screen by its lit edges in millimetres. Repeat for each screen"
     )]
     pub screen_mm: Vec<crate::calibration::Measurement>,
-    #[arg(long, help = "Dismiss a preview on intentional input")]
+    #[arg(
+        long,
+        help = "Use the idle opening in watch, still, record or track. In watch, dismiss on input"
+    )]
     pub idle: bool,
     #[arg(
         long,
@@ -452,6 +455,14 @@ impl Options {
                 "start --sample-at at zero and increase up to 120 world seconds"
             );
         }
+        ensure!(
+            !self.idle
+                || matches!(
+                    self.task,
+                    Task::Watch | Task::Still | Task::Record | Task::Track
+                ),
+            "--idle requires watch, still, record or track"
+        );
         if self.from_launch {
             ensure!(
                 matches!(self.task, Task::Still | Task::Record | Task::Track),
@@ -510,7 +521,6 @@ impl Options {
             self.task == Task::Watch
                 || (!self.fullscreen
                     && !self.multi_output()
-                    && !self.idle
                     && !self.snapshot
                     && !self.ready
                     && self.stop_after.is_none()
@@ -609,6 +619,38 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn idle_openings_can_be_recorded_without_window_controls() {
+        let accepts = |task, flags: &[&str]| {
+            Options::try_parse_from(
+                ["fjord", task, "--idle"]
+                    .into_iter()
+                    .chain(flags.iter().copied()),
+            )
+            .is_ok_and(|opts| opts.check().is_ok())
+        };
+        assert!(accepts("watch", &[]));
+        for task in ["still", "record", "track"] {
+            assert!(accepts(task, &["--flock", "1024", "--moment", "209076"]));
+            for switch in [
+                "--fullscreen",
+                "--audio",
+                "--ready",
+                "--snapshot",
+                "--paused",
+            ] {
+                assert!(!accepts(task, &[switch]));
+            }
+        }
+        assert!(!accepts(
+            "scene",
+            &["--moment", "209076", "--weather", "mist"]
+        ));
+        for task in ["inspect", "bench"] {
+            assert!(!accepts(task, &[]));
+        }
+    }
 
     #[test]
     fn listing_screens_is_separate_from_playback_and_the_desktop() {

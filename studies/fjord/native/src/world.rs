@@ -97,6 +97,27 @@ pub struct Scene {
     pub lens: Option<Value>,
 }
 
+/// An ordinary, authored fold can cross an outlying stretch of shore
+/// while the steering flock is still over the middle of the inlet.
+#[derive(Deserialize)]
+pub struct Arrival {
+    origin: f64,
+    max_age: f64,
+    birds: Value,
+}
+
+impl Arrival {
+    pub fn append(&self, scene: &mut Scene) {
+        // Follow the same clock as the rest of the flock through the Stillness.
+        let age = scene.air_time - self.origin;
+        if age.abs() < self.max_age {
+            let mut birds = self.birds.clone();
+            birds["uBand"][0] = Value::from(age);
+            scene.flocks.push(birds);
+        }
+    }
+}
+
 pub struct World {
     context: Context,
     // Keep the optional location out of Shot, bookmarks and diagnostics.
@@ -172,6 +193,17 @@ impl World {
                 velocity: [x, y, z],
                 front: [a, b, d, power],
             })
+        })
+    }
+
+    pub fn arrival(&self, shot: &Shot) -> Result<Option<Arrival>> {
+        self.context.with(|js| {
+            let compose: Function = js.eval(include_str!("../arrival.js"))?;
+            let text: String = compose
+                .call((serde_json::to_string(shot)?,))
+                .catch(&js)
+                .map_err(|error| anyhow!("planning the first crossing: {error}"))?;
+            Ok(serde_json::from_str(&text)?)
         })
     }
 
