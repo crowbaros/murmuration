@@ -940,6 +940,57 @@ def picture_controls(app, studio, options, root, until):
         window.destroy()
 
 
+def timer_controls(window, studio, until):
+    from openings import SCENES
+
+    def find(widget):
+        if isinstance(widget, studio["Adw"].SplitButton):
+            yield widget
+        child = widget.get_first_child()
+        while child:
+            yield from find(child)
+            child = child.get_next_sibling()
+
+    (button,) = find(window)
+    timer = window.lookup_action("timer")
+    assert button.get_action_name() == "win.watch" and timer.get_state().get_int32() == 0
+    menu = button.get_menu_model().get_item_link(0, "section")
+    choices = [menu.get_item_attribute_value(i, "target", None) for i in range(menu.get_n_items())]
+    assert [state.get_int32() for state in choices] == [0, 1, 5, 10, 20, 30, 60]
+    original = window.scene()
+    with patch.object(window, "launch") as start:
+        for state in choices:
+            timer.activate(state)
+            minutes = state.get_int32()
+            assert timer.get_state().get_int32() == minutes
+            label = f"Watch {minutes} min" if minutes else "Watch"
+            assert button.get_child().get_label() == label
+            start.reset_mock()
+            assert button.activate()
+            until(lambda: start.called)
+            start.assert_called_once()
+            (args,) = start.call_args.args
+            if minutes:
+                assert args[-2:] == ["--stop-after", str(minutes * 60)]
+            else:
+                assert "--stop-after" not in args
+            assert window.scene() == original
+        assert "--stop-after" not in original.viewfinder().still("frame.png", 0)
+        assert "--stop-after" not in SCENES[0].scene.opening()
+        timer.activate(studio["GLib"].Variant.new_int32(1234))
+        assert timer.get_state().get_int32() == 60
+        timer.activate(choices[0])
+        window.watch()
+        assert "--stop-after" not in start.call_args.args[0]
+        button.popup()
+        until(button.get_popover().get_mapped)
+        keys = subprocess.Popen(["wtype", "-s", "170", "-d", "60", "-k", "Down", "-k", "Return"])
+        until(lambda: keys.poll() is not None and not button.get_popover().get_mapped())
+        assert keys.returncode == 0 and timer.get_state().get_int32() == 1
+        timer.activate(choices[0])
+    print("Watch timer applies only to playback and starts with no limit")
+
+
 def preview_controls(app, studio, options, root, until, real):
     """Review an actual export without touching the live scene."""
     from display_layout import dimensions
@@ -1795,6 +1846,7 @@ time.sleep(0.3)
 
         until(lambda: window.is_active() and window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        timer_controls(window, studio, until)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
         snapshot_controls(app, studio, options, root, until, real)

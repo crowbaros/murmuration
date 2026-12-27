@@ -14,6 +14,12 @@ For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). **Changing** follows the flight’s clock. Return to the same opening to see the rain pass and water run off the rocks again. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. The [4K playback trials](../studies/fjord/trial/2026-12-27-profiles/README.md) compare both caps with 1,024 and 2,048 birds on a virtual display.
 
+## Set a timer
+
+Open the arrow beside **Watch** and choose when to return to Studio. Try **20 minutes** with [Long evening](#explore-the-fjord). The button shows the length of the next visit. Choose **No timer** to keep watching until you press **Esc**.
+
+The [timer](../studies/fjord/native/README.md#watch) counts real time from the first picture. It continues while you pause or slow the birds. **Esc** and **F12** still work. The choice stays in this Studio session and has no effect on recorded clips, shared scenes or the desktop’s lock and sleep settings.
+
 ## Find a key
 
 Press **F1** in Studio. Use **←** and **→** to switch between **Studio**, **Flight** and **Cues**. Scroll with **↑**, **↓**, **Page Up** or **Page Down**. **Home** and **End** go to the ends of the list. **Esc** closes the guide without changing the opening.

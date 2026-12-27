@@ -40,6 +40,8 @@ portrait, a wider view or a 4K still or clip.
 Choose Preview still or Preview first frame to check a picture before
 saving. Back keeps your settings and the same opening light.
 Try Long evening and look up at the Moon about a minute in.
+Use the arrow beside Watch to return to Studio after 20 minutes.
+The timer keeps running while the picture is paused.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.
 
