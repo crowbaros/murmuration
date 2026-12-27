@@ -1,0 +1,159 @@
+"""Compare mpv's paused camera switches with the four files decoded alone."""
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SAMPLES = HERE.parent / "native/evidence/flight/2026-12-27-evening"
+VIEWS = ("open-shore", "open-moving", "evening-shore", "evening-moving")
+SHORT = (0, 37, 186, 330, 359)
+LONG = (0, 1710, 7304, 13707, 17100, 20472, 24660, 28317, 34634, 35999)
+
+
+class Player:
+    def __init__(self, stream, image):
+        self.stream = stream
+        self.image = image
+        self.receive(restart=True)
+
+    def receive(self, reply=False, restart=False):
+        data = None
+        while reply or restart:
+            line = self.stream.readline()
+            if not line:
+                raise RuntimeError("mpv closed the comparison early")
+            event = json.loads(line)
+            if event.get("event") == "playback-restart":
+                # The new track ID and time can appear while the old picture
+                # is still on screen. Wait for the decoder to finish the seek.
+                restart = False
+            if event.get("request_id") == 1:
+                if event["error"] != "success":
+                    raise RuntimeError(event["error"])
+                data = event.get("data")
+                reply = False
+        return data
+
+    def send(self, *args, restart=False):
+        message = json.dumps({"command": args, "request_id": 1}) + "\n"
+        self.stream.write(message.encode())
+        self.stream.flush()
+        return self.receive(reply=True, restart=restart)
+
+    def get(self, name):
+        return self.send("get_property", name)
+
+    def picture(self, frame):
+        assert self.get("pause")
+        assert abs(self.get("time-pos") * 30 - frame) < 0.01
+        self.image.unlink(missing_ok=True)
+        self.send("screenshot-to-file", str(self.image), "video")
+        return hashlib.sha256(self.image.read_bytes()).digest()
+
+
+@contextmanager
+def launch(folder, view=None):
+    mpv = shutil.which("mpv")
+    if not mpv:
+        raise RuntimeError("Install mpv with Lua support")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        # Put test flags before the viewer's end-of-options marker. Nothing
+        # goes to a display, a speaker, a listening socket or a user profile.
+        shim = root / "mpv"
+        shim.write_text(
+            '#!/bin/sh\nexec "$PLAYER" --input-ipc-client=fd://"$CHANNEL" '
+            "--vo=null --ao=null --hwdec=no --vd-lavc-threads=3 "
+            '--screenshot-png-compression=0 "$@"\n'
+        )
+        shim.chmod(0o700)
+        command = [HERE / "review_visit", folder]
+        if view is not None:
+            command = [
+                shim,
+                "--no-config",
+                "--no-load-scripts",
+                "--no-autoload-files",
+                "--no-osc",
+                "--no-audio",
+                "--no-sub",
+                "--pause",
+                "--keep-open=yes",
+                "--",
+                folder / f"{view}.mp4",
+            ]
+        parent, child = socket.socketpair()
+        with parent, child:
+            parent.settimeout(20)
+            env = {
+                "HOME": tmp,
+                "PATH": os.pathsep.join((tmp, os.defpath)),
+                "XDG_RUNTIME_DIR": tmp,
+                "PLAYER": str(Path(mpv).resolve()),
+                "CHANNEL": str(child.fileno()),
+                "LC_ALL": "C.UTF-8",
+            }
+            with subprocess.Popen(
+                command,
+                env=env,
+                pass_fds=(child.fileno(),),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+            ) as process:
+                child.close()
+                try:
+                    with parent.makefile("rwb") as stream:
+                        yield Player(stream, root / "frame.png")
+                    parent.close()
+                    assert process.wait(timeout=8) == 0
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+
+
+def compare(folder, frames):
+    expected = {}
+    for view in VIEWS:
+        with launch(folder, view) as player:
+            for frame in frames:
+                player.send("seek", frame / 30, "absolute+exact", restart=True)
+                expected[view, frame] = player.picture(frame)
+
+    with launch(folder) as player:
+        for frame in frames:
+            player.send("seek", frame / 30, "absolute+exact", restart=True)
+            assert player.picture(frame) == expected[VIEWS[0], frame]
+            for key, index in (("c", 1), ("s", 3), ("c", 2), ("s", 0)):
+                player.send("keypress", key, restart=True)
+                view = VIEWS[index]
+                assert player.picture(frame) == expected[view, frame], (view, frame)
+            print(f"All four views matched at frame {frame}")
+        player.send("seek", 0, "absolute+exact", restart=True)
+        if frames == LONG:
+            assert len(player.get("chapter-list")) == 13
+            for key, chapter in (("PGDWN", 1), ("PGUP", 0)):
+                player.send("keypress", key, restart=True)
+                assert player.get("chapter") == chapter
+        player.send("keypress", "SPACE")
+        assert not player.get("pause")
+        player.send("keypress", "s", restart=True)
+        assert not player.get("pause")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "films", type=Path, nargs="?", help="Full films instead of the excerpts"
+    )
+    args = parser.parse_args()
+    compare(
+        args.films.resolve() if args.films else SAMPLES, LONG if args.films else SHORT
+    )
