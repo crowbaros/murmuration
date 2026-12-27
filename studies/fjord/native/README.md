@@ -82,6 +82,8 @@ sha256sum "$ARCHIVE"
 
 The [Void prerelease](https://github.com/crowbaros/murmuration/releases/tag/fjord-void-2026.12.21) contains the player, pack and credits for this build. [CrowbarOS Base](https://github.com/crowbaros/crowbaros/blob/main/base/config.json) pins both the archive digest and the digest of the nine unpacked files. Keep the build record with the matching source revision. Editable sources and review recordings stay separate.
 
+The later [SDR highlight check](evidence/pair/2026-12-27-highlights-void.md) repeats packaging and compares 448 pictures from the unpacked Void player with a standalone build. That review archive remains local.
+
 ### Waterfall review builds
 
 The [standalone build](evidence/pair/2026-12-20-waterfall.json) and [Void build](evidence/pair/2026-12-20-waterfall-void.json) share the same pack. Both passed staging with 172 registry packages. The Void player needs glibc 2.39 and the checked root supplies 2.41. On the build host, the two players produced identical 960 × 540 RGBA frames at one-second intervals through 150 seconds of Squall. This checks rendering on that host. It leaves installed CrowbarOS playback and physical displays for separate review.
