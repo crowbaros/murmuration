@@ -336,6 +336,63 @@ def snapshot_controls(app, studio, options, root, until, real):
         window.destroy()
 
 
+def shortcut_controls(app, studio, options, until):
+    from openings import FIGURES, SCENES
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.get_mapped() and window.get_width() > 0)
+    opening = SCENES[-1]
+    window.apply_opening(opening.scene, opening)
+    window.exclude = frozenset({"passage", "awakening"})
+    window.update_spectacles("Occasional")
+    initial = window.scene()
+
+    def keys(*names):
+        args = [item for name in names for item in ("-k", name)]
+        proc = subprocess.Popen(["wtype", "-s", "150", "-d", "40", *args])
+        until(lambda: proc.poll() is not None, timeout=4)
+        assert proc.returncode == 0
+
+    def labels(widget):
+        if isinstance(widget, studio["Gtk"].Label):
+            yield widget.get_text()
+        child = widget.get_first_child()
+        while child is not None:
+            yield from labels(child)
+            child = child.get_next_sibling()
+
+    try:
+        keys("F1")
+        until(lambda: window.get_visible_dialog(), timeout=4)
+        guide = window.get_visible_dialog()
+        text = set(labels(guide))
+        for shot in FIGURES:
+            assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
+        assert "The Passage · skipped" in text and "The Stillness" in text
+        assert guide.pages.get_visible_child_name() == "Studio"
+        minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
+        assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
+        keys("Right")
+        until(lambda: guide.pages.get_visible_child_name() == "Flight", timeout=4)
+        assert {"F12", "Home", "F2"} <= set(labels(guide.pages.get_visible_child()))
+        keys("Right")
+        until(lambda: guide.pages.get_visible_child_name() == "Cues", timeout=4)
+        scroller = guide.pages.get_visible_child()
+        vertical = scroller.get_vadjustment()
+        until(lambda: vertical.get_upper() > vertical.get_page_size(), timeout=4)
+        keys("End")
+        until(lambda: vertical.get_value() + vertical.get_page_size() >= vertical.get_upper() - 1)
+        keys("Home")
+        until(lambda: vertical.get_value() == 0, timeout=4)
+        keys("Left", "Escape")
+        until(lambda: not window.get_visible_dialog(), timeout=4)
+        assert window.scene() == initial and window.opening == opening and window.process is None
+        print("The F1 guide shows all nine spectacles, local exclusions and every playback key")
+    finally:
+        window.destroy()
+
+
 def reflow_controls(app, studio, options, until):
     from openings import SCENES
 
@@ -1292,6 +1349,7 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
         snapshot_controls(app, studio, options, root, until, real)
         reflow_controls(app, studio, options, until)

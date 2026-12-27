@@ -67,6 +67,7 @@ def add_studio(output):
         "murmuration-studio",
         "scene.py",
         "snapshot.py",
+        "shortcuts.py",
         "viewfinder.py",
         "display_layout.py",
         "displays.py",

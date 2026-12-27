@@ -6,13 +6,19 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot.py), [viewfinder.py](viewfinder.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
-- **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio shows the keys. Sound starts off.
+- **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio opens the [keyboard guide](#find-a-key). Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
 - Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). **Changing** follows the flight’s clock. Return to the same opening to see the rain pass and water run off the rocks again. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. See the [playback trials](../studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) for the observed limits.
+
+## Find a key
+
+Press **F1** in Studio. Use **←** and **→** to switch between **Studio**, **Flight** and **Cues**. Scroll with **↑**, **↓**, **Page Up** or **Page Down**. **Home** and **End** go to the ends of the list. **Esc** closes the guide without changing the opening.
+
+The pictures on **Cues** show all nine spectacles. A skipped figure and its related shots stay marked until you [change the filter](#choose-the-spectacles). The letters and numbers work in the player. For example, press **W** to meet the Witness, **A** to fly alongside and **0** to return to the current world clock. **M** toggles Gentle and **N** switches between ordinary and scheduled flight. Gentle and None hide the spectacles. The sound keys require sound to be enabled at launch.
 
 ## Explore The Fjord
 

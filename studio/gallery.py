@@ -34,7 +34,7 @@ class Cover(Gtk.Widget):
 
     def do_measure(self, direction, extent):
         if direction == Gtk.Orientation.HORIZONTAL:
-            return 164, self.natural_width, -1, -1
+            return min(164, self.natural_width), self.natural_width, -1, -1
         h = round((self.natural_width if extent < 0 else extent) * 9 / 16)
         return h, h, -1, -1
 

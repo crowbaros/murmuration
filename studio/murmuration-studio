@@ -35,6 +35,7 @@ from scene import (
     highlight_sample,
     world_time,
 )
+from shortcuts import ShortcutDialog
 from snapshot import SnapshotDialog, dimensions, save_dialog, start_watch
 from viewfinder import FrameDialog
 
@@ -67,6 +68,7 @@ STYLE = (
 .footer { padding: 12px 0 16px; }
 .watch { padding: 10px 28px; }
 .presets button { padding: 6px 8px; }
+.shortcut-tabs > button { min-width: 0; padding: 6px 10px; }
 """
 )
 
@@ -671,48 +673,7 @@ class Studio(Adw.ApplicationWindow):
         self.get_application().set_accels_for_action("win." + name, [key])
 
     def shortcuts(self):
-        grid = Gtk.Grid(column_spacing=16, row_spacing=8)
-        keys = (
-            ("Ctrl+Enter", "Watch"),
-            ("Ctrl+S", "Save still"),
-            ("Ctrl+R", "Record clip"),
-            ("Ctrl+F", "Frame a fixed view"),
-            ("Ctrl+E", "Explore The Fjord"),
-            ("Ctrl+K", "Filter spectacles"),
-            ("Ctrl+O", "Open scene"),
-            ("Ctrl+Shift+S", "Save scene"),
-            ("Ctrl+Q", "Quit Studio"),
-            ("", "While watching"),
-            ("Space", "Pause or resume"),
-            ("F12", "Return with a still to save"),
-            ("PgUp / PgDn", "Zoom while paused"),
-            ("Shift + arrows", "Move the zoomed view"),
-            ("Home", "Reset the paused view"),
-            ("← / →", "Seek 30 seconds"),
-            ("↓ / ↑", "Slow down or speed up"),
-            ("F", "Toggle fullscreen in a single window"),
-            ("C", "Fixed camera"),
-            ("M", "Gentle motion"),
-            ("D", "Dim light"),
-            ("F2", "Mute or resume sound"),
-            ("− / +", "Softer or louder"),
-            ("N", "Natural flight"),
-            ("G / O / E / P", "Crow, Awakening, Eclipse or Passage"),
-            ("0", "Return to the world clock"),
-            ("Esc", "Return to Studio"),
-        )
-        for row, (key, text) in enumerate(keys):
-            label = Gtk.Label(label=text, xalign=0, wrap=True)
-            if key:
-                grid.attach(Gtk.Label(label=key, xalign=1, css_classes=["heading"]), 0, row, 1, 1)
-                grid.attach(label, 1, row, 1, 1)
-            else:
-                label.add_css_class("heading")
-                label.set_margin_top(12)
-                grid.attach(label, 0, row, 2, 1)
-        dialog = Adw.AlertDialog(heading="Keyboard shortcuts", extra_child=grid)
-        dialog.add_response("close", "Close")
-        dialog.present(self)
+        ShortcutDialog(self.exclude).present(self)
 
     def message(self, title, body):
         dialog = Adw.AlertDialog(heading=title, body=body)
