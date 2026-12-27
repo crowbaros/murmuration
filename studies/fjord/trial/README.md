@@ -483,6 +483,20 @@ Move the folder as a unit. `./Check` verifies all the included files with GNU sh
 
 Use `./Check visit physical "$RUN/desk"` for a short visit or `./Check crossing physical "$RUN/pair"` to [check a join](#try-the-join-on-an-existing-desktop). Choose `virtual` instead inside a test compositor. Use a new directory outside the kit each time. The kit also supports `./Check replay "$RUN/pair"` after a crossing. Add `--strips` for the three views of each crossing when NumPy and Pillow are available.
 
+#### Compare two screen visits
+
+Compare the visit folders in the order you ran them. The [comparison](screen_compare.py) works offline. It checks the actual player and pack against both visits, reads the original logs and prints one column per visit. It leaves the folders alone. In a review copy run
+
+```sh
+./Check compare "$RUN/eco" "$RUN/balanced"
+```
+
+From this source directory use `python3 -BS screen_compare.py "$PLAYER" "$PACK" "$RUN/eco" "$RUN/balanced"`. Either command also accepts the two `readings` directories directly. Use the same duration, display type, screen modes and GPU class. Compare repeats or change one setting at a time. **Profile** changes the bird count and cap together. The other choices are **Camera**, **Spectacles** and **Power**. The check knows only the recorded modes and labels. Keep the actual device, driver, panel arrangement, brightness and desktop load consistent.
+
+Each screen uses the lower of its reported refresh rate and the original frame cap. The allowance is 1.25 times that frame interval, even when adaptive playback slows. A hitch exceeds two intervals. **Beyond 2×** totals the excess above those two intervals across all hitches. Check the longest gap and the detail counts alongside the percentage within budget. On several screens, the world time gap compares the pictures held between presentations.
+
+Missing or late process readings leave the CPU and memory fields unavailable. The comparison recomputes battery drain from complete samples and omits the estimates if the sensor methods differ. The same methods cannot establish that the same batteries were used. An AC visit gives no discharge measurement.
+
 ### Power during live playback
 
 Both `playback.py` and `windows.py` accept `--sensors`. Before each flight, the harness sets the output modes and samples the black desktop for a minute. Use `--baseline` for another length in seconds. It starts a second log after the player reports the first picture. Warmup contributes to the flight but stays out of the energy estimate. There can be a small offset between the readiness message and the first logged frame. Check the sample count against the measured seconds. The compositor continues to work during the trial.

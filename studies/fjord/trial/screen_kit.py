@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 NATIVE = HERE.parent / "native"
 MODULES = (
     "screen_visit",
+    "screen_compare",
     "discharge",
     "return_crossing",
     "inlet",
@@ -38,15 +39,21 @@ Input ends it early. Choose physical or virtual and a new output directory.
 
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
   ./Check visit virtual OUTPUT [--length check|five|twenty]
+  ./Check compare FIRST SECOND
   ./Check crossing physical OUTPUT
   ./Check crossing virtual OUTPUT
   ./Check replay OUTPUT [--strips]
 
-Replay uses a completed crossing and opens no windows. See Read me.txt.
+Compare reads two visits. Replay reads a crossing. Both run offline
+without opening windows. See Read me.txt.
 END
 }
 case "${1:-}" in
   ""|-h|--help) usage; exit 0 ;;
+  compare)
+    shift
+    exec python3 -BS "$base/trial/screen_compare.py" "$base/player/fjord" \\
+      "$base/player/Fjord.pack" "$@" ;;
   replay)
     shift
     exec python3 -B "$base/trial/return_crossing.py" "$base/player/fjord" \\
@@ -101,6 +108,19 @@ only visits with the same conditions. See tables/resources.csv for CPU
 and memory if the process samples arrived on time. The readings/ folder
 contains numerical logs, file digests and the selected settings. Keep
 partial runs separate. Review the files before sharing anything.
+
+Compare two completed visits on the same system without opening a window.
+
+  ./Check compare "$RUN/eco" "$RUN/balanced"
+
+Use the same screen modes, GPU, driver, brightness and desktop load. Vary
+one of profile, camera, spectacles or power source, or compare repeats.
+The first folder is the left column. Compare reads the numerical logs
+again and leaves both folders alone. The allowance uses the lower of the
+profile cap and each screen's refresh rate. Beyond 2× sums the time past
+two frame budgets in every hitch. Power source and GPU class are
+your labels. Check battery sensor methods and desktop watts before drawing
+conclusions about energy use. Missing readings give no estimate.
 
 To follow a bird across two adjacent 1920 × 1080 screens at scale one,
 align the top edges and use 60 Hz with 60 or 120 Hz in either order.

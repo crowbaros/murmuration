@@ -69,7 +69,13 @@ class ScreenKit(unittest.TestCase):
         self.assertEqual(help_result.returncode, 0)
         self.assertIn("physical", help_result.stdout)
         self.assertIn("virtual", help_result.stdout)
-        for cmd in [("visit", "virtual"), ("crossing", "physical"), ("replay",)]:
+        self.assertIn("./Check compare FIRST SECOND", help_result.stdout)
+        for cmd in [
+            ("visit", "virtual"),
+            ("crossing", "physical"),
+            ("replay",),
+            ("compare",),
+        ]:
             result = run(*cmd, "--help")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("usage:", result.stdout)
@@ -94,6 +100,7 @@ class ScreenKit(unittest.TestCase):
                     ["--current", "virtual", "--measure-only", run_name],
                 ),
                 (("replay", run_name, "--strips"), ["--replay", run_name, "--strips"]),
+                (("compare", run_name, "A & B"), [run_name, "A & B"]),
             ]:
                 result = run(*command)
                 self.assertEqual(result.returncode, 0, result.stderr)

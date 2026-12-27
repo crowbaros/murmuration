@@ -24,19 +24,20 @@ from report import rows
 TAIL = 3
 LENGTHS = {"check": (5, 10), "five": (60, 300), "twenty": (60, 1200)}
 PROFILES = {"eco": (1024, 30), "balanced": (2048, 60)}
+DISPLAYS = ["physical", "virtual"]
+GPUS = ["integrated", "discrete", "other"]
+POWER = ["battery", "ac", "unknown"]
 
 
 def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["player", "pack", "output"]:
         parser.add_argument(name, type=Path)
-    parser.add_argument("--display", required=True, choices=["physical", "virtual"])
-    parser.add_argument(
-        "--gpu", choices=["integrated", "discrete", "other"], default="other"
-    )
+    parser.add_argument("--display", required=True, choices=DISPLAYS)
+    parser.add_argument("--gpu", choices=GPUS, default="other")
     parser.add_argument(
         "--power",
-        choices=["battery", "ac", "unknown"],
+        choices=POWER,
         default="unknown",
         help="Select battery to measure system discharge if available",
     )
@@ -182,6 +183,14 @@ def readings(target):
                     shutil.move(scratch / name, target / name)
 
 
+def verify_window(row, seconds):
+    if (
+        abs(float(row["start_s"]) - 165900) > 0.5
+        or abs(float(row["end_s"]) - (165900 + seconds)) > 0.5
+    ):
+        raise ValueError("The measured flight missed its opening or closing time")
+
+
 def visit(args):
     if not os.environ.get("WAYLAND_DISPLAY"):
         raise ValueError("Start this check from a Wayland session.")
@@ -256,11 +265,7 @@ def visit(args):
     tables = args.output / "tables"
     report(tables, [target], timing_only=timing_only)
     for row in rows(tables / "live.csv"):
-        if (
-            abs(float(row["start_s"]) - 165900) > 0.5
-            or abs(float(row["end_s"]) - (165900 + seconds)) > 0.5
-        ):
-            raise ValueError("The measured flight missed its opening or closing time")
+        verify_window(row, seconds)
         print(
             f"Screen {int(row['panel']) + 1} · {row['width']} × {row['height']} · "
             f"{row['fps']} fps · {row['within_125_pct']}% within 1.25× budget · "
