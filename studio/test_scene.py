@@ -43,7 +43,11 @@ class SceneTest(unittest.TestCase):
     def test_weather_modes_are_exclusive(self):
         for front in ("Fair", "Mist", "Rain", "Clearing"):
             scene = Scene(weather=front)
-            for args in (scene.watch("state"), scene.still("out.png", 0)):
+            for args in (
+                scene.watch("state"),
+                scene.still("out.png", 0),
+                scene.clip("out.mp4", 0, 1),
+            ):
                 self.assertEqual(value(args, "--weather"), front.lower())
                 self.assertNotIn("--state", args)
         with self.assertRaises(ValueError):
@@ -56,7 +60,11 @@ class SceneTest(unittest.TestCase):
             ("The Passage", "passage"),
         ):
             scene = Scene(spectacles=title, weather="Mist")
-            for args in (scene.watch("state"), scene.still("out.png", 10)):
+            for args in (
+                scene.watch("state"),
+                scene.still("out.png", 10),
+                scene.clip("out.mp4", 10, 24),
+            ):
                 self.assertEqual(value(args, "--cue"), cue)
                 self.assertNotIn("--moment", args)
                 self.assertNotIn("--natural", args)
@@ -220,6 +228,55 @@ class SceneTest(unittest.TestCase):
                 args = Scene(quality=quality).watch("state")
                 self.assertIn("--adaptive", args)
                 self.assertEqual(value(args, "--fps"), fps)
+
+    def test_clip_is_a_fixed_step_render_from_the_still_opening(self):
+        scene = Scene(
+            light="Last light",
+            weather="Clearing",
+            spectacles="None",
+            flock=8192,
+            seed=1,
+            fixed=True,
+            dim=True,
+            display="Panorama",
+            audio=True,
+            paused=True,
+            quality="Balanced",
+        )
+        path = Path("/clips/The Fjord; $1.mp4")
+        for seconds, offset in ((1, 0), (12, 19.5), (30, 120)):
+            args = scene.clip(path, offset, seconds)
+            self.assertEqual(args[0], "record")
+            self.assertEqual(args[1:-6], scene.still("still.png", offset)[1:-2])
+            self.assertEqual(
+                args[-6:], ["--fps", "30", "--frames", str(seconds * 30), "--mp4", str(path)]
+            )
+            self.assertTrue({"--stats", "--from-launch", "--locked", "--dim"} <= set(args))
+            live = {"--span", "--fullscreen", "--state", "--audio", "--paused", "--adaptive"}
+            self.assertFalse(live.intersection(args))
+
+    @patch("scene.time.time", return_value=EPOCH + 100)
+    def test_gentle_clips_keep_world_offsets_and_real_time_durations(self, _):
+        scene = Scene(weather="Mist", gentle=True, spectacles="The Passage")
+        args = scene.clip("out.mp4", 4.8, 10)
+        self.assertEqual(float(value(args, "--moment")), 48)
+        self.assertEqual(value(args, "--at"), "4.8")
+        self.assertEqual(value(args, "--frames"), "300")
+        self.assertTrue({"--gentle", "--locked", "--natural"} <= set(args))
+        self.assertNotIn("--cue", args)
+
+    def test_only_bounded_captures_with_steady_weather(self):
+        with self.assertRaises(ValueError):
+            Scene().clip("out.mp4", 0, 1)
+        scene = Scene(weather="Fair")
+        for seconds in (0, -1, 31, 1.5, True, None):
+            with self.assertRaises(ValueError):
+                scene.clip("out.mp4", 0, seconds)
+        for offset in (-0.1, 120.1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                scene.clip("out.mp4", offset, 12)
+            with self.assertRaises(ValueError):
+                scene.still("out.png", offset)
 
     def test_power_supply_hotplug_and_peripherals(self):
         with TemporaryDirectory() as directory:

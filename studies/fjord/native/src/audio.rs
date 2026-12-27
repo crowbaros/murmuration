@@ -266,26 +266,7 @@ impl Output {
     fn spawn(mut command: Command) -> io::Result<Self> {
         let (input, stream) = io::pipe()?;
         rustix::io::ioctl_fionbio(&stream, true)?;
-        #[cfg(target_os = "linux")]
-        {
-            use rustix::process::{Signal, getpid, getppid, set_parent_process_death_signal};
-            use std::os::unix::process::CommandExt;
-
-            // An unconnected pw-cat may never read EOF if the player crashes.
-            let parent = getpid();
-            // SAFETY: only direct Linux syscalls between fork and exec, no locks
-            // or allocation. Check for death before the signal was installed too.
-            unsafe {
-                command.pre_exec(move || {
-                    set_parent_process_death_signal(Some(Signal::KILL))?;
-                    if getppid() != Some(parent) {
-                        return Err(rustix::io::Errno::SRCH.into());
-                    }
-                    Ok(())
-                });
-            }
-        }
-        let child = command.stdin(input).spawn()?;
+        let child = crate::helper::spawn(command.stdin(input))?;
         Ok(Self { child, stream })
     }
 }

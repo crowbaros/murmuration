@@ -71,7 +71,10 @@ impl Flight {
             paused: options.paused,
             weather: options.weather.map(crate::season::Front::sample),
         };
-        if options.from_launch && options.at > 0. && flight.bank.is_some() {
+        if options.from_launch
+            && options.at > 0.
+            && let Some(bank) = &mut flight.bank
+        {
             // Anchor on the same first exposure as an uninterrupted recording,
             // including the Stillness clock. The first requested picture then
             // advances every wind and steering tick without drawing the lead-in.
@@ -79,7 +82,8 @@ impl Flight {
                 time: moment + rate(options.gentle) * options.exposure_offset(0),
                 ..flight.shot.clone()
             };
-            flight.scene(world, &opening)?;
+            let air = world.scene_with_weather(&opening, flight.weather)?.air_time;
+            bank.start_at(air, options.stats);
         }
         Ok(flight)
     }

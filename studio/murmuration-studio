@@ -116,10 +116,11 @@ class Export:
     scene: Scene
     kind: str
     offset: float = 0
+    seconds: int = 0
 
     @property
     def suffix(self):
-        return {"still": ".png", "scene": ".json"}[self.kind]
+        return {"still": ".png", "scene": ".json", "clip": ".mp4"}[self.kind]
 
 
 @dataclass
@@ -207,6 +208,10 @@ class Studio(Adw.ApplicationWindow):
             label="Save still…", action_name="win.save", tooltip_text="Save still (Ctrl+S)"
         )
         footer.append(save)
+        record = Gtk.Button(
+            label="Record clip…", action_name="win.record", tooltip_text="Record clip (Ctrl+R)"
+        )
+        footer.append(record)
         hint = Gtk.Label(label="Esc returns to Studio", css_classes=["dim-label"])
         spacer = Gtk.Box(hexpand=True)
         footer.append(spacer)
@@ -222,6 +227,12 @@ class Studio(Adw.ApplicationWindow):
         small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 480sp"))
         small.add_setter(title, "title", "Studio")
         small.add_setter(shortcuts, "visible", False)
+        for button, label, icon in [
+            (save, "Save still", "camera-photo-symbolic"),
+            (record, "Record clip", "camera-video-symbolic"),
+        ]:
+            button.update_property([Gtk.AccessibleProperty.LABEL], [label])
+            small.add_setter(button, "child", Gtk.Image(icon_name=icon))
         for breakpoint in (compact, small):
             breakpoint.add_setter(columns, "orientation", Gtk.Orientation.VERTICAL)
             breakpoint.add_setter(columns, "homogeneous", False)
@@ -235,6 +246,7 @@ class Studio(Adw.ApplicationWindow):
         self.set_content(toolbar)
         self.add_action_key("watch", "<Control>Return", self.watch)
         self.add_action_key("save", "<Control>s", self.save)
+        self.add_action_key("record", "<Control>r", self.record)
         self.add_action_key("open", "<Control>o", self.open_scene)
         self.add_action_key("share", "<Control><Shift>s", self.save_scene)
         self.add_action_key("keys", "F1", self.shortcuts)
@@ -273,6 +285,7 @@ class Studio(Adw.ApplicationWindow):
         keys = (
             ("Ctrl+Enter", "Watch"),
             ("Ctrl+S", "Save still"),
+            ("Ctrl+R", "Record clip"),
             ("Ctrl+O", "Open scene"),
             ("Ctrl+Shift+S", "Save scene"),
             ("Ctrl+Q", "Quit Studio"),
@@ -400,17 +413,28 @@ class Studio(Adw.ApplicationWindow):
     def save_scene(self):
         self.save("scene")
 
+    def record(self):
+        self.save("clip")
+
     def save(self, kind="still"):
         scene = self.scene()
         sharing = kind == "scene"
-        dialog = Adw.AlertDialog(
-            heading="Save a scene" if sharing else "Save a still",
-            body=(
-                "Keep this opening as a small JSON file. Sound, displays and weather history stay private."
-                if sharing
-                else "Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged."
+        clip = kind == "clip"
+        heading, body = {
+            "scene": (
+                "Save a scene",
+                "Keep this opening as a small JSON file. Sound, displays and weather history stay private.",
             ),
-        )
+            "still": (
+                "Save a still",
+                "Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged.",
+            ),
+            "clip": (
+                "Record a clip",
+                "Render a silent 1920 × 1080 MP4 at 30 fps. Only The Fjord appears in the recording.",
+            ),
+        }[kind]
+        dialog = Adw.AlertDialog(heading=heading, body=body)
         front = combo(
             "Weather", FRONTS, FRONTS.index(scene.weather) if scene.weather in FRONTS else 3
         )
@@ -425,14 +449,20 @@ class Studio(Adw.ApplicationWindow):
         else:
             offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
             offset.set_title("Seconds into flight")
-            offset.set_value(
-                {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(
-                    SPECTACLES[scene.spectacles], 0
+            if not clip:
+                offset.set_value(
+                    {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(
+                        SPECTACLES[scene.spectacles], 0
+                    )
                 )
-            )
             if scene.gentle:
                 offset.set_subtitle("World seconds at Gentle pace")
             rows.append(offset)
+            if clip:
+                duration = Adw.SpinRow.new_with_range(1, 30, 1)
+                duration.set_title("Clip length in seconds")
+                duration.set_value(24 if SPECTACLES[scene.spectacles] else 12)
+                rows.append(duration)
         controls = column(0)
         group(controls, "", *rows)
         dialog.set_extra_child(controls)
@@ -449,9 +479,20 @@ class Studio(Adw.ApplicationWindow):
             )
             if not sharing:
                 offset.update()
-            request = Export(selected, kind, 0 if sharing else offset.get_value())
+            if clip:
+                duration.update()
+            request = Export(
+                selected,
+                kind,
+                0 if sharing else offset.get_value(),
+                int(duration.get_value()) if clip else 0,
+            )
             picker = Gtk.FileDialog(title=f"Save {kind}", initial_name="Fjord" + request.suffix)
-            pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+            pictures = GLib.get_user_special_dir(
+                GLib.UserDirectory.DIRECTORY_VIDEOS
+                if clip
+                else GLib.UserDirectory.DIRECTORY_PICTURES
+            )
             directory = pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
             picker.set_initial_folder(Gio.File.new_for_path(directory))
             self.pick(picker, request)
@@ -496,6 +537,8 @@ class Studio(Adw.ApplicationWindow):
         try:
             if settings.kind == "scene":
                 args = settings.scene.opening()
+            elif settings.kind == "clip":
+                args = settings.scene.clip(dest.output, settings.offset, settings.seconds)
             else:
                 args = settings.scene.still(dest.output, settings.offset)
         except ValueError as error:
@@ -527,6 +570,7 @@ class Studio(Adw.ApplicationWindow):
             heading={
                 "scene": "Saving scene…" if capture else "Opening scene…",
                 "still": "Rendering still…",
+                "record": "Recording clip…",
                 "watch": "Opening The Fjord…",
             }[args[0]],
             extra_child=Gtk.Spinner(spinning=True),
@@ -534,16 +578,17 @@ class Studio(Adw.ApplicationWindow):
         self.progress.add_response("cancel", "Cancel")
         self.progress.connect("response", self.cancel)
         self.progress.present(self)
-        if args[0] == "scene" or capture:
-            self.process.communicate_async(None, None, self.finished, (args[0], capture))
+        job = args[0], capture
+        if args[0] == "scene":
+            self.process.communicate_async(None, None, self.finished, job)
         else:
             self.diagnostics = b""
-            self.read_status(self.process.get_stderr_pipe())
+            self.read_status(self.process.get_stderr_pipe(), job)
 
-    def read_status(self, stream):
-        stream.read_bytes_async(4096, GLib.PRIORITY_DEFAULT, None, self.status)
+    def read_status(self, stream, job):
+        stream.read_bytes_async(4096, GLib.PRIORITY_DEFAULT, None, self.status, job)
 
-    def status(self, stream, result):
+    def status(self, stream, result, job):
         try:
             chunk = stream.read_bytes_finish(result).get_data()
         except GLib.Error as error:
@@ -551,16 +596,40 @@ class Studio(Adw.ApplicationWindow):
             self.process.force_exit()
             chunk = None
         if not chunk:
-            self.process.wait_async(None, self.finished, None)
+            self.process.wait_async(None, self.finished, job)
             return
         data = self.diagnostics + chunk
         self.diagnostics = data[-2048:]
-        if self.progress and re.search(rb"(?m)^panel=[0-9]+ frame=1 ", data):
-            progress, self.progress = self.progress, None
-            progress.force_close()
-            self.set_visible(False)
-            self.unrealize()
-        self.read_status(stream)
+        if self.progress:
+            if job[0] == "watch" and re.search(rb"(?m)^panel=[0-9]+ frame=1 ", data):
+                progress, self.progress = self.progress, None
+                progress.force_close()
+                self.set_visible(False)
+                self.unrealize()
+            elif job[1]:
+                self.capture_progress(data)
+        self.read_status(stream, job)
+
+    def capture_progress(self, data):
+        # A line can span reads or arrive with several newer reports.
+        matches = re.findall(rb"(?m)^(lead|recorded)=([0-9]{1,8}) total=([0-9]{1,8})\n", data)
+        if not matches:
+            return
+        stage, done, total = matches[-1]
+        done, total = int(done), int(total)
+        if not 0 <= done <= total or not total:
+            return
+        bar = self.progress.get_extra_child()
+        if not isinstance(bar, Gtk.ProgressBar):
+            bar = Gtk.ProgressBar(show_text=True)
+            self.progress.set_extra_child(bar)
+        bar.set_fraction(done / total)
+        if stage == b"lead":
+            bar.set_text(
+                f"Flying to the start · {done / total:.0%}" if done < total else "Rendering…"
+            )
+        else:
+            bar.set_text(f"Frame {done} of {total}" if done < total else "Finishing clip…")
 
     def cancel(self, dialog, *_):
         if self.process and self.progress == dialog:
@@ -569,27 +638,34 @@ class Studio(Adw.ApplicationWindow):
             self.progress = None
 
     def finished(self, process, result, job):
-        kind, capture = job or ("watch", None)
+        kind, capture = job
         self.process = None
         progress, self.progress = self.progress, None
         if progress:
             progress.force_close()
         try:
-            if job:
+            if kind == "scene":
                 _, stdout, stderr = process.communicate_finish(result)
                 diagnostics = stderr.get_data()
             else:
                 process.wait_finish(result)
                 diagnostics = self.diagnostics
-                self.present()
+                if kind == "watch":
+                    self.present()
             if self.cancelled:
                 return
             if not process.get_successful():
-                reason = (diagnostics or b"").decode(errors="replace").strip()[-480:]
-                self.message(
-                    "Could not read scene" if kind == "scene" else "The Fjord stopped",
-                    reason or "Check the player, pack and Vulkan driver.",
-                )
+                lines = (diagnostics or b"").decode(errors="replace").splitlines()
+                reason = "\n".join(
+                    line
+                    for line in lines
+                    if not line.startswith(("lead=", "recorded=", "frame=", "adapter=", "content="))
+                ).strip()[-480:]
+                heading = {
+                    "scene": "Could not save scene" if capture else "Could not open scene",
+                    "record": "Could not record clip",
+                }.get(kind, "The Fjord stopped")
+                self.message(heading, reason or "Check the player, pack and Vulkan driver.")
                 return
             if kind == "scene":
                 data = stdout.get_data()
@@ -599,6 +675,8 @@ class Studio(Adw.ApplicationWindow):
                     return
                 capture.output.write_bytes(data)
             if capture:
+                if capture.output.stat().st_size == 0:
+                    raise ValueError("The player returned an empty file.")
                 capture.output.replace(capture.target)
                 self.overlay.add_toast(
                     Adw.Toast(title=f"Saved {capture.target.name}", use_markup=False)

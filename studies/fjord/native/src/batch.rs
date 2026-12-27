@@ -2,6 +2,7 @@ use crate::{
     flight::Flight,
     frame::Layout,
     gpu::Renderer,
+    movie::Movie,
     options::{Options, Task},
     pack::Pack,
     shutter::Shutter,
@@ -27,6 +28,11 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     if let Some(size) = options.panel_size {
         views[0].size = size;
     }
+    let mut movie = options
+        .mp4
+        .as_deref()
+        .map(|path| Movie::start(path, options.panel_size.unwrap_or(layout.size), options.fps))
+        .transpose()?;
     let mut shutter = None;
     let mut load = crate::quality::Load::default();
     let mut flight = Flight::new(&options, &world, renderer.limit)?;
@@ -162,6 +168,11 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             };
             if options.task == Task::Still {
                 png(&options.output, size, &image)?;
+            } else if let Some(movie) = &mut movie {
+                movie.write(&image)?;
+                if options.stats && (index % 8 == 0 || index + 1 == i64::from(frames)) {
+                    eprintln!("recorded={} total={frames}", index + 1);
+                }
             } else {
                 out.write_all(&image)?;
             }
@@ -177,6 +188,9 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         }
     }
     out.flush()?;
+    if let Some(movie) = movie {
+        movie.finish()?;
+    }
     Ok(())
 }
 

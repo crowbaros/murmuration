@@ -69,7 +69,7 @@ class Scene:
     display: str = "Window"
     quality: str = "Automatic"
 
-    def arguments(self, *, still=False):
+    def arguments(self, *, capture=False):
         if not 0 <= self.seed < 2**32 or self.flock not in FLOCKS:
             raise ValueError("Invalid seed or flock size")
         args = ["--seed", str(self.seed), "--flock", str(self.flock)]
@@ -86,15 +86,15 @@ class Scene:
         if self.dim:
             args.append("--dim")
         moment = world_time(self.custom_time) if self.light == "Custom" else LIGHT[self.light]
-        # Offline stills would otherwise start at the study's fixed blue hour.
-        if still and moment is None and not cue:
+        # Offline captures would otherwise start at the study's fixed blue hour.
+        if capture and moment is None and not cue:
             moment = (time.time() - EPOCH) * (0.48 if self.gentle else 1)
         if moment is not None:
             args.extend(["--moment", str(moment)])
         if self.weather in FRONTS:
             args.extend(["--weather", self.weather.lower()])
-        elif still or self.weather != "Persistent":
-            raise ValueError("Choose a steady front for a still")
+        elif capture or self.weather != "Persistent":
+            raise ValueError("Choose a steady front for capture")
         return args
 
     def watch(self, state):
@@ -110,18 +110,33 @@ class Scene:
         eco = self.quality == "Eco" or (self.quality == "Automatic" and on_battery())
         return [*args, "--adaptive", "--fps", "30" if eco else "60"]
 
-    def still(self, output, offset):
+    def capture(self, offset):
         if not 0 <= offset <= 120:
             raise ValueError("Choose an offset from 0 to 120 seconds")
         return [
-            "still",
-            *self.arguments(still=True),
+            *self.arguments(capture=True),
             "--at",
             str(offset),
             "--from-launch",
             "--size",
             "1920x1080",
-            "--output",
+            "--stats",
+        ]
+
+    def still(self, output, offset):
+        return ["still", *self.capture(offset), "--output", str(output)]
+
+    def clip(self, output, offset, seconds):
+        if type(seconds) is not int or not 1 <= seconds <= 30:
+            raise ValueError("Choose a clip length from 1 to 30 seconds")
+        return [
+            "record",
+            *self.capture(offset),
+            "--fps",
+            "30",
+            "--frames",
+            str(30 * seconds),
+            "--mp4",
             str(output),
         ]
 

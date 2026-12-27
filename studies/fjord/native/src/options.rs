@@ -12,7 +12,7 @@ pub enum Task {
     Watch,
     #[value(help = "Write one SDR PNG, with gaps between panels left black")]
     Still,
-    #[value(help = "Write top-first RGBA frames to standard output at a fixed time step")]
+    #[value(help = "Write fixed-step RGBA frames to standard output or encode an MP4")]
     Record,
     #[value(help = "Measure serial Vulkan completions and write CSV to standard output")]
     Bench,
@@ -129,6 +129,13 @@ pub struct Options {
         help = "PNG destination for a still"
     )]
     pub output: PathBuf,
+    #[arg(
+        long,
+        value_name = "FILE",
+        conflicts_with = "output",
+        help = "Encode a silent H.264 recording with local FFmpeg instead of writing raw frames"
+    )]
+    pub mp4: Option<PathBuf>,
     #[arg(long, help = "Open a borderless fullscreen window")]
     pub fullscreen: bool,
     #[arg(
@@ -297,6 +304,19 @@ impl Options {
             );
         }
         let layout = self.layout()?;
+        if let Some(path) = &self.mp4 {
+            ensure!(self.task == Task::Record, "--mp4 requires record");
+            let size = self.panel_size.unwrap_or(layout.size);
+            ensure!(
+                size.iter().all(|v| v % 2 == 0),
+                "MP4 dimensions must be even"
+            );
+            ensure!(
+                path.extension()
+                    .is_some_and(|v| v.eq_ignore_ascii_case("mp4")),
+                "use a .mp4 destination"
+            );
+        }
         if let Some(area) = self.portrait_area {
             ensure!(
                 matches!(self.task, Task::Still | Task::Record | Task::Track),
@@ -335,6 +355,51 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_even_recording_can_be_sent_to_an_encoder() {
+        let check = |args: &[&str]| {
+            Options::try_parse_from(["fjord"].into_iter().chain(args.iter().copied()))
+                .is_ok_and(|o| o.check().is_ok())
+        };
+        for task in ["watch", "bench", "still", "inspect", "scene", "track"] {
+            assert!(!check(&[task, "--mp4", "clip.mp4"]));
+        }
+        assert!(!check(&["record", "--mp4", "clip.png"]));
+        assert!(!check(&[
+            "record",
+            "--mp4",
+            "clip.mp4",
+            "--output",
+            "frame.png"
+        ]));
+        assert!(!check(&[
+            "record", "--mp4", "clip.mp4", "--size", "495x270"
+        ]));
+        assert!(check(&["record", "--mp4", "clip.MP4"]));
+        assert!(check(&["record", "--size", "495x270"]));
+        for (size, valid) in [("248x136", true), ("248x135", false)] {
+            assert_eq!(
+                check(&[
+                    "record",
+                    "--mp4",
+                    "clip.mp4",
+                    "--size",
+                    "495x270",
+                    "--panels",
+                    "495x270+0+0",
+                    "--panel-size",
+                    size
+                ]),
+                valid
+            );
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--desktop-v1", "--mp4", "out.mp4"])
+                .is_err()
+        );
+    }
 
     #[test]
     fn a_lead_in_is_bounded_and_never_part_of_a_desktop_launch() {

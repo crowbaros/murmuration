@@ -1,6 +1,7 @@
 """Exercise Studio on a private Wayland desktop with a fixture and optional player."""
 
 import argparse
+import fcntl
 import json
 import os
 import runpy
@@ -31,6 +32,52 @@ def choose(window, picker, settings):
     window.pick(picker, settings)
     _, _, complete, request = picker.save.call_args.args
     complete(picker, None, request)
+
+
+def check_movie(path):
+    result = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", path],
+        timeout=15,
+    )
+    (movie,) = json.loads(result)["streams"]
+    assert movie["codec_name"] == "h264" and movie["pix_fmt"] == "yuv420p"
+    assert (movie["width"], movie["height"]) == (1920, 1080)
+    assert movie["avg_frame_rate"] == "30/1" and movie["nb_read_frames"] == "30"
+    assert float(movie["duration"]) == 1 and movie["color_range"] == "tv"
+    for key in ("color_space", "color_transfer", "color_primaries"):
+        assert movie[key] == "bt709"
+
+
+def stalled_encoder(root, window, picker, settings, until):
+    # A child stuck before reading its first frame must die with the player.
+    encoder = root / "ffmpeg"
+    encoder.write_text("""#!/usr/bin/env python3
+import fcntl
+from pathlib import Path
+import time
+with Path.home().joinpath('encoding').open('w') as handle:
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    Path.home().joinpath('started').touch()
+    time.sleep(45)
+""")
+    encoder.chmod(0o700)
+    try:
+        choose(window, picker, settings)
+        until((root / "started").exists)
+        with (root / "encoding").open() as handle:
+
+            def exited():
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+                except BlockingIOError:
+                    return False
+
+            assert not exited()
+            window.progress.close()
+            until(lambda: window.process is None and exited())
+    finally:
+        encoder.unlink()
 
 
 def matched(root, window, player, pack, until, picker, studio):
@@ -76,7 +123,9 @@ def matched(root, window, player, pack, until, picker, studio):
         assert scene.flock == 8192
         assert offset == 12.6
         complete(picker, None, request)
-    until(lambda: window.process is None)
+    # This is an offline render. The 8,192 birds fly every steering tick
+    # through the approach even on a slow or busy host.
+    until(lambda: window.process is None, timeout=120)
     assert window.get_visible_dialog() is None
     data = path.read_bytes()
     assert data.startswith(bytes.fromhex("89504e470d0a1a0a"))
@@ -103,10 +152,27 @@ def matched(root, window, player, pack, until, picker, studio):
             reference,
         ],
         check=True,
-        timeout=30,
+        timeout=120,
     )
     assert reference.read_bytes() == data and state.read_bytes() == saved
     print("Native still matches the direct 1920 × 1080 render and leaves weather alone")
+
+    clip = root / "Flight over water.mp4"
+    picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(clip))
+    settings = studio["Export"](window.scene(), "clip", 0.5, 1)
+    clip.write_bytes(b"old")
+    stalled_encoder(root, window, picker, settings, until)
+    assert clip.read_bytes() == b"old" and not list(root.glob(".fjord-clip-*"))
+    assert window.get_visible_dialog() is None
+    print("Cancel stops a blocked native encoder and keeps the previous clip")
+    audio_size = pcm.stat().st_size
+    choose(window, picker, settings)
+    until(lambda: window.process is None, timeout=120)
+    assert window.get_visible_dialog() is None and not list(root.glob(".fjord-clip-*"))
+    check_movie(clip)
+    assert list(root.glob("*.pcm")) == [pcm] and pcm.stat().st_size == audio_size
+    assert window.scene() == settings.scene and state.read_bytes() == saved
+    print("Native clip has 30 silent BT.709 frames with no changes to weather or sound")
 
     location = root / "Evening flight.json"
     picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(location))
@@ -154,7 +220,7 @@ def matched(root, window, player, pack, until, picker, studio):
         for contents in (json.dumps({**opening, "pack": "other"}), "a" * 8193):
             location.write_text(contents)
             load()
-            assert window.get_visible_dialog().get_heading() == "Could not read scene"
+            assert window.get_visible_dialog().get_heading() == "Could not open scene"
             assert window.scene() == before
             window.get_visible_dialog().force_close()
             until(lambda: window.get_visible_dialog() is None)
@@ -183,7 +249,8 @@ def exercise(root, env, real):
         print("High contrast keeps the title legible and follows live preference changes")
 
         player = root / "test player"
-        player.write_text("""#!/usr/bin/env python3
+        player.write_text(r"""#!/usr/bin/env python3
+import os
 from pathlib import Path
 import sys
 import time
@@ -191,6 +258,23 @@ import time
 assert '--audio' not in sys.argv
 if sys.argv[1] == 'still':
     Path(sys.argv[sys.argv.index('--output') + 1]).write_bytes(b'new')
+elif sys.argv[1] == 'record':
+    movie = Path(sys.argv[sys.argv.index('--mp4') + 1])
+    mode = os.environ['CLIP_RESULT']
+    movie.write_bytes(b'' if mode == 'empty' else b'movie')
+    total = int(sys.argv[sys.argv.index('--frames') + 1])
+    print('lead=30 total=60\nrecor', file=sys.stderr, end='', flush=True)
+    if mode in ('cancel', 'save'):
+        for _ in range(500):
+            if Path.home().joinpath('continue').exists():
+                break
+            time.sleep(0.01)
+    print(f'ded=7 total={total}', file=sys.stderr, flush=True)
+    if mode == 'fail':
+        sys.exit("Missing video encoder")
+    if mode == 'cancel':
+        time.sleep(10)
+    print(f'recorded={total} total={total}', file=sys.stderr, flush=True)
 elif '--paused' in sys.argv:
     print("initializing", file=sys.stderr, flush=True)
     time.sleep(4)
@@ -205,7 +289,7 @@ time.sleep(0.3)
         window = studio["Studio"](app, options)
         window.present()
 
-        def until(test):
+        def until(test, timeout=30):
             loop = GLib.MainLoop()
 
             def poll():
@@ -214,7 +298,7 @@ time.sleep(0.3)
                 loop.quit()
                 return GLib.SOURCE_REMOVE
 
-            timer = GLib.timeout_add(30000, loop.quit)
+            timer = GLib.timeout_add(timeout * 1000, loop.quit)
             GLib.timeout_add(10, poll)
             loop.run()
             assert test(), "GTK transition timed out"
@@ -302,8 +386,57 @@ time.sleep(0.3)
         assert not list(root.glob(".fjord-still-*"))
         print("Only a successful render replaces an existing still")
 
+        options.player = str(player)
+        clip = root / "flight.mp4"
+        picker.save_finish.return_value = Gio.File.new_for_path(str(clip))
+        gate = root / "continue"
+
+        def progress(text):
+            child = window.progress and window.progress.get_extra_child()
+            return isinstance(child, studio["Gtk"].ProgressBar) and child.get_text() == text
+
+        for outcome in ("save", "cancel", "fail", "empty"):
+            clip.write_bytes(b"old")
+            gate.unlink(missing_ok=True)
+            with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+                window.lookup_action("record").activate(None)
+                dialog = window.get_visible_dialog()
+                assert dialog.get_heading() == "Record a clip"
+                dialog.emit("response", "save")
+                dialog.force_close()
+                _, _, complete, request = picker.save.call_args.args
+                assert request[1].kind == "clip" and request[1].suffix == ".mp4"
+                assert request[1].scene.weather == "Clearing"
+                assert request[1].seconds == 24 and request[1].offset == 0
+                with patch.dict(os.environ, CLIP_RESULT=outcome):
+                    complete(picker, None, request)
+            if outcome in ("save", "cancel"):
+                until(lambda: progress("Flying to the start · 50%"))
+                gate.touch()
+                if outcome == "cancel":
+                    until(lambda: progress("Frame 7 of 720"))
+                    window.progress.close()
+                else:
+                    until(lambda: progress("Finishing clip…"))
+            until(lambda: window.process is None)
+            assert clip.read_bytes() == (b"movie" if outcome == "save" else b"old")
+            if outcome in ("empty", "fail"):
+                error = window.get_visible_dialog()
+                if outcome == "fail":
+                    assert error.get_heading() == "Could not record clip"
+                    assert error.get_body() == "Missing video encoder"
+                else:
+                    assert error.get_heading() == "Could not finish"
+                    assert "empty file" in error.get_body()
+                error.force_close()
+            until(lambda: window.get_visible_dialog() is None)
+            assert not list(root.glob(".fjord-clip-*"))
+        print("Clip progress survives split reads, and only a finished clip replaces the file")
+        options.player = "/usr/bin/false"
+        picker.save_finish.return_value = Gio.File.new_for_path(str(path))
+
         failed = Mock()
-        failed.communicate_finish.side_effect = OSError("Interrupted response")
+        failed.wait_finish.side_effect = OSError("Interrupted response")
         window.process = failed
         window.progress = spinner = Mock()
         staging = studio["Destination"](settings, path)

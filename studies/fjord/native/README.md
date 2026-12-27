@@ -373,7 +373,16 @@ Without `--panel-size`, a capture keeps the original canvas dimensions, includin
 
 ## Capture and measure
 
-The capture path outputs SDR. Recording advances one frame per time step and may take longer than the resulting film. Add `--locked` for a fixed view. For a clean 38.4-second comparison with the Blender shot, use the same seed and time range.
+The capture path outputs SDR. Recording advances one frame per time step and may take longer than the resulting film. Add `--locked` for a fixed view.
+
+To record twelve seconds of [the saved flight](#share-a-flight) starting at its fifteenth second, use a new local MP4 filename. The [encoder](src/movie.rs) requires FFmpeg with libx264 on PATH. Both output dimensions must be even. The player sends only its own frames and writes a silent H.264 film with BT.709 colour and 4:2:0 sampling. `--stats` reports steering steps during the approach and the number of frames sent to FFmpeg. Wait for a successful exit before using the file. A command-line interruption can leave an unfinished MP4. [Studio](../../../studio/README.md#save-a-still-or-a-clip) handles temporary files and replacement.
+
+```sh
+./fjord record --replay Turn.json --from-launch --at 15 --fps 30 --frames 360 \
+  --stats --mp4 Turn.mp4
+```
+
+Without `--mp4`, `record` writes top-first RGBA frames to standard output. For a clean 38.4-second comparison with the Blender shot, use the same seed and time range.
 
 ```sh
 ./fjord record --size 3840x2160 --cue encounter --fps 60 --frames 2304 |

@@ -13,7 +13,14 @@ For packaging, keep the executable, [scene.py](scene.py) and [fjord.jpg](fjord.j
 - Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
 - Persistent weather uses the [player’s private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). A steady front leaves them untouched.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. See the [playback trials](../studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) for the observed limits.
-- **Ctrl+S** renders a fresh 1920 × 1080 PNG from the scene settings. Pick a steady front and an offset from 0 to 120 world seconds. The birds fly from the opening to that instant, so a late turn can take longer to render. For a repeatable opening, choose a named light or direct a spectacle. The player renders into a hidden temporary folder beside the destination. Studio replaces the chosen file only after success. If Studio crashes during a render, a hidden `.fjord-still-*` folder can remain beside the destination.
+
+## Save a still or a clip
+
+Choose **Save still** (**Ctrl+S**) for a 1920 × 1080 PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent 1920 × 1080 video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
+
+Pick steady weather and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. Gentle keeps its slower pace throughout the clip. Ten seconds of film at that pace cover 4.8 world seconds.
+
+Choose a local file ending in `.png` or `.mp4`. Follow the progress of the flight and the recording, or choose **Cancel** to keep the previous file. Studio uses a hidden temporary folder beside the destination and replaces the chosen file only after success. A crash can leave a `.fjord-still-*`, `.fjord-clip-*` or `.fjord-scene-*` folder there. Export leaves persistent weather alone.
 
 ## Share an opening
 
@@ -27,13 +34,13 @@ Choose **Scene → Open scene** (**Ctrl+O**) to check the file and load the cont
 
 Run `python3 -B -m unittest` here for argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks the controls, window return and file handling.
 
-To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, reopens a scene, and checks that incompatible files leave the controls unchanged.
+To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with FFmpeg, libx264 and ffprobe available. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
-With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. This check needs Vulkan and runs without a display.
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It replays the turn from saved scenes and checks how the player handles failed encodes and existing files. This check needs Vulkan and runs without a display.
 
 ## Artwork
 
