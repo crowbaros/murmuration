@@ -173,6 +173,15 @@ impl Flight {
         self.frame([self.shot.width, self.shot.height], time)
     }
 
+    /// Recompose a held still without seeking, reanchoring or restarting the bank.
+    pub fn reframe(&mut self, options: &Options, limit: u32) -> Result<()> {
+        [self.shot.width, self.shot.height] = options.layout()?.size;
+        self.shot.limit = limit;
+        self.shot.locked = options.locked;
+        self.framing = options.framing;
+        Ok(())
+    }
+
     pub fn steering_tick(&self) -> u64 {
         self.bank.as_ref().map_or(0, crate::live::Bank::tick)
     }

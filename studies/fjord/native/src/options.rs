@@ -155,6 +155,13 @@ pub struct Options {
         help = "Advance the steering flock through --at (0–1200 world seconds) in still, record or track"
     )]
     pub from_launch: bool,
+    #[arg(
+        long,
+        requires = "from_launch",
+        conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
+        help = "Keep a still's steering in memory for new camera views on a private stdin pipe"
+    )]
+    pub hold_shot: bool,
     #[arg(long, default_value_t = 9801)]
     pub seed: u32,
     #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=fjord::flock::STAGGER_ABOVE as i64), conflicts_with_all = ["bookmarks","replay"], help = "Add a steering bank of up to 8192 birds, 0 for the original study")]
@@ -328,7 +335,7 @@ pub struct Options {
     pub feedback: Option<PathBuf>,
 }
 
-fn parse_size(text: &str) -> Result<[u32; 2]> {
+pub(crate) fn parse_size(text: &str) -> Result<[u32; 2]> {
     let (w, h) = text.split_once('x').context("use WIDTHxHEIGHT")?;
     let result = [w.parse()?, h.parse()?];
     ensure!(
@@ -464,6 +471,15 @@ impl Options {
             ensure!(
                 season != crate::landscape::Season::Calendar || self.sky.is_some(),
                 "--season calendar requires --sky"
+            );
+        }
+        if self.hold_shot {
+            ensure!(
+                self.task == Task::Still
+                    && self.flock > 0
+                    && self.exposures == 1
+                    && self.sky != Some(crate::sky::Sky::Local),
+                "--hold-shot needs a single-exposure still with a flock and an unused stdin pipe"
             );
         }
         if let Some(sky) = self.sky {
@@ -707,10 +723,54 @@ mod tests {
     }
 
     #[test]
+    fn hold_shot_keeps_one_offline_flock_without_taking_over_a_private_pipe() {
+        let accepts = |task, flags: &[&str]| {
+            Options::try_parse_from(
+                [
+                    "fjord",
+                    task,
+                    "--hold-shot",
+                    "--from-launch",
+                    "--at",
+                    "19.5",
+                ]
+                .into_iter()
+                .chain(flags.iter().copied()),
+            )
+            .is_ok_and(|opts| opts.check().is_ok())
+        };
+        assert!(accepts("still", &["--flock", "2048", "--sky", "fjord"]));
+        for task in ["watch", "record", "bench", "scene", "track", "inspect"] {
+            assert!(!accepts(task, &["--flock", "2048"]));
+        }
+        assert!(!accepts("still", &[]));
+        for flags in [
+            &["--idle"][..],
+            &["--exposures", "3"],
+            &["--sky", "local"],
+            &["--panels", "320x180+0+0"],
+            &["--portrait-area", "320x180+0+0"],
+        ] {
+            let extra = [&["--flock", "2048"][..], flags].concat();
+            assert!(!accepts("still", &extra));
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--hold-shot"])
+                .is_err()
+        );
+    }
+
+    #[test]
     fn studio_can_check_the_player_without_starting_a_visit() {
         let info = Options::studio_info();
         assert_eq!(info["max_lead_seconds"], 1200);
-        for name in ["--from-launch", "--follow-power", "--ignore-pointer-motion"] {
+        for name in [
+            "--from-launch",
+            "--follow-power",
+            "--ignore-pointer-motion",
+            "--hold-shot",
+        ] {
             assert!(
                 info["options"]
                     .as_array()

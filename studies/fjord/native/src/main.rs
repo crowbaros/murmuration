@@ -16,6 +16,7 @@ mod options;
 mod pipeline;
 mod power;
 mod quality;
+mod retake;
 mod season;
 mod shutter;
 mod sky;

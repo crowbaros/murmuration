@@ -9,14 +9,42 @@ use crate::{
     timing::{Timer, deadline, ms},
     world::World,
 };
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
     time::{Duration, Instant},
 };
 
-pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
+pub fn run(mut options: Options, mut pack: Pack, world: World, mut start: Instant) -> Result<()> {
+    let content = pack.hash.clone();
+    let mut held = None;
+    loop {
+        held = render(&mut options, pack, &world, start, held)?;
+        if held.is_none() {
+            return Ok(());
+        }
+        // Release the renderer, decoded pack and output file before waiting.
+        eprintln!("shot-ready");
+        if !crate::retake::next(&mut options, io::stdin().lock())? {
+            return Ok(());
+        }
+        start = Instant::now();
+        pack = Pack::open(&options.pack_path()?)?;
+        ensure!(
+            pack.hash == content,
+            "the held shot needs the original pack"
+        );
+    }
+}
+
+fn render(
+    options: &mut Options,
+    pack: Pack,
+    world: &World,
+    start: Instant,
+    held: Option<Flight>,
+) -> Result<Option<Flight>> {
     let mut renderer = Renderer::new(
         &wgpu::Instance::default(),
         &pack,
@@ -25,7 +53,8 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
         &|| Ok(()),
     )?;
     if options.task == Task::Track {
-        return crate::survey::track(&options, &world, &pack, &renderer);
+        crate::survey::track(options, world, &pack, &renderer)?;
+        return Ok(None);
     }
     drop(pack);
     let layout = options.layout()?;
@@ -41,7 +70,12 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
     let mut shutter = None;
     let highlights = options.highlights.curve();
     let mut load = crate::quality::Load::default();
-    let mut flight = Flight::new(&options, &world, renderer.limit)?;
+    let mut flight = if let Some(mut flight) = held {
+        flight.reframe(options, renderer.limit)?;
+        flight
+    } else {
+        Flight::new(options, world, renderer.limit)?
+    };
     // A benchmark can restart the flight after warmup. Even a calendar
     // chosen with "Now" must replay the same opening on the measured pass.
     if options.sky.is_some() {
@@ -87,7 +121,7 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
         if index == 0 {
             if warm > 0 && options.flock != 0 {
                 let detail = flight.detail;
-                flight = Flight::new(&options, &world, renderer.limit)?;
+                flight = Flight::new(options, world, renderer.limit)?;
                 flight.detail = detail;
             }
             next = Instant::now();
@@ -108,8 +142,8 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
         } as u32;
         let mut tap = 0;
         let (plan, planned) = loop {
-            let picture = flight.capture(&options, frame, tap);
-            let (plan, _) = flight.views(&world, &picture, &views, options.samples())?;
+            let picture = flight.capture(options, frame, tap);
+            let (plan, _) = flight.views(world, &picture, &views, options.samples())?;
             let planned = Instant::now();
             let mut encoder = renderer.device.create_command_encoder(&Default::default());
             renderer.encode(
@@ -179,7 +213,12 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
                 curve.apply(&mut image);
             }
             if options.task == Task::Still {
-                png(File::create(&options.output)?, size, &image)?;
+                let file = if options.hold_shot {
+                    File::create_new(&options.output)?
+                } else {
+                    File::create(&options.output)?
+                };
+                png(file, size, &image)?;
             } else if let Some(movie) = &mut movie {
                 movie.write(&image)?;
                 if options.stats && (index % 8 == 0 || index + 1 == i64::from(frames)) {
@@ -203,7 +242,7 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
     if let Some(movie) = movie {
         movie.finish()?;
     }
-    Ok(())
+    Ok(options.hold_shot.then_some(flight))
 }
 
 fn compose(renderer: &Renderer, layout: &Layout) -> Result<Vec<u8>> {

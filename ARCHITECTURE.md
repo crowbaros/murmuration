@@ -175,6 +175,8 @@ During a [Studio flight](studio/README.md#keep-a-picture-while-watching), the pl
 
 For a [Studio capture](studio/README.md#save-a-still-or-a-clip), the offset is measured in world seconds from the opening. The [player](studies/fjord/native/src/flight.rs) samples the opening on the birds’ clock, including the first shutter exposure and any suspension during The Stillness. It then integrates the same wind, steering, roll and wingbeats as a continuous recording. Offline captures can begin up to twenty world minutes into the flight. The same bound applies to the last sample in a series of requested offsets. Ordinary playback still starts with a fresh bank.
 
+A single export dialog can [hold the flight](studies/fjord/native/README.md#keep-a-shot-for-another-camera) at one instant. The player keeps the world and steering in memory and releases the renderer and pack after each preview. Studio can ask for another camera, framing or size over a private pipe. The player verifies the pack again before drawing to a new file. A clip advances the flock and ends the session. Closing the pipe also ends it. A different opening or offset needs a fresh launch. Desktop sessions, idle playback and private sky positions have no access to this pipe. The flight never enters a checkpoint or shared scene.
+
 For a [clip](studies/fjord/native/src/movie.rs), the player pipes its own RGBA frames to a local FFmpeg process at a fixed rate. It waits for the encoder to finish the silent MP4. Studio follows progress on standard error and replaces the destination only after a successful export. Cancel stops the player and its encoder. Playback, PNG capture and scene sharing work without FFmpeg.
 
 ## Artist contributions
