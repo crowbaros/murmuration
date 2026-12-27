@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scene import Scene, command
+from scene import Framing, Scene, command
 
 
 def pixels(path):
@@ -61,6 +61,74 @@ def check(player, pack, root, fixed):
     assert len(samples) == 3 * size
     assert samples[:size] == reference[0] and samples[-size:] == reference[19.5]
     print(f"{camera} camera scene reopens on the same turn")
+
+
+def check_framing(player, pack, root):
+    scene = Scene(
+        light="Calendar", custom_time=5376900, weather="Fair", spectacles="None", fixed=True
+    )
+
+    def run(args):
+        return subprocess.check_output(command(player, pack, args), timeout=120)
+
+    def render(settings, size, *extra):
+        return run(
+            ["record", *settings.arguments(), "--size", size, "--sample-at", "0,6.2", *extra]
+        )
+
+    full = render(scene, "1920x1080")
+    size = 960 * 540 * 4
+    assert len(full) == 8 * size
+
+    def track(settings, size):
+        args = ["track", *settings.arguments(), "--size", size, "--sample-at", "0,6.2"]
+        for row in run(args).splitlines():
+            for band in json.loads(row)["bands"]:
+                if band["kind"] == 9:
+                    yield from band["samples"]
+
+    original = list(track(scene, "1920x1080"))
+    assert len(original) >= 24
+    # Check both even and odd origins on the original film. At 200% the
+    # selected area has the same pixel density as the 1920 × 1080 picture.
+    for left, top, x, y in [(40, 30, 384, 162), (43, 39, 413, 211)]:
+        framed = replace(scene, framing=Framing(200, left, top))
+        crop = b"".join(
+            full[start : start + 960 * 4]
+            for n in (0, 1)
+            for row in range(y, y + 540)
+            for start in [4 * ((1080 * n + row) * 1920 + x)]
+        )
+        whole = render(framed, "960x540")
+        panels = render(framed, "960x540", "--panels", "417x540+0+0,543x540+417+0")
+        assert len(whole) == len(crop) == len(panels) == 2 * size
+        # The existing panel path draws this exact region on the original film.
+        # Equal viewports must give identical pixels. In the full-size viewport,
+        # subpixel triangles can cover a different sample at the edge of a bird.
+        explicit = render(
+            scene, "1920x1080", "--panels", f"960x540+{x}+{y}", "--panel-size", "960x540"
+        )
+        assert whole == explicit, "framing differs from the same panel on the full film"
+        errors = bytes(abs(a - b) for a, b in zip(whole, crop, strict=True))
+        above_one = len(errors) - errors.count(0) - errors.count(1)
+        assert above_one < len(errors) / 10000 and sum(errors) < len(errors) / 1000
+        maximum = max(abs(a - b) for a, b in zip(whole, panels, strict=True))
+        assert maximum <= 1, f"odd panel split differs by up to {maximum} levels"
+        print(
+            f"Frame at {x}, {y} matches the explicit panel exactly. "
+            f"Full image has {above_one} channels differing by over one level "
+            f"(maximum {max(errors)} of 255). Split maximum {maximum}."
+        )
+        path = root / "framed.json"
+        path.write_bytes(run(framed.opening()))
+        assert Scene.from_opening(path.read_bytes()) == framed
+        replay = run(["record", "--replay", str(path), "--size", "960x540", "--sample-at", "0,6.2"])
+        assert whole == replay
+        for a, b in zip(original, track(framed, "960x540"), strict=True):
+            assert a[:4] == b[:4] and a[6] == b[6]
+            assert abs(2 * a[4] - x / 960 - b[4]) < 1e-5
+            assert abs(2 * a[5] - y / 540 - b[5]) < 1e-5
+    print("A saved frame preserves the birds and projects them into the selected view")
 
 
 def check_encoder(player, pack, root):
@@ -140,5 +208,6 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
+        check_framing(options.player, options.pack, Path(folder))
         check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

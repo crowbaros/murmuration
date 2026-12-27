@@ -11,6 +11,7 @@ pub struct Flight {
     pub detail: crate::quality::Detail,
     schedule: Schedule,
     calendar: bool,
+    framing: Option<crate::framing::Framing>,
     bank: Option<crate::live::Bank>,
     start: Instant,
     pub paused: bool,
@@ -71,6 +72,7 @@ impl Flight {
             shot,
             schedule,
             calendar,
+            framing: options.framing,
             bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
             start: Instant::now(),
             paused: options.paused,
@@ -105,13 +107,23 @@ impl Flight {
         self.shot.time + rate(self.shot.reduced) * elapsed
     }
 
-    pub fn picture(&self, [width, height]: [u32; 2], elapsed: f64) -> Shot {
+    fn frame(&self, [width, height]: [u32; 2], time: f64) -> Shot {
+        let wall = if self.shot.locked || self.shot.reduced {
+            self.framing.and_then(|f| f.wall([width, height]))
+        } else {
+            None
+        };
         Shot {
             width,
             height,
-            time: self.time(elapsed),
+            wall,
+            time,
             ..self.shot.clone()
         }
+    }
+
+    pub fn picture(&self, size: [u32; 2], elapsed: f64) -> Shot {
+        self.frame(size, self.time(elapsed))
     }
 
     pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
@@ -122,10 +134,7 @@ impl Flight {
         } else {
             self.shot.time + options.sample_at[frame as usize]
         };
-        Shot {
-            time,
-            ..self.shot.clone()
-        }
+        self.frame([self.shot.width, self.shot.height], time)
     }
 
     pub fn steering_tick(&self) -> u64 {

@@ -54,6 +54,7 @@ impl Block {
         result.set("uWorld", &world);
         result.set("uPixels", &[w as f32, h as f32]);
         result.set("uFilm", &[0., 0., w as f32, h as f32]);
+        result.set("uGrain", &[0., 0.]);
         result
     }
 }
@@ -340,7 +341,24 @@ impl Plan {
         mountains(&frame, &sky, buffer, &mut passes);
         let paths = flocks(scene, &sky, buffer, samples, &mut passes)?;
         let cast = reflections(scene, &mut frame, limit, &mut passes);
-        for panel in views {
+        // A fixed view can start on an odd pixel. Place all panels on the
+        // original film before aligning pixel pairs or applying panel scale.
+        let [w, h] = frame.get::<2>("uPixels").map(|n| n as u32);
+        let [left, bottom, width, height] = frame.get::<4>("uFilm").map(|n| n as u32);
+        let framed = [w, h] != [width, height];
+        if framed {
+            ensure!(
+                inside([width, height], [left, bottom, w, h]),
+                "camera outside film"
+            );
+            frame = frame.whole(frame.get("uWorld"), [width, height]);
+        }
+        for mut panel in views.iter().copied() {
+            if framed {
+                ensure!(inside([w, h], panel.rect), "panel outside camera");
+                panel.rect[0] += left;
+                panel.rect[1] += height - h - bottom;
+            }
             panel.compose(&frame, scene, &cast, samples, limit, &mut passes)?;
         }
         let draws = passes.iter().map(|p| p.draws.len()).sum();
@@ -521,7 +539,7 @@ impl View {
     ) -> Result<()> {
         let i = self.id;
         let first = passes.len();
-        let [fw, fh] = pair(&scene.common["uPixels"]);
+        let [fw, fh] = frame.get::<2>("uPixels").map(|n| n as u32);
         let aligned = self.aligned([fw, fh], limit);
         let [w, h] = aligned.size;
         let mut view = aligned.crop(frame, [fw, fh])?;
@@ -827,6 +845,70 @@ mod tests {
         assert!(Layout::new([5320, 2560], panels).is_err());
         assert!(Layout::new([800, 600], vec![[u32::MAX, 0, 300, 300]]).is_err());
         assert!(Layout::new([800, 600], vec![[0, 0, 500, 500], [300, 0, 400, 400]]).is_err());
+    }
+
+    #[test]
+    fn nested_panels_keep_the_full_film_at_fractional_scale() {
+        // The camera chose the 1920 × 1080 rectangle at (240, 135)
+        // on 2880 × 1620 film. Film coordinates start at lower left.
+        let scene: Scene = serde_json::from_value(json!({
+            "common": {
+                "uBuffer": [2880, 1620], "uPixels": [1920, 1080],
+                "uFilm": [240, 405, 2880, 1620], "uWorld": [0.2, 0.5, 2.4, 1.35]
+            },
+            "cast": [], "flocks": [], "framed": false
+        }))
+        .unwrap();
+        let left = View::native(0, [0, 0, 960, 1080]);
+        let right = View {
+            id: 1,
+            rect: [960, 36, 960, 720],
+            size: [1200, 900],
+        };
+        let plan = Plan::new(&scene, &[left, right], 4, 8192).unwrap();
+        let coast = |id| {
+            &plan
+                .passes
+                .iter()
+                .find(|p| p.panel == Some(id) && p.draws[0].shader == "coast")
+                .unwrap()
+                .draws[0]
+                .block
+        };
+        let first = coast(0);
+        let second = coast(1);
+        assert_eq!(first.get("uFilm"), [240., 404., 2880., 1620.]);
+        assert_eq!(second.get("uFilm"), [1500., 911.25, 3600., 2025.]);
+        assert_eq!(second.get("uGrain"), [1500., 911.]);
+        let [x, _, w, _] = first.get("uView");
+        let [u, _, v, _] = second.get("uView");
+        assert!((x + w / 2. - (u - v / 2.)).abs() < 1e-7);
+        let outside = View::native(1, [961, 0, 960, 1080]);
+        assert!(Plan::new(&scene, &[outside], 4, 8192).is_err());
+    }
+
+    #[test]
+    fn an_off_centre_frame_uses_the_same_pixel_pairs_as_the_original_film() {
+        let scene: Scene = serde_json::from_value(json!({
+            "common": {
+                "uBuffer": [1920, 1080], "uPixels": [960, 540],
+                "uFilm": [413, 211, 1920, 1080], "uWorld": [0, 0.5, 1.77, 1]
+            },
+            "cast": [], "flocks": [], "framed": false
+        }))
+        .unwrap();
+        let panel = View::native(0, [0, 0, 960, 540]);
+        let plan = Plan::new(&scene, &[panel], 4, 8192).unwrap();
+        let mut layers = plan.passes.iter().rev();
+        let trim = &layers.next().unwrap().draws[0];
+        assert_eq!(trim.shader, "trim");
+        assert_eq!(trim.block.get("uBorder"), [1., 1.]);
+        let image = layers.next().unwrap();
+        assert_eq!(image.size, [962, 542]);
+        assert_eq!(
+            image.draws[0].block.get("uFilm"),
+            [412., 210., 1920., 1080.]
+        );
     }
 
     #[test]

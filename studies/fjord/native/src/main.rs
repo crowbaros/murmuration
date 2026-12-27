@@ -3,6 +3,7 @@ mod batch;
 mod bookmark;
 mod desktop;
 mod flight;
+mod framing;
 mod gpu;
 mod helper;
 mod live;

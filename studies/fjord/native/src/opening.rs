@@ -27,14 +27,18 @@ pub struct Opening {
     flock: u32,
     cue: Option<String>,
     locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    framing: Option<crate::framing::Framing>,
     gentle: bool,
     natural: bool,
     dim: bool,
 }
 
-fn flight() -> &'static str {
+fn flight(framed: bool) -> &'static str {
     static DIGEST: OnceLock<String> = OnceLock::new();
-    DIGEST.get_or_init(|| {
+    static FRAMED: OnceLock<String> = OnceLock::new();
+    let digest = if framed { &FRAMED } else { &DIGEST };
+    digest.get_or_init(|| {
         let mut hash = Sha256::new();
         hash.update(bookmark::scene());
         // Study bookmarks predate steering and steady weather. Include those
@@ -43,6 +47,9 @@ fn flight() -> &'static str {
         hash.update(include_bytes!("live.rs"));
         hash.update(include_bytes!("season.rs"));
         hash.update(include_bytes!("sky.rs"));
+        if framed {
+            hash.update(include_bytes!("framing.rs"));
+        }
         format!("{:x}", hash.finalize())
     })
 }
@@ -66,7 +73,7 @@ impl Opening {
             version: 2,
             world: WORLD.into(),
             pack: pack.into(),
-            flight: flight().into(),
+            flight: flight(options.framing.is_some()).into(),
             seed: options.seed,
             moment_s: moment.to_string(),
             calendar: options.sky == Some(Sky::Fjord),
@@ -74,6 +81,7 @@ impl Opening {
             flock: options.flock,
             cue: options.cue.clone(),
             locked: options.locked,
+            framing: options.framing,
             gentle: options.gentle,
             natural: options.natural,
             dim: options.dim,
@@ -88,8 +96,12 @@ impl Opening {
         );
         ensure!(entry.pack == pack, "scene requires another Fjord pack");
         ensure!(
-            entry.flight == flight(),
+            entry.flight == flight(entry.framing.is_some()),
             "scene requires another flight build"
+        );
+        ensure!(
+            entry.framing.is_none() || entry.locked || entry.gentle,
+            "framing requires a fixed camera"
         );
         ensure!(
             entry.flock as usize <= fjord::flock::STAGGER_ABOVE,
@@ -115,6 +127,7 @@ impl Opening {
         options.weather = Some(self.weather);
         options.flock = self.flock;
         options.locked |= self.locked;
+        options.framing = self.framing;
         options.gentle |= self.gentle;
         options.natural |= self.natural;
         options.dim |= self.dim;
@@ -128,6 +141,64 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn a_fixed_view_round_trips_without_changing_an_earlier_flight() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let options = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--weather",
+            "fair",
+            "--moment",
+            "5376900",
+            "--sky",
+            "fjord",
+            "--locked",
+            "--framing",
+            "150,25,25",
+        ])
+        .unwrap();
+        options.check().unwrap();
+        let saved = Opening::new(&options, "pack", &schedule).unwrap();
+        let original = serde_json::to_value(saved).unwrap();
+        assert_eq!(original["framing"], json!([150, 25, 25]));
+        assert_ne!(original["flight"], flight(false));
+        let decode = |v| Opening::decode(&serde_json::to_vec(&v).unwrap(), "pack");
+        for (key, value) in [
+            ("locked", json!(false)),
+            ("flight", json!(flight(false))),
+            ("framing", json!([150, 25])),
+            ("framing", json!([150.2, 25, 25])),
+            ("framing", json!([150, 101, 25])),
+            ("framing", json!([205, 0, 0])),
+            ("framing", json!(null)),
+        ] {
+            let mut bad = original.clone();
+            bad[key] = value;
+            assert!(decode(bad).is_err());
+        }
+        let mut replay =
+            Options::try_parse_from(["fjord", "still", "--replay", "scene.json"]).unwrap();
+        decode(original).unwrap().restore(&mut replay).unwrap();
+        replay.check().unwrap();
+        let mut flight = Flight::new(&replay, &world, 8192).unwrap();
+        let first = flight.capture(&replay, 0, 0);
+        assert_eq!(first.wall, Some([240, 135, 1920, 1080, 2880, 1620]));
+        let scene = flight.scene(&world, &first).unwrap();
+        assert_eq!(scene.common["uFilm"], json!([240, 405, 2880, 1620]));
+        assert_eq!(scene.common["uPixels"], json!([1920, 1080]));
+        assert_eq!(scene.common["uBuffer"], json!([2880, 1620]));
+        assert_eq!(flight.picture([1920, 1080], 0.).wall, first.wall);
+        assert!(flight.handle('c'));
+        assert_eq!(flight.picture([1920, 1080], 0.).wall, None);
+        assert!(flight.handle('c'));
+        assert_eq!(
+            flight.picture([1280, 720], 0.).wall,
+            Some([160, 90, 1280, 720, 1920, 1080])
+        );
+    }
 
     #[test]
     fn only_the_fictional_calendar_can_make_a_round_trip() {

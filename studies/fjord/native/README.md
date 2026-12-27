@@ -136,6 +136,17 @@ Before opening the first window, the player prepares the scene pipelines for the
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
 
+### Frame a fixed view
+
+Use [Studio’s viewfinder](../../../studio/README.md#frame-a-fixed-view) or give `--framing ZOOM,LEFT,TOP` with `--locked` or `--gentle`. All three values are whole percentages. Zoom ranges from 100 to 200. Left and top give the share of the spare width and height to leave outside the picture on those sides. Use 0 to touch an edge, 50 to centre and 100 to touch the opposite edge. At 100% zoom the whole inlet is visible.
+
+```sh
+./fjord watch --sky fjord --moment 5376900 --weather fair --flock 2048 \
+  --natural --locked --framing 200,40,30
+```
+
+At 960 × 540 the example selects the rectangle starting at (384, 162) from the upper left of 1920 × 1080 film. The player draws the foreground at the output resolution. Zoom can increase the cost of the shared background up to the [buffer limits](#capture-and-measure). The position follows resizes and applies to the entire panorama before [panel selection](#compose). The crop can exclude a bird or part of a formation. **C** releases the frame when the camera moves and restores it on return. Gentle keeps the view fixed.
+
 ### A steering flock
 
 Open [Flight over the fjord](evidence/flight/index.html) locally in a browser with H.264 support. The 30 silent excerpts play straight from the checkout. Press **Space** to play or pause, **C** to change cameras, **←** and **→** to step one frame, or **F** for full screen. Pausing saves the shot, camera and frame in the address. The clock counts from the launch of the flock, including the time before the cut.
@@ -293,7 +304,7 @@ Save a [Studio scene](../../../studio/README.md#share-an-opening) or use `scene`
 ./fjord still --replay Turn.json --from-launch --at 19.5 --locked --output Shore.png
 ```
 
-The second command checks the file and prints the settings without opening a window or using Vulkan. Version 2 [scenes](src/opening.rs) carry the Fjord identifier, pack digest, flight digest, seed, opening world seconds, weather preset, steering count, cue and comfort choices. The flight digest covers the choreography, shaders, steering and weather presets. The file cannot choose a path, display, sound device or program. The reader accepts regular files up to 8 KiB and rejects unrecognized fields and incompatible content. A person supplying a custom time can choose a value that corresponds to a real date.
+The second command checks the file and prints the settings without opening a window or using Vulkan. Version 2 [scenes](src/opening.rs) carry the Fjord identifier, pack digest, flight digest, seed, opening world seconds, weather preset, steering count, cue and comfort choices. The flight digest covers the choreography, shaders, steering and weather presets. A [framed scene](#frame-a-fixed-view) includes the three percentages and adds the framing code to the flight digest. The file cannot choose a path, display, sound device or program. The reader accepts regular files up to 8 KiB and rejects unrecognized fields and incompatible content. A person supplying a custom time can choose a value that corresponds to a real date.
 
 The native player can direct any supported cue and steering count. Studio opens the choices available in its controls. A version 1 [study bookmark](#keep-a-moment) still describes a single submitted picture with its own framing.
 

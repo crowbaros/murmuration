@@ -34,6 +34,70 @@ def choose(window, picker, settings):
     complete(picker, None, request)
 
 
+def viewfinder(window, until):
+    window.frame_button.emit("clicked")
+    assert window.progress.get_heading() == "Preparing the view…"
+    until(lambda: window.process is None, timeout=90)
+    dialog = window.get_visible_dialog()
+    until(lambda: dialog.finder.get_width() > 0)
+    return dialog
+
+
+def camera_controls(root, window, until):
+    def close(button):
+        button.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None)
+        assert not list(root.glob(".fjord-preview-*"))
+
+    original = window.scene()
+    dialog = viewfinder(window, until)
+    assert "Clearing" in dialog.caption.get_text()
+    finder = dialog.finder
+    assert finder.frame.zoom == 100 and not dialog.scales[1].get_sensitive()
+    width, height = finder.get_width(), finder.get_height()
+    finder.drag.emit("drag-begin", 0.25 * width, 0.5 * height)
+    assert finder.frame.zoom == 150 and finder.frame.left == 0
+    finder.drag.emit("drag-update", width, -height)
+    finder.drag.emit("drag-end", width, -height)
+    assert (finder.frame.left, finder.frame.top) == (100, 0)
+    assert dialog.scales[1].get_sensitive() and dialog.values[1].get_text() == "100%"
+    close(dialog.cancel)
+    assert window.scene() == original
+
+    dialog = viewfinder(window, until)
+    for scale, level in zip(dialog.scales, (173, 29, 41), strict=True):
+        scale.set_value(level)
+    close(dialog.apply)
+    assert window.scene().fixed and window.camera.get_subtitle() == "173% zoom"
+    assert "173,29,41" in window.scene().watch("state")
+    window.fixed.set_active(False)
+    assert window.scene() == original
+    window.pace.set_selected(1)
+    assert "173,29,41" in window.scene().watch("state")
+    assert not window.fixed.get_sensitive() and window.frame_button.is_sensitive()
+    dialog = viewfinder(window, until)
+    assert dialog.finder.frame == window.scene().framing
+    dialog.reset.emit("clicked")
+    close(dialog.apply)
+    window.pace.set_selected(0)
+    assert window.scene().fixed and window.scene().framing is None
+    window.fixed.set_active(False)
+    for result in ("stall", "bad"):
+        with patch.dict(os.environ, PREVIEW_RESULT=result):
+            window.lookup_action("frame").activate(None)
+        if result == "stall":
+            window.progress.close()
+        until(lambda: window.process is None)
+        if result == "bad":
+            error = window.get_visible_dialog()
+            assert error.get_heading() == "Could not finish"
+            error.force_close()
+        until(lambda: window.get_visible_dialog() is None)
+        assert not list(root.glob(".fjord-preview-*"))
+        assert window.scene() == original
+    print("Framing follows click, drag, keyboard values and Gentle and discards failed previews")
+
+
 def apply_mix(dialog, window, until):
     dialog.emit("response", "apply")
     dialog.force_close()
@@ -120,6 +184,10 @@ def calendar_controls(window, studio, until):
     dialog.date.set_text("")
     dialog.place.set_selected(0)
     dialog.close()
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene() == private
+    dialog = viewfinder(window, until)
+    dialog.cancel.emit("clicked")
     until(lambda: window.get_visible_dialog() is None)
     assert window.scene() == private
     failed = Mock()
@@ -387,6 +455,31 @@ def matched(root, window, player, pack, until, picker, studio):
     assert window.scene() == dated
     print("Private sky input matches the fictional coordinates and stays out of scene files")
 
+    window.location = private.location
+    dialog = viewfinder(window, until)
+    picture = dialog.finder.picture
+    assert (picture.get_width(), picture.get_height()) == (960, 540)
+    assert not list(root.glob(".fjord-preview-*"))
+    for scale, level in zip(dialog.scales, (150, 25, 75), strict=True):
+        scale.set_value(level)
+    dialog.apply.emit("clicked")
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene().location == private.location
+    window.location = None
+    framed = window.scene()
+    assert "150,25,75" in framed.opening()
+    picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(calendar_file))
+    choose(window, picker, studio["Export"](framed, "scene"))
+    until(lambda: window.process is None)
+    assert json.loads(calendar_file.read_bytes())["framing"] == [150, 25, 75]
+    window.apply_opening(dated)
+    assert window.scene() == dated
+    window.launch(["scene", "--replay", str(calendar_file)])
+    until(lambda: window.process is None)
+    assert window.scene() == framed and state.read_bytes() == saved
+    assert list(root.glob("*.pcm")) == [pcm] and pcm.stat().st_size == audio_size
+    print("A private preview stays silent and a framed opening restores the camera")
+
 
 def exercise(root, env, real):
     # Import GTK only after switching to the private compositor.
@@ -408,6 +501,8 @@ def exercise(root, env, real):
             assert ("window.studio" in css.to_string()) != contrast
         print("High contrast keeps the title legible and follows live preference changes")
 
+        texture = studio["Gdk"].Texture.new_from_filename(str(HERE / "fjord.jpg"))
+        assert texture.save_to_png(str(root / "sample.png"))
         player = root / "test player"
         player.write_text(r"""#!/usr/bin/env python3
 import json
@@ -428,7 +523,15 @@ if '--sky' in sys.argv and sys.argv[sys.argv.index('--sky') + 1] == 'local':
     assert json.loads(sys.stdin.buffer.read(129)) == [62, -6]
     assert '62.0' not in sys.argv and '-6.0' not in sys.argv
 if sys.argv[1] == 'still':
-    Path(sys.argv[sys.argv.index('--output') + 1]).write_bytes(b'new')
+    target = Path(sys.argv[sys.argv.index('--output') + 1])
+    if '960x540' in sys.argv:
+        assert '--locked' in sys.argv and '--framing' not in sys.argv and '--state' not in sys.argv
+        result = os.getenv('PREVIEW_RESULT')
+        if result == 'stall':
+            time.sleep(30)
+        target.write_bytes(b'invalid' if result == 'bad' else Path.home().joinpath('sample.png').read_bytes())
+    else:
+        target.write_bytes(b'new')
 elif sys.argv[1] == 'record':
     movie = Path(sys.argv[sys.argv.index('--mp4') + 1])
     mode = os.environ['CLIP_RESULT']
@@ -477,6 +580,7 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        camera_controls(root, window, until)
         sound_controls(window, studio, until)
         for index, count in enumerate((1024, 2048, 4096, 8192)):
             window.flock.set_selected(index)

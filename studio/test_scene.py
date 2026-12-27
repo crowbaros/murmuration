@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from scene import (
     EPOCH,
+    Framing,
     Scene,
     calendar_text,
     calendar_time,
@@ -257,7 +258,17 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(dated.custom_time, 7632)
         self.assertIsNone(dated.location)
         self.assertEqual(value(dated.opening(), "--sky"), "fjord")
+        framed = Scene.from_opening(json.dumps({**data, "framing": [150, 25, 75]}))
+        self.assertEqual(framed.framing, Framing(150, 25, 75))
+        self.assertEqual(value(framed.opening(), "--framing"), "150,25,75")
         for key, invalid in (
+            ("framing", [201, 50, 50]),
+            ("framing", [120, -1, 100]),
+            ("framing", [131, 100, 101]),
+            ("framing", [100, 30]),
+            ("framing", [True, 0, 0]),
+            ("framing", [130, 33, 4.5]),
+            ("framing", "150,10,10"),
             ("calendar", "local"),
             ("calendar", True),
             ("version", 1),
@@ -269,6 +280,51 @@ class SceneTest(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 Scene.from_opening(json.dumps({**data, key: invalid}))
+
+    def test_framing_is_a_bounded_selection_on_the_film(self):
+        view = Framing(200, 30, 60)
+        self.assertEqual(view.rectangle(), (0.15, 0.3, 0.5, 0.5))
+        self.assertEqual(view.at(-1, 2), Framing(200, 0, 100))
+        self.assertEqual(view.at(0.25, 0.25), Framing(200, 50, 50))
+        for zoom in range(100, 201):
+            for p in (0, 11, 50, 71, 100):
+                item = Framing(zoom, p, 100 - p)
+                x, y, w, h = item.rectangle()
+                self.assertTrue(0 <= x <= 1 - w and 0 <= y <= 1 - h)
+                self.assertEqual(item.at(x, y), item)
+
+    def test_only_fixed_flight_can_take_a_frame_and_preview_is_uncropped(self):
+        lens = Framing(157, 38, 64)
+        with self.assertRaises(ValueError):
+            Scene(framing=lens).watch("state")
+        for pace in ({"fixed": True}, {"gentle": True}):
+            scene = Scene(light="Last light", weather="Rain", framing=lens, **pace)
+            for args in (
+                scene.watch("state"),
+                scene.still("out.png", 0),
+                scene.clip("out.mp4", 10, 5),
+                scene.opening(),
+            ):
+                self.assertIn("--locked", args)
+                self.assertEqual(value(args, "--framing"), "157,38,64")
+            preview = scene.viewfinder()
+            self.assertTrue(preview.fixed)
+            self.assertIsNone(preview.framing)
+            self.assertEqual(preview.weather, "Rain")
+            self.assertEqual(scene.framing, lens)
+
+    def test_preview_never_writes_weather_or_opens_sound(self):
+        scene = Scene(spectacles="The Eclipse", audio=True, paused=True)
+        preview = scene.viewfinder()
+        self.assertEqual(preview.still_time(), 12.6)
+        args = preview.still("preview.png", preview.still_time(), size="960x540")
+        self.assertEqual(value(args, "--weather"), "clearing")
+        self.assertEqual(value(args, "--size"), "960x540")
+        self.assertEqual(value(args, "--at"), "12.6")
+        self.assertEqual(value(args, "--cue"), "eclipse")
+        self.assertIn("--locked", args)
+        self.assertFalse({"--paused", "--audio", "--framing", "--state"}.intersection(args))
+        self.assertTrue(scene.audio and scene.paused and not scene.fixed)
 
     def test_viewing_choices(self):
         for mode, flag in (

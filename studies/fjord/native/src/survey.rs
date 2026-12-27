@@ -233,6 +233,14 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
         let scene = flight.scene(world, &request)?;
         let mut common = Block([0.; UNIFORM_BYTES / 4]);
         common.fill(&scene.common);
+        let camera = if request.wall.is_some() {
+            // The flock pass flies on the whole film. Keep the camera's
+            // uFilm and uPixels for the final projection into the crop.
+            common.fill(&json!({"uView": scene.common["uWorld"]}));
+            &scene.common["uView"]
+        } else {
+            &scene.common["uWorld"]
+        };
         let mut bands = vec![];
         let mut total = 0;
         let mut centres = 0;
@@ -286,7 +294,7 @@ pub fn track(options: &Options, world: &World, pack: &Pack, gpu: &Renderer) -> R
             }
             if let Some(views) = gaze {
                 summary["gaze"] = json!({
-                    "world":scene.common["uWorld"], "total":face, "views":views,
+                    "world":camera, "total":face, "views":views,
                     "articulated":band["uFlockView"][0].as_u64().unwrap_or_default()
                 });
             }

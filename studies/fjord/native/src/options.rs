@@ -84,6 +84,14 @@ pub struct Options {
     pub flock: u32,
     #[arg(long, help = "Hold the camera still")]
     pub locked: bool,
+    #[arg(
+        long,
+        value_name = "ZOOM,LEFT,TOP",
+        value_parser = parse_framing,
+        conflicts_with_all = ["bookmarks", "replay"],
+        help = "Frame a fixed view with 100–200% zoom and horizontal and vertical positions from 0 to 100"
+    )]
+    pub framing: Option<crate::framing::Framing>,
     #[arg(long, help = "Open on the selected instant and wait for Space")]
     pub paused: bool,
     #[arg(long, help = "Omit spectacles")]
@@ -197,18 +205,30 @@ fn parse_size(text: &str) -> Result<[u32; 2]> {
     Ok(result)
 }
 
-fn parse_mix(text: &str) -> Result<[u8; 3]> {
+fn percentages(text: &str) -> Result<[u8; 3]> {
     let mut parts = text.split(',');
     let mut levels = [0; 3];
     for level in &mut levels {
         *level = parts
             .next()
             .and_then(|p| p.parse().ok())
-            .filter(|&n| n <= 100)
-            .context("use water,wind,wings percentages from 0 to 100")?;
+            .context("expected three whole percentages")?;
     }
     ensure!(parts.next().is_none(), "expected exactly three percentages");
     Ok(levels)
+}
+
+fn parse_mix(text: &str) -> Result<[u8; 3]> {
+    let levels = percentages(text)?;
+    ensure!(
+        levels.iter().all(|&n| n <= 100),
+        "use water,wind,wings percentages from 0 to 100"
+    );
+    Ok(levels)
+}
+
+fn parse_framing(text: &str) -> Result<crate::framing::Framing> {
+    percentages(text)?.try_into()
 }
 
 fn parse_panel(text: &str) -> Result<[u32; 4]> {
@@ -242,6 +262,10 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.framing.is_none() || (self.task != Task::Inspect && (self.locked || self.gentle)),
+            "--framing needs a fixed camera (--locked or --gentle)"
+        );
         if let Some(sky) = self.sky {
             ensure!(
                 self.task != Task::Inspect && self.cue.is_none() && self.bookmarks.is_none(),

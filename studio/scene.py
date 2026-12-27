@@ -3,7 +3,7 @@
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -98,6 +98,38 @@ def on_battery(supplies=Path("/sys/class/power_supply")):
 
 
 @dataclass(frozen=True)
+class Framing:
+    """The position is a percentage of the free space around the frame."""
+
+    zoom: int
+    left: int
+    top: int
+
+    def __post_init__(self):
+        if not (
+            all(type(n) is int for n in (self.zoom, self.left, self.top))
+            and 100 <= self.zoom <= 200
+            and 0 <= self.left <= 100
+            and 0 <= self.top <= 100
+        ):
+            raise ValueError("Choose a zoom from 100 to 200% and positions from 0 to 100%.")
+
+    def rectangle(self):
+        size = 100 / self.zoom
+        return (1 - size) * (self.left / 100), (1 - size) * (self.top / 100), size, size
+
+    def at(self, x, y):
+        """Move the top left corner to a point on the full, unzoomed picture."""
+        if self.zoom == 100:
+            return self
+
+        def position(fraction):
+            return min(100, max(0, round(100 * fraction / (1 - 100 / self.zoom))))
+
+        return Framing(self.zoom, position(x), position(y))
+
+
+@dataclass(frozen=True)
 class Scene:
     seed: int = 9801
     light: str = "Automatic"
@@ -108,6 +140,7 @@ class Scene:
     spectacles: str = "Occasional"
     gentle: bool = False
     fixed: bool = False
+    framing: Framing | None = None
     dim: bool = False
     paused: bool = False
     audio: bool = False
@@ -134,6 +167,11 @@ class Scene:
             args.append("--natural")
         if self.gentle or self.fixed:
             args.append("--locked")
+        if self.framing is not None:
+            if not (self.fixed or self.gentle):
+                raise ValueError("Choose Fixed camera to keep this framing.")
+            view = self.framing
+            args.extend(["--framing", f"{view.zoom},{view.left},{view.top}"])
         if self.dim:
             args.append("--dim")
         moment = world_time(self.custom_time) if self.light == "Custom" else LIGHT[self.light]
@@ -171,7 +209,14 @@ class Scene:
         eco = self.quality == "Eco" or (self.quality == "Automatic" and on_battery())
         return [*args, "--adaptive", "--fps", "30" if eco else "60"]
 
-    def capture(self, offset):
+    def still_time(self):
+        return {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(SPECTACLES[self.spectacles], 0)
+
+    def viewfinder(self):
+        front = "Clearing" if self.weather == "Persistent" else self.weather
+        return replace(self, fixed=True, framing=None, weather=front, paused=False, audio=False)
+
+    def capture(self, offset, size="1920x1080"):
         if not 0 <= offset <= 120:
             raise ValueError("Choose an offset from 0 to 120 seconds")
         return [
@@ -180,12 +225,12 @@ class Scene:
             str(offset),
             "--from-launch",
             "--size",
-            "1920x1080",
+            size,
             "--stats",
         ]
 
-    def still(self, output, offset):
-        return ["still", *self.capture(offset), "--output", str(output)]
+    def still(self, output, offset, *, size="1920x1080"):
+        return ["still", *self.capture(offset, size), "--output", str(output)]
 
     def clip(self, output, offset, seconds):
         if type(seconds) is not int or not 1 <= seconds <= 30:
@@ -250,6 +295,7 @@ class Scene:
                 flock=item["flock"],
                 spectacles=spectacle,
                 fixed=item["locked"] or item["gentle"],
+                framing=Framing(*item["framing"]) if "framing" in item else None,
                 gentle=item["gentle"],
                 dim=item["dim"],
             )

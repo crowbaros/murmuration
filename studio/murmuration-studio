@@ -26,6 +26,7 @@ from scene import (
     coordinates,
     world_time,
 )
+from viewfinder import FrameDialog
 
 PALETTE = b"""
 window.studio {
@@ -125,18 +126,17 @@ class Export:
 
     @property
     def suffix(self):
-        return {"still": ".png", "scene": ".json", "clip": ".mp4"}[self.kind]
+        return {"still": ".png", "preview": ".png", "scene": ".json", "clip": ".mp4"}[self.kind]
 
 
 @dataclass
 class Destination:
     request: Export
-    target: Path
+    target: Path | None
 
     def __post_init__(self):
-        self.folder = TemporaryDirectory(
-            prefix=f".fjord-{self.request.kind}-", dir=self.target.parent
-        )
+        folder = self.target.parent if self.target else GLib.get_user_runtime_dir()
+        self.folder = TemporaryDirectory(prefix=f".fjord-{self.request.kind}-", dir=folder)
         self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
 
 
@@ -334,7 +334,19 @@ class Studio(Adw.ApplicationWindow):
         group(right, "Flight", self.spectacles, self.flock, self.pace)
         self.display_mode = combo("Display", DISPLAYS)
         self.quality = combo("Quality", ["Automatic", "Balanced", "Eco"])
-        self.fixed = Adw.SwitchRow(title="Fixed camera")
+        self.framing = None
+        self.camera = Adw.ActionRow(title="Fixed camera")
+        self.fixed = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.fixed.connect("notify::active", self.describe_camera)
+        self.camera.add_suffix(self.fixed)
+        self.camera.set_activatable_widget(self.fixed)
+        self.frame_button = Gtk.Button(
+            label="Frame…",
+            action_name="win.frame",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Frame a fixed view (Ctrl+F)",
+        )
+        self.camera.add_suffix(self.frame_button)
         self.dim = Adw.SwitchRow(title="Dim light")
         self.mix = ORIGINAL_MIX
         self.audio = Adw.SwitchRow(title="Sound", subtitle="Water, wind and wings")
@@ -343,7 +355,10 @@ class Studio(Adw.ApplicationWindow):
         )
         self.mixer.connect("clicked", self.edit_mix)
         self.audio.add_suffix(self.mixer)
-        group(right, "Playback", self.display_mode, self.quality, self.fixed, self.dim, self.audio)
+        buttons = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        buttons.add_widget(self.frame_button)
+        buttons.add_widget(self.mixer)
+        group(right, "Playback", self.display_mode, self.quality, self.camera, self.dim, self.audio)
         self.light.connect("notify::selected", self.change_light)
         for control in (self.weather, self.quality, self.spectacles):
             control.connect("notify::selected", self.describe)
@@ -401,6 +416,7 @@ class Studio(Adw.ApplicationWindow):
         self.add_action_key("watch", "<Control>Return", self.watch)
         self.add_action_key("save", "<Control>s", self.save)
         self.add_action_key("record", "<Control>r", self.record)
+        self.add_action_key("frame", "<Control>f", self.frame)
         self.add_action_key("open", "<Control>o", self.open_scene)
         self.add_action_key("share", "<Control><Shift>s", self.save_scene)
         self.add_action_key("keys", "F1", self.shortcuts)
@@ -440,6 +456,7 @@ class Studio(Adw.ApplicationWindow):
             ("Ctrl+Enter", "Watch"),
             ("Ctrl+S", "Save still"),
             ("Ctrl+R", "Record clip"),
+            ("Ctrl+F", "Frame a fixed view"),
             ("Ctrl+O", "Open scene"),
             ("Ctrl+Shift+S", "Save scene"),
             ("Ctrl+Q", "Quit Studio"),
@@ -474,6 +491,40 @@ class Studio(Adw.ApplicationWindow):
         dialog = Adw.AlertDialog(heading=title, body=body)
         dialog.add_response("close", "Close")
         dialog.present(self)
+
+    def describe_camera(self, *_):
+        view = self.framing if self.fixed.get_active() else None
+        self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
+
+    def frame(self):
+        preview = self.scene().viewfinder()
+        request = Export(preview, "preview", preview.still_time())
+        try:
+            dest = Destination(request, None)
+        except OSError as error:
+            self.message("Could not prepare the view", str(error))
+            return
+        try:
+            args = preview.still(dest.output, request.offset, size="960x540")
+            sky = preview.sky_input()
+        except ValueError:
+            dest.folder.cleanup()
+            raise
+        self.launch(args, dest, sky_input=sky)
+
+    def compose(self, preview):
+        picture = Gdk.Texture.new_from_filename(str(preview.output))
+        request = preview.request
+        caption = f"16∶9 preview · {request.scene.weather} · {request.offset:g} s"
+
+        def apply(framing):
+            self.framing = framing
+            self.fixed.set_active(True)
+            if self.pace.get_selected() == 1:
+                self.previous = self.previous[0], True
+            self.describe_camera()
+
+        FrameDialog(picture, self.framing, caption, apply).present(self)
 
     def edit_mix(self, *_):
         if self.busy() or self.get_visible_dialog():
@@ -561,6 +612,7 @@ class Studio(Adw.ApplicationWindow):
             self.fixed.set_active(self.previous[1])
         self.spectacles.set_sensitive(not gentle)
         self.fixed.set_sensitive(not gentle)
+        self.camera.set_activatable(not gentle)
         self.pace.set_subtitle("Slower, fixed view without spectacles" if gentle else "")
 
     def scene(self):
@@ -578,6 +630,7 @@ class Studio(Adw.ApplicationWindow):
             spectacles=choice(self.spectacles),
             gentle=self.pace.get_selected() == 1,
             fixed=self.fixed.get_active(),
+            framing=self.framing if self.fixed.get_active() else None,
             dim=self.dim.get_active(),
             paused=self.paused.get_active(),
             audio=self.audio.get_active(),
@@ -610,7 +663,9 @@ class Studio(Adw.ApplicationWindow):
             self.inlet.set_text(str(scene.custom_time))
         self.weather.set_selected(1 + FRONTS.index(scene.weather))
         self.spectacles.set_selected(list(SPECTACLES).index(spectacle))
+        self.framing = scene.framing
         self.fixed.set_active(fixed)
+        self.describe_camera()
         self.dim.set_active(dim)
         self.pace.set_selected(int(gentle))
         kept = (gentle, fixed, dim, spectacle) != (
@@ -671,11 +726,7 @@ class Studio(Adw.ApplicationWindow):
             offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
             offset.set_title("Seconds into flight")
             if not clip:
-                offset.set_value(
-                    {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(
-                        SPECTACLES[scene.spectacles], 0
-                    )
-                )
+                offset.set_value(scene.still_time())
             if scene.gentle:
                 offset.set_subtitle("World seconds at Gentle pace")
             rows.append(offset)
@@ -798,20 +849,22 @@ class Studio(Adw.ApplicationWindow):
             )
             return
         self.cancelled = False
+        kind = "preview" if capture and capture.request.kind == "preview" else args[0]
         self.progress = Adw.AlertDialog(
             heading={
                 "scene": "Saving scene…" if capture else "Opening scene…",
                 "still": "Rendering still…",
+                "preview": "Preparing the view…",
                 "record": "Recording clip…",
                 "watch": "Opening The Fjord…",
-            }[args[0]],
+            }[kind],
             extra_child=Gtk.Spinner(spinning=True),
         )
         self.progress.add_response("cancel", "Cancel")
         self.progress.connect("response", self.cancel)
         self.progress.present(self)
-        job = args[0], capture
-        if args[0] == "scene":
+        job = kind, capture
+        if kind == "scene":
             self.process.communicate_async(None, None, self.finished, job)
         else:
             self.diagnostics = b""
@@ -899,6 +952,7 @@ class Studio(Adw.ApplicationWindow):
                 heading = {
                     "scene": "Could not save scene" if capture else "Could not open scene",
                     "record": "Could not record clip",
+                    "preview": "Could not prepare the view",
                 }.get(kind, "The Fjord stopped")
                 self.message(heading, reason or "Check the player, pack and Vulkan driver.")
                 return
@@ -906,6 +960,9 @@ class Studio(Adw.ApplicationWindow):
                 self.overlay.add_toast(
                     Adw.Toast(title="Sound unavailable. Check PipeWire and pw-cat.")
                 )
+            if kind == "preview":
+                self.compose(capture)
+                return
             if kind == "scene":
                 data = stdout.get_data()
                 opening = Scene.from_opening(data)

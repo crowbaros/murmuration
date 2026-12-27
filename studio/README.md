@@ -6,7 +6,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py) and [fjord.jpg](fjord.jpg) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py) and [fjord.jpg](fjord.jpg) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles.
@@ -23,6 +23,14 @@ Choose **Light → Calendar**, then **Date and place**. Leave the date blank or 
 **The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The landscape and weather stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
 
 Gentle starts at the same date and slows the passage of time. **Space** pauses. In the player, press **E** for the flock Eclipse under its directed light. Press **0** to return to the current sky. A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
+
+## Frame a fixed view
+
+Choose **Frame…** beside **Fixed camera** or press **Ctrl+F**. Click a detail in the picture to start at 150%. Drag the white frame to place it. For a precise adjustment, use the arrow keys on **Zoom**, **Across** and **Down**. Zoom goes up to 200%. **Reset** shows the whole inlet again. **Apply** fixes the camera and keeps that view for watching, captures and saved scenes. **Cancel** leaves the camera as it was.
+
+The player renders a silent 16∶9 preview of the opening or the peak of a directed spectacle. With Persistent weather it uses Clearing for the preview and leaves your checkpoint alone. The caption shows the weather and the time into the flight. The preview file stays in a temporary folder in your runtime directory until Studio loads the picture. The guides stay in Studio.
+
+The frame applies once across a panorama. A wider or taller display reveals a different part of the coast, so use the preview as a guide. While watching, **C** switches between the moving camera and your fixed view. Gentle keeps the camera still. Back in Studio, turn off **Fixed camera** to follow the birds. Turn it on again to recover the frame. Opening another scene replaces it.
 
 ## Mix the sound
 
@@ -48,7 +56,7 @@ Choose **Scene → Open scene** (**Ctrl+O**) to check the file and load the cont
 
 ## Checks
 
-Run `python3 -B -m unittest` here for argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks the controls, sound presets, missing audio service, window return and file handling.
+Run `python3 -B -m unittest` here for argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
 
 To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with FFmpeg, libx264 and ffprobe available. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
@@ -56,7 +64,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
-With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
 
 ## Artwork
 
