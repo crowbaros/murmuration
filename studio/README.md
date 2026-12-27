@@ -76,7 +76,7 @@ Under **Inlet → Season**, choose **Winter**, **Spring**, **Summer** or **Autum
 
 For a slow change through the year, choose **Light → Calendar** and **Season → Follow date**. Leave **Date and place** on **Now** to return to the current season each visit. A southern latitude moves the seasonal cycle by half a year. Leaving Calendar resets **Follow date** to **Original**. A season you chose by name stays in place.
 
-Choose **Winter narrows** in [Seasons](scenes/README.md#seasons). It opens on **3 February 2026 at 16:00:50 UTC** at **The Fjord**, with **Clearing** weather and **Spectacles → None**. Keep the light and switch to **Summer** to compare the same slopes and their reflection. The [player](../studies/fjord/native/README.md#seasons-on-the-inlet) changes the snowline and runoff without rewriting your saved weather.
+Choose **Winter narrows** in [Seasons](scenes/README.md#seasons). It opens on **3 February 2026 at 16:00:50 UTC** at **The Fjord**, with **Clearing** weather and **Spectacles → None**. Keep the light and switch to **Summer** to compare the same slopes and their reflection. [Compare four seasons at once](../studies/fjord/native/evidence/flight/2026-12-27-seasons/README.md#the-same-light-in-four-seasons). The [player](../studies/fjord/native/README.md#seasons-on-the-inlet) changes the snowline and runoff without rewriting your saved weather.
 
 ## Choose screens
 
