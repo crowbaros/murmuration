@@ -18,6 +18,29 @@ class Geometry(unittest.TestCase):
                     "scenePosition.y = -scenePosition.y;" in shader, upright
                 )
 
+    def test_optional_materials_preserve_the_original_shader_layout(self):
+        block, fields, size = compiler.declarations()
+        self.assertEqual(16 * (fields["uSeason"] + 1), size)
+        original = block[: block.index("#ifdef SEASONAL")] + "};"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            alternate = root / "seasons"
+            alternate.mkdir()
+            for key in compiler.SEASONAL:
+                with self.subTest(key=key):
+                    slots = compiler.program(root, key, original)
+                    plain = (root / f"{key}.frag.spv").read_bytes()
+                    self.assertNotIn(b"uSeason", plain)
+                    self.assertEqual(compiler.program(root, key, block), slots)
+                    self.assertEqual((root / f"{key}.frag.spv").read_bytes(), plain)
+                    seasonal = compiler.program(
+                        alternate, key, "#define SEASONAL\n" + block
+                    )
+                    self.assertEqual(seasonal, slots)
+                    material = (alternate / f"{key}.frag.spv").read_bytes()
+                    self.assertIn(b"uSeason", material)
+                    self.assertNotEqual(material, plain)
+
     def test_centroid_inputs_match_the_vertex_outputs(self):
         block, _, _ = compiler.declarations()
         with tempfile.TemporaryDirectory() as folder:

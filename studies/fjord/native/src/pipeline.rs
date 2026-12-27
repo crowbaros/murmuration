@@ -75,7 +75,12 @@ pub struct Program {
 }
 
 impl Program {
-    pub fn new(device: &w::Device, uniforms: &w::BindGroupLayout, shader: &'static Shader) -> Self {
+    pub fn new(
+        device: &w::Device,
+        uniforms: &w::BindGroupLayout,
+        shader: &'static Shader,
+        seasonal: bool,
+    ) -> Self {
         let label = Some(shader.name);
         let entries = shader
             .bindings
@@ -119,7 +124,11 @@ impl Program {
             textures,
             layout,
             vertex: module(shader.vertex),
-            fragment: module(shader.fragment),
+            fragment: module(if seasonal {
+                shader.seasonal.unwrap_or(shader.fragment)
+            } else {
+                shader.fragment
+            }),
         }
     }
 

@@ -74,6 +74,12 @@ vec3 slate(vec3 p, vec3 n, vec3 v, float pitch, vec3 light) {
                         sat(.317 + broken + 1.27 * (damp - .39)));
     float warmth = 1. - smoothstep(.12, .68, stain.r);
     colour = mix(colour, mountain * (.717 + 2.38 * base + .382 * warmth), lichen * .9);
+#ifdef SEASONAL
+    colour += lichen * (vec3(.034, .068, .007) * uSeason.z + vec3(.114, .036, .006) * uSeason.w);
+    float rime = smoothstep(.49, 3.1, tide + .47 * broken) *
+                 smoothstep(.391, .917, n.z + .31 * broken + .19 * stain.r);
+    colour = mix(colour, vec3(.56, .66, .81) * (.49 + base + .17 * runoff), uSeason.x * rime);
+#endif
     colour *= exposure * (.97 - .318 * wet - .183 * wetting) * (1. - .476 * crack);
     colour += blue * open * (.018 + .047 * rim * rim + oil * .201) * (.24 + .82 * wet);
     colour = mix(colour, colour * vec3(.25, .36, .483) + blue * open * .007, uLight.y);
@@ -113,6 +119,10 @@ void main() {
     vec3 bare = vec3(.084, .067, .053) * (.541 + .791 * high);
     vec3 deep = mix(vec3(.011, .018, .023), vec3(.146, .193, .177), square(frost));
     colour = mix(bare, deep, branch) * (.599 + .374 * biology.w + .42 * facing);
+#ifdef SEASONAL
+    float rim = smoothstep(.47, .96, frost + .14 * density) * branch;
+    colour += rim * (vec3(.172, .207, .251) * uSeason.x + vec3(.016, .029, .0) * uSeason.y);
+#endif
     colour *= (.93 + .171 * (1. - density)) * (1. - .68 * uLight.y);
     colour += light * (.165 * orange + .052 * high * high) * uBeam.z;
 #else

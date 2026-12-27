@@ -14,6 +14,11 @@ void main() {
         float coverage = textureLod(uFronds, blade, level).r;
         alpha = sat(coverage * 1.43 - .009) * smoothstep(.142, .418, alignment);
         light *= mix(1.135, .946, coverage);
+#ifdef SEASONAL
+        float rim = smoothstep(.102, .251, radiance.g + .048 * coverage);
+        light += rim * (vec3(.143, .179, .206) * uSeason.x + vec3(.013, .027, .0) * uSeason.y) *
+                 (1. - .73 * uLight.y) * uComfort.x;
+#endif
     } else {
         vec3 vein = wood * vec3(1.49, 1.49, .34);
         float scale = textureLod(uWeather, vein, .0).g;

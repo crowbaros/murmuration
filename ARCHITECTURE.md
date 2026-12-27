@@ -151,6 +151,8 @@ The opt-in [calendar sky](studies/fjord/native/README.md#the-calendar-sky) sampl
 
 The [observer](studies/fjord/native/src/sky.rs) belongs to the running world. Studio can pass a private latitude and longitude once through standard input. The desktop protocol, command line, bookmarks, checkpoints and capture metadata carry no coordinates. A shared scene can select the fictional inlet and an explicit date. The date is visible in the scene as world seconds. Directed cues use the artist’s light.
 
+For an optional [season](studies/fjord/native/README.md#seasons-on-the-inlet), the [flight](studies/fjord/native/src/flight.rs) supplies one set of four weights for the land and its reflection. A held season is independent of the sky. **Follow date** uses the calendar clock and hemisphere. Apply winter storage and spring melt to the scene’s runoff before drawing and sampling sound. Keep the saved weather and the wind for steering unchanged. Select materials once when loading a flight. Only scenes with a season include the extra shader modules and landscape code in their identity.
+
 Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
 
 The [native Fjord player](studies/fjord/native/README.md#listen-from-shore) offers environmental sound only during interactive playback. The player publishes one set of controls per submitted scene. A separate worker synthesizes stereo audio and owns the optional PipeWire playback process. Rendering never waits for an audio write. On Linux the helper exits with the player even if no device connects.

@@ -47,10 +47,17 @@ void main() {
     float soil = deposit.x;
     float ice = deposit.y;
     float snowline = mix(251., 535., uMountain.y) + 37. * uLight.y;
+#ifdef SEASONAL
+    snowline += dot(uSeason, vec4(-312., -89., 356., 143.));
+#endif
     float hold = smoothstep(-96., 178., mountain.z - snowline + 129. * talus.x);
     float flurry = dot(channel, vec2(.283, .172)) + .136 * shard.x + .064 * slip.y + .413 * ledge;
     float powder =
         .324 * ice + .723 * n.z + .184 * hold + .23 * (.73 - shelter) + flurry + .077 * dark;
+#ifdef SEASONAL
+    powder += (.237 * uSeason.x + .079 * uSeason.y - .127 * uSeason.z - .049 * uSeason.w) *
+              smoothstep(.18, .71, n.z + .15 * talus.y);
+#endif
     float aa = .077 + .036 * sat(pitch - .31);
     float cover = smoothstep(.876 - aa, .919 + aa, powder) * sat(.18 + .87 * hold + .48 * ice);
     float mist = smoothstep(88., 1466., mountain.z);

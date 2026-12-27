@@ -1,6 +1,7 @@
 //! A portable starting point for a new flight. No desktop or checkpoint state.
 use crate::{
     bookmark,
+    landscape::Season,
     options::{Options, Weather, time},
     season::WORLD,
     sky::Sky,
@@ -25,6 +26,12 @@ pub struct Opening {
     moment_s: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     calendar: bool,
+    #[serde(
+        default,
+        deserialize_with = "read_season",
+        skip_serializing_if = "Option::is_none"
+    )]
+    season: Option<Season>,
     weather: Weather,
     flock: u32,
     cue: Option<String>,
@@ -42,9 +49,19 @@ pub struct Opening {
     highlights: Highlights,
 }
 
-fn flight(framed: bool, limited: bool) -> &'static str {
-    static DIGESTS: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
-    let digest = &DIGESTS[usize::from(framed) + 2 * usize::from(limited)];
+// Only an omitted key selects the original materials. Reject null and
+// externally tagged objects before choosing a set of shaders.
+fn read_season<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Season>, D::Error> {
+    use clap::ValueEnum;
+    Season::from_str(&String::deserialize(input)?, false)
+        .map(Some)
+        .map_err(serde::de::Error::custom)
+}
+
+fn flight(framed: bool, limited: bool, seasonal: bool) -> &'static str {
+    static DIGESTS: [OnceLock<String>; 8] = [const { OnceLock::new() }; 8];
+    let digest =
+        &DIGESTS[usize::from(framed) + 2 * usize::from(limited) + 4 * usize::from(seasonal)];
     digest.get_or_init(|| {
         let mut hash = Sha256::new();
         hash.update(bookmark::scene());
@@ -61,6 +78,12 @@ fn flight(framed: bool, limited: bool) -> &'static str {
         if limited {
             hash.update(include_bytes!("highlights.rs"));
             hash.update(include_bytes!("blit.wgsl"));
+        }
+        if seasonal {
+            hash.update(include_bytes!("landscape.rs"));
+            for bytes in fjord::frame::SHADERS.iter().filter_map(|s| s.seasonal) {
+                hash.update(bytes);
+            }
         }
         format!("{:x}", hash.finalize())
     })
@@ -87,10 +110,16 @@ impl Opening {
             version: 2,
             world: WORLD.into(),
             pack: pack.into(),
-            flight: flight(options.framing.is_some(), !options.highlights.full()).into(),
+            flight: flight(
+                options.framing.is_some(),
+                !options.highlights.full(),
+                options.season.is_some(),
+            )
+            .into(),
             seed: options.seed,
             moment_s: moment.to_string(),
             calendar: options.sky == Some(Sky::Fjord),
+            season: options.season,
             weather: options.weather.context("choose weather for replay")?,
             flock: options.flock,
             cue: options.allowed_cue(),
@@ -114,7 +143,12 @@ impl Opening {
         );
         ensure!(entry.pack == pack, "scene requires another Fjord pack");
         ensure!(
-            entry.flight == flight(entry.framing.is_some(), !entry.highlights.full()),
+            entry.flight
+                == flight(
+                    entry.framing.is_some(),
+                    !entry.highlights.full(),
+                    entry.season.is_some()
+                ),
             "scene requires another flight build"
         );
         ensure!(
@@ -140,6 +174,7 @@ impl Opening {
         );
         options.moment = Some(moment);
         options.sky = self.calendar.then_some(Sky::Fjord);
+        options.season = self.season;
         options.cue = self.cue;
         options.seed = self.seed;
         options.weather = Some(self.weather);
@@ -165,6 +200,87 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn a_season_travels_without_a_location_or_a_local_weather_record() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let mut options = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--moment",
+            "2678400",
+            "--sky",
+            "fjord",
+            "--weather",
+            "changing",
+            "--flock",
+            "32",
+        ])
+        .unwrap();
+        let save = |o: &Options| {
+            o.check().unwrap();
+            serde_json::to_value(Opening::new(o, "pack", &schedule).unwrap()).unwrap()
+        };
+        let restore = |v: &serde_json::Value| {
+            let mut replay = Options::try_parse_from([
+                "fjord",
+                "record",
+                "--replay",
+                "source.json",
+                "--gentle",
+                "--dim",
+            ])?;
+            Opening::decode(&serde_json::to_vec(v)?, "pack")?.restore(&mut replay)?;
+            replay.check()?;
+            Ok::<_, anyhow::Error>(replay)
+        };
+        let plain = save(&options);
+        assert!(plain.get("season").is_none());
+        assert_eq!(restore(&plain).unwrap().season, None);
+        for (season, name) in [
+            (Season::Winter, "winter"),
+            (Season::Spring, "spring"),
+            (Season::Summer, "summer"),
+            (Season::Autumn, "autumn"),
+            (Season::Calendar, "calendar"),
+        ] {
+            options.season = Some(season);
+            let entry = save(&options);
+            assert_eq!(entry["season"], name);
+            assert_ne!(entry["flight"], plain["flight"]);
+            let replay = restore(&entry).unwrap();
+            assert_eq!(replay.season, Some(season));
+            assert_eq!(replay.sky, Some(Sky::Fjord));
+            assert!(replay.state.is_none() && replay.gentle && replay.dim);
+            assert_eq!(replay.moment, options.moment);
+            let mut held = entry.clone();
+            held.as_object_mut().unwrap().remove("calendar");
+            assert_eq!(restore(&held).is_ok(), season != Season::Calendar);
+            let mut local = entry.clone();
+            local["flight"] = plain["flight"].clone();
+            assert!(restore(&local).is_err());
+            options.sky = Some(Sky::Local);
+            assert!(Opening::new(&options, "pack", &schedule).is_err());
+            options.sky = Some(Sky::Fjord);
+        }
+        let seasonal = save(&options);
+        for bad in [
+            json!("snow"),
+            json!({"winter":null}),
+            json!(42),
+            json!(false),
+            json!(["winter"]),
+            json!("local"),
+        ] {
+            let mut invalid = seasonal.clone();
+            invalid["season"] = bad.clone();
+            assert!(restore(&invalid).is_err(), "{bad}");
+        }
+        let mut invalid = plain;
+        invalid["season"] = json!(null);
+        assert!(restore(&invalid).is_err());
+    }
 
     #[test]
     fn a_scene_cannot_speed_up_the_recipients_flight() {
@@ -408,11 +524,11 @@ mod tests {
         let saved = Opening::new(&options, "pack", &schedule).unwrap();
         let original = serde_json::to_value(saved).unwrap();
         assert_eq!(original["framing"], json!([150, 25, 25]));
-        assert_ne!(original["flight"], flight(false, false));
+        assert_ne!(original["flight"], flight(false, false, false));
         let decode = |v| Opening::decode(&serde_json::to_vec(&v).unwrap(), "pack");
         for (key, value) in [
             ("locked", json!(false)),
-            ("flight", json!(flight(false, false))),
+            ("flight", json!(flight(false, false, false))),
             ("framing", json!([150, 25])),
             ("framing", json!([150.2, 25, 25])),
             ("framing", json!([150, 101, 25])),

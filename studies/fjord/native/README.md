@@ -595,7 +595,7 @@ Watch the sky over the fictional inlet at 62° N, 6° W. The view looks west-sou
 
 Use seconds since 1 January 2026 00:00 UTC for `--moment`. Choose an opening in 2000–2099. The sky advances with the flight, including pause, seek and Gentle speed. **0** returns to the current time. A directed cue such as **E** uses its own light. In calendar flight the scheduled flock Eclipse gives way to ordinary birds. The Moon can still cross the Sun on its actual course, even with `--natural`.
 
-For another place, use **Date and place** in [Studio](../../../studio/README.md#choose-a-sky) or `--sky local` with one JSON array on standard input. Supply latitude between −90 and 90 and longitude between −180 and 180 in decimal degrees, north and east positive. Close the pipe after the pair. The player accepts at most 128 bytes. Keep personal coordinates out of shell history. This input selects the sky only. Weather and the landscape still belong to The Fjord.
+For another place, use **Date and place** in [Studio](../../../studio/README.md#choose-a-sky) or `--sky local` with one JSON array on standard input. Supply latitude between −90 and 90 and longitude between −180 and 180 in decimal degrees, north and east positive. Close the pipe after the pair. The player accepts at most 128 bytes. Keep personal coordinates out of shell history. The position sets the sky and, with **Follow date**, the hemisphere for the [seasons](#seasons-on-the-inlet). Weather and geography stay in The Fjord.
 
 Both sky modes work offline with ordinary playback, captures and surveys. They exclude study bookmarks and the desktop protocol. A version 2 [scene](#share-a-flight) can carry `"calendar": true` only for the fictional inlet with a chosen date and either changing weather or a steady front. Private skies can produce stills and clips. Their light can suggest a season or place.
 
@@ -604,6 +604,22 @@ Both sky modes work offline with ordinary playback, captures and surveys. They e
 The [orbit calculations](../source/river/calendar.mjs) use truncated solar and lunar series after Jean Meeus, *Astronomical Algorithms*, second edition, chapters 12, 22, 25 and 47. They approximate Earth rotation with UTC and estimate the difference from terrestrial time using recent values and the [Espenak and Meeus projections](https://eclipse.gsfc.nasa.gov/SEhelp/deltatpoly2004.html). The observer is at sea level on the WGS84 ellipsoid. The Moon’s apparent radius, bright limb and phase change with distance and direction. The sky dims as the Sun sets or passes behind the Moon. The cloud and water shaders use the same light.
 
 This is an artistic sky. It omits atmospheric refraction and lunar libration. The stars are a procedural field turning about the celestial pole. Use the [independent comparison](../trial/README.md#check-the-calendar-sky) to check angular accuracy. Earth’s future rotation is uncertain. Use an astronomical almanac for observing times.
+
+## Seasons on the inlet
+
+Watch snow settle on ledges in the narrow pass. Hold the same February light and switch to summer to see the difference in the water as well as on the rock.
+
+```sh
+./fjord watch --sky fjord --moment 2908850 --season calendar --weather clearing --flock 2048 --natural
+./fjord watch --sky fjord --moment 2908850 --season summer --weather clearing --flock 2048 --natural
+./fjord watch --season spring --weather fair --moment 9835190 --natural
+```
+
+Choose `--season winter`, `spring`, `summer` or `autumn` with any light. Omit the option for the original inlet. With `--sky fjord` or `--sky local`, `--season calendar` also lets the landscape follow the flight clock. The [seasonal weights](src/landscape.rs) blend over a mean year of 365.2425 days. Winter peaks near 1 February in the north. A negative latitude shifts the cycle by half a year. A directed cue holds the last season until you return to the calendar.
+
+The [coast](../source/river/seasons.glsl) uses height, shelter and rock texture to break up the snowline. The reflection samples the same ledges. Winter holds some water back. The spring thaw feeds the falls, spray and optional water sound. This is an artistic cycle. It leaves the stored weather and the wind steering the birds alone.
+
+A [shared flight](#share-a-flight) with a season adds a `season` field and includes the seasonal code and six material shaders in its flight digest. Earlier scenes keep their original materials and identifiers. Study bookmarks and the desktop v1 protocol omit this choice.
 
 ## Persistent weather and clock
 

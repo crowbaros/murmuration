@@ -88,6 +88,9 @@ pub struct Options {
     #[arg(long, value_enum, conflicts_with_all = ["cue", "bookmarks", "replay"],
           help = "Use the calendar sky at the current UTC time or --moment seconds from 2026-01-01")]
     pub sky: Option<crate::sky::Sky>,
+    #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"],
+          help = "Hold a season or follow the date with --sky. Omit for the original landscape")]
+    pub season: Option<crate::landscape::Season>,
     #[arg(
         long,
         value_name = "DIRECTORY",
@@ -425,6 +428,16 @@ impl Options {
             self.framing.is_none() || (self.task != Task::Inspect && (self.locked || self.gentle)),
             "--framing needs a fixed camera (--locked or --gentle)"
         );
+        if let Some(season) = self.season {
+            ensure!(
+                self.task != Task::Inspect && self.bookmarks.is_none(),
+                "--season needs a flight without study bookmarks"
+            );
+            ensure!(
+                season != crate::landscape::Season::Calendar || self.sky.is_some(),
+                "--season calendar requires --sky"
+            );
+        }
         if let Some(sky) = self.sky {
             ensure!(
                 self.task != Task::Inspect && self.cue.is_none() && self.bookmarks.is_none(),
@@ -799,6 +812,33 @@ mod tests {
                 .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--exclude", "last"])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn held_seasons_and_calendar_dates_have_separate_inputs() {
+        let accepts = |extra: &[&str]| {
+            Options::try_parse_from(["fjord"].into_iter().chain(extra.iter().copied()))
+                .is_ok_and(|o| o.check().is_ok())
+        };
+        for season in ["winter", "summer", "autumn", "spring"] {
+            for task in ["watch", "still", "record", "bench", "track"] {
+                assert!(accepts(&[task, "--season", season]));
+            }
+            assert!(accepts(&["--cue", "great", "--season", season]));
+            assert!(accepts(&["--sky", "fjord", "--season", season]));
+            assert!(!accepts(&["inspect", "--season", season]));
+            assert!(!accepts(&["--bookmarks", "file", "--season", season]));
+            assert!(!accepts(&["--replay", "file", "--season", season]));
+            assert!(
+                Options::cli()
+                    .try_get_matches_from(["fjord", "--desktop-v1", "--season", season])
+                    .is_err()
+            );
+        }
+        assert!(accepts(&["--season", "calendar", "--sky", "local"]));
+        assert!(accepts(&["--season", "calendar", "--sky", "fjord"]));
+        assert!(!accepts(&["--season", "calendar", "--moment", "100"]));
+        assert!(!accepts(&["--season", "snow"]));
     }
 
     #[test]

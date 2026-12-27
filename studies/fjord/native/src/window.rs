@@ -72,7 +72,13 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let instance = w::Instance::default();
     let before = Instant::now();
     let Some(renderer) = desktop::load(&options, |check| {
-        Renderer::new(&instance, &pack, Some(options.samples()), check)
+        Renderer::new(
+            &instance,
+            &pack,
+            Some(options.samples()),
+            options.season.is_some(),
+            check,
+        )
     })?
     else {
         return Ok(());

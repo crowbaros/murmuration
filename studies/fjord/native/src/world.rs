@@ -160,6 +160,10 @@ impl World {
         self
     }
 
+    pub fn southern_sky(&self) -> bool {
+        self.observer.is_some_and(|[latitude, _]| latitude < 0.)
+    }
+
     pub fn wind(&self, time: f64) -> Result<[f32; 3]> {
         self.wind_with_weather(time, None)
     }

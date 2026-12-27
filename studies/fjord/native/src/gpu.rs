@@ -88,6 +88,7 @@ impl Renderer {
         instance: &w::Instance,
         pack: &Pack,
         playback_samples: Option<u32>,
+        seasonal: bool,
         check: &LoadCheck<'_>,
     ) -> Result<Self> {
         check()?;
@@ -133,7 +134,10 @@ impl Renderer {
         let mut programs = HashMap::new();
         for shader in SHADERS {
             check()?;
-            programs.insert(shader.name, Program::new(&device, &uniform_layout, shader));
+            programs.insert(
+                shader.name,
+                Program::new(&device, &uniform_layout, shader, seasonal),
+            );
         }
         let filters = [w::AddressMode::ClampToEdge, w::AddressMode::Repeat].map(|mode| {
             device.create_sampler(&w::SamplerDescriptor {

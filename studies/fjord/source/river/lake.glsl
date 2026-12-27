@@ -33,9 +33,18 @@ vec4 glint(vec2 p, vec2 slope, float rough, float range) {
     q.y = min(q.y, .724);
     vec2 ref = .5 + (q - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
     vec3 reflection = textureLod(uWater, ref, rough).rgb;
+#ifdef SEASONAL
+    reflection = seasonalReflection(reflection, q, rough + .58);
+#endif
     reflection += vec3(.633, .732, .846) * lower;
     vec4 rocks = headland(q, 1., rough + .58);
     vec4 west = lowerRidges(q, 1., rough + .58);
+#ifdef SEASONAL
+    vec2 cape = plane(q, capeDepth, 1.);
+    cape.x -= leaderBend(cape);
+    rocks = seasonalPlane(rocks, cape, capeDepth, rough + .58);
+    west = seasonalPlane(west, plane(q, spurDepth(q), 1.), spurDepth(q), rough + .58);
+#endif
     reflection = mix(reflection, vec3(.0), west.a) + west.rgb;
     reflection = mix(reflection, vec3(.0), rocks.a) + rocks.rgb;
     if (uFalls.w > .0) {
@@ -43,6 +52,9 @@ vec4 glint(vec2 p, vec2 slope, float rough, float range) {
         axis.y += 2. * (uFalls.z - eye.z) * lens * uFalls.w / 2101.;
         vec2 sky = .5 + (axis - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
         vec3 valley = textureLod(uWater, sky, rough).rgb;
+#ifdef SEASONAL
+        valley = seasonalReflection(valley, axis, rough + .58);
+#endif
         vec2 above = q + vec2(0., 2. * uFalls.z * lens / max(15., -42. - uFalls.y));
         vec2 at = peaksAt(above);
         float margin = max(abs(at.x - .5), abs(at.y - .5));
