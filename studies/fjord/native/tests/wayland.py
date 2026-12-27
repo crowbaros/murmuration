@@ -306,12 +306,6 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             )
             spans = re.findall(r"wall=(\d+x\d+)", reports())
             assert set(spans) == {"3840x1350"}, ("opening composition changed", spans)
-            with times.open() as stamps:
-                sizes = {
-                    (r["panel"], r["width"], r["height"])
-                    for r in csv.DictReader(stamps)
-                }
-            assert sizes == {("0", "1920", "1080"), ("1", "1440", "900")}, sizes
             sway("output HEADLESS-2 power off")
             time.sleep(0.6)
             one_start = time.monotonic()
@@ -396,11 +390,16 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             assert all(a < b for a, b in pairwise(flight)), (
                 "repeated or reversed the flight during hotplug"
             )
+            # The frame 60 diagnostic can arrive before the timing buffer
+            # flushes. Read the opening sizes from the completed recording.
             opening = {}
+            sizes = set()
             for row in rows:
                 if launched + float(row["elapsed_ms"]) / 1000 >= one_start:
                     break
+                sizes.add((row["panel"], row["width"], row["height"]))
                 opening.setdefault(row["submission"], []).append(row["panel"])
+            assert sizes == {("0", "1920", "1080"), ("1", "1440", "900")}, sizes
             shared = [panels for panels in opening.values() if len(panels) == 2]
             assert shared and all(panels == ["1", "0"] for panels in shared), (
                 "the 75 Hz window should present first in a shared submission"
