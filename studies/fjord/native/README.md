@@ -109,6 +109,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | Keys | Direction |
 | --- | --- |
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |
+| F2, −, + | Mute, lower or raise the volume with [sound enabled](#listen-from-shore) |
 | ←, → | Move back or forward thirty seconds, including while paused |
 | H | Keep the last picture sent to this window when `--bookmarks` is enabled |
 | C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
@@ -201,7 +202,7 @@ Sound is off by default. With PipeWire running and `pw-cat` on your path, try `.
 
 Use `--audio --mix 30,30,100` for the **Flight** preset from [Studio](../../../studio/README.md#mix-the-sound) or `--audio --mix 100,40,30` for **Shore**. The three whole percentages control water, wind and wings in that order. The original levels are `100,100,100`. At `0,0,0` the player opens no stream. **F2** mutes or resumes. **−** lowers the whole mix by ten percentage points down to 10%. **+** or **=** raises it back to 100%. These keys only work during a visit that started with sound enabled and at least one layer above zero.
 
-Listen to the same seven seconds in [fair weather](evidence/sound/fair.ogg) and [rain](evidence/sound/rain.ogg). These are the first seven seconds of stereo PCM sent to a private playback sink at 48 kHz during the shot above with `--span` and `--weather fair` or `--weather rain`. FFmpeg fades the last quarter second and encodes Opus at 80 kb/s without level adjustment. [Checksums](evidence/sound/SHA256SUMS) and [credits](#credits) accompany the excerpts.
+[Compare the two presets and three isolated layers](evidence/sound/2026-12-27-mix/README.md). Listen to the same seven seconds in [fair weather](evidence/sound/fair.ogg) and [rain](evidence/sound/rain.ogg). These are the first seven seconds of stereo PCM sent to a private playback sink at 48 kHz during the shot above with `--span` and `--weather fair` or `--weather rain`. FFmpeg fades the last quarter second and encodes Opus at 80 kb/s without level adjustment. [Checksums](evidence/sound/SHA256SUMS) and [credits](#credits) accompany the excerpts.
 
 One stereo stream serves the whole panorama. **Space** pauses the picture and fades the sound over 10 ms. The worker allows up to 120 ms for a visible pause to drain. Dismissal, hiding and a quick resume interrupt the fade. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. The player queues at most 40 ms of sound in its pipe. A stalled reader can resume on the same stream. Device buffering adds its own delay. If the helper is missing or exits, the player continues silently.
 

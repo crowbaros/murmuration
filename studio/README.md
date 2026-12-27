@@ -26,7 +26,7 @@ Gentle starts at the same date and slows the passage of time. **Space** pauses. 
 
 ## Mix the sound
 
-Choose **Mix** beside **Sound**. Try **Shore** to bring the water forward or **Flight** to hear the nearest wingbeats. The wings fall quiet when the bird glides. Change any level from 0 to 100% or choose **Original** to restore all three. **Apply** keeps the mix for this Studio session. Turn on **Sound** when you want to hear it.
+Choose **Mix** beside **Sound**. Try **Shore** to bring the water forward or **Flight** to hear the nearest wingbeats. [Compare the two mixes](../studies/fjord/native/evidence/sound/2026-12-27-mix/README.md) as the bird glides. Change any level from 0 to 100% or choose **Original** to restore all three. **Apply** keeps the mix for this Studio session. Turn on **Sound** when you want to hear it.
 
 While watching, **F2** mutes or resumes the mix. Press **−** to lower the volume or **+** to bring it back up. **Space** pauses both picture and sound. The next flight starts at the levels you set in Studio. Opening a scene leaves those levels and your Sound switch alone. If the [player](../studies/fjord/native/README.md#listen-from-shore) cannot play sound, the picture continues and Studio lets you know when you return.
 
