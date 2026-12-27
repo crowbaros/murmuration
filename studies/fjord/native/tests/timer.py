@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from wayland import desktop, stop, wait
+from wayland import keyboard_desktop, stop, wait
 
 
 def exercise(player, pack, root, env):
@@ -119,6 +119,6 @@ if __name__ == "__main__":
     options = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        with desktop(root, root) as env:
+        with keyboard_desktop(root, root) as env:
             env.update(HOME=folder, XDG_STATE_HOME=str(root / "state"))
             exercise(options.player, options.pack, root, env)

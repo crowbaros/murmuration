@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from wayland import desktop, stop, wait
+from wayland import keyboard_desktop, stop, wait
 
 SINK = """
 import os
@@ -173,5 +173,5 @@ if __name__ == "__main__":
     args = cli.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        with desktop(root, root) as env:
+        with keyboard_desktop(root, root) as env:
             exercise(args.binary.resolve(), args.pack.resolve(), root, env)

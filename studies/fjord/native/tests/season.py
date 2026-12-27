@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from wayland import desktop, stop, wait
+from wayland import keyboard_desktop, stop, wait
 
 
 def exercise(binary, pack, root, env):
@@ -82,5 +82,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        with desktop(root, root) as env:
+        with keyboard_desktop(root, root) as env:
             exercise(args.binary.resolve(), args.pack.resolve(), root, env)

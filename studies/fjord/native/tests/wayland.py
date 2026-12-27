@@ -4,6 +4,7 @@ import json
 import os
 import re
 import select
+import signal
 import subprocess
 import tempfile
 import time
@@ -73,6 +74,19 @@ def desktop(runtime, log_dir):
             yield env
         finally:
             stop(sway)
+
+
+@contextmanager
+def keyboard_desktop(runtime, log_dir):
+    # Headless Sway otherwise loses its only keyboard between wtype calls.
+    # A busy client can miss a whole press before it even binds the seat.
+    with desktop(runtime, log_dir) as env:
+        keyboard = subprocess.Popen(["wtype", "-s", "600000"], env=env)
+        try:
+            yield env
+            assert keyboard.poll() is None, "the test keyboard disconnected"
+        finally:
+            stop(keyboard)
 
 
 def idle_sessions(binary, pack, dest, env, sway, visible, press):
@@ -340,7 +354,15 @@ def exercise(binary, pack, dest, env, desktop_only=False):
                 lambda t: "panel=0 frame=" in t and "panel=1 frame=" in t,
             )
             sway('[app_id="murmuration"] focus')
-            press("space")
+            # Deliver the key entirely during a stall, as can happen while
+            # the driver restores both outputs. Only stop our own player.
+            player.send_signal(signal.SIGSTOP)
+            try:
+                status = os.waitpid(player.pid, os.WUNTRACED)[1]
+                assert os.WIFSTOPPED(status)
+                press("space")
+            finally:
+                player.send_signal(signal.SIGCONT)
             wait(lambda: "paused=true" in reports(), "pause")
             time.sleep(0.4)
             freeze_start = time.monotonic()
@@ -456,7 +478,10 @@ if __name__ == "__main__":
     cli.add_argument("--desktop-v1-only", action="store_true")
     args = cli.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as d, desktop(Path(d), args.logs) as environment:
+    with (
+        tempfile.TemporaryDirectory() as d,
+        keyboard_desktop(Path(d), args.logs) as environment,
+    ):
         exercise(
             args.binary.resolve(),
             args.pack.resolve(),

@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from audio import SINK
-from wayland import desktop, stop, wait
+from wayland import keyboard_desktop, stop, wait
 
 MIXES = {
     "original": "100,100,100",
@@ -86,7 +86,7 @@ def main():
             ["name", "water", "wind", "wings", "rms", "peak", "rms_dbfs", "peak_dbfs"]
         )
         root = Path(tmp)
-        with desktop(root, root) as env:
+        with keyboard_desktop(root, root) as env:
             for name, mix in MIXES.items():
                 directory = root / name
                 directory.mkdir()

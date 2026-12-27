@@ -8,7 +8,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from wayland import desktop, stop, wait
+from wayland import keyboard_desktop, stop, wait
 
 
 def exercise(binary, pack, root, env):
@@ -375,5 +375,5 @@ if __name__ == "__main__":
     options = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        with desktop(root, root) as env:
+        with keyboard_desktop(root, root) as env:
             exercise(options.binary.resolve(), options.pack.resolve(), root, env)

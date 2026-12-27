@@ -17,7 +17,7 @@ from unittest.mock import Mock, patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "studies/fjord/native/tests"))
 from audio import SINK
-from wayland import desktop, stop
+from wayland import keyboard_desktop
 
 
 def panorama():
@@ -2178,12 +2178,5 @@ if __name__ == "__main__":
             "GSK_RENDERER": "cairo",
             "GIO_USE_VFS": "local",
         }
-        with patch.dict(os.environ, private, clear=True), desktop(root, root) as env:
-            # Headless Sway has no keyboard between wtype calls. Keep a
-            # virtual keyboard connected so GTK can confirm which window
-            # actually has focus before we send the first key.
-            keyboard = subprocess.Popen(["wtype", "-s", "600000"], env=env)
-            try:
-                exercise(root, env, args)
-            finally:
-                stop(keyboard)
+        with patch.dict(os.environ, private, clear=True), keyboard_desktop(root, root) as env:
+            exercise(root, env, args)
