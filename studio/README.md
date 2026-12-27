@@ -28,7 +28,7 @@ The illustration shows the original direction at the time printed below its titl
 
 ## Slow the flight
 
-Choose **Speed…** beside **Motion**. Try **50%** with **Last light**. Watch individual birds on the leading edge of the turn. Use the arrow keys on the slider for a change of one percentage point. **Enter** applies the choice. **Esc** leaves it unchanged.
+Choose **Speed…** beside **Motion**. Watch [the Witness leave the ledge at 25%](../studies/fjord/native/evidence/flight/2026-12-27-speed/README.md) or try **50%** with **Last light**. Watch individual birds on the leading edge of the turn. Use the arrow keys on the slider for a change of one percentage point. **Enter** applies the choice. **Esc** leaves it unchanged.
 
 **Standard** keeps the camera and spectacles you chose. **Gentle** also fixes the camera, thins the flock and omits spectacles. It uses the lower of your setting and 48%. The Motion row shows the speed you’ll see. Earlier versions called these choices **Pace → Normal** and **Pace → Gentle**.
 
@@ -96,7 +96,7 @@ Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in ef
 
 ## Make a local review copy
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [spectacles record](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) identifies one such build.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [speed record](../studies/fjord/native/evidence/pair/2026-12-27-speed.json) identifies one such build.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
