@@ -90,10 +90,13 @@ class SceneDialog(Adw.Dialog):
         tabs = Gtk.StackSwitcher(stack=self.pages, css_classes=["shortcut-tabs"])
         view.add_top_bar(Adw.HeaderBar(title_widget=tabs))
         self.cards = {}
+        # Child signal handlers must not keep the dialog and all its
+        # decoded pictures alive after the window releases it.
+        dialog = self.weak_ref()
 
         def choose(_, child, openings):
             select(openings[child.get_index()])
-            self.close()
+            dialog().close()
 
         focus = 0
         for name, openings in (("Flights", SCENES), ("Seasons", SEASONAL)):
@@ -109,7 +112,7 @@ class SceneDialog(Adw.Dialog):
         self.set_child(view)
         self.set_focus(self.choices[focus])
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        keys.connect("key-pressed", self.navigate)
+        keys.connect("key-pressed", lambda *args: dialog().navigate(*args))
         self.add_controller(keys)
 
     @property
@@ -172,16 +175,17 @@ class SpectacleDialog(Adw.Dialog):
         self.covers = []
         self.checks = []
         self.title = Adw.WindowTitle(title="Spectacles")
+        dialog = self.weak_ref()
         header = Adw.HeaderBar(
             title_widget=self.title, show_start_title_buttons=False, show_end_title_buttons=False
         )
         self.cancel = Gtk.Button(label="Cancel")
-        self.cancel.connect("clicked", lambda *_: self.close())
+        self.cancel.connect("clicked", lambda *_: dialog().close())
         self.apply = Gtk.Button(label="Apply", css_classes=["suggested-action"])
 
         def commit(*_):
-            select(frozenset(self.exclude))
-            self.close()
+            select(frozenset(dialog().exclude))
+            dialog().close()
 
         self.apply.connect("clicked", commit)
         header.pack_start(self.cancel)
@@ -201,15 +205,15 @@ class SpectacleDialog(Adw.Dialog):
         bulk = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
         self.all = Gtk.Button(label="All")
         self.none = Gtk.Button(label="None")
-        self.all.connect("clicked", lambda *_: self.include_all(True))
-        self.none.connect("clicked", lambda *_: self.include_all(False))
+        self.all.connect("clicked", lambda *_: dialog().include_all(True))
+        self.none.connect("clicked", lambda *_: dialog().include_all(False))
         bulk.append(self.all)
         bulk.append(self.none)
         summary.append(bulk)
         body.append(summary)
         figures = grid()
         figures.set_row_spacing(2)
-        figures.connect("child-activated", self.toggle)
+        figures.connect("child-activated", lambda *args: dialog().toggle(*args))
         for item in FIGURES:
             button = Gtk.FlowBoxChild(
                 accessible_role=Gtk.AccessibleRole.CHECKBOX,

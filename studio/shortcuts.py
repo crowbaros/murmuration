@@ -192,7 +192,8 @@ class ShortcutDialog(Adw.Dialog):
             cues.shortcut(FIGURE_KEYS[item.name], item.title, item.name in exclude, item)
         cues.sections(SHOTS, exclude)
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        keys.connect("key-pressed", self.navigate)
+        dialog = self.weak_ref()
+        keys.connect("key-pressed", lambda *args: dialog().navigate(*args))
         self.add_controller(keys)
         self.set_focus(self.pages.get_visible_child())
 

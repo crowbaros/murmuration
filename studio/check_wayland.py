@@ -751,6 +751,33 @@ def illustrated_controls(app, studio, options, until):
         window.destroy()
 
 
+def release_illustrations(window, until):
+    from gallery import Cover
+
+    def textures(node):
+        if isinstance(node, Cover):
+            yield node.texture.weak_ref()
+        child = node.get_first_child()
+        while child:
+            yield from textures(child)
+            child = child.get_next_sibling()
+
+    def open_and_close(action):
+        window.lookup_action(action).activate(None)
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.get_mapped() and dialog.get_width() > 0, 4)
+        pictures = list(textures(dialog))
+        assert pictures
+        dialog.close()
+        until(lambda: not window.get_visible_dialog(), 4)
+        return [dialog.weak_ref(), *pictures]
+
+    for action in ("explore", "spectacles", "keys"):
+        refs = open_and_close(action)
+        until(lambda refs=refs: all(ref() is None for ref in refs), 4)
+    print("Closing the gallery, spectacle filter and keyboard guide releases every illustration")
+
+
 def seasonal_controls(app, studio, options, until):
     from openings import SCENES, SEASONAL
 
@@ -2132,6 +2159,7 @@ time.sleep(0.3)
 
         until(lambda: window.is_active() and window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        release_illustrations(window, until)
         timer_controls(window, studio, until)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
