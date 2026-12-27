@@ -11,6 +11,7 @@ from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
+from discharge import battery_row
 from report import cadence, distribution, live_sensors, rows
 from separation import separation, window_tracks
 from windows import measured_panels, presentation, presented_frames
@@ -295,6 +296,11 @@ def report(output, visits, archive=False, *, timing_only=False):
     hitches, movements, gaps = [], [], []
     live = [row for f, m in inputs for row in panels(f, m, hitches, movements, gaps)]
     resources = [] if timing_only else [costs(f, m) for f, m in inputs]
+    batteries = [
+        battery_row(f.name, m)
+        for f, m in inputs
+        if not timing_only and "discharge" in m and "unavailable" not in m["discharge"]
+    ]
     output.mkdir(parents=True)
     table(output / "live.csv", live)
     table(output / "motion.csv", movements)
@@ -302,6 +308,8 @@ def report(output, visits, archive=False, *, timing_only=False):
         table(output / "separation.csv", gaps)
     if resources:
         table(output / "resources.csv", resources)
+    if batteries:
+        table(output / "battery.csv", batteries)
     table(
         output / "hitches.csv",
         hitches,

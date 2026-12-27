@@ -420,6 +420,34 @@ The close lenses use the same dusk. Each player starts 60 seconds before the ope
 
 The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `--hz` to change the refresh and cap together. Choose a new destination for every run. Each case checks the opening and closing pipeline counts, world time, dimensions and detail. Native logs the time of its presentation call. Godot logs when the flight texture is ready for the engine to submit. Unreal uses Vulkan FIFO presentation and logs the end of scene commands before presentation. The client timestamps mark different stages. Compare the **presentation** results, taken from the same Wayland protocol in all three players. Only frames from the flight request feedback. Initial window setup is outside the sample. The compositor must account for every measured request, including discards.
 
+### Measure playback on the current desktop
+
+[Screen visit](screen_visit.py) opens a **silent fullscreen panorama on all outputs** of the current Wayland session. A key or deliberate pointer movement ends it early. Use a trusted player and pack. The trial needs Python 3.11+, Linux process counters, Vulkan and compositor presentation feedback. It sends no keystrokes, takes no screenshots, changes no display modes and leaves the normal lock and sleep deadlines alone. Each invocation needs a new output directory. Leave other inputs alone during playback. The player writes logs in a private temporary directory during the visit. To keep those writes in memory on systems with sufficient free space, set `TMPDIR=/dev/shm` for this command.
+
+Begin with a short check. Set `PLAYER` and `PACK` as above. Choose an existing private directory as `RUN`. This example is for a laptop on battery with integrated graphics.
+
+```sh
+python3 -BS screen_visit.py "$PLAYER" "$PACK" "$RUN/check" \
+  --display physical --gpu integrated --power battery
+```
+
+Use `--display virtual` inside a test compositor. Choose `--gpu discrete` if appropriate. These labels describe the operator’s setup. The caller also identifies the power source. **AC** and **unknown** include no wattage estimate. On battery, the first five seconds sample the desktop, then the film warms for five seconds. The trial measures ten seconds of playback and allows another three seconds for feedback. The player’s [own timer](../native/README.md#watch) closes the flight.
+
+For the [longer checks](../../../PERFORMANCE.md#repeatable-run), use `--length five` for five minutes and `--length twenty` for twenty minutes. Both have a minute of warmup and, on battery, a minute to sample the desktop before launch. Run three short pairs in alternating order and one long pair. Repeat on the other power source with the same screen modes, brightness and desktop load. Start at 1080p on integrated graphics or 4K on discrete graphics. Record any interventions separately. For example, on AC use the following command for one visit.
+
+```sh
+python3 -BS screen_visit.py "$PLAYER" "$PACK" "$RUN/balanced-five" \
+  --display physical --gpu integrated --power ac --profile balanced --length five
+```
+
+**Eco** uses a 30 fps cap and 1,024 steering birds. **Balanced** uses 60 fps and 2,048 birds. Both use adaptive detail, seed 9801, a fresh temporary weather checkpoint and world second 165900 at the start of measurement. Add `--natural` to skip spectacles or `--locked` to keep the camera still. No shared scene or saved weather changes.
+
+Read `tables/live.csv` for each panel’s reported size, scale, refresh rate, detail changes, discards and pacing. Check `hitches.csv` even if the percentage within budget looks good. `motion.csv` compares the world clock with compositor time. `separation.csv` compares multiple outputs when present. `resources.csv` covers the player’s CPU and memory when process sampling stayed on time. Hotplug, changing modes, a missing callback or early dismissal can invalidate a visit. Keep partial data apart. A run in a nested compositor measures its virtual outputs. Even on a physical desktop, Wayland presentation feedback cannot show the exact moment a panel scans out a wing.
+
+The `readings` directory contains numerical logs and `visit.json`. The latter includes the two file digests, declared setup and flight arguments. With `--power battery`, [discharge](discharge.py) adds a reading per second from the Linux power supply interface. It sums the rates from the present system batteries, using microwatts or microamps times microvolts. It ignores peripherals. The calculation requires the same discharging batteries and sensors throughout and rejects missing, zero or late readings. The mean excludes warmup. The incremental estimate subtracts the prelaunch desktop mean. Multiply each mean by the measured hours for watt-hours. This measures whole-machine discharge including any panel supplied by the battery. External displays can draw power elsewhere. Short samples can be misleading with slowly updating sensors. When the readings are complete, `tables/battery.csv` lists the discharge rates and energy separately from graphics board power. Rebuilding the tables recomputes the estimates from the readings. The timing-only report omits them.
+
+Keep the results local until reviewed. For a public record add the GPU class and driver, CPU class, compositor and version, colour path, desktop activity, power settings and any separate temperature or external meter readings. Avoid personal device details. No data is sent anywhere. To regenerate the tables, use `python3 -BS inlet_report.py "$RUN/recomputed" "$RUN/check/readings"`. Add `--timing-only` to omit CPU and memory estimates for late process readings.
+
 ### Power during live playback
 
 Both `playback.py` and `windows.py` accept `--sensors`. Before each flight, the harness sets the output modes and samples the black desktop for a minute. Use `--baseline` for another length in seconds. It starts a second log after the player reports the first picture. Warmup contributes to the flight but stays out of the energy estimate. There can be a small offset between the readiness message and the first logged frame. Check the sample count against the measured seconds. The compositor continues to work during the trial.

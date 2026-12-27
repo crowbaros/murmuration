@@ -137,7 +137,7 @@ Gentle mode caps the clock at 48%, holds the camera, omits spectacles and thins 
 
 For a visit with a definite end, try `./fjord watch --span --stop-after 1200 --moment 165900 --flock 2048 --adaptive`. The timer counts twenty real minutes from the first picture. Speed, pause and display changes leave its deadline in place. **Esc** still ends the flight immediately. Use 1 to 86400 whole seconds. Standalone `--idle` previews can use the timer. The desktop protocol keeps its own stop signal.
 
-With `--stats` and `--stop-after`, the player reports each view’s film rectangle, pixel size, scale and refresh rate in millihertz alongside the ordinary periodic reports. A zero rate means the compositor did not supply one. No connector names enter the log.
+With `--stats` and `--stop-after`, the player reports each view’s film rectangle, pixel size, scale and refresh rate in millihertz alongside the ordinary periodic reports. A zero rate means the compositor did not supply one. No connector names enter the log. Use the [screen visit](../trial/README.md#measure-playback-on-the-current-desktop) to collect timing and available battery readings on the current Wayland desktop.
 
 Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
 

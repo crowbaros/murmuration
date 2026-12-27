@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flight_plan import command
 from inlet import launch, options, pressure_counters
-from inlet_report import report
+from inlet_report import describe, report
 from report import rows
 
 
@@ -368,6 +368,49 @@ class InletReport(unittest.TestCase):
             + "1.01,1000,40,50,10,1200,1200,Active,Active\n"
             + "2.01,2000,60,60,20,1400,1500,N/A,Not Active\n"
         )
+
+    def test_battery_table_recomputes_whole_machine_drain_from_the_samples(self):
+        meta = describe(self.visit)
+        meta["declared"] = {"power": "battery"}
+        meta["discharge"] = {
+            "methods": ["power"],
+            "baseline_readings": [[0.1, 7]],
+            "visit_readings": [[0.1, 100], [1.1, 11], [2.2, 13]],
+            "baseline_w": 7,
+            "flight_w": 12,
+            "extra_w": 5,
+            "flight_wh": 0.00667,
+            "extra_wh": 0.00278,
+        }
+        path = self.visit / "visit.json"
+        path.write_text(json.dumps(meta))
+        output = self.root / "battery"
+        report(output, [self.visit])
+        (battery,) = rows(output / "battery.csv")
+        self.assertEqual(battery["methods"], "power")
+        self.assertEqual(float(battery["flight_w"]), 12)
+        self.assertEqual(float(battery["extra_wh"]), 0.00278)
+        (cost,) = rows(output / "resources.csv")
+        self.assertNotIn("active_w", cost)
+        output = self.root / "timing"
+        report(output, [self.visit], timing_only=True)
+        self.assertFalse((output / "battery.csv").exists())
+        for change in [
+            {"flight_w": 13},
+            {"baseline_readings": [[1.2, 7]]},
+            {"visit_readings": []},
+            {"methods": ["some device"]},
+        ]:
+            with self.subTest(change=change):
+                path.write_text(
+                    json.dumps({**meta, "discharge": {**meta["discharge"], **change}})
+                )
+                with self.assertRaisesRegex(ValueError, "discharge"):
+                    report(self.root / "bad", [self.visit])
+        meta["discharge"] = {"unavailable": "No discharge rate."}
+        path.write_text(json.dumps(meta))
+        report(self.root / "unknown", [self.visit])
+        self.assertFalse((self.root / "unknown/battery.csv").exists())
 
     def test_power_excludes_warmup_and_distinguishes_thermal_flags(self):
         self.power()
