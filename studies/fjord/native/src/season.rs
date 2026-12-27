@@ -45,10 +45,20 @@ fn calendar_ms() -> i64 {
         .as_millis() as i64
 }
 
+struct CheckpointLock(File);
+
+impl Drop for CheckpointLock {
+    fn drop(&mut self) {
+        // A concurrent helper between fork and exec can still hold a copy
+        // of this open file description. End our lease before closing it.
+        let _ = self.0.unlock();
+    }
+}
+
 pub struct Season {
     state: WorldState,
     path: PathBuf,
-    _lock: File,
+    _lock: CheckpointLock,
     last: Instant,
 }
 
@@ -90,6 +100,7 @@ impl Season {
             "expected a regular checkpoint lock"
         );
         lock.try_lock().context("this Fjord is already playing")?;
+        let lock = CheckpointLock(lock);
         let mut state = match fs::symlink_metadata(&path) {
             Ok(meta) => {
                 ensure!(meta.is_file(), "expected a regular checkpoint");
@@ -173,12 +184,18 @@ mod tests {
         let open = |now| Season::restore(&dir, &pack, 19, now, false, false);
         let first = open(0).unwrap();
         let path = first.path.clone();
+        // Model a media helper between fork and exec. It still has the
+        // same open file description when the previous visit ends.
+        let inherited = first._lock.0.try_clone().unwrap();
         assert!(open(10).is_err());
         assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o600);
         assert_eq!(dir.metadata().unwrap().permissions().mode() & 0o777, 0o700);
         drop(first);
         fs::write(path.with_extension("tmp"), b"interrupted").unwrap();
         let later = open(86_400_000).unwrap();
+        assert!(open(86_400_001).is_err());
+        drop(inherited);
+        assert!(open(86_400_002).is_err());
         assert_eq!(later.state.weather().tick(), 1440);
         assert_eq!(later.state.clock().simulation_steps(), 0);
         drop(later);
