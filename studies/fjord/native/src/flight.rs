@@ -1,6 +1,6 @@
 use crate::{
     frame::{Plan, View},
-    options::{Options, Task, epoch},
+    options::{Options, Task, Weather, epoch},
     world::{Scene, Schedule, Shot, World},
 };
 use anyhow::Result;
@@ -76,7 +76,10 @@ impl Flight {
             bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
             start: Instant::now(),
             paused: options.paused,
-            weather: options.weather.map(crate::season::Front::sample),
+            weather: match options.weather {
+                Some(Weather::Steady(front)) => Some(front.sample()),
+                Some(Weather::Changing) | None => None,
+            },
         };
         if options.from_launch
             && options.at > 0.

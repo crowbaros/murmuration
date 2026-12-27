@@ -586,9 +586,10 @@ class Studio(Adw.ApplicationWindow):
         else:
             self.light.set_subtitle("Start at a set time")
         self.weather.set_subtitle(
-            "Continues between visits"
-            if self.weather.get_selected() == 0
-            else "Steady for this visit"
+            {
+                "Persistent": "Continues between visits",
+                "Changing": "Follows the flight’s clock",
+            }.get(choice(self.weather), "Steady for this visit")
         )
         self.quality.set_subtitle(
             (
@@ -703,7 +704,7 @@ class Studio(Adw.ApplicationWindow):
             ),
             "still": (
                 "Save a still",
-                "Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged.",
+                "Render a 1920 × 1080 PNG. Saved weather stays unchanged.",
             ),
             "clip": (
                 "Record a clip",
@@ -712,7 +713,9 @@ class Studio(Adw.ApplicationWindow):
         }[kind]
         dialog = Adw.AlertDialog(heading=heading, body=body)
         front = combo(
-            "Weather", FRONTS, FRONTS.index(scene.weather) if scene.weather in FRONTS else 3
+            "Weather",
+            FRONTS,
+            FRONTS.index(scene.weather if scene.weather in FRONTS else "Clearing"),
         )
         rows = [front]
         light = None

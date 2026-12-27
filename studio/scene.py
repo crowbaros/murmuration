@@ -18,7 +18,7 @@ LIGHT = {
     "Calendar": None,
     "Custom": None,
 }
-FRONTS = ("Fair", "Mist", "Rain", "Clearing")
+FRONTS = ("Fair", "Mist", "Rain", "Clearing", "Changing")
 FLOCKS = (1024, 2048, 4096, 8192, 0)
 SPECTACLES = {
     "Occasional": None,
@@ -189,7 +189,7 @@ class Scene:
         if self.weather in FRONTS:
             args.extend(["--weather", self.weather.lower()])
         elif capture or self.weather != "Persistent":
-            raise ValueError("Choose a steady front for capture")
+            raise ValueError("Choose Changing or a steady front for capture.")
         return args
 
     def watch(self, state):
@@ -249,7 +249,7 @@ class Scene:
     def opening(self):
         """Export a chosen light. Never silently copy the computer's clock."""
         if self.weather not in FRONTS:
-            raise ValueError("Choose steady weather for the scene.")
+            raise ValueError("Choose Changing or a steady front for the scene.")
         self.check_sharing()
         args = self.arguments()
         if "--moment" not in args and "--cue" not in args:

@@ -124,7 +124,7 @@ class SceneTest(unittest.TestCase):
         self.assertTrue(Path(value(command(player, "-file", args), "--pack")).is_absolute())
 
     def test_weather_modes_are_exclusive(self):
-        for front in ("Fair", "Mist", "Rain", "Clearing"):
+        for front in ("Fair", "Mist", "Rain", "Clearing", "Changing"):
             scene = Scene(weather=front)
             for args in (
                 scene.watch("state"),
@@ -135,6 +135,19 @@ class SceneTest(unittest.TestCase):
                 self.assertNotIn("--state", args)
         with self.assertRaises(ValueError):
             Scene().still("out.png", 0)
+
+    def test_changing_weather_replays_without_private_state(self):
+        scene = Scene(light="Last light", weather="Changing")
+        for args in (scene.opening(), scene.viewfinder().still("preview.png", 0)):
+            self.assertEqual(value(args, "--weather"), "changing")
+            self.assertNotIn("--state", args)
+        for scene in (
+            Scene(weather="Changing"),
+            Scene(light="Calendar", weather="Changing"),
+            Scene(light="Calendar", weather="Changing", custom_time=500, location=(0, 0)),
+        ):
+            with self.assertRaises(ValueError):
+                scene.opening()
 
     def test_light_and_directed_cues(self):
         for title, cue in (
@@ -423,7 +436,7 @@ class SceneTest(unittest.TestCase):
         self.assertTrue({"--gentle", "--locked", "--natural"} <= set(args))
         self.assertNotIn("--cue", args)
 
-    def test_only_bounded_captures_with_steady_weather(self):
+    def test_only_bounded_captures_without_checkpoint_weather(self):
         with self.assertRaises(ValueError):
             Scene().clip("out.mp4", 0, 1)
         scene = Scene(weather="Fair")

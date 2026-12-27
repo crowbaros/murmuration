@@ -295,7 +295,7 @@ The last command puts a stationary camera beside the rock. Locking the moving vi
 
 ### Share a flight
 
-Save a [Studio scene](../../../studio/README.md#share-an-opening) or use `scene` with a steady front and an explicit light or cue. It writes JSON to standard output. Reopen the same launch in a window or follow the birds to a still. Use a new file for the first command.
+Save a [Studio scene](../../../studio/README.md#share-an-opening) or use `scene` with a [weather choice](#persistent-weather-and-clock) and an explicit light or cue. It writes JSON to standard output. Reopen the same launch in a window or follow the birds to a still. Use a new file for the first command.
 
 ```sh
 ./fjord scene --weather clearing --moment 383600 --seed 9801 --natural --flock 2048 > Turn.json
@@ -488,7 +488,7 @@ Use seconds since 1 January 2026 00:00 UTC for `--moment`. Choose an opening in 
 
 For another place, use **Date and place** in [Studio](../../../studio/README.md#choose-a-sky) or `--sky local` with one JSON array on standard input. Supply latitude between −90 and 90 and longitude between −180 and 180 in decimal degrees, north and east positive. Close the pipe after the pair. The player accepts at most 128 bytes. Keep personal coordinates out of shell history. This input selects the sky only. Weather and the landscape still belong to The Fjord.
 
-Both sky modes work offline with ordinary playback, captures and surveys. They exclude study bookmarks and the desktop protocol. A version 2 [scene](#share-a-flight) can carry `"calendar": true` only for the fictional inlet with a chosen date and steady weather. Private skies can produce stills and clips. Their light can suggest a season or place.
+Both sky modes work offline with ordinary playback, captures and surveys. They exclude study bookmarks and the desktop protocol. A version 2 [scene](#share-a-flight) can carry `"calendar": true` only for the fictional inlet with a chosen date and either changing weather or a steady front. Private skies can produce stills and clips. Their light can suggest a season or place.
 
 ### How the sky is calculated
 
@@ -508,7 +508,9 @@ Start with the same pack, seed and state directory on each visit.
 
 With `--state`, one [clock](src/weather.rs) advances the weather on every panel. A seed sets the initial conditions and the fronts that follow. Clouds, rain, fog, wind, lingering runoff and breaks in the weather feed the scene. By default the artist’s inlet clock sets the light and the event schedule, including which flocks appear and how large they are. A fair sky can accompany a bank chosen for a squall. Calendar time picks the ordinary starting point. Directed shots keep their chosen light. The [calendar sky](#the-calendar-sky) is optional. Weather uses no location or network service.
 
-**Space** holds the weather. **M** slows it to 48%. Seeking or changing the shot leaves the front in place. To direct a steady front for playback, recording or a still, choose `--weather fair`, `mist`, `rain` or `clearing`. Omit both weather options for the original study. Bookmarks still describe the study, so neither option can be combined with saving or replaying one.
+**Space** holds the weather. **M** slows it to 48%. Seeking or changing the shot leaves the persistent front in place.
+
+For a [replayable flight](#share-a-flight), use `--weather changing`. This follows the [original inlet clock](../source/river/weather.mjs), just as omitting both weather options does. Seeking moves the weather with the picture. The wind changes as the flock turns. Earlier rainfall feeds the falls for almost ten minutes. For a steady front choose `--weather fair`, `mist`, `rain` or `clearing`. None of these five choices reads or writes a checkpoint. To save or replay a study bookmark, omit both weather options.
 
 A [checkpoint](src/season.rs) contains the world ID, complete pack digest, seed, six 16-bit weather values and integer clock anchors. It includes a wall-clock time. Keep the directory private. A single writer atomically replaces the file on startup and clean exit. After a crash the next visit starts from the last complete save. The reader rejects incompatible or corrupt state and leaves it in place. Move that file aside to start fresh. Each pack and seed has its own file.
 

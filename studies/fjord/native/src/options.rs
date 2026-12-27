@@ -6,6 +6,47 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// A shareable weather choice. Changing samples the original time-varying
+/// inlet at each instant, including intervening steering ticks.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase", try_from = "String")]
+pub enum Weather {
+    Changing,
+    #[serde(untagged)]
+    Steady(crate::season::Front),
+}
+
+impl TryFrom<String> for Weather {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::from_str(&value, false)
+    }
+}
+
+impl ValueEnum for Weather {
+    fn value_variants<'a>() -> &'a [Self] {
+        use crate::season::Front::*;
+        &[
+            Self::Steady(Fair),
+            Self::Steady(Mist),
+            Self::Steady(Rain),
+            Self::Steady(Clearing),
+            Self::Changing,
+        ]
+    }
+
+    fn to_possible_value(&self) -> Option<clap::builder::PossibleValue> {
+        match self {
+            Self::Steady(front) => front.to_possible_value(),
+            Self::Changing => Some(
+                clap::builder::PossibleValue::new("changing")
+                    .help("Follow the inlet clock without a saved checkpoint"),
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, ValueEnum, PartialEq, Eq)]
 pub enum Task {
     #[value(help = "Open a Wayland window and follow the living world")]
@@ -36,8 +77,8 @@ pub struct Options {
     pub pack: Option<PathBuf>,
     #[arg(long, value_name = "DIRECTORY", conflicts_with_all = ["weather", "bookmarks", "replay"], help = "Remember Fjord weather across visits to this world and seed")]
     pub state: Option<PathBuf>,
-    #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"], help = "Direct a steady weather front for playback or capture")]
-    pub weather: Option<crate::season::Front>,
+    #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"], help = "Choose steady or changing weather for playback or capture")]
+    pub weather: Option<Weather>,
     #[arg(long, value_enum, conflicts_with_all = ["cue", "bookmarks", "replay"],
           help = "Use the calendar sky at the current UTC time or --moment seconds from 2026-01-01")]
     pub sky: Option<crate::sky::Sky>,

@@ -131,6 +131,22 @@ def check_framing(player, pack, root):
     print("A saved frame preserves the birds and projects them into the selected view")
 
 
+def check_changing(player, pack, root):
+    scene = Scene(light="Custom", custom_time=165840, weather="Changing", spectacles="None")
+    path = root / "inlet.json"
+
+    def run(args):
+        return subprocess.check_output(command(player, pack, args), timeout=120)
+
+    path.write_bytes(run(scene.opening()))
+    assert Scene.from_opening(path.read_bytes()) == scene
+    args = ["record", "--size", "640x360", "--sample-at", "0,7.2,31.5,96"]
+    replay = run([*args, "--replay", str(path)])
+    study = run([*args, "--moment", "165840", "--flock", "2048", "--natural"])
+    assert replay == study and len(replay) == 4 * 640 * 360 * 4
+    print("Changing weather matches four pictures with the original inlet wind and steering")
+
+
 def check_encoder(player, pack, root):
     destination = root / "flight clip.mp4"
     args = ["record", "--size", "320x180", "--frames", "1", "--mp4", str(destination)]
@@ -209,5 +225,6 @@ if __name__ == "__main__":
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
         check_framing(options.player, options.pack, Path(folder))
+        check_changing(options.player, options.pack, Path(folder))
         check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

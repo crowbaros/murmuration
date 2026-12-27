@@ -480,6 +480,26 @@ def matched(root, window, player, pack, until, picker, studio):
     assert list(root.glob("*.pcm")) == [pcm] and pcm.stat().st_size == audio_size
     print("A private preview stays silent and a framed opening restores the camera")
 
+    window.weather.set_selected(1 + studio["FRONTS"].index("Changing"))
+    assert "clock" in window.weather.get_subtitle()
+    changing = window.scene()
+    assert "--state" not in changing.watch("weather")
+    with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+        window.save_scene()
+        dialog = window.get_visible_dialog()
+        dialog.emit("response", "save")
+        dialog.force_close()
+        _, _, complete, request = picker.save.call_args.args
+        assert request[1].scene == changing
+        complete(picker, None, request)
+        until(lambda: window.process is None)
+    assert json.loads(calendar_file.read_bytes())["weather"] == "changing"
+    window.weather.set_selected(0)
+    window.launch(["scene", "--replay", str(calendar_file)])
+    until(lambda: window.process is None)
+    assert window.scene() == changing and state.read_bytes() == saved
+    print("Changing weather saves and reopens without a checkpoint")
+
 
 def exercise(root, env, real):
     # Import GTK only after switching to the private compositor.

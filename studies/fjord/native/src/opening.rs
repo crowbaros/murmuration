@@ -1,8 +1,8 @@
 //! A portable starting point for a new flight. No desktop or checkpoint state.
 use crate::{
     bookmark,
-    options::{Options, time},
-    season::{Front, WORLD},
+    options::{Options, Weather, time},
+    season::WORLD,
     sky::Sky,
     world::Schedule,
 };
@@ -23,7 +23,7 @@ pub struct Opening {
     moment_s: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     calendar: bool,
-    weather: Front,
+    weather: Weather,
     flock: u32,
     cue: Option<String>,
     locked: bool,
@@ -77,7 +77,7 @@ impl Opening {
             seed: options.seed,
             moment_s: moment.to_string(),
             calendar: options.sky == Some(Sky::Fjord),
-            weather: options.weather.context("choose a steady weather front")?,
+            weather: options.weather.context("choose weather for replay")?,
             flock: options.flock,
             cue: options.cue.clone(),
             locked: options.locked,
@@ -141,6 +141,59 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn changing_weather_replays_the_inlet_without_a_checkpoint() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let args = ["fjord", "scene", "--moment", "165840", "--flock", "32"];
+        let opts =
+            Options::try_parse_from(args.into_iter().chain(["--weather", "changing"])).unwrap();
+        opts.check().unwrap();
+        assert!(
+            Options::try_parse_from([
+                "fjord",
+                "watch",
+                "--weather",
+                "changing",
+                "--state",
+                "weather"
+            ])
+            .is_err()
+        );
+        let opening = Opening::new(&opts, "pack", &schedule).unwrap();
+        let bytes = serde_json::to_vec(&opening).unwrap();
+        assert_eq!(
+            serde_json::to_value(opening).unwrap()["weather"],
+            "changing"
+        );
+        let mut replay =
+            Options::try_parse_from(["fjord", "record", "--replay", "scene.json"]).unwrap();
+        Opening::decode(&bytes, "pack")
+            .unwrap()
+            .restore(&mut replay)
+            .unwrap();
+        replay.check().unwrap();
+        assert!(replay.state.is_none());
+        let mut original = Options::try_parse_from(args).unwrap();
+        original.task = crate::options::Task::Record;
+        let mut plain = Flight::new(&original, &world, 8192).unwrap();
+        let mut saved = Flight::new(&replay, &world, 8192).unwrap();
+        let mut conditions = vec![];
+        for seconds in [0., 7.2, 31.5, 96.] {
+            let at = plain.picture([1280, 720], seconds);
+            let a = plain.scene(&world, &at).unwrap();
+            let b = saved
+                .scene(&world, &saved.picture([1280, 720], seconds))
+                .unwrap();
+            assert_eq!(a.common, b.common);
+            assert_eq!(a.flocks, b.flocks);
+            assert!(!plain.instances().is_empty());
+            assert!(plain.instances() == saved.instances());
+            conditions.push(b.common["uCoast"][2].clone());
+        }
+        assert!(conditions.windows(2).all(|w| w[0] != w[1]));
+    }
 
     #[test]
     fn a_fixed_view_round_trips_without_changing_an_earlier_flight() {
@@ -335,6 +388,9 @@ mod tests {
             ("world", json!("another")),
             ("flight", json!("older")),
             ("weather", json!("persistent")),
+            ("weather", json!({"changing":null})),
+            ("weather", json!({"rain":null})),
+            ("weather", json!(null)),
             ("flock", json!(8193)),
             ("seed", json!(-1)),
             ("dim", json!(1)),
