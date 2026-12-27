@@ -34,12 +34,13 @@ def exercise(binary, pack, root, env):
     def sway(action):
         command("swaymsg", "-q", action)
 
-    def run(weather, *args):
-        directory = root / weather
+    def run(weather, *args, name=None):
+        directory = root / (name or weather)
         directory.mkdir()
         sink = directory / "pw-cat"
-        sink.write_text(f"#!{sys.executable}\n" + SINK)
-        sink.chmod(0o700)
+        if name != "unavailable":
+            sink.write_text(f"#!{sys.executable}\n" + SINK)
+            sink.chmod(0o700)
         log = directory / "flight.log"
 
         def streams():
@@ -86,27 +87,45 @@ def exercise(binary, pack, root, env):
                     timeout=15,
                 )
                 sway('[app_id="murmuration"] focus')
-                if "--idle" in args:
-                    wait(lambda: "frame=60 " in log.read_text(), "one second of idle")
-                    press("Escape")
+                if "--idle" in args or name in ("silent", "unavailable"):
+                    wait(
+                        lambda: "frame=60 " in log.read_text(),
+                        "one second of silent flight",
+                    )
+                    press("F2" if "--idle" in args else "Escape")
                     assert player.wait(timeout=4) == 0
-                    assert not streams(), "idle playback started a listener"
+                    assert not streams(), "silent playback started a listener"
+                    assert log.read_text().count(
+                        "Environmental audio unavailable."
+                    ) == int(name == "unavailable")
                     return
                 first = playing(1)
-                press("space")
-                stopped(first)
-                press("space")
-                second = playing(2)
-                sway("output * power off")
-                stopped(second)
-                time.sleep(0.4)
-                assert len(streams()) == 2
-                sway("output * power on")
-                third = playing(3)
+                if name == "water":
+                    press("F2")
+                    stopped(first)
+                    press("minus")
+                    press("space")
+                    press("space")
+                    assert len(streams()) == 1
+                    press("F2")
+                    last = playing(2)
+                    press("equal")
+                    assert last.stat().st_size > 192_000 and len(streams()) == 2
+                else:
+                    press("space")
+                    stopped(first)
+                    press("space")
+                    second = playing(2)
+                    sway("output * power off")
+                    stopped(second)
+                    time.sleep(0.4)
+                    assert len(streams()) == 2
+                    sway("output * power on")
+                    last = playing(3)
                 press("Escape")
                 assert player.wait(timeout=4) == 0
-                stopped(third)
-                assert len(streams()) == 3
+                stopped(last)
+                assert len(streams()) == (2 if name == "water" else 3)
             finally:
                 stop(player)
         samples = list(struct.iter_unpack("=hh", first.read_bytes()[:192_000]))
@@ -120,8 +139,15 @@ def exercise(binary, pack, root, env):
     fair = run("fair")
     rain = run("rain")
     assert rain > fair > 0, (rain, fair)
-    run("mist", "--idle")
-    print(f"Stereo RMS in fair weather {fair:.1f}, in rain {rain:.1f}. Idle silent.")
+    run("mist", "--idle", "--mix", "10,80,50")
+    run("fair", "--mix", "0,0,0", name="silent")
+    run("fair", name="unavailable")
+    water = run("fair", "--mix", "25,0,0", name="water")
+    assert 0 < water < fair
+    print(
+        f"Stereo RMS in fair weather {fair:.1f}, in rain {rain:.1f}, quiet water {water:.1f}."
+    )
+    print("Mute, volume controls, silent mix and idle silence passed.")
 
 
 if __name__ == "__main__":

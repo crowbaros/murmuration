@@ -199,6 +199,8 @@ These are offline Vulkan review captures at 960 × 540 per view with seed 9801. 
 
 Sound is off by default. With PipeWire running and `pw-cat` on your path, try `./fjord watch --audio --cue encounter --at 29`. Listen for wingbeats as the Witness comes close, then for the water as the bird glides. Gusts move across the stereo field as the wind turns. Rain and runoff make the wash on the shore louder.
 
+Use `--audio --mix 30,30,100` for the **Flight** preset from [Studio](../../../studio/README.md#mix-the-sound) or `--audio --mix 100,40,30` for **Shore**. The three whole percentages control water, wind and wings in that order. The original levels are `100,100,100`. At `0,0,0` the player opens no stream. **F2** mutes or resumes. **−** lowers the whole mix by ten percentage points down to 10%. **+** or **=** raises it back to 100%. These keys only work during a visit that started with sound enabled and at least one layer above zero.
+
 Listen to the same seven seconds in [fair weather](evidence/sound/fair.ogg) and [rain](evidence/sound/rain.ogg). These are the first seven seconds of stereo PCM sent to a private playback sink at 48 kHz during the shot above with `--span` and `--weather fair` or `--weather rain`. FFmpeg fades the last quarter second and encodes Opus at 80 kb/s without level adjustment. [Checksums](evidence/sound/SHA256SUMS) and [credits](#credits) accompany the excerpts.
 
 One stereo stream serves the whole panorama. **Space** pauses the picture and fades the sound over 10 ms. The worker allows up to 120 ms for a visible pause to drain. Dismissal, hiding and a quick resume interrupt the fade. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. The player queues at most 40 ms of sound in its pipe. A stalled reader can resume on the same stream. Device buffering adds its own delay. If the helper is missing or exits, the player continues silently.
@@ -450,7 +452,7 @@ python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
 ```
 
-The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, pause, display sleep, resumption and idle silence without using speakers.
+The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, a water-only mix, mute, volume keys, pause, display sleep, resumption, a missing helper and idle silence without using speakers.
 
 The optional [flight viewer check](tests/flight.cjs) uses Node, `playwright-core` and a local Chromium with H.264 support. Run `node tests/flight.cjs "$(command -v chromium)"` here with the package on Node’s search path. It checks the decoded frames after camera changes, single steps, page reloads and all three panoramic cuts with network access disabled in the test page.
 

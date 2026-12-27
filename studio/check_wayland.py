@@ -34,6 +34,54 @@ def choose(window, picker, settings):
     complete(picker, None, request)
 
 
+def apply_mix(dialog, window, until):
+    dialog.emit("response", "apply")
+    dialog.force_close()
+    until(lambda: window.get_visible_dialog() is None)
+
+
+def sound_controls(window, studio, until):
+    original = window.scene()
+    window.mixer.emit("clicked")
+    dialog = window.get_visible_dialog()
+    assert dialog.levels() == studio["ORIGINAL_MIX"]
+    dialog.presets["Shore"].emit("clicked")
+    assert dialog.levels() == (100, 40, 30)
+    dialog.close()
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene() == original
+    window.mixer.emit("clicked")
+    dialog = window.get_visible_dialog()
+    dialog.presets["Flight"].emit("clicked")
+    apply_mix(dialog, window, until)
+    assert window.scene().mix == (30, 30, 100) and not window.scene().audio
+    assert "--mix" not in window.scene().watch("weather")
+    window.audio.set_active(True)
+    assert "30,30,100" in window.scene().watch("weather")
+    with patch.object(window.overlay, "add_toast") as notify:
+        window.watch()
+        until(lambda: not window.get_visible())
+        until(lambda: window.process is None and window.get_mapped())
+        notify.assert_called_once()
+        assert "Sound unavailable" in notify.call_args.args[0].get_title()
+    assert window.get_visible_dialog() is None and window.scene().audio
+    window.mixer.emit("clicked")
+    dialog = window.get_visible_dialog()
+    assert dialog.levels() == (30, 30, 100)
+    for scale in dialog.sliders:
+        scale.set_value(0)
+    apply_mix(dialog, window, until)
+    assert window.audio.get_subtitle() == "All layers muted" and window.scene().audio
+    window.audio.set_active(False)
+    window.mixer.emit("clicked")
+    dialog = window.get_visible_dialog()
+    assert dialog.levels() == (0, 0, 0)
+    dialog.presets["Original"].emit("clicked")
+    apply_mix(dialog, window, until)
+    assert window.scene() == original
+    print("Sound presets, individual levels and Cancel leave playback opt-in")
+
+
 def calendar_controls(window, studio, until):
     def set_light(name):
         window.light.set_selected(list(studio["LIGHT"]).index(name))
@@ -159,8 +207,13 @@ def matched(root, window, player, pack, until, picker, studio):
     window.flock.set_selected(3)
     window.display_mode.set_selected(2)
     window.audio.set_active(True)
+    window.mixer.emit("clicked")
+    dialog = window.get_visible_dialog()
+    for scale, value in zip(dialog.sliders, (73, 32, 90), strict=True):
+        scale.set_value(value)
+    apply_mix(dialog, window, until)
     initial = window.scene()
-    assert initial.flock == 8192
+    assert initial.flock == 8192 and initial.mix == (73, 32, 90)
     window.watch()
     until(lambda: any(p.stat().st_size >= 19200 for p in root.glob("*.pcm")))
     until(panorama)
@@ -257,7 +310,7 @@ def matched(root, window, player, pack, until, picker, studio):
         opening = json.loads(location.read_bytes())
         assert opening["moment_s"] == "7632" and opening["cue"] == "eclipse"
         assert opening["weather"] == "fair" and opening["flock"] == 8192
-        assert not opening.keys() & {"state", "audio", "display", "paused", "agent", "path"}
+        assert not opening.keys() & {"state", "audio", "mix", "display", "paused", "agent", "path"}
         window.seed.set_value(1)
         window.flock.set_selected(0)
         window.weather.set_selected(0)
@@ -279,6 +332,7 @@ def matched(root, window, player, pack, until, picker, studio):
         assert chosen.weather == "Fair" and chosen.spectacles == "The Eclipse"
         assert chosen.light == "Moonlight" and chosen.dim
         assert not chosen.audio and chosen.display == "Window" and not chosen.paused
+        assert chosen.mix == initial.mix
         window.pace.set_selected(1)
         load()
         assert window.scene().gentle and window.scene().fixed
@@ -302,6 +356,10 @@ def matched(root, window, player, pack, until, picker, studio):
     )
     window.pace.set_selected(0)
     window.dim.set_active(False)
+    window.mixer.emit("clicked")
+    dialog = window.get_visible_dialog()
+    dialog.presets["Original"].emit("clicked")
+    apply_mix(dialog, window, until)
     window.spectacles.set_selected(0)
     window.apply_opening(dated)
     window.location = private.location
@@ -358,7 +416,14 @@ from pathlib import Path
 import sys
 import time
 
-assert '--audio' not in sys.argv
+if '--audio' in sys.argv:
+    assert sys.argv[1] == 'watch' and sys.argv[sys.argv.index('--mix') + 1] == '30,30,100'
+    print("Environmental aud", file=sys.stderr, end="", flush=True)
+    time.sleep(0.04)
+    print("io unavailable. Continuing silently.", file=sys.stderr, flush=True)
+    print("frame=10\n" * 300, file=sys.stderr, flush=True)
+else:
+    assert '--mix' not in sys.argv
 if '--sky' in sys.argv and sys.argv[sys.argv.index('--sky') + 1] == 'local':
     assert json.loads(sys.stdin.buffer.read(129)) == [62, -6]
     assert '62.0' not in sys.argv and '-6.0' not in sys.argv
@@ -412,6 +477,7 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        sound_controls(window, studio, until)
         for index, count in enumerate((1024, 2048, 4096, 8192)):
             window.flock.set_selected(index)
             assert window.scene().flock == count

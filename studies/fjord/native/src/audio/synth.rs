@@ -15,6 +15,17 @@ fn value(v: &Value) -> f32 {
 }
 
 impl Mix {
+    pub(super) fn adjusted(self, levels: [u8; 3], volume: u8) -> Self {
+        // Scale both ears equally, before the envelope. No change to the
+        // weather, the downstroke chosen by the listener, or the stereo pan.
+        let [water, wind, wing] = levels.map(|v| f32::from(v) * f32::from(volume) / 10_000.);
+        Self {
+            water: self.water.map(|v| v * water),
+            wind: self.wind.map(|v| v * wind),
+            wing: self.wing.map(|v| v * wing),
+        }
+    }
+
     pub(super) fn from_scene(scene: &Scene) -> Self {
         let sky = &scene.common;
         let runoff = value(&sky["uCoast"][0]);
@@ -278,6 +289,57 @@ mod tests {
             let block = a.block(mix);
             assert_eq!(block, b.block(mix));
             assert!(block.iter().flatten().all(|sample| sample.abs() <= 3277));
+        }
+    }
+
+    #[test]
+    fn isolating_layers_preserves_the_stereo_image_and_the_original_sum() {
+        let mix = Mix {
+            water: [0.031, 0.052],
+            wind: [0.048, 0.024],
+            wing: [0.008, 0.026],
+        };
+        assert_eq!(mix.adjusted([100; 3], 100), mix);
+        assert_eq!(mix.adjusted([0; 3], 100), Mix::default());
+        let water = mix.adjusted([100, 0, 0], 100);
+        let wind = mix.adjusted([0, 100, 0], 100);
+        let wing = mix.adjusted([0, 0, 100], 100);
+        assert_eq!(
+            water,
+            Mix {
+                water: mix.water,
+                ..Mix::default()
+            }
+        );
+        assert_eq!(
+            wind,
+            Mix {
+                wind: mix.wind,
+                ..Mix::default()
+            }
+        );
+        assert_eq!(
+            wing,
+            Mix {
+                wing: mix.wing,
+                ..Mix::default()
+            }
+        );
+        let quieter = mix.adjusted([100, 50, 0], 50);
+        assert_eq!(quieter.water, mix.water.map(|v| v / 2.));
+        assert_eq!(quieter.wind, mix.wind.map(|v| v / 4.));
+        assert_eq!(quieter.wing, [0.; 2]);
+        let mut full = Synth::new(9801);
+        let mut layers = [water, wind, wing].map(|layer| (Synth::new(9801), layer));
+        for _ in 0..20 {
+            let expected = full.block(mix);
+            let blocks = layers.each_mut().map(|(synth, layer)| synth.block(*layer));
+            for (i, stereo) in expected.iter().enumerate() {
+                for (ear, sample) in stereo.iter().enumerate() {
+                    let sum: i16 = blocks.iter().map(|layer| layer[i][ear]).sum();
+                    assert!(sample.abs_diff(sum) <= 2);
+                }
+            }
         }
     }
 }

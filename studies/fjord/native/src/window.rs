@@ -702,6 +702,16 @@ impl ApplicationHandler for Player {
                     events.exit();
                     return;
                 }
+                if let Some(audio) = &mut self.audio {
+                    match &event.logical_key {
+                        Key::Named(NamedKey::F2) => return audio.toggle_mute(),
+                        Key::Character(key) if key == "-" => return audio.volume_step(false),
+                        Key::Character(key) if key == "+" || key == "=" => {
+                            return audio.volume_step(true);
+                        }
+                        _ => {}
+                    }
+                }
                 let key = match event.logical_key {
                     Key::Character(raw) => raw.chars().next().map(|k| k.to_ascii_lowercase()),
                     Key::Named(NamedKey::Space) => Some(' '),

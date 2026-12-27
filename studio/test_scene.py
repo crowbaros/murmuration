@@ -280,6 +280,19 @@ class SceneTest(unittest.TestCase):
             self.assertEqual(set(args) & {"--span", "--fullscreen"}, {flag} if flag else set())
             self.assertTrue({"--locked", "--dim", "--audio", "--paused"} <= set(args))
 
+    def test_mixing_is_confined_to_playback_when_sound_is_enabled(self):
+        for mix in [(0, 0, 0), (7, 100, 45), (0, 100, 0)]:
+            silent = Scene(mix=mix).watch("state")
+            self.assertFalse({"--audio", "--mix"}.intersection(silent))
+            scene = Scene(light="Last light", weather="Fair", audio=True, mix=mix)
+            self.assertEqual(value(scene.watch("state"), "--mix"), ",".join(map(str, mix)))
+            for args in (scene.still("out.png", 0), scene.clip("out.mp4", 0, 1), scene.opening()):
+                self.assertFalse({"--audio", "--mix"}.intersection(args))
+        self.assertNotIn("--mix", Scene(audio=True).watch("state"))
+        for invalid in [(0, 100), (101, 0, 1), (True, 90, 7), (0, -1, 0), (1, 2, 3.5)]:
+            with self.assertRaises(ValueError):
+                Scene(audio=True, mix=invalid).watch("state")
+
     @patch("scene.time.time", return_value=EPOCH + 100)
     def test_still_carries_scene_without_playback_options(self, _):
         for gentle, moment in ((False, 100), (True, 48)):

@@ -159,6 +159,14 @@ pub struct Options {
         help = "Play quiet environmental sound with pw-cat during watch (ignored in idle)"
     )]
     pub audio: bool,
+    #[arg(
+        long,
+        value_name = "WATER,WIND,WINGS",
+        requires = "audio",
+        value_parser = parse_mix,
+        help = "Environmental levels as three percentages from 0 to 100 (default 100,100,100)"
+    )]
+    pub mix: Option<[u8; 3]>,
     #[arg(long, help = "Accept one v1 idle session on a private stdin pipe")]
     pub desktop_v1: bool,
     #[arg(long, help = "Print window and frame statistics on standard error")]
@@ -187,6 +195,20 @@ fn parse_size(text: &str) -> Result<[u32; 2]> {
     );
     ensure!(result[0] * result[1] <= 48_000_000, "canvas exceeds 48 MP");
     Ok(result)
+}
+
+fn parse_mix(text: &str) -> Result<[u8; 3]> {
+    let mut parts = text.split(',');
+    let mut levels = [0; 3];
+    for level in &mut levels {
+        *level = parts
+            .next()
+            .and_then(|p| p.parse().ok())
+            .filter(|&n| n <= 100)
+            .context("use water,wind,wings percentages from 0 to 100")?;
+    }
+    ensure!(parts.next().is_none(), "expected exactly three percentages");
+    Ok(levels)
 }
 
 fn parse_panel(text: &str) -> Result<[u32; 4]> {

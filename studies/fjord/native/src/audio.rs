@@ -15,6 +15,7 @@ const RATE: usize = 48_000;
 const BLOCK: Duration = Duration::from_millis(10);
 const FRAMES: usize = RATE * BLOCK.as_millis() as usize / 1000;
 const BYTES: usize = FRAMES * size_of::<[i16; 2]>();
+const UNAVAILABLE: &str = "Environmental audio unavailable. Continuing silently.";
 // Linux writes up to PIPE_BUF atomically, including on a nonblocking pipe.
 const _: () = assert!(BYTES <= rustix::pipe::PIPE_BUF);
 
@@ -65,14 +66,22 @@ pub struct Audio {
     listener: Arc<Listener>,
     worker: Option<JoinHandle<()>>,
     timeout: Duration,
+    levels: [u8; 3],
+    volume: u8,
+    muted: bool,
 }
 
 impl Audio {
     pub fn new(options: &Options, period: Duration) -> Option<Self> {
-        if !options.audio || options.idle {
+        let levels = options.mix.unwrap_or([100; 3]);
+        if !options.audio || options.idle || levels == [0; 3] {
             return None;
         }
-        Self::start(options.seed, period, Output::pipewire).ok()
+        let mut audio = Self::start(options.seed, period, Output::pipewire)
+            .inspect_err(|_| eprintln!("{UNAVAILABLE}"))
+            .ok()?;
+        audio.levels = levels;
+        Some(audio)
     }
 
     fn start(
@@ -86,7 +95,7 @@ impl Audio {
             .name("fjord-audio".into())
             .spawn(move || {
                 if play(seed, &current, open).is_err() {
-                    eprintln!("Environmental audio unavailable. Continuing silently.");
+                    eprintln!("{UNAVAILABLE}");
                 }
             })?;
         Ok(Self {
@@ -94,6 +103,9 @@ impl Audio {
             worker: Some(worker),
             // Wayland can withhold frame callbacks without an occlusion event.
             timeout: (period * 2).max(Duration::from_millis(250)),
+            levels: [100; 3],
+            volume: 100,
+            muted: false,
         })
     }
 
@@ -106,12 +118,30 @@ impl Audio {
             self.silence();
         } else if paused {
             self.pause();
-        } else if let Some(scene) = scene {
+        } else if !self.muted
+            && let Some(scene) = scene
+        {
             self.publish(Playback::Playing {
-                mix: Mix::from_scene(scene),
+                mix: Mix::from_scene(scene).adjusted(self.levels, self.volume),
                 expires: Instant::now() + self.timeout,
             });
         }
+    }
+
+    pub fn toggle_mute(&mut self) {
+        self.muted = !self.muted;
+        if self.muted {
+            self.pause();
+        }
+        // Unmuting waits for the next visible, unpaused picture.
+    }
+
+    pub fn volume_step(&mut self, louder: bool) {
+        self.volume = if louder {
+            (self.volume + 10).min(100)
+        } else {
+            self.volume.saturating_sub(10).max(10)
+        };
     }
 
     pub fn pause(&self) {
@@ -314,6 +344,81 @@ mod tests {
             let options = Options::try_parse_from(["fjord", task, "--audio"]).unwrap();
             assert!(options.check().is_err());
         }
+    }
+
+    #[test]
+    fn mixing_requires_opt_in_and_three_bounded_local_controls() {
+        let accepts = |args: &[&str]| {
+            Options::try_parse_from(["fjord"].into_iter().chain(args.iter().copied()))
+                .is_ok_and(|options| options.check().is_ok())
+        };
+        for levels in ["0,0,0", "100,100,100", "0,34,100", "100,0,7"] {
+            assert!(accepts(&["watch", "--audio", "--mix", levels]));
+            assert!(!accepts(&["watch", "--mix", levels]));
+            for task in ["record", "still", "scene", "track", "bench", "inspect"] {
+                assert!(!accepts(&[task, "--audio", "--mix", levels]));
+            }
+        }
+        for invalid in [
+            "", "1", "1,2", "0,1,2,3", "101,0,0", "1,-1,0", "0,,1", "1,2,0.4",
+        ] {
+            assert!(!accepts(&["--audio", "--mix", invalid]));
+        }
+        for extra in [["--mix", "0,0,0"], ["--idle", "--mix=20,40,60"]] {
+            let options =
+                Options::try_parse_from(["fjord", "--audio", extra[0], extra[1]]).unwrap();
+            options.check().unwrap();
+            assert!(Audio::new(&options, BLOCK).is_none());
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--desktop-v1", "--audio", "--mix", "0,0,0"])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn mute_does_not_restart_on_a_frame_or_unpause_and_volume_only_attenuates() {
+        let (opened, streams) = mpsc::channel();
+        let mut audio = Audio::start(7, BLOCK, move || {
+            let (read, write) = UnixStream::pair()?;
+            read.set_read_timeout(Some(WAIT))?;
+            let mut command = Command::new("cat");
+            command.stdout(OwnedFd::from(write));
+            let output = Output::spawn(command)?;
+            opened.send(read).unwrap();
+            Ok(output)
+        })
+        .unwrap();
+        audio.levels = [75, 35, 0];
+        for _ in 0..15 {
+            audio.volume_step(false);
+        }
+        assert_eq!(audio.volume, 10);
+        audio.toggle_mute();
+        let frame = scene();
+        audio.update(false, true, Some(&frame));
+        audio.update(true, true, Some(&frame));
+        audio.update(false, true, Some(&frame));
+        assert!(matches!(audio.listener.latest().playback, Playback::Paused));
+        for _ in 0..15 {
+            audio.volume_step(true);
+        }
+        assert!(audio.muted);
+        assert_eq!(audio.volume, 100);
+        audio.toggle_mute();
+        audio.volume_step(false);
+        audio.update(true, true, Some(&frame));
+        audio.update(false, true, None);
+        assert!(matches!(audio.listener.latest().playback, Playback::Paused));
+        assert!(streams.try_recv().is_err());
+        audio.update(false, true, Some(&frame));
+        let mut stream = streams.recv_timeout(WAIT).unwrap();
+        let mut pcm = [0; BYTES];
+        stream.read_exact(&mut pcm).unwrap();
+        let expected = Synth::new(7).block(Mix::from_scene(&frame).adjusted([75, 35, 0], 90));
+        assert!(pcm == bytemuck::cast_slice::<_, u8>(&expected));
+        assert!(streams.try_recv().is_err());
     }
 
     #[test]

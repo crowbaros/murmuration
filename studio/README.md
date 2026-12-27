@@ -24,6 +24,12 @@ Choose **Light → Calendar**, then **Date and place**. Leave the date blank or 
 
 Gentle starts at the same date and slows the passage of time. **Space** pauses. In the player, press **E** for the flock Eclipse under its directed light. Press **0** to return to the current sky. A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
 
+## Mix the sound
+
+Choose **Mix** beside **Sound**. Try **Shore** to bring the water forward or **Flight** to hear the nearest wingbeats. The wings fall quiet when the bird glides. Change any level from 0 to 100% or choose **Original** to restore all three. **Apply** keeps the mix for this Studio session. Turn on **Sound** when you want to hear it.
+
+While watching, **F2** mutes or resumes the mix. Press **−** to lower the volume or **+** to bring it back up. **Space** pauses both picture and sound. The next flight starts at the levels you set in Studio. Opening a scene leaves those levels and your Sound switch alone. If the [player](../studies/fjord/native/README.md#listen-from-shore) cannot play sound, the picture continues and Studio lets you know when you return.
+
 ## Save a still or a clip
 
 Choose **Save still** (**Ctrl+S**) for a 1920 × 1080 PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent 1920 × 1080 video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
@@ -42,7 +48,7 @@ Choose **Scene → Open scene** (**Ctrl+O**) to check the file and load the cont
 
 ## Checks
 
-Run `python3 -B -m unittest` here for argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks the controls, window return and file handling.
+Run `python3 -B -m unittest` here for argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks the controls, sound presets, missing audio service, window return and file handling.
 
 To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with FFmpeg, libx264 and ffprobe available. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 

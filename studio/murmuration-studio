@@ -17,6 +17,7 @@ from scene import (
     FLOCKS,
     FRONTS,
     LIGHT,
+    ORIGINAL_MIX,
     SPECTACLES,
     Scene,
     calendar_text,
@@ -53,6 +54,7 @@ STYLE = b"""
 }
 .footer { padding: 12px 0 16px; }
 .watch { padding: 10px 28px; }
+.mix-presets button { padding: 6px 8px; }
 """
 
 
@@ -136,6 +138,66 @@ class Destination:
             prefix=f".fjord-{self.request.kind}-", dir=self.target.parent
         )
         self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
+
+
+class SoundDialog(Adw.AlertDialog):
+    def __init__(self, levels, enabled):
+        super().__init__(
+            heading="Sound mix",
+            body=(
+                "Saved clips stay silent."
+                if enabled
+                else "Turn on Sound in Studio to hear this mix."
+            ),
+        )
+        self.sliders = []
+        body = column(10)
+        for name, level in zip(("Water", "Wind", "Wings"), levels, strict=True):
+            row = column(0)
+            header = Gtk.Box(spacing=12)
+            value = Gtk.Label(xalign=1, css_classes=["numeric"])
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+            scale.set_round_digits(0)
+            scale.set_increments(1, 10)
+            scale.update_property([Gtk.AccessibleProperty.LABEL], [name])
+            scale.connect("value-changed", self.update_level, value)
+            scale.set_value(level)
+            self.update_level(scale, value)
+            header.append(Gtk.Label(label=name, xalign=0, hexpand=True))
+            header.append(value)
+            row.append(header)
+            row.append(scale)
+            body.append(row)
+            self.sliders.append(scale)
+        presets = Gtk.Box(spacing=6, css_classes=["mix-presets"])
+        self.presets = {}
+        for label, mix, tip in [
+            ("Shore", (100, 40, 30), "Bring the water forward"),
+            ("Flight", (30, 30, 100), "Listen for nearby wingbeats"),
+            ("Original", ORIGINAL_MIX, "Restore all three levels to 100%"),
+        ]:
+            button = Gtk.Button(label=label, hexpand=True, tooltip_text=tip)
+            button.connect("clicked", self.apply_mix, mix)
+            presets.append(button)
+            self.presets[label] = button
+        body.append(presets)
+        self.set_extra_child(body)
+        self.add_response("cancel", "Cancel")
+        self.add_response("apply", "Apply")
+        self.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+        self.set_close_response("cancel")
+        self.set_default_response("apply")
+
+    def update_level(self, scale, label):
+        label.set_text(f"{scale.get_value():.0f}%")
+        scale.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [label.get_text()])
+
+    def apply_mix(self, _, mix):
+        for scale, level in zip(self.sliders, mix, strict=True):
+            scale.set_value(level)
+
+    def levels(self):
+        return tuple(round(s.get_value()) for s in self.sliders)
 
 
 class CalendarDialog(Adw.AlertDialog):
@@ -274,7 +336,13 @@ class Studio(Adw.ApplicationWindow):
         self.quality = combo("Quality", ["Automatic", "Balanced", "Eco"])
         self.fixed = Adw.SwitchRow(title="Fixed camera")
         self.dim = Adw.SwitchRow(title="Dim light")
-        self.audio = Adw.SwitchRow(title="Environmental sound")
+        self.mix = ORIGINAL_MIX
+        self.audio = Adw.SwitchRow(title="Sound", subtitle="Water, wind and wings")
+        self.mixer = Gtk.Button(
+            label="Mix…", valign=Gtk.Align.CENTER, tooltip_text="Adjust environmental sound"
+        )
+        self.mixer.connect("clicked", self.edit_mix)
+        self.audio.add_suffix(self.mixer)
         group(right, "Playback", self.display_mode, self.quality, self.fixed, self.dim, self.audio)
         self.light.connect("notify::selected", self.change_light)
         for control in (self.weather, self.quality, self.spectacles):
@@ -382,6 +450,8 @@ class Studio(Adw.ApplicationWindow):
             ("C", "Fixed camera"),
             ("M", "Gentle motion"),
             ("D", "Dim light"),
+            ("F2", "Mute or resume sound"),
+            ("− / +", "Softer or louder"),
             ("N", "Natural flight"),
             ("G / O / E / P", "Crow, Awakening, Eclipse or Passage"),
             ("0", "Return to the world clock"),
@@ -403,6 +473,25 @@ class Studio(Adw.ApplicationWindow):
     def message(self, title, body):
         dialog = Adw.AlertDialog(heading=title, body=body)
         dialog.add_response("close", "Close")
+        dialog.present(self)
+
+    def edit_mix(self, *_):
+        if self.busy() or self.get_visible_dialog():
+            return
+        dialog = SoundDialog(self.mix, self.audio.get_active())
+
+        def apply(dialog, response):
+            if response == "apply":
+                self.mix = dialog.levels()
+                self.audio.set_subtitle(
+                    "Water, wind and wings"
+                    if self.mix == ORIGINAL_MIX
+                    else "Custom mix"
+                    if any(self.mix)
+                    else "All layers muted"
+                )
+
+        dialog.connect("response", apply)
         dialog.present(self)
 
     def edit_calendar(self, *_):
@@ -492,6 +581,7 @@ class Studio(Adw.ApplicationWindow):
             dim=self.dim.get_active(),
             paused=self.paused.get_active(),
             audio=self.audio.get_active(),
+            mix=self.mix,
             display=choice(self.display_mode),
             quality=choice(self.quality),
         )
@@ -725,6 +815,7 @@ class Studio(Adw.ApplicationWindow):
             self.process.communicate_async(None, None, self.finished, job)
         else:
             self.diagnostics = b""
+            self.sound_failed = False
             self.read_status(self.process.get_stderr_pipe(), job)
 
     def read_status(self, stream, job):
@@ -742,6 +833,8 @@ class Studio(Adw.ApplicationWindow):
             return
         data = self.diagnostics + chunk
         self.diagnostics = data[-2048:]
+        if job[0] == "watch" and b"Environmental audio unavailable." in data:
+            self.sound_failed = True
         if self.progress:
             if job[0] == "watch" and re.search(rb"(?m)^panel=[0-9]+ frame=1 ", data):
                 progress, self.progress = self.progress, None
@@ -809,6 +902,10 @@ class Studio(Adw.ApplicationWindow):
                 }.get(kind, "The Fjord stopped")
                 self.message(heading, reason or "Check the player, pack and Vulkan driver.")
                 return
+            if kind == "watch" and self.sound_failed:
+                self.overlay.add_toast(
+                    Adw.Toast(title="Sound unavailable. Check PipeWire and pw-cat.")
+                )
             if kind == "scene":
                 data = stdout.get_data()
                 opening = Scene.from_opening(data)

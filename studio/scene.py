@@ -28,6 +28,7 @@ SPECTACLES = {
     "The Passage": "passage",
 }
 DISPLAYS = {"Window": None, "Fullscreen": "--fullscreen", "Panorama": "--span"}
+ORIGINAL_MIX = (100, 100, 100)
 
 
 def world_time(text):
@@ -110,6 +111,7 @@ class Scene:
     dim: bool = False
     paused: bool = False
     audio: bool = False
+    mix: tuple[int, int, int] = ORIGINAL_MIX
     display: str = "Window"
     quality: str = "Automatic"
 
@@ -161,7 +163,11 @@ class Scene:
         if self.paused:
             args.append("--paused")
         if self.audio:
+            if len(self.mix) != 3 or any(type(n) is not int or not 0 <= n <= 100 for n in self.mix):
+                raise ValueError("Choose water, wind and wing levels from 0 to 100.")
             args.append("--audio")
+            if self.mix != ORIGINAL_MIX:
+                args.extend(["--mix", ",".join(map(str, self.mix))])
         eco = self.quality == "Eco" or (self.quality == "Automatic" and on_battery())
         return [*args, "--adaptive", "--fps", "30" if eco else "60"]
 
