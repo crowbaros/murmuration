@@ -68,6 +68,7 @@ def exercise(binary, pack, root, env):
                 stop(player)
 
     left, right = "HEADLESS-1", "HEADLESS-2"
+
     # GTK can report the integer buffer scale on a rotated fractional
     # display. Studio needs the same pixel dimensions used by the player.
     def listed():
@@ -78,6 +79,51 @@ def exercise(binary, pack, root, env):
     assert listed() == {left: [1920, 1080], right: [1440, 900]}
     sway(f"output {right} transform 90")
     wait(lambda: listed().get(right) == [900, 1440], "rotated fractional screen")
+    # The left display is 480 × 270 mm and 40 mm lower than the
+    # portrait panel. They are separated by 20 mm of unlit bezel.
+    # At 4.5 canvas pixels/mm we can specify the two crops independently.
+    with watch(
+        "reference",
+        "--span",
+        "--size",
+        "3150x1440",
+        "--panels",
+        "2160x1215+0+180,900x1440+2250+0",
+    ) as log:
+        wait(lambda: "panel=1 frame=1 " in log.read_text(), "second reference view")
+        wait(lambda: all(any(screen(s)[2]) for s in (left, right)), "both references")
+        expected = (screen(left), screen(right))
+        assert [v[:2] for v in expected] == [(1920, 1080), (900, 1440)]
+
+    def matches():
+        return screen(left) == expected[0] and screen(right) == expected[1]
+
+    with watch(
+        "measured",
+        "--span",
+        "--screen-mm",
+        f"{right},0,0,200,320",
+        "--screen-mm",
+        f"{left},-500,40,480,270",
+    ) as log:
+        wait(lambda: "measured=true" in log.read_text(), "using the measured positions")
+        wait(matches, "the measured panorama differs from the two reference crops")
+        sway(f"output {right} transform normal")
+        wait(
+            lambda: "measured=false" in log.read_text(), "automatic layout on rotation"
+        )
+        wait(lambda: screen(left) != expected[0], "stale crop on a new layout")
+        sway(f"output {right} transform 90")
+        wait(matches, "measured positions did not return after rotation")
+        sway(f"output {right} disable")
+        wait(lambda: "outputs=1" in log.read_text(), "removing a measured view")
+        wait(lambda: screen(left) != expected[0], "unused space after removal")
+        sway(f"output {right} enable transform 90")
+        wait(matches, "wrong picture after reconnecting the second view")
+        assert left not in log.read_text() and right not in log.read_text()
+    print(
+        "Both measured panels match explicit crops across a gap, rotation and reconnect"
+    )
     sway(f"output {right} transform normal")
     print("The screen list follows a rotated 125% output without opening playback")
     sway(f"output {left} mode 1024x576@60Hz scale 1 pos 0 0")
@@ -281,7 +327,9 @@ def exercise(binary, pack, root, env):
     assert all(name not in log.read_text() for name in (left, right))
     for second in (383600, 383630):
         shots = [
-            row for row in rows if float(row["world_s"]) == second and int(row["paths"]) > 0
+            row
+            for row in rows
+            if float(row["world_s"]) == second and int(row["paths"]) > 0
         ]
         assert len(shots) == 1, "a dark screen or hotplug redrew the paused panorama"
     print(

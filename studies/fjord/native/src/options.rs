@@ -257,6 +257,14 @@ pub struct Options {
         help = "Show the flight only on these Wayland outputs, leaving the others black"
     )]
     pub show_on: Vec<String>,
+    #[arg(
+        long,
+        requires = "span",
+        conflicts_with_all = ["panels", "size", "idle", "bookmarks"],
+        value_name = "OUTPUT,LEFT,TOP,WIDTH,HEIGHT",
+        help = "Place one panorama screen by its lit edges in millimetres. Repeat for each screen"
+    )]
+    pub screen_mm: Vec<crate::calibration::Measurement>,
     #[arg(long, help = "Dismiss a preview on intentional input")]
     pub idle: bool,
     #[arg(
@@ -374,17 +382,13 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        crate::calibration::check(&self.screen_mm)?;
         if !self.show_on.is_empty() {
             ensure!(self.multi_output(), "--show-on requires --span or --mirror");
             ensure!(
                 self.show_on.len() <= 8
                     && self.show_on.iter().enumerate().all(|(i, name)| {
-                        !name.is_empty()
-                            && name.len() <= 128
-                            && name
-                                .bytes()
-                                .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
-                            && !self.show_on[..i].contains(name)
+                        crate::calibration::valid_name(name) && !self.show_on[..i].contains(name)
                     }),
                 "choose up to eight distinct Wayland output names"
             );

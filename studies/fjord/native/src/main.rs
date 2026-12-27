@@ -1,6 +1,7 @@
 mod audio;
 mod batch;
 mod bookmark;
+mod calibration;
 mod crop;
 mod desktop;
 mod flight;

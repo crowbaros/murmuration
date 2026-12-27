@@ -161,6 +161,7 @@ struct PanelWindow {
     window: Arc<Window>,
     monitor: Option<MonitorHandle>,
     initial_scale: Option<f64>,
+    measured: Option<crate::calibration::Rect>,
     surface: w::Surface<'static>,
     config: w::SurfaceConfiguration,
     blit: Blit,
@@ -226,6 +227,7 @@ impl PanelWindow {
             window,
             monitor,
             initial_scale: geometry.map(|(_, scale)| scale),
+            measured: None,
             surface,
             config,
             blit,
@@ -475,6 +477,15 @@ impl Player {
                 PanelWindow::open(events, self, monitor)?
             };
             if i < lit {
+                if !self.options.screen_mm.is_empty() {
+                    peer.measured = peer
+                        .monitor
+                        .as_ref()
+                        .and_then(MonitorHandle::name)
+                        .and_then(|name| {
+                            crate::calibration::lookup(&self.options.screen_mm, &name)
+                        });
+                }
                 peer.request();
                 self.windows.push(peer);
             } else {
@@ -505,7 +516,15 @@ impl Player {
         if panels.is_empty() || panels.iter().any(|p| p.size.contains(&0)) {
             return Ok(());
         }
-        let wall = if self.options.mirror {
+        let measured = if self.options.screen_mm.is_empty() {
+            None
+        } else {
+            crate::calibration::panorama(&panels, self.windows.iter().map(|p| p.measured))
+        };
+        let using_measurements = measured.is_some();
+        let wall = if let Some(wall) = measured {
+            wall
+        } else if self.options.mirror {
             Wall::mirror(&panels, self.options.size)?
         } else if panels.len() == self.options.panels.len() {
             let views = panels
@@ -531,6 +550,9 @@ impl Player {
                 self.held = None;
             }
             if self.options.stats {
+                if !self.options.screen_mm.is_empty() {
+                    eprintln!("measured={using_measurements}");
+                }
                 eprintln!(
                     "wall={}x{} views={:?}",
                     wall.size[0], wall.size[1], wall.views

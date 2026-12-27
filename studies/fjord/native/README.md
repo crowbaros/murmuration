@@ -409,7 +409,7 @@ Use `--show-on` with `--span` or `--mirror` to leave some outputs dark. For exam
 
 Unselected outputs get a black fullscreen picture. They stay out of the panorama, rendering loop and sound mix. Connecting another display leaves it dark unless its name is on the list. If none of the selected displays is present at launch, playback cannot start. If the last one leaves during a visit, drawing and sound stop until a selected display returns. **Esc** still works on a dark display. The desktop controls display sleep and locking. Black windows offer no protection against exposure of the desktop during layout changes.
 
-`--span` opens a fullscreen view per advertised output. Before the first frame it reads the active modes, orientations and logical output sizes. It estimates the initial scales in 120ths from the longer axis. If the compositor omits the logical size, the integer output scale is the fallback. Surface scale changes take precedence as soon as they arrive. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Each has a deadline based on its reported refresh rate and the playback cap. Views ready at the same instant share one set of distant birds, shadows and reflections. The view with the shortest frame budget goes to the compositor first. When a display leaves, the remaining windows keep their frame counters and flight clock. Each requests fullscreen on its own output again, and the player fits the panorama to the surviving views. The study has no physical monitor calibration or independent worlds.
+`--span` opens a fullscreen view per advertised output. Before the first frame it reads the active modes, orientations and logical output sizes. It estimates the initial scales in 120ths from the longer axis. If the compositor omits the logical size, the integer output scale is the fallback. Surface scale changes take precedence as soon as they arrive. Logical positions and surface scales estimate a common view. Each window renders its own buffer pixels. Each has a deadline based on its reported refresh rate and the playback cap. Views ready at the same instant share one set of distant birds, shadows and reflections. The view with the shortest frame budget goes to the compositor first. When a display leaves, the remaining windows keep their frame counters and flight clock. Each requests fullscreen on its own output again, and the player fits the panorama to the surviving views. All screens share one world.
 
 For a manual layout, give the full virtual canvas and one crop per monitor in left-to-right order, then top-to-bottom for equal horizontal positions. Coordinates start at the upper left. Uncovered areas stay black in a capture. A changed monitor count falls back to automatic layout.
 
@@ -421,6 +421,22 @@ For a manual layout, give the full virtual canvas and one crop per monitor in le
 ```
 
 At native scale, shaders sample neighbouring pixels in groups of two by two. A crop starting an odd number of columns from the left or rows from the bottom can change which pixels share a group. The player draws an extra column or row on those edges, then removes it before display. A panel at the texture limit skips the extra pixel on that axis. Panels with different pixel densities keep their own sampling grids.
+
+### Measure a flat panorama
+
+To keep a bird the same size across screens with different pixel densities, measure from the lit edges of the picture. Give each screen’s Wayland name, left edge, top edge, width and height in whole millimetres. Use the same origin for all screens. Right and down are positive. Measure in the orientation you watch.
+
+```sh
+./fjord --list-screens
+./fjord watch --span --moment 383600 --weather clearing --flock 2048 --natural \
+  --screen-mm DP-1,-500,40,480,270 --screen-mm DP-2,0,0,200,320
+```
+
+In this example the landscape picture starts 40 mm below the top of the portrait picture. A bird travelling right disappears behind 20 mm of frame and gap before it reaches the other screen. At 1920 × 1080 and 900 × 1440 the common film is 3150 × 1440. Its two crops are `2160x1215+0+180` and `900x1440+2250+0`. The player draws each at its own screen resolution. Add `--stats` to check the fit and the film dimensions when the layout changes.
+
+Measure two to eight non-overlapping screens. Edges may touch. Offsets run from −65536 to 65536 and lengths from 1 to 65536. The densest panel sets the grid, up to 65536 film pixels on either axis. If a lit screen has no matching name, or its aspect differs by more than 2%, the whole panorama follows the desktop layout. Measurements take effect again when at least two lit screens match and every lit screen fits. Use `--show-on` to exclude other screens. Check your numbers after moving or replacing a display.
+
+This option is for standalone `watch --span` with flat screens in one plane. It leaves the desktop layout alone. It cannot correct for tilt, curved screens or different presentation times. Omit `--size`, `--panels`, `--bookmarks` and idle options. For an offline capture, specify the corresponding canvas and pixel crops explicitly.
 
 ### Frame the Witness across displays
 
@@ -532,7 +548,7 @@ python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
 ```
 
-With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [mirror check](tests/screens.py). It compares pixels from private outputs before and after a seek, rotation and reconnection, then checks side bars, the highlight limit and the clock while both screens play. It also removes the only selected view, brings it back and checks that unselected screens stay black without repeated submissions.
+With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [screen checks](tests/screens.py). They compare pixels from private outputs before and after a seek, rotation and reconnection, then check mirror bars, the highlight limit and the clock while both screens play. They also remove the only selected view, bring it back and check that unselected screens stay black without repeated submissions. The measured panorama check compares a 20 mm gap with explicit pixel crops and tests the return to desktop geometry when one panel rotates.
 
 With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks a paused crop against a preset frame and restores both panels of a moving panorama. It checks the PNG chunks and verifies that Escape sends no image.
 

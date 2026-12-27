@@ -232,6 +232,25 @@ def exercise(binary, pack, root, env):
         print(
             "A moving panorama pauses, reframes and returns to exactly the same birds"
         )
+    with watch(
+        "--snapshot",
+        "--span",
+        "--screen-mm",
+        f"{left},0,0,512,288",
+        "--screen-mm",
+        f"{right},524,20,320,240",
+    ) as (_, finish):
+        wait(lambda: any(pixels(right)), "missing measured panel")
+        log = (root / "player.log").read_text()
+        assert "measured=true" in log and "wall=2701x922" in log
+        sway(f"focus output {left}")
+        original = pixels(left)
+        assert len(original) == 1024 * 576 * 3 and any(original)
+        key("Page_Up")
+        wait(lambda: pixels(left) != original, "unchanged measured view")
+        zoomed = pixels(left)
+        assert decode(finish()) == zoomed
+        print("F12 keeps native pixels on the lower-density side of a measured gap")
     with watch("--snapshot", "--span", "--show-on", left) as (player, finish):
         sway(f"focus output {right}")
         key("F12")
