@@ -9,19 +9,26 @@ from openings import SCENES
 from scene import Scene
 
 
+def write_scene(native, item, folder):
+    """Keep the same replay check for review folders and gallery artwork."""
+    path = folder / f"{item.name}.json"
+    data = subprocess.check_output([*native, *item.scene.opening()], timeout=30)
+    with path.open("xb") as out:
+        out.write(data)
+    if (
+        Scene.from_opening(data) != item.scene
+        or subprocess.check_output([*native, "scene", "--replay", path], timeout=30) != data
+    ):
+        raise ValueError(f"The player changed the opening for {item.title}")
+    return path
+
+
 def render(player, pack, folder):
     folder.mkdir(mode=0o700)
     native = [player.absolute(), "--pack", pack.absolute()]
     sums = []
     for item in SCENES:
-        path = folder / f"{item.name}.json"
-        data = subprocess.check_output([*native, *item.scene.opening()])
-        path.write_bytes(data)
-        if (
-            Scene.from_opening(data) != item.scene
-            or subprocess.check_output([*native, "scene", "--replay", path]) != data
-        ):
-            raise ValueError(f"The player changed the opening for {item.title}")
+        path = write_scene(native, item, folder)
         still = path.with_suffix(".png")
         subprocess.run(
             [

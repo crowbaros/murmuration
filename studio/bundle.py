@@ -1,0 +1,123 @@
+"""Assemble a relocatable Studio and its checked Fjord player for local review."""
+
+import argparse
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from openings import SCENES
+from render_openings import write_scene
+
+HERE = Path(__file__).resolve().parent
+NATIVE = HERE.parent / "studies/fjord/native"
+
+START = """#!/bin/sh
+set -eu
+base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+(cd "$base" && sha256sum --check --strict --quiet SHA256SUMS)
+exec python3 -B "$base/studio/murmuration-studio" --player "$base/player/fjord" \\
+  --pack "$base/player/Fjord.pack" "$@"
+"""
+
+NOTES = """Murmuration Studio
+The Fjord
+
+Run ./Studio under Wayland. To open a scene, drop it on the window
+or run ./Studio scenes/march-moon.json. No flight starts until Watch.
+Use Ctrl+E to explore the six openings. Esc returns from the flight.
+Try Long evening and look up at the Moon about a minute in.
+Sound starts off. The fixed view and Gentle pace are under Playback
+and Flight. Press F1 in Studio to see all the shortcuts.
+
+Requires Linux, a Vulkan driver, Wayland, Python 3.10+, PyGObject,
+GTK 4.16+, libadwaita 1.6+ and GNU sha256sum. Sound uses PipeWire
+and pw-cat. Silent MP4 capture uses FFmpeg with libx264. These
+programs come from the host.
+
+Each launch checks the included files for accidental changes. Keep
+personal captures and new scenes outside this folder. The checksums
+do not prove who supplied the folder. Use a trusted copy.
+Studio installs no services. The desktop remains in charge of locking.
+
+This copy is for local review. player/edition.json identifies the player.
+Find the code licence, package notices, Rust library copyright and art
+manifest in player/. See studio/scenes/README.md for picture credits.
+For instructions and sources, visit
+https://github.com/crowbaros/murmuration/tree/main/studio
+"""
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def add_studio(output):
+    studio = output / "studio"
+    studio.mkdir()
+    for name in (
+        "murmuration-studio",
+        "scene.py",
+        "viewfinder.py",
+        "gallery.py",
+        "openings.py",
+        "fjord.jpg",
+    ):
+        shutil.copyfile(HERE / name, studio / name)
+    pics = studio / "scenes"
+    pics.mkdir()
+    for item in SCENES:
+        shutil.copyfile(item.picture, pics / item.picture.name)
+    pins = "".join(f"{digest(pics / i.picture.name)}  {i.picture.name}\n" for i in SCENES)
+    if pins != (HERE / "scenes/SHA256SUMS").read_text():
+        raise ValueError("opening picture changed")
+    shutil.copyfile(HERE / "scenes/README.md", pics / "README.md")
+    (pics / "SHA256SUMS").write_text(pins)
+
+
+def add_scenes(output):
+    scenes = output / "scenes"
+    scenes.mkdir()
+    player = output / "player/fjord"
+    for item in SCENES:
+        write_scene([player], item, scenes)
+
+
+def build(record, player, pack, output):
+    output = output.absolute()
+    output.mkdir(mode=0o700)
+    try:
+        subprocess.run(
+            [sys.executable, "-B", NATIVE / "stage.py", record, player, pack, output / "player"],
+            check=True,
+        )
+        add_studio(output)
+        add_scenes(output)
+        (output / "Read me.txt").write_text(NOTES)
+        start = output / "Studio"
+        start.write_text(START)
+        pins = "".join(
+            f"{digest(path)}  {path.relative_to(output)}\n"
+            for path in sorted(output.rglob("*"))
+            if path.is_file()
+        )
+        (output / "SHA256SUMS").write_text(pins)
+        start.chmod(0o700)
+    except BaseException:
+        shutil.rmtree(output)
+        raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("record", type=Path, help="trusted native build record")
+    parser.add_argument("player", type=Path)
+    parser.add_argument("pack", type=Path)
+    parser.add_argument("output", type=Path, help="new directory in private storage")
+    args = parser.parse_args()
+    try:
+        build(args.record, args.player, args.pack, args.output)
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        parser.error(str(error))

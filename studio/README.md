@@ -66,6 +66,20 @@ Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Stud
 
 Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Adjust them before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
+## Make a local review copy
+
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [inlet record](../studies/fjord/native/evidence/pair/2026-12-27-inlet.json) identifies one such build.
+
+```sh
+python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
+cd "$RUN/The Fjord"
+./Studio scenes/march-moon.json
+```
+
+The folder holds Studio, the checked native pair with notices, six replayed scene files, pictures and their credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
+
+Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.
+
 ## Checks
 
 Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks each illustrated opening, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.

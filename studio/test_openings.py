@@ -19,6 +19,8 @@ class OpeningTest(unittest.TestCase):
         )
         self.assertEqual((pictures / "SHA256SUMS").read_text(), actual)
         self.assertEqual(set(pictures.glob("*.jpg")), {o.picture for o in SCENES})
+        title = hashlib.sha256((pictures.parent / "fjord.jpg").read_bytes()).hexdigest()
+        self.assertIn(title, (pictures / "README.md").read_text())
 
     def test_rerender_never_overwrites_a_previous_review(self):
         with TemporaryDirectory() as tmp, self.assertRaises(FileExistsError):
