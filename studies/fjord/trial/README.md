@@ -435,6 +435,8 @@ The first command uses 4K60 for Blue hour, The Gathering and The Passage. Use `-
 
 ### Measure playback on the current desktop
 
+The [five-minute visit and four return flights](2026-12-27-visit/README.md) include the numerical readings and instructions for replaying the two-screen joins, including 59.94 and 119.88 Hz. All five visits used virtual outputs.
+
 [Screen visit](screen_visit.py) opens a **silent fullscreen panorama on all outputs** of the current Wayland session. A key or deliberate pointer movement ends it early. Use a trusted player and pack. The trial needs Python 3.11+, Linux process counters, Vulkan and compositor presentation feedback. It sends no keystrokes, takes no screenshots, changes no display modes and leaves the normal lock and sleep deadlines alone. Each invocation needs a new output directory. Leave other inputs alone during playback. The player writes logs in a private temporary directory during the visit. To keep those writes in memory on systems with sufficient free space, set `TMPDIR=/dev/shm` for this command.
 
 Begin with a short check. Set `PLAYER` and `PACK` as above. Choose an existing private directory as `RUN`. This example is for a laptop on battery with integrated graphics.
