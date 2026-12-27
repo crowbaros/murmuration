@@ -105,6 +105,9 @@ def illustrated_controls(app, studio, options, until):
         window.seed.set_value(314)
         assert window.opening is None and window.still_time(window.scene()) == 0
         assert not window.poster_caption.get_visible()
+        window.apply_opening(SCENES[1].scene)
+        assert window.opening == SCENES[1] and window.still_time(window.scene()) == 6.2
+        assert window.scene().gentle
         print("Local scenes load without playback and keep comfort and sound choices")
     finally:
         window.destroy()
@@ -314,6 +317,9 @@ with Path.home().joinpath('encoding').open('w') as handle:
     try:
         choose(window, picker, settings)
         until((root / "started").exists)
+        recording = window.process
+        assert not window.open_file(root / "Another scene.json")
+        assert recording is not None and window.process is recording
         with (root / "encoding").open() as handle:
 
             def exited():
@@ -468,6 +474,34 @@ def matched(root, window, player, pack, until, picker, studio):
         assert chosen.light == "Moonlight" and chosen.dim
         assert not chosen.audio and chosen.display == "Window" and not chosen.paused
         assert chosen.mix == initial.mix
+
+        def drop(*items):
+            files = studio["Gdk"].FileList.new_from_array(items)
+            return window.drop.emit("drop", files, 1.0, 1.0)
+
+        local = studio["Gio"].File.new_for_path(str(location))
+        assert not drop(local, local) and window.process is None
+        window.open_scene()
+        assert not drop(local) and window.process is None
+        _, cancellation, complete, request = picker.open.call_args.args
+        cancellation.cancel()
+        complete(picker, None, request)
+        assert not window.busy()
+        for invalid in (
+            studio["Gio"].File.new_for_uri("https://example.invalid/test.json"),
+            studio["Gio"].File.new_for_path(str(root / "still.png")),
+        ):
+            assert not drop(invalid) and window.process is None
+            assert window.get_visible_dialog().get_heading() == "Choose a local file"
+            assert not drop(local)
+            window.get_visible_dialog().force_close()
+            until(lambda: window.get_visible_dialog() is None)
+        window.seed.set_value(33)
+        assert drop(local) and not drop(local)
+        until(lambda: window.process is None)
+        assert window.get_mapped() and window.scene() == chosen
+        assert window.get_visible_dialog() is None and state.read_bytes() == saved
+        print("One dropped scene restores controls without starting a flight")
         window.pace.set_selected(1)
         load()
         assert window.scene().gentle and window.scene().fixed

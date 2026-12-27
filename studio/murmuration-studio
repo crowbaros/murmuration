@@ -14,6 +14,7 @@ gi.require_version("Adw", "1")
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from openings import SCENES
 from scene import (
     DISPLAYS,
     FLOCKS,
@@ -438,6 +439,9 @@ class Studio(Adw.ApplicationWindow):
         self.overlay = Adw.ToastOverlay(child=scroll)
         toolbar.set_content(self.overlay)
         self.set_content(toolbar)
+        self.drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        self.drop.connect("drop", self.drop_scene)
+        self.add_controller(self.drop)
         self.add_action_key("explore", "<Control>e", self.explore)
         self.add_action_key("watch", "<Control>Return", self.watch)
         self.add_action_key("save", "<Control>s", self.save)
@@ -739,12 +743,29 @@ class Studio(Adw.ApplicationWindow):
             scene.dim,
             scene.spectacles,
         )
+        if opening is None:
+            # Match the validated settings only. A renamed file still has
+            # its illustration and timing. A different seed gets neither.
+            opening = next((item for item in SCENES if item.scene == scene), None)
         self.illustrate(opening)
         if opening:
             self.keep_fixed, self.keep_natural = keep_fixed, keep_natural
         if kept or not opening:
             title = "Opened with your comfort settings" if kept else "Scene opened"
             self.overlay.add_toast(Adw.Toast(title=title))
+
+    def drop_scene(self, _, items, x, y):
+        files = items.get_files()
+        return len(files) == 1 and self.open_file(files[0].get_path())
+
+    def open_file(self, path):
+        if self.busy() or self.get_visible_dialog():
+            return False
+        if not path or Path(path).suffix.lower() != ".json":
+            self.message("Choose a local file", "Use a filename ending in .json on a local disk.")
+            return False
+        self.launch(["scene", "--replay", str(Path(path).absolute())])
+        return self.process is not None
 
     def open_scene(self):
         if self.busy():
@@ -868,14 +889,14 @@ class Studio(Adw.ApplicationWindow):
             if not error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
                 self.message("Could not choose a file", error.message)
             return
-        suffix = settings.suffix if settings else ".json"
+        if settings is None:
+            self.open_file(path)
+            return
+        suffix = settings.suffix
         if not path or Path(path).suffix.lower() != suffix:
             self.message(
                 "Choose a local file", f"Use a filename ending in {suffix} on a local disk."
             )
-            return
-        if settings is None:
-            self.launch(["scene", "--replay", path])
             return
         try:
             dest = Destination(settings, Path(path))
@@ -1066,6 +1087,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", default="fjord", help="native player executable")
     parser.add_argument("--pack", type=Path, help="override Fjord.pack beside the player")
+    parser.add_argument("scene", nargs="?", help="open a local scene without starting playback")
     options = parser.parse_args()
     app_id = "org.crowbaros.Murmuration.Studio"
     GLib.set_prgname(app_id)
@@ -1073,7 +1095,10 @@ def main():
 
     def activate(application):
         appearance(application.get_style_manager())
-        Studio(application, options).present()
+        window = Studio(application, options)
+        window.present()
+        if options.scene is not None:
+            window.open_file(Gio.File.new_for_commandline_arg(options.scene).get_path())
 
     app.connect("activate", activate)
     return app.run(None)

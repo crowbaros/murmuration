@@ -62,7 +62,9 @@ Try **Last light** in the gallery or [watch both films](../studies/fjord/native/
 
 Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick Changing or a steady front. With Automatic light, choose a starting light for replay or let a directed spectacle choose it. The file contains the flight settings and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
 
-Choose **Scene → Open scene** (**Ctrl+O**) to check the file and load the controls. Nothing starts until you press **Watch**. Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Adjust them before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
+Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Nothing starts until you press **Watch**.
+
+Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Adjust them before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
 ## Checks
 

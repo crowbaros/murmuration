@@ -2,7 +2,7 @@
 Name=Murmuration Studio
 Comment=Direct the flock and weather over the fjord
 Type=Application
-Exec=murmuration-studio
+Exec=murmuration-studio %f
 Icon=applications-multimedia
 Terminal=false
 Categories=AudioVideo;
