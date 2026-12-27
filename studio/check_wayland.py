@@ -753,6 +753,41 @@ def illustrated_controls(app, studio, options, until):
         window.destroy()
 
 
+def release_captures(window, until):
+    from snapshot import SnapshotDialog, dimensions
+
+    def discard_picture():
+        with (Path.home() / "sample.png").open("rb") as picture:
+            dialog = SnapshotDialog(window, picture, dimensions(picture))
+            dialog.present(window)
+            until(lambda: dialog.save.get_sensitive() and dialog.preview.texture)
+            refs = [
+                widget.weak_ref() for widget in (dialog, dialog.preview, dialog.preview.texture)
+            ]
+            dialog.discard.emit("clicked")
+            until(lambda: not window.get_visible_dialog() and picture.closed, 4)
+            return refs
+
+    def open_and_close(kind):
+        window.save(kind)
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.get_mapped() and dialog.get_width() > 0, 4)
+        dialog.offset.set_text("17:40.3")
+        refs = [
+            widget.weak_ref() for widget in (dialog, dialog.offset, dialog.save, dialog.preview)
+        ]
+        dialog.close()
+        until(lambda: not window.get_visible_dialog(), 4)
+        return refs
+
+    for kind in ("still", "clip"):
+        refs = open_and_close(kind)
+        until(lambda refs=refs: all(ref() is None for ref in refs), 4)
+    refs = discard_picture()
+    until(lambda: all(ref() is None for ref in refs), 4)
+    print("Closing a capture releases the time editor, picture and preview")
+
+
 def release_illustrations(window, until):
     from gallery import Cover
 
@@ -1369,9 +1404,34 @@ def preview_controls(app, studio, options, root, until, real):
             fields = dict(rows(controls))
             fields["Picture size"].set_selected(1)
             fields["Weather"].set_selected(1)
-            fields["Seconds into flight"].set_value(1.5)
+            offset = settings.offset
+            offset.set_text("20:00:00")
+            assert offset.seconds == 1200 and not offset.steps[1].get_sensitive()
+            offset.steps[-1].emit("clicked")
+            assert offset.get_text() == "19:59:29"
+            offset.steps[1].emit("clicked")
+            assert offset.get_text() == "20:00:00"
+            offset.set_text("20:00.1")
+            assert not settings.save.get_sensitive() and not settings.preview.get_sensitive()
+            assert "20:00" in settings.hint.get_text()
+            offset.set_text("17:40.3")
+            assert settings.save.get_sensitive() and settings.preview.get_sensitive()
+            assert offset.seconds == 1060.3
+            offset.set_text("0:00")
+            assert not offset.steps[-1].get_sensitive()
+            offset.grab_focus()
+            for text, key, expected in (("7:40:17", "Down", "7:40:16"), ("0:01.4", "Up", "0:01.5")):
+                offset.select_region(0, -1)
+                keys = subprocess.Popen(["wtype", "-s", "150", "-d", "25", text, "-k", key])
+                until(
+                    lambda keys=keys, offset=offset, expected=expected: (
+                        keys.poll() is not None and offset.get_text() == expected
+                    )
+                )
+                assert keys.returncode == 0
+            assert offset.seconds == 1.5
             if clip:
-                fields["Clip length in seconds"].set_value(1)
+                fields["Clip length (s)"].set_value(1)
             button = settings.preview
             assert button.get_label() == ("Preview first frame" if clip else "Preview still")
 
@@ -1385,10 +1445,37 @@ def preview_controls(app, studio, options, root, until, real):
                 return False
 
             until(preview_visible, timeout=3)
+            ok, hint = settings.hint.compute_bounds(settings)
+            assert ok and 0 < hint.get_height() and hint.get_y() >= 0
+            last = fields["Clip length (s)"] if clip else offset
+            ok, row = last.compute_bounds(settings)
+            assert ok and row.get_y() + row.get_height() <= hint.get_y()
+            assert hint.get_y() + hint.get_height() <= button.compute_bounds(settings)[1].get_y()
             with (
                 patch("scene.time", SimpleNamespace(time=lambda: EPOCH + 5376900)) as clock,
                 patch.object(window, "launch", wraps=window.launch) as launch,
             ):
+                if real.player and clip:
+                    offset.set_text("20:00")
+                    button.emit("clicked")
+                    _, pending = launch.call_args.args
+                    assert pending.request.offset == 1200
+
+                    def flying():
+                        bar = window.progress.get_extra_child()
+                        return isinstance(bar, Gtk.ProgressBar) and 0 < bar.get_fraction() < 1
+
+                    until(flying)
+                    window.progress.close()
+                    until(
+                        lambda settings=settings: (
+                            window.process is None and window.get_visible_dialog() == settings
+                        )
+                    )
+                    assert offset.get_text() == "20:00" and not pending.output.parent.exists()
+                    assert target.read_bytes() == b"before"
+                    offset.set_text("0:01.5")
+                    print("Cancelled a flight to 20:00 and kept the editor and previous file")
                 if not real.player:
                     for response in ("stall", "wrong"):
                         with patch.dict(os.environ, EXPORT_PREVIEW=response):
@@ -1401,7 +1488,7 @@ def preview_controls(app, studio, options, root, until, real):
                             assert error.get_heading() == "Could not finish"
                             error.force_close()
                         until(lambda settings=settings: window.get_visible_dialog() == settings)
-                        assert fields["Seconds into flight"].get_value() == 1.5
+                        assert offset.get_text() == "0:01.5" and offset.seconds == 1.5
                         assert target.read_bytes() == b"before"
                 for back in (True, False):
                     with patch.dict(os.environ, EXPORT_PREVIEW="ok"):
@@ -1451,7 +1538,7 @@ def preview_controls(app, studio, options, root, until, real):
                         until(preview_visible, timeout=3)
                         assert fields["Picture size"].get_selected() == 1
                         assert fields["Weather"].get_selected() == 1
-                        assert fields["Seconds into flight"].get_value() == 1.5
+                        assert offset.get_text() == "0:01.5" and offset.seconds == 1.5
                 assert first == image
                 count = launch.call_count
                 save(dialog, target.with_suffix(".txt"))
@@ -2235,6 +2322,7 @@ time.sleep(0.3)
         until(lambda: window.is_active() and window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
         release_illustrations(window, until)
+        release_captures(window, until)
         timer_controls(window, studio, until)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)

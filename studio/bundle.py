@@ -48,6 +48,10 @@ saving. Back keeps your settings and the same opening light.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
+For a later crossing, set Spectacles to None and choose Save still.
+Enter 17:40.3, then try Fixed camera for the same flight from shore.
+Choose any start through 20:00. Use 17:40:09 for steps of one frame
+with the up and down arrows. Each world second has 30 frames.
 Choose Set a timer beside Watch to return to Studio after 20 minutes.
 The timer keeps running while the picture is paused.
 Sound starts off. The fixed view and Gentle pace are under Playback

@@ -14,6 +14,8 @@ from scene import (
     available_spectacles,
     calendar_text,
     calendar_time,
+    capture_text,
+    capture_time,
     command,
     coordinates,
     highlight_sample,
@@ -731,7 +733,7 @@ class SceneTest(unittest.TestCase):
             quality="Balanced",
         )
         path = Path("/clips/The Fjord; $1.mp4")
-        for seconds, offset in ((1, 0), (12, 19.5), (30, 120)):
+        for seconds, offset in ((1, 0), (12, 19.5), (30, 120), (9, 1060.3), (1, 1200)):
             args = scene.clip(path, offset, seconds)
             self.assertEqual(args[0], "record")
             self.assertEqual(args[1:-6], scene.still("still.png", offset)[1:-2])
@@ -752,6 +754,53 @@ class SceneTest(unittest.TestCase):
         self.assertTrue({"--gentle", "--locked", "--natural"} <= set(args))
         self.assertNotIn("--cue", args)
 
+    def test_export_clock_and_seconds_reach_the_same_instant(self):
+        for text, seconds in (
+            (" 0:00 ", 0),
+            (".5", 0.5),
+            ("0:09,2", 9.2),
+            ("19.5", 19.5),
+            ("1:01.029", 61.029),
+            ("0:01:14", 44 / 30),
+            ("13:37", 817),
+            ("17:40.3", 1060.3),
+            ("1060,3", 1060.3),
+            ("07:40:16", 13816 / 30),
+            ("19:59:29", 35999 / 30),
+            ("19:59.999", 1199.999),
+            ("20:00:00", 1200),
+            ("1200", 1200),
+        ):
+            self.assertEqual(capture_time(text), seconds)
+            self.assertEqual(capture_time(capture_text(seconds)), seconds)
+        self.assertEqual(capture_text(60), "1:00")
+        self.assertEqual(capture_text(1060.3), "17:40.3")
+        self.assertEqual(capture_text(1060.3, frames=True), "17:40:09")
+        for text in (
+            "",
+            ".",
+            "-0.1",
+            "NaN",
+            "inf",
+            "1e2",
+            "20:00.001",
+            "1200.001",
+            "21:01",
+            "1:60",
+            "0:2",
+            "0:21:30",
+            "1:23.4:05",
+            "7:01:1",
+            "20:00:01",
+            "20:00:00:00",
+            "1:37:00.001",
+            "0:10;20",
+            "10.9999",
+            "1" * 10000,
+        ):
+            with self.subTest(text=text[:40]), self.assertRaises(ValueError):
+                capture_time(text)
+
     def test_only_bounded_captures_without_checkpoint_weather(self):
         with self.assertRaises(ValueError):
             Scene().clip("out.mp4", 0, 1)
@@ -759,7 +808,7 @@ class SceneTest(unittest.TestCase):
         for seconds in (0, -1, 31, 1.5, True, None):
             with self.assertRaises(ValueError):
                 scene.clip("out.mp4", 0, seconds)
-        for offset in (-0.1, 120.1, float("nan"), float("inf")):
+        for offset in (-0.1, 1200.001, float("nan"), float("inf")):
             with self.assertRaises(ValueError):
                 scene.clip("out.mp4", offset, 12)
             with self.assertRaises(ValueError):

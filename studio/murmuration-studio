@@ -13,10 +13,11 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
+
 from displays import ScreenDialog, connected
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 from openings import FIGURES, GALLERY
 from scene import (
     DISPLAYS,
@@ -40,7 +41,7 @@ from scene import (
     world_time,
 )
 from shortcuts import ShortcutDialog
-from snapshot import CaptureDialog, SnapshotDialog, dimensions, save_dialog, start_watch
+from snapshot import CaptureDialog, FlightTime, SnapshotDialog, dimensions, save_dialog, start_watch
 from viewfinder import FrameDialog, size_row
 
 PALETTE = b"""
@@ -61,7 +62,7 @@ window.studio {
 STYLE = (
     GALLERY_STYLE
     + b"""
-.directions list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
+.directions list.boxed-list > row, .capture-controls list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
 .opening-title { font-weight: 700; font-size: 1.7em; letter-spacing: -0.5px; }
@@ -73,6 +74,7 @@ STYLE = (
 .footer { padding: 12px 0 16px; }
 .watch > button { padding: 10px 12px; }
 .watch > menubutton > button { min-width: 26px; }
+.time-steps button { min-width: 30px; min-height: 30px; padding: 0; }
 .presets button { padding: 6px 8px; }
 .shortcut-tabs > button { min-width: 0; padding: 6px 10px; }
 """
@@ -1224,47 +1226,45 @@ class Studio(Adw.ApplicationWindow):
         controls = column(0)
         clip = kind == "clip"
         sizes = size_row(self.picture_size)
-        offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
-        offset.set_title("Seconds into flight")
-        if scene.rate < 1:
-            offset.set_subtitle(f"World seconds at {scene.rate:.0%} speed")
-        rows = [sizes, front, offset]
         if clip:
             start, seconds = scene.clip_timing(self.opening.second if self.opening else None)
-            offset.set_value(start)
+        else:
+            start = self.still_time(scene)
+        offset = FlightTime(start, scene.rate)
+        rows = [sizes, front, offset]
+        if clip:
             duration = Adw.SpinRow.new_with_range(1, 30, 1)
-            duration.set_title("Clip length in seconds")
+            duration.set_title("Clip length (s)")
             duration.set_value(seconds)
             rows.append(duration)
-        else:
-            offset.set_value(self.still_time(scene))
         group(controls, "", *rows)
-        dialog = CaptureDialog(clip, controls)
+        dialog = CaptureDialog(clip, controls, offset)
+        editor = dialog.weak_ref()
 
         def settings():
-            offset.update()
             if clip:
                 duration.update()
             return Export(
                 replace(scene, weather=choice(front)),
                 kind,
-                offset.get_value(),
+                offset.seconds,
                 int(duration.get_value()) if clip else 0,
                 PICTURE_SIZES[sizes.get_selected()],
             )
 
         def preview(*_):
             nonlocal scene
-            if self.busy():
+            if self.busy() or offset.seconds is None:
                 return
             held = scene.freeze_light()
             if held is not scene:
                 scene = held
-                dialog.hold_light()
+                editor().hold_light()
             request = settings()
 
             def accepted(target):
-                dialog.force_close()
+                if current := editor():
+                    current.force_close()
                 if clip:
                     self.export_to(request, target)
                 else:
@@ -1273,8 +1273,10 @@ class Studio(Adw.ApplicationWindow):
             self.render_frame(request, review=accepted)
 
         def save_as(*_):
+            if offset.seconds is None:
+                return
             request = settings()
-            dialog.close()
+            editor().close()
             self.pick(save_dialog(kind, request.suffix), request)
 
         dialog.preview.connect("clicked", preview)

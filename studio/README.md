@@ -154,7 +154,11 @@ Choose **Picture size** in either dialog. Landscape starts at 1920 × 1080. To w
 
 Studio keeps the last size you saved or applied in [Frame](#frame-a-fixed-view) for this session. The choice leaves live playback, F12 and shared scenes alone. A zoomed view uses the same relative position in each shape.
 
-Pick Changing or a steady front and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
+Pick Changing or a steady front. Choose a starting instant anywhere from **0:00** through **20:00**. Try **Long evening** in [Explore The Fjord](#explore-the-fjord) with **Spectacles → None**. Enter `17:40.3` to see a [bank of birds cross behind the gliding crow](../studies/fjord/trial/2026-12-27-crossings/README.md). Turn on **Fixed camera** to see the same instant from shore.
+
+Enter seconds (`1060.3`), minutes and seconds (`17:40.3`) or a timecode (`17:40:09`). All three reach the same picture. Use **↑** and **↓** or the **+** and **−** buttons to move by a tenth of a second. In a timecode they move one frame. Frames run from 00 through 29 in each **world** second, even when you slow the flight. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
+
+For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds steer from the opening to the selected instant before rendering begins. A late start or a dense flock can take time. Previewing and recording a clip each fly the approach.
 
 Choose **Preview still** or **Preview first frame** to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. On the first preview Studio holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
 
@@ -174,7 +178,7 @@ Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in ef
 
 ## Make a local review copy
 
-The [tested standalone player](../studies/fjord/native/evidence/pair/2026-12-27-idle.json) supports all twelve openings, nine spectacles and idle preview. See the [checks with the Void build](../studies/fjord/native/evidence/pair/2026-12-27-idle-void.md) for the tested revisions and archives.
+The [earlier standalone player](../studies/fjord/native/evidence/pair/2026-12-27-idle.json) supports all twelve openings, nine spectacles and idle preview. That version limits capture starts to 120 seconds. For the full twenty minutes, use a new build from this revision. See the [checks with the Void build](../studies/fjord/native/evidence/pair/2026-12-27-idle-void.md) for the tested revisions and archives.
 
 Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks that the player offers the mouse movement option for [idle preview](#preview-idle-playback). Older players can replay every opening and still lack that option.
 
@@ -192,13 +196,15 @@ Playback still needs the host libraries and driver listed above. The folder is f
 
 Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, retries after a failed F12 save, sound presets, missing audio service, window return and file handling. With grim available it also checks that a one-pixel checkerboard survives the 1:1 view at 200% scale.
 
-To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks a portrait preview, the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It also checks that F12 ends an idle preview silently without taking a picture or changing the next Watch settings. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
+To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It cancels a preview on the way to 20:00, checks a portrait preview, compares the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It also checks that F12 ends an idle preview silently without taking a picture or changing the next Watch settings. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
 With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. The same check renders the turn at all six sizes and reads back a second of video from each one. It checks that the same wingbeats match at quarter and full speed with one and three exposures. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
+
+For a longer check, run `python3 -B check_capture.py --long-evening --player "$PLAYER" --pack "$PACK"`. Two 640 × 360 flights steer through 20:00. The check compares stills at 17:40.3 and 20:00 and all 30 raw frames of two one-second clips, one at full speed and one at quarter speed starting at `7:40:16`. It skips the usual shorter checks.
 
 ## Artwork
 

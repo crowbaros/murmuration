@@ -12,6 +12,7 @@ from display_layout import Measurement, dimensions, selectable, validate
 
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
+MAX_OFFSET = 20 * 60
 LIGHT = {
     "Automatic": None,
     "Blue hour": 691,
@@ -97,6 +98,36 @@ def highlight_sample(rgb, percent):
             out[start + 1] = (g * gain + 32768) >> 16
             out[start + 2] = (b * gain + 32768) >> 16
     return bytes(out)
+
+
+def capture_time(text):
+    """Read world seconds, a clock or a 30 fps timecode from the export editor."""
+    text = text.strip().replace(",", ".")
+    if match := re.fullmatch(r"([0-9]{1,2}):([0-5][0-9]):([0-2][0-9])", text):
+        minutes, seconds, frame = map(int, match.groups())
+        value = ((minutes * 60 + seconds) * 30 + frame) / 30
+    elif re.fullmatch(r"[0-9]{1,2}:[0-5][0-9](?:\.[0-9]{1,3})?", text):
+        minutes, seconds = text.split(":")
+        whole, _, fraction = seconds.partition(".")
+        millis = int(fraction.ljust(3, "0"))
+        value = ((int(minutes) * 60 + int(whole)) * 1000 + millis) / 1000
+    elif re.fullmatch(r"(?:[0-9]{1,4}(?:\.[0-9]{1,3})?|\.[0-9]{1,3})", text):
+        value = float(text)
+    else:
+        raise ValueError("Enter seconds or a time like 0:19.5.")
+    if value > MAX_OFFSET:
+        raise ValueError("Choose a time up to 20:00.")
+    return value
+
+
+def capture_text(value, *, frames=False):
+    """Show the offset without rounding a 30 fps frame to the wrong instant."""
+    if frames or abs(value - round(value, 3)) > 1e-8:
+        minutes, remainder = divmod(round(value * 30), 60 * 30)
+        seconds, frame = divmod(remainder, 30)
+        return f"{minutes}:{seconds:02}:{frame:02}"
+    minutes, remainder = divmod(round(value * 1000), 60_000)
+    return f"{minutes}:{remainder / 1000:06.3f}".rstrip("0").rstrip(".")
 
 
 def world_time(text):
@@ -398,8 +429,8 @@ class Scene:
         return replace(self, fixed=True, framing=None, weather=front, paused=False, audio=False)
 
     def capture(self, offset, size=PICTURE_SIZES[0].dimensions):
-        if not 0 <= offset <= 120:
-            raise ValueError("Choose an offset from 0 to 120 seconds")
+        if not 0 <= offset <= MAX_OFFSET:
+            raise ValueError("Choose an offset from 0 to 1,200 seconds")
         return [
             *self.arguments(capture=True),
             "--at",

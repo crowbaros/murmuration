@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scene import PICTURE_SIZES, Framing, Scene, command, highlight_sample
+from scene import PICTURE_SIZES, Framing, Scene, capture_time, command, highlight_sample
 
 
 def pixels(path):
@@ -61,6 +61,52 @@ def check(player, pack, root, fixed):
     assert len(samples) == 3 * size
     assert samples[:size] == reference[0] and samples[-size:] == reference[19.5]
     print(f"{camera} camera scene reopens on the same turn")
+
+
+def check_long_evening(player, pack, root):
+    """Compare two late exports to a flight steered from zero through 20:00."""
+    from openings import SCENES
+
+    evening = next(item.scene for item in SCENES if item.name == "long-evening")
+    size = "640x360"
+    stride = 640 * 360 * 4
+
+    def run(args):
+        return subprocess.run(
+            command(player, pack, args), capture_output=True, check=True, timeout=600
+        )
+
+    # Use the world clock even at quarter speed. Each reference flight starts
+    # at zero, takes every steering step and draws only selected instants.
+    for scene, mark in (
+        (replace(evening, spectacles="None"), "17:40.3"),
+        (replace(evening, fixed=True, speed=25), "7:40:16"),
+    ):
+        start = capture_time(mark)
+        times = [0, 60, 120, *(start + i / 30 * scene.rate for i in range(30)), 1199, 1200]
+        samples = ",".join(map(str, times))
+        args = ["record", *scene.arguments(), "--size", size, "--sample-at", samples]
+        reference = run(args).stdout
+        assert len(reference) == len(times) * stride
+        print(f"Steered through 20:00 with {scene.spectacles} at {scene.speed}%")
+
+        # Stop before the encoder. A compressed film changes individual pixels.
+        clip = scene.clip(root / "turn.mp4", start, 1, size=size)
+        assert clip[-2] == "--mp4"
+        assert run(clip[:-2]).stdout == reference[3 * stride : -2 * stride], mark
+        print(f"All 30 clip frames from {mark} match the reference")
+
+        when, expected = (
+            ("20:00", reference[-stride:])
+            if scene.fixed
+            else (mark, reference[3 * stride : 4 * stride])
+        )
+        picture = root / f"{scene.speed}.png"
+        still = run(scene.still(picture, capture_time(when), size=size))
+        progress = re.findall(rb"(?m)^lead=(\d+) total=(\d+)$", still.stderr)
+        assert progress[0][0] == b"0" and progress[-1][0] == progress[-1][1]
+        assert pixels(picture) == expected, when
+        print(f"Still at {when} matches the reference")
 
 
 def check_picture_sizes(player, pack, root):
@@ -473,8 +519,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", type=Path, required=True)
     parser.add_argument("--pack", type=Path, required=True)
+    parser.add_argument(
+        "--long-evening",
+        action="store_true",
+        help="only compare late captures across twenty minutes",
+    )
     options = parser.parse_args()
     with TemporaryDirectory() as folder:
+        if options.long_evening:
+            check_long_evening(options.player, options.pack, Path(folder))
+            raise SystemExit(0)
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
             check_speed(options.player, options.pack, Path(folder), fixed)

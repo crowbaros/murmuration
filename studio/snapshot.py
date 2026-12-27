@@ -12,9 +12,23 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("GioUnix", "2.0")
 gi.require_version("Graphene", "1.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
+
 from display_layout import Box
 from display_layout import dimensions as pixel_label
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
+from scene import MAX_OFFSET, capture_text, capture_time
+
+
+def weak_callback(method):
+    """A child signal handler must not keep the whole editor and its parent alive."""
+    owner, callback = method.__self__.weak_ref(), method.__func__
+
+    def invoke(*args):
+        if widget := owner():
+            return callback(widget, *args)
+        return None
+
+    return invoke
 
 
 def start_watch(argv, flags, picture):
@@ -56,10 +70,76 @@ def dimensions(picture):
     return width, height
 
 
+class FlightTime(Adw.EntryRow):
+    """A world offset. Keep the original text while the user edits or previews."""
+
+    def __init__(self, seconds, rate):
+        title = "Time into flight" if rate == 1 else f"World time at {rate:.0%} speed"
+        super().__init__(title=title, activates_default=True)
+        self.set_input_hints(Gtk.InputHints.NO_SPELLCHECK)
+        self.set_text(capture_text(seconds))
+        self.steps = {}
+        buttons = Gtk.Box(
+            spacing=10, valign=Gtk.Align.CENTER, margin_end=2, css_classes=["time-steps"]
+        )
+        for delta, name in ((-1, "list-remove-symbolic"), (1, "list-add-symbolic")):
+            button = Gtk.Button(
+                child=Gtk.Image(icon_name=name, pixel_size=14), css_classes=["circular"]
+            )
+            button.connect("clicked", weak_callback(self.step), delta)
+            self.steps[delta] = button
+            buttons.append(button)
+        self.add_suffix(buttons)
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", weak_callback(self.key))
+        self.get_delegate().add_controller(keys)
+
+    def key(self, _, key, code, state):
+        if state & Gtk.accelerator_get_default_mod_mask():
+            return False
+        if key in (Gdk.KEY_Up, Gdk.KEY_Down):
+            self.step(None, 1 if key == Gdk.KEY_Up else -1)
+            return True
+        return False
+
+    def step(self, _, delta):
+        if self.seconds is None:
+            return
+        frames = self.get_text().count(":") == 2
+        step = 1 / 30 if frames else 0.1
+        target = max(0, min(MAX_OFFSET, self.seconds + delta * step))
+        self.set_text(capture_text(target, frames=frames))
+        self.set_position(-1)
+
+    def validate(self):
+        frames = self.get_text().count(":") == 2
+        try:
+            self.seconds = capture_time(self.get_text())
+            hint = (
+                "30 frames per world second · Up to 20:00"
+                if frames
+                else "Seconds, m:ss or m:ss:ff · Up to 20:00"
+            )
+            self.remove_css_class("error")
+        except ValueError as error:
+            self.seconds = None
+            hint = str(error)
+            self.add_css_class("error")
+        valid = self.seconds is not None
+        self.update_property([Gtk.AccessibleProperty.DESCRIPTION], [hint])
+        self.steps[-1].set_sensitive(valid and self.seconds > 0)
+        self.steps[1].set_sensitive(valid and self.seconds < MAX_OFFSET)
+        for delta, label in ((-1, "Earlier"), (1, "Later")):
+            unit = "one frame" if frames else "0.1 seconds"
+            self.steps[delta].set_tooltip_text(f"{label} by {unit}")
+        return hint
+
+
 class CaptureDialog(Adw.Dialog):
     """Keep both actions in reach while the picture settings scroll."""
 
-    def __init__(self, clip, controls):
+    def __init__(self, clip, controls, offset):
         title = "Record a clip" if clip else "Save a still"
         super().__init__(title=title, content_width=388)
         self.controls = controls
@@ -68,6 +148,7 @@ class CaptureDialog(Adw.Dialog):
         header = Adw.HeaderBar(title_widget=self.heading)
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
+        controls.add_css_class("capture-controls")
         controls.set_margin_start(14)
         controls.set_margin_end(14)
         controls.set_margin_top(4)
@@ -80,7 +161,7 @@ class CaptureDialog(Adw.Dialog):
             )
         )
         actions = Gtk.Box(
-            spacing=10, margin_top=8, margin_bottom=14, margin_start=14, margin_end=14
+            spacing=10, margin_top=8, margin_bottom=10, margin_start=14, margin_end=14
         )
         self.preview = Gtk.Button(
             label="Preview first frame" if clip else "Preview still", hexpand=True
@@ -88,9 +169,24 @@ class CaptureDialog(Adw.Dialog):
         actions.append(self.preview)
         self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], hexpand=True)
         actions.append(self.save)
-        toolbar.add_bottom_bar(actions)
+        footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.hint = Gtk.Label(xalign=0, wrap=True, margin_top=6, margin_start=20, margin_end=20)
+        footer.append(self.hint)
+        footer.append(actions)
+        toolbar.add_bottom_bar(footer)
         self.set_default_widget(self.save)
+        self.offset = offset
+        offset.connect("changed", weak_callback(self.check_time))
+        self.check_time(offset)
         self.set_child(toolbar)
+
+    def check_time(self, row):
+        hint = row.validate()
+        valid = row.seconds is not None
+        self.preview.set_sensitive(valid)
+        self.save.set_sensitive(valid)
+        self.hint.set_text(hint)
+        self.hint.set_css_classes(["caption", "dim-label" if valid else "error"])
 
     def hold_light(self):
         self.heading.set_subtitle(self.description + " · Opening light held")
@@ -111,9 +207,9 @@ class Photograph(Gtk.Widget):
         self.inspect = inspect
         self.texture = self.centre = self.origin = None
         drag = Gtk.GestureDrag()
-        drag.connect("drag-begin", self.begin)
-        drag.connect("drag-update", self.update)
-        drag.connect("drag-end", self.end)
+        drag.connect("drag-begin", weak_callback(self.begin))
+        drag.connect("drag-update", weak_callback(self.update))
+        drag.connect("drag-end", weak_callback(self.end))
         self.add_controller(drag)
 
     def do_realize(self):
@@ -212,14 +308,15 @@ class SnapshotDialog(Adw.Dialog):
         self.window = window
         self.picture = picture
         self.cancel = Gio.Cancellable()
-        self.connect("closed", self.release)
+        self.connect("closed", SnapshotDialog.release)
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
         self.discard = Gtk.Button(label="Back" if request else "Discard")
-        self.discard.connect("clicked", lambda *_: self.close())
+        dialog = self.weak_ref()
+        self.discard.connect("clicked", lambda *_: dialog().close())
         header.pack_start(self.discard)
         self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], sensitive=False)
-        self.save.connect("clicked", self.choose)
+        self.save.connect("clicked", weak_callback(self.choose))
         header.pack_end(self.save)
         toolbar.add_top_bar(header)
         body = Gtk.Box(
@@ -232,7 +329,9 @@ class SnapshotDialog(Adw.Dialog):
         )
         self.fitted = self.original = None
         self.preview = Photograph(
-            title if request else "The last picture from your flight", size, self.inspect
+            title if request else "The last picture from your flight",
+            size,
+            weak_callback(self.inspect),
         )
         body.append(self.preview)
         pixels = pixel_label(width, height)
@@ -240,21 +339,21 @@ class SnapshotDialog(Adw.Dialog):
         if request:
             self.caption = f"{pixels} · {request.scene.weather}"
             if self.clip:
-                self.caption += f"\nFrom {request.offset:g} s · {request.seconds} s clip"
+                self.caption += f"\nFrom {capture_text(request.offset)} · {request.seconds} s clip"
             else:
-                self.caption += f" · {request.offset:g} s"
+                self.caption += f" · {capture_text(request.offset)}"
         footer = Gtk.Box(spacing=8)
         self.note = Gtk.Label(
             label="Preparing picture…", wrap=True, xalign=0, hexpand=True, css_classes=["caption"]
         )
         footer.append(self.note)
         self.zoom = Gtk.Button(label="1:1", sensitive=False, width_request=54)
-        self.zoom.connect("clicked", lambda *_: self.inspect())
+        self.zoom.connect("clicked", lambda *_: dialog().inspect())
         footer.append(self.zoom)
         body.append(footer)
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        keys.connect("key-pressed", self.key)
+        keys.connect("key-pressed", weak_callback(self.key))
         self.add_controller(keys)
         toolbar.set_content(body)
         self.set_child(toolbar)
