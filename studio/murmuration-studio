@@ -3,7 +3,7 @@
 
 import argparse
 import re
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,12 +12,23 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
-from scene import DISPLAYS, FLOCKS, FRONTS, LIGHT, SPECTACLES, Scene, command
+from scene import (
+    DISPLAYS,
+    FLOCKS,
+    FRONTS,
+    LIGHT,
+    SPECTACLES,
+    Scene,
+    command,
+    world_time,
+)
 
 PALETTE = b"""
 window.studio {
   --window-bg-color: #121c25;
   --window-fg-color: #edf4f9;
+  --dialog-bg-color: #16232e;
+  --dialog-fg-color: var(--window-fg-color);
   --card-bg-color: #1e2c38;
   --card-fg-color: #edf4f9;
   --headerbar-bg-color: var(--window-bg-color);
@@ -100,6 +111,29 @@ def inset(child):
     )
 
 
+@dataclass(frozen=True)
+class Export:
+    scene: Scene
+    kind: str
+    offset: float = 0
+
+    @property
+    def suffix(self):
+        return {"still": ".png", "scene": ".json"}[self.kind]
+
+
+@dataclass
+class Destination:
+    request: Export
+    target: Path
+
+    def __post_init__(self):
+        self.folder = TemporaryDirectory(
+            prefix=f".fjord-{self.request.kind}-", dir=self.target.parent
+        )
+        self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
+
+
 class Studio(Adw.ApplicationWindow):
     def __init__(self, app, options):
         super().__init__(
@@ -126,20 +160,28 @@ class Studio(Adw.ApplicationWindow):
             action_name="win.keys",
         )
         shortcuts.update_property([Gtk.AccessibleProperty.LABEL], ["Keyboard shortcuts"])
-        header.pack_start(shortcuts)
+        files = Gio.Menu()
+        files.append("Open scene…", "win.open")
+        files.append("Save scene…", "win.share")
+        help_menu = Gio.Menu()
+        help_menu.append("Keyboard shortcuts", "win.keys")
+        files.append_section(None, help_menu)
+        header.pack_start(Gtk.MenuButton(label="Scene", menu_model=files))
+        header.pack_end(shortcuts)
         left = column(24)
         left.append(landscape())
         self.light = combo("Light", LIGHT)
+        self.inlet = Adw.EntryRow(title="Opening in world seconds", text="383600")
         self.weather = combo("Weather", ("Persistent", *FRONTS))
         self.seed = Adw.SpinRow.new_with_range(0, 2**32 - 1, 1)
         self.seed.set_title("Seed")
         self.seed.set_value(9801)
         self.paused = Adw.SwitchRow(title="Start paused", subtitle="Press Space to begin")
-        group(left, "Inlet", self.light, self.weather, self.seed, self.paused)
+        group(left, "Inlet", self.light, self.inlet, self.weather, self.seed, self.paused)
 
         right = column(24)
         self.spectacles = combo("Spectacles", SPECTACLES)
-        self.flock = combo("Live flock", [f"{n:,} birds" for n in FLOCKS], 1)
+        self.flock = combo("Live flock", [f"{n:,} birds" if n else "Off" for n in FLOCKS], 1)
         self.pace = combo("Pace", ["Normal", "Gentle"])
         group(right, "Flight", self.spectacles, self.flock, self.pace)
         self.display_mode = combo("Display", DISPLAYS)
@@ -177,8 +219,9 @@ class Studio(Adw.ApplicationWindow):
         )
         footer.append(watch)
         compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 740sp"))
-        small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 355sp"))
+        small = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 480sp"))
         small.add_setter(title, "title", "Studio")
+        small.add_setter(shortcuts, "visible", False)
         for breakpoint in (compact, small):
             breakpoint.add_setter(columns, "orientation", Gtk.Orientation.VERTICAL)
             breakpoint.add_setter(columns, "homogeneous", False)
@@ -187,11 +230,13 @@ class Studio(Adw.ApplicationWindow):
         toolbar = Adw.ToolbarView(top_bar_style=Adw.ToolbarStyle.FLAT)
         toolbar.add_top_bar(header)
         toolbar.add_bottom_bar(inset(footer))
-        toolbar.set_content(scroll)
-        self.overlay = Adw.ToastOverlay(child=toolbar)
-        self.set_content(self.overlay)
+        self.overlay = Adw.ToastOverlay(child=scroll)
+        toolbar.set_content(self.overlay)
+        self.set_content(toolbar)
         self.add_action_key("watch", "<Control>Return", self.watch)
         self.add_action_key("save", "<Control>s", self.save)
+        self.add_action_key("open", "<Control>o", self.open_scene)
+        self.add_action_key("share", "<Control><Shift>s", self.save_scene)
         self.add_action_key("keys", "F1", self.shortcuts)
         self.add_action_key("close", "<Control>q", self.close)
         self.connect("close-request", self.on_close)
@@ -214,7 +259,10 @@ class Studio(Adw.ApplicationWindow):
 
         def activate(*_):
             if not self.busy() and not self.get_visible_dialog():
-                callback()
+                try:
+                    callback()
+                except ValueError as error:
+                    self.message("Check the scene", str(error))
 
         action.connect("activate", activate)
         self.add_action(action)
@@ -225,6 +273,8 @@ class Studio(Adw.ApplicationWindow):
         keys = (
             ("Ctrl+Enter", "Watch"),
             ("Ctrl+S", "Save still"),
+            ("Ctrl+O", "Open scene"),
+            ("Ctrl+Shift+S", "Save scene"),
             ("Ctrl+Q", "Quit Studio"),
             ("", "While watching"),
             ("Space", "Pause or resume"),
@@ -258,6 +308,7 @@ class Studio(Adw.ApplicationWindow):
 
     def describe(self, *_):
         directed = SPECTACLES[choice(self.spectacles)]
+        self.inlet.set_visible(choice(self.light) == "Custom")
         self.light.set_subtitle(
             ("Chosen for the spectacle" if directed else "Follow the inlet clock")
             if self.light.get_selected() == 0
@@ -293,6 +344,7 @@ class Studio(Adw.ApplicationWindow):
         self.seed.update()
         return Scene(
             light=choice(self.light),
+            custom_time=world_time(self.inlet.get_text()) if self.inlet.get_visible() else None,
             weather=choice(self.weather),
             seed=int(self.seed.get_value()),
             flock=FLOCKS[self.flock.get_selected()],
@@ -310,22 +362,79 @@ class Studio(Adw.ApplicationWindow):
         state = Path(GLib.get_user_state_dir()) / "murmuration"
         self.launch([*self.scene().watch(state), "--stats"])
 
-    def save(self):
+    def apply_opening(self, scene):
+        # Leave sound, displays, quality and pause local. Keep stronger
+        # comfort choices visible on the controls before the next Watch.
+        gentle = self.pace.get_selected() == 1 or scene.gentle
+        fixed = self.fixed.get_active() or scene.fixed or gentle
+        dim = self.dim.get_active() or scene.dim
+        natural = gentle or choice(self.spectacles) == "None"
+        spectacle = "None" if natural else scene.spectacles
+        self.pace.set_selected(0)
+        self.seed.set_value(scene.seed)
+        self.flock.set_selected(FLOCKS.index(scene.flock))
+        self.light.set_selected(list(LIGHT).index(scene.light))
+        if scene.custom_time is not None:
+            self.inlet.set_text(str(scene.custom_time))
+        self.weather.set_selected(1 + FRONTS.index(scene.weather))
+        self.spectacles.set_selected(list(SPECTACLES).index(spectacle))
+        self.fixed.set_active(fixed)
+        self.dim.set_active(dim)
+        self.pace.set_selected(int(gentle))
+        kept = (gentle, fixed, dim, spectacle) != (
+            scene.gentle,
+            scene.fixed,
+            scene.dim,
+            scene.spectacles,
+        )
+        title = "Opened with your comfort settings" if kept else "Scene opened"
+        self.overlay.add_toast(Adw.Toast(title=title))
+
+    def open_scene(self):
+        if self.busy():
+            return
+        picker = Gtk.FileDialog(title="Open scene")
+        self.picking = Gio.Cancellable()
+        picker.open(self, self.picking, self.chosen, (self.picking, None))
+
+    def save_scene(self):
+        self.save("scene")
+
+    def save(self, kind="still"):
         scene = self.scene()
+        sharing = kind == "scene"
         dialog = Adw.AlertDialog(
-            heading="Save a still",
-            body="Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged.",
+            heading="Save a scene" if sharing else "Save a still",
+            body=(
+                "Keep this opening as a small JSON file. Sound, displays and weather history stay private."
+                if sharing
+                else "Render a 1920 × 1080 PNG with steady weather. Saved weather stays unchanged."
+            ),
         )
         front = combo(
             "Weather", FRONTS, FRONTS.index(scene.weather) if scene.weather in FRONTS else 3
         )
-        offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
-        offset.set_title("Seconds into flight")
-        offset.set_value(
-            {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(SPECTACLES[scene.spectacles], 0)
-        )
+        rows = [front]
+        light = None
+        if sharing:
+            if scene.light == "Automatic" and not SPECTACLES[scene.spectacles]:
+                # Never put the user's wall clock into a scene implicitly.
+                light = combo("Opening light", [name for name, t in LIGHT.items() if t is not None])
+                light.set_subtitle("Use a set time for replay")
+                rows.insert(0, light)
+        else:
+            offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
+            offset.set_title("Seconds into flight")
+            offset.set_value(
+                {"great": 9.6, "eclipse": 12.6, "passage": 10.4}.get(
+                    SPECTACLES[scene.spectacles], 0
+                )
+            )
+            if scene.gentle:
+                offset.set_subtitle("World seconds at Gentle pace")
+            rows.append(offset)
         controls = column(0)
-        group(controls, "", front, offset)
+        group(controls, "", *rows)
         dialog.set_extra_child(controls)
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("save", "Save As…")
@@ -333,16 +442,19 @@ class Studio(Adw.ApplicationWindow):
         dialog.set_default_response("save")
 
         def respond(_, response):
-            if response == "save":
+            if response != "save":
+                return
+            selected = replace(
+                scene, weather=choice(front), light=choice(light) if light else scene.light
+            )
+            if not sharing:
                 offset.update()
-                still = replace(scene, weather=choice(front))
-                picker = Gtk.FileDialog(title="Save still", initial_name="Fjord.png")
-                pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
-                directory = (
-                    pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
-                )
-                picker.set_initial_folder(Gio.File.new_for_path(directory))
-                self.pick(picker, (still, offset.get_value()))
+            request = Export(selected, kind, 0 if sharing else offset.get_value())
+            picker = Gtk.FileDialog(title=f"Save {kind}", initial_name="Fjord" + request.suffix)
+            pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+            directory = pictures if pictures and Path(pictures).is_dir() else GLib.get_home_dir()
+            picker.set_initial_folder(Gio.File.new_for_path(directory))
+            self.pick(picker, request)
 
         dialog.connect("response", respond)
         dialog.present(self)
@@ -361,48 +473,69 @@ class Studio(Adw.ApplicationWindow):
         if self.busy() or cancellation.is_cancelled():
             return
         try:
-            path = picker.save_finish(result).get_path()
+            finish = picker.open_finish if settings is None else picker.save_finish
+            path = finish(result).get_path()
         except GLib.Error as error:
             if not error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
                 self.message("Could not choose a file", error.message)
             return
-        if not path or Path(path).suffix.lower() != ".png":
-            self.message("Choose a local PNG", "Use a filename ending in .png on a local disk.")
+        suffix = settings.suffix if settings else ".json"
+        if not path or Path(path).suffix.lower() != suffix:
+            self.message(
+                "Choose a local file", f"Use a filename ending in {suffix} on a local disk."
+            )
             return
-        scene, offset = settings
+        if settings is None:
+            self.launch(["scene", "--replay", path])
+            return
         try:
-            folder = TemporaryDirectory(prefix=".fjord-still-", dir=Path(path).parent)
+            dest = Destination(settings, Path(path))
         except OSError as error:
-            self.message("Could not save still", str(error))
+            self.message(f"Could not save {settings.kind}", str(error))
             return
-        output = Path(folder.name) / "frame.png"
-        self.launch(scene.still(output, offset), (folder, output, Path(path)))
+        try:
+            if settings.kind == "scene":
+                args = settings.scene.opening()
+            else:
+                args = settings.scene.still(dest.output, settings.offset)
+        except ValueError as error:
+            dest.folder.cleanup()
+            self.message("Check the scene", str(error))
+            return
+        self.launch(args, dest)
 
     def launch(self, args, capture=None):
         if self.busy():
             if capture:
-                capture[0].cleanup()
+                capture.folder.cleanup()
             return
         argv = command(self.options.player, self.options.pack, args)
         try:
-            self.process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDERR_PIPE)
+            flags = Gio.SubprocessFlags.STDERR_PIPE
+            if args[0] == "scene":
+                flags |= Gio.SubprocessFlags.STDOUT_PIPE
+            self.process = Gio.Subprocess.new(argv, flags)
         except GLib.Error as error:
             if capture:
-                capture[0].cleanup()
+                capture.folder.cleanup()
             self.message(
                 "Could not start The Fjord", f"Check the player or use --player.\n\n{error.message}"
             )
             return
         self.cancelled = False
         self.progress = Adw.AlertDialog(
-            heading="Rendering still…" if capture else "Opening The Fjord…",
+            heading={
+                "scene": "Saving scene…" if capture else "Opening scene…",
+                "still": "Rendering still…",
+                "watch": "Opening The Fjord…",
+            }[args[0]],
             extra_child=Gtk.Spinner(spinning=True),
         )
         self.progress.add_response("cancel", "Cancel")
         self.progress.connect("response", self.cancel)
         self.progress.present(self)
-        if capture:
-            self.process.communicate_async(None, None, self.finished, capture)
+        if args[0] == "scene" or capture:
+            self.process.communicate_async(None, None, self.finished, (args[0], capture))
         else:
             self.diagnostics = b""
             self.read_status(self.process.get_stderr_pipe())
@@ -435,14 +568,15 @@ class Studio(Adw.ApplicationWindow):
             self.process.force_exit()
             self.progress = None
 
-    def finished(self, process, result, capture):
+    def finished(self, process, result, job):
+        kind, capture = job or ("watch", None)
         self.process = None
         progress, self.progress = self.progress, None
         if progress:
             progress.force_close()
         try:
-            if capture:
-                _, _, stderr = process.communicate_finish(result)
+            if job:
+                _, stdout, stderr = process.communicate_finish(result)
                 diagnostics = stderr.get_data()
             else:
                 process.wait_finish(result)
@@ -453,19 +587,29 @@ class Studio(Adw.ApplicationWindow):
             if not process.get_successful():
                 reason = (diagnostics or b"").decode(errors="replace").strip()[-480:]
                 self.message(
-                    "The Fjord stopped", reason or "Check the player, pack and Vulkan driver."
+                    "Could not read scene" if kind == "scene" else "The Fjord stopped",
+                    reason or "Check the player, pack and Vulkan driver.",
                 )
-            elif capture:
-                _, output, target = capture
-                output.replace(target)
-                self.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))
-        except (GLib.Error, OSError) as error:
+                return
+            if kind == "scene":
+                data = stdout.get_data()
+                opening = Scene.from_opening(data)
+                if not capture:
+                    self.apply_opening(opening)
+                    return
+                capture.output.write_bytes(data)
+            if capture:
+                capture.output.replace(capture.target)
+                self.overlay.add_toast(
+                    Adw.Toast(title=f"Saved {capture.target.name}", use_markup=False)
+                )
+        except (GLib.Error, OSError, ValueError) as error:
             if not self.cancelled:
                 self.present()
                 self.message("Could not finish", str(error))
         finally:
             if capture:
-                capture[0].cleanup()
+                capture.folder.cleanup()
 
 
 def main():

@@ -146,6 +146,17 @@ pub struct Schedule {
     pub light: std::collections::BTreeMap<String, f64>,
 }
 
+impl Schedule {
+    pub fn cue_moment(&self, cue: &str) -> Result<f64> {
+        ensure!(
+            self.cues.values().any(|name| name == cue),
+            "unknown cue {cue}, choose from {}",
+            self.cues.values().cloned().collect::<Vec<_>>().join(", ")
+        );
+        Ok(self.light.get(cue).copied().unwrap_or(691.))
+    }
+}
+
 impl World {
     pub fn schedule(&self) -> Result<Schedule> {
         self.0.with(|js| {

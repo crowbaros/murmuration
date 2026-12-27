@@ -164,12 +164,12 @@ See [the approach to The Great Crow, capture instructions, credits and twenty-mi
 
 As a figure takes shape the steering birds give way in small groups. Watch the lower edge of the flock as The Great Crow comes in from either shore. The birds nearest the incoming wing start to disappear first. Each bird keeps flying while hidden, and the leaders return first. The bank holds still with the others in The Stillness and disappears during The Last Bird.
 
-By default, the bank starts at the first sampled instant. The seed and count set the opening. `--at` alone chooses the inlet time and starts a fresh flock there. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Bookmarks and replay exclude `--flock`.
+By default, the bank starts at the first sampled instant. The seed and count set the opening. `--at` alone chooses the inlet time and starts a fresh flock there. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Study bookmarks exclude `--flock`. A [Studio scene](#share-a-flight) stores its own count.
 
-To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 120 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following turn from both cameras.
+To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 120 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following Last light turn from both cameras.
 
 ```sh
-./fjord still --moment 691 --seed 9801 --weather clearing --flock 2048 \
+./fjord still --moment 383600 --seed 9801 --weather clearing --flock 2048 \
   --natural --from-launch --at 19.5 --output Turn.png
 ```
 
@@ -274,6 +274,21 @@ Press **6** for a sunset on the world clock. A crow touches down at 00:10.17. Lo
 ```
 
 The last command puts a stationary camera beside the rock. Locking the moving view with **C** gives the wider inlet without the perch. **N** leaves the landing in the moving view and keeps the birds in ordinary flight. **M** holds a quiet, slower view over open water. For a browser, see [the flight controls](../FLIGHT.md#watch).
+
+### Share a flight
+
+Save a [Studio scene](../../../studio/README.md#share-an-opening) or use `scene` with a steady front and an explicit light or cue. It writes JSON to standard output. Reopen the same launch in a window or follow the birds to a still. Use a new file for the first command.
+
+```sh
+./fjord scene --weather clearing --moment 383600 --seed 9801 --natural --flock 2048 > Turn.json
+./fjord scene --replay Turn.json
+./fjord watch --replay Turn.json --paused
+./fjord still --replay Turn.json --from-launch --at 19.5 --locked --output Shore.png
+```
+
+The second command checks the file and prints the settings without opening a window or using Vulkan. Version 2 [scenes](src/opening.rs) carry the Fjord identifier, pack digest, flight digest, seed, opening world seconds, weather preset, steering count, cue and comfort choices. The flight digest covers the choreography, shaders, steering and weather presets. The file cannot choose a path, display, sound device or program. The reader accepts regular files up to 8 KiB and rejects unrecognized fields and incompatible content. A person supplying a custom time can choose a value that corresponds to a real date.
+
+The native player can direct any supported cue and steering count. Studio opens the choices available in its controls. A version 1 [study bookmark](#keep-a-moment) still describes a single submitted picture with its own framing.
 
 ### Keep a moment
 

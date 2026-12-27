@@ -1,14 +1,22 @@
 """Translate Studio choices into the native Fjord player's argument vector."""
 
+import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
-LIGHT = {"Automatic": None, "Blue hour": 691, "Sunset": 386529.55, "Moonlight": 7632}
+LIGHT = {
+    "Automatic": None,
+    "Blue hour": 691,
+    "Sunset": 386529.55,
+    "Moonlight": 7632,
+    "Last light": 383600,
+    "Custom": None,
+}
 FRONTS = ("Fair", "Mist", "Rain", "Clearing")
-FLOCKS = (1024, 2048, 4096, 8192)
+FLOCKS = (1024, 2048, 4096, 8192, 0)
 SPECTACLES = {
     "Occasional": None,
     "None": None,
@@ -17,6 +25,16 @@ SPECTACLES = {
     "The Passage": "passage",
 }
 DISPLAYS = {"Window": None, "Fullscreen": "--fullscreen", "Panorama": "--span"}
+
+
+def world_time(text):
+    try:
+        moment = float(text)
+        if abs(moment) < 1e10:
+            return moment
+    except (TypeError, ValueError, OverflowError):
+        pass
+    raise ValueError("Enter world seconds between −9,999,999,999 and 9,999,999,999.")
 
 
 def on_battery(supplies=Path("/sys/class/power_supply")):
@@ -39,6 +57,7 @@ def on_battery(supplies=Path("/sys/class/power_supply")):
 class Scene:
     seed: int = 9801
     light: str = "Automatic"
+    custom_time: float | None = None
     weather: str = "Persistent"
     flock: int = 2048
     spectacles: str = "Occasional"
@@ -66,7 +85,7 @@ class Scene:
             args.append("--locked")
         if self.dim:
             args.append("--dim")
-        moment = LIGHT[self.light]
+        moment = world_time(self.custom_time) if self.light == "Custom" else LIGHT[self.light]
         # Offline stills would otherwise start at the study's fixed blue hour.
         if still and moment is None and not cue:
             moment = (time.time() - EPOCH) * (0.48 if self.gentle else 1)
@@ -105,6 +124,49 @@ class Scene:
             "--output",
             str(output),
         ]
+
+    def opening(self):
+        """Export a chosen light. Never silently copy the computer's clock."""
+        if self.weather not in FRONTS:
+            raise ValueError("Choose steady weather for the scene.")
+        args = self.arguments()
+        if "--moment" not in args and "--cue" not in args:
+            raise ValueError("Choose an opening light for the scene.")
+        return ["scene", *args]
+
+    @classmethod
+    def from_opening(cls, data):
+        """Read the checked JSON returned by the local player, never a command line."""
+        try:
+            item = json.loads(data)
+            if item["version"] != 2 or item["world"] != "murmuration.fjord":
+                raise ValueError
+            moment = world_time(item["moment_s"])
+            light = next((name for name, t in LIGHT.items() if t == moment), "Custom")
+            front = item["weather"].capitalize()
+            if front not in FRONTS or item["flock"] not in FLOCKS:
+                raise ValueError
+            if item["natural"] or item["gentle"]:
+                spectacle = "None"
+            else:
+                spectacle = next(name for name, cue in SPECTACLES.items() if cue == item["cue"])
+            result = cls(
+                seed=item["seed"],
+                light=light,
+                custom_time=moment if light == "Custom" else None,
+                weather=front,
+                flock=item["flock"],
+                spectacles=spectacle,
+                fixed=item["locked"] or item["gentle"],
+                gentle=item["gentle"],
+                dim=item["dim"],
+            )
+            result.opening()
+            return result
+        except (AttributeError, KeyError, StopIteration, TypeError, ValueError) as error:
+            raise ValueError(
+                "Choose a Fjord scene with a supported flock, light and cue."
+            ) from error
 
 
 def command(player, pack, args):

@@ -3,7 +3,7 @@ use crate::{
     options::{Options, Task, epoch},
     world::{Scene, Schedule, Shot, World},
 };
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use std::time::Instant;
 
 pub struct Flight {
@@ -43,17 +43,7 @@ impl Flight {
             691.
         };
         if let Some(cue) = &options.cue {
-            ensure!(
-                schedule.cues.values().any(|c| c == cue),
-                "unknown cue {cue}, choose from {}",
-                schedule
-                    .cues
-                    .values()
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
-            moment = *schedule.light.get(cue).unwrap_or(&moment);
+            moment = schedule.cue_moment(cue)?;
         }
         moment = options.moment.unwrap_or(moment);
         let [width, height] = options.layout()?.size;

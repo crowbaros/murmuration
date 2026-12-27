@@ -5,6 +5,7 @@ mod desktop;
 mod flight;
 mod gpu;
 mod live;
+mod opening;
 mod options;
 mod pipeline;
 mod quality;
@@ -31,15 +32,18 @@ fn main() -> Result<()> {
     if desktop::cancelled(&options) {
         return Ok(());
     }
-    if let Some(file) = &options.replay {
-        bookmark::Bookmark::read(file, &pack.hash)?.restore(&mut options)?;
-    }
+    bookmark::restore(&mut options, &pack.hash)?;
     options.check()?;
     if options.task == Task::Inspect {
         println!("{}", pack.manifest);
         return Ok(());
     }
     let world = world::World::new(&pack)?;
+    if options.task == Task::Scene {
+        let opening = opening::Opening::new(&options, &pack.hash, &world.schedule()?)?;
+        println!("{}", serde_json::to_string_pretty(&opening)?);
+        return Ok(());
+    }
     if options.stats || options.task == Task::Bench {
         eprintln!(
             "content={} decoded_ms={:.2}",

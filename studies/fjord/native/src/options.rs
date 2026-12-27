@@ -20,6 +20,8 @@ pub enum Task {
     Track,
     #[value(help = "Print the checked content manifest")]
     Inspect,
+    #[value(help = "Write a replayable Fjord opening as JSON, or check one with --replay")]
+    Scene,
 }
 
 #[derive(Parser)]
@@ -42,7 +44,7 @@ pub struct Options {
         help = "Press H to keep the last submitted picture as a scene bookmark"
     )]
     pub bookmarks: Option<PathBuf>,
-    #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Return to a scene bookmark, optionally shifted in world seconds by --at")]
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Open a Studio scene or study bookmark, optionally shifted in world seconds by --at")]
     pub replay: Option<PathBuf>,
     #[arg(skip)]
     pub replay_time: Option<f64>,
@@ -229,9 +231,21 @@ impl Options {
             "--bookmarks requires an interactive window"
         );
         ensure!(
-            self.replay.is_none() || matches!(self.task, Task::Watch | Task::Still | Task::Record),
-            "--replay requires watch, still or record"
+            self.replay.is_none()
+                || matches!(
+                    self.task,
+                    Task::Watch | Task::Still | Task::Record | Task::Scene
+                ),
+            "--replay requires watch, still, record or scene"
         );
+        if self.task == Task::Scene {
+            ensure!(
+                self.at == 0.
+                    && self.weather.is_some()
+                    && (self.moment.is_some() || self.cue.is_some()),
+                "a Studio scene needs --weather and either --moment or --cue, at launch"
+            );
+        }
         if let Some(replay) = &self.replay {
             ensure!(
                 self.timings.as_ref() != Some(replay)

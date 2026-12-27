@@ -1,9 +1,10 @@
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from scene import EPOCH, Scene, command, on_battery
+from scene import EPOCH, Scene, command, on_battery, world_time
 
 
 def value(args, flag):
@@ -75,7 +76,7 @@ class SceneTest(unittest.TestCase):
         self.assertNotIn("--cue", gentle)
 
     def test_seed_and_live_flock(self):
-        for flock in (1024, 2048, 4096, 8192):
+        for flock in (0, 1024, 2048, 4096, 8192):
             for seed in (0, 2**32 - 1):
                 scene = Scene(seed=seed, flock=flock, weather="Clearing")
                 for args in (scene.watch("state"), scene.still("out.png", 0)):
@@ -84,6 +85,93 @@ class SceneTest(unittest.TestCase):
         for scene in (Scene(seed=-1), Scene(seed=2**32), Scene(flock=1030), Scene(flock=8193)):
             with self.assertRaises(ValueError):
                 scene.watch("state")
+
+    def test_scene_files_use_a_chosen_light_and_only_share_the_opening(self):
+        for scene in (Scene(weather="Fair"), Scene(light="Sunset")):
+            with self.assertRaises(ValueError):
+                scene.opening()
+        args = Scene(
+            light="Last light",
+            weather="Clearing",
+            seed=7,
+            flock=1024,
+            fixed=True,
+            dim=True,
+            spectacles="None",
+            audio=True,
+            paused=True,
+            display="Panorama",
+            quality="Eco",
+        ).opening()
+        self.assertEqual(
+            args,
+            [
+                "scene",
+                "--seed",
+                "7",
+                "--flock",
+                "1024",
+                "--natural",
+                "--locked",
+                "--dim",
+                "--moment",
+                "383600",
+                "--weather",
+                "clearing",
+            ],
+        )
+        directed = Scene(spectacles="The Eclipse", weather="Fair").opening()
+        self.assertEqual(value(directed, "--cue"), "eclipse")
+        self.assertNotIn("--moment", directed)
+
+    def test_manual_time_is_finite_and_shared_by_all_commands(self):
+        for invalid in ("nan", "-inf", "1e10", "-1e10", "", None):
+            with self.assertRaises(ValueError):
+                world_time(invalid)
+        scene = Scene(light="Custom", custom_time=world_time("-2.75"), weather="Fair")
+        for args in (scene.watch("state"), scene.still("out.png", 12), scene.opening()):
+            self.assertEqual(value(args, "--moment"), "-2.75")
+
+    def test_load_checked_scene_into_controls_without_enabling_playback(self):
+        data = {
+            "world": "murmuration.fjord",
+            "version": 2,
+            "seed": 22,
+            "weather": "mist",
+            "flock": 8192,
+            "moment_s": "7632",
+            "cue": "eclipse",
+            "locked": True,
+            "gentle": False,
+            "natural": False,
+            "dim": False,
+        }
+        scene = Scene.from_opening(json.dumps(data))
+        self.assertEqual(
+            scene,
+            Scene(
+                light="Moonlight",
+                seed=22,
+                weather="Mist",
+                flock=8192,
+                fixed=True,
+                spectacles="The Eclipse",
+            ),
+        )
+        custom = Scene.from_opening(json.dumps({**data, "cue": None, "moment_s": "12.875"}))
+        self.assertEqual(custom.light, "Custom")
+        self.assertEqual(custom.custom_time, 12.875)
+        self.assertEqual(custom.spectacles, "Occasional")
+        for key, invalid in (
+            ("version", 1),
+            ("cue", "unknown"),
+            ("weather", "persistent"),
+            ("moment_s", "NaN"),
+            ("seed", 2**32),
+            ("flock", 100000),
+        ):
+            with self.assertRaises(ValueError):
+                Scene.from_opening(json.dumps({**data, key: invalid}))
 
     def test_viewing_choices(self):
         for mode, flag in (

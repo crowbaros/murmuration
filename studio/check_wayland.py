@@ -71,7 +71,7 @@ def matched(root, window, player, pack, until, picker, studio):
         dialog.emit("response", "save")
         dialog.force_close()
         _, _, complete, request = picker.save.call_args.args
-        scene, offset = request[1]
+        scene, offset = request[1].scene, request[1].offset
         assert scene.weather == "Fair" and scene.spectacles == "The Eclipse"
         assert scene.flock == 8192
         assert offset == 12.6
@@ -107,6 +107,59 @@ def matched(root, window, player, pack, until, picker, studio):
     )
     assert reference.read_bytes() == data and state.read_bytes() == saved
     print("Native still matches the direct 1920 × 1080 render and leaves weather alone")
+
+    location = root / "Evening flight.json"
+    picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(location))
+    picker.open_finish.return_value = picker.save_finish.return_value
+    with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+        window.lookup_action("share").activate(None)
+        dialog = window.get_visible_dialog()
+        dialog.emit("response", "save")
+        dialog.force_close()
+        _, _, complete, request = picker.save.call_args.args
+        assert request[1].kind == "scene"
+        complete(picker, None, request)
+        until(lambda: window.process is None)
+        assert window.get_visible_dialog() is None
+        opening = json.loads(location.read_bytes())
+        assert opening["moment_s"] == "7632" and opening["cue"] == "eclipse"
+        assert opening["weather"] == "fair" and opening["flock"] == 8192
+        assert not opening.keys() & {"state", "audio", "display", "paused", "agent", "path"}
+        window.seed.set_value(1)
+        window.flock.set_selected(0)
+        window.weather.set_selected(0)
+        window.spectacles.set_selected(0)
+        window.dim.set_active(True)
+        window.audio.set_active(False)
+        window.display_mode.set_selected(0)
+
+        def load():
+            window.lookup_action("open").activate(None)
+            _, _, complete, request = picker.open.call_args.args
+            complete(picker, None, request)
+            until(lambda: window.process is None)
+
+        load()
+        assert window.get_visible_dialog() is None
+        chosen = window.scene()
+        assert chosen.seed == 9801 and chosen.flock == 8192
+        assert chosen.weather == "Fair" and chosen.spectacles == "The Eclipse"
+        assert chosen.light == "Moonlight" and chosen.dim
+        assert not chosen.audio and chosen.display == "Window" and not chosen.paused
+        window.pace.set_selected(1)
+        load()
+        assert window.scene().gentle and window.scene().fixed
+        assert window.scene().spectacles == "None"
+        before = window.scene()
+        for contents in (json.dumps({**opening, "pack": "other"}), "a" * 8193):
+            location.write_text(contents)
+            load()
+            assert window.get_visible_dialog().get_heading() == "Could not read scene"
+            assert window.scene() == before
+            window.get_visible_dialog().force_close()
+            until(lambda: window.get_visible_dialog() is None)
+        assert state.read_bytes() == saved and not list(root.glob(".fjord-scene-*"))
+    print("Scene round trip keeps local comfort and rejects mismatched or oversize files")
 
 
 def exercise(root, env, real):
@@ -206,7 +259,7 @@ time.sleep(0.3)
         path = root / "still.png"
         picker = Mock()
         picker.save_finish.return_value = Gio.File.new_for_path(str(path))
-        settings = studio["Scene"](weather="Fair"), 0
+        settings = studio["Export"](studio["Scene"](weather="Fair"), "still")
         with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
             window.save()
             dialog = window.get_visible_dialog()
@@ -217,7 +270,7 @@ time.sleep(0.3)
             directory = Path(picker.set_initial_folder.call_args.args[0].get_path())
             assert directory == root
             _, cancellation, complete, options_for_still = picker.save.call_args.args
-            scene, offset = options_for_still[1]
+            scene, offset = options_for_still[1].scene, options_for_still[1].offset
             assert scene.weather == "Clearing" and offset == 12.6
             window.lookup_action("watch").activate(None)
             assert window.process is None, "A second action took the open picker's place"
@@ -253,10 +306,10 @@ time.sleep(0.3)
         failed.communicate_finish.side_effect = OSError("Interrupted response")
         window.process = failed
         window.progress = spinner = Mock()
-        staging = TemporaryDirectory(dir=root)
-        window.finished(failed, None, (staging, Path(staging.name) / "frame.png", path))
+        staging = studio["Destination"](settings, path)
+        window.finished(failed, None, ("still", staging))
         spinner.force_close.assert_called_once()
-        assert not Path(staging.name).exists() and not window.progress
+        assert not Path(staging.folder.name).exists() and not window.progress
         assert window.get_visible_dialog().get_heading() == "Could not finish"
         assert path.read_bytes() == b"old"
         window.get_visible_dialog().force_close()

@@ -36,7 +36,7 @@ pub struct Bookmark {
     single_sample: bool,
 }
 
-fn scene() -> &'static str {
+pub fn scene() -> &'static str {
     static DIGEST: OnceLock<String> = OnceLock::new();
     DIGEST.get_or_init(|| {
         let mut hash = Sha256::new();
@@ -47,6 +47,34 @@ fn scene() -> &'static str {
         }
         format!("{:x}", hash.finalize())
     })
+}
+
+/// Study bookmarks describe a particular view. Studio scenes describe a
+/// fresh launch. Give both the same bounded, local-only input path.
+pub fn restore(options: &mut Options, pack: &str) -> Result<()> {
+    let Some(path) = &options.replay else {
+        return Ok(());
+    };
+    let file = File::options()
+        .read(true)
+        .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
+        .open(path)
+        .context("opening scene file")?;
+    ensure!(file.metadata()?.is_file(), "expected a regular scene file");
+    let mut bytes = Vec::new();
+    file.take(8193).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= 8192, "scene exceeds 8 KiB");
+    #[derive(Deserialize)]
+    struct Header {
+        version: u8,
+    }
+    let header: Header = serde_json::from_slice(&bytes).context("reading scene version")?;
+    match header.version {
+        2 => crate::opening::Opening::decode(&bytes, pack)?.restore(options),
+        1 if options.task == Task::Scene => bail!("choose a Studio scene to open in Studio"),
+        1 => Bookmark::decode(&bytes, pack)?.restore(options),
+        _ => bail!("unknown scene version"),
+    }
 }
 
 impl Bookmark {
@@ -94,14 +122,6 @@ impl Bookmark {
             return Ok(name);
         }
         bail!("Too many bookmarks at the same instant")
-    }
-
-    pub fn read(path: &Path, pack: &str) -> Result<Self> {
-        let file = File::open(path).context("opening scene bookmark")?;
-        ensure!(file.metadata()?.is_file(), "expected a scene bookmark file");
-        let mut bytes = Vec::new();
-        file.take(8193).read_to_end(&mut bytes)?;
-        Self::decode(&bytes, pack)
     }
 
     fn decode(bytes: &[u8], pack: &str) -> Result<Self> {

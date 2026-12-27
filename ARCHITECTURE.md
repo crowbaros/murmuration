@@ -19,7 +19,7 @@ The [15 December comparison](studies/fjord/trial/2026-12-15/README.md) and [16â€
 | CrowbarOS | Installation, idle policy, accessibility settings, power, Agent consent, authentication and the return to the desktop |
 | Other Wayland desktops | Their own activation, idle and lock policy. Standalone playback works independently of a desktop adapter. |
 
-[Studio](studio/README.md) is a separate Python 3 launcher using PyGObject, GTK 4.16+ and libadwaita 1.6+. It directs one native player through the command-line options for `watch` and `still`. It keeps Cancel available until `--stats` reports the first frame submission. Rendering belongs to the player. Authentication, locking and idle policy stay with the desktop.
+[Studio](studio/README.md) is a separate Python 3 launcher using PyGObject, GTK 4.16+ and libadwaita 1.6+. It directs one native player through the command-line options for `watch`, `still` and `scene`. It keeps Cancel available until `--stats` reports the first frame submission. Rendering belongs to the player. Authentication, locking and idle policy stay with the desktop.
 
 Murmuration runs as an ordinary client. The simulation must have a useful standalone entry point and a repeatable benchmark without a running CrowbarOS session. Keep desktop policy outside the engine. Keep graphics libraries out of Fulcrum.
 
@@ -139,7 +139,7 @@ Drive environmental layers and musical cues from time, distance and selected flo
 
 The [native Fjord player](studies/fjord/native/README.md#listen-from-shore) offers environmental sound only during interactive playback. The player publishes one set of controls per submitted scene. A separate worker synthesizes stereo audio and owns the optional PipeWire playback process. Rendering never waits for an audio write. On Linux the helper exits with the player even if no device connects.
 
-A shareable scene records the world and asset versions, seed, starting state, relative timeline, camera, preferences relevant to the shot and any directed events. Replay the composition and beats within documented tolerances. Exact pixels across GPU families are a separate question. Offer a still or video when exact appearance matters. Capture only Murmuration's own render targets in Studio. Omit private coordinates, machine identifiers, personal paths, desktop imagery and Agent state.
+A [Studio scene](studies/fjord/native/README.md#share-a-flight) records the world and content versions, seed, steady weather, opening time, flock size, camera, comfort choices and any directed cue. The player checks the file and returns canonical settings to Studio before any controls change. The recipient chooses the display and sound locally. Replay the composition and beats within documented tolerances. Exact pixels across GPU families are a separate question. Offer a still or video when exact appearance matters. Capture only Murmuration's own render targets in Studio. Omit private coordinates, machine identifiers, personal paths, desktop imagery and Agent state.
 
 For a [Studio capture](studio/README.md), the offset is measured in world seconds from the opening. The [player](studies/fjord/native/src/flight.rs) samples the opening on the birdsâ€™ clock, including the first shutter exposure and any suspension during The Stillness. It then integrates the same wind, steering, roll and wingbeats as a continuous recording. The lead-in is limited to two minutes and only available offline. Ordinary playback still starts with a fresh bank.
 

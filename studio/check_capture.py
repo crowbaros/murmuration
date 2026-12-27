@@ -16,13 +16,11 @@ def pixels(path):
 
 
 def check(player, pack, root, fixed):
-    scene = Scene(light="Blue hour", weather="Clearing", spectacles="None", fixed=fixed)
+    scene = Scene(light="Last light", weather="Clearing", spectacles="None", fixed=fixed)
     camera = "fixed" if fixed else "moving"
     # At 2 fps frame 39 is exactly 19.5 seconds. The offline player still
     # steers at 60 Hz. Read one picture at a time, before any video encoding.
-    args = [
-        "record", *scene.arguments(), "--size", "1920x1080", "--fps", "2", "--frames", "40"
-    ]
+    args = ["record", *scene.arguments(), "--size", "1920x1080", "--fps", "2", "--frames", "40"]
     reference = {}
     with subprocess.Popen(command(player, pack, args), stdout=subprocess.PIPE) as flight:
         for index in range(40):
@@ -34,9 +32,7 @@ def check(player, pack, root, fixed):
 
     for offset, expected in reference.items():
         target = root / f"{camera}-{offset}.png"
-        subprocess.run(
-            command(player, pack, scene.still(target, offset)), check=True, timeout=120
-        )
+        subprocess.run(command(player, pack, scene.still(target, offset)), check=True, timeout=120)
         assert pixels(target) == expected, f"{camera} camera differs at {offset} s"
         print(f"{camera} camera at {offset} s matches continuous flight")
 

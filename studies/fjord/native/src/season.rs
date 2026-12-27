@@ -8,9 +8,10 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
-const WORLD: &str = "murmuration.fjord";
+pub const WORLD: &str = "murmuration.fjord";
 
-#[derive(Clone, Copy, clap::ValueEnum)]
+#[derive(Clone, Copy, clap::ValueEnum, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Front {
     Fair,
     Mist,
