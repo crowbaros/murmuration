@@ -84,6 +84,8 @@ For example, put a 480 mm wide landscape screen 40 mm below the top of a 200 mm 
 | Landscape | 480 | 0 | 40 |
 | Portrait | 200 | 500 | 0 |
 
+Watch [the crossing from shore](../studies/fjord/native/evidence/flight/2026-12-27-measured/shore.mp4) or [follow the turn](../studies/fjord/native/evidence/flight/2026-12-27-measured/moving.mp4). The [two offline films](../studies/fjord/native/evidence/flight/2026-12-27-measured/README.md) show this layout with the gap left black.
+
 Check the outline and the calculated height for each screen. Overlapping pictures need another measurement. Choose **Done** to see the result on the map, then **Apply**. To go back to desktop positions, use the arrow beside **Measure…** and choose **Apply**. These settings stay in this Studio session. Moving an image on the map leaves the desktop itself alone.
 
 Measure requires two to eight named screens with reported sizes. If a checked screen is new or has changed shape, the [player](../studies/fjord/native/README.md#measure-a-flat-panorama) uses the desktop layout for the whole view. It returns to your measurements when the checked screens fit again. An unmeasured screen left black can still be selected in the list. Check the fit again after moving a screen. Curved and angled arrangements are approximate.
