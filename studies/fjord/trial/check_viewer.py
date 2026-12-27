@@ -16,8 +16,24 @@ SAMPLES = HERE.parent / "native/evidence/flight/2026-12-27-evening"
 VIEWS = ("open-shore", "open-moving", "evening-shore", "evening-moving")
 SHORT = (0, 37, 186, 330, 359)
 PASSAGES = tuple(t * 30 for t in (180, 360, 540, 780, 960))
+CROSSINGS = (1680, 13816, 24510, 28359, 31809)
 LONG = tuple(
-    sorted((0, 1710, 7304, 13707, 17100, 20472, 24660, 28317, 34634, 35999, *PASSAGES))
+    sorted(
+        (
+            0,
+            1710,
+            7304,
+            13707,
+            17100,
+            20472,
+            24660,
+            28317,
+            34634,
+            35999,
+            *PASSAGES,
+            *CROSSINGS,
+        )
+    )
 )
 
 
@@ -147,16 +163,18 @@ def compare(folder, frames):
                 assert player.get("chapter") == chapter
             player.send("keypress", "c", restart=True)
             player.send("keypress", "s", restart=True)
-            for key, stops in (
-                ("r", (*PASSAGES, PASSAGES[0])),
-                ("R", reversed(PASSAGES)),
-            ):
-                for frame in stops:
-                    player.send("keypress", key, restart=True)
-                    assert player.picture(frame) == expected["evening-moving", frame]
-            print(
-                "Quiet passages match in both directions on the moving, scheduled view"
-            )
+            for key, stops in (("r", PASSAGES), ("b", CROSSINGS)):
+                player.send("seek", 0, "absolute+exact", restart=True)
+                for button, targets in (
+                    (key, (*stops, stops[0])),
+                    (key.upper(), reversed(stops)),
+                ):
+                    for frame in targets:
+                        player.send("keypress", button, restart=True)
+                        assert (
+                            player.picture(frame) == expected["evening-moving", frame]
+                        )
+                print(f"{key.upper()} stops match in both directions including wrap")
             player.send("keypress", "s", restart=True)
             player.send("keypress", "c", restart=True)
         player.send("keypress", "SPACE")

@@ -147,6 +147,8 @@ With all four recordings together and mpv with Lua support, run `./review_visit 
 
 Press **R** or **Shift+R** in the full recordings to move forward or back among [five quieter passages](2026-12-27-quiet/README.md) without changing the view. Press **R** twice from the opening for the birds over the snow. See how much of that flight you can follow with each camera.
 
+Press **B** or **Shift+B** to compare [five busy crossings](2026-12-27-crossings/README.md). From the opening, press **Shift+B** and **C** for a crow gliding in front of the bank at 17:40.3. The same flock occupies a much smaller patch of sky from shore.
+
 Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
 
 ### How much the flock moves between pictures
