@@ -20,6 +20,8 @@ Press **Ctrl+E** or click the grid on the picture to [browse six openings](scene
 
 In **Long evening**, leave Spectacles on **Occasional** for The Passage about a minute in and The Great Crow after eleven minutes. Choose **None** to watch the same twenty minutes without the reveals. The flight keeps going. You can also [compare all four recorded views](../studies/fjord/trial/README.md#watch-twenty-minutes-from-either-camera).
 
+For [The Eclipse](../studies/fjord/native/evidence/flight/2026-12-27-inlet/README.md), choose **Custom** light, **170264** world seconds, **Changing** weather and **Occasional** spectacles. The birds close over the Moon about fifteen seconds in. Compare the same view in **June morning**, when the Moon is barely visible in daylight.
+
 The illustration shows the original direction at the time printed below its title. Your own comfort choices still apply when you browse. For example, turning on **Fixed camera** keeps the camera still in every opening. Switching from June morning to Squall alone leaves the camera free to follow the bird. Sound, display, quality and Start paused stay as you set them.
 
 **Save still** and **Frame** start at the illustrated time. **Record clip** starts up to six seconds earlier in the default twelve-second clip, allowing for the slower clock at Gentle pace. Edit the timing before saving. The pictures are illustrations of the original settings. Changes to the camera, pace, light or spectacles can change the view.
