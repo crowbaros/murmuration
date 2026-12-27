@@ -57,10 +57,11 @@ impl Flight {
             height,
             moment,
             time: options.replay_time.unwrap_or(moment) + options.at,
-            cue: options.cue.clone(),
+            cue: options.allowed_cue(),
             seed: options.seed,
             locked: options.locked,
             natural: options.natural,
+            exclude: options.exclude.clone(),
             reduced: options.gentle,
             dim: options.dim,
             wall: None,
@@ -204,6 +205,9 @@ impl Flight {
                 let Some(cue) = self.schedule.cues.get(&key) else {
                     return false;
                 };
+                if crate::world::Spectacle::excluded(cue, &self.shot.exclude) {
+                    return false;
+                }
                 self.shot.cue = Some(cue.clone());
                 self.shot.moment = *self.schedule.light.get(cue).unwrap_or(&691.);
                 self.shot.time = self.shot.moment;
@@ -229,6 +233,78 @@ fn rate(gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn excluded_cues_and_their_shortcuts_leave_the_clock_and_flight_alone() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let options = Options::try_parse_from([
+            "fjord",
+            "watch",
+            "--cue",
+            "encounter",
+            "--paused",
+            "--moment",
+            "165900",
+            "--exclude",
+            "great,passage,awakening,last,still,leviathan,inversion,plume",
+        ])
+        .unwrap();
+        options.check().unwrap();
+        let mut flight = Flight::new(&options, &world, 8192).unwrap();
+        assert!(flight.shot.cue.is_none());
+        for key in "1gpo456btkiv".chars() {
+            assert!(!flight.handle(key), "key {key}");
+            assert!(flight.paused && flight.shot.cue.is_none());
+            assert_eq!(flight.shot.time, 165900.);
+        }
+        for key in ['n', 'm', 'n', 'm'] {
+            assert!(flight.handle(key));
+            assert!(!flight.handle('p'));
+        }
+        assert!(flight.handle('e'));
+        assert_eq!(flight.shot.cue.as_deref(), Some("eclipse"));
+        assert!(!flight.handle('p'));
+        assert_eq!(flight.shot.cue.as_deref(), Some("eclipse"));
+        assert!(flight.handle('w'));
+    }
+
+    #[test]
+    fn excluding_the_stillness_releases_the_steering_clock_without_losing_the_passage() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let run = |args: &[&str]| {
+            let options = Options::try_parse_from(
+                ["fjord", "record", "--moment", "166355", "--flock", "64"]
+                    .into_iter()
+                    .chain(args.iter().copied()),
+            )
+            .unwrap();
+            let mut flight = Flight::new(&options, &world, 8192).unwrap();
+            let mut clocks = vec![];
+            for frame in 0..=180 {
+                let request = flight.capture(&options, frame, 0);
+                let scene = flight.scene(&world, &request).unwrap();
+                clocks.push(scene.air_time);
+            }
+            (clocks, flight.instances().to_vec())
+        };
+        let skipped = run(&["--exclude", "still"]);
+        assert_eq!(skipped, run(&["--natural"]));
+        assert_ne!(skipped.0, run(&["--exclude", "passage"]).0);
+        let options = Options::try_parse_from([
+            "fjord",
+            "record",
+            "--moment",
+            "165900",
+            "--at",
+            "57",
+            "--exclude",
+            "still",
+        ])
+        .unwrap();
+        let flight = Flight::new(&options, &world, 8192).unwrap();
+        let scene = world.scene(&flight.shot).unwrap();
+        assert!(scene.common["uShaft"][1].as_f64().unwrap() > 0.1);
+    }
 
     #[test]
     fn calendar_launches_share_a_date_across_paces_and_return_to_the_current_sky() {

@@ -87,6 +87,72 @@ test('reduced motion and ordinary flight exclude choreography', () => {
   }
 })
 
+const figures = [
+  'great',
+  'plume',
+  'passage',
+  'still',
+  'eclipse',
+  'inversion',
+  'leviathan',
+  'awakening',
+]
+const all = [...figures, 'last']
+
+test('skipping one formation leaves an ordinary bank and does not reschedule the others', () => {
+  for (const [index, name] of figures.entries()) {
+    const { at } = anchors.find((e) => e.motif === name && !e.watch?.last)
+    const full = live(at)
+    assert.ok(
+      full.flocks.some((band) => band.uWind[1] === index + 1),
+      name
+    )
+    for (const locked of [false, true]) {
+      const chosen = live(at, { locked, exclude: [name] })
+      const ordinary = live(at, { locked, natural: true })
+      for (const key of ['common', 'flocks', 'passes', 'gate', 'hold'])
+        assert.deepEqual(chosen[key], ordinary[key], name + ' left ' + key)
+      assert.ok(chosen.events.every((e) => e.motif !== name))
+      for (const e of live(at, { locked }).events) {
+        if (e.motif !== name)
+          assert.deepEqual(
+            chosen.events.find((other) => other.seed === e.seed),
+            e
+          )
+      }
+    }
+    // A private setting must never change the cached schedule.
+    assert.deepEqual(live(at), full)
+  }
+})
+
+test('the Last Bird and a nearby Leviathan can each leave the other intact', () => {
+  const { at, watch } = anchors.find((e) => e.motif === 'leviathan' && e.watch?.last)
+  assert.equal(live(watch.at).common.uSilence, 1)
+  const withoutExit = live(watch.at, { exclude: ['last'] })
+  assert.equal(withoutExit.common.uSilence, 0)
+  assert.equal(withoutExit.visit, null)
+  assert.ok(withoutExit.flocks.length > 0)
+  assert.equal(live(watch.at, { exclude: ['leviathan'] }).common.uSilence, 1)
+  assert.deepEqual(live(at, { exclude: ['last'] }).common, live(at).common)
+})
+
+test('an excluded cue leaves no lens, clock, follow-up pass or reservation behind', () => {
+  for (const name of [...all, 'encounter', 'gaze', 'answer', 'catchlight']) {
+    const start = name === 'answer' ? 1810528 : 386529.55
+    const cue = screening(name, start, 9801)
+    const exclude = [cue.observe ? 'awakening' : name === 'encounter' ? 'great' : name]
+    for (const time of [0, 9.6, 21, 30.8, 34.3, 77.71, 140]) {
+      for (const mode of [{}, { locked: true }, { reduced: true }]) {
+        const options = { ...mode, exclude }
+        assert.deepEqual(live(start + time, { ...options, cue }), live(start + time, options))
+      }
+    }
+  }
+  for (let s = 0; s < 1200; s += 4.75)
+    assert.deepEqual(live(165900 + s, { exclude: all }), live(165900 + s, { natural: true }))
+})
+
 test('the Passage keeps the Moon and low flight in view as the corridor closes', () => {
   for (const width of [608, 1080, 1440, 1920, 3840, 5760]) {
     let previous

@@ -215,6 +215,10 @@ Add `--poses` to either survey to [compare a whole flight](evidence/steering/202
 
 Start with `./fjord watch --moment 165900 --seed 9801 --flock 2048`. For the same twenty minutes with the spectacles switched off, add `--natural`. The banks still turn and the Witness can glide past. Visitors tied to a formation leave with it. The Last Bird no longer empties the inlet. Press **N** during playback to switch between the two. During a directed spectacle, switching to ordinary flight cuts straight to the inlet schedule. Switching back restores the cue at its current time.
 
+To keep the Great Crow but skip the corridor of birds and the suspended flock, add `--exclude passage,still`. The banks turn normally at those times. The other opportunities keep their places. Choose any combination of `great`, `eclipse`, `passage`, `plume` (The Feather), `still`, `inversion`, `leviathan`, `awakening` and `last`. Omit spaces and use each name once.
+
+Exclusions stay in effect through **N**, Gentle, camera changes and shortcuts. Skipping the Great Crow also skips Encounter. Skipping the Awakening covers Gaze, Catchlight and Answer. An excluded opening cue keeps its starting light and leaves the flight undirected. This setting applies to standalone playback and capture. The desktop v1 protocol still has a single switch for all spectacles.
+
 In the first minute the camera looks across the Divide. Watch the high flock cross the Moon as another bank turns below it. On the descent, the snow ridge comes back into view through breaks in the cloud. In daylight the camera leaves room for the cloud bank below the peaks. The fixed camera stays at the inlet.
 
 In [the moonlit turn](evidence/flight/2026-12-20/README.md), watch the two cameras part company after 08:14. Press **C** to stay with the flock while the moving camera follows the Moon. At 14:36, watch birds climb over the gap between the ridges. [Measure the same flights live](../trial/README.md#measure-the-filmed-flights).
@@ -323,6 +327,8 @@ Save a [Studio scene](../../../studio/README.md#share-an-opening) or use `scene`
 The second command checks the file and prints the settings without opening a window or using Vulkan. Version 2 [scenes](src/opening.rs) carry the Fjord identifier, pack digest, flight digest, seed, opening world seconds, weather preset, steering count, cue and comfort choices. The flight digest covers the choreography, shaders, steering and weather presets. A [framed scene](#frame-a-fixed-view) includes the three percentages and adds the framing code to the flight digest. The file cannot choose a path, display, sound device or program. The reader accepts regular files up to 8 KiB and rejects unrecognized fields and incompatible content. A person supplying a custom time can choose a value that corresponds to a real date.
 
 The native player can direct any supported cue and steering count. Studio opens the choices available in its controls. A version 1 [study bookmark](#keep-a-moment) still describes a single submitted picture with its own framing.
+
+The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening). Add local exclusions to a replay with `--exclude`. The player honours both lists. Use a Studio scene to save this choice. Study bookmarks cannot record it.
 
 ### Keep a moment
 

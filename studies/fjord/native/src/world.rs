@@ -4,6 +4,54 @@ use rquickjs::{CatchResultExt, Context, Function, Runtime, TypedArray};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, clap::ValueEnum,
+)]
+#[serde(rename_all = "lowercase", try_from = "String")]
+pub enum Spectacle {
+    Great,
+    Eclipse,
+    Passage,
+    Plume,
+    Still,
+    Inversion,
+    Leviathan,
+    Awakening,
+    Last,
+}
+
+impl TryFrom<String> for Spectacle {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        <Self as clap::ValueEnum>::from_str(&name, false)
+    }
+}
+
+impl Spectacle {
+    pub fn check(exclude: &[Self]) -> Result<()> {
+        for (i, name) in exclude.iter().enumerate() {
+            ensure!(!exclude[..i].contains(name), "repeated spectacle exclusion");
+        }
+        Ok(())
+    }
+
+    pub fn excluded(cue: &str, exclude: &[Self]) -> bool {
+        if exclude.is_empty() {
+            return false;
+        }
+        let name = match cue {
+            "encounter" => Self::Great,
+            "gaze" | "catchlight" | "answer" => Self::Awakening,
+            other => match <Self as clap::ValueEnum>::from_str(other, false) {
+                Ok(name) => name,
+                Err(_) => return false,
+            },
+        };
+        exclude.contains(&name)
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Shot {
     pub width: u32,
@@ -14,6 +62,8 @@ pub struct Shot {
     pub seed: u32,
     pub locked: bool,
     pub natural: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exclude: Vec<Spectacle>,
     pub reduced: bool,
     pub dim: bool,
     pub wall: Option<[u32; 6]>,
@@ -202,6 +252,7 @@ mod tests {
             seed: 9801,
             locked: false,
             natural: false,
+            exclude: vec![],
             reduced: false,
             dim: false,
             wall: None,

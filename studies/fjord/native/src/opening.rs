@@ -4,7 +4,7 @@ use crate::{
     options::{Options, Weather, time},
     season::WORLD,
     sky::Sky,
-    world::Schedule,
+    world::{Schedule, Spectacle},
 };
 use anyhow::{Context, Result, ensure};
 use fjord::highlights::Highlights;
@@ -32,6 +32,8 @@ pub struct Opening {
     framing: Option<crate::framing::Framing>,
     gentle: bool,
     natural: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    exclude: Vec<Spectacle>,
     dim: bool,
     #[serde(default, skip_serializing_if = "Highlights::full")]
     highlights: Highlights,
@@ -75,6 +77,8 @@ impl Opening {
             .moment
             .or(cue_light)
             .context("choose an opening light")?;
+        let mut exclude = options.exclude.clone();
+        exclude.sort_unstable();
         Ok(Self {
             version: 2,
             world: WORLD.into(),
@@ -85,11 +89,12 @@ impl Opening {
             calendar: options.sky == Some(Sky::Fjord),
             weather: options.weather.context("choose weather for replay")?,
             flock: options.flock,
-            cue: options.cue.clone(),
+            cue: options.allowed_cue(),
             locked: options.locked,
             framing: options.framing,
             gentle: options.gentle,
             natural: options.natural,
+            exclude,
             dim: options.dim,
             highlights: options.highlights,
         })
@@ -97,6 +102,7 @@ impl Opening {
 
     pub fn decode(bytes: &[u8], pack: &str) -> Result<Self> {
         let entry: Self = serde_json::from_slice(bytes).context("reading Studio scene")?;
+        Spectacle::check(&entry.exclude)?;
         ensure!(
             entry.version == 2 && entry.world == WORLD,
             "unknown Studio scene"
@@ -137,6 +143,10 @@ impl Opening {
         options.framing = self.framing;
         options.gentle |= self.gentle;
         options.natural |= self.natural;
+        Spectacle::check(&options.exclude)?;
+        options.exclude.extend(self.exclude);
+        options.exclude.sort_unstable();
+        options.exclude.dedup();
         options.dim |= self.dim;
         options.highlights = options.highlights.min(self.highlights);
         Ok(())
@@ -149,6 +159,57 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn shared_exclusions_combine_with_local_choices_and_drop_the_skipped_cue() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let saved = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--weather",
+            "changing",
+            "--cue",
+            "eclipse",
+            "--exclude",
+            "last,passage",
+        ])
+        .unwrap();
+        saved.check().unwrap();
+        let data = serde_json::to_value(Opening::new(&saved, "p", &schedule).unwrap()).unwrap();
+        assert_eq!(data["exclude"], json!(["passage", "last"]));
+        assert_eq!(data["cue"], "eclipse");
+        let decode = |v: &serde_json::Value| Opening::decode(&serde_json::to_vec(v).unwrap(), "p");
+        let mut local = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--replay",
+            "view.json",
+            "--exclude",
+            "eclipse,last",
+        ])
+        .unwrap();
+        decode(&data).unwrap().restore(&mut local).unwrap();
+        local.check().unwrap();
+        let combined = serde_json::to_value(Opening::new(&local, "p", &schedule).unwrap()).unwrap();
+        assert_eq!(combined["exclude"], json!(["eclipse", "passage", "last"]));
+        assert_eq!(combined["cue"], json!(null));
+        assert_eq!(combined["moment_s"], data["moment_s"]);
+        for value in [
+            json!("great"),
+            json!(null),
+            json!(["great", "great"]),
+            json!(["free"]),
+            json!(["unknown"]),
+            json!([{"great": null}]),
+            json!(["encounter"]),
+            json!([1]),
+        ] {
+            let mut bad = data.clone();
+            bad["exclude"] = value;
+            assert!(decode(&bad).is_err());
+        }
+    }
 
     #[test]
     fn a_shared_highlight_limit_can_only_lower_the_local_ceiling() {

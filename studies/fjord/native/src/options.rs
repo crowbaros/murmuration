@@ -137,6 +137,15 @@ pub struct Options {
     pub paused: bool,
     #[arg(long, help = "Omit spectacles")]
     pub natural: bool,
+    #[arg(
+        long,
+        value_enum,
+        value_delimiter = ',',
+        value_name = "NAMES",
+        conflicts_with = "bookmarks",
+        help = "Skip these spectacles and their shortcuts (comma-separated)"
+    )]
+    pub exclude: Vec<crate::world::Spectacle>,
     #[arg(long, help = "Use the slower, fixed, reduced-motion choreography")]
     pub gentle: bool,
     #[arg(long, help = "Lower brightness")]
@@ -309,7 +318,19 @@ impl Options {
         })
     }
 
+    pub fn allowed_cue(&self) -> Option<String> {
+        self.cue
+            .as_ref()
+            .filter(|name| !crate::world::Spectacle::excluded(name, &self.exclude))
+            .cloned()
+    }
+
     pub fn check(&self) -> Result<()> {
+        crate::world::Spectacle::check(&self.exclude)?;
+        ensure!(
+            self.exclude.is_empty() || (self.task != Task::Inspect && self.bookmarks.is_none()),
+            "--exclude needs playback or capture without study bookmarks"
+        );
         ensure!(
             self.highlights.full()
                 || (self.bookmarks.is_none()
@@ -507,6 +528,41 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exclusions_are_distinct_spectacles_and_never_desktop_policy() {
+        let accepts = |task, names, extra: &[&str]| {
+            Options::try_parse_from(
+                ["fjord", task, "--exclude", names]
+                    .into_iter()
+                    .chain(extra.iter().copied()),
+            )
+            .is_ok_and(|options| options.check().is_ok())
+        };
+        let all = "great,eclipse,passage,plume,still,inversion,leviathan,awakening,last";
+        for task in ["watch", "still", "record", "track", "bench"] {
+            assert!(accepts(task, all, &[]));
+            assert!(accepts(task, "passage", &["--gentle", "--natural"]));
+        }
+        assert!(!accepts("inspect", "passage", &[]));
+        assert!(!accepts("watch", "still", &["--bookmarks", "album"]));
+        for names in [
+            "",
+            "Passage",
+            "great,great",
+            "plume,",
+            "last, eclipse",
+            "gaze",
+            "free",
+        ] {
+            assert!(!accepts("watch", names, &[]), "{names}");
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--exclude", "last"])
+                .is_err()
+        );
+    }
 
     #[test]
     fn calendar_light_needs_a_valid_opening_and_stays_out_of_idle_sessions() {

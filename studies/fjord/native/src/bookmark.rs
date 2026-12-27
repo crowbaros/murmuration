@@ -188,6 +188,7 @@ mod tests {
             seed: 197,
             locked: true,
             natural: false,
+            exclude: vec![],
             reduced: true,
             dim: true,
             wall: None,

@@ -46,6 +46,7 @@ const motifs = {
   leviathan: 7,
   awakening: 8,
 }
+const spectacles = [...Object.keys(motifs).filter((name) => name !== 'free'), 'last']
 const names = Object.keys(motifs)
 const leadTime = { encounter: 18.8, witness: -5.5, leviathan: 23.8, awakening: 22.4 }
 
@@ -663,8 +664,16 @@ function score(t, width, height, options = {}) {
   const [left, top, w, h, span, rise] = wall
   const aspect = span / rise
   const reduced = !!options.reduced
-  const natural = reduced || !!options.natural
-  const requested = options.cue
+  const exclude = options.exclude
+  const natural =
+    reduced ||
+    !!options.natural ||
+    (exclude?.length === spectacles.length && spectacles.every((name) => exclude.includes(name)))
+  let requested = options.cue
+  if (requested && exclude) {
+    const name = requested.observe ? 'awakening' : requested.watch?.last ? 'last' : requested.motif
+    if (exclude.includes(name)) requested = null
+  }
   // Camera moves and the Stillness can retime the air, never the ephemeris.
   const calendar = options.observer && !requested ? inletSky(t, options.observer) : null
   const observe = requested?.observe
@@ -684,8 +693,11 @@ function score(t, width, height, options = {}) {
     river.time = t - river.at
   }
   const events = scenes(t, cue).map((e) => {
+    // Leave the original opportunities and their seeds alone. An omitted
+    // figure becomes ordinary flight, never a second draw from the score.
     const motif =
       natural ||
+      exclude?.includes(e.motif) ||
       (calendar && e.motif === 'eclipse') ||
       river?.fixed ||
       pursuit?.fixed ||
@@ -694,7 +706,7 @@ function score(t, width, height, options = {}) {
         : e.motif
     const skipVisitor = reduced || river?.fixed || pursuit?.fixed || motif !== e.motif
     const event = { ...e, motif, visitor: skipVisitor ? null : e.visitor }
-    if (natural && e.watch?.last) delete event.watch
+    if (e.watch?.last && (natural || exclude?.includes('last'))) delete event.watch
     return event
   })
   const strait = straitAt(events, t, cue, fixed)
@@ -821,6 +833,7 @@ function score(t, width, height, options = {}) {
     rise,
     {
       ...options,
+      natural,
       aspect,
       site,
       finale,
