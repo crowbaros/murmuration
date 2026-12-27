@@ -1,0 +1,100 @@
+import shutil
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import long_visit
+from long_visit import chapters, direction, metadata, record, verify
+
+
+class LongVisitTest(unittest.TestCase):
+    def test_all_four_films_have_the_same_start_and_chapter_boundaries(self):
+        expected = [(a, b) for a, b, _ in chapters("evening")]
+        self.assertEqual(expected[0][0], 0)
+        self.assertEqual(expected[-1][1], 1200)
+        for name in ("evening", "open"):
+            self.assertEqual([(a, b) for a, b, _ in chapters(name)], expected)
+            self.assertTrue(all(a < b for a, b, _ in chapters(name)))
+            self.assertEqual(metadata(name).count("[CHAPTER]"), len(expected))
+            self.assertEqual("The Great Crow" in metadata(name), name == "evening")
+            for locked in (False, True):
+                command = direction(name, locked)
+                for key, value in (
+                    ("moment", "165900"),
+                    ("seed", "9801"),
+                    ("flock", "2048"),
+                    ("weather", "changing"),
+                ):
+                    self.assertEqual(command[command.index("--" + key) + 1], value)
+                self.assertEqual("--locked" in command, locked)
+                self.assertEqual("--natural" in command, name == "open")
+                self.assertNotIn("--state", command)
+                self.assertNotIn("--at", command)
+
+    def test_an_incomplete_or_mislabelled_recording_stays_unpublished(self):
+        video = {
+            "codec_type": "video",
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "duration": "1200.000000",
+            "nb_read_packets": "36000",
+            "avg_frame_rate": "30/1",
+        }
+        probe = {
+            "streams": [video, {"codec_type": "data"}],
+            "chapters": [
+                {"start_time": start, "end_time": end, "tags": {"title": name}}
+                for start, end, name in chapters("open")
+            ],
+        }
+        verify(probe, "open")
+        with self.assertRaises(ValueError):
+            verify(probe, "evening")
+        for changes in (
+            {"nb_read_packets": "35999"},
+            {"avg_frame_rate": "60/1"},
+            {"duration": 1199},
+            {"width": 640},
+            {"codec_name": "rawvideo"},
+        ):
+            with self.assertRaises(ValueError):
+                verify(dict(probe, streams=[dict(video, **changes)]), "open")
+        for kind in ("audio", "subtitle", "video"):
+            with self.assertRaises(ValueError):
+                verify(dict(probe, streams=[video, {"codec_type": kind}]), "open")
+        probe["chapters"][3]["start_time"] += 1
+        with self.assertRaises(ValueError):
+            verify(probe, "open")
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs FFmpeg"
+    )
+    def test_chapter_titles_survive_metadata_stripping(self):
+        movie = (
+            Path(__file__).resolve().parents[1]
+            / "native/evidence/flight"
+            / "2026-12-27-calendar/moon-shore.mp4"
+        )
+        take = replace(long_visit.FLOCK_TAKES["open"], seconds=16)
+        marks = ((0, "A", "The inlet"), (9, "B", "The turn"))
+        with (
+            TemporaryDirectory() as folder,
+            patch.dict(long_visit.FLOCK_TAKES, open=take),
+            patch.object(long_visit, "CHAPTERS", marks),
+            patch.object(long_visit, "SIZE", (960, 540)),
+        ):
+            long_visit.add_chapters(movie, Path(folder) / "labelled.mp4", "open")
+
+    def test_keep_an_earlier_take_even_when_only_the_scene_remains(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for ext in ("mp4", "json"):
+                path = folder / f"open-shore.{ext}"
+                path.write_bytes(b"original")
+                with self.assertRaises(FileExistsError):
+                    record(None, None, folder, "open", True)
+                self.assertEqual(path.read_bytes(), b"original")
+                path.unlink()

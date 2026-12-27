@@ -115,6 +115,26 @@ On Linux with [pressure stall information](https://docs.kernel.org/accounting/ps
 
 The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.
 
+### Watch twenty minutes from either camera
+
+Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.
+
+Use Python 3.11+, the [native player](../native/README.md#build), Vulkan, FFmpeg with libx264 and ffprobe. Choose a new destination with several GB free for the finished films and a temporary copy of one take. Keep the recordings outside Git.
+
+```bash
+set -euo pipefail
+for take in evening open; do
+  python3 -B long_visit.py "$PLAYER" "$PACK" "$RUN/films" --take "$take"
+  python3 -B long_visit.py "$PLAYER" "$PACK" "$RUN/films" --take "$take" --locked
+done
+```
+
+Each MP4 comes with a [Studio scene](../../../studio/README.md#share-an-opening) for live playback. The script checks the scene with the player before recording, copies the video stream unchanged when adding chapters and checks timing, track types and packet count. Each silent film has 36,000 pictures at 1920 × 1080 and 30 fps.
+
+All four flocks start at world second 165900 with Changing weather. These films share the launch settings of `inlet.py --take evening` and `--take open`. The [persistent visits](#measure-the-filmed-flights) warm up for a minute before this point and have their own weather. Only the live player can skip steering steps to recover from a stall. Keep film review separate from presentation and power measurements.
+
+With all four recordings together and mpv with Lua support, run `./review_visit "$RUN/films"`. The [viewer](review_visit) opens paused on the fixed, natural flight. **Space** plays or pauses. Press **C** to switch cameras and **S** to add or remove spectacles. **I** identifies the view. Use **Page Down** and **Page Up** to move between chapters, **,** and **.** to step through a wingbeat, **F** for fullscreen and **Q** to quit. The [switches](review_visit.lua) seek to the current instant without altering the files. A decoder may take a moment to catch up. Pause first to compare individual frames.
+
 ### How much the flock moves between pictures
 
 The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Compare the four uncut recordings at the same instant without re-encoding.
+set -eu
+if [ "$#" -ne 1 ]; then
+    echo 'Usage: review_visit FILM_DIRECTORY' >&2
+    exit 2
+fi
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+films=$(CDPATH='' cd -- "$1" && pwd -P)
+for name in open-shore open-moving evening-shore evening-moving; do
+    if [ ! -s "$films/$name.mp4" ]; then
+        echo "Missing $name.mp4. Record all four views with long_visit.py." >&2
+        exit 1
+    fi
+done
+exec mpv --no-config --no-load-scripts --no-autoload-files --no-audio --no-sub \
+    --pause --keep-open=yes --no-osc --vid=1 --title="The Fjord" \
+    --script="$here/review_visit.lua" \
+    --external-file="$films/open-moving.mp4" \
+    --external-file="$films/evening-shore.mp4" \
+    --external-file="$films/evening-moving.mp4" \
+    -- "$films/open-shore.mp4"
