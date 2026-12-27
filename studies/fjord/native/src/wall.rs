@@ -14,7 +14,41 @@ pub struct Wall {
     pub views: Vec<View>,
 }
 
+/// Centre a full frame on a physical buffer, including portrait displays.
+/// Round once per axis. On an odd spare pixel favour the top or left edge.
+pub fn contain([width, height]: [u32; 2], [w, h]: [u32; 2]) -> [u32; 4] {
+    let scale = (f64::from(w) / f64::from(width)).min(f64::from(h) / f64::from(height));
+    let x = ((f64::from(width) * scale).round() as u32).clamp(1, w);
+    let y = ((f64::from(height) * scale).round() as u32).clamp(1, h);
+    [(w - x) / 2, (h - y) / 2, x, y]
+}
+
 impl Wall {
+    /// One film. Each view retains the pixel size of its presentation surface.
+    pub fn mirror(panels: &[Panel], film: Option<[u32; 2]>) -> Result<Self> {
+        ensure!(
+            !panels.is_empty() && panels.len() <= 8,
+            "use one to eight panels"
+        );
+        let size = film.unwrap_or_else(|| {
+            panels
+                .iter()
+                .map(|p| p.size)
+                .max_by_key(|&[w, h]| (u64::from(w) * u64::from(h), w))
+                .unwrap()
+        });
+        let views = panels
+            .iter()
+            .enumerate()
+            .map(|(id, panel)| View {
+                id,
+                size: panel.size,
+                rect: [0, 0, size[0], size[1]],
+            })
+            .collect();
+        Ok(Self { size, views })
+    }
+
     pub fn portrait_area(&self) -> Option<[u32; 4]> {
         let [width, height] = self.size;
         self.views
@@ -63,6 +97,42 @@ impl Wall {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_mirror_prefers_the_largest_film_and_never_crops_the_bird() {
+        let a = Panel {
+            origin: [-100, 0],
+            size: [1920, 1080],
+            scale: 1.5,
+        };
+        let b = Panel {
+            origin: [0, 180],
+            size: [1080, 1920],
+            scale: 1.,
+        };
+        let c = Panel {
+            size: [2160, 3840],
+            ..b
+        };
+        for panels in [[a, b], [b, a]] {
+            let wall = Wall::mirror(&panels, None).unwrap();
+            assert_eq!(wall.size, a.size);
+            assert_eq!(wall.portrait_area(), None);
+            for (i, v) in wall.views.iter().enumerate() {
+                assert_eq!(v.id, i);
+                assert_eq!(v.rect, [0, 0, 1920, 1080]);
+                assert_eq!(v.size, panels[i].size);
+            }
+        }
+        assert_eq!(Wall::mirror(&[c, a], None).unwrap().size, c.size);
+        assert_eq!(Wall::mirror(&[a, c], Some(b.size)).unwrap().size, b.size);
+        assert!(Wall::mirror(&[], None).is_err());
+        assert_eq!(contain(a.size, a.size), [0, 0, 1920, 1080]);
+        assert_eq!(contain(a.size, b.size), [0, 656, 1080, 608]);
+        assert_eq!(contain(b.size, a.size), [656, 0, 608, 1080]);
+        assert_eq!(contain(a.size, [1024, 769]), [0, 96, 1024, 576]);
+        assert_eq!(contain(a.size, [1, 9]), [0, 4, 1, 1]);
+    }
+
     #[test]
     fn mixed_pixel_density_shares_one_horizon() {
         let a = Panel {

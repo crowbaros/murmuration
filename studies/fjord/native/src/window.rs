@@ -39,7 +39,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         .as_ref()
         .map(|path| Feedback::new(events.owned_display_handle(), path))
         .transpose()?;
-    let outputs = (options.span || options.fullscreen)
+    let outputs = (options.multi_output() || options.fullscreen)
         .then(|| Outputs::new(events.owned_display_handle()))
         .transpose()?;
     let pack_hash = pack.hash.clone();
@@ -318,7 +318,7 @@ struct Player {
 
 impl Player {
     fn reconcile(&mut self, events: &ActiveEventLoop) -> Result<()> {
-        let monitors = if self.options.span {
+        let monitors = if self.options.multi_output() {
             let mut outputs = events.available_monitors().collect::<Vec<_>>();
             outputs.sort_by_key(|m| {
                 let p = m.position().to_logical::<i32>(m.scale_factor());
@@ -379,7 +379,9 @@ impl Player {
         if panels.is_empty() || panels.iter().any(|p| p.size.contains(&0)) {
             return Ok(());
         }
-        let wall = if panels.len() == self.options.panels.len() {
+        let wall = if self.options.mirror {
+            Wall::mirror(&panels, self.options.size)?
+        } else if panels.len() == self.options.panels.len() {
             let views = panels
                 .iter()
                 .enumerate()
@@ -467,6 +469,13 @@ impl Player {
             None
         };
         let cpu = Instant::now();
+        if self.options.mirror {
+            // One world sample and one full-size render, even when only a slower
+            // secondary output is ready. Keep the actual surfaces in images.
+            let film = views[0].rect;
+            views.clear();
+            views.push(View::native(0, film));
+        }
         if let Some(season) = &mut self.season {
             self.flight.weather = Some(season.sample());
         }
@@ -492,11 +501,17 @@ impl Player {
         }
         for (view, image) in &images {
             let target = image.texture.create_view(&Default::default());
-            self.windows[view.id].blit.copy(
+            let source = if self.options.mirror { 0 } else { view.id };
+            let viewport = self
+                .options
+                .mirror
+                .then(|| crate::wall::contain([view.rect[2], view.rect[3]], view.size));
+            self.windows[view.id].blit.copy_into(
                 &gpu.device,
                 &mut cmd,
-                &gpu.output(view.id).view,
+                &gpu.output(source).view,
                 &target,
+                viewport,
             );
         }
         if desktop::cancelled(&self.options) {
@@ -511,7 +526,7 @@ impl Player {
                 .iter()
                 .enumerate()
                 .filter(|(i, win)| {
-                    views.iter().any(|v| v.id == *i)
+                    images.iter().any(|(v, _)| v.id == *i)
                         || win.last.is_some_and(|t| t.elapsed() < win.period * 4)
                 })
                 .map(|(_, win)| 1. / ms(win.period))
@@ -520,7 +535,7 @@ impl Player {
                 timer,
                 &mut self.flight.detail,
                 cpu_ms,
-                views.len() as f64 / load,
+                images.len() as f64 / load,
             );
         }
         self.frames += 1;
@@ -585,7 +600,7 @@ impl Player {
             events.exit();
             return Ok(());
         }
-        if self.options.span && Instant::now() >= self.scan {
+        if self.options.multi_output() && Instant::now() >= self.scan {
             self.reconcile(events)?;
         }
         let scene = if !events.exiting() && self.windows.iter().any(|p| p.ready) {
@@ -607,7 +622,7 @@ impl Player {
             audio.update(self.flight.paused, visible, scene.as_ref());
         }
         let now = Instant::now();
-        let mut wake = self.options.span.then_some(self.scan);
+        let mut wake = self.options.multi_output().then_some(self.scan);
         if !self.flight.paused {
             for win in &mut self.windows {
                 if !win.visible() || win.pending {
@@ -728,7 +743,7 @@ impl ApplicationHandler for Player {
                             Err(error) => eprintln!("Cannot save the bookmark. {error}"),
                         }
                     }
-                } else if key == Some('f') && !self.options.span {
+                } else if key == Some('f') && !self.options.multi_output() {
                     let fullscreen = peer.window.fullscreen().is_none();
                     peer.window
                         .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));

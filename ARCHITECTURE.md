@@ -52,7 +52,7 @@ For a panorama, map each panel onto the same view of the world. Treat logical la
 
 For a [fixed view](studies/fjord/native/README.md#frame-a-fixed-view), compose the camera on the full film before dividing the picture across displays. Store zoom and the proportion of unused film on the left and top. Recompute the rectangle when the canvas changes. The flock and its reflections share the whole view. Each panel inherits the camera offset before applying its own pixel density. Surveys project the same birds into the chosen rectangle. Studio draws guides only on a temporary still.
 
-Render independent worlds with separate state and a shared resource budget. A hotplug changes the view set without resetting the flock. Keep the subject off a gap. On a mirrored pair, present the same composition. Keep an intentionally dark display idle.
+Render independent worlds with separate state and a shared resource budget. A hotplug changes the view set without resetting the flock. Keep the subject off a gap. For [mirrored playback](studies/fjord/native/README.md#compose), render the whole film once per submission. Fit it to each ready surface without cropping or stretching. Use black for the unused area. A fixed film size survives layout changes. Without one, choose the screen with the largest pixel count, then the wider screen in a tie. Keep an intentionally dark display idle.
 
 ## Birds and air
 

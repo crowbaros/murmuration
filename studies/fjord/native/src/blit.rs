@@ -87,6 +87,17 @@ impl Blit {
         src: &w::TextureView,
         dst: &w::TextureView,
     ) {
+        self.copy_into(device, encoder, src, dst, None);
+    }
+
+    pub fn copy_into(
+        &self,
+        device: &w::Device,
+        encoder: &mut w::CommandEncoder,
+        src: &w::TextureView,
+        dst: &w::TextureView,
+        viewport: Option<[u32; 4]>,
+    ) {
         let source = w::BindGroupEntry {
             binding: 0,
             resource: w::BindingResource::TextureView(src),
@@ -126,6 +137,10 @@ impl Blit {
             })],
             ..Default::default()
         });
+        if let Some([x, y, width, height]) = viewport {
+            pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0., 1.);
+            pass.set_scissor_rect(x, y, width, height);
+        }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &group, &[]);
         pass.draw(0..3, 0..1);

@@ -225,6 +225,12 @@ pub struct Options {
         help = "Open one fullscreen view per Wayland output, in layout order"
     )]
     pub span: bool,
+    #[arg(
+        long,
+        conflicts_with_all = ["span", "panels", "fullscreen"],
+        help = "Fit the same uncropped picture on every Wayland output"
+    )]
+    pub mirror: bool,
     #[arg(long, help = "Dismiss a preview on intentional input")]
     pub idle: bool,
     #[arg(
@@ -324,6 +330,10 @@ impl Options {
             "task" | "desktop_v1" | "pack" | "state" | "stats" => arg,
             _ => arg.conflicts_with("desktop_v1"),
         })
+    }
+
+    pub fn multi_output(&self) -> bool {
+        self.span || self.mirror
     }
 
     pub fn allowed_cue(&self) -> Option<String> {
@@ -443,7 +453,7 @@ impl Options {
         ensure!(
             self.task == Task::Watch
                 || (!self.fullscreen
-                    && !self.span
+                    && !self.multi_output()
                     && !self.idle
                     && !self.audio
                     && !self.paused
@@ -540,6 +550,30 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mirrors_are_an_alternative_to_a_span_in_standalone_watch() {
+        let parse = |args: &[&str]| {
+            Options::cli().try_get_matches_from(
+                ["fjord", "watch", "--mirror"]
+                    .into_iter()
+                    .chain(args.iter().copied()),
+            )
+        };
+        assert!(parse(&["--size", "1920x1080", "--paused"]).is_ok());
+        for flags in [
+            vec!["--fullscreen"],
+            vec!["--span"],
+            vec!["--panels", "800x600+0+0"],
+            vec!["--desktop-v1"],
+        ] {
+            assert!(parse(&flags).is_err());
+        }
+        for task in ["record", "track", "still", "scene", "inspect", "bench"] {
+            let options = Options::try_parse_from(["fjord", task, "--mirror"]).unwrap();
+            assert!(options.check().is_err());
+        }
+    }
 
     #[test]
     fn speed_stays_bounded_and_out_of_desktop_v1_and_study_bookmarks() {
