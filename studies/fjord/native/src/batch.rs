@@ -17,7 +17,7 @@ use std::{
 };
 
 pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
-    let mut renderer = Renderer::new(&wgpu::Instance::default(), &pack, None)?;
+    let mut renderer = Renderer::new(&wgpu::Instance::default(), &pack, None, &|| Ok(()))?;
     if options.task == Task::Track {
         return crate::survey::track(&options, &world, &pack, &renderer);
     }

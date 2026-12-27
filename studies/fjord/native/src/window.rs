@@ -71,7 +71,12 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     let instance = w::Instance::default();
     let before = Instant::now();
-    let renderer = Renderer::new(&instance, &pack, Some(options.samples()))?;
+    let Some(renderer) = desktop::load(&options, |check| {
+        Renderer::new(&instance, &pack, Some(options.samples()), check)
+    })?
+    else {
+        return Ok(());
+    };
     let prepared = before.elapsed();
     drop(pack);
     if options.stats {

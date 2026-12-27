@@ -582,6 +582,7 @@ dependencies = [
  "bytemuck",
  "clap",
  "flate2",
+ "libwebp-sys",
  "png",
  "pollster",
  "rayon",

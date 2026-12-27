@@ -283,6 +283,8 @@ Both profiles enable [adaptive detail](#background-detail) and [spanning](#compo
 
 On a desktop visit the steering flock can arrive from either shore. The player [chooses a course](../../../ARCHITECTURE.md#birds-and-air) once at launch. Two launches of the same profile in one calendar minute start those birds in the same positions. Later visits can begin with different birds without losing the weather. The flock keeps flying when the minute changes. This applies only to `--desktop-v1`. Standalone playback and captures keep the opening selected by `--seed` and `--flock`.
 
+During startup the player checks the pipe between pack reads, image decoding steps, texture transfers, shader builds and mesh uploads. A withdrawal lets the workers finish the current operation and release their resources. A driver call already in progress can still take time. The host must continue with lock or sleep without waiting for the player.
+
 For idle sessions, the player opens the weather checkpoint after graphics preparation and a fresh cancellation check. Reap the previous process before starting another one with the same state directory. The single-writer lock rejects overlapping visits to the same pack and seed.
 
 Input already waiting at launch, a malformed or incomplete start, timeout or a closed pipe cannot start playback. A protocol error or startup failure can produce a nonzero exit. Treat every exit as final.

@@ -2,7 +2,7 @@ use crate::{
     frame::{Pipeline, Plan, SHADERS, UNIFORM_BYTES, playback_pipelines},
     image::{self, Target},
     mesh,
-    pack::Pack,
+    pack::{LoadCheck, Pack},
     pipeline::{self, Program},
 };
 use anyhow::{Context, Result, ensure};
@@ -84,12 +84,19 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(instance: &w::Instance, pack: &Pack, playback_samples: Option<u32>) -> Result<Self> {
+    pub fn new(
+        instance: &w::Instance,
+        pack: &Pack,
+        playback_samples: Option<u32>,
+        check: &LoadCheck<'_>,
+    ) -> Result<Self> {
+        check()?;
         let adapter = pollster::block_on(instance.request_adapter(&w::RequestAdapterOptions {
             power_preference: w::PowerPreference::HighPerformance,
             ..Default::default()
         }))
         .context("no compatible Vulkan adapter")?;
+        check()?;
         let limit = adapter.limits().max_texture_dimension_2d.min(16384);
         ensure!(limit >= 8192, "this scene requires 8192-pixel textures");
         let features = adapter.features() & w::Features::TIMESTAMP_QUERY;
@@ -101,6 +108,7 @@ impl Renderer {
             },
             ..Default::default()
         }))?;
+        check()?;
         let uniform_layout = pipeline::uniform_layout(&device);
         let stride = UNIFORM_BYTES
             .next_multiple_of(device.limits().min_uniform_buffer_offset_alignment as usize);
@@ -122,10 +130,11 @@ impl Renderer {
                 }),
             }],
         });
-        let programs: HashMap<_, _> = SHADERS
-            .iter()
-            .map(|shader| (shader.name, Program::new(&device, &uniform_layout, shader)))
-            .collect();
+        let mut programs = HashMap::new();
+        for shader in SHADERS {
+            check()?;
+            programs.insert(shader.name, Program::new(&device, &uniform_layout, shader));
+        }
         let filters = [w::AddressMode::ClampToEdge, w::AddressMode::Repeat].map(|mode| {
             device.create_sampler(&w::SamplerDescriptor {
                 address_mode_u: mode,
@@ -151,27 +160,28 @@ impl Renderer {
                 jobs.push(scope.spawn(move || {
                     batch
                         .map(|key @ (name, mode, depth, samples)| {
-                            (key, programs[name].pipeline(device, mode, depth, samples))
+                            check()?;
+                            Ok((key, programs[name].pipeline(device, mode, depth, samples)))
                         })
-                        .collect::<Vec<_>>()
+                        .collect::<Result<Vec<_>>>()
                 }));
             }
-            let pictures = image::load(device, &queue, pack, &down)?;
-            let models = mesh::load(pack)?
-                .into_iter()
-                .map(|(name, items)| {
-                    let shapes = items
-                        .into_iter()
-                        .map(|m| Geometry::upload(device, &name, m))
-                        .collect();
-                    (name, shapes)
-                })
-                .collect();
+            let pictures = image::load(device, &queue, pack, &down, check)?;
+            check()?;
+            let mut models = HashMap::new();
+            for (name, items) in mesh::load(pack)? {
+                check()?;
+                let shapes = items
+                    .into_iter()
+                    .map(|m| Geometry::upload(device, &name, m))
+                    .collect();
+                models.insert(name, shapes);
+            }
             queue.submit([]);
             device.poll(w::PollType::wait_indefinitely())?;
             let mut pipelines = HashMap::new();
             for job in jobs {
-                pipelines.extend(job.join().unwrap());
+                pipelines.extend(job.join().unwrap()?);
             }
             Ok((pictures, models, pipelines))
         })?;

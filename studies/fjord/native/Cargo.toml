@@ -10,6 +10,7 @@ anyhow = "1"
 bytemuck = "1"
 clap = { version = "4.6", features = ["derive"] }
 flate2 = "1"
+libwebp-sys = "0.9.6"
 png = "0.18"
 pollster = "0.4"
 rayon = { version = "1.12", default-features = false }

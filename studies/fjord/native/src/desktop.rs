@@ -114,6 +114,22 @@ pub fn cancelled(options: &Options) -> bool {
     options.desktop_v1 && signalled(&stdin(), Some(Duration::ZERO)).unwrap_or(true)
 }
 
+// Workers check the same pipe without consuming the stop signal. Unwind the
+// load normally so driver objects and upload buffers are released on return.
+pub fn load<T>(
+    options: &Options,
+    prepare: impl FnOnce(&crate::pack::LoadCheck<'_>) -> Result<T>,
+) -> Result<Option<T>> {
+    let result = prepare(&|| {
+        ensure!(!cancelled(options), "desktop withdrew the visit");
+        Ok(())
+    });
+    match result {
+        Err(_) if cancelled(options) => Ok(None),
+        other => other.map(Some),
+    }
+}
+
 pub fn wake_on_stop(proxy: EventLoopProxy<()>) -> Result<()> {
     watch(stdin(), move || {
         let _ = proxy.send_event(());

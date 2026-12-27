@@ -130,13 +130,18 @@ def idle_sessions(binary, pack, dest, env, sway, visible, press):
     assert "content=" not in reports()
 
     assert not state.exists(), "invalid start wrote a checkpoint"
-    with session("startup") as (player, reports):
-        player.stdin.write(balanced)
-        wait(lambda: "decoded_ms=" in reports(), "pack not ready")
-        player.stdin.close()
-    assert "outputs=" not in reports() and "frame=" not in reports()
+    for label in ("startup", "startup-byte"):
+        with session(label) as (player, reports):
+            player.stdin.write(balanced)
+            wait(lambda: "decoded_ms=" in reports(), "pack not ready")
+            if label == "startup":
+                player.stdin.close()
+            else:
+                player.stdin.write(b"?")
+        assert "prepared pipelines=" not in reports(), "finished a cancelled load"
+        assert "outputs=" not in reports() and "frame=" not in reports()
+        assert not state.exists(), "cancelled startup wrote a checkpoint"
 
-    assert not state.exists(), "cancelled startup wrote a checkpoint"
     steps = 0
     for action in ("stop", "eof", "unexpected", "key"):
         with session(action) as (player, reports):

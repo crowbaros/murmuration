@@ -39,7 +39,12 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let start = Instant::now();
-    let pack = pack::Pack::open(&options.pack_path()?)?;
+    let Some(pack) = desktop::load(&options, |check| {
+        pack::Pack::open_cancellable(&options.pack_path()?, check)
+    })?
+    else {
+        return Ok(());
+    };
     if desktop::cancelled(&options) {
         return Ok(());
     }

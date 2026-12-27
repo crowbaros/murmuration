@@ -1,4 +1,7 @@
-use crate::{frame::Pass, pack::Pack};
+use crate::{
+    frame::Pass,
+    pack::{LoadCheck, Pack},
+};
 use anyhow::{Context, Result, ensure};
 use std::{collections::HashMap, thread};
 use wgpu::{self as w, TextureUsages as Usage};
@@ -21,34 +24,74 @@ pub const PLATES: &[Plate] = &[
     ("uShelf", "skerries", [1664, 896]),
 ];
 
-pub fn rgba(pack: &Pack, file: &str, [width, height]: [u32; 2]) -> Result<Vec<u8>> {
+pub fn rgba(pack: &Pack, file: &str, size: [u32; 2]) -> Result<Vec<u8>> {
+    plate(pack, file, size, &|| Ok(()))
+}
+
+fn plate(pack: &Pack, file: &str, size: [u32; 2], check: &LoadCheck<'_>) -> Result<Vec<u8>> {
     let data = pack.get(&format!("{file}.webp"))?;
+    decode(data, size, check).with_context(|| format!("loading {file}"))
+}
+
+// Decode directly into the upload buffer. Let the host withdraw a visit even
+// while one of the two 31-megapixel terrain images is being decoded.
+fn decode(data: &[u8], [width, height]: [u32; 2], check: &LoadCheck<'_>) -> Result<Vec<u8>> {
+    use libwebp_sys::{
+        VP8StatusCode::{VP8_STATUS_OK, VP8_STATUS_SUSPENDED},
+        WEBP_CSP_MODE::MODE_RGBA,
+        WebPIDecoder, WebPIDelete, WebPINewRGB, WebPIUpdate,
+    };
+    use std::ptr::NonNull;
+
+    struct Decoder(NonNull<WebPIDecoder>);
+    impl Drop for Decoder {
+        fn drop(&mut self) {
+            // SAFETY: the sole owner of a successful WebPINewRGB allocation.
+            unsafe { WebPIDelete(self.0.as_ptr()) }
+        }
+    }
+
+    check()?;
     let meta = webp::BitstreamFeatures::new(data).context("bad WebP header")?;
     ensure!(
-        meta.width() == width && meta.height() == height,
-        "incompatible {file} size"
+        !meta.has_animation() && meta.width() == width && meta.height() == height,
+        "incompatible WebP plate"
     );
-    let image = webp::Decoder::new(data)
-        .decode()
-        .context("cannot decode WebP")?;
-    if image.is_alpha() {
-        let mut out = image.to_vec();
-        for px in out.as_chunks_mut::<4>().0 {
-            let alpha = px[3] as u16;
-            for channel in &mut px[..3] {
-                *channel = ((*channel as u16 * alpha + 127) / 255) as u8;
+    let stride = i32::try_from(4 * u64::from(width))?;
+    let bytes = (stride as usize)
+        .checked_mul(height as usize)
+        .context("plate too large")?;
+    let mut out = vec![0; bytes];
+    {
+        // SAFETY: out holds every RGBA row at the given stride. It stays
+        // exclusively borrowed until the decoder drops, including on error.
+        let raw = unsafe { WebPINewRGB(MODE_RGBA, out.as_mut_ptr(), out.len(), stride) };
+        let decoder = Decoder(NonNull::new(raw).context("cannot create WebP decoder")?);
+        let mut end = 0;
+        loop {
+            check()?;
+            end = (end + 16 * 1024).min(data.len());
+            // SAFETY: WebPIUpdate borrows successively larger prefixes of the
+            // same immutable input. It retains no pointer past WebPIDelete.
+            match unsafe { WebPIUpdate(decoder.0.as_ptr(), data.as_ptr(), end) } {
+                VP8_STATUS_OK => break,
+                VP8_STATUS_SUSPENDED if end < data.len() => continue,
+                _ => anyhow::bail!("cannot decode WebP"),
             }
         }
-        return Ok(out);
     }
-    let mut out = vec![255; width as usize * height as usize * 4];
-    for (rgb, px) in image
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .zip(out.as_chunks_mut::<4>().0)
-    {
-        px[..3].copy_from_slice(rgb);
+    // Keep the same rounding as the reference plates, including translucent
+    // branches. libwebp's premultiplied output uses different rounding.
+    if meta.has_alpha() {
+        for block in out.chunks_mut(4 * 1024 * 1024) {
+            check()?;
+            for px in block.as_chunks_mut::<4>().0 {
+                let alpha = px[3] as u16;
+                for channel in &mut px[..3] {
+                    *channel = ((*channel as u16 * alpha + 127) / 255) as u8;
+                }
+            }
+        }
     }
     Ok(out)
 }
@@ -99,10 +142,12 @@ fn upload(
     pack: &Pack,
     down: &Downsample,
     plates: &[Plate],
+    check: &LoadCheck<'_>,
 ) -> Result<HashMap<&'static str, w::TextureView>> {
     let mut views = HashMap::new();
     for &(name, stem, size) in plates {
-        let data = rgba(pack, stem, size)?;
+        let data = plate(pack, stem, size, check)?;
+        check()?;
         let levels = extent(size).max_mips(w::TextureDimension::D2);
         let tex = texture(
             device,
@@ -113,16 +158,29 @@ fn upload(
             FORMAT,
             Usage::COPY_DST | Usage::TEXTURE_BINDING | Usage::RENDER_ATTACHMENT,
         );
-        queue.write_texture(
-            tex.as_image_copy(),
-            &data,
-            w::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(4 * size[0]),
-                rows_per_image: None,
-            },
-            tex.size(),
-        );
+        // Limit each staging copy to at most 16 MiB, even for the widest
+        // plate. Submit the last strip with its mipmaps below.
+        let stride = 4 * size[0];
+        let mut target = tex.as_image_copy();
+        for strip in data.chunks(512 * stride as usize) {
+            check()?;
+            let rows = strip.len() as u32 / stride;
+            queue.write_texture(
+                target,
+                strip,
+                w::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(stride),
+                    rows_per_image: None,
+                },
+                extent([size[0], rows]),
+            );
+            target.origin.y += rows;
+            if target.origin.y < size[1] {
+                queue.submit([]);
+            }
+        }
+        drop(data);
         let mut cmd = device.create_command_encoder(&Default::default());
         let mut source = level(&tex, 0);
         for n in 1..levels {
@@ -141,18 +199,20 @@ pub fn load(
     queue: &w::Queue,
     pack: &Pack,
     down: &Downsample,
+    check: &LoadCheck<'_>,
 ) -> Result<HashMap<&'static str, w::TextureView>> {
     let mut views = if thread::available_parallelism().is_ok_and(|n| n.get() >= 4) {
         let (terrain, other) = PLATES.split_at(2);
         thread::scope(|scope| -> Result<_> {
-            let job = scope.spawn(|| upload(device, queue, pack, down, other));
-            let mut views = upload(device, queue, pack, down, terrain)?;
+            let job = scope.spawn(|| upload(device, queue, pack, down, other, check));
+            let mut views = upload(device, queue, pack, down, terrain, check)?;
             views.extend(job.join().unwrap()?);
             Ok(views)
         })?
     } else {
-        upload(device, queue, pack, down, PLATES)?
+        upload(device, queue, pack, down, PLATES, check)?
     };
+    check()?;
     let weather = pack.get("clouds.bin")?;
     ensure!(weather.len() == 2 * 96 * 96 * 96, "wrong cloud dimensions");
     let noise = device.create_texture(&w::TextureDescriptor {
@@ -286,6 +346,54 @@ impl Target {
     pub fn mipmaps(&self, device: &w::Device, encoder: &mut w::CommandEncoder, down: &Downsample) {
         for levels in self.levels.windows(2) {
             down.copy(device, encoder, &levels[0], &levels[1]);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    #[test]
+    fn translucent_edges_keep_the_original_rounding() {
+        let data = [0, 0, 0, 0, 255, 31, 193, 127, 211, 243, 116, 255];
+        let encoded = webp::Encoder::from_rgba(&data, 3, 1).encode_lossless();
+        let pixels = decode(&encoded, [3, 1], &|| Ok(())).unwrap();
+        assert_eq!(pixels, [0, 0, 0, 0, 127, 15, 96, 127, 211, 243, 116, 255]);
+        assert!(decode(&encoded, [1, 3], &|| Ok(())).is_err());
+    }
+
+    #[test]
+    fn a_stop_can_interrupt_a_single_plate_and_retry_keeps_the_same_opaque_pixels() {
+        let mut seed = 1_u32;
+        let rgb: Vec<_> = (0..192 * 192 * 3)
+            .map(|_| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                (seed >> 24) as u8
+            })
+            .collect();
+        let encoded = webp::Encoder::from_rgb(&rgb, 192, 192).encode(90.);
+        let size = [192, 192];
+        let polls = AtomicUsize::new(0);
+        let withdrawn = decode(&encoded, size, &|| {
+            ensure!(polls.fetch_add(1, Relaxed) < 2, "withdrawn");
+            Ok(())
+        });
+        assert_eq!(withdrawn.unwrap_err().to_string(), "withdrawn");
+        let truncated = &encoded[..encoded.len() / 2];
+        assert!(decode(truncated, size, &|| Ok(())).is_err());
+        let reference = webp::Decoder::new(&encoded).decode().unwrap();
+        let pixels = decode(&encoded, size, &|| Ok(())).unwrap();
+        assert_eq!(pixels.len(), 192 * 192 * 4);
+        for (rgba, rgb) in pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(reference.as_chunks::<3>().0)
+        {
+            assert_eq!(&rgba[..3], rgb);
+            assert_eq!(rgba[3], 255);
         }
     }
 }
