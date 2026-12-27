@@ -130,6 +130,10 @@ Studio keeps the last size you saved or applied in [Frame](#frame-a-fixed-view) 
 
 Pick Changing or a steady front and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
 
+Choose **Preview still** or **Preview first frame** to check the actual composition. **Back** returns to your settings. On the first preview Studio holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
+
+**Save As…** in the preview saves the full PNG you just saw or records a clip from the same first frame. Video compression can change fine detail. You can also go straight to **Save As…** without a preview.
+
 Choose a local file ending in `.png` or `.mp4`. Follow the progress of the flight and the recording, or choose **Cancel** to keep the previous file. Studio uses a hidden temporary folder beside the destination and replaces the chosen file only after success. A crash can leave a `.fjord-still-*`, `.fjord-clip-*` or `.fjord-scene-*` folder there. Export leaves persistent weather alone.
 
 ## Share an opening

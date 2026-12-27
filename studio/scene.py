@@ -260,6 +260,17 @@ class Scene:
             return json.dumps(coordinates(*self.location), allow_nan=False).encode("ascii")
         return None
 
+    def automatic_time(self):
+        return (time.time() - EPOCH) * (0.48 if self.gentle else 1)
+
+    def freeze_light(self):
+        """Hold a live sky while composing one view or reviewing an export."""
+        if self.light == "Calendar" and self.custom_time is None:
+            return replace(self, custom_time=time.time() - EPOCH)
+        if self.light == "Automatic" and (self.gentle or not SPECTACLES[self.spectacles]):
+            return replace(self, light="Custom", custom_time=self.automatic_time())
+        return self
+
     def arguments(self, *, capture=False):
         if not 0 <= self.seed < 2**32 or self.flock not in FLOCKS:
             raise ValueError("Invalid seed or flock size")
@@ -303,7 +314,7 @@ class Scene:
             calendar_text(moment)
             args.extend(["--sky", "local" if self.sky_input() else "fjord"])
         elif capture and moment is None and not cue:
-            moment = (time.time() - EPOCH) * (0.48 if self.gentle else 1)
+            moment = self.automatic_time()
         if moment is not None:
             args.extend(["--moment", str(moment)])
         if self.weather in FRONTS:

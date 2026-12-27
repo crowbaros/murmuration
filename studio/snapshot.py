@@ -1,4 +1,4 @@
-"""Review one picture returned by an interactive flight."""
+"""Review an interactive picture or the first frame of an export."""
 
 import os
 from pathlib import Path
@@ -11,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("GioUnix", "2.0")
+from display_layout import dimensions as pixel_label
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Gtk
 
 
@@ -53,17 +54,62 @@ def dimensions(picture):
     return width, height
 
 
+class CaptureDialog(Adw.Dialog):
+    """Keep both actions in reach while the picture settings scroll."""
+
+    def __init__(self, clip, controls):
+        title = "Record a clip" if clip else "Save a still"
+        super().__init__(title=title, content_width=388)
+        self.controls = controls
+        self.description = "Silent MP4 · 30 fps" if clip else "PNG"
+        self.heading = Adw.WindowTitle(title=title, subtitle=self.description)
+        header = Adw.HeaderBar(title_widget=self.heading)
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(header)
+        controls.set_margin_start(14)
+        controls.set_margin_end(14)
+        controls.set_margin_top(4)
+        controls.set_margin_bottom(4)
+        toolbar.set_content(
+            Gtk.ScrolledWindow(
+                child=controls,
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+                propagate_natural_height=True,
+            )
+        )
+        actions = Gtk.Box(
+            spacing=10, margin_top=8, margin_bottom=14, margin_start=14, margin_end=14
+        )
+        self.preview = Gtk.Button(
+            label="Preview first frame" if clip else "Preview still", hexpand=True
+        )
+        actions.append(self.preview)
+        self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], hexpand=True)
+        actions.append(self.save)
+        toolbar.add_bottom_bar(actions)
+        self.set_default_widget(self.save)
+        self.set_child(toolbar)
+
+    def hold_light(self):
+        self.heading.set_subtitle(self.description + " · Opening light held")
+
+
 class SnapshotDialog(Adw.Dialog):
-    def __init__(self, window, picture, size):
+    def __init__(self, window, picture, size, request=None, accepted=None):
         width, height = size
-        super().__init__(title="Save still", content_width=680, content_height=474)
+        title = "Save still"
+        if request:
+            title = "First frame" if request.kind == "clip" else "Still preview"
+        super().__init__(title=title, content_width=680, content_height=474)
+        self.clip = bool(request and request.kind == "clip")
+        self.accepted = accepted
         self.window = window
         self.picture = picture
         self.cancel = Gio.Cancellable()
         self.connect("closed", self.release)
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
-        self.discard = Gtk.Button(label="Discard")
+        self.discard = Gtk.Button(label="Back" if request else "Discard")
         self.discard.connect("clicked", lambda *_: self.close())
         header.pack_start(self.discard)
         self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], sensitive=False)
@@ -79,14 +125,19 @@ class SnapshotDialog(Adw.Dialog):
             margin_bottom=14,
         )
         self.preview = Gtk.Picture(
-            alternative_text="The last picture from your flight",
+            alternative_text=title if request else "The last picture from your flight",
             content_fit=Gtk.ContentFit.CONTAIN,
             can_shrink=True,
             hexpand=True,
             vexpand=True,
         )
         body.append(self.preview)
-        self.caption = f"{width} × {height} · PNG"
+        pixels = pixel_label(width, height)
+        self.caption = f"{pixels} · PNG"
+        if request:
+            self.caption = f"{pixels} · {request.scene.weather} · {request.offset:g} s"
+            if self.clip:
+                self.caption += f" · {request.seconds} s clip"
         self.note = Gtk.Label(label="Preparing picture…", wrap=True, css_classes=["caption"])
         body.append(self.note)
         toolbar.set_content(body)
@@ -125,7 +176,7 @@ class SnapshotDialog(Adw.Dialog):
         self.save.set_sensitive(False)
         self.discard.set_sensitive(False)
         self.set_can_close(False)
-        picker = save_dialog("still", ".png")
+        picker = save_dialog("clip", ".mp4") if self.clip else save_dialog("still", ".png")
         picker.save(self.window, self.cancel, self.chosen)
 
     def retry(self, message=None):
@@ -148,8 +199,12 @@ class SnapshotDialog(Adw.Dialog):
             dismissed = error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED)
             self.retry(None if dismissed else "Could not choose a file. Try again.")
             return
-        if not path or Path(path).suffix.lower() != ".png":
-            self.retry("Choose a local filename ending in .png.")
+        suffix = ".mp4" if self.clip else ".png"
+        if not path or Path(path).suffix.lower() != suffix:
+            self.retry(f"Choose a local filename ending in {suffix}.")
+            return
+        if self.clip:
+            self.complete(Path(path))
             return
         # Stage beside the destination so a short or failed write never
         # replaces an existing picture. The original stays open for retry.
@@ -189,6 +244,11 @@ class SnapshotDialog(Adw.Dialog):
             return
         finally:
             folder.cleanup()
+        self.complete(target)
+        self.window.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))
+
+    def complete(self, target):
         self.set_can_close(True)
         self.close()
-        self.window.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))
+        if self.accepted:
+            self.accepted(target)

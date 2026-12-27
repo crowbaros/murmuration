@@ -374,7 +374,9 @@ def snapshot_controls(app, studio, options, root, until, real):
                 window.watch()
         dialog = review()
         if real.player:
-            assert dialog.caption == "1440 × 900 · PNG"
+            from display_layout import dimensions
+
+            assert dialog.caption == f"{dimensions(1440, 900)} · PNG"
         window.lookup_action("watch").activate(None)
         assert window.process is None
         choose_file(dialog)
@@ -535,9 +537,7 @@ def illustrated_controls(app, studio, options, until):
     def capture(kind):
         with patch.object(window, "pick") as pick:
             window.save(kind)
-            dialog = window.get_visible_dialog()
-            dialog.emit("response", "save")
-            dialog.force_close()
+            window.get_visible_dialog().save.emit("clicked")
             until(lambda: window.get_visible_dialog() is None)
             return pick.call_args.args[1]
 
@@ -793,7 +793,18 @@ def camera_controls(root, window, until):
     print("Framing follows click, drag, keyboard values and Gentle and discards failed previews")
 
 
+def resize(window, until, width, height):
+    subprocess.run(
+        ["swaymsg", "-q", f"floating enable, resize set width {width} px height {height} px"],
+        check=True,
+        timeout=4,
+    )
+    until(lambda: window.get_height() == height and window.get_width() == width)
+
+
 def picture_controls(app, studio, options, root, until):
+    from scene import EPOCH
+
     window = studio["Studio"](app, options)
     window.present()
     sizes = studio["PICTURE_SIZES"]
@@ -804,14 +815,6 @@ def picture_controls(app, studio, options, root, until):
         button.emit("clicked")
         until(lambda: window.get_visible_dialog() is None)
         assert not list(root.glob(".fjord-preview-*"))
-
-    def resize(width, height):
-        subprocess.run(
-            ["swaymsg", "-q", f"floating enable, resize set width {width} px height {height} px"],
-            check=True,
-            timeout=4,
-        )
-        until(lambda: window.get_height() == height and window.get_width() == width)
 
     def choices(widget):
         if isinstance(widget, studio["Adw"].ComboRow) and widget.get_title() == "Picture size":
@@ -858,17 +861,28 @@ def picture_controls(app, studio, options, root, until):
         close(editor.cancel)
         assert window.picture_size == sizes[0] and window.scene() == original
 
-        editor = viewfinder(window, until)
-        for i in (5, 2, 3, 4, 1):
-            editor.sizes.set_selected(i)
-            until(
-                lambda active=i: window.process is None and editor.size == sizes[active], timeout=4
-            )
-            assert editor.sizes.get_subtitle() == sizes[i].label
-            image = editor.finder.picture
-            assert f"{image.get_width()}x{image.get_height()}" == sizes[i].preview
+        with (
+            patch("scene.time", SimpleNamespace(time=lambda: EPOCH + 5376900)) as clock,
+            patch.object(window, "launch", wraps=window.launch) as launch,
+        ):
+            editor = viewfinder(window, until)
+            clock.time = lambda: EPOCH + 8139200
+            for i in (5, 2, 3, 4, 1):
+                editor.sizes.set_selected(i)
+                until(
+                    lambda active=i: window.process is None and editor.size == sizes[active],
+                    timeout=4,
+                )
+                assert editor.sizes.get_subtitle() == sizes[i].label
+                image = editor.finder.picture
+                assert f"{image.get_width()}x{image.get_height()}" == sizes[i].preview
+                args = launch.call_args.args[0]
+                assert float(args[args.index("--moment") + 1]) == 5376900, (
+                    "Changing the shape moved the light"
+                )
+        assert window.scene() == original
         # Portrait must fit above the fold even at Studio's minimum height.
-        resize(320, 360)
+        resize(window, until, 320, 360)
         finder = editor.finder
         until(lambda: 0 < finder.get_width() <= 320)
         scroll = editor.get_child().get_content()
@@ -879,14 +893,19 @@ def picture_controls(app, studio, options, root, until):
             and bounds.get_y() >= 0
             and bounds.get_y() + bounds.get_height() <= scroll.get_height()
         ), "The bottom of the portrait is outside the visible preview"
-        resize(908, 714)
+        resize(window, until, 908, 714)
         until(lambda: finder.get_height() == 340, timeout=4)
         close(editor.apply)
         assert window.picture_size == sizes[1]
         for kind in ("still", "clip", "scene"):
-            window.save(kind)
+            if kind == "scene":
+                window.save_scene()
+            else:
+                window.save(kind)
             dialog = window.get_visible_dialog()
-            controls = list(choices(dialog.get_extra_child()))
+            controls = list(
+                choices(dialog.get_extra_child() if kind == "scene" else dialog.controls)
+            )
             if kind == "scene":
                 assert not controls
             else:
@@ -896,7 +915,7 @@ def picture_controls(app, studio, options, root, until):
                 size.set_selected(4)
                 assert size.get_subtitle() == sizes[4].label
                 with patch.object(window, "pick") as pick:
-                    dialog.emit("response", "save")
+                    dialog.save.emit("clicked")
                     request = pick.call_args.args[1]
                 assert request.size == sizes[4]
                 assert window.picture_size == sizes[1], "The chooser has not saved anything yet"
@@ -914,6 +933,176 @@ def picture_controls(app, studio, options, root, until):
         print(
             "Six sizes preserve the framed picture through resize, preview failure and cancellation"
         )
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
+def preview_controls(app, studio, options, root, until, real):
+    """Review an actual export without touching the live scene."""
+    from display_layout import dimensions
+    from scene import EPOCH, Framing
+
+    Gtk, Gio = studio["Gtk"], studio["Gio"]
+    window = studio["Studio"](
+        app, SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    )
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    size = studio["PICTURE_SIZES"][1]
+    picker = Mock()
+
+    def rows(widget):
+        if isinstance(widget, studio["Adw"].PreferencesRow):
+            yield widget.get_title(), widget
+        else:
+            child = widget.get_first_child()
+            while child:
+                yield from rows(child)
+                child = child.get_next_sibling()
+
+    def save(dialog, path):
+        picker.save_finish.return_value = Gio.File.new_for_path(str(path))
+        with patch.object(Gtk, "FileDialog", return_value=picker):
+            dialog.save.emit("clicked")
+        parent, cancellation, finished = picker.save.call_args.args
+        assert parent == window and not cancellation.is_cancelled()
+        finished(picker, None)
+
+    try:
+        for clip in (False, True):
+            if clip:
+                window.light.set_selected(list(studio["LIGHT"]).index("Calendar"))
+                window.location = 62, -6
+                window.fixed.set_active(True)
+                window.framing = Framing(137, 28, 73)
+            initial = window.scene()
+            kind = "clip" if clip else "still"
+            target = root / ("Preview.mp4" if clip else "Preview.png")
+            target.write_bytes(b"before")
+            resize(window, until, 320, 360)
+            window.save(kind)
+            settings = window.get_visible_dialog()
+            controls = settings.controls
+            fields = dict(rows(controls))
+            fields["Picture size"].set_selected(1)
+            fields["Weather"].set_selected(1)
+            fields["Seconds into flight"].set_value(1.5)
+            if clip:
+                fields["Clip length in seconds"].set_value(1)
+            button = settings.preview
+            assert button.get_label() == ("Preview first frame" if clip else "Preview still")
+
+            def preview_visible(button=button, settings=settings):
+                ok, bounds = button.compute_bounds(settings)
+                if not ok or button.get_width() <= 0:
+                    return False
+                x, y = bounds.get_center().x, bounds.get_center().y
+                if picked := settings.pick(x, y, Gtk.PickFlags.DEFAULT):
+                    return picked == button or picked.is_ancestor(button)
+                return False
+
+            until(preview_visible, timeout=3)
+            with (
+                patch("scene.time", SimpleNamespace(time=lambda: EPOCH + 5376900)) as clock,
+                patch.object(window, "launch", wraps=window.launch) as launch,
+            ):
+                if not real.player:
+                    for response in ("stall", "wrong"):
+                        with patch.dict(os.environ, EXPORT_PREVIEW=response):
+                            button.emit("clicked")
+                        if response == "stall":
+                            window.progress.close()
+                        until(lambda: window.process is None)
+                        if response == "wrong":
+                            error = window.get_visible_dialog()
+                            assert error.get_heading() == "Could not finish"
+                            error.force_close()
+                        until(lambda settings=settings: window.get_visible_dialog() == settings)
+                        assert fields["Seconds into flight"].get_value() == 1.5
+                        assert target.read_bytes() == b"before"
+                for back in (True, False):
+                    with patch.dict(os.environ, EXPORT_PREVIEW="ok"):
+                        button.emit("clicked")
+                    args, dest = launch.call_args.args
+                    assert args[0] == "still" and dest.output.suffix == ".png"
+                    assert dest.request.scene.custom_time == 5376900
+                    assert dest.request.scene.weather == "Mist" and dest.request.offset == 1.5
+                    assert dest.request.size == size and "--from-launch" in args
+                    assert ("--framing" in args) == clip
+                    assert launch.call_args.kwargs["sky_input"] == initial.sky_input()
+                    assert "--state" not in args and "--audio" not in args
+                    assert "62.0" not in args and "-6.0" not in args
+                    until(lambda: window.process is None, timeout=90)
+                    dialog = window.get_visible_dialog()
+                    assert isinstance(dialog, studio["SnapshotDialog"])
+                    until(dialog.save.get_sensitive)
+                    assert dialog.discard.get_label() == "Back" and "Mist" in dialog.caption
+                    assert dimensions(size.width, size.height) in dialog.caption
+                    assert dialog.get_title() == ("First frame" if clip else "Still preview")
+                    assert not dest.output.exists()
+                    assert os.fstat(dialog.picture.fileno()).st_nlink == 0
+                    assert window.scene() == initial
+                    image = os.pread(
+                        dialog.picture.fileno(), os.fstat(dialog.picture.fileno()).st_size, 0
+                    )
+                    clock.time = lambda: EPOCH + 8139200
+                    if back:
+                        first = image
+                        dialog.discard.emit("clicked")
+                        until(
+                            lambda dialog=dialog, settings=settings: (
+                                dialog.picture.closed and window.get_visible_dialog() == settings
+                            )
+                        )
+                        assert target.read_bytes() == b"before"
+                        until(preview_visible, timeout=3)
+                        assert fields["Picture size"].get_selected() == 1
+                        assert fields["Weather"].get_selected() == 1
+                        assert fields["Seconds into flight"].get_value() == 1.5
+                assert first == image
+                count = launch.call_count
+                save(dialog, target.with_suffix(".txt"))
+                assert dialog.save.get_sensitive() and target.read_bytes() == b"before"
+                with patch.dict(os.environ, CLIP_RESULT="done"):
+                    save(dialog, target)
+                until(
+                    lambda dialog=dialog: dialog.picture.closed and window.process is None,
+                    timeout=120,
+                )
+                assert not window.get_visible_dialog() and window.picture_size == size
+                assert window.scene() == initial
+                if clip:
+                    movie, recorded = launch.call_args.args
+                    assert movie[0] == "record" and recorded.request == dest.request
+                    assert launch.call_count == count + 1
+                    assert launch.call_args.kwargs["sky_input"] == initial.sky_input()
+                    if real.player:
+                        check_movie(target, (size.width, size.height))
+                        raw = subprocess.run(
+                            studio["command"](
+                                real.player,
+                                real.pack,
+                                ["record", *args[1 : args.index("--output")], "--frames", "1"],
+                            ),
+                            input=initial.sky_input(),
+                            capture_output=True,
+                            check=True,
+                            timeout=90,
+                        ).stdout
+                        from check_capture import pixels
+
+                        frame = root / "First frame.png"
+                        frame.write_bytes(image)
+                        assert raw == pixels(frame)
+                    else:
+                        assert target.read_bytes() == b"movie"
+                else:
+                    assert target.read_bytes() == image and launch.call_count == count
+                assert not list(root.glob(f".fjord-{kind}-*"))
+        print("Export previews keep the opening light, exact PNG, clip frame, privacy and edits")
     finally:
         if window.process:
             window.process.force_exit()
@@ -1113,14 +1302,14 @@ def calendar_controls(window, studio, until):
     print("Calendar validates UTC and private inputs, cancels edits and clears the position")
 
 
-def check_movie(path):
+def check_movie(path, size=(1920, 1080)):
     result = subprocess.check_output(
         ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", path],
         timeout=15,
     )
     (movie,) = json.loads(result)["streams"]
     assert movie["codec_name"] == "h264" and movie["pix_fmt"] == "yuv420p"
-    assert (movie["width"], movie["height"]) == (1920, 1080)
+    assert (movie["width"], movie["height"]) == size
     assert movie["avg_frame_rate"] == "30/1" and movie["nb_read_frames"] == "30"
     assert float(movie["duration"]) == 1 and movie["color_range"] == "tv"
     for key in ("color_space", "color_transfer", "color_primaries"):
@@ -1203,9 +1392,7 @@ def matched(root, window, player, pack, until, picker, studio):
     path = root / "still.png"
     with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
         window.save()
-        dialog = window.get_visible_dialog()
-        dialog.emit("response", "save")
-        dialog.force_close()
+        window.get_visible_dialog().save.emit("clicked")
         _, _, complete, request = picker.save.call_args.args
         scene, offset = request[1].scene, request[1].offset
         assert scene.weather == "Fair" and scene.spectacles == "The Eclipse"
@@ -1499,6 +1686,9 @@ def exercise(root, env, real):
             sample = pix.Pixbuf.new(pix.Colorspace.RGB, False, 8, w, h)
             sample.fill(0x1B303FFF)
             assert sample.savev(str(root / f"{size}.png"), "png", [], [])
+        sample = pix.Pixbuf.new(pix.Colorspace.RGB, False, 8, 1080, 1920)
+        sample.fill(0x204459FF)
+        assert sample.savev(str(root / "portrait.png"), "png", [], [])
         player = root / "test player"
         player.write_text(r"""#!/usr/bin/env python3
 import json
@@ -1533,7 +1723,14 @@ if sys.argv[1] == 'still':
     target = Path(sys.argv[sys.argv.index('--output') + 1])
     size = sys.argv[sys.argv.index('--size') + 1]
     reference = Path.home() / (size + '.png')
-    if reference.exists():
+    if result := os.environ.get("EXPORT_PREVIEW"):
+        assert size == "1080x1920" and "--from-launch" in sys.argv
+        assert sys.argv[sys.argv.index("--at") + 1] == "1.5"
+        if result == "stall":
+            time.sleep(30)
+        name = "sample.png" if result == "wrong" else "portrait.png"
+        target.write_bytes((Path.home() / name).read_bytes())
+    elif reference.exists():
         assert '--locked' in sys.argv and '--framing' not in sys.argv and '--state' not in sys.argv
         result = os.getenv('PREVIEW_RESULT')
         if result == 'stall':
@@ -1610,6 +1807,7 @@ time.sleep(0.3)
         subprocess.run(["swaymsg", "-q", f"[pid={os.getpid()}] focus"], check=True, timeout=4)
         camera_controls(root, window, until)
         picture_controls(app, studio, options, root, until)
+        preview_controls(app, studio, options, root, until, real)
         speed_controls(window, until)
         highlight_controls(window, until)
         sound_controls(window, studio, until)
@@ -1654,9 +1852,7 @@ time.sleep(0.3)
         settings = studio["Export"](studio["Scene"](weather="Fair"), "still")
         with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
             window.save()
-            dialog = window.get_visible_dialog()
-            dialog.emit("response", "save")
-            dialog.force_close()
+            window.get_visible_dialog().save.emit("clicked")
             until(lambda: window.get_visible_dialog() is None)
             picker.save.assert_called_once()
             directory = Path(picker.set_initial_folder.call_args.args[0].get_path())
@@ -1709,15 +1905,15 @@ time.sleep(0.3)
             with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
                 window.lookup_action("record").activate(None)
                 dialog = window.get_visible_dialog()
-                assert dialog.get_heading() == "Record a clip"
-                dialog.emit("response", "save")
-                dialog.force_close()
+                assert dialog.get_title() == "Record a clip"
+                dialog.save.emit("clicked")
                 _, _, complete, request = picker.save.call_args.args
                 assert request[1].kind == "clip" and request[1].suffix == ".mp4"
                 assert request[1].scene.weather == "Clearing"
                 assert request[1].seconds == 24 and request[1].offset == 0
                 with patch.dict(os.environ, CLIP_RESULT=outcome):
                     complete(picker, None, request)
+            assert isinstance(window.progress.get_extra_child(), studio["Adw"].Spinner)
             if outcome in ("save", "cancel"):
                 until(lambda: progress("Flying to the start · 50%"))
                 gate.touch()

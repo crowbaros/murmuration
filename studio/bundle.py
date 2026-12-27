@@ -37,6 +37,8 @@ In Panorama, choose Measure… to enter the lit widths and positions
 in millimetres for this session. Use the arrow to reset them.
 Press Ctrl+F to preview a fixed camera. Choose Picture size for a
 portrait, a wider view or a 4K still or clip.
+Choose Preview still or Preview first frame to check a picture before
+saving. Back keeps your settings and the same opening light.
 Try Long evening and look up at the Moon about a minute in.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.

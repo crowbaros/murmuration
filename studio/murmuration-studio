@@ -3,6 +3,7 @@
 
 import argparse
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
@@ -38,7 +39,7 @@ from scene import (
     world_time,
 )
 from shortcuts import ShortcutDialog
-from snapshot import SnapshotDialog, dimensions, save_dialog, start_watch
+from snapshot import CaptureDialog, SnapshotDialog, dimensions, save_dialog, start_watch
 from viewfinder import FrameDialog, size_row
 
 PALETTE = b"""
@@ -105,6 +106,11 @@ def group(parent, title, *rows):
 
 def combo(title, choices, selected=0):
     return Adw.ComboRow(title=title, model=Gtk.StringList.new(list(choices)), selected=selected)
+
+
+def export_weather(scene):
+    front = scene.weather if scene.weather in FRONTS else "Clearing"
+    return combo("Weather", FRONTS, FRONTS.index(front))
 
 
 def choice(row):
@@ -181,11 +187,13 @@ class Destination:
     request: Export
     target: Path | None
     editor: FrameDialog | None = None
+    review: Callable[[Path], None] | None = None
 
     def __post_init__(self):
         folder = self.target.parent if self.target else GLib.get_user_runtime_dir()
         self.folder = TemporaryDirectory(prefix=f".fjord-{self.request.kind}-", dir=folder)
-        self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
+        suffix = self.request.suffix if self.target else ".png"
+        self.output = Path(self.folder.name) / ("Fjord" + suffix)
 
 
 def percentage_scale(title, minimum=0):
@@ -692,24 +700,27 @@ class Studio(Adw.ApplicationWindow):
         view = self.framing if self.fixed.get_active() else None
         self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
 
-    def frame(self, size=None, editor=None):
+    def frame(self):
+        preview = self.scene().viewfinder().freeze_light()
+        request = Export(preview, "preview", self.still_time(preview), size=self.picture_size)
+        self.render_frame(request)
+
+    def render_frame(self, request, editor=None, *, review=None):
         if self.busy():
             return
-        preview = self.scene().viewfinder()
-        request = Export(
-            preview, "preview", self.still_time(preview), size=size or self.picture_size
-        )
         try:
-            dest = Destination(request, None, editor)
+            dest = Destination(request, None, editor, review)
         except OSError as error:
             self.message("Could not prepare the view", str(error))
             return
         try:
-            args = preview.still(dest.output, request.offset, size=request.size.preview)
-            sky = preview.sky_input()
-        except ValueError:
+            size = request.size.dimensions if review else request.size.preview
+            args = request.scene.still(dest.output, request.offset, size=size)
+            sky = request.scene.sky_input()
+        except ValueError as error:
             dest.folder.cleanup()
-            raise
+            self.message("Check the scene", str(error))
+            return
         self.launch(args, dest, sky_input=sky)
 
     def compose(self, preview):
@@ -730,7 +741,10 @@ class Studio(Adw.ApplicationWindow):
                 self.previous = self.previous[0], True
             self.describe_camera()
 
-        FrameDialog(picture, self.framing, caption, apply, request.size, self.frame).present(self)
+        def resize(size, editor):
+            self.render_frame(replace(request, size=size), editor)
+
+        FrameDialog(picture, self.framing, caption, apply, request.size, resize).present(self)
 
     def describe_screens(self, *_):
         row = self.display_mode
@@ -1083,92 +1097,102 @@ class Studio(Adw.ApplicationWindow):
         picker.open(self, self.picking, self.chosen, (self.picking, None))
 
     def save_scene(self):
-        self.save("scene")
+        scene = self.scene()
+        scene.check_sharing()
+        front = export_weather(scene)
+        controls = column(0)
+        dialog = Adw.AlertDialog(
+            heading="Save a scene",
+            body="Keep this opening as a small JSON file. Sound, displays and weather history stay private.",
+            extra_child=controls,
+        )
+        rows = [front]
+        light = None
+        if scene.light == "Automatic" and not SPECTACLES[scene.spectacles]:
+            # Never put the user's wall clock into a scene implicitly.
+            light = combo("Opening light", [name for name, t in LIGHT.items() if t is not None])
+            light.set_subtitle("Use a set time for replay")
+            rows.insert(0, light)
+        group(controls, "", *rows)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("save", "Save As…")
+        dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("save")
+
+        def share(_, response):
+            if response == "save":
+                selected = replace(
+                    scene, weather=choice(front), light=choice(light) if light else scene.light
+                )
+                self.pick(save_dialog("scene", ".json"), Export(selected, "scene"))
+
+        dialog.connect("response", share)
+        dialog.present(self)
 
     def record(self):
         self.save("clip")
 
     def save(self, kind="still"):
         scene = self.scene()
-        sharing = kind == "scene"
-        if sharing:
-            scene.check_sharing()
-        clip = kind == "clip"
-        heading, body = {
-            "scene": (
-                "Save a scene",
-                "Keep this opening as a small JSON file. Sound, displays and weather history stay private.",
-            ),
-            "still": (
-                "Save a still",
-                "Render a PNG. Saved weather stays unchanged.",
-            ),
-            "clip": (
-                "Record a clip",
-                "Render a silent MP4 at 30 fps. Only The Fjord appears in the recording.",
-            ),
-        }[kind]
-        dialog = Adw.AlertDialog(heading=heading, body=body)
-        front = combo(
-            "Weather",
-            FRONTS,
-            FRONTS.index(scene.weather if scene.weather in FRONTS else "Clearing"),
-        )
-        rows = [front]
-        light = None
-        if sharing:
-            if scene.light == "Automatic" and not SPECTACLES[scene.spectacles]:
-                # Never put the user's wall clock into a scene implicitly.
-                light = combo("Opening light", [name for name, t in LIGHT.items() if t is not None])
-                light.set_subtitle("Use a set time for replay")
-                rows.insert(0, light)
-        else:
-            sizes = size_row(self.picture_size)
-            rows.insert(0, sizes)
-            offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
-            offset.set_title("Seconds into flight")
-            if not clip:
-                offset.set_value(self.still_time(scene))
-            else:
-                start, seconds = scene.clip_timing(self.opening.second if self.opening else None)
-                offset.set_value(start)
-            if scene.rate < 1:
-                offset.set_subtitle(f"World seconds at {scene.rate:.0%} speed")
-            rows.append(offset)
-            if clip:
-                duration = Adw.SpinRow.new_with_range(1, 30, 1)
-                duration.set_title("Clip length in seconds")
-                duration.set_value(seconds)
-                rows.append(duration)
+        front = export_weather(scene)
         controls = column(0)
+        clip = kind == "clip"
+        sizes = size_row(self.picture_size)
+        offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
+        offset.set_title("Seconds into flight")
+        if scene.rate < 1:
+            offset.set_subtitle(f"World seconds at {scene.rate:.0%} speed")
+        rows = [sizes, front, offset]
+        if clip:
+            start, seconds = scene.clip_timing(self.opening.second if self.opening else None)
+            offset.set_value(start)
+            duration = Adw.SpinRow.new_with_range(1, 30, 1)
+            duration.set_title("Clip length in seconds")
+            duration.set_value(seconds)
+            rows.append(duration)
+        else:
+            offset.set_value(self.still_time(scene))
         group(controls, "", *rows)
-        dialog.set_extra_child(controls)
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("save", "Save As…")
-        dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("save")
+        dialog = CaptureDialog(clip, controls)
 
-        def respond(_, response):
-            if response != "save":
-                return
-            selected = replace(
-                scene, weather=choice(front), light=choice(light) if light else scene.light
-            )
-            if not sharing:
-                offset.update()
+        def settings():
+            offset.update()
             if clip:
                 duration.update()
-            request = Export(
-                selected,
+            return Export(
+                replace(scene, weather=choice(front)),
                 kind,
-                0 if sharing else offset.get_value(),
+                offset.get_value(),
                 int(duration.get_value()) if clip else 0,
-                PICTURE_SIZES[0] if sharing else PICTURE_SIZES[sizes.get_selected()],
+                PICTURE_SIZES[sizes.get_selected()],
             )
-            picker = save_dialog(kind, request.suffix)
-            self.pick(picker, request)
 
-        dialog.connect("response", respond)
+        def preview(*_):
+            nonlocal scene
+            if self.busy():
+                return
+            held = scene.freeze_light()
+            if held is not scene:
+                scene = held
+                dialog.hold_light()
+            request = settings()
+
+            def accepted(target):
+                dialog.force_close()
+                if clip:
+                    self.export_to(request, target)
+                else:
+                    self.picture_size = request.size
+
+            self.render_frame(request, review=accepted)
+
+        def save_as(*_):
+            request = settings()
+            dialog.close()
+            self.pick(save_dialog(kind, request.suffix), request)
+
+        dialog.preview.connect("clicked", preview)
+        dialog.save.connect("clicked", save_as)
         dialog.present(self)
 
     def pick(self, picker, settings):
@@ -1200,8 +1224,11 @@ class Studio(Adw.ApplicationWindow):
                 "Choose a local file", f"Use a filename ending in {suffix} on a local disk."
             )
             return
+        self.export_to(settings, Path(path))
+
+    def export_to(self, settings, target):
         try:
-            dest = Destination(settings, Path(path))
+            dest = Destination(settings, target)
         except OSError as error:
             self.message(f"Could not save {settings.kind}", str(error))
             return
@@ -1262,7 +1289,7 @@ class Studio(Adw.ApplicationWindow):
             )
             return
         self.cancelled = False
-        kind = "preview" if capture and capture.request.kind == "preview" else args[0]
+        kind = "preview" if capture and capture.target is None else args[0]
         self.progress = Adw.AlertDialog(
             heading={
                 "scene": "Saving scene…" if capture else "Opening scene…",
@@ -1271,7 +1298,7 @@ class Studio(Adw.ApplicationWindow):
                 "record": "Recording clip…",
                 "watch": "Opening The Fjord…",
             }[kind],
-            extra_child=Gtk.Spinner(spinning=True),
+            extra_child=Adw.Spinner(halign=Gtk.Align.CENTER, width_request=24, height_request=24),
         )
         self.progress.add_response("cancel", "Cancel")
         self.progress.connect("response", self.cancel)
@@ -1381,7 +1408,17 @@ class Studio(Adw.ApplicationWindow):
                 picture = None  # The dialog now owns the file through any save retries.
                 return
             if kind == "preview":
-                self.compose(capture)
+                if capture.review is None:
+                    self.compose(capture)
+                    return
+                picture = capture.output.open("rb")
+                request = capture.request
+                size = request.size.width, request.size.height
+                if dimensions(picture) != size:
+                    raise ValueError("The preview has the wrong picture size.")
+                # The open file survives removal of the private render directory.
+                SnapshotDialog(self, picture, size, request, capture.review).present(self)
+                picture = None
                 return
             if kind == "scene":
                 data = stdout.get_data()

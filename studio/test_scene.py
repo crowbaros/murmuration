@@ -27,6 +27,33 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_preview_holds_light_only_for_this_export(self):
+        for scene, expected in (
+            (Scene(weather="Fair"), 100),
+            (Scene(weather="Rain", speed=25, gentle=True), 48),
+            (Scene(weather="Fair", light="Calendar", gentle=True), 100),
+            (Scene(weather="Fair", light="Calendar", location=(40.23, -13.7)), 100),
+        ):
+            with patch("scene.time.time", return_value=EPOCH + 100):
+                held = scene.freeze_light()
+            self.assertIsNone(scene.custom_time)
+            self.assertNotIn("--moment", scene.watch("state"))
+            with patch("scene.time.time", return_value=EPOCH + 500):
+                for args in (held.still("frame.png", 19.5), held.clip("movie.mp4", 19.5, 2)):
+                    self.assertEqual(float(value(args, "--moment")), expected)
+                    self.assertEqual(held.sky_input(), scene.sky_input())
+                    self.assertNotIn("40.23", " ".join(args))
+                    self.assertNotIn("--state", args)
+        for scene in (
+            Scene(weather="Clearing", light="Last light"),
+            Scene(weather="Fair", spectacles="The Great Crow"),
+            Scene(weather="Rain", light="Calendar", custom_time=12500),
+        ):
+            self.assertEqual(scene.freeze_light(), scene)
+            self.assertEqual(
+                scene.still("still.png", 0), scene.freeze_light().still("still.png", 0)
+            )
+
     def test_every_picture_size_keeps_the_opening_clock_and_native_aspect(self):
         expected = {"1920x1080", "3840x2160", "1080x1920", "1080x1080", "2560x1080", "3840x1080"}
         self.assertEqual({p.dimensions for p in PICTURE_SIZES}, expected)
