@@ -39,7 +39,7 @@ jobs:
         run: node --test ../source/river/calendar.test.mjs ../source/river/continuity.test.mjs
       - name: Check Fjord measurement reports
         working-directory: studies/fjord/trial
-        run: python3 -BS -m unittest test_inlet test_uncapped test_live_power test_separation test_return_crossing test_long_visit test_screen_visit test_screen_kit
+        run: python3 -BS -m unittest test_inlet test_uncapped test_live_power test_separation test_return_crossing test_long_visit test_replay_pixels test_screen_visit test_screen_kit
       - name: Check Studio choices and power profiles
         working-directory: studio
         run: python3 -B -m unittest

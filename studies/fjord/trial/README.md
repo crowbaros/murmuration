@@ -121,6 +121,10 @@ Compare [Eco and Balanced at 4K](2026-12-27-profiles/README.md) with the two set
 
 The [27 December playback record](2026-12-27-shore/README.md) compares two such twenty-minute visits on one virtual 4K screen. Rebuild the presentation, motion and power tables from the archived readings or compare the same thirty seconds around each of six scheduled events with spectacles on and off.
 
+### Compare the same pictures across builds
+
+The [loading comparison](2026-12-27-replay/README.md) repeats the two idle openings and both full flights with both cameras. Use [replay_pixels.py](replay_pixels.py) with Python 3.11+ to compare the raw RGBA output. The table records a pair of hashes and counts the changed pixels in each group of pictures, including differences on a repeat of the same player.
+
 ### Watch twenty minutes from either camera
 
 Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.
