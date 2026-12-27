@@ -114,6 +114,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         start,
         period,
         scan: start,
+        ends: None,
         frames: 0,
     };
     if app.options.desktop_v1 {
@@ -266,6 +267,13 @@ impl PanelWindow {
         }
     }
 
+    fn refresh(&self) -> Option<u32> {
+        self.monitor
+            .as_ref()
+            .and_then(MonitorHandle::refresh_rate_millihertz)
+            .or_else(|| self.window.current_monitor()?.refresh_rate_millihertz())
+    }
+
     fn visible(&self) -> bool {
         let size = self.window.inner_size();
         !self.hidden && size.width > 0 && size.height > 0
@@ -403,6 +411,7 @@ struct Player {
     start: Instant,
     period: Duration,
     scan: Instant,
+    ends: Option<Instant>,
     frames: u64,
     timings: Option<Timings>,
     monitor: Option<Monitor>,
@@ -553,6 +562,15 @@ impl Player {
                 if !self.options.screen_mm.is_empty() {
                     eprintln!("measured={using_measurements}");
                 }
+                if self.options.stop_after.is_some() || self.ends.is_some() {
+                    for view in &wall.views {
+                        let [x, y, w, h] = view.rect;
+                        eprintln!(
+                            "viewport={} film={}x{} crop={w}x{h}+{x}+{y}",
+                            view.id, wall.size[0], wall.size[1]
+                        );
+                    }
+                }
                 eprintln!(
                     "wall={}x{} views={:?}",
                     wall.size[0], wall.size[1], wall.views
@@ -593,12 +611,25 @@ impl Player {
             self.renderer.queue.present(image);
             let now = Instant::now();
             peer.frames = id.frame;
+            if let Some(seconds) = self.options.stop_after.take() {
+                self.ends = Some(now + Duration::from_secs(seconds));
+            }
             if std::mem::take(&mut self.options.ready) {
                 // One short line across all panels. Keep the render loop
                 // independent of the launcher after it hides its window.
                 let _ = writeln!(io::stderr().lock(), "ready");
             }
             if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
+                if self.ends.is_some() {
+                    eprintln!(
+                        "display={} pixels={}x{} scale={:.5} refresh_mhz={}",
+                        view.id,
+                        view.size[0],
+                        view.size[1],
+                        peer.area().scale,
+                        peer.refresh().unwrap_or_default()
+                    );
+                }
                 eprintln!(
                     "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",
                     view.id,
@@ -649,12 +680,7 @@ impl Player {
         let mut views = Vec::new();
         let begin = Instant::now();
         for win in self.windows.iter_mut().filter(|win| win.visible()) {
-            let refresh = win
-                .monitor
-                .as_ref()
-                .and_then(MonitorHandle::refresh_rate_millihertz)
-                .or_else(|| win.window.current_monitor()?.refresh_rate_millihertz());
-            win.period = panel_period(self.period, refresh);
+            win.period = panel_period(self.period, win.refresh());
         }
         if let Some(adaptive) = &mut self.monitor
             && let Some(fastest) = self
@@ -800,6 +826,13 @@ impl Player {
         if let Some(feedback) = &mut self.feedback {
             feedback.dispatch()?;
         }
+        if self.ends.is_some_and(|end| Instant::now() >= end) {
+            if self.options.stats {
+                eprintln!("visit timer elapsed");
+            }
+            events.exit();
+            return Ok(());
+        }
         if !self.active || events.exiting() {
             return Ok(());
         }
@@ -829,7 +862,10 @@ impl Player {
             audio.update(self.flight.paused, visible, scene.as_ref());
         }
         let now = Instant::now();
-        let mut wake = self.options.multi_output().then_some(self.scan);
+        let mut wake = self.ends;
+        if self.options.multi_output() {
+            wake = Some(wake.map_or(self.scan, |end| end.min(self.scan)));
+        }
         if !self.flight.paused {
             for win in &mut self.windows {
                 if !win.visible() || win.pending {
@@ -878,7 +914,7 @@ impl ApplicationHandler for Player {
         self.dark.clear();
         self.renderer.clear_views();
         self.wall = None;
-        events.set_control_flow(ControlFlow::Wait);
+        events.set_control_flow(self.ends.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {

@@ -106,6 +106,13 @@ pub struct Options {
         help = "Print ready once on standard error after the first interactive picture"
     )]
     pub ready: bool,
+    #[arg(
+        long,
+        value_name = "SECONDS",
+        value_parser = clap::value_parser!(u64).range(1..=86400),
+        help = "End a standalone visit after this many real seconds from the first picture"
+    )]
+    pub stop_after: Option<u64>,
     #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Open a Studio scene or study bookmark, optionally shifted in world seconds by --at")]
     pub replay: Option<PathBuf>,
     #[arg(skip)]
@@ -506,6 +513,7 @@ impl Options {
                     && !self.idle
                     && !self.snapshot
                     && !self.ready
+                    && self.stop_after.is_none()
                     && !self.audio
                     && !self.paused
                     && self.timings.is_none()),
@@ -1112,6 +1120,26 @@ mod tests {
             }
             let bare = Options::try_parse_from(["fjord", task, "--shutter", "84"]).unwrap();
             assert!(bare.check().is_err());
+        }
+    }
+
+    #[test]
+    fn only_a_standalone_watch_can_end_on_a_timer() {
+        use clap::FromArgMatches;
+        let accepts = |args: &[&str]| {
+            Options::cli()
+                .try_get_matches_from(["fjord"].into_iter().chain(args.iter().copied()))
+                .and_then(|m| Options::from_arg_matches(&m))
+                .is_ok_and(|o| o.check().is_ok())
+        };
+        assert!(accepts(&["--stop-after", "1", "--paused"]));
+        assert!(accepts(&["watch", "--span", "--stop-after", "86400"]));
+        assert!(accepts(&["watch", "--idle", "--stop-after", "20"]));
+        for value in ["0", "-1", "1.5", "86401"] {
+            assert!(!accepts(&["--stop-after", value]));
+        }
+        for mode in ["still", "record", "bench", "track", "scene", "--desktop-v1"] {
+            assert!(!accepts(&[mode, "--stop-after", "20"]), "{mode}");
         }
     }
 

@@ -135,6 +135,10 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 
 Gentle mode caps the clock at 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
 
+For a visit with a definite end, try `./fjord watch --span --stop-after 1200 --moment 165900 --flock 2048 --adaptive`. The timer counts twenty real minutes from the first picture. Speed, pause and display changes leave its deadline in place. **Esc** still ends the flight immediately. Use 1 to 86400 whole seconds. Standalone `--idle` previews can use the timer. The desktop protocol keeps its own stop signal.
+
+With `--stats` and `--stop-after`, the player reports each view’s film rectangle, pixel size, scale and refresh rate in millihertz alongside the ordinary periodic reports. A zero rate means the compositor did not supply one. No connector names enter the log.
+
 Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
@@ -547,6 +551,8 @@ python3 tests/steering.py "$player" "$pack" "$CARGO_TARGET_DIR/steering"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
 ```
+
+Run `python3 tests/timer.py "$player" "$pack"` for the [timed visit check](tests/timer.py). It tests a paused window, a quarter-speed panorama, virtual display sleep and early dismissal.
 
 With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [screen checks](tests/screens.py). They compare pixels from private outputs before and after a seek, rotation and reconnection, then check mirror bars, the highlight limit and the clock while both screens play. They also remove the only selected view, bring it back and check that unselected screens stay black without repeated submissions. The measured panorama check compares a 20 mm gap with explicit pixel crops and tests the return to desktop geometry when one panel rotates.
 
