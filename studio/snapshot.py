@@ -11,8 +11,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("GioUnix", "2.0")
+gi.require_version("Graphene", "1.0")
+from display_layout import Box
 from display_layout import dimensions as pixel_label
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Gtk
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
 
 
 def start_watch(argv, flags, picture):
@@ -94,6 +96,110 @@ class CaptureDialog(Adw.Dialog):
         self.heading.set_subtitle(self.description + " · Opening light held")
 
 
+class Photograph(Gtk.Widget):
+    """Show the whole composition or a movable window on the original pixels."""
+
+    def __init__(self, title, size, inspect):
+        super().__init__(
+            hexpand=True,
+            vexpand=True,
+            overflow=Gtk.Overflow.HIDDEN,
+            accessible_role=Gtk.AccessibleRole.IMG,
+        )
+        self.update_property([Gtk.AccessibleProperty.LABEL], [title])
+        self.size = size
+        self.inspect = inspect
+        self.texture = self.centre = self.origin = None
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self.begin)
+        drag.connect("drag-update", self.update)
+        drag.connect("drag-end", self.end)
+        self.add_controller(drag)
+
+    def do_realize(self):
+        Gtk.Widget.do_realize(self)
+        # GTK can reuse the same snapshot after a move between monitors.
+        # Our 1:1 rectangle changes even when the widget allocation does not.
+        self.surface = self.get_native().get_surface()
+        self.handlers = [
+            self.surface.connect("notify::" + name, lambda *_: self.queue_draw())
+            for name in ("scale", "width", "height")
+        ]
+
+    def do_unrealize(self):
+        for handler in self.handlers:
+            self.surface.disconnect(handler)
+        self.surface = None
+        Gtk.Widget.do_unrealize(self)
+
+    def show_picture(self, texture, centre=None):
+        self.texture = texture
+        self.centre = centre
+        self.origin = None
+        self.set_cursor_from_name("grab" if centre else "zoom-in")
+        self.queue_draw()
+
+    def scale(self):
+        return self.surface.get_scale()
+
+    def area(self):
+        box = Box(0, 0, self.get_width(), self.get_height())
+        if self.centre:
+            return box.actual_size(self.size, self.centre, self.scale())
+        return box.fit(*self.size)
+
+    def do_snapshot(self, snapshot):
+        if not self.texture:
+            return
+        x, y, w, h = self.area()
+        if self.centre:
+            # Snap the picture to surface pixels, including the window shadow.
+            # A scaled texture node would first resample at logical resolution.
+            native = self.get_native()
+            ok, bounds = self.compute_bounds(native)
+            if ok:
+                scale = self.scale()
+                dx, dy = native.get_surface_transform()
+                left = dx + bounds.get_x()
+                top = dy + bounds.get_y()
+                x = round((left + x) * scale) / scale - left
+                y = round((top + y) * scale) / scale - top
+        snapshot.append_texture(self.texture, Graphene.Rect().init(x, y, w, h))
+
+    def source_at(self, x, y):
+        left, top, width, height = self.area()
+        return (x - left) * self.size[0] / width, (y - top) * self.size[1] / height
+
+    def middle(self):
+        # A request near an edge may have been clamped. Start dragging
+        # from the visible centre so the first movement takes effect.
+        return self.source_at(self.get_width() / 2, self.get_height() / 2)
+
+    def begin(self, _, x, y):
+        self.origin = None
+        if self.texture and self.area().contains(x, y):
+            self.origin = self.middle() if self.centre else self.source_at(x, y)
+            self.dragged = False
+            if self.centre:
+                self.set_cursor_from_name("grabbing")
+
+    def update(self, _, dx, dy):
+        if self.origin and (self.dragged or max(abs(dx), abs(dy)) >= 4):
+            self.dragged = True
+            if self.centre:
+                x, y = self.origin
+                self.centre = x - dx * self.scale(), y - dy * self.scale()
+                self.queue_draw()
+
+    def end(self, *_):
+        if self.origin:
+            point, self.origin = self.origin, None
+            if self.centre:
+                self.set_cursor_from_name("grab")
+            if not self.dragged:
+                self.inspect(point)
+
+
 class SnapshotDialog(Adw.Dialog):
     def __init__(self, window, picture, size, request=None, accepted=None):
         width, height = size
@@ -124,57 +230,136 @@ class SnapshotDialog(Adw.Dialog):
             margin_top=4,
             margin_bottom=14,
         )
-        self.preview = Gtk.Picture(
-            alternative_text=title if request else "The last picture from your flight",
-            content_fit=Gtk.ContentFit.CONTAIN,
-            can_shrink=True,
-            hexpand=True,
-            vexpand=True,
+        self.fitted = self.original = None
+        self.preview = Photograph(
+            title if request else "The last picture from your flight", size, self.inspect
         )
         body.append(self.preview)
         pixels = pixel_label(width, height)
         self.caption = f"{pixels} · PNG"
         if request:
-            self.caption = f"{pixels} · {request.scene.weather} · {request.offset:g} s"
+            self.caption = f"{pixels} · {request.scene.weather}"
             if self.clip:
-                self.caption += f" · {request.seconds} s clip"
-        self.note = Gtk.Label(label="Preparing picture…", wrap=True, css_classes=["caption"])
-        body.append(self.note)
+                self.caption += f"\nFrom {request.offset:g} s · {request.seconds} s clip"
+            else:
+                self.caption += f" · {request.offset:g} s"
+        footer = Gtk.Box(spacing=8)
+        self.note = Gtk.Label(
+            label="Preparing picture…", wrap=True, xalign=0, hexpand=True, css_classes=["caption"]
+        )
+        footer.append(self.note)
+        self.zoom = Gtk.Button(label="1:1", sensitive=False, width_request=54)
+        self.zoom.connect("clicked", lambda *_: self.inspect())
+        footer.append(self.zoom)
+        body.append(footer)
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self.key)
+        self.add_controller(keys)
         toolbar.set_content(body)
         self.set_child(toolbar)
         self.set_default_widget(self.save)
         GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
-            self.reader(), 1296, 768, True, self.cancel, self.ready
+            self.reader(), min(width, 1296), min(height, 768), True, self.cancel, self.ready
         )
 
     def reader(self):
         self.picture.seek(0)
         return GioUnix.InputStream.new(os.dup(self.picture.fileno()), True)
 
-    def ready(self, stream, result):
+    def ready(self, stream, result, centre=None):
         try:
             image = GdkPixbuf.Pixbuf.new_from_stream_finish(result)
         except GLib.Error:
-            self.note.set_text("The player returned an unreadable picture.")
-            self.note.add_css_class("error")
+            if self.cancel.is_cancelled():
+                return
+            if centre:
+                self.retry("Could not load the full picture.")
+            else:
+                self.note.set_text("The player returned an unreadable picture.")
+                self.note.add_css_class("error")
             return
         finally:
             stream.close(None)
-        if not self.cancel.is_cancelled():
-            self.preview.set_paintable(Gdk.Texture.new_for_pixbuf(image))
-            self.note.set_text(self.caption)
-            self.save.set_sensitive(True)
-            self.save.grab_focus()
+        if self.cancel.is_cancelled():
+            return
+        texture = Gdk.Texture.new_for_pixbuf(image)
+        if centre:
+            self.original = texture
+        else:
+            self.fitted = texture
+            if (texture.get_width(), texture.get_height()) == self.preview.size:
+                self.original = texture
+        self.retry()
+        self.show_picture(centre)
+
+    def show_picture(self, centre):
+        if centre:
+            self.preview.show_picture(self.original, centre)
+            self.zoom.set_label("Fit")
+            self.zoom.set_tooltip_text("Show the whole picture (0)")
+        else:
+            self.preview.show_picture(self.fitted)
+            self.zoom.set_label("1:1")
+            self.zoom.set_tooltip_text("Inspect detail (1) · Drag or use arrows to move")
+
+    def inspect(self, point=None):
+        if not self.zoom.get_sensitive():
+            return
+        if self.preview.centre:
+            self.show_picture(None)
+            return
+        width, height = self.preview.size
+        point = point or (width / 2, height / 2)
+        if self.original:
+            self.show_picture(point)
+            return
+        # Duplicated file descriptors share a seek position. Decode and
+        # save in sequence so a second reader can never move the first.
+        self.save.set_sensitive(False)
+        self.zoom.set_sensitive(False)
+        self.note.remove_css_class("error")
+        self.note.set_text("Loading detail…")
+        try:
+            GdkPixbuf.Pixbuf.new_from_stream_async(self.reader(), self.cancel, self.ready, point)
+        except (GLib.Error, OSError):
+            self.retry("Could not load the full picture.")
+
+    def key(self, _, key, code, state):
+        if not self.zoom.get_sensitive() or state & (
+            Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK
+        ):
+            return False
+        if key in (Gdk.KEY_1, Gdk.KEY_KP_1, Gdk.KEY_0, Gdk.KEY_KP_0):
+            if bool(self.preview.centre) != (key in (Gdk.KEY_1, Gdk.KEY_KP_1)):
+                self.inspect()
+            return True
+        moves = {
+            Gdk.KEY_Left: (-1, 0),
+            Gdk.KEY_Right: (1, 0),
+            Gdk.KEY_Up: (0, -1),
+            Gdk.KEY_Down: (0, 1),
+        }
+        if self.preview.centre and key in moves:
+            step = 256 if state & Gdk.ModifierType.SHIFT_MASK else 64
+            x, y = self.preview.middle()
+            dx, dy = moves[key]
+            self.preview.centre = x + step * dx, y + step * dy
+            self.preview.queue_draw()
+            return True
+        return False
 
     def release(self, *_):
         self.cancel.cancel()
         self.picture.close()
+        self.fitted = self.original = self.preview.texture = None
 
     def choose(self, *_):
         if not self.save.get_sensitive():
             return
         self.save.set_sensitive(False)
         self.discard.set_sensitive(False)
+        self.zoom.set_sensitive(False)
         self.set_can_close(False)
         picker = save_dialog("clip", ".mp4") if self.clip else save_dialog("still", ".png")
         picker.save(self.window, self.cancel, self.chosen)
@@ -182,6 +367,7 @@ class SnapshotDialog(Adw.Dialog):
     def retry(self, message=None):
         self.set_can_close(True)
         self.discard.set_sensitive(True)
+        self.zoom.set_sensitive(True)
         self.save.set_sensitive(True)
         self.note.set_text(message or self.caption)
         if message:

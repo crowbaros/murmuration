@@ -39,6 +39,8 @@ Press Ctrl+F to preview a fixed camera. Choose Picture size for a
 portrait, a wider view or a 4K still or clip.
 Choose Preview still or Preview first frame to check a picture before
 saving. Back keeps your settings and the same opening light.
+Click a detail or press 1 in any picture preview. Drag or use the
+arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
 Use the arrow beside Watch to return to Studio after 20 minutes.
 The timer keeps running while the picture is paused.

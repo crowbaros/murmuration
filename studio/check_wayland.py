@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 from dataclasses import replace
@@ -303,6 +304,116 @@ def screen_controls(app, studio, options, until, real):
         sway(f"output {right} enable transform normal pos 1920 0")
 
 
+def inspect_scales(view, studio, until):
+    # Move the dialog without touching the controls or resizing the picture.
+    # GTK must draw a new crop at the new surface scale.
+    area, drawn = view.area, []
+    w, h = view.size
+
+    def observe():
+        box = area()
+        drawn.append(box.width)
+        return box
+
+    def sway(action):
+        subprocess.run(["swaymsg", "-q", action], check=True, timeout=4)
+
+    sway("mark --add picture")
+    with patch.object(view, "area", observe):
+        for output, scale in (("HEADLESS-2", 1.25), ("HEADLESS-1", 1)):
+            sway(f"[con_mark=picture] move container to output {output}, focus")
+            until(lambda scale=scale: view.scale() == scale, timeout=4)
+            until(lambda scale=scale: drawn and drawn[-1] == w / scale, timeout=3)
+            assert view.centre == (w / 2, h / 2)
+            if scale == 1.25 and shutil.which("grim"):
+                try:
+                    sway("output HEADLESS-2 scale 2")
+                    until(lambda: view.scale() == 2, timeout=4)
+                    inspect_checkerboard(view, studio, until)
+                finally:
+                    sway("output HEADLESS-2 scale 1.25")
+
+
+def inspect_checkerboard(view, studio, until):
+    # A texture resampled to logical size drops every other pixel at 2×.
+    Gdk, GLib = studio["Gdk"], studio["GLib"]
+    w, h = view.size
+    pair = bytes((255, 0, 0, 0, 255, 0))
+    row = pair * (w // 2)
+    pixels = GLib.Bytes.new((row + row[3:] + row[:3]) * (h // 2))
+    checker = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.R8G8B8, pixels, w * 3)
+    original = view.texture
+    view.show_picture(checker, view.centre)
+
+    def alternating():
+        frame = subprocess.check_output(["grim", "-t", "ppm", "-o", "HEADLESS-2", "-"], timeout=4)
+        line = frame.find(pair * 16)
+        return line >= 0 and frame.startswith(pair * 16, line + 1440 * 3 + 3)
+
+    try:
+        until(alternating, timeout=3)
+    finally:
+        view.show_picture(original, view.centre)
+
+
+def inspect_picture(dialog, studio, until, *, keyboard=False):
+    view = dialog.preview
+    until(lambda: view.get_width() > 0 and dialog.zoom.get_sensitive())
+    w, h = view.size
+    assert dialog.zoom.get_label() == "1:1" and view.centre is None
+    area = view.area()
+    if area.x > 1:
+        view.begin(None, 0, 2)
+        view.end()
+        assert view.centre is None and dialog.zoom.get_sensitive()
+    lazy = dialog.original is None
+    if lazy and keyboard:
+        # A failed second decode leaves the fitted picture available.
+        with patch.object(dialog, "reader", return_value=studio["Gio"].MemoryInputStream.new()):
+            dialog.inspect()
+        until(lambda: dialog.save.get_sensitive() and dialog.note.has_css_class("error"))
+        assert view.texture == dialog.fitted and dialog.zoom.get_sensitive()
+    x, y = area.x + area.width * 0.4, area.y + area.height * 0.6
+    view.begin(None, x, y)
+    view.end()
+    if lazy:
+        assert not dialog.save.get_sensitive() and not dialog.zoom.get_sensitive()
+        with patch.object(studio["Gtk"], "FileDialog") as picker:
+            dialog.choose()
+            picker.assert_not_called()
+    until(lambda: view.centre and dialog.save.get_sensitive(), timeout=8)
+    assert dialog.zoom.get_label() == "Fit" and dialog.zoom.get_sensitive()
+    assert not dialog.note.has_css_class("error")
+    assert (view.texture.get_width(), view.texture.get_height()) == (w, h)
+    assert abs(view.centre[0] - 0.4 * w) < 1e-6 and abs(view.centre[1] - 0.6 * h) < 1e-6
+    assert abs(view.area().width * view.scale() - w) < 1e-6
+    assert abs(view.area().height * view.scale() - h) < 1e-6
+    view.begin(None, view.get_width() / 2, view.get_height() / 2)
+    view.update(None, w * 3, h * 3)
+    view.end()
+    if w > view.get_width() * view.scale():
+        assert view.area().x == 0
+    if h > view.get_height() * view.scale():
+        assert view.area().y == 0
+    if keyboard:
+        keys = subprocess.Popen(["wtype", "-s", "180", "-d", "60", "-k", "Right", "-k", "Down"])
+        until(
+            lambda: keys.poll() is not None and view.area().x < 0 and view.area().y < 0, timeout=4
+        )
+        assert keys.returncode == 0
+        keys = subprocess.Popen(["wtype", "-s", "180", "-k", "0"])
+        until(lambda: keys.poll() is not None and view.centre is None, timeout=4)
+        assert keys.returncode == 0 and dialog.zoom.get_label() == "1:1"
+        keys = subprocess.Popen(["wtype", "-s", "180", "-k", "1"])
+        until(lambda: keys.poll() is not None and view.centre is not None, timeout=4)
+        assert keys.returncode == 0 and view.centre == (w / 2, h / 2)
+        inspect_scales(view, studio, until)
+    dialog.zoom.emit("clicked")
+    assert view.centre is None and view.texture == dialog.fitted
+    dialog.zoom.emit("clicked")
+    assert view.texture == dialog.original and view.centre == (w / 2, h / 2)
+
+
 def snapshot_controls(app, studio, options, root, until, real):
     from openings import SCENES
 
@@ -332,6 +443,7 @@ def snapshot_controls(app, studio, options, root, until, real):
         parent, cancel, complete = picker.save.call_args.args
         assert parent == window and not cancel.is_cancelled() and not dialog.get_can_close()
         assert not dialog.discard.get_sensitive() and not dialog.save.get_sensitive()
+        assert not dialog.zoom.get_sensitive()
         if path:
             picker.save_finish.side_effect = None
             picker.save_finish.return_value = Gio.File.new_for_path(str(path))
@@ -348,7 +460,7 @@ def snapshot_controls(app, studio, options, root, until, real):
         )
         dialog = window.get_visible_dialog()
         assert isinstance(dialog, studio["SnapshotDialog"])
-        until(lambda: dialog.save.get_sensitive() and dialog.preview.get_paintable())
+        until(lambda: dialog.save.get_sensitive() and dialog.preview.texture)
         assert dialog.note.get_text() == dialog.caption and window.scene() == initial
         assert not dialog.picture.closed
         assert os.fstat(dialog.picture.fileno()).st_nlink == 0
@@ -373,6 +485,7 @@ def snapshot_controls(app, studio, options, root, until, real):
             with patch.dict(os.environ, RETURN_PICTURE="valid"):
                 window.watch()
         dialog = review()
+        inspect_picture(dialog, studio, until)
         if real.player:
             from display_layout import dimensions
 
@@ -479,6 +592,7 @@ def shortcut_controls(app, studio, options, until):
             assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
         assert "The Passage · skipped" in text and "The Stillness" in text
         assert guide.pages.get_visible_child_name() == "Studio"
+        assert {"1 / 0", "Arrows", "Shift + arrows"} <= set(labels(guide.pages.get_visible_child()))
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
         keys("Right")
@@ -1090,6 +1204,8 @@ def preview_controls(app, studio, options, root, until, real):
                     dialog = window.get_visible_dialog()
                     assert isinstance(dialog, studio["SnapshotDialog"])
                     until(dialog.save.get_sensitive)
+                    if not back:
+                        inspect_picture(dialog, studio, until, keyboard=not clip)
                     assert dialog.discard.get_label() == "Back" and "Mist" in dialog.caption
                     assert dimensions(size.width, size.height) in dialog.caption
                     assert dialog.get_title() == ("First frame" if clip else "Still preview")
@@ -1102,12 +1218,20 @@ def preview_controls(app, studio, options, root, until, real):
                     clock.time = lambda: EPOCH + 8139200
                     if back:
                         first = image
+                        # Put the completion on hold until the dialog has closed.
+                        with patch.object(dialog, "ready") as ready:
+                            dialog.inspect()
+                        assert not dialog.save.get_sensitive() and dialog.discard.get_sensitive()
                         dialog.discard.emit("clicked")
                         until(
                             lambda dialog=dialog, settings=settings: (
                                 dialog.picture.closed and window.get_visible_dialog() == settings
                             )
                         )
+                        until(lambda ready=ready: ready.called)
+                        dialog.ready(*ready.call_args.args)
+                        assert ready.call_args.args[0].is_closed() and dialog.cancel.is_cancelled()
+                        assert dialog.original is None and dialog.preview.texture is None
                         assert target.read_bytes() == b"before"
                         until(preview_visible, timeout=3)
                         assert fields["Picture size"].get_selected() == 1
@@ -1154,6 +1278,7 @@ def preview_controls(app, studio, options, root, until, real):
                     assert target.read_bytes() == image and launch.call_count == count
                 assert not list(root.glob(f".fjord-{kind}-*"))
         print("Export previews keep the opening light, exact PNG, clip frame, privacy and edits")
+        print("Inspect detail uses the original pixels and keeps the whole file when saving")
     finally:
         if window.process:
             window.process.force_exit()

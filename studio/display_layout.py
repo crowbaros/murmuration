@@ -28,6 +28,25 @@ class Box(NamedTuple):
     def contains(self, x, y):
         return self.x <= x < self.x + self.width and self.y <= y < self.y + self.height
 
+    def actual_size(self, size, centre, scale):
+        """Place a full-size picture around a source point, aligned to surface pixels."""
+
+        def offset(length, pixels, focus):
+            available = round(length * scale)
+            gap = available - pixels
+            if gap >= 0:
+                return (gap // 2) / scale
+            return max(gap, min(0, round(available / 2 - focus))) / scale
+
+        w, h = size
+        x, y = centre
+        return Box(
+            self.x + offset(self.width, w, x),
+            self.y + offset(self.height, h, y),
+            w / scale,
+            h / scale,
+        )
+
 
 @dataclass(frozen=True)
 class Screen:

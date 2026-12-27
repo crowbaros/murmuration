@@ -120,6 +120,8 @@ While watching, **F2** mutes or resumes the mix. Press **−** to lower the volu
 
 Press **F12** when you see something you want to keep. The flight ends and Studio shows the picture and its pixel size. Choose **Save As…** and a local filename ending in `.png`. If you cancel the file chooser or the write fails, you can still choose another name. **Discard** or **Esc** in the preview lets the picture go.
 
+Click a bird to inspect the original detail there, or press **1** to start in the middle. Drag the picture or use the arrow keys to move. Hold **Shift** for larger steps. Click again or press **0** to fit the whole picture. **1:1** puts one image pixel at each pixel of the window surface. Fractional desktop scaling can soften the view. Saving always keeps the full picture.
+
 For a precise choice, pause with **Space** first. The [player](../studies/fjord/native/README.md#keep-the-picture-on-screen) returns the last picture it submitted, which can be ahead of the screen. You can do this any time, including after a change of camera or a long visit with Persistent weather. The flight saves its usual weather checkpoint.
 
 To frame a detail, press **Space**. Use **Page Up** to zoom in, **Page Down** to pull back and **Shift** with the arrow keys to move around. Try following the leading bird in a turn. The closest view doubles its size. **Home** restores the view you paused on. **F12** keeps the new picture. Resuming with **Space** leaves the original camera in place.
@@ -136,7 +138,7 @@ Studio keeps the last size you saved or applied in [Frame](#frame-a-fixed-view) 
 
 Pick Changing or a steady front and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
 
-Choose **Preview still** or **Preview first frame** to check the actual composition. **Back** returns to your settings. On the first preview Studio holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
+Choose **Preview still** or **Preview first frame** to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. On the first preview Studio holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
 
 **Save As…** in the preview saves the full PNG you just saw or records a clip from the same first frame. Video compression can change fine detail. You can also go straight to **Save As…** without a preview.
 
@@ -168,7 +170,7 @@ Playback still needs the host libraries and driver listed above. The folder is f
 
 ## Checks
 
-Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, retries after a failed F12 save, sound presets, missing audio service, window return and file handling.
+Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, retries after a failed F12 save, sound presets, missing audio service, window return and file handling. With grim available it also checks that a one-pixel checkerboard survives the 1:1 view at 200% scale.
 
 To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks a portrait preview, the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 

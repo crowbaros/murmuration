@@ -28,6 +28,14 @@ STUDIO = (
         ),
     ),
     (
+        "Picture preview",
+        (
+            ("1 / 0", "Inspect detail or fit"),
+            ("Arrows", "Move around the picture"),
+            ("Shift + arrows", "Take larger steps"),
+        ),
+    ),
+    (
         "Studio",
         (
             ("F1", "Keyboard shortcuts"),

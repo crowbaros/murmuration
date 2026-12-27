@@ -11,6 +11,32 @@ class DisplayLayout(unittest.TestCase):
             Screen("B", Box(0, 0, 1152, 2048), 1.25),
         ]
 
+    def test_inspect_one_source_pixel_per_surface_pixel(self):
+        view = Box(0, 0, 480, 320)
+        for scale in (1, 1.25, 1.5, 2):
+            with self.subTest(scale=scale):
+                width, height = 3840, 2160
+                size = width, height
+                crop = view.actual_size(size, (1741, 1201), scale)
+                self.assertEqual((crop.width * scale, crop.height * scale), size)
+                self.assertAlmostEqual((240 - crop.x) * scale, 1741)
+                self.assertAlmostEqual((160 - crop.y) * scale, 1201)
+                left = view.actual_size(size, (-40, 0), scale)
+                self.assertEqual((left.x, left.y), (0, 0))
+                right = view.actual_size(size, (4000, 3000), scale)
+                self.assertEqual(right.x + right.width, view.width)
+                self.assertEqual(right.y + right.height, view.height)
+
+    def test_inspect_centres_small_images_and_clips_only_the_long_edge(self):
+        view = Box(0, 0, 440, 300)
+        tall = view.actual_size((400, 1600), (0, 1550), 2)
+        self.assertEqual(tall, Box(120, -500, 200, 800))
+        tiny = view.actual_size((161, 91), (1, 1), 1.5)
+        self.assertEqual(tiny.x * 1.5, 249)
+        self.assertEqual(tiny.y * 1.5, 179)
+        self.assertAlmostEqual(tiny.width * 1.5, 161)
+        self.assertAlmostEqual(tiny.height * 1.5, 91)
+
     def test_panorama_uses_logical_positions_and_a_single_crop(self):
         a, b = arrange(self.screens, [True, True], False, 384, 256, (960, 540))
         self.assertEqual(a.screen, Box(0, 10, 240, 135))
