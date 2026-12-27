@@ -12,6 +12,17 @@ import bundle
 from openings import ARTWORK, SCENES
 from render_openings import write_scene
 
+OPTIONS = [
+    "--idle",
+    "--ready",
+    "--snapshot",
+    "--stop-after",
+    "--ignore-pointer-motion",
+    "--follow-power",
+    "--from-launch",
+]
+INFO = {"options": OPTIONS, "max_lead_seconds": 1200}
+
 
 class ReviewFolder(unittest.TestCase):
     def setUp(self):
@@ -34,14 +45,18 @@ class ReviewFolder(unittest.TestCase):
         path = folder / f"{item.name}.json"
         path.write_text(item.name)
 
-    def assemble(self, options=b"  --ignore-pointer-motion\n"):
+    def assemble(self, info=INFO):
         with (
             patch.object(bundle.subprocess, "run", self.stage),
-            patch.object(bundle.subprocess, "check_output", return_value=options) as help_text,
+            patch.object(
+                bundle.subprocess, "check_output", return_value=json.dumps(info).encode()
+            ) as query,
             patch.object(bundle, "write_scene", self.opening),
         ):
             bundle.build(*self.native, self.out)
-            help_text.assert_called_once_with([self.out / "player/fjord", "--help"], timeout=5)
+            query.assert_called_once_with(
+                [self.out / "player/fjord", "--studio-info"], stderr=subprocess.PIPE, timeout=5
+            )
 
     def test_never_replace_an_existing_folder(self):
         self.out.mkdir()
@@ -54,9 +69,7 @@ class ReviewFolder(unittest.TestCase):
     def test_failed_checks_leave_no_review_copy(self):
         with (
             patch.object(bundle.subprocess, "run", self.stage),
-            patch.object(
-                bundle.subprocess, "check_output", return_value=b"--ignore-pointer-motion"
-            ),
+            patch.object(bundle.subprocess, "check_output", return_value=json.dumps(INFO).encode()),
             patch.object(bundle, "write_scene", side_effect=ValueError("incompatible flight")),
             self.assertRaisesRegex(ValueError, "incompatible"),
         ):
@@ -65,7 +78,35 @@ class ReviewFolder(unittest.TestCase):
 
     def test_an_older_player_can_replay_every_scene_but_cannot_preview_idle(self):
         with self.assertRaisesRegex(ValueError, "idle preview"):
-            self.assemble(b"--idle\n--ready\n")
+            self.assemble({**INFO, "options": ["--idle", "--ready"]})
+        self.assertFalse(self.out.exists())
+
+    def test_rejects_limited_or_missing_player_capabilities(self):
+        for info, reason in (
+            ({**INFO, "options": [i for i in OPTIONS if i != "--stop-after"]}, "idle preview"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--snapshot"]}, "F12"),
+            ({**INFO, "max_lead_seconds": 120}, "twenty"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--from-launch"]}, "twenty"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--follow-power"]}, "power"),
+            ({**INFO, "options": " ".join(OPTIONS)}, "invalid"),
+            ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
+            (None, "invalid"),
+        ):
+            with self.subTest(info=info), self.assertRaisesRegex(ValueError, reason):
+                self.assemble(info)
+            self.assertFalse(self.out.exists())
+
+    def test_an_old_player_cannot_answer_the_studio_query(self):
+        with (
+            patch.object(bundle.subprocess, "run", self.stage),
+            patch.object(
+                bundle.subprocess,
+                "check_output",
+                side_effect=subprocess.CalledProcessError(2, ["fjord"]),
+            ),
+            self.assertRaisesRegex(ValueError, "matching"),
+        ):
+            bundle.build(*self.native, self.out)
         self.assertFalse(self.out.exists())
 
     def test_move_and_launch_from_another_folder_then_detect_damage(self):

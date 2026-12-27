@@ -46,6 +46,8 @@ Version 2 requires the world ID `murmuration.fjord`, pack version `1`, exactly t
 
 ### Stage a tested pair
 
+Run `./fjord --studio-info` on its own to list long option names in `options` and the maximum capture start in `max_lead_seconds` as JSON. This query opens no pack, graphics device or window. The [Studio bundler](../../../studio/README.md#make-a-local-review-copy) checks these values in the staged player before replaying the gallery.
+
 Use [stage.py](stage.py) on the native Linux build host, with Python 3.11+, the matching Rust toolchain including its documentation, and the offline Cargo registry cache. Start from a **trusted build record** obtained separately from the files being checked. A locally computed digest alone cannot establish where an executable came from.
 
 For the [18 December test build](evidence/pair/2026-12-18.json), set `PLAYER` and `PACK` to the two measured files and `DESTINATION` to an unused directory name. Run in this directory with a new destination under private storage.

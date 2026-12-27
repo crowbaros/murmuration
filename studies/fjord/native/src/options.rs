@@ -80,6 +80,12 @@ pub struct Options {
     pub list_screens: bool,
     #[arg(
         long,
+        exclusive = true,
+        help = "Print option names and the maximum Studio capture offset as JSON, then exit"
+    )]
+    pub studio_info: bool,
+    #[arg(
+        long,
         help = "Scene data, defaults to Fjord.pack beside this executable"
     )]
     pub pack: Option<PathBuf>,
@@ -389,6 +395,18 @@ impl Options {
         })
     }
 
+    pub fn studio_info() -> serde_json::Value {
+        let options: Vec<_> = Self::cli()
+            .get_arguments()
+            .filter_map(|arg| arg.get_long())
+            .map(|name| format!("--{name}"))
+            .collect();
+        serde_json::json!({
+            "options": options,
+            "max_lead_seconds": MAX_LEAD_SECONDS as u32,
+        })
+    }
+
     pub fn multi_output(&self) -> bool {
         self.span || self.mirror
     }
@@ -685,6 +703,39 @@ mod tests {
         ));
         for task in ["inspect", "bench"] {
             assert!(!accepts(task, &[]));
+        }
+    }
+
+    #[test]
+    fn studio_can_check_the_player_without_starting_a_visit() {
+        let info = Options::studio_info();
+        assert_eq!(info["max_lead_seconds"], 1200);
+        for name in ["--from-launch", "--follow-power", "--ignore-pointer-motion"] {
+            assert!(
+                info["options"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|s| s == name)
+            );
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--studio-info"])
+                .is_ok()
+        );
+        for flag in [
+            "--desktop-v1",
+            "watch",
+            "scene",
+            "--list-screens",
+            "--stats",
+        ] {
+            assert!(
+                Options::cli()
+                    .try_get_matches_from(["fjord", "--studio-info", flag])
+                    .is_err()
+            );
         }
     }
 

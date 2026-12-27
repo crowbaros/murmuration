@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 
 from openings import ARTWORK
 from render_openings import write_scene
+from scene import MAX_OFFSET
 
 HERE = Path(__file__).resolve().parent
 NATIVE = HERE.parent / "studies/fjord/native"
@@ -109,15 +111,38 @@ def add_studio(output):
     (pics / "SHA256SUMS").write_text(pins)
 
 
+def check_options(player):
+    # A player can replay every scene yet reject an idle preview or late
+    # capture. Ask the parser directly before starting any of those tasks.
+    try:
+        info = json.loads(
+            subprocess.check_output([player, "--studio-info"], stderr=subprocess.PIPE, timeout=5)
+        )
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise ValueError("Use a matching Fjord player with --studio-info support") from error
+    if (
+        not isinstance(info, dict)
+        or not isinstance(info.get("options"), list)
+        or not all(isinstance(name, str) for name in info["options"])
+        or type(info.get("max_lead_seconds")) is not int
+    ):
+        raise ValueError("The player returned invalid Studio information")
+    options = set(info["options"])
+    if not {"--idle", "--ready", "--ignore-pointer-motion", "--stop-after"} <= options:
+        raise ValueError("Studio needs a Fjord player with idle preview support")
+    if "--snapshot" not in options:
+        raise ValueError("Studio needs a Fjord player with F12 snapshot support")
+    if "--follow-power" not in options:
+        raise ValueError("Studio needs a Fjord player that follows power changes")
+    if "--from-launch" not in options or info["max_lead_seconds"] < MAX_OFFSET:
+        raise ValueError("Studio needs a Fjord player that can reach twenty minutes")
+
+
 def add_scenes(output):
     scenes = output / "scenes"
     scenes.mkdir()
     player = output / "player/fjord"
-    # Earlier players can replay the entire gallery but reject Studio's
-    # idle launch. Check the staged binary without starting a desktop visit.
-    options = subprocess.check_output([player, "--help"], timeout=5).split()
-    if b"--ignore-pointer-motion" not in options:
-        raise ValueError("Studio needs a Fjord player with idle preview support")
+    check_options(player)
     for item in ARTWORK:
         write_scene([player], item, scenes)
 

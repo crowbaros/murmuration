@@ -33,6 +33,10 @@ use std::time::Instant;
 
 fn main() -> Result<()> {
     let mut options = Options::from_arg_matches(&Options::cli().get_matches())?;
+    if options.studio_info {
+        println!("{}", Options::studio_info());
+        return Ok(());
+    }
     if options.list_screens {
         println!("{}", serde_json::to_string(&outputs::screens()?)?);
         return Ok(());
