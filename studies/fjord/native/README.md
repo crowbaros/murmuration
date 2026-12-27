@@ -215,16 +215,23 @@ As a figure takes shape the steering birds give way in small groups. Watch the l
 
 By default, the bank starts at the first sampled instant. The seed and count set the opening. `--at` alone chooses the inlet time and starts a fresh flock there. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Study bookmarks exclude `--flock`. A [Studio scene](#share-a-flight) stores its own count.
 
-To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 120 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by at most 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following Last light turn from both cameras.
+To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 1,200 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by at most 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following Last light turn from both cameras.
 
 ```sh
 ./fjord still --moment 383600 --seed 9801 --weather clearing --flock 2048 \
   --natural --from-launch --at 19.5 --output Turn.png
 ```
 
+To revisit [the crossing at 17:40.3](../trial/2026-12-27-crossings/README.md), use the long evening with spectacles off. Add `--locked` to stay on shore. The progress reports count steering ticks. A dense flock can take several minutes to reach the far end of a flight.
+
+```sh
+./fjord still --moment 165900 --seed 9801 --weather changing --flock 2048 \
+  --natural --from-launch --at 1060.3 --stats --output Crossing.png
+```
+
 With `watch --stats`, `steering` counts simulated birds even when hidden and `tick` identifies the earlier of the two poses being interpolated. In `track`, look for the band with `kind` 9. Its samples and shadow use the same positions as the visible birds. The `visibility` counts (`full`, `partial`, `hidden`) describe the transition across the entire bank. The `centres` count tests framing alone. Neither count accounts for terrain or overlap. During the hold at the peak the band drops out of the survey.
 
-Use `--sample-at 0,5.12,5.137,20.14` in `track` or raw `record` to inspect a few exact instants in one flight. Give increasing world seconds starting at zero, up to 120. Each value produces one survey line or RGBA picture. The flock steers through every intervening tick. These irregular samples take the place of a frame rate, frame count and shutter.
+Use `--sample-at 0,5.12,5.137,20.14` in `track` or raw `record` to inspect a few exact instants in one flight. Give increasing world seconds starting at zero, up to 1,200. Each value produces one survey line or RGBA picture. The flock steers through every intervening tick. These irregular samples take the place of a frame rate, frame count and shutter.
 
 To revisit a steady flight from its timing log, set `--at` to the first submitted `world_s` minus the launch moment. Subtract that first `world_s` from every selected picture to get the sample offsets. Keep the original moment, camera, weather, seed, flock and panel geometry. Gentle already runs more slowly in the log. A seek, a change of controls or steering steps dropped during live playback can invalidate the reconstruction.
 

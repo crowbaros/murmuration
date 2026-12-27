@@ -6,6 +6,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+const MAX_LEAD_SECONDS: f64 = 20. * 60.;
+
 /// A shareable weather choice. Changing samples the original time-varying
 /// inlet at each instant, including intervening steering ticks.
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -144,7 +146,7 @@ pub struct Options {
     pub at: f64,
     #[arg(
         long,
-        help = "Advance the steering flock through --at (0–120 world seconds) in still, record or track"
+        help = "Advance the steering flock through --at (0–1200 world seconds) in still, record or track"
     )]
     pub from_launch: bool,
     #[arg(long, default_value_t = 9801)]
@@ -210,7 +212,7 @@ pub struct Options {
     #[arg(
         long, value_name = "0,S,...", value_delimiter = ',', value_parser = time,
         conflicts_with_all = ["fps", "frames", "mp4", "exposures", "shutter", "from_launch"],
-        help = "Sample a flight at increasing world offsets from 0 to 120 seconds in track or raw record"
+        help = "Sample a flight at increasing world offsets from 0 to 1200 seconds in track or raw record"
     )]
     pub sample_at: Vec<f64>,
     #[arg(
@@ -470,8 +472,8 @@ impl Options {
                     && self
                         .sample_at
                         .windows(2)
-                        .all(|p| p[0] < p[1] && p[1] <= 120.),
-                "start --sample-at at zero and increase up to 120 world seconds"
+                        .all(|p| p[0] < p[1] && p[1] <= MAX_LEAD_SECONDS),
+                "start --sample-at at zero and increase up to {MAX_LEAD_SECONDS} world seconds"
             );
         }
         ensure!(
@@ -488,8 +490,8 @@ impl Options {
                 "--from-launch requires still, record or track"
             );
             ensure!(
-                (0.0..=120.).contains(&self.at),
-                "--from-launch needs --at between 0 and 120 world seconds"
+                (0.0..=MAX_LEAD_SECONDS).contains(&self.at),
+                "--from-launch needs --at between 0 and {MAX_LEAD_SECONDS} world seconds"
             );
         }
         ensure!(
@@ -916,12 +918,19 @@ mod tests {
             "watch", "bench", "still", "inspect", "scene", "track", "record",
         ] {
             assert_eq!(
-                accepts(task, "0,0.008,1.3,120", &[]),
+                accepts(task, "0,0.008,1.3,120,460.5,1060.3,1200", &[]),
                 matches!(task, "track" | "record")
             );
         }
         for times in [
-            "", "3", "0,1,1", "0,3,1", "0,-1", "0,120.01", "0,NaN", "0,inf",
+            "",
+            "3",
+            "0,1,1",
+            "0,3,1",
+            "0,-1",
+            "0,1200.01",
+            "0,NaN",
+            "0,inf",
         ] {
             assert!(!accepts("track", times, &[]));
         }
@@ -989,14 +998,24 @@ mod tests {
     #[test]
     fn a_lead_in_is_bounded_and_never_part_of_a_desktop_launch() {
         for task in ["still", "record", "track", "bench", "watch", "inspect"] {
-            for offset in ["-1", "0", "19.5", "120", "120.1", "999999999"] {
+            for offset in [
+                "-1",
+                "0",
+                "19.5",
+                "120",
+                "120.1",
+                "1060.3",
+                "1200",
+                "1200.01",
+                "999999999",
+            ] {
                 let opts =
                     Options::try_parse_from(["fjord", task, "--at", offset, "--from-launch"])
                         .unwrap();
                 assert_eq!(
                     opts.check().is_ok(),
                     matches!(task, "still" | "record" | "track")
-                        && matches!(offset, "0" | "19.5" | "120")
+                        && matches!(offset, "0" | "19.5" | "120" | "120.1" | "1060.3" | "1200")
                 );
             }
         }
