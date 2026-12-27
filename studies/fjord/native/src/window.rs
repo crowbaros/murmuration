@@ -17,6 +17,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use std::{
+    io::{self, IsTerminal},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -33,6 +34,10 @@ use winit::{
 };
 
 pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
+    ensure!(
+        !options.snapshot || !io::stdout().is_terminal(),
+        "redirect stdout to receive the PNG from F12"
+    );
     let events = EventLoop::new()?;
     let feedback = options
         .feedback
@@ -103,6 +108,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         dark: vec![],
         wall: None,
         held: None,
+        snapshot: None,
         active: false,
         error: None,
         start,
@@ -138,6 +144,16 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     saved?;
     feedback?;
     timings?;
+    if let Some(texture) = app.snapshot {
+        // Read only on request, after the windows and audio have closed.
+        // The surface shader normally applies the SDR curve on the way out.
+        let size = [texture.width(), texture.height()];
+        let mut pixels = app.renderer.read_texture(&texture)?;
+        if let Some(curve) = app.options.highlights.curve() {
+            curve.apply(&mut pixels);
+        }
+        crate::batch::png(io::stdout().lock(), size, &pixels)?;
+    }
     Ok(())
 }
 
@@ -158,6 +174,7 @@ struct PanelWindow {
     next: Instant,
     last: Option<Instant>,
     picture: Option<(Shot, Detail)>,
+    submitted: Option<w::Texture>,
     frames: u64,
 }
 
@@ -221,6 +238,7 @@ impl PanelWindow {
             next: Instant::now(),
             last: None,
             picture: None,
+            submitted: None,
             frames: 0,
         })
     }
@@ -353,6 +371,11 @@ struct HeldFrame {
     detail: Detail,
 }
 
+fn output<'a>(gpu: &'a Renderer, held: Option<&'a HeldFrame>, id: usize) -> &'a w::TextureView {
+    held.and_then(|held| held.pixels[id].as_ref())
+        .unwrap_or_else(|| &gpu.output(id).view)
+}
+
 type Surface = (View, w::SurfaceTexture);
 
 struct Player {
@@ -370,6 +393,7 @@ struct Player {
     dark: Vec<PanelWindow>,
     wall: Option<Wall>,
     held: Option<HeldFrame>,
+    snapshot: Option<w::Texture>,
     active: bool,
     error: Option<anyhow::Error>,
     start: Instant,
@@ -572,6 +596,16 @@ impl Player {
             if self.options.bookmarks.is_some() {
                 peer.picture = Some((picture.clone(), detail));
             }
+            if self.options.snapshot {
+                // Only a handle. A panorama keeps the focused panel's crop.
+                // Mirrors use the latest shared film, without the black bars.
+                let id = if self.options.mirror { 0 } else { view.id };
+                peer.submitted = Some(
+                    output(&self.renderer, self.held.as_ref(), id)
+                        .texture()
+                        .clone(),
+                );
+            }
             peer.last = Some(now);
         }
         Ok(())
@@ -700,11 +734,7 @@ impl Player {
         }
         for (view, image) in &images {
             let id = source(view);
-            let pixels = self
-                .held
-                .as_ref()
-                .and_then(|held| held.pixels[id].as_ref())
-                .unwrap_or_else(|| &gpu.output(id).view);
+            let pixels = output(gpu, self.held.as_ref(), id);
             self.windows[view.id].copy(&gpu.device, &mut cmd, pixels, image, *view, mirror);
         }
         if desktop::cancelled(&self.options) {
@@ -869,6 +899,15 @@ impl ApplicationHandler for Player {
                 ..
             } if event.state == ElementState::Pressed && !event.repeat => {
                 if self.options.idle || event.logical_key == Key::Named(NamedKey::Escape) {
+                    events.exit();
+                    return;
+                }
+                if event.logical_key == Key::Named(NamedKey::F12)
+                    && !dark
+                    && peer.visible()
+                    && let Some(texture) = peer.submitted.take()
+                {
+                    self.snapshot = Some(texture);
                     events.exit();
                     return;
                 }

@@ -347,6 +347,23 @@ The optional `speed` field stores the [flight speed limit](#slow-the-flight) as 
 
 The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening). Add local exclusions to a replay with `--exclude`. The player honours both lists. Use a Studio scene to save this choice. Study bookmarks cannot record it.
 
+### Keep the picture on screen
+
+Start an interactive flight with `--snapshot`. Press **F12** to end the flight and send one clean SDR PNG to standard output. Press **Esc** to finish without sending an image. The normal [weather checkpoint](#persistent-weather-and-clock) still applies. The shortcut is off unless requested and unavailable in idle or desktop sessions.
+
+In Bash, use a new filename and keep only a nonempty result. The shell opens the file before the player starts.
+
+```bash
+(
+  set -C
+  ./fjord watch --weather changing --moment 165900 --flock 2048 --snapshot > Fjord.png
+)
+```
+
+The picture comes from the player's own last submitted render target. It can be a frame ahead of the compositor. Pause with **Space** first for a precise choice. Capture keeps the camera, adaptive detail, flock and [highlight limit](#limit-highlights) in that picture, even late in a visit. No second flight is simulated. Driver colour management and the desktop stay out of the PNG.
+
+In a [panorama](#compose), F12 saves the focused panel at its native pixel size. In Mirror it saves the latest shared film at its own resolution without the fitting bars. A black output cannot take a picture. If the picture exceeds the device’s readback limit the player reports an error.
+
 ### Keep a moment
 
 Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is at most 14.4 world seconds in Gentle mode. **0** rejoins the current world clock.
@@ -512,6 +529,8 @@ python3 tests/audio.py "$player" "$pack"
 ```
 
 With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [mirror check](tests/screens.py). It compares pixels from private outputs before and after a seek, rotation and reconnection, then checks side bars, the highlight limit and the clock while both screens play. It also removes the only selected view, brings it back and checks that unselected screens stay black without repeated submissions.
+
+With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks the PNG chunks and verifies that Escape sends no image.
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, a water-only mix, mute, volume keys, pause, display sleep, resumption, a missing helper and idle silence without using speakers.
 

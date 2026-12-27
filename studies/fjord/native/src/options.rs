@@ -94,6 +94,12 @@ pub struct Options {
         help = "Press H to keep the last submitted picture as a scene bookmark"
     )]
     pub bookmarks: Option<PathBuf>,
+    #[arg(
+        long,
+        conflicts_with = "idle",
+        help = "Press F12 to end an interactive flight and write its picture as PNG to stdout"
+    )]
+    pub snapshot: bool,
     #[arg(long, value_name = "FILE", conflicts_with_all = ["cue", "moment", "seed", "detail"], help = "Open a Studio scene or study bookmark, optionally shifted in world seconds by --at")]
     pub replay: Option<PathBuf>,
     #[arg(skip)]
@@ -488,6 +494,7 @@ impl Options {
                 || (!self.fullscreen
                     && !self.multi_output()
                     && !self.idle
+                    && !self.snapshot
                     && !self.audio
                     && !self.paused
                     && self.timings.is_none()),
@@ -930,6 +937,28 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(args.layout().unwrap().panels.len(), 2);
+    }
+
+    #[test]
+    fn snapshots_need_a_deliberate_interactive_flight() {
+        let accepts = |args: &[&str]| {
+            Options::try_parse_from(["fjord"].iter().chain(args))
+                .is_ok_and(|options| options.check().is_ok())
+        };
+        assert!(accepts(&["watch", "--snapshot", "--state", "inlet"]));
+        assert!(accepts(&["--snapshot", "--mirror", "--show-on", "A"]));
+        assert!(accepts(&["--snapshot", "--sky", "local", "--paused"]));
+        assert!(accepts(&["--snapshot", "--replay", "flight.json"]));
+        for arg in [
+            "--idle", "record", "still", "bench", "track", "inspect", "scene",
+        ] {
+            assert!(!accepts(&[arg, "--snapshot"]));
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--snapshot"])
+                .is_err()
+        );
     }
 
     #[test]

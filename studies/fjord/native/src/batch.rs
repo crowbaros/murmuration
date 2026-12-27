@@ -13,7 +13,6 @@ use anyhow::Result;
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
-    path::Path,
     time::{Duration, Instant},
 };
 
@@ -174,7 +173,7 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
                 curve.apply(&mut image);
             }
             if options.task == Task::Still {
-                png(&options.output, size, &image)?;
+                png(File::create(&options.output)?, size, &image)?;
             } else if let Some(movie) = &mut movie {
                 movie.write(&image)?;
                 if options.stats && (index % 8 == 0 || index + 1 == i64::from(frames)) {
@@ -221,8 +220,8 @@ fn compose(renderer: &Renderer, layout: &Layout) -> Result<Vec<u8>> {
     Ok(frame)
 }
 
-fn png(path: &Path, [width, height]: [u32; 2], pixels: &[u8]) -> Result<()> {
-    let mut writer = png::Encoder::new(BufWriter::new(File::create(path)?), width, height);
+pub fn png(output: impl Write, [width, height]: [u32; 2], pixels: &[u8]) -> Result<()> {
+    let mut writer = png::Encoder::new(BufWriter::new(output), width, height);
     writer.set_color(png::ColorType::Rgba);
     writer.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
     writer.set_compression(png::Compression::Fast);

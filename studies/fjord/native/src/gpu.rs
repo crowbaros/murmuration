@@ -349,12 +349,20 @@ impl Renderer {
     }
 
     pub fn read(&self, index: usize) -> Result<Vec<u8>> {
-        let tex = &self.output(index).texture;
+        self.read_texture(&self.output(index).texture)
+    }
+
+    pub fn read_texture(&self, tex: &w::Texture) -> Result<Vec<u8>> {
         let row = tex.width() * 4;
         let pitch = row.next_multiple_of(w::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let size = u64::from(pitch) * u64::from(tex.height());
+        ensure!(
+            size <= self.device.limits().max_buffer_size,
+            "picture exceeds the device readback limit"
+        );
         let buffer = self.device.create_buffer(&w::BufferDescriptor {
             label: Some("readback"),
-            size: u64::from(pitch) * u64::from(tex.height()),
+            size,
             usage: w::BufferUsages::MAP_READ | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
