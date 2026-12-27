@@ -633,7 +633,15 @@ class Studio(Adw.ApplicationWindow):
             item.set_action_and_target_value("win.timer", GLib.Variant.new_int32(minutes))
             durations.append_item(item)
         menu = Gio.Menu()
-        menu.append_section("Return to Studio", durations)
+        menu.append_submenu("Set a timer", durations)
+        preview = Gio.Menu()
+        preview.append("Play for 15 seconds", "win.idle")
+        preview.append("Stop on mouse movement", "win.motion-wake")
+        menu.append_section("Idle preview", preview)
+        self.motion_wake = Gio.SimpleAction.new_stateful(
+            "motion-wake", None, GLib.Variant.new_boolean(True)
+        )
+        self.add_action(self.motion_wake)
         self.timer = Gio.SimpleAction.new_stateful(
             "timer", GLib.VariantType.new("i"), GLib.Variant.new_int32(0)
         )
@@ -642,7 +650,7 @@ class Studio(Adw.ApplicationWindow):
             child=play,
             menu_model=menu,
             direction=Gtk.ArrowType.UP,
-            dropdown_tooltip="Set a timer",
+            dropdown_tooltip="Set a timer or preview idle playback",
             action_name="win.watch",
             css_classes=["suggested-action", "watch"],
             tooltip_text="Watch (Ctrl+Enter) · F12 returns with a still",
@@ -691,6 +699,7 @@ class Studio(Adw.ApplicationWindow):
         self.add_action_key("explore", "<Control>e", self.explore)
         self.add_action_key("spectacles", "<Control>k", self.edit_spectacles)
         self.add_action_key("watch", "<Control>Return", self.watch)
+        self.add_action_key("idle", "<Control>i", lambda: self.watch(idle=True))
         self.add_action_key("save", "<Control>s", self.save)
         self.add_action_key("record", "<Control>r", self.record)
         self.add_action_key("frame", "<Control>f", self.frame)
@@ -1036,7 +1045,7 @@ class Studio(Adw.ApplicationWindow):
             quality=choice(self.quality),
         )
 
-    def watch(self):
+    def watch(self, *, idle=False):
         state = Path(GLib.get_user_state_dir()) / "murmuration"
         scene = self.scene()
         if scene.display in MULTI_OUTPUT and self.show_on:
@@ -1047,9 +1056,14 @@ class Studio(Adw.ApplicationWindow):
                     "Choose Screens… in Playback to update the selection.",
                 )
                 return
-        args = scene.watch(state)
-        if minutes := self.timer.get_state().get_int32():
-            args.extend(["--stop-after", str(60 * minutes)])
+        if idle:
+            args = scene.idle_preview(
+                state, wake_on_motion=self.motion_wake.get_state().get_boolean()
+            )
+        else:
+            args = scene.watch(state)
+            if minutes := self.timer.get_state().get_int32():
+                args.extend(["--stop-after", str(60 * minutes)])
         self.launch(args, sky_input=scene.sky_input())
 
     def illustrate(self, opening):
@@ -1334,7 +1348,12 @@ class Studio(Adw.ApplicationWindow):
                 flags |= Gio.SubprocessFlags.STDOUT_PIPE
             if sky_input is not None:
                 flags |= Gio.SubprocessFlags.STDIN_PIPE
-            if args[0] == "watch":
+            if args[0] == "watch" and "--idle" in args:
+                # Any key dismisses an idle preview, including F12.
+                self.process = Gio.Subprocess.new(
+                    [*argv, "--ready"], flags | Gio.SubprocessFlags.STDOUT_SILENCE
+                )
+            elif args[0] == "watch":
                 # The asynchronous exit handler or the review dialog closes it.
                 picture = TemporaryFile(  # noqa: SIM115
                     dir=GLib.get_user_runtime_dir(), buffering=0
@@ -1368,7 +1387,7 @@ class Studio(Adw.ApplicationWindow):
                 "still": "Rendering still…",
                 "preview": "Preparing the view…",
                 "record": "Recording clip…",
-                "watch": "Opening The Fjord…",
+                "watch": "Opening idle preview…" if "--idle" in args else "Opening The Fjord…",
             }[kind],
             extra_child=Adw.Spinner(halign=Gtk.Align.CENTER, width_request=24, height_request=24),
         )

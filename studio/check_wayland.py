@@ -592,7 +592,9 @@ def shortcut_controls(app, studio, options, until):
             assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
         assert "The Passage · skipped" in text and "The Stillness" in text
         assert guide.pages.get_visible_child_name() == "Studio"
-        assert {"1 / 0", "Arrows", "Shift + arrows"} <= set(labels(guide.pages.get_visible_child()))
+        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I"} <= set(
+            labels(guide.pages.get_visible_child())
+        )
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
         keys("Right")
@@ -1234,9 +1236,20 @@ def timer_controls(window, studio, until):
     (button,) = find(window)
     timer = window.lookup_action("timer")
     assert button.get_action_name() == "win.watch" and timer.get_state().get_int32() == 0
-    menu = button.get_menu_model().get_item_link(0, "section")
+    menu = button.get_menu_model().get_item_link(0, "submenu")
     choices = [menu.get_item_attribute_value(i, "target", None) for i in range(menu.get_n_items())]
     assert [state.get_int32() for state in choices] == [0, 1, 5, 10, 20, 30, 60]
+
+    def choose_item(*names):
+        button.popup()
+        until(button.get_popover().get_mapped)
+        _, height, *_ = button.get_popover().measure(studio["Gtk"].Orientation.VERTICAL, -1)
+        assert 0 < height <= 360, "Watch menu hides the idle controls on a small screen"
+        args = [word for name in names for word in ("-k", name)]
+        keys = subprocess.Popen(["wtype", "-s", "170", "-d", "100", *args, "-k", "Return"])
+        until(lambda: keys.poll() is not None and not button.get_popover().get_mapped(), timeout=5)
+        assert keys.returncode == 0
+
     original = window.scene()
     with patch.object(window, "launch") as start:
         for state in choices:
@@ -1262,13 +1275,49 @@ def timer_controls(window, studio, until):
         timer.activate(choices[0])
         window.watch()
         assert "--stop-after" not in start.call_args.args[0]
-        button.popup()
-        until(button.get_popover().get_mapped)
-        keys = subprocess.Popen(["wtype", "-s", "170", "-d", "60", "-k", "Down", "-k", "Return"])
-        until(lambda: keys.poll() is not None and not button.get_popover().get_mapped())
-        assert keys.returncode == 0 and timer.get_state().get_int32() == 1
+        choose_item("Right", "Down", "Down")
+        assert timer.get_state().get_int32() == 1
         timer.activate(choices[0])
     print("Watch timer applies only to playback and starts with no limit")
+
+    preview = button.get_menu_model().get_item_link(1, "section")
+    assert [
+        preview.get_item_attribute_value(i, "action", None).get_string()
+        for i in range(preview.get_n_items())
+    ] == ["win.idle", "win.motion-wake"]
+    motion = window.lookup_action("motion-wake")
+    assert motion.get_state().get_boolean()
+    timer.activate(choices[-1])
+    window.paused.set_active(True)
+    window.audio.set_active(True)
+    chosen = window.scene()
+    with patch.object(window, "launch") as start:
+        for wake in (True, False):
+            start.reset_mock()
+            choose_item("Down")
+            start.assert_called_once()
+            args = start.call_args.args[0]
+            assert args == chosen.idle_preview(
+                Path(studio["GLib"].get_user_state_dir()) / "murmuration", wake_on_motion=wake
+            )
+            assert timer.get_state().get_int32() == 60 and window.scene() == chosen
+            assert ("--ignore-pointer-motion" in args) != wake
+            window.watch()
+            args = start.call_args.args[0]
+            assert "--idle" not in args and "--ignore-pointer-motion" not in args
+            assert "--paused" in args and "--audio" in args and args[-1] == "3600"
+            choose_item("Down", "Down")
+            assert motion.get_state().get_boolean() != wake
+    timer.activate(choices[0])
+    keys = subprocess.Popen(["wtype", "-s", "160", "-M", "ctrl", "-k", "i", "-m", "ctrl"])
+    until(lambda: keys.poll() is not None and not window.get_visible())
+    assert keys.returncode == 0
+    until(lambda: window.process is None and window.get_mapped())
+    assert window.scene() == chosen and window.get_visible_dialog() is None
+    window.paused.set_active(False)
+    window.audio.set_active(False)
+    assert window.scene() == original
+    print("Ctrl+I plays a silent idle preview and leaves the next Watch unchanged")
 
 
 def preview_controls(app, studio, options, root, until, real):
@@ -1740,6 +1789,27 @@ def matched(root, window, player, pack, until, picker, studio):
     assert json.loads(saved)["clock"]["simulation_steps"] > 0
     print("Native panorama, one audio stream, Escape and persistent weather passed")
 
+    # The standalone preview shares the live weather and panorama. F12 is
+    # just a dismissal key here, even if the next Watch starts paused.
+    audio_size = pcm.stat().st_size
+    window.paused.set_active(True)
+    window.motion_wake.activate(None)
+    window.lookup_action("idle").activate(None)
+    until(lambda: not window.get_visible() and panorama())
+    subprocess.run(["swaymsg", "-q", '[app_id="murmuration"] focus'], check=True, timeout=4)
+    subprocess.run(["wtype", "-s", "160", "-k", "F12"], check=True, timeout=4)
+    until(lambda: window.process is None and window.get_mapped(), timeout=5)
+    assert window.get_visible_dialog() is None and window.scene() == replace(initial, paused=True)
+    assert list(root.glob("*.pcm")) == [pcm] and pcm.stat().st_size == audio_size
+    assert window.diagnostics == b"ready\n"
+    window.paused.set_active(False)
+    window.motion_wake.activate(None)
+    previous = json.loads(saved)["clock"]["simulation_steps"]
+    saved = state.read_bytes()
+    assert json.loads(saved)["clock"]["simulation_steps"] > previous
+    assert window.scene() == initial
+    print("Idle preview dismissed by F12 returns without a picture or sound")
+
     # The saved still is a fresh directed rendering with no changes to state.
     window.weather.set_selected(1)
     path = root / "still.png"
@@ -2071,7 +2141,12 @@ if sys.argv[1] == '--list-screens':
         print("unavailable")
     sys.exit(0)
 if sys.argv[1] == 'watch':
-    assert '--stats' not in sys.argv and '--ready' in sys.argv and '--snapshot' in sys.argv
+    assert '--stats' not in sys.argv and '--ready' in sys.argv
+    if '--idle' in sys.argv:
+        assert not set(sys.argv) & {'--paused', '--audio', '--snapshot', '--desktop-v1'}
+        assert sys.argv[sys.argv.index('--stop-after') + 1] == '15'
+    else:
+        assert '--snapshot' in sys.argv
 if '--audio' in sys.argv:
     assert sys.argv[1] == 'watch' and sys.argv[sys.argv.index('--mix') + 1] == '30,30,100'
     print("Environmental aud", file=sys.stderr, end="", flush=True)

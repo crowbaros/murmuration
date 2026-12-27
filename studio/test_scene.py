@@ -560,6 +560,63 @@ class SceneTest(unittest.TestCase):
         self.assertFalse({"--paused", "--audio", "--framing", "--state"}.intersection(args))
         self.assertTrue(scene.audio and scene.paused and not scene.fixed)
 
+    def test_idle_preview_is_one_short_silent_visit(self):
+        for mode in ("Window", "Fullscreen", "Panorama", "Mirror"):
+            scene = Scene(
+                paused=True,
+                audio=True,
+                mix=(15, 20, 55),
+                quality="Eco",
+                fixed=True,
+                framing=Framing(150, 10, 55),
+                speed=50,
+                highlights=61,
+                show_on=("left", "right"),
+                display=mode,
+                exclude=frozenset({"last"}),
+            )
+            before = scene.watch("weather")
+            for wake in (False, True):
+                preview = scene.idle_preview("weather", wake_on_motion=wake)
+                self.assertIn("--idle", preview)
+                self.assertEqual(value(preview, "--stop-after"), "15")
+                self.assertEqual("--ignore-pointer-motion" in preview, not wake)
+                for name in (
+                    "--speed",
+                    "--highlights",
+                    "--framing",
+                    "--fps",
+                    "--exclude",
+                    "--state",
+                ):
+                    self.assertEqual(value(preview, name), value(before, name))
+                self.assertFalse(
+                    set(preview) & {"--audio", "--mix", "--paused", "--snapshot", "--desktop-v1"}
+                )
+                if mode in ("Panorama", "Mirror"):
+                    self.assertEqual(value(preview, "--show-on"), "left,right")
+                self.assertEqual(scene.watch("weather"), before)
+            self.assertTrue({"--mix", "--audio", "--paused"} <= set(before))
+            self.assertFalse({"--idle", "--stop-after", "--ignore-pointer-motion"} & set(before))
+
+    def test_idle_preview_passes_a_private_sky_only_on_the_pipe(self):
+        scene = Scene(
+            light="Calendar",
+            custom_time=37321200,
+            location=(40.23, -13.7),
+            weather="Fair",
+            season="Follow date",
+            audio=True,
+            paused=True,
+        )
+        args = scene.idle_preview("weather", wake_on_motion=False)
+        self.assertEqual(value(args, "--sky"), "local")
+        self.assertEqual(value(args, "--season"), "calendar")
+        self.assertNotIn("--state", args)
+        self.assertEqual(json.loads(scene.sky_input()), [40.23, -13.7])
+        for coordinate in ("40.23", "-13.7"):
+            self.assertNotIn(coordinate, " ".join(args))
+
     def test_viewing_choices(self):
         for mode, flag in (
             ("Window", None),

@@ -370,6 +370,15 @@ class Scene:
         eco = self.quality == "Eco" or (self.quality == "Automatic" and on_battery())
         return [*args, "--adaptive", "--fps", "30" if eco else "60"]
 
+    def idle_preview(self, state, *, wake_on_motion):
+        # A short live visit uses the current light, weather and display choices.
+        # Leave the next interactive flight's pause and sound settings alone.
+        args = replace(self, paused=False, audio=False).watch(state)
+        args.extend(["--idle", "--stop-after", "15"])
+        if not wake_on_motion:
+            args.append("--ignore-pointer-motion")
+        return args
+
     def still_time(self):
         return ILLUSTRATIONS.get(SPECTACLES[self.spectacles], 0)
 

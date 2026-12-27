@@ -25,13 +25,16 @@ NOTES = """Murmuration Studio
 The Fjord
 
 Run ./Studio under Wayland. To open a scene, drop it on the window
-or run ./Studio scenes/march-moon.json. No flight starts until Watch.
+or run ./Studio scenes/march-moon.json. Press Watch to start.
+Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
+Open the arrow beside Watch to choose whether mouse movement ends it.
+With Persistent weather this visit advances the same weather as Watch.
 Press Ctrl+E to explore twelve openings. Use Ctrl+Page Down to
 switch between Flights and Seasons. Try Winter narrows, then change
 Season to Summer to see the same sunset on a greener shore.
 Press Ctrl+K to choose which of the nine spectacles can appear.
 Esc returns from the flight.
-F12 returns with the current picture to save or discard. Press Space
+During Watch, F12 brings back a picture to save or discard. Press Space
 first to pause. Zoom with Page Up or Page Down, move with Shift and
 an arrow, then press F12. Home restores the original view.
 Choose Panorama or Mirror under Display, then Screens… to leave a
@@ -45,7 +48,7 @@ saving. Back keeps your settings and the same opening light.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
-Use the arrow beside Watch to return to Studio after 20 minutes.
+Choose Set a timer beside Watch to return to Studio after 20 minutes.
 The timer keeps running while the picture is paused.
 Sound starts off. The fixed view and Gentle pace are under Playback
 and Flight. Press F1 in Studio to see all the shortcuts.

@@ -14,9 +14,17 @@ For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). **Changing** follows the flight’s clock. Return to the same opening to see the rain pass and water run off the rocks again. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. The [4K playback trials](../studies/fjord/trial/2026-12-27-profiles/README.md) compare both caps with 1,024 and 2,048 birds on a virtual display.
 
+## Preview idle playback
+
+Press **Ctrl+I** or open the arrow beside **Watch** and choose **Play for 15 seconds**. The first picture brightens over 1.2 seconds. Try [Long evening](#explore-the-fjord), then turn on **Fixed camera** and watch again from shore. The preview uses your current scene, screens and comfort settings. With **Persistent** weather, the visit advances the same weather as **Watch**.
+
+Any key returns to Studio, including **F12**, which leaves no picture. To keep watching when the mouse moves, uncheck **Stop on mouse movement** in the same menu. A click, scroll or touch still ends the preview. This choice lasts for this Studio session.
+
+The preview plays silently and returns after 15 seconds from the first picture. **Sound**, **Start paused** and the [Watch timer](#set-a-timer) keep their settings for your next flight. The preview installs nothing and leaves your desktop’s idle and lock settings alone.
+
 ## Set a timer
 
-Open the arrow beside **Watch** and choose when to return to Studio. Try **20 minutes** with [Long evening](#explore-the-fjord). The button shows the length of the next visit. Choose **No timer** to keep watching until you press **Esc**.
+Open the arrow beside **Watch**, choose **Set a timer** and pick when to return to Studio. Try **20 minutes** with [Long evening](#explore-the-fjord). The button shows the length of the next visit. Choose **No timer** to keep watching until you press **Esc**.
 
 The [timer](../studies/fjord/native/README.md#watch) counts real time from the first picture. It continues while you pause or slow the birds. **Esc** and **F12** still work. The choice stays in this Studio session and has no effect on recorded clips, shared scenes or the desktop’s lock and sleep settings.
 
@@ -160,7 +168,7 @@ Try **Last light** in the gallery or [watch both films](../studies/fjord/native/
 
 Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick Changing or a steady front. With Automatic light, choose a starting light for replay or let a directed spectacle choose it. The file contains the flight settings, including any season you chose, and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
 
-Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Nothing starts until you press **Watch**.
+Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Opening the file leaves playback stopped.
 
 Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
@@ -182,7 +190,7 @@ Playback still needs the host libraries and driver listed above. The folder is f
 
 Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks screen choices through rotation and hotplug, each illustrated opening, arrow keys and filters, camera movement, cancelled and failed previews, retries after a failed F12 save, sound presets, missing audio service, window return and file handling. With grim available it also checks that a one-pixel checkerboard survives the 1:1 view at 200% scale.
 
-To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks a portrait preview, the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
+To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available. It checks a portrait preview, the pixels of a mirrored flight with one screen black and dismisses it from that screen. It compares an F12 picture with the focused panel at fractional scale. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It also checks that F12 ends an idle preview silently without taking a picture or changing the next Watch settings. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"

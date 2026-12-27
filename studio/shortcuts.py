@@ -17,6 +17,7 @@ STUDIO = (
             ("Ctrl+K", "Filter spectacles"),
             ("Ctrl+F", "Frame a fixed view"),
             ("Ctrl+Enter", "Watch"),
+            ("Ctrl+I", "Preview idle playback"),
         ),
     ),
     (
@@ -166,7 +167,7 @@ class Page(Gtk.Grid):
 
 class ShortcutDialog(Adw.Dialog):
     def __init__(self, exclude):
-        super().__init__(title="Keyboard shortcuts", content_width=444, content_height=590)
+        super().__init__(title="Keyboard shortcuts", content_width=444, content_height=628)
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(Adw.HeaderBar())
         self.pages = Gtk.Stack()
