@@ -15,7 +15,10 @@ HERE = Path(__file__).resolve().parent
 SAMPLES = HERE.parent / "native/evidence/flight/2026-12-27-evening"
 VIEWS = ("open-shore", "open-moving", "evening-shore", "evening-moving")
 SHORT = (0, 37, 186, 330, 359)
-LONG = (0, 1710, 7304, 13707, 17100, 20472, 24660, 28317, 34634, 35999)
+PASSAGES = tuple(t * 30 for t in (180, 360, 540, 780, 960))
+LONG = tuple(
+    sorted((0, 1710, 7304, 13707, 17100, 20472, 24660, 28317, 34634, 35999, *PASSAGES))
+)
 
 
 class Player:
@@ -142,6 +145,20 @@ def compare(folder, frames):
             for key, chapter in (("PGDWN", 1), ("PGUP", 0)):
                 player.send("keypress", key, restart=True)
                 assert player.get("chapter") == chapter
+            player.send("keypress", "c", restart=True)
+            player.send("keypress", "s", restart=True)
+            for key, stops in (
+                ("r", (*PASSAGES, PASSAGES[0])),
+                ("R", reversed(PASSAGES)),
+            ):
+                for frame in stops:
+                    player.send("keypress", key, restart=True)
+                    assert player.picture(frame) == expected["evening-moving", frame]
+            print(
+                "Quiet passages match in both directions on the moving, scheduled view"
+            )
+            player.send("keypress", "s", restart=True)
+            player.send("keypress", "c", restart=True)
         player.send("keypress", "SPACE")
         assert not player.get("pause")
         player.send("keypress", "s", restart=True)

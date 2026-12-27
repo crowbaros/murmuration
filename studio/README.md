@@ -18,7 +18,7 @@ For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot
 
 Press **Ctrl+E** or click the grid on the picture to [browse six openings](scenes/README.md). Choose **Squall** to follow the Witness through rain or **June morning** for a fixed view from the trees. The controls change as soon as you choose a picture. Press **Watch** to start at the beginning.
 
-In **Long evening**, leave Spectacles on **Occasional** for The Passage about a minute in and The Great Crow after eleven minutes. Choose **None** to watch the same twenty minutes without the reveals. The flight keeps going. You can also [compare all four recorded views](../studies/fjord/trial/README.md#watch-twenty-minutes-from-either-camera).
+In **Long evening**, leave Spectacles on **Occasional** for The Passage about a minute in and The Great Crow after eleven minutes. Choose **None** to watch the same twenty minutes without the reveals. The flight keeps going. You can also [compare all four recorded views](../studies/fjord/trial/README.md#watch-twenty-minutes-from-either-camera) or visit [the quieter stretches](../studies/fjord/trial/2026-12-27-quiet/README.md).
 
 For [The Eclipse](../studies/fjord/native/evidence/flight/2026-12-27-inlet/README.md), choose **Custom** light, **170264** world seconds, **Changing** weather and **Occasional** spectacles. The birds close over the Moon about fifteen seconds in. Compare the same view in **June morning**, when the Moon is barely visible in daylight.
 

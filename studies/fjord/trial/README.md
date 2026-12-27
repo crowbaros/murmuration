@@ -139,7 +139,9 @@ All four flocks start at world second 165900 with Changing weather. These films 
 
 With all four recordings together and mpv with Lua support, run `./review_visit "$RUN/films"`. The [viewer](review_visit) opens paused on the fixed, natural flight. **Space** plays or pauses. Press **C** to switch cameras and **S** to add or remove spectacles. **I** identifies the view. Use **Page Down** and **Page Up** to move between chapters, **,** and **.** to step through a wingbeat, **F** for fullscreen and **Q** to quit. The [switches](review_visit.lua) seek to the current instant without altering the files. A decoder may take a moment to catch up. Pause first to compare individual frames.
 
-Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). The excerpts use the same keys and have no chapters. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
+Press **R** or **Shift+R** in the full recordings to move forward or back among [five quieter passages](2026-12-27-quiet/README.md) without changing the view. Press **R** twice from the opening for the birds over the snow. See how much of that flight you can follow with each camera.
+
+Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
 
 ### How much the flock moves between pictures
 
