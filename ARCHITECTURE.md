@@ -118,7 +118,7 @@ When a [line of nearby crows](studies/fjord/source/river/kin.mjs) climbs across 
 
 During a high pass the [camera](studies/fjord/source/river/director.mjs) leaves sky above the Moon as it fades at dawn. It turns towards the disc only in brighter moonlight. The lens widens from the lower edge to keep low birds in sight, then the camera tilts up as it reaches the widest angle.
 
-The lens can open over the eighteen seconds before a [moonlit coastal view](studies/fjord/source/river/promontory.mjs). With spectacles off, the camera can follow low birds sooner, so this movement starts 24 seconds earlier. The birds keep their original timing and the Moon can leave the frame as the flock returns. The same framing applies across the panorama. A fixed camera stays in place.
+The lens can open over the eighteen seconds before a [moonlit coastal view](studies/fjord/source/river/promontory.mjs). With spectacles off or the preceding formation excluded, the camera can follow low birds sooner, so this movement starts 24 seconds earlier. The pan eases sideways when the rim would touch the side of the picture. The birds keep their original timing and the Moon can leave the frame as the flock returns. The same framing applies across the panorama. A fixed camera stays in place.
 
 The longer-term direction for the full flock is below.
 

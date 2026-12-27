@@ -1,4 +1,4 @@
-import { mix, ease, hill, random, weatherLine, weatherAt } from './weather.mjs'
+import { mix, ease, hill, random, weatherLine, weatherAt, moonRadius } from './weather.mjs'
 
 import { approachView, placement } from './lookout.mjs'
 import { settle, frameHeight, viewfinder } from './framing.mjs'
@@ -234,9 +234,15 @@ function compose(t, width, height, options, sky, events, groups = []) {
     const route = time < 0 ? start : coastline(options.coast, start, ratio, sky)
     if (name === 'moon') {
       // Hand the lens back to the long shot once it has settled.
-      const begin = moonStart(options.natural)
+      const begin = moonStart(options.coast, options)
       const weight = hill(time, begin, begin + moonLead, 0.3 * duration, 0.4 * duration)
       moonView(route, ratio, sky, weight)
+      // The preceding bank can pull a portrait view sideways as well as down.
+      // Ease the pan just far enough for the rim to clear the frame.
+      const width = (ratio * frameHeight(ratio)) / route.zoom
+      const room = Math.max(0, 0.47 * width - moonRadius)
+      const centre = settle(route.x, sky.x - room, sky.x + room, 0.046)
+      route.x = mix(route.x, centre, weight * ease(0.08, 0.28, sky.moon))
     }
     x = route.x
     y = route.y

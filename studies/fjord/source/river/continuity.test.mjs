@@ -236,12 +236,34 @@ test('the moonlit pans leave sky above the disc and room for a low pass', () => 
   }
 })
 
+test('a narrow Moon approach keeps the whole disc inside the side of the frame', () => {
+  for (const coast of [62434.64, 305415.27, 397639.07, 432917.4, 456583.02]) {
+    for (const width of [608, 1080, 1920]) {
+      let previous
+      for (let s = -24; s <= 6; s += 0.25) {
+        const { uWorld, uMoon } = score(coast + s, width, 1080, { natural: true }).common
+        const [x, , w] = uWorld
+        assert.ok(Math.abs(uMoon[0] - x) + uMoon[3] < 0.48 * w, `Moon clipped at ${coast + s}`)
+        if (previous != null) assert.ok(Math.abs(x - previous) < 0.021 * w)
+        previous = x
+      }
+    }
+  }
+})
+
 test('without a spectacle the low turn can start well before the Moon shot', () => {
   // These approaches dip below the Moon as the birds turn across the ridge.
-  for (const coast of [165107, 15624, -41132]) {
+  for (const [coast, figure] of [
+    [165107, 'still'],
+    [15624, 'still'],
+    [-41132, 'plume'],
+  ]) {
     for (const width of [608, 1920, 5760, 7680]) {
       for (let s = -24; s <= 0; s += 0.5) {
         const { uWorld, uMoon } = score(coast + s, width, 1080, { natural: true }).common
+        const view = (exclude) => score(coast + s, width, 1080, { exclude }).common.uWorld
+        assert.deepEqual(view([figure]), uWorld, 'late Moon approach after skipping ' + figure)
+        assert.deepEqual(view(['eclipse']), view([]), 'an unrelated exclusion changed the shot')
         const [x, y, w, h] = uWorld
         const [mx, my, , radius] = uMoon
         assert.ok(my - radius > y - 0.48 * h, `Moon clipped at ${coast + s}, width ${width}`)
