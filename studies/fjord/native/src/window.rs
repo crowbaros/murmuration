@@ -170,6 +170,7 @@ struct PanelWindow {
     pending: bool,
     ready: bool,
     cursor: Option<PhysicalPosition<f64>>,
+    shift: bool,
     period: Duration,
     next: Instant,
     last: Option<Instant>,
@@ -234,6 +235,7 @@ impl PanelWindow {
             pending: false,
             ready: false,
             cursor: None,
+            shift: false,
             period: player.period,
             next: Instant::now(),
             last: None,
@@ -863,6 +865,8 @@ impl ApplicationHandler for Player {
         };
         match event {
             WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::ModifiersChanged(state) => peer.shift = state.state().shift_key(),
+            WindowEvent::Focused(false) => peer.shift = false,
             WindowEvent::Destroyed => {
                 peer.hidden = true;
                 self.scan = Instant::now();
@@ -909,6 +913,19 @@ impl ApplicationHandler for Player {
                 {
                     self.snapshot = Some(texture);
                     events.exit();
+                    return;
+                }
+                if self.options.snapshot
+                    && self.options.bookmarks.is_none()
+                    && let Some(crop) = self.flight.crop.adjust(&event.logical_key, peer.shift)
+                {
+                    if self.flight.paused && !dark && crop != self.flight.crop {
+                        self.flight.crop = crop;
+                        self.held = None;
+                        for peer in &mut self.windows {
+                            peer.request();
+                        }
+                    }
                     return;
                 }
                 if let Some(audio) = &mut self.audio {

@@ -47,8 +47,11 @@ def exercise(binary, pack, root, env):
     def sway(action):
         command("swaymsg", "-q", action)
 
-    def key(name):
-        command("wtype", "-s", "150", "-k", name, "-s", "150")
+    def key(name, *, shift=False):
+        keys = ["-k", name]
+        if shift:
+            keys = ["-M", "shift", *keys, "-m", "shift"]
+        command("wtype", "-s", "150", *keys, "-s", "150")
 
     def pixels(output):
         ppm = command("grim", "-t", "ppm", "-o", output, "-")
@@ -57,7 +60,7 @@ def exercise(binary, pack, root, env):
         return rgb
 
     @contextmanager
-    def watch(*args):
+    def watch(*args, paused=True):
         log = root / "player.log"
         with log.open("w") as reports, tempfile.TemporaryFile() as image:
             player = subprocess.Popen(
@@ -67,7 +70,7 @@ def exercise(binary, pack, root, env):
                     "--pack",
                     pack,
                     "--stats",
-                    "--paused",
+                    *(["--paused"] if paused else []),
                     "--moment",
                     "5376900",
                     "--sky",
@@ -130,6 +133,54 @@ def exercise(binary, pack, root, env):
         assert len(source) == 1024 * 768 * 3
         assert decode(finish()) == source
         print("A snapshot matches the focused panorama panel, without private metadata")
+    mirror = ("--snapshot", "--mirror", "--size", "1024x576", "--locked")
+    with watch(*mirror, "--framing", "150,100,40") as (_, finish):
+        wait(lambda: any(pixels(left)), "missing preset frame")
+        expected = pixels(left)
+        assert decode(finish()) == expected
+    with watch(*mirror) as (_, finish):
+        wait(lambda: any(pixels(left)), "missing fixed mirror")
+        original = pixels(left)
+        key("Left", shift=True)
+        assert pixels(left) == original, "panning at full frame sought backward"
+        key("Page_Up")
+        wait(lambda: pixels(left) != original, "paused magnification did not change")
+        key("Page_Down")
+        wait(lambda: pixels(left) == original, "lost the original frame")
+        key("Page_Up")
+        key("Page_Up")
+        for _ in range(6):
+            key("Right", shift=True)
+        key("Up", shift=True)
+        wait(lambda: pixels(left) == expected, "different pose from preset framing")
+        bars = bytes(1024 * 96 * 3)
+        wait(lambda: pixels(right) == bars + expected + bars, "stale mirror crop")
+        assert decode(finish()) == expected
+        print("Paused zoom and pan match a fixed view rendered at launch")
+    with watch("--snapshot", "--span", "--fps", "30", paused=False) as (_, finish):
+        sway(f"focus output {right}")
+        log = root / "player.log"
+        wait(lambda: "frame=60 " in log.read_text(), "no continuous flight")
+        key("space")
+        wait(lambda: "paused=true" in log.read_text(), "flight did not pause")
+        original = pixels(right)
+        other = pixels(left)
+        key("Page_Up")
+        wait(
+            lambda: pixels(right) != original and pixels(left) != other,
+            "unchanged panorama",
+        )
+        zoomed = pixels(right)
+        key("Home")
+        wait(
+            lambda: pixels(right) == original and pixels(left) == other, "pose changed"
+        )
+        key("Page_Up")
+        wait(lambda: pixels(right) == zoomed, "could not return to the same crop")
+        assert decode(finish()) == zoomed
+        print(
+            "A moving panorama pauses, reframes and returns to exactly the same birds"
+        )
     with watch("--snapshot", "--span", "--show-on", left) as (player, finish):
         sway(f"focus output {right}")
         key("F12")

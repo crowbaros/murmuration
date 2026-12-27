@@ -362,6 +362,8 @@ In Bash, use a new filename and keep only a nonempty result. The shell opens the
 
 The picture comes from the player's own last submitted render target. It can be a frame ahead of the compositor. Pause with **Space** first for a precise choice. Capture keeps the camera, adaptive detail, flock and [highlight limit](#limit-highlights) in that picture, even late in a visit. No second flight is simulated. Driver colour management and the desktop stay out of the PNG.
 
+While paused, press **Page Up** or **Page Down** to zoom in or out. Each step changes the magnification by 25 percentage points, up to twice the current view. Hold **Shift** and press an arrow to move across the picture. **Home** restores the frame you paused on. **Space** resumes with the original framing. These controls need `--snapshot` and are off with `--bookmarks`. A study bookmark has no field for the temporary crop.
+
 In a [panorama](#compose), F12 saves the focused panel at its native pixel size. In Mirror it saves the latest shared film at its own resolution without the fitting bars. A black output cannot take a picture. If the picture exceeds the device’s readback limit the player reports an error.
 
 ### Keep a moment
@@ -530,7 +532,7 @@ python3 tests/audio.py "$player" "$pack"
 
 With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [mirror check](tests/screens.py). It compares pixels from private outputs before and after a seek, rotation and reconnection, then checks side bars, the highlight limit and the clock while both screens play. It also removes the only selected view, brings it back and checks that unselected screens stay black without repeated submissions.
 
-With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks the PNG chunks and verifies that Escape sends no image.
+With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks a paused crop against a preset frame and restores both panels of a moving panorama. It checks the PNG chunks and verifies that Escape sends no image.
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, a water-only mix, mute, volume keys, pause, display sleep, resumption, a missing helper and idle silence without using speakers.
 

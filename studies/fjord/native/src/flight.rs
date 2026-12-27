@@ -15,6 +15,7 @@ pub struct Flight {
     speed_limit: Speed,
     calendar: bool,
     framing: Option<crate::framing::Framing>,
+    pub crop: crate::crop::Crop,
     bank: Option<crate::live::Bank>,
     start: Instant,
     pub paused: bool,
@@ -79,6 +80,7 @@ impl Flight {
             speed_limit: options.speed,
             calendar,
             framing: options.framing,
+            crop: crate::crop::Crop::default(),
             bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
             start: Instant::now(),
             paused: options.paused,
@@ -137,7 +139,9 @@ impl Flight {
     }
 
     pub fn picture(&self, size: [u32; 2], elapsed: f64) -> Shot {
-        self.frame(size, self.time(elapsed))
+        let mut picture = self.frame(size, self.time(elapsed));
+        picture.wall = self.crop.wall(size, picture.wall);
+        picture
     }
 
     pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
@@ -234,6 +238,9 @@ impl Flight {
                 self.start = Instant::now();
                 self.paused = false;
             }
+        }
+        if !self.paused {
+            self.crop = crate::crop::Crop::default();
         }
         if (matches!(key, '[' | ']' | '0' | 'n' | 'm' | 'c')
             || self.schedule.cues.contains_key(&key))
