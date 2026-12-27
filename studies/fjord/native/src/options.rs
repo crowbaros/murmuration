@@ -231,6 +231,14 @@ pub struct Options {
         help = "Fit the same uncropped picture on every Wayland output"
     )]
     pub mirror: bool,
+    #[arg(
+        long,
+        conflicts_with = "panels",
+        value_delimiter = ',',
+        value_name = "OUTPUT,...",
+        help = "Show the flight only on these Wayland outputs, leaving the others black"
+    )]
+    pub show_on: Vec<String>,
     #[arg(long, help = "Dismiss a preview on intentional input")]
     pub idle: bool,
     #[arg(
@@ -336,6 +344,10 @@ impl Options {
         self.span || self.mirror
     }
 
+    pub fn selected_output(&self, name: Option<&str>) -> bool {
+        self.show_on.is_empty() || self.show_on.iter().any(|n| Some(n.as_str()) == name)
+    }
+
     pub fn allowed_cue(&self) -> Option<String> {
         self.cue
             .as_ref()
@@ -344,6 +356,21 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        if !self.show_on.is_empty() {
+            ensure!(self.multi_output(), "--show-on requires --span or --mirror");
+            ensure!(
+                self.show_on.len() <= 8
+                    && self.show_on.iter().enumerate().all(|(i, name)| {
+                        !name.is_empty()
+                            && name.len() <= 128
+                            && name
+                                .bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+                            && !self.show_on[..i].contains(name)
+                    }),
+                "choose up to eight distinct Wayland output names"
+            );
+        }
         ensure!(
             self.speed.normal() || (self.task != Task::Inspect && self.bookmarks.is_none()),
             "--speed needs playback or capture without study bookmarks"
@@ -550,6 +577,49 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_selected_outputs_join_the_flight() {
+        let opts = Options::try_parse_from(["fjord", "--span"]).unwrap();
+        assert!(opts.selected_output(None) && opts.selected_output(Some("new")));
+        for mode in ["--span", "--mirror"] {
+            let opts = Options::try_parse_from(["fjord", mode, "--show-on", "A-1,B-2"]).unwrap();
+            opts.check().unwrap();
+            assert!(opts.selected_output(Some("A-1")) && opts.selected_output(Some("B-2")));
+            assert!(!opts.selected_output(Some("A-12")) && !opts.selected_output(None));
+        }
+        for selection in [
+            "a,,b",
+            "a,a",
+            "a b",
+            "a/b",
+            "a,b,c,d,e,f,g,h,i",
+            &"a".repeat(129),
+        ] {
+            assert!(
+                Options::try_parse_from(["fjord", "--span", "--show-on", selection])
+                    .unwrap()
+                    .check()
+                    .is_err()
+            );
+        }
+        assert!(
+            Options::try_parse_from(["fjord", "--show-on", "a"])
+                .unwrap()
+                .check()
+                .is_err()
+        );
+        for flags in [
+            vec!["--desktop-v1"],
+            vec!["--span", "--panels", "800x600+0+0"],
+        ] {
+            assert!(
+                Options::cli()
+                    .try_get_matches_from(["fjord", "--show-on", "a"].into_iter().chain(flags))
+                    .is_err()
+            );
+        }
+    }
 
     #[test]
     fn mirrors_are_an_alternative_to_a_span_in_standalone_watch() {

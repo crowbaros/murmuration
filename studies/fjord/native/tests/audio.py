@@ -35,6 +35,7 @@ def exercise(binary, pack, root, env):
         command("swaymsg", "-q", action)
 
     def run(weather, *args, name=None):
+        selected = name == "selected"
         directory = root / (name or weather)
         directory.mkdir()
         sink = directory / "pw-cat"
@@ -65,7 +66,7 @@ def exercise(binary, pack, root, env):
                     "--pack",
                     pack,
                     "--stats",
-                    "--span",
+                    "--mirror" if selected else "--span",
                     "--audio",
                     "--weather",
                     weather,
@@ -81,9 +82,10 @@ def exercise(binary, pack, root, env):
             try:
                 wait(
                     lambda: all(
-                        f"panel={i} frame=1 " in log.read_text() for i in (0, 1)
+                        f"panel={i} frame=1 " in log.read_text()
+                        for i in range(1 if selected else 2)
                     ),
-                    "two views",
+                    "visible views",
                     timeout=15,
                 )
                 sway('[app_id="murmuration"] focus')
@@ -116,11 +118,23 @@ def exercise(binary, pack, root, env):
                     stopped(first)
                     press("space")
                     second = playing(2)
-                    sway("output * power off")
+                    sway(
+                        "output HEADLESS-1 disable"
+                        if selected
+                        else "output * power off"
+                    )
                     stopped(second)
                     time.sleep(0.4)
                     assert len(streams()) == 2
-                    sway("output * power on")
+                    if selected:
+                        assert (
+                            "outputs=0" in log.read_text()
+                            and "dark=1" in log.read_text()
+                        )
+                        assert "panel=1 frame=" not in log.read_text()
+                    sway(
+                        "output HEADLESS-1 enable" if selected else "output * power on"
+                    )
                     last = playing(3)
                 press("Escape")
                 assert player.wait(timeout=4) == 0
@@ -144,6 +158,8 @@ def exercise(binary, pack, root, env):
     run("fair", name="unavailable")
     water = run("fair", "--mix", "25,0,0", name="water")
     assert 0 < water < fair
+    run("fair", "--show-on", "HEADLESS-1", name="selected")
+    print("A dark output never keeps the listener running without a visible flight.")
     print(
         f"Stereo RMS in fair weather {fair:.1f}, in rain {rain:.1f}, quiet water {water:.1f}."
     )

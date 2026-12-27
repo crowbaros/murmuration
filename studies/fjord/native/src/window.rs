@@ -100,6 +100,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         flight,
         season,
         windows: vec![],
+        dark: vec![],
         wall: None,
         active: false,
         error: None,
@@ -113,6 +114,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     }
     events.run_app(&mut app)?;
     app.windows.clear();
+    app.dark.clear();
     drop(app.audio.take());
     let saved = app
         .season
@@ -253,6 +255,41 @@ impl PanelWindow {
         }
     }
 
+    // The compositor holds this buffer. There is no clock, frame callback
+    // loop, presentation log or listener for a screen left dark.
+    fn black(&mut self, renderer: &Renderer, instance: &w::Instance, stats: bool) -> Result<()> {
+        if !self.visible() || self.configured {
+            return Ok(());
+        }
+        let Some(image) = self.acquire(renderer, instance)? else {
+            // Retry on the next output scan if the surface was not ready.
+            self.configured = false;
+            return Ok(());
+        };
+        let target = image.texture.create_view(&Default::default());
+        let mut cmd = renderer.device.create_command_encoder(&Default::default());
+        cmd.begin_render_pass(&w::RenderPassDescriptor {
+            label: Some("dark output"),
+            color_attachments: &[Some(w::RenderPassColorAttachment {
+                view: &target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: w::Operations {
+                    load: w::LoadOp::Clear(w::Color::BLACK),
+                    store: w::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        renderer.queue.submit([cmd.finish()]);
+        self.window.pre_present_notify();
+        renderer.queue.present(image);
+        if stats {
+            eprintln!("black surface ready");
+        }
+        Ok(())
+    }
+
     fn acquire(
         &mut self,
         renderer: &Renderer,
@@ -305,6 +342,7 @@ struct Player {
     flight: Flight,
     season: Option<crate::season::Season>,
     windows: Vec<PanelWindow>,
+    dark: Vec<PanelWindow>,
     wall: Option<Wall>,
     active: bool,
     error: Option<anyhow::Error>,
@@ -329,21 +367,46 @@ impl Player {
             vec![None]
         };
         ensure!(monitors.len() <= 8, "at most eight outputs");
+        // Match the advertised Wayland name every time. Reordering or
+        // attaching a new output must not transfer an opt-in to another panel.
+        let (monitors, dark): (Vec<_>, Vec<_>) = if self.options.show_on.is_empty() {
+            (monitors, Vec::new())
+        } else {
+            monitors.into_iter().partition(|monitor| {
+                self.options
+                    .selected_output(monitor.as_ref().and_then(MonitorHandle::name).as_deref())
+            })
+        };
+        ensure!(
+            self.options.show_on.is_empty() || !monitors.is_empty() || self.frames > 0,
+            "None of the selected Wayland outputs is available"
+        );
         self.scan = Instant::now() + Duration::from_millis(500);
-        let changed = monitors.iter().ne(self.windows.iter().map(|w| &w.monitor));
+        let changed = monitors.iter().ne(self.windows.iter().map(|w| &w.monitor))
+            || dark.iter().ne(self.dark.iter().map(|w| &w.monitor));
         if let Some(outputs) = &mut self.outputs {
             outputs.refresh(changed)?;
         }
         if !changed {
+            for win in &mut self.dark {
+                if !win.configured {
+                    win.request();
+                }
+            }
             if self.flight.paused && self.windows.iter().any(PanelWindow::visible) {
                 self.layout()?;
             }
             return Ok(());
         }
         let mut old = std::mem::take(&mut self.windows);
-        let contracted = old.iter().any(|w| !monitors.contains(&w.monitor));
+        let previous = old.len() + self.dark.len();
+        // Reuse a surface only if it keeps its role.
         old.retain(|w| monitors.contains(&w.monitor));
-        for monitor in monitors {
+        self.dark.retain(|w| dark.contains(&w.monitor));
+        old.append(&mut self.dark);
+        let contracted = old.len() < previous;
+        let lit = monitors.len();
+        for (i, monitor) in monitors.into_iter().chain(dark).enumerate() {
             if desktop::cancelled(&self.options) {
                 events.exit();
                 return Ok(());
@@ -359,13 +422,24 @@ impl Player {
             } else {
                 PanelWindow::open(events, self, monitor)?
             };
-            peer.request();
-            self.windows.push(peer);
+            if i < lit {
+                peer.request();
+                self.windows.push(peer);
+            } else {
+                // Keep these surfaces out of composition, timing and audio.
+                if !peer.configured {
+                    peer.request();
+                }
+                self.dark.push(peer);
+            }
         }
         self.wall = None;
         self.renderer.clear_views();
         if self.options.stats {
             eprintln!("outputs={}", self.windows.len());
+            if !self.options.show_on.is_empty() {
+                eprintln!("dark={}", self.dark.len());
+            }
         }
         Ok(())
     }
@@ -667,13 +741,19 @@ impl ApplicationHandler for Player {
             audio.silence();
         }
         self.windows.clear();
+        self.dark.clear();
         self.renderer.clear_views();
         self.wall = None;
         events.set_control_flow(ControlFlow::Wait);
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        let Some(peer) = self.windows.iter_mut().find(|p| p.window.id() == id) else {
+        let (peer, dark) = if let Some(win) = self.windows.iter_mut().find(|p| p.window.id() == id)
+        {
+            (win, false)
+        } else if let Some(win) = self.dark.iter_mut().find(|p| p.window.id() == id) {
+            (win, true)
+        } else {
             return;
         };
         match event {
@@ -698,7 +778,15 @@ impl ApplicationHandler for Player {
             }
             WindowEvent::RedrawRequested => {
                 peer.pending = false;
-                peer.ready = true;
+                if dark {
+                    if let Err(error) =
+                        peer.black(&self.renderer, &self.instance, self.options.stats)
+                    {
+                        self.stop(events, error);
+                    }
+                } else {
+                    peer.ready = true;
+                }
             }
             WindowEvent::KeyboardInput {
                 event,

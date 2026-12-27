@@ -168,6 +168,103 @@ def exercise(binary, pack, root, env):
         assert float(sent[-1]["world_s"]) > float(sent[0]["world_s"])
     print("The largest screen sets the film, both copies advance on one clock")
 
+    def black(output):
+        return not any(screen(output)[2])
+
+    # Selection follows a Wayland output, independent of its current position.
+    # The dark surface gets a single clear, never an animated scene.
+    timings = root / "selected.csv"
+    with watch(
+        "selected", "--span", "--show-on", left, "--fps", "30", "--timings", timings
+    ) as log:
+        wait(
+            lambda: "dark=1" in log.read_text() and black(right),
+            "dark output was not cleared",
+        )
+        wait(lambda: screen(left)[2] == picture, "dark screen changed panorama framing")
+        assert "wall=1024x576" in log.read_text() and "panel=1 " not in log.read_text()
+        sway(f"output {right} pos -1024 0")
+        key("Right")
+        wait(
+            lambda: screen(left)[2] == next_picture,
+            "moving the dark screen changed the flight",
+        )
+        assert black(right)
+        sway(f"output {right} transform 90")
+        wait(lambda: screen(right)[:2] == (768, 1024) and black(right), "dark portrait")
+        sway(f"output {left} disable")
+        wait(
+            lambda: "outputs=0" in log.read_text() and black(right),
+            "last flight removed",
+        )
+        sway(f"output {left} enable")
+        wait(
+            lambda: (
+                log.read_text().count("outputs=1") >= 2
+                and screen(left)[2] == next_picture
+            ),
+            "the selected screen did not return at the paused pose",
+        )
+        assert black(right)
+        sway("create_output")
+        wait(
+            lambda: "dark=2" in log.read_text() and black("HEADLESS-3"),
+            "unexpected new view",
+        )
+        before = log.read_text().count("black surface ready")
+        assert before >= 2
+        sway('[app_id="murmuration"] focus')
+        key("space")
+        wait(
+            lambda: "panel=0 frame=60 " in log.read_text(),
+            "selected view did not animate",
+            timeout=20,
+        )
+        assert black(right) and black("HEADLESS-3")
+        assert log.read_text().count("black surface ready") == before, (
+            "dark display kept drawing"
+        )
+        sway(f"focus output {right}")
+    with timings.open() as src:
+        rows = list(csv.DictReader(src))
+    assert {r["panel"] for r in rows} == {"0"}
+    assert all((int(r["width"]), int(r["height"])) == (1024, 576) for r in rows)
+    assert all(name not in log.read_text() for name in (left, right))
+    print(
+        "Only selected views render. The rest stay black through layout changes and hotplug"
+    )
+
+    sway(f"output {right} transform normal pos 1024 0")
+    with watch(
+        "selected-mirror",
+        "--mirror",
+        "--show-on",
+        f"{left},{right}",
+        "--size",
+        "1024x576",
+    ) as log:
+        wait(
+            lambda: "dark=1" in log.read_text() and black("HEADLESS-3"),
+            "new screen should stay black",
+        )
+        wait(
+            lambda: (
+                screen(left)[2] == picture
+                and screen(right)[2] == border + picture + border
+            ),
+            "selection changed the two mirrored pictures",
+        )
+    result = subprocess.run(
+        [binary, "watch", "--pack", pack, "--mirror", "--show-on", "NO-OUTPUT"],
+        check=False,
+        env=env,
+        capture_output=True,
+        timeout=25,
+    )
+    assert result.returncode != 0 and b"None of the selected" in result.stderr
+    assert b"NO-OUTPUT" not in result.stderr
+    print("A missing selection leaves the previous desktop alone")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
