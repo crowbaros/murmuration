@@ -15,6 +15,7 @@ mod quality;
 mod season;
 mod shutter;
 mod sky;
+mod speed;
 mod survey;
 mod timing;
 mod wall;

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,7 +14,7 @@ def exercise(binary, pack, root, env):
     state = root / "state"
     log = root / "flight.log"
 
-    def run(*args):
+    def run(*args, keys=()):
         with log.open("w") as reports:
             player = subprocess.Popen(
                 [binary, "--pack", pack, "--state", state, "--span", "--stats", *args],
@@ -34,6 +35,12 @@ def exercise(binary, pack, root, env):
                     ["swaymsg", "-q", '[app_id="murmuration"] focus'],
                     env=env, check=True, timeout=3,
                 )
+                if keys:
+                    sequence = [part for key in keys for part in ("-k", key, "-s", "70")]
+                    subprocess.run(
+                        ["wtype", "-s", "150", *sequence],
+                        env=env, timeout=6, check=True,
+                    )
                 subprocess.run(
                     ["wtype", "-s", "150", "-k", "Escape", "-s", "150"],
                     env=env, timeout=3, check=True,
@@ -54,6 +61,18 @@ def exercise(binary, pack, root, env):
     assert resumed["weather"] != start["weather"]
     assert resumed["content"] == start["content"]
     print("one checkpoint, two displays, paused return after a day passed")
+
+    # Seek thirty playback seconds at 50%, 25%, 63% and finally Gentle.
+    # Changing speed by itself must keep the current pose. Both views use
+    # the same clock and the 63% launch limit stays in force.
+    _, slowed = run(
+        "--moment", "31", "--paused", "--speed", "63",
+        keys=("Down", "Right", "Down", "Right", "Up", "Up", "Up", "Right", "m", "Right"),
+    )
+    positions = re.findall(r"paused=true cue=clock time=([0-9.]+)", log.read_text())
+    assert list(map(float, positions)) == [31, 46, 46, 53.5, 53.5, 53.5, 72.4, 72.4, 86.8]
+    assert slowed["clock"]["simulation_steps"] == resumed["clock"]["simulation_steps"]
+    print("live speed, Gentle and seek keep a paused weather clock still")
 
 
 if __name__ == "__main__":

@@ -112,7 +112,8 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | --- | --- |
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |
 | F2, −, + | Mute, lower or raise the volume with [sound enabled](#listen-from-shore) |
-| ←, → | Move back or forward thirty seconds, including while paused |
+| ←, → | Move back or forward thirty seconds of playback, including while paused |
+| ↓, ↑ | Slow down or speed up within the [flight speed limit](#slow-the-flight) |
 | H | Keep the last picture sent to this window when `--bookmarks` is enabled |
 | C, M, D, N | Fixed camera, gentle motion, dim light, ordinary flight only |
 | 1, 2, 3 | Blue hour, The Gathering, The Hanging River |
@@ -132,11 +133,25 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 ./fjord --span --idle
 ```
 
-Gentle mode slows the clock to 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
+Gentle mode caps the clock at 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
 
 Before opening the first window, the player prepares the scene pipelines for the chosen sample count while it loads the coast and the birds. The packer’s size bounds and asset digests are checked before the scene can run. On four or more available cores, the two large terrain maps load together in one sequence while a second worker takes the other maps. The flight clock starts after preparation.
 
 With `--stats`, `decoded_ms` measures startup through pack and world loading. The `prepare_ms` timer covers renderer creation, uploads and pipeline preparation. Compare the pipeline count at startup and exit to check for first-use work during the shot. Recording and measurement create pipelines on demand. Use the [opening trial](../trial/README.md#first-picture) to measure the wait for the first landscape.
+
+### Slow the flight
+
+Try a half-speed turn at Last light. Follow a bird on the leading edge as the flock turns across the gap. Press **C** to watch the same flight from shore.
+
+```sh
+./fjord watch --moment 383600 --weather clearing --flock 2048 --natural --speed 50
+```
+
+Set `--speed` to a whole percentage from 25 to 100. The default is 100. **↓** and **↑** step through quarter speeds up to the limit you chose. At 63% the available speeds are 25%, 50% and 63%. Gentle keeps the lower of that speed and 48%. Changes take effect at the current instant, even while paused. The keys affect only this visit.
+
+The chosen opening, camera, flock size and frame cap stay the same. At 50%, a ten-second recording shows five seconds of the flight. The sky and weather follow the slower clock. After an absence, persistent weather still catches up to the calendar. The sound follows each swell and wingstroke at its original pitch.
+
+`--at`, `--from-launch` and `--sample-at` measure world seconds. At 50% and 30 fps, frame 600 is ten world seconds into the flight. **→** moves forward fifteen world seconds at that speed. The [desktop protocol](#desktop-idle-session-v1) still has its original Gentle setting. Version 1 study bookmarks cannot save a speed.
 
 ### Frame a fixed view
 
@@ -194,7 +209,7 @@ As a figure takes shape the steering birds give way in small groups. Watch the l
 
 By default, the bank starts at the first sampled instant. The seed and count set the opening. `--at` alone chooses the inlet time and starts a fresh flock there. Seeking or choosing a cue during playback keeps the existing birds. Pausing holds them. After a stall the player advances at most eight ticks per picture and drops the backlog. Offline recording takes every step. Weather checkpoints store no bird positions. Study bookmarks exclude `--flock`. A [Studio scene](#share-a-flight) stores its own count.
 
-To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 120 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following Last light turn from both cameras.
+To capture a turn already in progress, add `--from-launch` to `still`, `record` or `track`. The player advances the flock from the first exposure of the opening through the selected `--at` offset, from 0 to 120 world seconds. It samples the wind at each steering tick and skips drawing the intervening pictures. For a matching frame, keep the same moment, seed, weather, flock count, camera, comfort settings and shutter. During Gentle flight the world advances by at most 0.48 seconds per second of footage. The [Studio comparison](../../../studio/check_capture.py) checks the following Last light turn from both cameras.
 
 ```sh
 ./fjord still --moment 383600 --seed 9801 --weather clearing --flock 2048 \
@@ -328,11 +343,13 @@ The second command checks the file and prints the settings without opening a win
 
 The native player can direct any supported cue and steering count. Studio opens the choices available in its controls. A version 1 [study bookmark](#keep-a-moment) still describes a single submitted picture with its own framing.
 
+The optional `speed` field stores the [flight speed limit](#slow-the-flight) as a whole percentage. A shared flight can slow down a local choice. It cannot speed it up. At 100% the field is absent.
+
 The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening). Add local exclusions to a replay with `--exclude`. The player honours both lists. Use a Studio scene to save this choice. Study bookmarks cannot record it.
 
 ### Keep a moment
 
-Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is 14.4 world seconds in gentle mode. **0** rejoins the current world clock.
+Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is at most 14.4 world seconds in Gentle mode. **0** rejoins the current world clock.
 
 For a repeatable example, start with an empty `moments` folder or let the player create it. Press **H** while the Witness is paused, then **Esc**. The second command starts thirty world seconds earlier. The last two commands open the saved instant and render a still.
 

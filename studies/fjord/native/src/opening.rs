@@ -4,6 +4,7 @@ use crate::{
     options::{Options, Weather, time},
     season::WORLD,
     sky::Sky,
+    speed::Speed,
     world::{Schedule, Spectacle},
 };
 use anyhow::{Context, Result, ensure};
@@ -31,6 +32,8 @@ pub struct Opening {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     framing: Option<crate::framing::Framing>,
     gentle: bool,
+    #[serde(default, skip_serializing_if = "Speed::normal")]
+    speed: Speed,
     natural: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     exclude: Vec<Spectacle>,
@@ -50,6 +53,7 @@ fn flight(framed: bool, limited: bool) -> &'static str {
         hash.update(include_bytes!("flock.rs"));
         hash.update(include_bytes!("live.rs"));
         hash.update(include_bytes!("season.rs"));
+        hash.update(include_bytes!("speed.rs"));
         hash.update(include_bytes!("sky.rs"));
         if framed {
             hash.update(include_bytes!("framing.rs"));
@@ -93,6 +97,7 @@ impl Opening {
             locked: options.locked,
             framing: options.framing,
             gentle: options.gentle,
+            speed: options.speed,
             natural: options.natural,
             exclude,
             dim: options.dim,
@@ -142,6 +147,7 @@ impl Opening {
         options.locked |= self.locked;
         options.framing = self.framing;
         options.gentle |= self.gentle;
+        options.speed = options.speed.min(self.speed);
         options.natural |= self.natural;
         Spectacle::check(&options.exclude)?;
         options.exclude.extend(self.exclude);
@@ -159,6 +165,51 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn a_scene_cannot_speed_up_the_recipients_flight() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        for saved in [25u8, 63, 100] {
+            let options = Options::try_parse_from([
+                "fjord",
+                "scene",
+                "--moment",
+                "691",
+                "--weather",
+                "changing",
+                "--cue",
+                "passage",
+                "--speed",
+                &saved.to_string(),
+            ])
+            .unwrap();
+            options.check().unwrap();
+            let data =
+                serde_json::to_value(Opening::new(&options, "pack", &schedule).unwrap()).unwrap();
+            assert_eq!(data.get("speed").is_some(), saved != 100);
+            for local in [25u8, 50, 100] {
+                let mut replay = Options::try_parse_from([
+                    "fjord",
+                    "record",
+                    "--replay",
+                    "example.json",
+                    "--speed",
+                    &local.to_string(),
+                ])
+                .unwrap();
+                Opening::decode(&serde_json::to_vec(&data).unwrap(), "pack")
+                    .unwrap()
+                    .restore(&mut replay)
+                    .unwrap();
+                replay.check().unwrap();
+                assert_eq!(replay.speed, saved.min(local).try_into().unwrap());
+                let flight = Flight::new(&replay, &world, 8192).unwrap();
+                assert_eq!(flight.time(100.), 691. + f64::from(saved.min(local)));
+                assert_eq!(flight.shot.cue.as_deref(), Some("passage"));
+            }
+        }
+    }
 
     #[test]
     fn shared_exclusions_combine_with_local_choices_and_drop_the_skipped_cue() {
@@ -534,6 +585,13 @@ mod tests {
             ("flock", json!(8193)),
             ("seed", json!(-1)),
             ("dim", json!(1)),
+            ("speed", json!(0)),
+            ("speed", json!(24)),
+            ("speed", json!(101)),
+            ("speed", json!(null)),
+            ("speed", json!(48.5)),
+            ("speed", json!("25")),
+            ("speed", json!(true)),
             ("moment_s", json!("NaN")),
             ("moment_s", json!("10000000000")),
             ("moment_s", json!(null)),

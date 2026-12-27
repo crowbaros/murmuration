@@ -1,3 +1,4 @@
+use crate::speed::Speed;
 use anyhow::{Context, Result, ensure};
 use fjord::weather::{CHECKPOINT_LIMIT, Checkpoint, WeatherSample, WorldState};
 use std::{
@@ -63,8 +64,8 @@ pub struct Season {
 }
 
 impl Season {
-    pub fn open(dir: &Path, pack: &str, seed: u32, paused: bool, gentle: bool) -> Result<Self> {
-        Self::restore(dir, pack, seed, calendar_ms(), paused, gentle)
+    pub fn open(dir: &Path, pack: &str, seed: u32, paused: bool, speed: Speed) -> Result<Self> {
+        Self::restore(dir, pack, seed, calendar_ms(), paused, speed)
     }
 
     fn restore(
@@ -73,7 +74,7 @@ impl Season {
         seed: u32,
         now: i64,
         paused: bool,
-        gentle: bool,
+        speed: Speed,
     ) -> Result<Self> {
         ensure!(
             pack.len() == 64 && pack.bytes().all(|c| c.is_ascii_hexdigit()),
@@ -116,7 +117,7 @@ impl Season {
             Err(e) => return Err(e.into()),
         };
         state.set_paused(paused);
-        state.set_speed_permille(if gentle { 480 } else { 1000 })?;
+        state.set_speed_permille(speed.permille())?;
         let season = Self {
             state,
             path,
@@ -135,11 +136,10 @@ impl Season {
         self.state.weather().sample()
     }
 
-    pub fn controls(&mut self, paused: bool, gentle: bool) -> Result<()> {
+    pub fn controls(&mut self, paused: bool, speed: Speed) -> Result<()> {
         self.sample();
         self.state.set_paused(paused);
-        self.state
-            .set_speed_permille(if gentle { 480 } else { 1000 })
+        self.state.set_speed_permille(speed.permille())
     }
 
     fn save(&self) -> Result<()> {
@@ -176,12 +176,38 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
+    fn persistent_weather_uses_the_flight_speed_but_absence_uses_calendar_time() {
+        use std::time::Duration;
+        let dir = std::env::temp_dir().join(format!("fjord-pace-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let pack = "a".repeat(64);
+        let mut season = Season::restore(&dir, &pack, 19, 0, true, Speed::default()).unwrap();
+        season.controls(false, 25.try_into().unwrap()).unwrap();
+        let now = season.state.clock().calendar_ms();
+        for tick in 1..=2400 {
+            season
+                .state
+                .frame(Duration::from_millis(100), now + tick * 100);
+        }
+        assert_eq!(season.state.clock().simulation_s(), 60.);
+        assert_eq!(season.state.weather().tick(), 1);
+        season.save().unwrap();
+        drop(season);
+        let later =
+            Season::restore(&dir, &pack, 19, now + 300_000, true, Speed::default()).unwrap();
+        assert_eq!(later.state.weather().tick(), 2);
+        assert_eq!(later.state.clock().simulation_s(), 60.);
+        drop(later);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn one_writer_retains_weather_and_rejects_bad_state_without_overwriting_it() {
         let root = std::env::temp_dir().join(format!("fjord-season-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let dir = root.join("state");
         let pack = "a".repeat(64);
-        let open = |now| Season::restore(&dir, &pack, 19, now, false, false);
+        let open = |now| Season::restore(&dir, &pack, 19, now, false, Speed::default());
         let first = open(0).unwrap();
         let path = first.path.clone();
         // Model a media helper between fork and exec. It still has the

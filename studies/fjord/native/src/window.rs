@@ -53,7 +53,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
                     &pack_hash,
                     options.seed,
                     options.paused,
-                    options.gentle,
+                    options.speed.for_view(options.gentle),
                 )
             })
             .transpose()
@@ -709,6 +709,8 @@ impl ApplicationHandler for Player {
                     Key::Named(NamedKey::Space) => Some(' '),
                     Key::Named(NamedKey::ArrowLeft) => Some('['),
                     Key::Named(NamedKey::ArrowRight) => Some(']'),
+                    Key::Named(NamedKey::ArrowDown) => Some('↓'),
+                    Key::Named(NamedKey::ArrowUp) => Some('↑'),
                     _ => None,
                 };
                 if key == Some('h') {
@@ -735,8 +737,7 @@ impl ApplicationHandler for Player {
                     && self.flight.handle(k)
                 {
                     if let Some(season) = &mut self.season
-                        && let Err(error) =
-                            season.controls(self.flight.paused, self.flight.shot.reduced)
+                        && let Err(error) = season.controls(self.flight.paused, self.flight.speed())
                     {
                         self.stop(events, error);
                         return;

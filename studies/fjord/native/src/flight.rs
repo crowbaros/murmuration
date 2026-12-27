@@ -1,6 +1,7 @@
 use crate::{
     frame::{Plan, View},
     options::{Options, Task, Weather, epoch},
+    speed::Speed,
     world::{Scene, Schedule, Shot, World},
 };
 use anyhow::Result;
@@ -10,6 +11,8 @@ pub struct Flight {
     pub shot: Shot,
     pub detail: crate::quality::Detail,
     schedule: Schedule,
+    speed: Speed,
+    speed_limit: Speed,
     calendar: bool,
     framing: Option<crate::framing::Framing>,
     bank: Option<crate::live::Bank>,
@@ -47,7 +50,7 @@ impl Flight {
                 let minute = (now / 60.).floor() as i64;
                 flock_seed = flock_seed.wrapping_add(minute as u32);
             }
-            now * rate(options.gentle)
+            automatic_clock(now, options.gentle)
         } else {
             691.
         };
@@ -72,6 +75,8 @@ impl Flight {
             detail: options.detail,
             shot,
             schedule,
+            speed: options.speed,
+            speed_limit: options.speed,
             calendar,
             framing: options.framing,
             bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
@@ -90,7 +95,8 @@ impl Flight {
             // including the Stillness clock. The first requested picture then
             // advances every wind and steering tick without drawing the lead-in.
             let opening = Shot {
-                time: moment + rate(options.gentle) * options.exposure_offset(0),
+                time: moment
+                    + options.speed.for_view(options.gentle).rate() * options.exposure_offset(0),
                 ..flight.shot.clone()
             };
             let air = world.scene_with_weather(&opening, flight.weather)?.air_time;
@@ -107,8 +113,12 @@ impl Flight {
         }
     }
 
+    pub fn speed(&self) -> Speed {
+        self.speed.for_view(self.shot.reduced)
+    }
+
     pub fn time(&self, elapsed: f64) -> f64 {
-        self.shot.time + rate(self.shot.reduced) * elapsed
+        self.shot.time + self.speed().rate() * elapsed
     }
 
     fn frame(&self, [width, height]: [u32; 2], time: f64) -> Shot {
@@ -131,7 +141,7 @@ impl Flight {
     }
 
     pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
-        // A live trace already includes the pace of the flight. Apply Gentle
+        // A live trace already includes the pace of the flight. Apply speed
         // only to elapsed recording time, never twice to a world offset.
         let time = if options.sample_at.is_empty() {
             self.time(f64::from(frame) / f64::from(options.fps) + options.exposure_offset(tap))
@@ -186,7 +196,17 @@ impl Flight {
             '[' | ']' => {
                 let seconds = if key == '[' { -30. } else { 30. };
                 self.anchor();
-                self.shot.time += rate(self.shot.reduced) * seconds;
+                self.shot.time = self.time(seconds);
+            }
+            '↑' | '↓' => {
+                let changed = self
+                    .speed
+                    .step(key == '↑', self.speed_limit, self.shot.reduced);
+                if changed == self.speed {
+                    return false;
+                }
+                self.anchor();
+                self.speed = changed;
             }
             'c' => self.shot.locked = !self.shot.locked,
             'm' => {
@@ -197,7 +217,7 @@ impl Flight {
             'd' => self.shot.dim = !self.shot.dim,
             '0' => {
                 self.shot.cue = None;
-                self.shot.time = epoch() * rate(self.shot.reduced && !self.calendar);
+                self.shot.time = automatic_clock(epoch(), self.shot.reduced && !self.calendar);
                 self.start = Instant::now();
                 self.paused = false;
             }
@@ -225,14 +245,109 @@ impl Flight {
     }
 }
 
-fn rate(gentle: bool) -> f64 {
-    if gentle { 0.48 } else { 1.0 }
+// Gentle has its own inlet clock. A speed limit only stretches elapsed
+// time, so a slower visit opens under the very same light.
+fn automatic_clock(now: f64, gentle: bool) -> f64 {
+    now * Speed::default().for_view(gentle).rate()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn slowing_a_flight_keeps_its_opening_and_scales_elapsed_time_only() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let now = 165900.;
+        for (speed, travel, gentle) in [("25", 2.5, 2.5), ("65", 6.5, 4.8), ("100", 10., 4.8)] {
+            let options =
+                Options::try_parse_from(["fjord", "watch", "--paused", "--speed", speed]).unwrap();
+            options.check().unwrap();
+            let mut flight = Flight::with_clock(&options, &world, 8192, || now).unwrap();
+            assert_eq!(flight.time(0.), now);
+            assert_eq!(flight.time(10.), now + travel);
+            assert!(!flight.shot.locked && !flight.shot.natural && !flight.shot.reduced);
+            assert!(flight.handle(']'));
+            assert_eq!(flight.time(0.), now + 3. * travel);
+            assert!(flight.handle('['));
+            assert!(flight.handle('m'));
+            assert_eq!(flight.time(0.), now);
+            assert_eq!(flight.time(10.), now + gentle);
+            assert!(flight.handle('m'));
+            assert_eq!(flight.time(10.), now + travel);
+        }
+    }
+
+    #[test]
+    fn live_speed_keys_hold_the_clock_and_respect_both_limits() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let options = Options::try_parse_from([
+            "fjord", "watch", "--paused", "--moment", "31", "--speed", "83",
+        ])
+        .unwrap();
+        let mut flight = Flight::new(&options, &world, 8192).unwrap();
+        for (key, expected) in [
+            ('↑', 83),
+            ('↓', 75),
+            ('↓', 50),
+            ('↓', 25),
+            ('↓', 25),
+            ('↑', 50),
+            ('↑', 75),
+            ('↑', 83),
+            ('↑', 83),
+            ('m', 48),
+            ('↑', 48),
+            ('↓', 25),
+            ('↑', 48),
+            ('m', 83),
+        ] {
+            flight.handle(key);
+            assert!(flight.paused);
+            assert_eq!(flight.time(0.), 31.);
+            assert_eq!(flight.time(100.), 31. + f64::from(expected), "key {key}");
+        }
+    }
+
+    #[test]
+    fn a_slow_recording_matches_the_same_wingbeat_and_unscaled_survey() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let run = |args: &[&str], frames: u32| {
+            let options = Options::try_parse_from(
+                ["fjord", "record", "--moment", "383600", "--flock", "96"]
+                    .into_iter()
+                    .chain(args.iter().copied()),
+            )
+            .unwrap();
+            options.check().unwrap();
+            let mut flight = Flight::new(&options, &world, 8192).unwrap();
+            for frame in 0..frames {
+                let shot = flight.capture(&options, frame, 0);
+                flight.scene(&world, &shot).unwrap();
+            }
+            let shot = flight.capture(&options, frames, 0);
+            let scene = flight.scene(&world, &shot).unwrap();
+            assert_eq!(shot.time, 383601.);
+            assert!(!flight.instances().is_empty());
+            (
+                scene.common,
+                scene.flocks,
+                flight.steering_tick(),
+                flight.instances().to_vec(),
+            )
+        };
+        let ordinary = run(&[], 60);
+        assert_eq!(run(&["--speed", "50"], 120), ordinary);
+        assert_eq!(
+            run(&["--speed", "25", "--from-launch", "--at", "1"], 0),
+            ordinary
+        );
+        assert_eq!(
+            run(&["--speed", "47", "--sample-at", "0,0.23,1"], 2),
+            ordinary
+        );
+    }
 
     #[test]
     fn excluded_cues_and_their_shortcuts_leave_the_clock_and_flight_alone() {
@@ -382,7 +497,7 @@ mod tests {
                 sparse.scene(&world, &request).unwrap();
                 while f64::from(tick) / 60. < offset {
                     let shot =
-                        full.picture([1920, 1080], f64::from(tick) / 60. / rate(opts.gentle));
+                        full.picture([1920, 1080], f64::from(tick) / 60. / full.speed().rate());
                     full.scene(&world, &shot).unwrap();
                     tick += 1;
                 }
@@ -402,6 +517,8 @@ mod tests {
             &["--cue", "still"],
             &["--gentle", "--moment", "31232400.25"],
             &["--exposures", "3", "--shutter", "210"],
+            &["--speed", "37", "--exposures", "3", "--shutter", "210"],
+            &["--gentle", "--speed", "25", "--moment", "31232400.25"],
         ] {
             let mut opts = Options::try_parse_from(
                 [
@@ -423,7 +540,7 @@ mod tests {
                 let elapsed = f64::from(frame) / f64::from(opts.fps);
                 // Compare the launch, a held wingbeat and the returning bank.
                 let mut capture = matches!(frame, 0 | 19 | 39).then(|| {
-                    opts.at = elapsed * rate(opts.gentle);
+                    opts.at = elapsed * recording.speed().rate();
                     opts.from_launch = true;
                     opts.task = Task::Still;
                     Flight::new(&opts, &world, 8192).unwrap()
@@ -544,7 +661,7 @@ mod tests {
             (flight.steering_tick(), flight.instances().to_vec())
         };
         let (tick, poses) = picture(&mut flight);
-        for key in ['n', 'n', 'm', 'm', 'c', 'c'] {
+        for key in ['n', 'n', 'm', 'm', 'c', 'c', '↓', '↑'] {
             assert!(flight.handle(key));
             let (now, current) = picture(&mut flight);
             assert_eq!(now, tick, "clock advanced on {key}");

@@ -148,6 +148,14 @@ pub struct Options {
     pub exclude: Vec<crate::world::Spectacle>,
     #[arg(long, help = "Use the slower, fixed, reduced-motion choreography")]
     pub gentle: bool,
+    #[arg(
+        long,
+        default_value = "100",
+        value_name = "PERCENT",
+        conflicts_with = "bookmarks",
+        help = "Limit flight speed without changing the camera or flock (25–100)"
+    )]
+    pub speed: crate::speed::Speed,
     #[arg(long, help = "Lower brightness")]
     pub dim: bool,
     #[arg(
@@ -326,6 +334,10 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.speed.normal() || (self.task != Task::Inspect && self.bookmarks.is_none()),
+            "--speed needs playback or capture without study bookmarks"
+        );
         crate::world::Spectacle::check(&self.exclude)?;
         ensure!(
             self.exclude.is_empty() || (self.task != Task::Inspect && self.bookmarks.is_none()),
@@ -528,6 +540,37 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn speed_stays_bounded_and_out_of_desktop_v1_and_study_bookmarks() {
+        let accepts = |args: &[&str]| {
+            Options::cli()
+                .try_get_matches_from(["fjord"].into_iter().chain(args.iter().copied()))
+                .is_ok()
+        };
+        for speed in ["25", "48", "75", "100"] {
+            assert!(accepts(&["watch", "--speed", speed]));
+            assert!(accepts(&["record", "--speed", speed, "--gentle"]));
+            assert!(accepts(&["track", "--speed", speed, "--sample-at", "0,1"]));
+            assert!(!accepts(&["watch", "--desktop-v1", "--speed", speed]));
+            assert!(!accepts(&[
+                "watch",
+                "--bookmarks",
+                "pins",
+                "--speed",
+                speed
+            ]));
+        }
+        for speed in ["0", "24", "101", "302", "0.5", "50%", "fast", "-5"] {
+            assert!(!accepts(&["watch", "--speed", speed]));
+        }
+        assert!(
+            Options::try_parse_from(["fjord", "inspect", "--speed", "50"])
+                .unwrap()
+                .check()
+                .is_err()
+        );
+    }
 
     #[test]
     fn exclusions_are_distinct_spectacles_and_never_desktop_policy() {
