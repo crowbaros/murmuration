@@ -65,8 +65,11 @@ float starsAt(vec2 q, float pixel, float seed) {
 }
 vec3 starlight(vec2 p, float cover) {
     vec3 ray = normalize(vec3(p.x, lens, horizon - p.y));
-    vec3 pole = normalize(vec3(-.136, .447, .872));
-    vec3 east = normalize(vec3(pole.y, -pole.x, 0.));
+    vec3 pole = uSolarDisc.x > .0 ? uPole.xyz : normalize(vec3(-.136, .447, .872));
+    // At either geographic pole the horizontal projection vanishes.
+    // Keep the same local east axis as the 245 degree inlet bearing.
+    vec3 east = abs(pole.z) > .99999 ? vec3(-.42261826, -.90630779, 0.)
+                                     : normalize(vec3(pole.y, -pole.x, 0.));
     vec3 north = cross(pole, east);
     float angle = turn * fract(uAnvil.w);
     float projected = lens * 1.521 / (1. + dot(ray, pole));
@@ -97,6 +100,7 @@ vec3 moonlight(vec3 sky, vec2 p, float cover) {
     float shade = uOrbit.w;
     float opening = 1. - cover * (.69 - .56 * event);
     float haze = (.44 + .56 * opening) * uMoon.z;
+    if (uSolarDisc.x > .0) haze *= .5 + .5 * uLunarLight.z;
     vec3 light = vec3(.841, .905, 1.);
     float radius = sqrt(r2);
     float beam = bell((radius - 1.) / .247);
@@ -115,6 +119,7 @@ vec3 moonlight(vec3 sky, vec2 p, float cover) {
     vec3 reliefN = normalize(n - east * relief.x - south * relief.y);
     float phase = uOrbit.x;
     vec3 sun = normalize(vec3(phase, -.142, sqrt(max(.0, 1. - phase * phase))));
+    if (uSolarDisc.x > .0) sun = uLunarLight.xyz;
     float incidence = dot(n, sun);
     float diffuse = sat(dot(reliefN, sun));
     float glow = pow(max(.0001, diffuse), .278);
@@ -124,11 +129,16 @@ vec3 moonlight(vec3 sky, vec2 p, float cover) {
     vec3 surface = vec3(.328, .474, .721) * earthshine;
     surface += vec3(1.121, 1.115, 1.093) * mare * glow * illuminated;
     float lightThrough = uMoon.z * (.46 + .54 * opening);
+    if (uSolarDisc.x > .0) lightThrough = sqrt(lightThrough) * smoothstep(.28, .86, uLight.y);
     vec3 disc = surface + sky * (.047 + .16 * cover);
     disc = mix(sky, disc, .436 + .564 * illuminated);
     float delta = clamp(uView.w / (uMoon.w * uPixels.y), .001, .104);
     float disk = 1. - smoothstep(1. - delta, 1. + delta, radius);
-    return mix(sky, disc + (1. - illuminated) * sky * .327, disk * lightThrough);
+    vec3 moon = mix(sky, disc + (1. - illuminated) * sky * .327, disk * lightThrough);
+    // The unlit side disappears into a bright sky. Only the sunlit ground
+    // adds contrast through the haze, without throwing light onto the lake.
+    float pale = disk * uLunarLight.w * (.18 + .31 * opening) * mare * glow * illuminated;
+    return mix(moon, vec3(1.), pale);
 }
 vec3 moonVeil(vec3 c, vec2 p, float base) {
     vec2 d = p - uMoon.xy;
@@ -252,6 +262,19 @@ vec3 underCloud(vec3 c, vec2 p) {
     vec3 clouds = mix(shoulder(overcast), midnight, night);
     return mix(c, clouds, strength * clearing * eclipse);
 }
+// Draw the far limb through high haze, behind the moving cloud bank.
+// Measure the lunar silhouette in angular radii, even at a screen edge.
+vec3 sunlight(vec3 c, vec2 p, float shadow) {
+    vec2 d = (p - uSun.xy) / uSolarDisc.x;
+    float pixel = uView.w / (uPixels.y * uSolarDisc.x);
+    float radius = length(d);
+    float limb = 1. - smoothstep(1. - pixel, 1. + pixel, radius);
+    float moon = uMoon.w / uSolarDisc.x;
+    float clear = smoothstep(moon - pixel, moon + pixel, length(d - uSolarDisc.yz));
+    float beam = uSolarDisc.w * (1. - .72 * shadow);
+    vec3 amber = mix(vec3(1.05, 1.03, .954), vec3(1.085, .982, .789), uLight.x);
+    return mix(c, max(c, amber), beam * clear * limb);
+}
 vec3 skyAt(vec2 p) {
     vec2 travel = vec2(.001, .013) + uDrift.xy;
     vec2 stream = vec2(p.x * .091, p.y * .13) + vec2(-uAir.x, uAir.y);
@@ -301,16 +324,24 @@ vec3 skyAt(vec2 p) {
     twilight += eveningLight() * sunset * (.152 * nearLight + .277 * shaft);
     twilight = mix(twilight, sunrise, sat(1.08 * shaft * milk + .146 * embers));
     c = mix(c, shoulder(twilight), clarity);
+    if (uPole.w > .0) {
+        // Let high sunlight cool the evening plate without bleaching out
+        // the striations in the cloud. Keep the low amber light at dusk.
+        vec3 daylight = mix(vec3(.364, .537, .737), vec3(.861, .911, .964), low);
+        daylight = mix(daylight, vec3(.568, .637, .715), uSun.w * (.26 + .59 * shadow));
+        c = mix(c, daylight * (.584 + .719 * value), uPole.w * .79 * clarity);
+    }
     if (uLight.y > .52) {
         float dark = smoothstep(.52, .964, uLight.y);
         c += starlight(p, shadow) * dark;
     }
-    if (uMoon.z > .001) {
+    if (uSolarDisc.w > .0) c = sunlight(c, p, shadow);
+    if (uMoon.z > .001 || uLunarLight.w > .001) {
         float gap = ellipse((p - uMoon.xy) / vec2(.52, .339));
         float corona = (.05 + .11 * uOrbit.z) * (.41 + .59 * shadow) * gap;
         c += vec3(.59, .783, .96) * corona * uMoon.z;
         c = moonlight(c, p, shadow);
-        c = moonVeil(c, p, shadow);
+        if (uMoon.z > .001) c = moonVeil(c, p, shadow);
     }
     return underCloud(c, p);
 }

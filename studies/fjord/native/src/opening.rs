@@ -3,6 +3,7 @@ use crate::{
     bookmark,
     options::{Options, time},
     season::{Front, WORLD},
+    sky::Sky,
     world::Schedule,
 };
 use anyhow::{Context, Result, ensure};
@@ -20,6 +21,8 @@ pub struct Opening {
     seed: u32,
     // Keep the exact decimal even when the director chose the cue’s light.
     moment_s: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    calendar: bool,
     weather: Front,
     flock: u32,
     cue: Option<String>,
@@ -39,12 +42,17 @@ fn flight() -> &'static str {
         hash.update(include_bytes!("flock.rs"));
         hash.update(include_bytes!("live.rs"));
         hash.update(include_bytes!("season.rs"));
+        hash.update(include_bytes!("sky.rs"));
         format!("{:x}", hash.finalize())
     })
 }
 
 impl Opening {
     pub fn new(options: &Options, pack: &str, schedule: &Schedule) -> Result<Self> {
+        ensure!(
+            options.sky != Some(Sky::Local),
+            "a private sky cannot be shared"
+        );
         let cue_light = options
             .cue
             .as_deref()
@@ -61,6 +69,7 @@ impl Opening {
             flight: flight().into(),
             seed: options.seed,
             moment_s: moment.to_string(),
+            calendar: options.sky == Some(Sky::Fjord),
             weather: options.weather.context("choose a steady weather front")?,
             flock: options.flock,
             cue: options.cue.clone(),
@@ -100,6 +109,7 @@ impl Opening {
             "scene time out of range"
         );
         options.moment = Some(moment);
+        options.sky = self.calendar.then_some(Sky::Fjord);
         options.cue = self.cue;
         options.seed = self.seed;
         options.weather = Some(self.weather);
@@ -118,6 +128,49 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn only_the_fictional_calendar_can_make_a_round_trip() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let mut opts = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--sky",
+            "fjord",
+            "--moment",
+            "5376900.125",
+            "--weather",
+            "fair",
+        ])
+        .unwrap();
+        let entry = Opening::new(&opts, "pack", &schedule).unwrap();
+        let original = serde_json::to_value(entry).unwrap();
+        assert_eq!(original["calendar"], true);
+        assert_eq!(original.as_object().unwrap().len(), 14);
+        let restore = |data| {
+            let bytes = serde_json::to_vec(&data)?;
+            let mut options = Options::try_parse_from(["fjord", "watch"])?;
+            Opening::decode(&bytes, "pack")?.restore(&mut options)?;
+            options.check()?;
+            Ok::<_, anyhow::Error>(options)
+        };
+        let restored = restore(original.clone()).unwrap();
+        assert_eq!(restored.sky, Some(Sky::Fjord));
+        assert_eq!(restored.moment, opts.moment);
+        for (key, value) in [
+            ("calendar", json!("local")),
+            ("observer", json!([0, 0])),
+            ("cue", json!("great")),
+            ("moment_s", json!("2335219200")),
+        ] {
+            let mut invalid = original.clone();
+            invalid[key] = value;
+            assert!(restore(invalid).is_err());
+        }
+        opts.sky = Some(Sky::Local);
+        assert!(Opening::new(&opts, "pack", &schedule).is_err());
+    }
 
     #[test]
     fn the_same_opening_reaches_the_same_turn_without_carrying_playback_choices() {

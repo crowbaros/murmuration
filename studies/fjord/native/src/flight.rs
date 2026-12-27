@@ -10,6 +10,7 @@ pub struct Flight {
     pub shot: Shot,
     pub detail: crate::quality::Detail,
     schedule: Schedule,
+    calendar: bool,
     bank: Option<crate::live::Bank>,
     start: Instant,
     pub paused: bool,
@@ -29,7 +30,14 @@ impl Flight {
     ) -> Result<Self> {
         let schedule = world.schedule()?;
         let mut flock_seed = options.seed;
-        let mut moment = if options.task == Task::Watch && options.cue.is_none() {
+        let calendar = options.sky.is_some();
+        let moment = if let Some(cue) = &options.cue {
+            options.moment.unwrap_or(schedule.cue_moment(cue)?)
+        } else if let Some(moment) = options.moment {
+            moment
+        } else if calendar {
+            clock()
+        } else if options.task == Task::Watch {
             let now = clock();
             if options.desktop_v1 {
                 // Choose the bank once per visit. A restart in the same calendar
@@ -42,10 +50,6 @@ impl Flight {
         } else {
             691.
         };
-        if let Some(cue) = &options.cue {
-            moment = schedule.cue_moment(cue)?;
-        }
-        moment = options.moment.unwrap_or(moment);
         let [width, height] = options.layout()?.size;
         let shot = Shot {
             width,
@@ -66,6 +70,7 @@ impl Flight {
             detail: options.detail,
             shot,
             schedule,
+            calendar,
             bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
             start: Instant::now(),
             paused: options.paused,
@@ -179,7 +184,7 @@ impl Flight {
             'd' => self.shot.dim = !self.shot.dim,
             '0' => {
                 self.shot.cue = None;
-                self.shot.time = epoch() * rate(self.shot.reduced);
+                self.shot.time = epoch() * rate(self.shot.reduced && !self.calendar);
                 self.start = Instant::now();
                 self.paused = false;
             }
@@ -212,6 +217,50 @@ fn rate(gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn calendar_launches_share_a_date_across_paces_and_return_to_the_current_sky() {
+        let world = World::from_tracks(&vec![0; 246348])
+            .unwrap()
+            .with_observer(crate::sky::FJORD);
+        let now = 5_376_900.;
+        for task in ["watch", "still", "record", "track", "bench"] {
+            for gentle in [true, false] {
+                let mut options =
+                    Options::try_parse_from(["fjord", task, "--sky", "fjord", "--weather", "fair"])
+                        .unwrap();
+                options.gentle = gentle;
+                let mut flight = Flight::with_clock(&options, &world, 8192, || now).unwrap();
+                assert_eq!(flight.time(0.), now);
+                assert_eq!(flight.time(10.), now + if gentle { 4.8 } else { 10. });
+                let shot = flight.picture([1920, 1080], 0.);
+                let scene = flight.scene(&world, &shot).unwrap();
+                assert!((scene.common["uMoon"][0].as_f64().unwrap() - 0.255).abs() < 0.001);
+                assert!(scene.common["uLunarLight"][2].as_f64().unwrap() > 0.98);
+                assert_eq!(scene.common["uLight"][2], 0);
+                assert!(flight.handle('e'));
+                assert!(
+                    world
+                        .scene(&flight.shot)
+                        .unwrap()
+                        .common
+                        .get("uPole")
+                        .is_none()
+                );
+                let start = epoch();
+                assert!(flight.handle('0'));
+                assert!((start..=epoch()).contains(&flight.time(0.)));
+                assert!(
+                    world
+                        .scene(&flight.shot)
+                        .unwrap()
+                        .common
+                        .get("uPole")
+                        .is_some()
+                );
+            }
+        }
+    }
 
     #[test]
     fn a_sparse_survey_follows_the_same_birds_at_the_reported_world_times() {

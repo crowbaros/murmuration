@@ -47,7 +47,11 @@ pub struct Scene {
     pub lens: Option<Value>,
 }
 
-pub struct World(Context);
+pub struct World {
+    context: Context,
+    // Keep the optional location out of Shot, bookmarks and diagnostics.
+    observer: Option<[f64; 2]>,
+}
 
 impl World {
     pub fn new(pack: &Pack) -> Result<Self> {
@@ -74,7 +78,15 @@ impl World {
                 .catch(&js)
                 .map_err(|error| anyhow!("loading choreography: {error}"))
         })?;
-        Ok(Self(ctx))
+        Ok(Self {
+            context: ctx,
+            observer: None,
+        })
+    }
+
+    pub fn with_observer(mut self, observer: [f64; 2]) -> Self {
+        self.observer = Some(observer);
+        self
     }
 
     pub fn wind(&self, time: f64) -> Result<[f32; 3]> {
@@ -95,7 +107,7 @@ impl World {
         time: f64,
         weather: Option<crate::weather::WeatherSample>,
     ) -> Result<crate::flock::Wind> {
-        self.0.with(|js| {
+        self.context.with(|js| {
             let wind: Function = js.globals().get("flockWind")?;
             let values: Vec<f32> = match weather {
                 Some(air) => wind.call((time, air.wind, air.heading)),
@@ -128,11 +140,17 @@ impl World {
             shot: &'a Shot,
             #[serde(skip_serializing_if = "Option::is_none")]
             weather: Option<crate::weather::WeatherSample>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            observer: Option<[f64; 2]>,
         }
-        self.0.with(|js| {
+        self.context.with(|js| {
             let sample: Function = js.globals().get("sample")?;
             let text: String = sample
-                .call((serde_json::to_string(&Request { shot, weather })?,))
+                .call((serde_json::to_string(&Request {
+                    shot,
+                    weather,
+                    observer: self.observer.filter(|_| shot.cue.is_none()),
+                })?,))
                 .catch(&js)
                 .map_err(|error| anyhow!("sampling flight: {error}"))?;
             Ok(serde_json::from_str(&text)?)
@@ -159,7 +177,7 @@ impl Schedule {
 
 impl World {
     pub fn schedule(&self) -> Result<Schedule> {
-        self.0.with(|js| {
+        self.context.with(|js| {
             let text: String = js
                 .eval("schedule()")
                 .catch(&js)

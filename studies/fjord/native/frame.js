@@ -16,8 +16,9 @@ function sample(request) {
     limit,
     portrait_area,
     weather,
+    observer,
   } = JSON.parse(request)
-  const options = { locked, natural, reduced, dim, wall, limit, weather }
+  const options = { locked, natural, reduced, dim, wall, limit, weather, observer }
   if (portrait_area) {
     const [x, y, w, h] = portrait_area
     options.portrait = [x / width, y / height, w / width, h / height]

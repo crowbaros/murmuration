@@ -13,6 +13,7 @@ mod pipeline;
 mod quality;
 mod season;
 mod shutter;
+mod sky;
 mod survey;
 mod timing;
 mod wall;
@@ -40,7 +41,10 @@ fn main() -> Result<()> {
         println!("{}", pack.manifest);
         return Ok(());
     }
-    let world = world::World::new(&pack)?;
+    let mut world = world::World::new(&pack)?;
+    if let Some(sky) = options.sky {
+        world = world.with_observer(sky.observer(std::io::stdin().lock())?);
+    }
     if options.task == Task::Scene {
         let opening = opening::Opening::new(&options, &pack.hash, &world.schedule()?)?;
         println!("{}", serde_json::to_string_pretty(&opening)?);

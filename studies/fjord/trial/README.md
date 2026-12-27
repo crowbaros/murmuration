@@ -18,6 +18,12 @@ The [repeat on a busy desktop](2026-12-20-load/README.md) pairs 23 short visits 
 
 The [Waterfall trials](2026-12-21-waterfall/README.md) follow the flock through 17 live visits with spectacles off. Two of five twenty-minute visits met the pacing target after warmup. Compare [what reached each screen](2026-12-21-waterfall/README.md#across-two-screens) with [4K rendering times](2026-12-21-waterfall/README.md#rendering-the-filmed-sections-at-4k) for seven excerpts from both cameras.
 
+## Check the calendar sky
+
+Run `python3 check_calendar.py` here with Node.js and PyEphem 4.2.1 (the Python package `ephem`). The [comparison](check_calendar.py) runs the same [JavaScript](../source/river/calendar.mjs) used by the native player. It generates 2,500 dates and sites with a fixed seed and checks another 48 cases including polar observers, leap day and solar transits. It disables refraction, reconstructs the visible fraction of the Moon from two topocentric directions and integrates the area of overlap of the discs independently. It reports median and maximum errors. No location service, sky catalogue or astronomy library is required for playback.
+
+Run `node --test ../source/river/calendar.test.mjs` for [geometry and framing checks](../source/river/calendar.test.mjs) without PyEphem. These include a daytime Moon, polar light, a source behind the observer, separate panel crops and the change from a directed Eclipse to an ordinary calendar flight.
+
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.

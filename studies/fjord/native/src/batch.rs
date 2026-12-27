@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
+pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
     let mut renderer = Renderer::new(&wgpu::Instance::default(), &pack, None)?;
     if options.task == Task::Track {
         return crate::survey::track(&options, &world, &pack, &renderer);
@@ -36,6 +36,11 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     let mut shutter = None;
     let mut load = crate::quality::Load::default();
     let mut flight = Flight::new(&options, &world, renderer.limit)?;
+    // A benchmark can restart the flight after warmup. Even a calendar
+    // chosen with "Now" must replay the same opening on the measured pass.
+    if options.sky.is_some() {
+        options.moment = Some(flight.shot.moment);
+    }
     let verbose = options.stats || options.task == Task::Bench;
     if verbose {
         let info = renderer.adapter.get_info();

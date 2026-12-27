@@ -11,6 +11,7 @@ import {
   illumination,
   suspended,
 } from './weather.mjs'
+import { inletSky } from './calendar.mjs'
 import { focusWater, brush, crosswind, encounter, onWater } from './crosswind.mjs'
 import { divide, divideAt, thermalAt } from './divide.mjs'
 import { gathering, gatheringAt, frontBands } from './gathering.mjs'
@@ -644,6 +645,19 @@ function strays(t) {
   return list
 }
 
+// The old coastal move can centre on the Moon. Keep the same slow pan
+// across the far ridge when the real Moon is outside the composition.
+function moonGuide(sky) {
+  const inReach = hill(sky.x, -0.84, -0.51, 0.51, 0.84) * hill(sky.y, -0.04, 0.1, 0.37, 0.53)
+  const weight = inReach * ease(0.08, 0.43, sky.moon)
+  return {
+    ...sky,
+    moon: sky.moon * inReach,
+    x: mix(0.16, sky.x, weight),
+    y: mix(0.278, sky.y, weight),
+  }
+}
+
 function score(t, width, height, options = {}) {
   const wall = options.wall || [0, 0, width, height, width, height]
   const [left, top, w, h, span, rise] = wall
@@ -651,6 +665,8 @@ function score(t, width, height, options = {}) {
   const reduced = !!options.reduced
   const natural = reduced || !!options.natural
   const requested = options.cue
+  // Camera moves and the Stillness can retime the air, never the ephemeris.
+  const calendar = options.observer && !requested ? inletSky(t, options.observer) : null
   const observe = requested?.observe
   // A suppressed cue must not reserve the sky or stage its own follow-up passes.
   const spectacle = requested && (requested.motif !== 'free' || requested.watch?.last)
@@ -669,7 +685,11 @@ function score(t, width, height, options = {}) {
   }
   const events = scenes(t, cue).map((e) => {
     const motif =
-      natural || river?.fixed || pursuit?.fixed || (upland?.fixed && e.motif === 'inversion')
+      natural ||
+      (calendar && e.motif === 'eclipse') ||
+      river?.fixed ||
+      pursuit?.fixed ||
+      (upland?.fixed && e.motif === 'inversion')
         ? 'free'
         : e.motif
     const skipVisitor = reduced || river?.fixed || pursuit?.fixed || motif !== e.motif
@@ -685,10 +705,13 @@ function score(t, width, height, options = {}) {
     ? { time: t - stoppage.at, seed: stoppage.seed, locked: !!options.locked }
     : null
   const air = hold ? stoppage.at + suspended(hold.time) : t
-  const sky = weatherAt(air, options.weather)
-  sky.x = mix(-0.043 + 0.15 * sky.x, sky.x, ease(0.59, 1.54, aspect))
-  sky.y = Math.max(0.147, sky.y)
-  sky.x = Math.max(0.175 * ease(2.52, 3.08, aspect) * (1 - ease(4.2, 4.92, aspect)), sky.x)
+  const sky = weatherAt(air, options.weather, calendar)
+  if (!calendar) {
+    sky.x = mix(-0.043 + 0.15 * sky.x, sky.x, ease(0.59, 1.54, aspect))
+    sky.y = Math.max(0.147, sky.y)
+    sky.x = Math.max(0.175 * ease(2.52, 3.08, aspect) * (1 - ease(4.2, 4.92, aspect)), sky.x)
+  }
+  const guide = calendar ? moonGuide(sky) : sky
   let flocks = strays(air)
   const passes = []
   let eclipse = 0,
@@ -805,7 +828,7 @@ function score(t, width, height, options = {}) {
       coast,
       portraitLens,
     },
-    sky,
+    guide,
     events,
     groups
   )
@@ -814,7 +837,7 @@ function score(t, width, height, options = {}) {
   let framed = false
   if (hold) {
     hold.frame =
-      shore ?? compose(stoppage.at, span, rise, { ...options, aspect }, sky, [stoppage]).world
+      shore ?? compose(stoppage.at, span, rise, { ...options, aspect }, guide, [stoppage]).world
     hold.lane = stillLane(options.portrait, aspect)
     const { across, down, scale } = hold.lane
     const shifted = across !== 0 || down !== 0 || scale < 1
@@ -944,7 +967,7 @@ function score(t, width, height, options = {}) {
     uWorld: world,
     uBuffer: buffer,
     uGrain: film.slice(0, 2).map(Math.round),
-    ...illumination(air, reduced, options.dim, sky, eclipse, umbra),
+    ...illumination(air, reduced, options.dim, sky, eclipse, umbra, calendar),
   }
   return {
     common,

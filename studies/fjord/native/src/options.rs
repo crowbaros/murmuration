@@ -38,6 +38,9 @@ pub struct Options {
     pub state: Option<PathBuf>,
     #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"], help = "Direct a steady weather front for playback or capture")]
     pub weather: Option<crate::season::Front>,
+    #[arg(long, value_enum, conflicts_with_all = ["cue", "bookmarks", "replay"],
+          help = "Use the calendar sky at the current UTC time or --moment seconds from 2026-01-01")]
+    pub sky: Option<crate::sky::Sky>,
     #[arg(
         long,
         value_name = "DIRECTORY",
@@ -217,6 +220,22 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        if let Some(sky) = self.sky {
+            ensure!(
+                self.task != Task::Inspect && self.cue.is_none() && self.bookmarks.is_none(),
+                "--sky requires an undirected flight without study bookmarks"
+            );
+            ensure!(
+                self.task != Task::Scene || sky == crate::sky::Sky::Fjord,
+                "a private sky cannot be shared"
+            );
+            let moment = self.moment.unwrap_or_else(epoch);
+            let calendar = -820_540_800.0..2_335_219_200.0;
+            ensure!(
+                calendar.contains(&moment) && calendar.contains(&(moment + self.at)),
+                "choose a calendar opening from 2000 through 2099 UTC"
+            );
+        }
         if !self.sample_at.is_empty() {
             ensure!(
                 matches!(self.task, Task::Track | Task::Record),
@@ -385,6 +404,49 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calendar_light_needs_a_valid_opening_and_stays_out_of_idle_sessions() {
+        let accepts = |task, sky, extra: &[&str]| {
+            Options::try_parse_from(
+                ["fjord", task, "--sky", sky]
+                    .into_iter()
+                    .chain(extra.iter().copied()),
+            )
+            .is_ok_and(|o| o.check().is_ok())
+        };
+        for sky in ["local", "fjord"] {
+            for task in ["watch", "still", "record", "track", "bench"] {
+                assert!(accepts(task, sky, &[]));
+                assert!(accepts(task, sky, &["--moment", "-820540800"]));
+                assert!(!accepts(task, sky, &["--moment", "-820540801"]));
+                assert!(!accepts(task, sky, &["--moment", "2335219200"]));
+                assert!(!accepts(
+                    task,
+                    sky,
+                    &["--moment", "2335219199", "--at", "1"]
+                ));
+            }
+            for extra in [
+                &["--cue", "great"][..],
+                &["--replay", "scene"],
+                &["--bookmarks", "place"],
+            ] {
+                assert!(!accepts("watch", sky, extra));
+            }
+            assert!(!accepts("inspect", sky, &[]));
+            assert!(!accepts("scene", sky, &["--weather", "fair"]));
+            assert_eq!(
+                accepts("scene", sky, &["--weather", "fair", "--moment", "5"]),
+                sky == "fjord"
+            );
+            assert!(
+                Options::cli()
+                    .try_get_matches_from(["fjord", "--desktop-v1", "--sky", sky])
+                    .is_err()
+            );
+        }
+    }
 
     #[test]
     fn sparse_samples_always_begin_at_the_first_exposure() {

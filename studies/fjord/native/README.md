@@ -460,6 +460,28 @@ The reference test checks nineteen matched views against the EGL implementation 
 
 The [steering check](tests/steering.py) needs OpenCV and NumPy. It follows individual birds out and back across a virtual panel join. It compares sampled paths at 1 and 30 fps through 28 seconds, checks the first three seconds against 60 fps and compares rendered pixels at the opening seam. At their peaks, The Great Crow, The Eclipse, The Passage, Leviathan and The Awakening must match the original study pixel for pixel. It also checks the empty inlet during The Last Bird and the frozen poses in The Stillness. Physical display timing, HDR and desktop policy require separate checks. See the [measurement plan](../../../PERFORMANCE.md).
 
+## The calendar sky
+
+Watch the sky over the fictional inlet at 62° N, 6° W. The view looks west-southwest at a bearing of 245°. The first command starts at the current UTC time. The next two open on 4 March 2026 at 05:35 UTC and 8 June 2026 at 10:05 UTC. Look for the bright Moon above the falls and then a pale half Moon in the morning sky.
+
+```sh
+./fjord watch --sky fjord --flock 2048 --weather clearing
+./fjord watch --sky fjord --moment 5376900 --weather fair --flock 2048 --natural
+./fjord still --sky fjord --moment 13687500 --weather fair --locked --output Morning.png
+```
+
+Use seconds since 1 January 2026 00:00 UTC for `--moment`. Choose an opening in 2000–2099. The sky advances with the flight, including pause, seek and Gentle speed. **0** returns to the current time. A directed cue such as **E** uses its own light. In calendar flight the scheduled flock Eclipse gives way to ordinary birds. The Moon can still cross the Sun on its actual course, even with `--natural`.
+
+For another place, use **Date and place** in [Studio](../../../studio/README.md#choose-a-sky) or `--sky local` with one JSON array on standard input. Supply latitude between −90 and 90 and longitude between −180 and 180 in decimal degrees, north and east positive. Close the pipe after the pair. The player accepts at most 128 bytes. Keep personal coordinates out of shell history. This input selects the sky only. Weather and the landscape still belong to The Fjord.
+
+Both sky modes work offline with ordinary playback, captures and surveys. They exclude study bookmarks and the desktop protocol. A version 2 [scene](#share-a-flight) can carry `"calendar": true` only for the fictional inlet with a chosen date and steady weather. Private skies can produce stills and clips. Their light can suggest a season or place.
+
+### How the sky is calculated
+
+The [orbit calculations](../source/river/calendar.mjs) use truncated solar and lunar series after Jean Meeus, *Astronomical Algorithms*, second edition, chapters 12, 22, 25 and 47. They approximate Earth rotation with UTC and estimate the difference from terrestrial time using recent values and the [Espenak and Meeus projections](https://eclipse.gsfc.nasa.gov/SEhelp/deltatpoly2004.html). The observer is at sea level on the WGS84 ellipsoid. The Moon’s apparent radius, bright limb and phase change with distance and direction. The sky dims as the Sun sets or passes behind the Moon. The cloud and water shaders use the same light.
+
+This is an artistic sky. It omits atmospheric refraction and lunar libration. The stars are a procedural field turning about the celestial pole. Use the [independent comparison](../trial/README.md#check-the-calendar-sky) to check angular accuracy. Earth’s future rotation is uncertain. Use an astronomical almanac for observing times.
+
 ## Persistent weather and clock
 
 Start with the same pack, seed and state directory on each visit.
@@ -470,7 +492,7 @@ Start with the same pack, seed and state directory on each visit.
 ./fjord still --weather mist --locked --cue great --at 9.6 --output Mist.png
 ```
 
-With `--state`, one [clock](src/weather.rs) advances the weather on every panel. A seed sets the initial conditions and the fronts that follow. Clouds, rain, fog, wind, lingering runoff and breaks in the weather feed the scene. The artist’s inlet clock still sets the light and the event schedule, including which flocks appear and how large they are. A fair sky can accompany a bank chosen for a squall. Calendar time picks the ordinary starting point. Directed shots keep their chosen light. No location or network service is involved.
+With `--state`, one [clock](src/weather.rs) advances the weather on every panel. A seed sets the initial conditions and the fronts that follow. Clouds, rain, fog, wind, lingering runoff and breaks in the weather feed the scene. By default the artist’s inlet clock sets the light and the event schedule, including which flocks appear and how large they are. A fair sky can accompany a bank chosen for a squall. Calendar time picks the ordinary starting point. Directed shots keep their chosen light. The [calendar sky](#the-calendar-sky) is optional. Weather uses no location or network service.
 
 **Space** holds the weather. **M** slows it to 48%. Seeking or changing the shot leaves the front in place. To direct a steady front for playback, recording or a still, choose `--weather fair`, `mist`, `rain` or `clearing`. Omit both weather options for the original study. Bookmarks still describe the study, so neither option can be combined with saving or replaying one.
 

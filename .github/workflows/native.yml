@@ -35,6 +35,8 @@ jobs:
           rust-src-dir: studies/fjord/native
       - run: cargo fmt --check
       - run: python3 -m unittest test_compile test_assets test_stage test_void_build
+      - name: Check calendar light and framing
+        run: node --test ../source/river/calendar.test.mjs
       - name: Check Fjord measurement reports
         working-directory: studies/fjord/trial
         run: python3 -BS -m unittest test_inlet test_uncapped test_live_power test_separation test_return_crossing

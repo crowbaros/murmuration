@@ -135,6 +135,10 @@ For one window, the [player](studies/fjord/native/src/timing.rs) schedules the n
 
 The [Fjord weather checkpoint](studies/fjord/native/README.md#persistent-weather-and-clock) belongs to one pack digest and seed. One writer saves weather and clock anchors at startup and clean exit. The event schedule remains a function of the inlet clock, so playback can sample a later instant directly without replaying intervening events. Directed weather, study bookmarks and private state are separate inputs.
 
+The opt-in [calendar sky](studies/fjord/native/README.md#the-calendar-sky) samples the Sun and Moon once per scene at the chosen UTC opening plus elapsed world time. Every panel sees the same bearings and phases. The camera can follow the Moon without moving it into frame. Pausing stops the sky. Gentle slows the elapsed time. Changes of air speed inside The Stillness leave the sky clock alone.
+
+The [observer](studies/fjord/native/src/sky.rs) belongs to the running world. Studio can pass a private latitude and longitude once through standard input. The desktop protocol, command line, bookmarks, checkpoints and capture metadata carry no coordinates. A shared scene can select the fictional inlet and an explicit date. The date is visible in the scene as world seconds. Directed cues use the artist’s light.
+
 Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
 
 The [native Fjord player](studies/fjord/native/README.md#listen-from-shore) offers environmental sound only during interactive playback. The player publishes one set of controls per submitted scene. A separate worker synthesizes stereo audio and owns the optional PipeWire playback process. Rendering never waits for an audio write. On Linux the helper exits with the player even if no device connects.
