@@ -1,9 +1,11 @@
 """Compare Studio's stills against the same uninterrupted native flight."""
 
 import argparse
+import json
 import os
 import re
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -90,6 +92,46 @@ def check_encoder(player, pack, root):
     print("The player rejects an existing clip and missing or incomplete encodes")
 
 
+def check_private_sky(player, pack, root):
+    # Only synthetic values. A player that ignores stdin could pass a check
+    # against the fictional inlet, so also render a different hemisphere.
+    opening = Scene(light="Calendar", custom_time=5376900, weather="Fair", fixed=True)
+    private = replace(opening, location=(-51.234567, 128.765432))
+    markers = [str(v).encode() for v in private.location]
+
+    def render(scene, args):
+        argv = command(player, pack, args)
+        assert not any(value in repr(argv).encode() for value in markers)
+        result = subprocess.run(
+            argv, input=scene.sky_input(), capture_output=True, check=True, timeout=120
+        )
+        assert not result.stdout
+        assert not any(value in result.stderr for value in markers)
+
+    inlet = root / "inlet.png"
+    other = root / "other.png"
+    render(opening, opening.still(inlet, 0))
+    render(private, private.still(other, 0))
+    assert pixels(inlet) != pixels(other)
+    data = other.read_bytes()
+    offset = 8
+    while offset < len(data):
+        assert data[offset + 4 : offset + 8] in {b"IHDR", b"sRGB", b"IDAT", b"IEND"}
+        offset += 12 + int.from_bytes(data[offset : offset + 4], "big")
+    assert offset == len(data)
+
+    out = root / "other.mp4"
+    render(private, private.clip(out, 0, 1))
+    tags = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", out],
+        timeout=15,
+    )
+    assert not any(value in tags for value in markers)
+    assert b"location" not in tags.lower() and b"gps" not in tags.lower()
+    assert "format" in json.loads(tags)
+    print("Private sky changes the picture without embedding the coordinates in PNG, MP4 or logs")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", type=Path, required=True)
@@ -98,4 +140,5 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
+        check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

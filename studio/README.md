@@ -14,11 +14,19 @@ For packaging, keep the executable, [scene.py](scene.py) and [fjord.jpg](fjord.j
 - Persistent weather uses the [player’s private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). A steady front leaves them untouched.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. See the [playback trials](../studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) for the observed limits.
 
+## Choose a sky
+
+Choose **Light → Calendar**, then **Date and place**. Leave the date blank or select **Now** to start at the current time. Enter a UTC date from 2000 through 2099 as `YYYY-MM-DD HH:MM`. Seconds are optional. Try **March Moon** with **Fair** weather, **Spectacles → None** and **Fixed camera**. Look above the falls. Turn off **Fixed camera** to bring the Moon closer.
+
+**The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The landscape and weather stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
+
+Gentle starts at the same date and slows the passage of time. **Space** pauses. In the player, press **E** for the flock Eclipse under its directed light. Press **0** to return to the current sky. A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
+
 ## Save a still or a clip
 
 Choose **Save still** (**Ctrl+S**) for a 1920 × 1080 PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent 1920 × 1080 video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
 
-Pick steady weather and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. Gentle keeps its slower pace throughout the clip. Ten seconds of film at that pace cover 4.8 world seconds.
+Pick steady weather and a start from 0 to 120 world seconds into the flight. For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds fly from the opening to the selected instant before rendering begins. A long approach or a dense flock can take time. Gentle keeps its slower pace throughout the clip. Ten seconds of film at that pace cover 4.8 world seconds.
 
 Choose a local file ending in `.png` or `.mp4`. Follow the progress of the flight and the recording, or choose **Cancel** to keep the previous file. Studio uses a hidden temporary folder beside the destination and replaces the chosen file only after success. A crash can leave a `.fjord-still-*`, `.fjord-clip-*` or `.fjord-scene-*` folder there. Export leaves persistent weather alone.
 
@@ -40,7 +48,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
-With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It replays the turn from saved scenes and checks how the player handles failed encodes and existing files. This check needs Vulkan and runs without a display.
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
 
 ## Artwork
 

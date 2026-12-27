@@ -34,6 +34,73 @@ def choose(window, picker, settings):
     complete(picker, None, request)
 
 
+def calendar_controls(window, studio, until):
+    def set_light(name):
+        window.light.set_selected(list(studio["LIGHT"]).index(name))
+
+    set_light("Calendar")
+    assert window.calendar.get_visible() and not window.inlet.get_visible()
+    assert window.scene().spectacles == "Occasional"
+    assert window.spectacles.get_model().get_n_items() == 2
+    window.calendar.emit("activated")
+    dialog = window.get_visible_dialog()
+    assert dialog.get_response_enabled("apply") and not dialog.latitude.get_visible()
+    dialog.date.set_text("2026-02-29 01:02")
+    assert not dialog.get_response_enabled("apply")
+    assert "month and day" in dialog.note.get_text() and dialog.note.has_css_class("error")
+    dialog.date.set_text("2026-03-04 05:35")
+    assert not dialog.note.has_css_class("error")
+    dialog.place.set_selected(1)
+    assert dialog.latitude.get_visible() and not dialog.get_response_enabled("apply")
+    dialog.latitude.set_text("90.01")
+    dialog.longitude.set_text("-6")
+    assert not dialog.get_response_enabled("apply")
+    dialog.latitude.set_text("62")
+    assert dialog.get_response_enabled("apply")
+    dialog.emit("response", "apply")
+    dialog.force_close()
+    until(lambda: window.get_visible_dialog() is None)
+    private = window.scene()
+    assert private.location == (62, -6) and private.custom_time == 5376900
+    assert window.calendar.get_subtitle() == "2026-03-04 05:35 UTC · Private"
+    window.lookup_action("share").activate(None)
+    assert "Private" in window.get_visible_dialog().get_body() and not window.picking
+    window.get_visible_dialog().force_close()
+    until(lambda: window.get_visible_dialog() is None)
+    window.edit_calendar()
+    dialog = window.get_visible_dialog()
+    dialog.date.set_text("")
+    dialog.place.set_selected(0)
+    dialog.close()
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene() == private
+    failed = Mock()
+    failed.get_stdin_pipe.return_value.write_all.side_effect = studio["GLib"].Error("Pipe closed")
+    with patch.object(studio["Gio"].Subprocess, "new", return_value=failed):
+        window.watch()
+    failed.force_exit.assert_called_once()
+    failed.wait_async.assert_called_once()
+    assert not window.busy() and window.get_visible_dialog() is not None
+    window.get_visible_dialog().force_close()
+    until(lambda: window.get_visible_dialog() is None)
+    window.watch()
+    until(lambda: not window.get_visible())
+    until(lambda: window.process is None and window.get_mapped())
+    assert window.get_visible_dialog() is None
+    set_light("Automatic")
+    assert window.scene().sky_input() is None
+    window.spectacles.set_selected(3)
+    window.pace.set_selected(1)
+    set_light("Calendar")
+    assert window.scene().location is None
+    window.pace.set_selected(0)
+    assert window.scene().spectacles == "Occasional"
+    set_light("Automatic")
+    window.spectacles.set_selected(3)
+    assert window.scene().spectacles == "The Eclipse"
+    print("Calendar validates UTC and private inputs, cancels edits and clears the position")
+
+
 def check_movie(path):
     result = subprocess.check_output(
         ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", path],
@@ -227,6 +294,41 @@ def matched(root, window, player, pack, until, picker, studio):
         assert state.read_bytes() == saved and not list(root.glob(".fjord-scene-*"))
     print("Scene round trip keeps local comfort and rejects mismatched or oversize files")
 
+    # Capture from a frozen private request after changing the controls.
+    # The local pair here is the fictional inlet, so the pictures must match.
+    dated = studio["Scene"](light="Calendar", custom_time=5376900, weather="Fair", fixed=True)
+    private = studio["Scene"](
+        light="Calendar", custom_time=5376900, weather="Fair", fixed=True, location=(62, -6)
+    )
+    window.pace.set_selected(0)
+    window.dim.set_active(False)
+    window.spectacles.set_selected(0)
+    window.apply_opening(dated)
+    window.location = private.location
+    assert window.scene() == private
+    calendar_file = root / "Moon.json"
+    picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(calendar_file))
+    choose(window, picker, studio["Export"](dated, "scene"))
+    until(lambda: window.process is None)
+    opening = json.loads(calendar_file.read_bytes())
+    assert opening["calendar"] is True and opening["moment_s"] == "5376900"
+    assert not opening.keys() & {"location", "observer", "latitude", "longitude"}
+    window.launch(["scene", "--replay", str(calendar_file)])
+    until(lambda: window.process is None)
+    assert window.scene() == dated and window.get_visible_dialog() is None
+    picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(path))
+    choose(window, picker, studio["Export"](private, "still"))
+    until(lambda: window.process is None, timeout=120)
+    assert window.get_visible_dialog() is None
+    subprocess.run(
+        [player, "still", "--pack", pack, "--replay", calendar_file, "--output", reference],
+        check=True,
+        timeout=120,
+    )
+    assert path.read_bytes() == reference.read_bytes() and state.read_bytes() == saved
+    assert window.scene() == dated
+    print("Private sky input matches the fictional coordinates and stays out of scene files")
+
 
 def exercise(root, env, real):
     # Import GTK only after switching to the private compositor.
@@ -250,12 +352,16 @@ def exercise(root, env, real):
 
         player = root / "test player"
         player.write_text(r"""#!/usr/bin/env python3
+import json
 import os
 from pathlib import Path
 import sys
 import time
 
 assert '--audio' not in sys.argv
+if '--sky' in sys.argv and sys.argv[sys.argv.index('--sky') + 1] == 'local':
+    assert json.loads(sys.stdin.buffer.read(129)) == [62, -6]
+    assert '62.0' not in sys.argv and '-6.0' not in sys.argv
 if sys.argv[1] == 'still':
     Path(sys.argv[sys.argv.index('--output') + 1]).write_bytes(b'new')
 elif sys.argv[1] == 'record':
@@ -315,6 +421,7 @@ time.sleep(0.3)
         assert window.scene().spectacles == "None" and window.scene().fixed
         window.pace.set_selected(0)
         assert window.scene().spectacles == "The Eclipse" and not window.scene().fixed
+        calendar_controls(window, studio, until)
         window.seed.set_value(2**32 - 1)
         assert window.scene().seed == 2**32 - 1
 

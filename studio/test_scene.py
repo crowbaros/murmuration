@@ -4,7 +4,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from scene import EPOCH, Scene, command, on_battery, world_time
+from scene import (
+    EPOCH,
+    Scene,
+    calendar_text,
+    calendar_time,
+    command,
+    coordinates,
+    on_battery,
+    world_time,
+)
 
 
 def value(args, flag):
@@ -12,6 +21,79 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_calendar_uses_utc_and_round_trips_seconds_and_leap_days(self):
+        self.assertIsNone(calendar_time("  "))
+        self.assertEqual(calendar_text(None), "")
+        self.assertEqual(calendar_time("2026-01-01 00:00:00.1"), 0.1)
+        with self.assertRaisesRegex(ValueError, "day"):
+            calendar_time("2026-02-29 06:00")
+        for text, offset in (
+            ("2000-01-01 00:00", -820540800),
+            ("2026-01-01 00:00", 0),
+            ("2026-03-04 05:35", 5376900),
+            ("2028-02-29 18:00:24.125000", 68234424.125),
+            ("2099-12-31 23:59:59", 2335219199),
+        ):
+            self.assertEqual(calendar_time(text), offset)
+            self.assertEqual(calendar_text(offset), text)
+        for text in (
+            "2026-02-29 06:00",
+            "2000-02-01 24:00",
+            "2026-01-01 04:15-06:00",
+            "2026-01-01",
+            "1999-10-02 10:00",
+            "2100-01-01 00:00",
+        ):
+            with self.assertRaises(ValueError):
+                calendar_time(text)
+
+    def test_gentle_starts_on_the_requested_date_and_calendar_never_shares_now(self):
+        for gentle in (False, True):
+            scene = Scene(light="Calendar", gentle=gentle, weather="Fair")
+            for args in (
+                scene.watch("state"),
+                scene.still("still.png", 0),
+                scene.clip("out.mp4", 5, 1),
+            ):
+                self.assertEqual(value(args, "--sky"), "fjord")
+                self.assertNotIn("--moment", args)
+                self.assertIsNone(scene.sky_input())
+            with self.assertRaises(ValueError):
+                scene.opening()
+            chosen = Scene(light="Calendar", gentle=gentle, custom_time=5376900, weather="Fair")
+            for args in (chosen.watch("state"), chosen.still("test.png", 1), chosen.opening()):
+                self.assertEqual(value(args, "--moment"), "5376900")
+                self.assertEqual(value(args, "--sky"), "fjord")
+        for scene in (
+            Scene(light="Calendar", spectacles="The Eclipse"),
+            Scene(light="Calendar", custom_time=2335219200),
+        ):
+            with self.assertRaises(ValueError):
+                scene.watch("state")
+
+    def test_coordinates_travel_only_in_the_private_pipe(self):
+        for position in (("nan", "0"), ("", "0"), (-91, 1), (90, 181), (0, "-inf"), (None, 0)):
+            with self.assertRaisesRegex(ValueError, "latitude"):
+                coordinates(*position)
+        for position in ((0, 0), (-90, 180), (90, -180)):
+            self.assertEqual(coordinates(*position), position)
+        location = coordinates("12.345678", "-123.45678")
+        scene = Scene(light="Calendar", custom_time=0, location=location, weather="Mist")
+        self.assertEqual(json.loads(scene.sky_input()), list(location))
+        self.assertLessEqual(len(scene.sky_input()), 128)
+        for args in (
+            scene.watch("state"),
+            scene.still("test.png", 0),
+            scene.clip("test.mp4", 1, 1),
+        ):
+            self.assertEqual(value(args, "--sky"), "local")
+            for number in location:
+                self.assertNotIn(str(number), repr(args))
+                self.assertNotIn(str(number), repr(scene))
+        with self.assertRaisesRegex(ValueError, "Private"):
+            scene.opening()
+        self.assertIsNone(Scene(light="Moonlight", location=location).sky_input())
+
     @patch("scene.on_battery", return_value=False)
     def test_first_visit_is_silent_and_follows_the_clock(self, _):
         self.assertEqual(
@@ -170,7 +252,14 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(custom.light, "Custom")
         self.assertEqual(custom.custom_time, 12.875)
         self.assertEqual(custom.spectacles, "Occasional")
+        dated = Scene.from_opening(json.dumps({**data, "cue": None, "calendar": True}))
+        self.assertEqual(dated.light, "Calendar")
+        self.assertEqual(dated.custom_time, 7632)
+        self.assertIsNone(dated.location)
+        self.assertEqual(value(dated.opening(), "--sky"), "fjord")
         for key, invalid in (
+            ("calendar", "local"),
+            ("calendar", True),
             ("version", 1),
             ("cue", "unknown"),
             ("weather", "persistent"),

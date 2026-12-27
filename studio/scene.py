@@ -1,8 +1,10 @@
 """Translate Studio choices into the native Fjord player's argument vector."""
 
 import json
+import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
@@ -13,6 +15,7 @@ LIGHT = {
     "Sunset": 386529.55,
     "Moonlight": 7632,
     "Last light": 383600,
+    "Calendar": None,
     "Custom": None,
 }
 FRONTS = ("Fair", "Mist", "Rain", "Clearing")
@@ -37,6 +40,46 @@ def world_time(text):
     raise ValueError("Enter world seconds between −9,999,999,999 and 9,999,999,999.")
 
 
+def calendar_time(text):
+    """A UTC wall time, independent of the local timezone and daylight saving."""
+    text = text.strip()
+    if not text:
+        return None
+    if re.fullmatch(
+        r"20[0-9]{2}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,6})?)?",
+        text,
+    ):
+        # Python 3.10 accepts only three or six fractional digits.
+        if "." in text:
+            whole, fraction = text.split(".")
+            text = whole + "." + fraction.ljust(6, "0")
+        try:
+            return (datetime.fromisoformat(text) - datetime(2026, 1, 1)).total_seconds()
+        except ValueError as error:
+            raise ValueError("Check the month and day for the chosen year.") from error
+    raise ValueError("Use YYYY-MM-DD HH:MM in UTC, from 2000 to 2099.")
+
+
+def calendar_text(moment):
+    if moment is None:
+        return ""
+    if not -820540800 <= moment < 2335219200:
+        raise ValueError("Choose a date from 2000 to 2099.")
+    date = datetime(2026, 1, 1) + timedelta(seconds=moment)
+    precision = "auto" if date.second or date.microsecond else "minutes"
+    return date.isoformat(" ", timespec=precision)
+
+
+def coordinates(latitude, longitude):
+    try:
+        lat, lon = float(latitude), float(longitude)
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            return lat, lon
+    except (TypeError, ValueError, OverflowError):
+        pass
+    raise ValueError("Use latitude from −90 to 90 and longitude from −180 to 180.")
+
+
 def on_battery(supplies=Path("/sys/class/power_supply")):
     """Check at launch. Ignore peripherals and supplies that disappear mid-read."""
     for supply in supplies.glob("*"):
@@ -58,6 +101,7 @@ class Scene:
     seed: int = 9801
     light: str = "Automatic"
     custom_time: float | None = None
+    location: tuple[float, float] | None = field(default=None, repr=False)
     weather: str = "Persistent"
     flock: int = 2048
     spectacles: str = "Occasional"
@@ -68,6 +112,11 @@ class Scene:
     audio: bool = False
     display: str = "Window"
     quality: str = "Automatic"
+
+    def sky_input(self):
+        if self.light == "Calendar" and self.location is not None:
+            return json.dumps(coordinates(*self.location), allow_nan=False).encode("ascii")
+        return None
 
     def arguments(self, *, capture=False):
         if not 0 <= self.seed < 2**32 or self.flock not in FLOCKS:
@@ -87,7 +136,13 @@ class Scene:
             args.append("--dim")
         moment = world_time(self.custom_time) if self.light == "Custom" else LIGHT[self.light]
         # Offline captures would otherwise start at the study's fixed blue hour.
-        if capture and moment is None and not cue:
+        if self.light == "Calendar":
+            if cue:
+                raise ValueError("Use Occasional or None for spectacles under a calendar sky.")
+            moment = self.custom_time
+            calendar_text(moment)
+            args.extend(["--sky", "local" if self.sky_input() else "fjord"])
+        elif capture and moment is None and not cue:
             moment = (time.time() - EPOCH) * (0.48 if self.gentle else 1)
         if moment is not None:
             args.extend(["--moment", str(moment)])
@@ -144,10 +199,20 @@ class Scene:
         """Export a chosen light. Never silently copy the computer's clock."""
         if self.weather not in FRONTS:
             raise ValueError("Choose steady weather for the scene.")
+        self.check_sharing()
         args = self.arguments()
         if "--moment" not in args and "--cue" not in args:
             raise ValueError("Choose an opening light for the scene.")
         return ["scene", *args]
+
+    def check_sharing(self):
+        if self.light == "Calendar":
+            if self.location is not None:
+                raise ValueError(
+                    "Choose The Fjord in Date and place before sharing. Private coordinates stay here."
+                )
+            if self.custom_time is None:
+                raise ValueError("Choose a date in Date and place before sharing a calendar scene.")
 
     @classmethod
     def from_opening(cls, data):
@@ -158,6 +223,12 @@ class Scene:
                 raise ValueError
             moment = world_time(item["moment_s"])
             light = next((name for name, t in LIGHT.items() if t == moment), "Custom")
+            if item.get("calendar", False) is True:
+                if item["cue"] is not None:
+                    raise ValueError
+                light = "Calendar"
+            elif "calendar" in item and item["calendar"] is not False:
+                raise ValueError
             front = item["weather"].capitalize()
             if front not in FRONTS or item["flock"] not in FLOCKS:
                 raise ValueError
@@ -168,7 +239,7 @@ class Scene:
             result = cls(
                 seed=item["seed"],
                 light=light,
-                custom_time=moment if light == "Custom" else None,
+                custom_time=moment if light in ("Custom", "Calendar") else None,
                 weather=front,
                 flock=item["flock"],
                 spectacles=spectacle,

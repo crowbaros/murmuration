@@ -19,7 +19,10 @@ from scene import (
     LIGHT,
     SPECTACLES,
     Scene,
+    calendar_text,
+    calendar_time,
     command,
+    coordinates,
     world_time,
 )
 
@@ -135,6 +138,75 @@ class Destination:
         self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
 
 
+class CalendarDialog(Adw.AlertDialog):
+    def __init__(self, moment, location):
+        super().__init__(heading="Date and place")
+        self.original = moment
+        self.date = Adw.EntryRow(title="YYYY-MM-DD HH:MM UTC", text=calendar_text(moment))
+        self.place = combo("Place", ["The Fjord", "Private"], int(location is not None))
+        self.latitude = Adw.EntryRow(title="Latitude · north is positive")
+        self.longitude = Adw.EntryRow(title="Longitude · east is positive")
+        if location is not None:
+            self.latitude.set_text(str(location[0]))
+            self.longitude.set_text(str(location[1]))
+        for entry in (self.latitude, self.longitude):
+            entry.set_input_hints(Gtk.InputHints.PRIVATE | Gtk.InputHints.NO_SPELLCHECK)
+        self.note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label", "caption"])
+        body = column(12)
+        group(body, "", self.date)
+        examples = Gtk.Box(spacing=8)
+        for label, date in [("Now", ""), ("March Moon", "2026-03-04 05:35")]:
+            button = Gtk.Button(label=label, hexpand=True, css_classes=["pill"])
+            button.connect("clicked", lambda _, text=date: self.date.set_text(text))
+            examples.append(button)
+        body.append(examples)
+        group(body, "", self.place, self.latitude, self.longitude)
+        body.append(self.note)
+        self.set_extra_child(body)
+        self.add_response("cancel", "Cancel")
+        self.add_response("apply", "Apply")
+        self.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+        self.set_default_response("apply")
+        self.set_close_response("cancel")
+        for entry in (self.date, self.latitude, self.longitude):
+            entry.connect("changed", self.validate)
+        self.place.connect("notify::selected", self.validate)
+        self.validate()
+
+    def validate(self, *_):
+        private = self.place.get_selected() == 1
+        self.latitude.set_visible(private)
+        self.longitude.set_visible(private)
+        self.place.set_subtitle("Decimal degrees" if private else "62° N, 6° W")
+        self.set_body(
+            "Dates use UTC. Your coordinates stay on this device."
+            if private
+            else "Enter a date in UTC or leave it blank for the current sky."
+        )
+        try:
+            text = self.date.get_text()
+            self.moment = (
+                self.original if text == calendar_text(self.original) else calendar_time(text)
+            )
+            self.location = (
+                coordinates(self.latitude.get_text(), self.longitude.get_text())
+                if private
+                else None
+            )
+        except ValueError as error:
+            self.note.set_css_classes(["error", "caption"])
+            self.note.set_text(str(error))
+            self.set_response_enabled("apply", False)
+            return
+        self.note.set_css_classes(["dim-label", "caption"])
+        self.note.set_text(
+            "Leaving Calendar clears your coordinates. Choose The Fjord to share a scene."
+            if private
+            else "Try March Moon with Fair weather to see the Moon over the fictional inlet."
+        )
+        self.set_response_enabled("apply", True)
+
+
 class Studio(Adw.ApplicationWindow):
     def __init__(self, app, options):
         super().__init__(
@@ -173,12 +245,25 @@ class Studio(Adw.ApplicationWindow):
         left.append(landscape())
         self.light = combo("Light", LIGHT)
         self.inlet = Adw.EntryRow(title="Opening in world seconds", text="383600")
+        self.moment = self.location = None
+        self.calendar = Adw.ActionRow(title="Date and place", activatable=True)
+        self.calendar.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        self.calendar.connect("activated", self.edit_calendar)
         self.weather = combo("Weather", ("Persistent", *FRONTS))
         self.seed = Adw.SpinRow.new_with_range(0, 2**32 - 1, 1)
         self.seed.set_title("Seed")
         self.seed.set_value(9801)
         self.paused = Adw.SwitchRow(title="Start paused", subtitle="Press Space to begin")
-        group(left, "Inlet", self.light, self.inlet, self.weather, self.seed, self.paused)
+        group(
+            left,
+            "Inlet",
+            self.light,
+            self.inlet,
+            self.calendar,
+            self.weather,
+            self.seed,
+            self.paused,
+        )
 
         right = column(24)
         self.spectacles = combo("Spectacles", SPECTACLES)
@@ -191,7 +276,8 @@ class Studio(Adw.ApplicationWindow):
         self.dim = Adw.SwitchRow(title="Dim light")
         self.audio = Adw.SwitchRow(title="Environmental sound")
         group(right, "Playback", self.display_mode, self.quality, self.fixed, self.dim, self.audio)
-        for control in (self.light, self.weather, self.quality, self.spectacles):
+        self.light.connect("notify::selected", self.change_light)
+        for control in (self.weather, self.quality, self.spectacles):
             control.connect("notify::selected", self.describe)
         self.pace.connect("notify::selected", self.change_pace)
         self.describe()
@@ -319,14 +405,46 @@ class Studio(Adw.ApplicationWindow):
         dialog.add_response("close", "Close")
         dialog.present(self)
 
+    def edit_calendar(self, *_):
+        if self.busy() or self.get_visible_dialog():
+            return
+        dialog = CalendarDialog(self.moment, self.location)
+
+        def apply(_, response):
+            if response == "apply":
+                self.moment, self.location = dialog.moment, dialog.location
+                self.describe()
+
+        dialog.connect("response", apply)
+        dialog.present(self)
+
+    def change_light(self, *_):
+        calendar = choice(self.light) == "Calendar"
+        if not calendar:
+            self.location = None
+        choices = list(SPECTACLES)[:2] if calendar else list(SPECTACLES)
+        if self.spectacles.get_model().get_n_items() != len(choices):
+            selected = self.spectacles.get_selected()
+            self.spectacles.set_model(Gtk.StringList.new(choices))
+            self.spectacles.set_selected(selected if selected < len(choices) else 0)
+        self.describe()
+
     def describe(self, *_):
         directed = SPECTACLES[choice(self.spectacles)]
         self.inlet.set_visible(choice(self.light) == "Custom")
-        self.light.set_subtitle(
-            ("Chosen for the spectacle" if directed else "Follow the inlet clock")
-            if self.light.get_selected() == 0
-            else "Start at a set time"
-        )
+        calendar = choice(self.light) == "Calendar"
+        self.calendar.set_visible(calendar)
+        if calendar:
+            date = calendar_text(self.moment) + " UTC" if self.moment is not None else "Now"
+            place = "Private" if self.location is not None else "The Fjord"
+            self.calendar.set_subtitle(f"{date} · {place}")
+            self.light.set_subtitle("Daylight, Moon and stars")
+        elif self.light.get_selected() == 0:
+            self.light.set_subtitle(
+                "Chosen for the spectacle" if directed else "Follow the inlet clock"
+            )
+        else:
+            self.light.set_subtitle("Start at a set time")
         self.weather.set_subtitle(
             "Continues between visits"
             if self.weather.get_selected() == 0
@@ -347,7 +465,10 @@ class Studio(Adw.ApplicationWindow):
             self.spectacles.set_selected(1)
             self.fixed.set_active(True)
         else:
-            self.spectacles.set_selected(self.previous[0])
+            previous = self.previous[0]
+            self.spectacles.set_selected(
+                previous if previous < self.spectacles.get_model().get_n_items() else 0
+            )
             self.fixed.set_active(self.previous[1])
         self.spectacles.set_sensitive(not gentle)
         self.fixed.set_sensitive(not gentle)
@@ -355,9 +476,13 @@ class Studio(Adw.ApplicationWindow):
 
     def scene(self):
         self.seed.update()
+        moment = self.moment if self.calendar.get_visible() else None
+        if self.inlet.get_visible():
+            moment = world_time(self.inlet.get_text())
         return Scene(
             light=choice(self.light),
-            custom_time=world_time(self.inlet.get_text()) if self.inlet.get_visible() else None,
+            custom_time=moment,
+            location=self.location,
             weather=choice(self.weather),
             seed=int(self.seed.get_value()),
             flock=FLOCKS[self.flock.get_selected()],
@@ -373,7 +498,8 @@ class Studio(Adw.ApplicationWindow):
 
     def watch(self):
         state = Path(GLib.get_user_state_dir()) / "murmuration"
-        self.launch([*self.scene().watch(state), "--stats"])
+        scene = self.scene()
+        self.launch([*scene.watch(state), "--stats"], sky_input=scene.sky_input())
 
     def apply_opening(self, scene):
         # Leave sound, displays, quality and pause local. Keep stronger
@@ -386,8 +512,11 @@ class Studio(Adw.ApplicationWindow):
         self.pace.set_selected(0)
         self.seed.set_value(scene.seed)
         self.flock.set_selected(FLOCKS.index(scene.flock))
+        self.location = None
+        self.moment = scene.custom_time if scene.light == "Calendar" else None
         self.light.set_selected(list(LIGHT).index(scene.light))
-        if scene.custom_time is not None:
+        self.describe()
+        if scene.light == "Custom":
             self.inlet.set_text(str(scene.custom_time))
         self.weather.set_selected(1 + FRONTS.index(scene.weather))
         self.spectacles.set_selected(list(SPECTACLES).index(spectacle))
@@ -419,6 +548,8 @@ class Studio(Adw.ApplicationWindow):
     def save(self, kind="still"):
         scene = self.scene()
         sharing = kind == "scene"
+        if sharing:
+            scene.check_sharing()
         clip = kind == "clip"
         heading, body = {
             "scene": (
@@ -545,9 +676,9 @@ class Studio(Adw.ApplicationWindow):
             dest.folder.cleanup()
             self.message("Check the scene", str(error))
             return
-        self.launch(args, dest)
+        self.launch(args, dest, sky_input=settings.scene.sky_input())
 
-    def launch(self, args, capture=None):
+    def launch(self, args, capture=None, *, sky_input=None):
         if self.busy():
             if capture:
                 capture.folder.cleanup()
@@ -557,8 +688,19 @@ class Studio(Adw.ApplicationWindow):
             flags = Gio.SubprocessFlags.STDERR_PIPE
             if args[0] == "scene":
                 flags |= Gio.SubprocessFlags.STDOUT_PIPE
+            if sky_input is not None:
+                flags |= Gio.SubprocessFlags.STDIN_PIPE
             self.process = Gio.Subprocess.new(argv, flags)
+            if sky_input is not None:
+                # At most one pair of decimal numbers on a fresh pipe.
+                pipe = self.process.get_stdin_pipe()
+                pipe.write_all(sky_input, None)
+                pipe.close(None)
         except GLib.Error as error:
+            if self.process is not None:
+                self.process.force_exit()
+                self.process.wait_async(None, None)
+                self.process = None
             if capture:
                 capture.folder.cleanup()
             self.message(
