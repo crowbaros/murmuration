@@ -92,6 +92,7 @@ def illustrated_controls(app, studio, options, until):
         assert not window.scene().fixed
         window.pace.set_selected(1)
         window.dim.set_active(True)
+        window.set_highlights(61)
         window.audio.set_active(True)
         window.browse.emit("clicked")
         dialog = window.get_visible_dialog()
@@ -99,6 +100,7 @@ def illustrated_controls(app, studio, options, until):
         until(lambda: window.get_visible_dialog() is None)
         scene = window.scene()
         assert scene.dim and scene.audio and scene.fixed and scene.gentle
+        assert scene.highlights == 61
         assert scene.spectacles == "None" and window.process is None
         clip = capture("clip")
         assert clip.offset < window.opening.second < clip.offset + 0.48 * clip.seconds
@@ -107,7 +109,7 @@ def illustrated_controls(app, studio, options, until):
         assert not window.poster_caption.get_visible()
         window.apply_opening(SCENES[1].scene)
         assert window.opening == SCENES[1] and window.still_time(window.scene()) == 6.2
-        assert window.scene().gentle
+        assert window.scene().gentle and window.scene().highlights == 61
         print("Local scenes load without playback and keep comfort and sound choices")
     finally:
         window.destroy()
@@ -168,10 +170,44 @@ def camera_controls(root, window, until):
     print("Framing follows click, drag, keyboard values and Gentle and discards failed previews")
 
 
-def apply_mix(dialog, window, until):
+def apply_dialog(dialog, window, until):
     dialog.emit("response", "apply")
     dialog.force_close()
     until(lambda: window.get_visible_dialog() is None)
+
+
+def highlight_controls(window, until):
+    original = window.scene()
+    window.limiter.emit("clicked")
+    dialog = window.get_visible_dialog()
+    until(dialog.scale.is_focus)
+    assert dialog.limit == 100 and not dialog.reset.get_sensitive()
+    picture = dialog.picture.get_paintable()
+    assert picture and picture.get_width() == 320
+    dialog.scale.set_value(1)
+    assert dialog.picture.get_paintable() != picture and dialog.value.get_text() == "1%"
+    dialog.reset.emit("clicked")
+    assert dialog.limit == 100
+    dialog.scale.set_value(76)
+    dialog.close()
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene() == original
+    window.limiter.emit("clicked")
+    dialog = window.get_visible_dialog()
+    dialog.scale.set_value(61)
+    apply_dialog(dialog, window, until)
+    assert window.scene().highlights == 61 and not window.scene().dim
+    assert "61%" in window.dim.get_subtitle()
+    window.dim.set_active(True)
+    assert window.scene().highlights == 61
+    window.dim.set_active(False)
+    window.limiter.emit("clicked")
+    dialog = window.get_visible_dialog()
+    assert dialog.limit == 61
+    dialog.reset.emit("clicked")
+    apply_dialog(dialog, window, until)
+    assert window.scene() == original and not window.dim.get_subtitle()
+    print("A highlight limit previews, cancels and resets independently of Dim light")
 
 
 def sound_controls(window, studio, until):
@@ -187,7 +223,7 @@ def sound_controls(window, studio, until):
     window.mixer.emit("clicked")
     dialog = window.get_visible_dialog()
     dialog.presets["Flight"].emit("clicked")
-    apply_mix(dialog, window, until)
+    apply_dialog(dialog, window, until)
     assert window.scene().mix == (30, 30, 100) and not window.scene().audio
     assert "--mix" not in window.scene().watch("weather")
     window.audio.set_active(True)
@@ -204,14 +240,14 @@ def sound_controls(window, studio, until):
     assert dialog.levels() == (30, 30, 100)
     for scale in dialog.sliders:
         scale.set_value(0)
-    apply_mix(dialog, window, until)
+    apply_dialog(dialog, window, until)
     assert window.audio.get_subtitle() == "All layers muted" and window.scene().audio
     window.audio.set_active(False)
     window.mixer.emit("clicked")
     dialog = window.get_visible_dialog()
     assert dialog.levels() == (0, 0, 0)
     dialog.presets["Original"].emit("clicked")
-    apply_mix(dialog, window, until)
+    apply_dialog(dialog, window, until)
     assert window.scene() == original
     print("Sound presets, individual levels and Cancel leave playback opt-in")
 
@@ -352,7 +388,8 @@ def matched(root, window, player, pack, until, picker, studio):
     dialog = window.get_visible_dialog()
     for scale, value in zip(dialog.sliders, (73, 32, 90), strict=True):
         scale.set_value(value)
-    apply_mix(dialog, window, until)
+    apply_dialog(dialog, window, until)
+    window.set_highlights(61)
     initial = window.scene()
     assert initial.flock == 8192 and initial.mix == (73, 32, 90)
     window.watch()
@@ -406,6 +443,8 @@ def matched(root, window, player, pack, until, picker, studio):
             "eclipse",
             "--weather",
             "fair",
+            "--highlights",
+            "61",
             "--at",
             "12.6",
             "--from-launch",
@@ -451,12 +490,14 @@ def matched(root, window, player, pack, until, picker, studio):
         opening = json.loads(location.read_bytes())
         assert opening["moment_s"] == "7632" and opening["cue"] == "eclipse"
         assert opening["weather"] == "fair" and opening["flock"] == 8192
+        assert opening["highlights"] == 61
         assert not opening.keys() & {"state", "audio", "mix", "display", "paused", "agent", "path"}
         window.seed.set_value(1)
         window.flock.set_selected(0)
         window.weather.set_selected(0)
         window.spectacles.set_selected(0)
         window.dim.set_active(True)
+        window.set_highlights(82)
         window.audio.set_active(False)
         window.display_mode.set_selected(0)
 
@@ -472,6 +513,7 @@ def matched(root, window, player, pack, until, picker, studio):
         assert chosen.seed == 9801 and chosen.flock == 8192
         assert chosen.weather == "Fair" and chosen.spectacles == "The Eclipse"
         assert chosen.light == "Moonlight" and chosen.dim
+        assert chosen.highlights == 61
         assert not chosen.audio and chosen.display == "Window" and not chosen.paused
         assert chosen.mix == initial.mix
 
@@ -503,8 +545,10 @@ def matched(root, window, player, pack, until, picker, studio):
         assert window.get_visible_dialog() is None and state.read_bytes() == saved
         print("One dropped scene restores controls without starting a flight")
         window.pace.set_selected(1)
+        window.set_highlights(37)
         load()
         assert window.scene().gentle and window.scene().fixed
+        assert window.scene().highlights == 37
         assert window.scene().spectacles == "None"
         before = window.scene()
         for contents in (json.dumps({**opening, "pack": "other"}), "a" * 8193):
@@ -525,10 +569,11 @@ def matched(root, window, player, pack, until, picker, studio):
     )
     window.pace.set_selected(0)
     window.dim.set_active(False)
+    window.set_highlights(100)
     window.mixer.emit("clicked")
     dialog = window.get_visible_dialog()
     dialog.presets["Original"].emit("clicked")
-    apply_mix(dialog, window, until)
+    apply_dialog(dialog, window, until)
     window.spectacles.set_selected(0)
     window.apply_opening(dated)
     window.location = private.location
@@ -704,6 +749,7 @@ time.sleep(0.3)
         illustrated_controls(app, studio, options, until)
         window.present()
         camera_controls(root, window, until)
+        highlight_controls(window, until)
         sound_controls(window, studio, until)
         for index, count in enumerate((1024, 2048, 4096, 8192)):
             window.flock.set_selected(index)

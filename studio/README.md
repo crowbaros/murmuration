@@ -42,6 +42,12 @@ The player renders a silent 16∶9 preview of the opening or the peak of a direc
 
 The frame applies once across a panorama. A wider or taller display reveals a different part of the coast, so use the preview as a guide. While watching, **C** switches between the moving camera and your fixed view. Gentle keeps the camera still. Back in Studio, turn off **Fixed camera** to follow the birds. Turn it on again to recover the frame. Opening another scene replaces it.
 
+## Limit highlights
+
+Choose **Limit…** beside **Dim light**. Move the slider and watch the sky between the spruce trees in the Low sun example. Try **61%** to soften the sunlight while keeping the darkest trees unchanged. The arrow resets the limit to **100%**. Choose **Apply** to use it for playback, the viewfinder, stills, clips and saved scenes. The gallery keeps its original illustrations.
+
+**Dim light** lowers the whole picture. You can use either control alone or both together. The [highlight limit](../studies/fjord/native/README.md#limit-highlights) applies to the colours in an SDR picture before video compression. Your monitor and the desktop still control the brightness you see.
+
 ## Mix the sound
 
 Choose **Mix** beside **Sound**. Try **Shore** to bring the water forward or **Flight** to hear the nearest wingbeats. [Compare the two mixes](../studies/fjord/native/evidence/sound/2026-12-27-mix/README.md) as the bird glides. Change any level from 0 to 100% or choose **Original** to restore all three. **Apply** keeps the mix for this Studio session. Turn on **Sound** when you want to hear it.
@@ -64,7 +70,7 @@ Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a smal
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Nothing starts until you press **Watch**.
 
-Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Adjust them before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
+Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower highlight limit. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
 ## Make a local review copy
 

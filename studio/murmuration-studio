@@ -11,9 +11,10 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
+gi.require_version("GdkPixbuf", "2.0")
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 from openings import SCENES
 from scene import (
     DISPLAYS,
@@ -27,6 +28,7 @@ from scene import (
     calendar_time,
     command,
     coordinates,
+    highlight_sample,
     world_time,
 )
 from viewfinder import FrameDialog
@@ -157,6 +159,67 @@ class Destination:
         folder = self.target.parent if self.target else GLib.get_user_runtime_dir()
         self.folder = TemporaryDirectory(prefix=f".fjord-{self.request.kind}-", dir=folder)
         self.output = Path(self.folder.name) / ("Fjord" + self.request.suffix)
+
+
+class HighlightDialog(Adw.AlertDialog):
+    def __init__(self, limit):
+        super().__init__(
+            heading="Limit highlights",
+            body="Soften bright skies and reflections, even with Dim light off.",
+        )
+        body = column(8)
+        self.rgb = None
+        self.picture = Gtk.Picture(
+            alternative_text="Low sun through the spruce, with the selected highlight limit",
+            content_fit=Gtk.ContentFit.COVER,
+            overflow=Gtk.Overflow.HIDDEN,
+            css_classes=["landscape"],
+        )
+        # Use one known illustration, even for a private sky or a closed player.
+        sample = Path(__file__).resolve().with_name("scenes") / "low-sun.jpg"
+        try:
+            image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(sample), 320, 180, False)
+            if image.get_n_channels() == 3 and image.get_rowstride() == 960:
+                self.rgb = image.get_pixels()
+                body.append(Gtk.AspectFrame(ratio=16 / 9, obey_child=False, child=self.picture))
+        except GLib.Error:
+            pass
+        header = Gtk.Box(spacing=8)
+        caption = "Low sun example" if self.rgb else "Highlight limit"
+        header.append(Gtk.Label(label=caption, xalign=0, hexpand=True))
+        self.value = Gtk.Label(css_classes=["numeric"])
+        header.append(self.value)
+        self.reset = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Reset to 100%")
+        self.reset.update_property([Gtk.AccessibleProperty.LABEL], ["Reset to 100%"])
+        self.reset.connect("clicked", lambda *_: self.scale.set_value(100))
+        header.append(self.reset)
+        body.append(header)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
+        self.scale.set_round_digits(0)
+        self.scale.set_increments(1, 10)
+        self.scale.update_property([Gtk.AccessibleProperty.LABEL], ["Highlight limit"])
+        self.scale.set_value(limit)
+        self.scale.connect("value-changed", self.update_limit)
+        self.update_limit(self.scale)
+        body.append(self.scale)
+        self.set_extra_child(body)
+        self.add_response("cancel", "Cancel")
+        self.add_response("apply", "Apply")
+        self.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+        self.set_close_response("cancel")
+        self.set_default_response("apply")
+        self.set_focus(self.scale)
+
+    def update_limit(self, scale):
+        self.limit = round(scale.get_value())
+        self.value.set_text(f"{self.limit}%")
+        scale.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [self.value.get_text()])
+        self.reset.set_sensitive(self.limit < 100)
+        if self.rgb:
+            pixels = GLib.Bytes.new(highlight_sample(self.rgb, self.limit))
+            self.picture.set_paintable(
+                Gdk.MemoryTexture.new(320, 180, Gdk.MemoryFormat.R8G8B8, pixels, 960)
+            )
 
 
 class SoundDialog(Adw.AlertDialog):
@@ -370,6 +433,13 @@ class Studio(Adw.ApplicationWindow):
         )
         self.camera.add_suffix(self.frame_button)
         self.dim = Adw.SwitchRow(title="Dim light")
+        self.highlights = 100
+        self.limiter = Gtk.Button(
+            label="Limit…", valign=Gtk.Align.CENTER, tooltip_text="Limit bright highlights"
+        )
+        self.limiter.update_property([Gtk.AccessibleProperty.LABEL], ["Limit highlights"])
+        self.limiter.connect("clicked", self.edit_highlights)
+        self.dim.add_suffix(self.limiter)
         self.mix = ORIGINAL_MIX
         self.audio = Adw.SwitchRow(title="Sound", subtitle="Water, wind and wings")
         self.mixer = Gtk.Button(
@@ -379,6 +449,7 @@ class Studio(Adw.ApplicationWindow):
         self.audio.add_suffix(self.mixer)
         buttons = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         buttons.add_widget(self.frame_button)
+        buttons.add_widget(self.limiter)
         buttons.add_widget(self.mixer)
         group(right, "Playback", self.display_mode, self.quality, self.camera, self.dim, self.audio)
         self.light.connect("notify::selected", self.change_light)
@@ -559,6 +630,22 @@ class Studio(Adw.ApplicationWindow):
 
         FrameDialog(picture, self.framing, caption, apply).present(self)
 
+    def set_highlights(self, limit):
+        self.highlights = limit
+        self.dim.set_subtitle(f"Highlights up to {limit}%" if limit < 100 else "")
+
+    def edit_highlights(self, *_):
+        if self.busy() or self.get_visible_dialog():
+            return
+        dialog = HighlightDialog(self.highlights)
+
+        def apply(dialog, response):
+            if response == "apply":
+                self.set_highlights(dialog.limit)
+
+        dialog.connect("response", apply)
+        dialog.present(self)
+
     def edit_mix(self, *_):
         if self.busy() or self.get_visible_dialog():
             return
@@ -667,6 +754,7 @@ class Studio(Adw.ApplicationWindow):
             fixed=self.fixed.get_active(),
             framing=self.framing if self.fixed.get_active() else None,
             dim=self.dim.get_active(),
+            highlights=self.highlights,
             paused=self.paused.get_active(),
             audio=self.audio.get_active(),
             mix=self.mix,
@@ -736,12 +824,14 @@ class Studio(Adw.ApplicationWindow):
         self.fixed.set_active(fixed)
         self.describe_camera()
         self.dim.set_active(dim)
+        self.set_highlights(min(self.highlights, scene.highlights))
         self.pace.set_selected(int(gentle))
-        kept = (gentle, fixed, dim, spectacle) != (
+        kept = (gentle, fixed, dim, spectacle, self.highlights) != (
             scene.gentle,
             scene.fixed,
             scene.dim,
             scene.spectacles,
+            scene.highlights,
         )
         if opening is None:
             # Match the validated settings only. A renamed file still has

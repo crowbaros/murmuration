@@ -141,6 +141,13 @@ pub struct Options {
     pub gentle: bool,
     #[arg(long, help = "Lower brightness")]
     pub dim: bool,
+    #[arg(
+        long,
+        default_value = "100",
+        value_name = "PERCENT",
+        help = "Limit the brightest SDR channel after composition (1–100)"
+    )]
+    pub highlights: fjord::highlights::Highlights,
     #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u32).range(1..=360),help="Frame cap or fixed capture rate")]
     pub fps: u32,
     #[arg(long, default_value_t = 1, value_parser=clap::value_parser!(u32).range(1..=256), help="Instants of linear light per picture in still or record")]
@@ -303,6 +310,15 @@ impl Options {
     }
 
     pub fn check(&self) -> Result<()> {
+        ensure!(
+            self.highlights.full()
+                || (self.bookmarks.is_none()
+                    && matches!(
+                        self.task,
+                        Task::Watch | Task::Still | Task::Record | Task::Scene
+                    )),
+            "--highlights needs a flight or capture without study bookmarks"
+        );
         ensure!(
             self.framing.is_none() || (self.task != Task::Inspect && (self.locked || self.gentle)),
             "--framing needs a fixed camera (--locked or --gentle)"

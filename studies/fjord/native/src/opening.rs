@@ -7,6 +7,7 @@ use crate::{
     world::Schedule,
 };
 use anyhow::{Context, Result, ensure};
+use fjord::highlights::Highlights;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
@@ -32,12 +33,13 @@ pub struct Opening {
     gentle: bool,
     natural: bool,
     dim: bool,
+    #[serde(default, skip_serializing_if = "Highlights::full")]
+    highlights: Highlights,
 }
 
-fn flight(framed: bool) -> &'static str {
-    static DIGEST: OnceLock<String> = OnceLock::new();
-    static FRAMED: OnceLock<String> = OnceLock::new();
-    let digest = if framed { &FRAMED } else { &DIGEST };
+fn flight(framed: bool, limited: bool) -> &'static str {
+    static DIGESTS: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
+    let digest = &DIGESTS[usize::from(framed) + 2 * usize::from(limited)];
     digest.get_or_init(|| {
         let mut hash = Sha256::new();
         hash.update(bookmark::scene());
@@ -49,6 +51,10 @@ fn flight(framed: bool) -> &'static str {
         hash.update(include_bytes!("sky.rs"));
         if framed {
             hash.update(include_bytes!("framing.rs"));
+        }
+        if limited {
+            hash.update(include_bytes!("highlights.rs"));
+            hash.update(include_bytes!("blit.wgsl"));
         }
         format!("{:x}", hash.finalize())
     })
@@ -73,7 +79,7 @@ impl Opening {
             version: 2,
             world: WORLD.into(),
             pack: pack.into(),
-            flight: flight(options.framing.is_some()).into(),
+            flight: flight(options.framing.is_some(), !options.highlights.full()).into(),
             seed: options.seed,
             moment_s: moment.to_string(),
             calendar: options.sky == Some(Sky::Fjord),
@@ -85,6 +91,7 @@ impl Opening {
             gentle: options.gentle,
             natural: options.natural,
             dim: options.dim,
+            highlights: options.highlights,
         })
     }
 
@@ -96,7 +103,7 @@ impl Opening {
         );
         ensure!(entry.pack == pack, "scene requires another Fjord pack");
         ensure!(
-            entry.flight == flight(entry.framing.is_some()),
+            entry.flight == flight(entry.framing.is_some(), !entry.highlights.full()),
             "scene requires another flight build"
         );
         ensure!(
@@ -131,6 +138,7 @@ impl Opening {
         options.gentle |= self.gentle;
         options.natural |= self.natural;
         options.dim |= self.dim;
+        options.highlights = options.highlights.min(self.highlights);
         Ok(())
     }
 }
@@ -141,6 +149,77 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn a_shared_highlight_limit_can_only_lower_the_local_ceiling() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let args = ["fjord", "scene", "--weather", "fair", "--moment", "691"];
+        for framed in [false, true] {
+            let mut options = Options::try_parse_from(args).unwrap();
+            if framed {
+                options.locked = true;
+                options.framing = Some([160, 16, 4].try_into().unwrap());
+            }
+            let save = |opts: &Options| {
+                opts.check().unwrap();
+                serde_json::to_value(Opening::new(opts, "pack", &schedule).unwrap()).unwrap()
+            };
+            let plain = save(&options);
+            assert!(plain.get("highlights").is_none());
+            options.highlights = 61.try_into().unwrap();
+            let saved = save(&options);
+            assert_ne!(plain["flight"], saved["flight"]);
+            assert_eq!(saved["highlights"], 61);
+            let decode =
+                |v: &serde_json::Value| Opening::decode(&serde_json::to_vec(v).unwrap(), "pack");
+            for bad in [json!(0), json!(101), json!(54.5), json!(null), json!(100)] {
+                let mut invalid = saved.clone();
+                invalid["highlights"] = bad;
+                assert!(decode(&invalid).is_err());
+            }
+            for (local, expected) in [("42", 42), ("83", 61), ("100", 61)] {
+                let mut replay = Options::try_parse_from([
+                    "fjord",
+                    "still",
+                    "--replay",
+                    "in.json",
+                    "--highlights",
+                    local,
+                    "--dim",
+                ])
+                .unwrap();
+                decode(&saved).unwrap().restore(&mut replay).unwrap();
+                replay.check().unwrap();
+                assert_eq!(replay.highlights, expected.try_into().unwrap());
+                assert!(replay.dim);
+            }
+        }
+    }
+
+    #[test]
+    fn highlights_only_apply_to_standalone_pictures() {
+        let valid = |extra: &[&str]| {
+            Options::try_parse_from(["fjord"].into_iter().chain(extra.iter().copied()))
+                .is_ok_and(|opts| opts.check().is_ok())
+        };
+        for n in ["0", "101", "6.2", "255", "-1", "invalid"] {
+            assert!(!valid(&["--highlights", n]));
+        }
+        for task in ["record", "still", "watch"] {
+            assert!(valid(&[task, "--highlights", "1"]));
+            assert!(valid(&[task, "--highlights", "100"]));
+        }
+        for task in ["bench", "track", "inspect"] {
+            assert!(!valid(&[task, "--highlights", "72"]));
+        }
+        assert!(!valid(&["--bookmarks", "out", "--highlights", "50"]));
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--highlights", "61"])
+                .is_err()
+        );
+    }
 
     #[test]
     fn changing_weather_replays_the_inlet_without_a_checkpoint() {
@@ -217,11 +296,11 @@ mod tests {
         let saved = Opening::new(&options, "pack", &schedule).unwrap();
         let original = serde_json::to_value(saved).unwrap();
         assert_eq!(original["framing"], json!([150, 25, 25]));
-        assert_ne!(original["flight"], flight(false));
+        assert_ne!(original["flight"], flight(false, false));
         let decode = |v| Opening::decode(&serde_json::to_vec(&v).unwrap(), "pack");
         for (key, value) in [
             ("locked", json!(false)),
-            ("flight", json!(flight(false))),
+            ("flight", json!(flight(false, false))),
             ("framing", json!([150, 25])),
             ("framing", json!([150.2, 25, 25])),
             ("framing", json!([150, 101, 25])),

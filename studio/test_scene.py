@@ -12,6 +12,7 @@ from scene import (
     calendar_time,
     command,
     coordinates,
+    highlight_sample,
     on_battery,
     world_time,
 )
@@ -22,6 +23,33 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_highlights_apply_to_all_pictures_independently_of_dim(self):
+        for limit in (1, 61, 99, 100):
+            for dim in (False, True):
+                scene = Scene(light="Sunset", weather="Fair", dim=dim, highlights=limit)
+                for args in (
+                    scene.watch("weather"),
+                    scene.viewfinder().still("preview.png", 0),
+                    scene.still("out.png", 0),
+                    scene.clip("out.mp4", 0, 1),
+                    scene.opening(),
+                ):
+                    self.assertEqual("--dim" in args, dim)
+                    if limit < 100:
+                        self.assertEqual(value(args, "--highlights"), str(limit))
+                    else:
+                        self.assertNotIn("--highlights", args)
+        for bad in (0, 101, True, 65.5, "78", None):
+            with self.assertRaises(ValueError):
+                Scene(highlights=bad).watch("weather")
+
+    def test_highlight_example_preserves_the_shadows(self):
+        samples = bytes([17, 25, 93, 255, 255, 255, 0, 127, 255])
+        self.assertEqual(highlight_sample(samples, 100), samples)
+        self.assertEqual(
+            highlight_sample(samples, 61), bytes([17, 25, 93, 155, 155, 155, 0, 77, 155])
+        )
+
     def test_calendar_uses_utc_and_round_trips_seconds_and_leap_days(self):
         self.assertIsNone(calendar_time("  "))
         self.assertEqual(calendar_text(None), "")
@@ -274,7 +302,13 @@ class SceneTest(unittest.TestCase):
         framed = Scene.from_opening(json.dumps({**data, "framing": [150, 25, 75]}))
         self.assertEqual(framed.framing, Framing(150, 25, 75))
         self.assertEqual(value(framed.opening(), "--framing"), "150,25,75")
+        self.assertEqual(framed.highlights, 100)
+        limited = Scene.from_opening(json.dumps({**data, "highlights": 61}))
+        self.assertEqual(limited.highlights, 61)
         for key, invalid in (
+            ("highlights", None),
+            ("highlights", 101),
+            ("highlights", True),
             ("framing", [201, 50, 50]),
             ("framing", [120, -1, 100]),
             ("framing", [131, 100, 101]),

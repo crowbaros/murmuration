@@ -1,13 +1,49 @@
 use wgpu as w;
+use wgpu::util::DeviceExt;
 
 pub struct Blit {
     pipeline: w::RenderPipeline,
     sampler: w::Sampler,
     group: w::BindGroupLayout,
+    curve: Option<w::Buffer>,
 }
 
 impl Blit {
     pub fn new(device: &w::Device, format: w::TextureFormat, entry: &str) -> Self {
+        Self::pipeline(device, format, entry, None)
+    }
+
+    pub fn display(
+        device: &w::Device,
+        format: w::TextureFormat,
+        highlights: crate::highlights::Highlights,
+    ) -> Self {
+        let curve = highlights.curve().map(|table| {
+            device.create_buffer_init(&w::util::BufferInitDescriptor {
+                label: Some("highlight curve"),
+                contents: bytemuck::cast_slice(&table.0),
+                usage: w::BufferUsages::UNIFORM,
+            })
+        });
+        let srgb = matches!(
+            format,
+            w::TextureFormat::Bgra8UnormSrgb | w::TextureFormat::Rgba8UnormSrgb
+        );
+        let entry = match (srgb, curve.is_some()) {
+            (false, false) => "display",
+            (true, false) => "srgb",
+            (false, true) => "limited_display",
+            (true, true) => "limited_srgb",
+        };
+        Self::pipeline(device, format, entry, curve)
+    }
+
+    fn pipeline(
+        device: &w::Device,
+        format: w::TextureFormat,
+        entry: &str,
+        curve: Option<w::Buffer>,
+    ) -> Self {
         let module = device.create_shader_module(w::include_wgsl!("blit.wgsl"));
         let pipeline = device.create_render_pipeline(&w::RenderPipelineDescriptor {
             label: Some(entry),
@@ -40,6 +76,7 @@ impl Blit {
             pipeline,
             sampler,
             group,
+            curve,
         }
     }
 
@@ -50,20 +87,32 @@ impl Blit {
         src: &w::TextureView,
         dst: &w::TextureView,
     ) {
-        let group = device.create_bind_group(&w::BindGroupDescriptor {
-            label: Some("copy"),
-            layout: &self.group,
-            entries: &[
+        let source = w::BindGroupEntry {
+            binding: 0,
+            resource: w::BindingResource::TextureView(src),
+        };
+        let filter = w::BindGroupEntry {
+            binding: 1,
+            resource: w::BindingResource::Sampler(&self.sampler),
+        };
+        let bind = |entries: &[w::BindGroupEntry<'_>]| {
+            device.create_bind_group(&w::BindGroupDescriptor {
+                label: Some("copy"),
+                layout: &self.group,
+                entries,
+            })
+        };
+        let group = match &self.curve {
+            None => bind(&[source, filter]),
+            Some(curve) => bind(&[
+                source,
+                filter,
                 w::BindGroupEntry {
-                    binding: 0,
-                    resource: w::BindingResource::TextureView(src),
+                    binding: 2,
+                    resource: curve.as_entire_binding(),
                 },
-                w::BindGroupEntry {
-                    binding: 1,
-                    resource: w::BindingResource::Sampler(&self.sampler),
-                },
-            ],
-        });
+            ]),
+        };
         let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
             label: Some("copy"),
             color_attachments: &[Some(w::RenderPassColorAttachment {

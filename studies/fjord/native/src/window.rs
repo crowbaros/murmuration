@@ -200,15 +200,7 @@ impl PanelWindow {
             config.format = format;
         }
         config.present_mode = w::PresentMode::Fifo;
-        let entry = if matches!(
-            config.format,
-            w::TextureFormat::Bgra8UnormSrgb | w::TextureFormat::Rgba8UnormSrgb
-        ) {
-            "srgb"
-        } else {
-            "display"
-        };
-        let blit = Blit::new(&renderer.device, config.format, entry);
+        let blit = Blit::display(&renderer.device, config.format, player.options.highlights);
         Ok(Self {
             window,
             monitor,

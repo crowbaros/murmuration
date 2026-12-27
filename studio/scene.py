@@ -31,6 +31,28 @@ DISPLAYS = {"Window": None, "Fullscreen": "--fullscreen", "Panorama": "--span"}
 ORIGINAL_MIX = (100, 100, 100)
 
 
+def highlight_sample(rgb, percent):
+    """Preview the player's SDR curve on a small, tightly packed RGB illustration."""
+    if percent == 100:
+        return rgb
+    ceiling = 255 * percent // 100
+    knee = 0.6 * ceiling
+    bend = 1 / (ceiling - knee) - 1 / (255 - knee)
+    gains = [65536] * 256
+    for peak in range(int(knee) + 1, 256):
+        x = peak - knee
+        gains[peak] = int(65536 * (knee + x / (1 + bend * x)) / peak + 0.5)
+    out = bytearray(rgb)
+    for start in range(0, len(rgb), 3):
+        r, g, b = rgb[start : start + 3]
+        gain = gains[max(r, g, b)]
+        if gain < 65536:
+            out[start] = (r * gain + 32768) >> 16
+            out[start + 1] = (g * gain + 32768) >> 16
+            out[start + 2] = (b * gain + 32768) >> 16
+    return bytes(out)
+
+
 def world_time(text):
     try:
         moment = float(text)
@@ -142,6 +164,7 @@ class Scene:
     fixed: bool = False
     framing: Framing | None = None
     dim: bool = False
+    highlights: int = 100
     paused: bool = False
     audio: bool = False
     mix: tuple[int, int, int] = ORIGINAL_MIX
@@ -174,6 +197,10 @@ class Scene:
             args.extend(["--framing", f"{view.zoom},{view.left},{view.top}"])
         if self.dim:
             args.append("--dim")
+        if type(self.highlights) is not int or not 1 <= self.highlights <= 100:
+            raise ValueError("Choose a highlight limit from 1 to 100%.")
+        if self.highlights < 100:
+            args.extend(["--highlights", str(self.highlights)])
         moment = world_time(self.custom_time) if self.light == "Custom" else LIGHT[self.light]
         # Offline captures would otherwise start at the study's fixed blue hour.
         if self.light == "Calendar":
@@ -298,6 +325,7 @@ class Scene:
                 framing=Framing(*item["framing"]) if "framing" in item else None,
                 gentle=item["gentle"],
                 dim=item["dim"],
+                highlights=item.get("highlights", 100),
             )
             result.opening()
             return result

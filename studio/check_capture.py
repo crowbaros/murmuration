@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scene import Framing, Scene, command
+from scene import Framing, Scene, command, highlight_sample
 
 
 def pixels(path):
@@ -131,6 +131,43 @@ def check_framing(player, pack, root):
     print("A saved frame preserves the birds and projects them into the selected view")
 
 
+def check_highlights(player, pack, root):
+    scene = Scene(light="Sunset", weather="Clearing", spectacles="None", fixed=True)
+    path = root / "highlights.json"
+
+    def run(args):
+        return subprocess.check_output(command(player, pack, args), timeout=60)
+
+    def rgb(image):
+        assert len(image) == 320 * 180 * 4 and image[3::4] == b"\xff" * (320 * 180)
+        data = bytearray(image)
+        del data[3::4]
+        return bytes(data)
+
+    for dim, extra in (
+        (False, []),
+        (False, ["--exposures", "5", "--panels", "137x180+0+0,183x180+137+0"]),
+        (True, ["--panels", "320x180+0+0", "--panel-size", "320x180"]),
+    ):
+        plain = replace(scene, dim=dim)
+        args = ["record", "--frames", "1", "--size", "320x180", *extra]
+        reference = rgb(run([*args, *plain.arguments()]))
+        assert max(reference) > 110
+        limited = replace(plain, highlights=61)
+        path.write_bytes(run(limited.opening()))
+        assert Scene.from_opening(path.read_bytes()) == limited
+        for local in (43, 83):
+            frame = rgb(run([*args, "--replay", str(path), "--highlights", str(local)]))
+            limit = min(local, limited.highlights)
+            assert frame == highlight_sample(reference, limit)
+            assert max(frame) <= 255 * limit // 100
+        if not extra:
+            output = root / "highlights.png"
+            run(limited.still(output, 0, size="320x180"))
+            assert rgb(pixels(output)) == frame
+    print("The highlight example matches replay, PNG, shutter, split and single-panel captures")
+
+
 def check_changing(player, pack, root):
     scene = Scene(light="Custom", custom_time=165840, weather="Changing", spectacles="None")
     path = root / "inlet.json"
@@ -225,6 +262,7 @@ if __name__ == "__main__":
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)
         check_framing(options.player, options.pack, Path(folder))
+        check_highlights(options.player, options.pack, Path(folder))
         check_changing(options.player, options.pack, Path(folder))
         check_private_sky(options.player, options.pack, Path(folder))
         check_encoder(options.player, options.pack, Path(folder))

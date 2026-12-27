@@ -34,6 +34,7 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
         .map(|path| Movie::start(path, options.panel_size.unwrap_or(layout.size), options.fps))
         .transpose()?;
     let mut shutter = None;
+    let highlights = options.highlights.curve();
     let mut load = crate::quality::Load::default();
     let mut flight = Flight::new(&options, &world, renderer.limit)?;
     // A benchmark can restart the flight after warmup. Even a calendar
@@ -165,10 +166,13 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
             last = end;
             next = deadline(next, begin, period);
         } else {
-            let (size, image) = match options.panel_size {
+            let (size, mut image) = match options.panel_size {
                 Some(size) => (size, renderer.read(0)?),
                 None => (layout.size, compose(&renderer, &layout)?),
             };
+            if let Some(curve) = &highlights {
+                curve.apply(&mut image);
+            }
             if options.task == Task::Still {
                 png(&options.output, size, &image)?;
             } else if let Some(movie) = &mut movie {

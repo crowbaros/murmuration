@@ -147,6 +147,20 @@ Use [Studio’s viewfinder](../../../studio/README.md#frame-a-fixed-view) or giv
 
 At 960 × 540 the example selects the rectangle starting at (384, 162) from the upper left of 1920 × 1080 film. The player draws the foreground at the output resolution. Zoom can increase the cost of the shared background up to the [buffer limits](#capture-and-measure). The position follows resizes and applies to the entire panorama before [panel selection](#compose). The crop can exclude a bird or part of a formation. **C** releases the frame when the camera moves and restores it on return. Gentle keeps the view fixed.
 
+### Limit highlights
+
+Use [Studio’s slider](../../../studio/README.md#limit-highlights) or add `--highlights PERCENT` to `watch`, `still`, `record` or `scene`. Choose a whole number from 1 to 100. The default 100 leaves the picture unchanged. **D** still toggles the separate `--dim` setting for the whole picture.
+
+```sh
+./fjord watch --sky fjord --moment 5244600 --weather fair --natural --highlights 61
+```
+
+At 61%, the maximum red, green or blue value in a raw 8-bit SDR picture is 155. Pixels whose brightest channel is 93 or less stay unchanged. Above that, a [smooth curve](src/highlights.rs) scales all three channels together. The same table applies after shutter integration in captures and after display sampling in the [presentation shader](src/blit.wgsl), before conversion for sRGB surfaces. A driver can round surface values differently. Video compression and subsequent display processing can change the levels. The setting cannot specify physical luminance or control HDR.
+
+The lower of the local and saved limits wins on replay. Scenes with a limit below 100 include `highlights` and add the curve and presentation shader to the flight digest. The player omits the field at 100, keeping earlier flight identifiers. Study bookmark creation and the desktop v1 protocol retain their existing controls.
+
+With a Vulkan adapter, run `cargo test --locked --test highlights -- --ignored --nocapture` to compare the presentation shader against capture on RGBA and BGRA surfaces. [Studio’s capture check](../../../studio/check_capture.py) compares the slider example’s curve with the native output, including a five-exposure view across two panels.
+
 ### A steering flock
 
 Open [Flight over the fjord](evidence/flight/index.html) locally in a browser with H.264 support. The 30 silent excerpts play straight from the checkout. Press **Space** to play or pause, **C** to change cameras, **←** and **→** to step one frame, or **F** for full screen. Pausing saves the shot, camera and frame in the address. The clock counts from the launch of the flock, including the time before the cut.
