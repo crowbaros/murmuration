@@ -43,6 +43,73 @@ def viewfinder(window, until):
     return dialog
 
 
+def illustrated_controls(app, studio, options, until):
+    from openings import SCENES
+
+    window = studio["Studio"](app, options)
+
+    def capture(kind):
+        with patch.object(window, "pick") as pick:
+            window.save(kind)
+            dialog = window.get_visible_dialog()
+            dialog.emit("response", "save")
+            dialog.force_close()
+            until(lambda: window.get_visible_dialog() is None)
+            return pick.call_args.args[1]
+
+    window.present()
+    until(lambda: window.get_mapped() and window.get_width() > 0)
+    try:
+        window.lookup_action("explore").activate(None)
+        dialog = window.get_visible_dialog()
+        assert len(dialog.choices) == len(SCENES)
+        until(dialog.choices[0].is_focus, timeout=4)
+        dialog.close()
+        until(lambda: window.get_visible_dialog() is None)
+        assert window.opening is None and window.scene() == studio["Scene"]()
+        for index, item in enumerate(SCENES):
+            window.browse.emit("clicked")
+            dialog = window.get_visible_dialog()
+            until(dialog.choices[max(0, index - 1)].is_focus, timeout=4)
+            dialog.choices[index].activate()
+            until(lambda: window.get_visible_dialog() is None)
+            assert window.scene() == item.scene, item.title
+            assert window.opening == item and window.process is None
+            assert window.poster.get_child().get_alternative_text() == item.subject
+            assert window.poster_title.get_text() == item.title
+            assert window.poster_caption.get_visible()
+            assert window.still_time(window.scene()) == item.second
+        assert capture("still").offset == window.opening.second
+        clip = capture("clip")
+        assert clip.offset == window.opening.second - 6 and clip.seconds == 12
+        window.fixed.set_active(True)
+        window.spectacles.set_selected(1)
+        for item in (SCENES[0], SCENES[-1]):
+            window.apply_opening(item.scene, item)
+            assert window.scene().fixed and window.scene().spectacles == "None"
+        window.fixed.set_active(False)
+        window.apply_opening(SCENES[1].scene, SCENES[1])
+        assert not window.scene().fixed
+        window.pace.set_selected(1)
+        window.dim.set_active(True)
+        window.audio.set_active(True)
+        window.browse.emit("clicked")
+        dialog = window.get_visible_dialog()
+        dialog.choices[-1].activate()
+        until(lambda: window.get_visible_dialog() is None)
+        scene = window.scene()
+        assert scene.dim and scene.audio and scene.fixed and scene.gentle
+        assert scene.spectacles == "None" and window.process is None
+        clip = capture("clip")
+        assert clip.offset < window.opening.second < clip.offset + 0.48 * clip.seconds
+        window.seed.set_value(314)
+        assert window.opening is None and window.still_time(window.scene()) == 0
+        assert not window.poster_caption.get_visible()
+        print("Local scenes load without playback and keep comfort and sound choices")
+    finally:
+        window.destroy()
+
+
 def camera_controls(root, window, until):
     def close(button):
         button.emit("clicked")
@@ -600,6 +667,8 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        illustrated_controls(app, studio, options, until)
+        window.present()
         camera_controls(root, window, until)
         sound_controls(window, studio, until)
         for index, count in enumerate((1024, 2048, 4096, 8192)):

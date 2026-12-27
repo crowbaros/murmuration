@@ -6,7 +6,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py) and [fjord.jpg](fjord.jpg) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfinder.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F1** in Studio shows the keys. Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles.
@@ -14,9 +14,19 @@ For packaging, keep the executable, [scene.py](scene.py), [viewfinder.py](viewfi
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). **Changing** follows the flight’s clock. Return to the same opening to see the rain pass and water run off the rocks again. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality checks Linux power supplies at launch. It selects Eco (30 fps cap) on a discharging system battery or Balanced (60 fps cap) otherwise, including when no status is available. Both use adaptive detail and keep your chosen flock count. If flight is uneven, try a smaller flock. See the [playback trials](../studies/fjord/trial/2026-12-19/README.md#five-minute-repeats) for the observed limits.
 
+## Explore The Fjord
+
+Press **Ctrl+E** or click the grid on the picture to [browse six openings](scenes/README.md). Choose **Squall** to follow the Witness through rain or **June morning** for a fixed view from the trees. The controls change as soon as you choose a picture. Press **Watch** to start at the beginning.
+
+In **Long evening**, leave Spectacles on **Occasional** for The Passage about a minute in and The Great Crow after eleven minutes. Choose **None** to watch the same twenty minutes without the reveals. The flight keeps going. You can also [compare all four recorded views](../studies/fjord/trial/README.md#watch-twenty-minutes-from-either-camera).
+
+The illustration shows the original direction at the time printed below its title. Your own comfort choices still apply when you browse. For example, turning on **Fixed camera** keeps the camera still in every opening. Switching from June morning to Squall alone leaves the camera free to follow the bird. Sound, display, quality and Start paused stay as you set them.
+
+**Save still** and **Frame** start at the illustrated time. **Record clip** starts up to six seconds earlier in the default twelve-second clip, allowing for the slower clock at Gentle pace. Edit the timing before saving. The pictures are illustrations of the original settings. Changes to the camera, pace, light or spectacles can change the view.
+
 ## Choose a sky
 
-[Open the March Moon scene or watch both cameras](../studies/fjord/native/evidence/flight/2026-12-27-calendar/README.md). At six seconds, follow the thin line of birds climbing into the light.
+Choose **March Moon** in the gallery or [watch both cameras](../studies/fjord/native/evidence/flight/2026-12-27-calendar/README.md). At six seconds, follow the thin line of birds climbing into the light.
 
 Choose **Light → Calendar**, then **Date and place**. Leave the date blank or select **Now** to start at the current time. Enter a UTC date from 2000 through 2099 as `YYYY-MM-DD HH:MM`. Seconds are optional. Try **March Moon** with **Fair** weather, **Spectacles → None** and **Fixed camera**. Look above the falls. Turn off **Fixed camera** to bring the Moon closer.
 
@@ -48,7 +58,7 @@ Choose a local file ending in `.png` or `.mp4`. Follow the progress of the fligh
 
 ## Share an opening
 
-Try the [Last light scene and both films](../studies/fjord/native/evidence/flight/2026-12-27-last-light/README.md). Choose **Last light**, **Clearing**, **2,048 birds**, seed **9801** and **Spectacles → None**. At 19.5 seconds the flock curls through the bright gap above the water. Turn on **Fixed camera** to see the waterfall alongside it. **Custom** lets you enter a starting time in world seconds.
+Try **Last light** in the gallery or [watch both films](../studies/fjord/native/evidence/flight/2026-12-27-last-light/README.md). Choose **Last light**, **Clearing**, **2,048 birds**, seed **9801** and **Spectacles → None**. At 19.5 seconds the flock curls through the bright gap above the water. Turn on **Fixed camera** to see the waterfall alongside it. **Custom** lets you enter a starting time in world seconds.
 
 Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick Changing or a steady front. With Automatic light, choose a starting light for replay or let a directed spectacle choose it. The file contains the flight settings and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
 
@@ -56,7 +66,7 @@ Choose **Scene → Open scene** (**Ctrl+O**) to check the file and load the cont
 
 ## Checks
 
-Run `python3 -B -m unittest` here for argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
+Run `python3 -B -m unittest` here for scene, picture, argument and battery tests. Run `python3 -B check_wayland.py` with Sway, swaymsg, wtype and working GLES for a private GTK check with a silent substitute player. This checks each illustrated opening, camera movement, cancelled and failed previews, sound presets, missing audio service, window return and file handling.
 
 To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with FFmpeg, libx264 and ffprobe available. It opens a panorama on two virtual displays, directs sound into a temporary byte sink, dismisses the player with Escape and checks its weather checkpoint. It compares a saved Eclipse PNG with the same frame rendered directly, cancels a blocked encoder and decodes a one-second clip. It also reopens a scene and checks that incompatible files leave the controls unchanged.
 
@@ -68,4 +78,9 @@ With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack 
 
 ## Artwork
 
-[The Fjord](fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Studio uses the fair-weather frame from the [native Vulkan comparison](../studies/fjord/native/evidence/weather/fronts.webp), cropped to its top-left 800 × 450 view and converted to JPEG with ImageMagick. This is a static illustration. The [production credits](../studies/fjord/native/README.md#credits), [scene and Moon notices](../studies/fjord/FLIGHT.md#credits) and third-party terms apply. SHA-256 `c2dd4bc6c530e991de5f7858abe687c4082cf3211138ff41a4c2eb1261402903`.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and six illustrations. The [build record](../studies/fjord/native/evidence/pair/2026-12-27-inlet.json) identifies the player and pack. To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
+
+```sh
+python3 -B render_openings.py "$PLAYER" "$PACK" "$RUN/openings"
+(cd scenes && sha256sum --check --strict SHA256SUMS)
+```

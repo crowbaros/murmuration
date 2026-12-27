@@ -11,6 +11,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
+from gallery import STYLE as GALLERY_STYLE
+from gallery import SceneDialog
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from scene import (
     DISPLAYS,
@@ -41,15 +43,16 @@ window.studio {
   --accent-fg-color: #09242c;
   --accent-color: #90e3ed;
 }
-.studio .subtitle, .studio .dim-label { opacity: 0.77; }
+.studio .subtitle, .studio .dim-label, .studio .scene-choice .caption { opacity: 0.77; }
 """
-STYLE = b"""
+STYLE = (
+    GALLERY_STYLE
+    + b"""
 .landscape { border-radius: 14px; background: #17212b; }
+.world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
+.opening-title { font-weight: 700; font-size: 1.7em; letter-spacing: -0.5px; }
 .world {
-  font-weight: 700;
-  font-size: 2.15em;
-  letter-spacing: -1px;
-  padding: 40px 20px 16px;
+  padding: 36px 16px 16px 20px;
   color: white;
   background: linear-gradient(transparent, rgba(5, 14, 24, 0.86));
 }
@@ -57,6 +60,7 @@ STYLE = b"""
 .watch { padding: 10px 28px; }
 .mix-presets button { padding: 6px 8px; }
 """
+)
 
 
 def appearance(style):
@@ -96,15 +100,29 @@ def choice(row):
 
 
 def landscape():
-    art = Gtk.Picture.new_for_filename(str(Path(__file__).resolve().with_name("fjord.jpg")))
-    art.set_content_fit(Gtk.ContentFit.COVER)
-    art.set_alternative_text("A flock forms a great crow over the water at dusk")
+    art = Gtk.Picture(content_fit=Gtk.ContentFit.COVER)
     card = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=["landscape"])
     card.set_child(art)
-    card.add_overlay(
-        Gtk.Label(label="The Fjord", xalign=0, valign=Gtk.Align.END, css_classes=["world"])
+    band = Gtk.Box(spacing=8, valign=Gtk.Align.END, css_classes=["world"])
+    labels = column(0)
+    labels.set_hexpand(True)
+    title = Gtk.Label(xalign=0, wrap=True)
+    caption = Gtk.Label(xalign=0, css_classes=["caption"])
+    labels.append(title)
+    labels.append(caption)
+    band.append(labels)
+    browse = Gtk.Button(
+        icon_name="view-grid-symbolic",
+        tooltip_text="Explore The Fjord (Ctrl+E)",
+        action_name="win.explore",
+        valign=Gtk.Align.END,
+        halign=Gtk.Align.END,
+        css_classes=["osd", "circular"],
     )
-    return card
+    browse.update_property([Gtk.AccessibleProperty.LABEL], ["Explore The Fjord"])
+    band.append(browse)
+    card.add_overlay(band)
+    return card, browse, title, caption
 
 
 def inset(child):
@@ -296,6 +314,7 @@ class Studio(Adw.ApplicationWindow):
         )
         shortcuts.update_property([Gtk.AccessibleProperty.LABEL], ["Keyboard shortcuts"])
         files = Gio.Menu()
+        files.append("Explore The Fjord…", "win.explore")
         files.append("Open scene…", "win.open")
         files.append("Save scene…", "win.share")
         help_menu = Gio.Menu()
@@ -304,7 +323,9 @@ class Studio(Adw.ApplicationWindow):
         header.pack_start(Gtk.MenuButton(label="Scene", menu_model=files))
         header.pack_end(shortcuts)
         left = column(24)
-        left.append(landscape())
+        self.poster, self.browse, self.poster_title, self.poster_caption = landscape()
+        self.illustrate(None)
+        left.append(self.poster)
         self.light = combo("Light", LIGHT)
         self.inlet = Adw.EntryRow(title="Opening in world seconds", text="383600")
         self.moment = self.location = None
@@ -364,6 +385,10 @@ class Studio(Adw.ApplicationWindow):
             control.connect("notify::selected", self.describe)
         self.pace.connect("notify::selected", self.change_pace)
         self.describe()
+        for row in (self.light, self.weather, self.flock, self.spectacles, self.pace):
+            row.connect("notify::selected", self.leave_opening)
+        self.inlet.connect("changed", self.leave_opening)
+        self.seed.connect("notify::value", self.leave_opening)
 
         columns = Gtk.Box(spacing=24, homogeneous=True, margin_top=12, margin_bottom=16)
         columns.append(left)
@@ -413,6 +438,7 @@ class Studio(Adw.ApplicationWindow):
         self.overlay = Adw.ToastOverlay(child=scroll)
         toolbar.set_content(self.overlay)
         self.set_content(toolbar)
+        self.add_action_key("explore", "<Control>e", self.explore)
         self.add_action_key("watch", "<Control>Return", self.watch)
         self.add_action_key("save", "<Control>s", self.save)
         self.add_action_key("record", "<Control>r", self.record)
@@ -457,6 +483,7 @@ class Studio(Adw.ApplicationWindow):
             ("Ctrl+S", "Save still"),
             ("Ctrl+R", "Record clip"),
             ("Ctrl+F", "Frame a fixed view"),
+            ("Ctrl+E", "Explore The Fjord"),
             ("Ctrl+O", "Open scene"),
             ("Ctrl+Shift+S", "Save scene"),
             ("Ctrl+Q", "Quit Studio"),
@@ -493,12 +520,14 @@ class Studio(Adw.ApplicationWindow):
         dialog.present(self)
 
     def describe_camera(self, *_):
+        if self.opening:
+            self.keep_fixed = self.fixed.get_active()
         view = self.framing if self.fixed.get_active() else None
         self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
 
     def frame(self):
         preview = self.scene().viewfinder()
-        request = Export(preview, "preview", preview.still_time())
+        request = Export(preview, "preview", self.still_time(preview))
         try:
             dest = Destination(request, None)
         except OSError as error:
@@ -552,6 +581,7 @@ class Studio(Adw.ApplicationWindow):
 
         def apply(_, response):
             if response == "apply":
+                self.leave_opening()
                 self.moment, self.location = dialog.moment, dialog.location
                 self.describe()
 
@@ -645,13 +675,47 @@ class Studio(Adw.ApplicationWindow):
         scene = self.scene()
         self.launch([*scene.watch(state), "--stats"], sky_input=scene.sky_input())
 
-    def apply_opening(self, scene):
+    def illustrate(self, opening):
+        self.opening = opening
+        art = self.poster.get_child()
+        self.poster_caption.set_visible(opening is not None)
+        self.poster_title.set_text(opening.title if opening else "The Fjord")
+        self.poster_title.set_css_classes(["opening-title" if opening else "world-title"])
+        if opening:
+            self.poster_caption.set_text(f"The Fjord · Picture at {opening.second:g} s")
+            art.set_filename(str(opening.picture))
+            art.set_alternative_text(opening.subject)
+        else:
+            art.set_filename(str(Path(__file__).resolve().with_name("fjord.jpg")))
+            art.set_alternative_text("A flock forms a great crow over the water at dusk")
+
+    def leave_opening(self, *_):
+        if self.opening:
+            self.illustrate(None)
+
+    def still_time(self, scene):
+        return self.opening.second if self.opening else scene.still_time()
+
+    def explore(self):
+        def choose(opening):
+            self.apply_opening(opening.scene, opening)
+
+        SceneDialog(choose, self.opening).present(self)
+
+    def apply_opening(self, scene, opening=None):
         # Leave sound, displays, quality and pause local. Keep stronger
         # comfort choices visible on the controls before the next Watch.
+        # While browsing, a scene's own camera and spectacle direction
+        # belong to that picture. Carry forward only the user's choices.
+        if opening and self.opening:
+            keep_fixed, keep_natural = self.keep_fixed, self.keep_natural
+        else:
+            keep_fixed = self.fixed.get_active()
+            keep_natural = choice(self.spectacles) == "None"
         gentle = self.pace.get_selected() == 1 or scene.gentle
-        fixed = self.fixed.get_active() or scene.fixed or gentle
+        fixed = keep_fixed or scene.fixed or gentle
         dim = self.dim.get_active() or scene.dim
-        natural = gentle or choice(self.spectacles) == "None"
+        natural = gentle or keep_natural
         spectacle = "None" if natural else scene.spectacles
         self.pace.set_selected(0)
         self.seed.set_value(scene.seed)
@@ -675,8 +739,12 @@ class Studio(Adw.ApplicationWindow):
             scene.dim,
             scene.spectacles,
         )
-        title = "Opened with your comfort settings" if kept else "Scene opened"
-        self.overlay.add_toast(Adw.Toast(title=title))
+        self.illustrate(opening)
+        if opening:
+            self.keep_fixed, self.keep_natural = keep_fixed, keep_natural
+        if kept or not opening:
+            title = "Opened with your comfort settings" if kept else "Scene opened"
+            self.overlay.add_toast(Adw.Toast(title=title))
 
     def open_scene(self):
         if self.busy():
@@ -729,7 +797,12 @@ class Studio(Adw.ApplicationWindow):
             offset = Adw.SpinRow.new_with_range(0, 120, 0.1)
             offset.set_title("Seconds into flight")
             if not clip:
-                offset.set_value(scene.still_time())
+                offset.set_value(self.still_time(scene))
+            elif self.opening:
+                # Place the illustrated moment halfway through the default
+                # twelve-second clip, allowing for Gentle's slower clock.
+                lead = 6 * (0.48 if scene.gentle else 1)
+                offset.set_value(max(0, round(self.opening.second - lead, 1)))
             if scene.gentle:
                 offset.set_subtitle("World seconds at Gentle pace")
             rows.append(offset)
