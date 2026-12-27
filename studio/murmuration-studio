@@ -104,6 +104,22 @@ def choice(row):
     return row.get_selected_item().get_string()
 
 
+def on_choice(row, *callbacks):
+    # Adw.ComboRow also announces the selection when a breakpoint moves
+    # the label into a subtitle. Only an actual choice changes direction.
+    previous = choice(row)
+
+    def changed(*_):
+        nonlocal previous
+        current = choice(row)
+        if current != previous:
+            previous = current
+            for callback in callbacks:
+                callback(row)
+
+    row.connect("notify::selected", changed)
+
+
 def landscape():
     art = Gtk.Picture(content_fit=Gtk.ContentFit.COVER)
     card = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=["landscape"])
@@ -535,10 +551,10 @@ class Studio(Adw.ApplicationWindow):
         self.light.connect("notify::selected", self.change_light)
         for control in (self.weather, self.quality, self.spectacles):
             control.connect("notify::selected", self.describe)
-        self.pace.connect("notify::selected", self.change_pace)
+        on_choice(self.pace, self.change_pace, self.leave_opening)
         self.describe()
-        for row in (self.light, self.weather, self.flock, self.spectacles, self.pace):
-            row.connect("notify::selected", self.leave_opening)
+        for row in (self.light, self.weather, self.flock, self.spectacles):
+            on_choice(row, self.leave_opening)
         self.inlet.connect("changed", self.leave_opening)
         self.seed.connect("notify::value", self.leave_opening)
 

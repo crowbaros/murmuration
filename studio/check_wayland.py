@@ -44,6 +44,34 @@ def viewfinder(window, until):
     return dialog
 
 
+def reflow_controls(app, studio, options, until):
+    from openings import SCENES
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.get_mapped() and window.get_width() > 0)
+    try:
+        opening = SCENES[0]
+        window.apply_opening(opening.scene, opening)
+        for row in (window.pace, window.spectacles):
+            for narrow in (True, False):
+                row.set_use_subtitle(narrow)
+                assert window.opening == opening, "a layout change left the gallery opening"
+                assert window.scene() == opening.scene
+        window.spectacles.set_selected(3)
+        assert window.opening is None and window.scene().spectacles == "The Eclipse"
+        before = window.scene()
+        window.pace.set_selected(1)
+        for narrow in (True, False):
+            window.pace.set_use_subtitle(narrow)
+            assert window.scene().fixed and window.scene().spectacles == "None"
+        window.pace.set_selected(0)
+        assert window.scene() == before, "resizing during Gentle lost the previous camera or cue"
+        print("Narrow and wide layouts keep the gallery timing and pre-Gentle direction")
+    finally:
+        window.destroy()
+
+
 def illustrated_controls(app, studio, options, until):
     from openings import SCENES
 
@@ -955,6 +983,7 @@ time.sleep(0.3)
 
         until(lambda: window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
+        reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
         spectacle_controls(app, studio, options, until)
         window.present()
