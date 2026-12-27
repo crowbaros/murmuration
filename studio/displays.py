@@ -24,7 +24,7 @@ from display_layout import (
 )
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
 from openings import SCENES
-from viewfinder import colour
+from widgets import colour, weak_callback
 
 
 def connected(monitors):
@@ -55,7 +55,7 @@ class Diagram(Gtk.Widget):
         self.ink = colour("rgba(6, 16, 24, 0.88)")
         self.line = colour("rgba(190, 206, 218, 0.58)")
         click = Gtk.GestureClick(button=1)
-        click.connect("released", self.press)
+        click.connect("released", weak_callback(self.press))
         self.add_controller(click)
 
     def do_get_request_mode(self):
@@ -147,9 +147,10 @@ class MeasureDialog(Adw.Dialog):
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
         self.cancel = Gtk.Button(label="Cancel")
-        self.cancel.connect("clicked", lambda *_: self.close())
+        dialog = self.weak_ref()
+        self.cancel.connect("clicked", lambda *_: dialog().close())
         self.done = Gtk.Button(label="Done", css_classes=["suggested-action"])
-        self.done.connect("clicked", self.commit)
+        self.done.connect("clicked", weak_callback(self.commit))
         header.pack_start(self.cancel)
         header.pack_end(self.done)
         toolbar.add_top_bar(header)
@@ -168,7 +169,7 @@ class MeasureDialog(Adw.Dialog):
                 wrap=True,
             )
         )
-        self.diagram = Diagram(False, self.choose)
+        self.diagram = Diagram(False, weak_callback(self.choose))
         self.diagram.set_cursor_from_name("pointer")
         self.diagram.active = [True] * len(self.marks)
         body.append(self.diagram)
@@ -176,14 +177,14 @@ class MeasureDialog(Adw.Dialog):
         body.append(group)
         names = [f"{i} · {dimensions(*s.pixels)}" for i, s in enumerate(self.original, 1)]
         self.selector = Adw.ComboRow(title="Screen", model=Gtk.StringList.new(names))
-        self.selector.connect("notify::selected", self.load)
+        self.selector.connect("notify::selected", weak_callback(self.load))
         group.add(self.selector)
 
         def field(name, minimum):
             row = Adw.SpinRow.new_with_range(minimum, 65536, 1)
             row.set_title(name)
             row.set_numeric(True)
-            row.connect("notify::value", self.edit)
+            row.connect("notify::value", weak_callback(self.edit))
             group.add(row)
             return row
 
@@ -294,13 +295,15 @@ class ScreenDialog(Adw.Dialog):
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
         self.cancel = Gtk.Button(label="Cancel")
-        self.cancel.connect("clicked", lambda *_: self.close())
+        dialog = self.weak_ref()
+        self.cancel.connect("clicked", lambda *_: dialog().close())
         self.apply = Gtk.Button(label="Apply", css_classes=["suggested-action"])
 
         def commit(*_):
-            if self.apply.get_sensitive():
-                select(tuple(sorted(self.picked)) if self.picked else (), self.measurements)
-                self.close()
+            current = dialog()
+            if current.apply.get_sensitive():
+                select(tuple(sorted(current.picked or ())), current.measurements)
+                current.close()
 
         self.apply.connect("clicked", commit)
         header.pack_start(self.cancel)
@@ -319,7 +322,7 @@ class ScreenDialog(Adw.Dialog):
             "Repeat the view on each screen." if mirror else "Join screens into one panorama."
         )
         body.append(Gtk.Label(label=explanation, wrap=True, xalign=0))
-        self.diagram = Diagram(mirror, self.toggle)
+        self.diagram = Diagram(mirror, weak_callback(self.toggle))
         body.append(self.diagram)
         tools = Gtk.Box(spacing=6)
         body.append(tools)
@@ -330,7 +333,7 @@ class ScreenDialog(Adw.Dialog):
             valign=Gtk.Align.CENTER,
             tooltip_text="Set screen widths and positions for a flat panorama",
         )
-        self.measure.connect("clicked", self.edit_measurements)
+        self.measure.connect("clicked", weak_callback(self.edit_measurements))
         tools.append(self.measure)
         self.automatic = Gtk.Button(
             icon_name="edit-undo-symbolic",
@@ -338,7 +341,7 @@ class ScreenDialog(Adw.Dialog):
             tooltip_text="Remove measurements and follow the desktop layout",
         )
         self.automatic.update_property([Gtk.AccessibleProperty.LABEL], ["Remove measurements"])
-        self.automatic.connect("clicked", lambda *_: self.set_measurements(()))
+        self.automatic.connect("clicked", lambda *_: dialog().set_measurements(()))
         tools.append(self.automatic)
         self.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
         body.append(self.rows)
@@ -350,7 +353,7 @@ class ScreenDialog(Adw.Dialog):
             valign=Gtk.Align.CENTER,
             tooltip_text="Include every screen, even newly connected ones",
         )
-        self.reset.connect("clicked", self.reset_all)
+        self.reset.connect("clicked", weak_callback(self.reset_all))
         bar.append(self.reset)
         toolbar.add_bottom_bar(bar)
         toolbar.set_content(
@@ -360,8 +363,8 @@ class ScreenDialog(Adw.Dialog):
         )
         self.set_child(toolbar)
         self.set_default_widget(self.apply)
-        self.connect("map", self.listen)
-        self.connect("unmap", self.detach)
+        self.connect("map", ScreenDialog.listen)
+        self.connect("unmap", ScreenDialog.detach)
         self.rebuild()
 
     def listen(self, *_):
@@ -447,7 +450,7 @@ class ScreenDialog(Adw.Dialog):
         for i in range(len(self.checks), len(self.names)):
             row = Adw.ActionRow(title=f"Screen {i + 1}", subtitle_lines=1, use_markup=False)
             check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
-            check.connect("toggled", self.toggled, i)
+            check.connect("toggled", weak_callback(self.toggled), i)
             row.add_suffix(check)
             row.set_activatable_widget(check)
             self.rows.append(row)
@@ -468,7 +471,7 @@ class ScreenDialog(Adw.Dialog):
         if self.editor or not self.measure.get_sensitive():
             return
         self.editor = MeasureDialog(self)
-        self.editor.connect("closed", self.end_edit)
+        self.editor.connect("closed", weak_callback(self.end_edit))
         self.editor.present(self)
 
     def end_edit(self, *_):

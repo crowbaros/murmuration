@@ -93,6 +93,7 @@ def add_studio(output):
         "snapshot.py",
         "shortcuts.py",
         "viewfinder.py",
+        "widgets.py",
         "display_layout.py",
         "displays.py",
         "gallery.py",

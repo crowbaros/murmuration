@@ -121,6 +121,7 @@ class ReviewFolder(unittest.TestCase):
         self.assertTrue({"studio/display_layout.py", "studio/displays.py"} <= paths)
         self.assertIn("Panorama or Mirror", (moved / "Read me.txt").read_text())
         self.assertIn("studio/snapshot.py", paths)
+        self.assertIn("studio/widgets.py", paths)
         self.assertIn("studio/shortcuts.py", paths)
         self.assertIn("F12", (moved / "Read me.txt").read_text())
         self.assertNotIn("studio/check_wayland.py", paths)

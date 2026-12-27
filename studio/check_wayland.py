@@ -780,12 +780,72 @@ def release_captures(window, until):
         until(lambda: not window.get_visible_dialog(), 4)
         return refs
 
+    def leave_frame(keep):
+        dialog = viewfinder(window, until)
+        refs = [
+            widget.weak_ref()
+            for widget in (dialog, dialog.finder, dialog.finder.picture, dialog.sizes)
+        ]
+        (dialog.apply if keep else dialog.cancel).emit("clicked")
+        until(lambda: not window.get_visible_dialog(), 4)
+        return refs
+
+    for keep in (False, True):
+        refs = leave_frame(keep)
+        until(lambda refs=refs: all(ref() is None for ref in refs), 4)
+    window.fixed.set_active(False)
     for kind in ("still", "clip"):
         refs = open_and_close(kind)
         until(lambda refs=refs: all(ref() is None for ref in refs), 4)
     refs = discard_picture()
     until(lambda: all(ref() is None for ref in refs), 4)
-    print("Closing a capture releases the time editor, picture and preview")
+    print("Closing a viewfinder or capture releases the editor and picture")
+
+
+def release_controls(window, until):
+    def dismiss(open_dialog, children):
+        open_dialog()
+        dialog = window.get_visible_dialog()
+        until(dialog.get_mapped)
+        refs = [widget.weak_ref() for widget in (dialog, *children(dialog))]
+        dialog.close()
+        until(lambda: not window.get_visible_dialog())
+        return refs
+
+    def dismiss_screens():
+        with patch.dict(os.environ, SCREEN_QUERY="sizes"):
+            window.edit_screens()
+            screens = window.get_visible_dialog()
+            until(lambda: screens.get_mapped() and screens.measure.get_sensitive())
+        screens.measure.emit("clicked")
+        ruler = screens.editor
+        until(ruler.get_mapped)
+        refs = [
+            widget.weak_ref()
+            for dialog in (screens, ruler)
+            for widget in (dialog, dialog.diagram, dialog.diagram.texture)
+        ]
+        ruler.cancel.emit("clicked")
+        until(lambda: not screens.editor)
+        screens.cancel.emit("clicked")
+        until(lambda: not window.get_visible_dialog() and not screens.watchers)
+        return refs
+
+    original = window.scene()
+    for action, children in (
+        (window.edit_calendar, lambda d: (d.date, d.latitude, d.longitude)),
+        (window.edit_highlights, lambda d: (d.scale, d.picture, d.picture.get_paintable())),
+        (window.edit_mix, lambda d: d.sliders),
+        (window.edit_speed, lambda d: (d.scale, d.value)),
+    ):
+        refs = dismiss(action, children)
+        until(lambda refs=refs: all(ref() is None for ref in refs), 4)
+    window.display_mode.set_selected(2)
+    refs = dismiss_screens()
+    window.display_mode.set_selected(0)
+    until(lambda: all(ref() is None for ref in refs), 4)
+    assert window.scene() == original
+    print("Closing settings releases the maps, private entries, highlight sample and sliders")
 
 
 def release_illustrations(window, until):
@@ -2323,6 +2383,7 @@ time.sleep(0.3)
         assert window.scene() == studio["Scene"]()
         release_illustrations(window, until)
         release_captures(window, until)
+        release_controls(window, until)
         timer_controls(window, studio, until)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)

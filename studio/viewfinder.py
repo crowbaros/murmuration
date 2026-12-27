@@ -6,16 +6,11 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from display_layout import Box
-from gi.repository import Adw, Gdk, GLib, Graphene, Gtk
+from gi.repository import Adw, GLib, Graphene, Gtk
 from scene import PICTURE_SIZES, Framing
+from widgets import colour, size_row, weak_callback
 
 WHOLE = Framing(100, 50, 50)
-
-
-def colour(css):
-    value = Gdk.RGBA()
-    value.parse(css)
-    return value
 
 
 class Finder(Gtk.Widget):
@@ -31,9 +26,9 @@ class Finder(Gtk.Widget):
         self.white = colour("white")
         self.guide = colour("rgba(255, 255, 255, 0.52)")
         self.drag = Gtk.GestureDrag()
-        self.drag.connect("drag-begin", self.begin)
-        self.drag.connect("drag-update", self.update)
-        self.drag.connect("drag-end", self.end)
+        self.drag.connect("drag-begin", weak_callback(self.begin))
+        self.drag.connect("drag-update", weak_callback(self.update))
+        self.drag.connect("drag-end", weak_callback(self.end))
         self.add_controller(self.drag)
 
     def do_get_request_mode(self):
@@ -133,34 +128,22 @@ class Finder(Gtk.Widget):
                 paint(self.guide, x, y + round(h * i / 3), w, 1)
 
 
-def size_row(size):
-    choices = Gtk.StringList.new([item.label for item in PICTURE_SIZES])
-    row = Adw.ComboRow(
-        title="Picture size", model=choices, selected=PICTURE_SIZES.index(size), use_subtitle=True
-    )
-
-    def describe(control, *_):
-        control.set_subtitle(control.get_selected_item().get_string())
-
-    describe(row)
-    row.connect("notify::selected", describe)
-    return row
-
-
 class FrameDialog(Adw.Dialog):
     def __init__(self, picture, framing, caption, apply, size, render):
         super().__init__(title="Fixed camera", content_width=600)
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
         self.cancel = Gtk.Button(label="Cancel")
-        self.cancel.connect("clicked", lambda *_: self.close())
+        dialog = self.weak_ref()
+        self.cancel.connect("clicked", lambda *_: dialog().close())
         header.pack_start(self.cancel)
         self.apply = Gtk.Button(label="Apply", css_classes=["suggested-action"])
 
         def keep(*_):
-            frame = self.finder.frame
-            apply(frame if frame.zoom > 100 else None, self.size)
-            self.close()
+            current = dialog()
+            frame = current.finder.frame
+            apply(frame if frame.zoom > 100 else None, current.size)
+            current.close()
 
         self.apply.connect("clicked", keep)
         header.pack_end(self.apply)
@@ -176,11 +159,11 @@ class FrameDialog(Adw.Dialog):
         self.size = size
         self.render = render
         self.sizes = size_row(size)
-        self.sizes.connect("notify::selected", self.resize_picture)
+        self.sizes.connect("notify::selected", weak_callback(self.resize_picture))
         section = Adw.PreferencesGroup()
         section.add(self.sizes)
         content.append(section)
-        self.finder = Finder(picture, self.set_frame)
+        self.finder = Finder(picture, weak_callback(self.set_frame))
         content.append(self.finder)
         bar = Gtk.Box(spacing=8)
         self.caption = Gtk.Label(
@@ -188,7 +171,7 @@ class FrameDialog(Adw.Dialog):
         )
         bar.append(self.caption)
         self.reset = Gtk.Button(label="Reset", tooltip_text="Return to the whole view")
-        self.reset.connect("clicked", lambda *_: self.set_frame(WHOLE))
+        self.reset.connect("clicked", lambda *_: dialog().set_frame(WHOLE))
         bar.append(self.reset)
         content.append(bar)
         controls = Gtk.Grid(column_spacing=8, row_spacing=4)
@@ -208,14 +191,14 @@ class FrameDialog(Adw.Dialog):
             self.scales.append(scale)
             self.values.append(value)
         for scale in self.scales:
-            scale.connect("value-changed", self.changed)
+            scale.connect("value-changed", weak_callback(self.changed))
         content.append(controls)
         self.hint = Gtk.Label(wrap=True, xalign=0, css_classes=["dim-label", "caption"])
         content.append(self.hint)
         scroll = Gtk.ScrolledWindow(
             child=content, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True
         )
-        scroll.get_vadjustment().connect("notify::page-size", self.finder.fit_height)
+        scroll.get_vadjustment().connect("notify::page-size", weak_callback(self.finder.fit_height))
         toolbar.set_content(scroll)
         self.set_child(toolbar)
         self.set_default_widget(self.apply)

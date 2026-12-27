@@ -12,23 +12,11 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("GioUnix", "2.0")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
-
 from display_layout import Box
 from display_layout import dimensions as pixel_label
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
 from scene import MAX_OFFSET, capture_text, capture_time
-
-
-def weak_callback(method):
-    """A child signal handler must not keep the whole editor and its parent alive."""
-    owner, callback = method.__self__.weak_ref(), method.__func__
-
-    def invoke(*args):
-        if widget := owner():
-            return callback(widget, *args)
-        return None
-
-    return invoke
+from widgets import weak_callback
 
 
 def start_watch(argv, flags, picture):

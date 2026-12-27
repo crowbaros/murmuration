@@ -13,11 +13,10 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-
 from displays import ScreenDialog, connected
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 from openings import FIGURES, GALLERY
 from scene import (
     DISPLAYS,
@@ -42,7 +41,8 @@ from scene import (
 )
 from shortcuts import ShortcutDialog
 from snapshot import CaptureDialog, FlightTime, SnapshotDialog, dimensions, save_dialog, start_watch
-from viewfinder import FrameDialog, size_row
+from viewfinder import FrameDialog
+from widgets import size_row, weak_callback
 
 PALETTE = b"""
 window.studio {
@@ -207,12 +207,12 @@ def percentage_scale(title, minimum=0):
     scale.set_increments(1, 10)
     scale.update_property([Gtk.AccessibleProperty.LABEL], [title])
 
-    def accept(_, key, code, state):
+    def accept(controller, key, code, state):
         if (
             key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
             and not state & Gtk.accelerator_get_default_mod_mask()
         ):
-            scale.activate_default()
+            controller.get_widget().activate_default()
             return True
         return False
 
@@ -240,16 +240,17 @@ class SpeedDialog(Adw.AlertDialog):
         body.append(self.scale)
         presets = Gtk.Box(spacing=6, homogeneous=True, css_classes=["presets"])
         self.presets = {}
+        dialog = self.weak_ref()
         for percent in (25, 50, 75, 100):
             button = Gtk.Button(label=f"{percent}%")
-            button.connect("clicked", lambda _, value: self.scale.set_value(value), percent)
+            button.connect("clicked", lambda _, value: dialog().scale.set_value(value), percent)
             presets.append(button)
             self.presets[percent] = button
         body.append(presets)
         self.example = Gtk.Label(wrap=True, xalign=0, margin_top=4)
         body.append(self.example)
         self.scale.set_value(speed)
-        self.scale.connect("value-changed", self.update_speed)
+        self.scale.connect("value-changed", weak_callback(self.update_speed))
         self.update_speed(self.scale)
         self.set_extra_child(body)
         self.add_response("cancel", "Cancel")
@@ -297,12 +298,13 @@ class HighlightDialog(Adw.AlertDialog):
         header.append(self.value)
         self.reset = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Reset to 100%")
         self.reset.update_property([Gtk.AccessibleProperty.LABEL], ["Reset to 100%"])
-        self.reset.connect("clicked", lambda *_: self.scale.set_value(100))
+        dialog = self.weak_ref()
+        self.reset.connect("clicked", lambda *_: dialog().scale.set_value(100))
         header.append(self.reset)
         body.append(header)
         self.scale = percentage_scale("Highlight limit", 1)
         self.scale.set_value(limit)
-        self.scale.connect("value-changed", self.update_limit)
+        self.scale.connect("value-changed", weak_callback(self.update_limit))
         self.update_limit(self.scale)
         body.append(self.scale)
         self.set_extra_child(body)
@@ -359,7 +361,7 @@ class SoundDialog(Adw.AlertDialog):
             ("Original", ORIGINAL_MIX, "Restore all three levels to 100%"),
         ]:
             button = Gtk.Button(label=label, hexpand=True, tooltip_text=tip)
-            button.connect("clicked", self.apply_mix, mix)
+            button.connect("clicked", weak_callback(self.apply_mix), mix)
             presets.append(button)
             self.presets[label] = button
         body.append(presets)
@@ -370,7 +372,8 @@ class SoundDialog(Adw.AlertDialog):
         self.set_close_response("cancel")
         self.set_default_response("apply")
 
-    def update_level(self, scale, label):
+    @staticmethod
+    def update_level(scale, label):
         label.set_text(f"{scale.get_value():.0f}%")
         scale.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [label.get_text()])
 
@@ -398,10 +401,11 @@ class CalendarDialog(Adw.AlertDialog):
         self.note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label", "caption"])
         body = column(12)
         group(body, "", self.date)
+        dialog = self.weak_ref()
         examples = Gtk.Box(spacing=8)
         for label, date in [("Now", ""), ("March Moon", "2026-03-04 05:35")]:
             button = Gtk.Button(label=label, hexpand=True, css_classes=["pill"])
-            button.connect("clicked", lambda _, text=date: self.date.set_text(text))
+            button.connect("clicked", lambda _, text=date: dialog().date.set_text(text))
             examples.append(button)
         body.append(examples)
         group(body, "", self.place, self.latitude, self.longitude)
@@ -413,8 +417,8 @@ class CalendarDialog(Adw.AlertDialog):
         self.set_default_response("apply")
         self.set_close_response("cancel")
         for entry in (self.date, self.latitude, self.longitude):
-            entry.connect("changed", self.validate)
-        self.place.connect("notify::selected", self.validate)
+            entry.connect("changed", weak_callback(self.validate))
+        self.place.connect("notify::selected", weak_callback(self.validate))
         self.validate()
 
     def validate(self, *_):
@@ -901,7 +905,7 @@ class Studio(Adw.ApplicationWindow):
             return
         dialog = CalendarDialog(self.moment, self.location)
 
-        def apply(_, response):
+        def apply(dialog, response):
             if response == "apply":
                 self.leave_opening()
                 self.moment, self.location = dialog.moment, dialog.location
