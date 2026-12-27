@@ -259,6 +259,15 @@ mod tests {
         assert!(accepts(&[
             "--span",
             "--screen-mm",
+            a,
+            "--screen-mm",
+            b,
+            "--idle",
+            "--ready"
+        ]));
+        assert!(accepts(&[
+            "--span",
+            "--screen-mm",
             b,
             "--screen-mm",
             a,
@@ -291,7 +300,6 @@ mod tests {
         }
         for extra in [
             vec!["--mirror"],
-            vec!["--idle"],
             vec!["--desktop-v1"],
             vec!["--size", "3840x1080"],
             vec!["--panels", "1920x1080+0+0"],

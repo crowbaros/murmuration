@@ -105,8 +105,8 @@ pub struct Options {
     pub snapshot: bool,
     #[arg(
         long,
-        conflicts_with_all = ["idle", "stats"],
-        help = "Print ready once on standard error after the first interactive picture"
+        conflicts_with = "stats",
+        help = "Print ready once on standard error after the first standalone picture"
     )]
     pub ready: bool,
     #[arg(
@@ -270,7 +270,7 @@ pub struct Options {
     #[arg(
         long,
         requires = "span",
-        conflicts_with_all = ["panels", "size", "idle", "bookmarks"],
+        conflicts_with_all = ["panels", "size", "bookmarks"],
         value_name = "OUTPUT,LEFT,TOP,WIDTH,HEIGHT",
         help = "Place one panorama screen by its lit edges in millimetres. Repeat for each screen"
     )]
@@ -280,6 +280,12 @@ pub struct Options {
         help = "Use the idle opening in watch, still, record or track. Live playback fades in and dismisses on input"
     )]
     pub idle: bool,
+    #[arg(
+        long,
+        requires = "idle",
+        help = "Keep an idle preview playing when the pointer moves. Click or press a key to return"
+    )]
+    pub ignore_pointer_motion: bool,
     #[arg(
         long,
         help = "Play quiet environmental sound with pw-cat during watch (ignored in idle)"
@@ -535,6 +541,7 @@ impl Options {
                 || (!self.fullscreen
                     && !self.multi_output()
                     && !self.snapshot
+                    && !self.ignore_pointer_motion
                     && !self.ready
                     && self.stop_after.is_none()
                     && !self.audio
@@ -644,12 +651,23 @@ mod tests {
             .is_ok_and(|opts| opts.check().is_ok())
         };
         assert!(accepts("watch", &[]));
+        assert!(accepts(
+            "watch",
+            &["--ready", "--ignore-pointer-motion", "--stop-after", "15"]
+        ));
+        assert!(Options::try_parse_from(["fjord", "watch", "--ignore-pointer-motion"]).is_err());
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--ignore-pointer-motion"])
+                .is_err()
+        );
         for task in ["still", "record", "track"] {
             assert!(accepts(task, &["--flock", "1024", "--moment", "209076"]));
             for switch in [
                 "--fullscreen",
                 "--audio",
                 "--ready",
+                "--ignore-pointer-motion",
                 "--snapshot",
                 "--paused",
             ] {
@@ -1041,15 +1059,17 @@ mod tests {
     }
 
     #[test]
-    fn ready_is_only_for_interactive_launchers() {
+    fn ready_is_only_for_standalone_launchers() {
         let accepts = |args: &[&str]| {
             Options::try_parse_from(["fjord"].iter().chain(args))
                 .is_ok_and(|options| options.check().is_ok())
         };
         assert!(accepts(&["watch", "--ready", "--paused"]));
         assert!(accepts(&["--snapshot", "--ready", "--state", "inlet"]));
+        assert!(accepts(&["watch", "--idle", "--ready"]));
+        assert!(!accepts(&["watch", "--idle", "--ready", "--snapshot"]));
         for arg in [
-            "--stats", "--idle", "record", "still", "bench", "track", "inspect", "scene",
+            "--stats", "record", "still", "bench", "track", "inspect", "scene",
         ] {
             assert!(!accepts(&[arg, "--ready"]));
         }

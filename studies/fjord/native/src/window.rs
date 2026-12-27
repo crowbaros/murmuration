@@ -1094,7 +1094,9 @@ impl ApplicationHandler for Player {
                     }
                 }
             }
-            WindowEvent::CursorMoved { position, .. } if self.options.idle => {
+            WindowEvent::CursorMoved { position, .. }
+                if self.options.idle && !self.options.ignore_pointer_motion =>
+            {
                 let first = peer.cursor.get_or_insert(position);
                 if (first.x - position.x).hypot(first.y - position.y) > 4. {
                     events.exit();

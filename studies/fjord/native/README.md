@@ -133,7 +133,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 ./fjord --span --idle
 ```
 
-Gentle mode caps the clock at 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
+Gentle mode caps the clock at 48%, holds the camera, omits spectacles and thins the bank. An idle preview exits on a key, pointer travel, click, scroll or touch. Use `--idle --ignore-pointer-motion` to keep watching when the pointer moves. Clicks, scrolling, touch and keys still end the preview. It neither installs a screensaver nor grabs input. A desktop adapter must stop the process at lock. A renderer failure simply ends this client.
 
 In `watch --idle` and a [desktop visit](#desktop-idle-session-v1), the first landscape is already visible. It brightens smoothly over 1.2 seconds, even at quarter speed. All screens follow the same change in light. The [highlight limit](#limit-highlights) still applies. Input can end the visit throughout. A paused preview goes straight to the selected light. Offline pictures, flight recordings and saved scene files omit the transition.
 
@@ -370,7 +370,7 @@ The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening
 
 ### Keep the picture on screen
 
-Launchers can add `--ready` to an interactive flight. The player writes one line, `ready`, on standard error after submitting the first picture on any lit panel. The launcher can then hide its controls. This says nothing about physical scanout. For recurring frame reports use `--stats` instead. Idle and desktop playback cannot request this notification.
+Launchers can add `--ready` to a standalone flight or idle preview. The player writes one line, `ready`, on standard error after submitting the first picture on any lit panel. The launcher can then hide its controls. This says nothing about physical scanout. For recurring frame reports use `--stats` instead. The desktop protocol has its own greeting and does not accept `--ready` or `--ignore-pointer-motion`.
 
 Start an interactive flight with `--snapshot`. Press **F12** to end the flight and send one clean SDR PNG to standard output. Press **Esc** to finish without sending an image. The normal [weather checkpoint](#persistent-weather-and-clock) still applies. The shortcut is off unless requested and unavailable in idle or desktop sessions.
 
@@ -457,7 +457,7 @@ In this example the landscape picture starts 40 mm below the top of the portrait
 
 Measure two to eight non-overlapping screens. Edges may touch. Offsets run from −65536 to 65536 and lengths from 1 to 65536. The densest panel sets the grid, up to 65536 film pixels on either axis. If a lit screen has no matching name, or its aspect differs by more than 2%, the whole panorama follows the desktop layout. Measurements take effect again when at least two lit screens match and every lit screen fits. Use `--show-on` to exclude other screens. Check your numbers after moving or replacing a display.
 
-This option is for standalone `watch --span` with flat screens in one plane. It leaves the desktop layout alone. It cannot correct for tilt, curved screens or different presentation times. Omit `--size`, `--panels`, `--bookmarks` and idle options. For an offline capture, specify the corresponding canvas and pixel crops explicitly.
+This option is for standalone `watch --span` with flat screens in one plane. It leaves the desktop layout alone. It cannot correct for tilt, curved screens or different presentation times. A standalone `--idle` preview can use the same measurements. Omit `--size`, `--panels` and `--bookmarks`. For an offline capture, specify the corresponding canvas and pixel crops explicitly.
 
 ### Frame the Witness across displays
 

@@ -60,7 +60,7 @@ def exercise(binary, pack, root, env):
         return rgb
 
     @contextmanager
-    def watch(*args, paused=True):
+    def watch(*args, paused=True, quiet=False):
         log = root / "player.log"
         with log.open("w") as reports, tempfile.TemporaryFile() as image:
             player = subprocess.Popen(
@@ -69,7 +69,7 @@ def exercise(binary, pack, root, env):
                     "watch",
                     "--pack",
                     pack,
-                    "--stats",
+                    "--ready" if quiet else "--stats",
                     *(["--paused"] if paused else []),
                     "--moment",
                     "5376900",
@@ -95,6 +95,8 @@ def exercise(binary, pack, root, env):
 
                 def ready():
                     assert player.poll() is None, log.read_text()[-400:]
+                    if quiet:
+                        return "ready\n" in log.read_text()
                     return "panel=0 frame=1 " in log.read_text()
 
                 wait(ready, "no first picture", timeout=30)
@@ -163,6 +165,26 @@ def exercise(binary, pack, root, env):
             stop(player)
             player.stderr.close()
 
+    with watch(
+        "--idle",
+        "--ignore-pointer-motion",
+        "--span",
+        "--screen-mm",
+        f"{left},0,0,512,288",
+        "--screen-mm",
+        f"{right},524,20,320,240",
+        "--stop-after",
+        "15",
+        paused=False,
+        quiet=True,
+    ) as (_, finish):
+        wait(lambda: any(pixels(left)) and any(pixels(right)), "missing idle panorama")
+        sway(f"focus output {right}")
+        assert finish() == b""
+        assert (root / "player.log").read_text() == "ready\n"
+        print(
+            "An idle panorama signals readiness once and F12 returns without a picture"
+        )
     with watch("--snapshot", "--mirror", "--size", "1024x576") as (_, finish):
         wait(lambda: any(pixels(left)), "missing mirror")
         first = pixels(left)
