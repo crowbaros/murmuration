@@ -6,7 +6,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Graphene, Gtk
-from openings import FIGURES, SCENES
+from openings import FIGURES, SCENES, SEASONAL
 
 STYLE = b"""
 .scene-cover { border-radius: 10px; }
@@ -60,6 +60,10 @@ def grid(index=0):
     def cursor(box, _):
         # Adw.Dialog focuses the chosen card when mapped. Give the flow
         # box the same cursor before the first arrow key moves it.
+        # A tab switch can unmap the old page before its first tick.
+        # Moving its cursor then would steal focus from the visible page.
+        if not box.get_mapped():
+            return False
         box.emit("move-cursor", Gtk.MovementStep.BUFFER_ENDS, -1, False, False)
         if index:
             step = -index if box.get_direction() == Gtk.TextDirection.RTL else index
@@ -82,36 +86,80 @@ class SceneDialog(Adw.Dialog):
     def __init__(self, select, current):
         super().__init__(title="Explore The Fjord", content_width=768)
         view = Adw.ToolbarView()
-        view.add_top_bar(Adw.HeaderBar())
-        index = SCENES.index(current) if current else 0
-        scenes = grid(index)
-        self.choices = []
+        self.pages = Gtk.Stack()
+        tabs = Gtk.StackSwitcher(stack=self.pages, css_classes=["shortcut-tabs"])
+        view.add_top_bar(Adw.HeaderBar(title_widget=tabs))
+        self.cards = {}
 
-        def choose(_, child):
-            select(SCENES[child.get_index()])
+        def choose(_, child, openings):
+            select(openings[child.get_index()])
             self.close()
 
-        scenes.connect("child-activated", choose)
-        for opening in SCENES:
+        focus = 0
+        for name, openings in (("Flights", SCENES), ("Seasons", SEASONAL)):
+            index = openings.index(current) if current in openings else 0
+            scenes = grid(index)
+            scenes.connect("child-activated", choose, openings)
+            self.cards[name] = self.populate(scenes, openings, current)
+            self.pages.add_titled(scroll(scenes), name, name)
+            if current in openings:
+                self.pages.set_visible_child_name(name)
+                focus = index
+        view.set_content(self.pages)
+        self.set_child(view)
+        self.set_focus(self.choices[focus])
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self.navigate)
+        self.add_controller(keys)
+
+    @property
+    def choices(self):
+        return self.cards[self.pages.get_visible_child_name()]
+
+    def navigate(self, _, key, code, state):
+        if state & Gtk.accelerator_get_default_mod_mask() != Gdk.ModifierType.CONTROL_MASK:
+            return False
+        if key not in (Gdk.KEY_Page_Up, Gdk.KEY_Page_Down):
+            return False
+        pages = self.pages.get_pages()
+        pages.select_item(1 if pages.is_selected(0) else 0, True)
+        return True
+
+    @staticmethod
+    def populate(scenes, openings, current):
+        cards = []
+        for opening in openings:
             button = Gtk.FlowBoxChild(
                 accessible_role=Gtk.AccessibleRole.BUTTON, css_classes=["scene-choice"]
             )
+            title = opening.title
+            heading = Gtk.Box(spacing=4, css_classes=["heading"])
+            heading.append(Gtk.Label(label=title, xalign=0, hexpand=True))
+            if opening == current:
+                title += ", current opening"
+                heading.append(
+                    Gtk.Image(icon_name="object-select-symbolic", css_classes=["accent"])
+                )
             button.update_property(
                 [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
-                [opening.title, opening.subject],
+                [title, opening.subject],
             )
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            box.append(Cover(opening))
-            box.append(Gtk.Label(label=opening.title, xalign=0, css_classes=["heading"]))
+            box.append(Cover(opening, width=176))
+            box.append(heading)
             box.append(
-                Gtk.Label(label=opening.subject, xalign=0, wrap=True, css_classes=["caption"])
+                Gtk.Label(
+                    label=opening.subject,
+                    xalign=0,
+                    wrap=True,
+                    max_width_chars=24,
+                    css_classes=["caption"],
+                )
             )
             button.set_child(box)
             scenes.append(button)
-            self.choices.append(button)
-        view.set_content(scroll(scenes))
-        self.set_child(view)
-        self.set_focus(self.choices[index])
+            cards.append(button)
+        return cards
 
 
 class SpectacleDialog(Adw.Dialog):

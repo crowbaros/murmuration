@@ -28,7 +28,9 @@ The pictures on **Cues** show all nine spectacles. A skipped figure and its rela
 
 ## Explore The Fjord
 
-Press **Ctrl+E** or click the grid on the picture to [browse six openings](scenes/README.md). Choose **Squall** to follow the Witness through rain or **June morning** for a fixed view from the trees. The controls change as soon as you choose a picture. Press **Watch** to start at the beginning.
+Press **Ctrl+E** or click the grid on the picture to [browse twelve openings](scenes/README.md). Switch between **Flights** and **Seasons** with **Ctrl+Page Down** or **Ctrl+Page Up**. Use the arrows and **Enter** to choose a picture. **Esc** cancels. A check mark shows the current opening when you return. Press **Watch** to start at the beginning.
+
+On **Flights**, choose **Squall** to follow the Witness through rain or **June morning** for a fixed view from the trees. On **Seasons**, start with **Winter narrows**. Follow the crow between the cliffs, then try **August crossing** over the same water. **October turn** holds the camera still as the flock pours over the headland.
 
 In **Long evening**, leave Spectacles on **Occasional** for The Passage about a minute in and The Great Crow after eleven minutes. Choose **None** to watch the same twenty minutes without the reveals. The flight keeps going. You can also [compare all four recorded views](../studies/fjord/trial/README.md#watch-twenty-minutes-from-either-camera) or visit [the quieter stretches](../studies/fjord/trial/2026-12-27-quiet/README.md).
 
@@ -74,7 +76,7 @@ Under **Inlet → Season**, choose **Winter**, **Spring**, **Summer** or **Autum
 
 For a slow change through the year, choose **Light → Calendar** and **Season → Follow date**. Leave **Date and place** on **Now** to return to the current season each visit. A southern latitude moves the seasonal cycle by half a year. Leaving Calendar resets **Follow date** to **Original**. A season you chose by name stays in place.
 
-Try **3 February 2026 at 16:00:50 UTC** at **The Fjord**, **Clearing** weather and **Spectacles → None**. Watch the flock through the snowy pass. Keep the light and switch to **Summer** to compare the same slopes and their reflection. The [player](../studies/fjord/native/README.md#seasons-on-the-inlet) changes the snowline and runoff without rewriting your saved weather.
+Choose **Winter narrows** in [Seasons](scenes/README.md#seasons). It opens on **3 February 2026 at 16:00:50 UTC** at **The Fjord**, with **Clearing** weather and **Spectacles → None**. Keep the light and switch to **Summer** to compare the same slopes and their reflection. The [player](../studies/fjord/native/README.md#seasons-on-the-inlet) changes the snowline and runoff without rewriting your saved weather.
 
 ## Choose screens
 
@@ -164,7 +166,7 @@ Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in ef
 
 ## Make a local review copy
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [speed record](../studies/fjord/native/evidence/pair/2026-12-27-speed.json) identifies one such build.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) supports all twelve openings.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
@@ -172,7 +174,7 @@ cd "$RUN/The Fjord"
 ./Studio scenes/march-moon.json
 ```
 
-The folder holds Studio, the checked native pair with notices, the six openings and nine directed spectacles as replayed scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
+The folder holds Studio, the checked native pair with notices, the twelve openings and nine directed spectacles as replayed scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
 Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.
 
@@ -190,7 +192,7 @@ With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack 
 
 ## Artwork
 
-See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and fifteen illustrations. The [build record](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) identifies the player and pack. To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 21 illustrations. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. Use the [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) for the complete set. To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
 
 ```sh
 python3 -B render_openings.py "$PLAYER" "$PACK" "$RUN/openings"

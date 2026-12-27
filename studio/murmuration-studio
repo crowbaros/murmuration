@@ -17,7 +17,7 @@ from displays import ScreenDialog, connected
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-from openings import FIGURES, SCENES
+from openings import FIGURES, GALLERY
 from scene import (
     DISPLAYS,
     FLOCKS,
@@ -1140,7 +1140,7 @@ class Studio(Adw.ApplicationWindow):
             # Match the validated settings only. A renamed file still has
             # its illustration and timing. A different seed gets neither.
             direction = replace(scene, speed=100)
-            opening = next((item for item in SCENES if item.scene == direction), None)
+            opening = next((item for item in GALLERY if item.scene == direction), None)
         self.illustrate(opening)
         if opening:
             self.keep_fixed, self.keep_natural = keep_fixed, keep_natural

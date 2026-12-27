@@ -72,6 +72,83 @@ SCENES = (
 )
 
 
+def seasonal(title, subject, name, second, moment, season, weather, *, fixed=False):
+    return Opening(
+        title,
+        subject,
+        name,
+        second,
+        Scene(
+            light="Calendar",
+            custom_time=moment,
+            season=season,
+            weather=weather,
+            spectacles="None",
+            fixed=fixed,
+        ),
+    )
+
+
+SEASONAL = (
+    seasonal(
+        "Winter narrows",
+        "A crow between snowy cliffs",
+        "winter-narrows",
+        16,
+        2908850,
+        "Follow date",
+        "Clearing",
+    ),
+    seasonal(
+        "Above the snow",
+        "A turn over the peaks",
+        "above-the-snow",
+        20,
+        3425990,
+        "Winter",
+        "Fair",
+    ),
+    seasonal(
+        "Spring thaw",
+        "Up the falls to the river",
+        "spring-thaw",
+        26,
+        9835190,
+        "Spring",
+        "Clearing",
+    ),
+    seasonal(
+        "June dawn",
+        "The Witness about to fly",
+        "june-dawn",
+        6,
+        14439710,
+        "Follow date",
+        "Fair",
+    ),
+    seasonal(
+        "August crossing",
+        "A low bank over green slopes",
+        "august-crossing",
+        10,
+        18650150,
+        "Summer",
+        "Clearing",
+    ),
+    seasonal(
+        "October turn",
+        "A fixed view of the flock",
+        "october-turn",
+        11,
+        26061710,
+        "Autumn",
+        "Fair",
+        fixed=True,
+    ),
+)
+GALLERY = SCENES + SEASONAL
+
+
 def spectacle(title, subject, light, weather):
     cue = SPECTACLES[title]
     return Opening(
@@ -95,4 +172,4 @@ FIGURES = (
     spectacle("The Last Bird", "The Witness leaves the ledge", "Blue hour", "Clearing"),
 )
 
-ARTWORK = SCENES + FIGURES
+ARTWORK = GALLERY + FIGURES

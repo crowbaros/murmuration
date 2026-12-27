@@ -6,12 +6,23 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from openings import ARTWORK, FIGURES
+from openings import ARTWORK, FIGURES, GALLERY, SEASONAL
 from render_openings import render
-from scene import ILLUSTRATIONS, SPECTACLES, Scene
+from scene import ILLUSTRATIONS, SEASONS, SPECTACLES, Scene
 
 
 class OpeningTest(unittest.TestCase):
+    def test_every_season_has_a_distinct_opening_at_the_fictional_inlet(self):
+        self.assertEqual(len(GALLERY), len({item.scene for item in GALLERY}))
+        self.assertEqual({item.scene.season for item in SEASONAL}, set(SEASONS) - {"Original"})
+        for item in SEASONAL:
+            scene = item.scene
+            self.assertEqual(scene.light, "Calendar")
+            self.assertIsNone(scene.location)
+            self.assertEqual(scene.spectacles, "None")
+            args = scene.opening()
+            self.assertEqual(args[args.index("--season") + 1], SEASONS[scene.season])
+
     def test_slow_clips_keep_the_illustrated_moment_in_the_picture(self):
         for speed in range(25, 101):
             for item in ARTWORK:

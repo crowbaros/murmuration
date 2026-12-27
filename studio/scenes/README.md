@@ -15,6 +15,19 @@ These are stills from the offline Vulkan player. Choose the grid on the picture 
 
 The calendar scenes use the fictional Fjord sky. The numbers in the Light column are starting times on the authored inlet clock. Each scene adds 2,048 steering birds. Squall uses seed 11322 and the other five use 9801. June morning has a fixed camera at 160% zoom, 16% across and 4% down the available travel. The other cameras move. Only Long evening includes scheduled spectacles. All six pictures use Normal pace, full light and no cue.
 
+## Seasons
+
+In **Explore The Fjord**, switch to **Seasons** with **Ctrl+Page Down**. Winter narrows and June dawn follow the date at the fictional inlet. The other four hold a season even if you change the date. The six openings have the calendar sky, no spectacles, seed 9801, 2,048 steering birds, Standard motion at 100% and full light. October turn keeps a fixed camera. The other five move.
+
+| Opening | UTC start in 2026 | Season | Weather | Picture in world seconds | Look for |
+| --- | --- | --- | --- | ---: | --- |
+| [Winter narrows](winter-narrows.jpg) | 3 February, 16:00:50 | Follow date | Clearing | 16 | A crow against the last light between snowy cliffs |
+| [Above the snow](above-the-snow.jpg) | 9 February, 15:39:50 | Winter | Fair | 20 | Two flocks above peaks that rise out of mist |
+| [Spring thaw](spring-thaw.jpg) | 24 April, 19:59:50 | Spring | Clearing | 26 | The river above the lip of the waterfall |
+| [June dawn](june-dawn.jpg) | 17 June, 03:01:50 | Follow date | Fair | 6 | One cyan feather above the rock |
+| [August crossing](august-crossing.jpg) | 4 August, 20:35:50 | Summer | Clearing | 10 | The tips of the wing against the green bank |
+| [October turn](october-turn.jpg) | 29 October, 15:21:50 | Autumn | Fair | 11 | A thread of birds below the dark bank |
+
 ## Nine spectacles
 
 Press **Ctrl+K** to choose which of these figures can appear. To call one up, select its name in **Spectacles**. For the view in its picture, use the light and weather below, 2,048 steering birds, seed 9801, a moving camera, Normal pace and full light. **Save still** and **Frame** open at the indicated time.
@@ -33,8 +46,8 @@ Press **Ctrl+K** to choose which of these figures can appear. To call one up, se
 
 ## Artwork and sources
 
-*The Fjord — Six openings on the inlet*, *The Fjord — Nine spectacles* and [The Fjord title picture](../fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/README.md#credits), [scene and Moon notices](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits) and third-party terms apply. The staged player's `Fjord.json` includes the landscape and lunar source records.
+*The Fjord — Six openings on the inlet*, *The Fjord — Seasons*, *The Fjord — Nine spectacles* and [The Fjord title picture](../fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/README.md#credits), [scene and Moon notices](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits) and third-party terms apply. The staged player's `Fjord.json` includes the landscape and lunar source records.
 
-OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets with the native player at revision `acf35f973fcb7a105724493c35be84d798619555`. The Moon lights the corridor in Long evening. The directed Passage uses the low sun. ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all fifteen review pictures.
+OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets with the native player at revision `acf35f973fcb7a105724493c35be84d798619555` for Flights and the nine spectacles. The Moon lights the corridor in Long evening. The directed Passage uses the low sun. Seasons uses revision `d5276f81147f3edb448dd118ec74c75bbf19dea7` and the same source landscape, with snow, vegetation and runoff set by the season. ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all 21 review pictures.
 
 The title picture is the fair-weather frame from the [native Vulkan comparison](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/weather/fronts.webp), cropped to its top-left 800 × 450 view and converted to JPEG with ImageMagick. SHA-256 `c2dd4bc6c530e991de5f7858abe687c4082cf3211138ff41a4c2eb1261402903`.

@@ -751,6 +751,105 @@ def illustrated_controls(app, studio, options, until):
         window.destroy()
 
 
+def seasonal_controls(app, studio, options, until):
+    from openings import SCENES, SEASONAL
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+
+    def keys(*actions):
+        proc = subprocess.Popen(["wtype", "-s", "160", "-d", "40", *actions])
+        until(lambda: proc.poll() is not None, timeout=4)
+        assert proc.returncode == 0
+
+    def browse(name, index):
+        window.browse.emit("clicked")
+        dialog = window.get_visible_dialog()
+        assert dialog.pages.get_visible_child_name() == name
+        until(lambda: dialog.choices[index].get_width() and dialog.choices[index].is_focus(), 4)
+        return dialog
+
+    def change_page(dialog, key, name, index):
+        keys("-M", "ctrl", "-k", key, "-m", "ctrl")
+        until(lambda: dialog.pages.get_visible_child_name() == name, 4)
+        until(lambda: dialog.choices[index].is_focus(), 4)
+
+    def close(key):
+        keys("-k", key)
+        until(lambda: not window.get_visible_dialog(), 4)
+        assert window.process is None
+
+    try:
+        dialog = browse("Flights", 0)
+        change_page(dialog, "Page_Down", "Seasons", 0)
+        assert len(dialog.choices) == len(SEASONAL)
+        keys("-k", "Right")
+        until(dialog.choices[1].is_focus, 4)
+        change_page(dialog, "Page_Up", "Flights", 0)
+        change_page(dialog, "Page_Down", "Seasons", 1)
+        close("Escape")
+        assert window.opening is None and window.scene() == studio["Scene"]()
+        for index, item in enumerate(SEASONAL):
+            if index:
+                dialog = browse("Seasons", index - 1)
+            else:
+                dialog = browse("Flights", 0)
+                dialog.pages.set_visible_child_name("Seasons")
+                until(dialog.choices[0].is_focus, 4)
+            dialog.choices[index].activate()
+            until(lambda: not window.get_visible_dialog(), 4)
+            assert window.scene() == item.scene and window.opening == item, item.title
+            assert window.poster_title.get_text() == item.title
+            assert window.poster.get_child().get_alternative_text() == item.subject
+            assert window.still_time(window.scene()) == item.second and window.process is None
+
+        for width, columns in ((748, 3), (520, 2)):
+            resize(window, until, width, 630)
+            dialog = browse("Seasons", -1)
+            rows = []
+            for card in dialog.choices:
+                valid, bounds = card.compute_bounds(card.get_parent())
+                assert valid
+                rows.append(bounds.get_y())
+            assert rows.count(rows[0]) == columns, width
+            dialog.close()
+            until(lambda: not window.get_visible_dialog(), 4)
+        resize(window, until, 320, 360)
+        dialog = browse("Seasons", -1)
+        scroller = dialog.pages.get_visible_child()
+        adjustment = scroller.get_vadjustment()
+        until(
+            lambda: (
+                adjustment.get_value() + adjustment.get_page_size() >= adjustment.get_upper() - 12
+            ),
+            4,
+        )
+        assert scroller.get_hadjustment().get_upper() <= scroller.get_width()
+        keys("-k", "Up")
+        until(dialog.choices[-2].is_focus, 4)
+        close("Return")
+        assert window.scene() == SEASONAL[-2].scene
+        window.pace.set_selected(1)
+        window.dim.set_active(True)
+        window.set_highlights(63)
+        window.set_speed(40)
+        window.audio.set_active(True)
+        window.apply_opening(SEASONAL[0].scene)
+        assert window.opening == SEASONAL[0] and window.scene().season == "Follow date"
+        assert window.scene().speed == 40 and window.scene().highlights == 63
+        assert window.scene().gentle and window.scene().fixed and window.scene().dim
+        assert window.scene().audio and window.still_time(window.scene()) == SEASONAL[0].second
+        dialog = browse("Seasons", 0)
+        change_page(dialog, "Page_Up", "Flights", 0)
+        close("Return")
+        assert window.opening == SCENES[0] and window.scene().season == "Original"
+        assert window.scene().gentle and window.scene().fixed and window.scene().dim
+        print("Flights and Seasons keep keyboard focus, capture timing and comfort settings")
+    finally:
+        window.destroy()
+
+
 def spectacle_controls(app, studio, options, until):
     from openings import FIGURES, SCENES
 
@@ -1577,6 +1676,8 @@ with Path.home().joinpath('encoding').open('w') as handle:
 
 
 def matched(root, window, player, pack, until, picker, studio):
+    from openings import SEASONAL
+
     # All audio goes to a private byte sink, including on a misconfigured host.
     sink = root / "pw-cat"
     sink.write_text("#!/usr/bin/env python3\n" + SINK)
@@ -1883,6 +1984,16 @@ def matched(root, window, player, pack, until, picker, studio):
     assert window.scene() == changing and state.read_bytes() == saved
     print("Changing weather saves and reopens without a checkpoint")
 
+    for item in SEASONAL:
+        choose(window, picker, studio["Export"](item.scene, "scene"))
+        until(lambda: window.process is None)
+        assert window.open_file(calendar_file)
+        until(lambda: window.process is None)
+        assert window.opening == item and window.scene() == replace(item.scene, fixed=True)
+        assert window.still_time(window.scene()) == item.second
+    assert state.read_bytes() == saved
+    print("A renamed seasonal scene restores its picture and timing with Fixed camera on")
+
 
 def exercise(root, env, real):
     # Import GTK only after switching to the private compositor.
@@ -2027,6 +2138,7 @@ time.sleep(0.3)
         snapshot_controls(app, studio, options, root, until, real)
         reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
+        seasonal_controls(app, studio, options, until)
         spectacle_controls(app, studio, options, until)
         window.present()
         # The dark screen can still have compositor focus when the other

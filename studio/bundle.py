@@ -26,8 +26,11 @@ The Fjord
 
 Run ./Studio under Wayland. To open a scene, drop it on the window
 or run ./Studio scenes/march-moon.json. No flight starts until Watch.
-Use Ctrl+E to explore the six openings. Press Ctrl+K to choose which
-of the nine spectacles can appear. Esc returns from the flight.
+Press Ctrl+E to explore twelve openings. Use Ctrl+Page Down to
+switch between Flights and Seasons. Try Winter narrows, then change
+Season to Summer to see the same sunset on a greener shore.
+Press Ctrl+K to choose which of the nine spectacles can appear.
+Esc returns from the flight.
 F12 returns with the current picture to save or discard. Press Space
 first to pause. Zoom with Page Up or Page Down, move with Shift and
 an arrow, then press F12. Home restores the original view.
