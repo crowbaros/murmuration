@@ -102,6 +102,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         windows: vec![],
         dark: vec![],
         wall: None,
+        held: None,
         active: false,
         error: None,
         start,
@@ -290,6 +291,21 @@ impl PanelWindow {
         Ok(())
     }
 
+    fn copy(
+        &self,
+        device: &w::Device,
+        cmd: &mut w::CommandEncoder,
+        source: &w::TextureView,
+        image: &w::SurfaceTexture,
+        view: View,
+        mirror: bool,
+    ) {
+        let target = image.texture.create_view(&Default::default());
+        let viewport =
+            mirror.then(|| crate::wall::contain([view.rect[2], view.rect[3]], view.size));
+        self.blit.copy_into(device, cmd, source, &target, viewport);
+    }
+
     fn acquire(
         &mut self,
         renderer: &Renderer,
@@ -330,6 +346,15 @@ impl PanelWindow {
     }
 }
 
+struct HeldFrame {
+    wall: Wall,
+    pixels: Vec<Option<w::TextureView>>,
+    picture: Shot,
+    detail: Detail,
+}
+
+type Surface = (View, w::SurfaceTexture);
+
 struct Player {
     audio: Option<Audio>,
     pack_hash: String,
@@ -344,6 +369,7 @@ struct Player {
     windows: Vec<PanelWindow>,
     dark: Vec<PanelWindow>,
     wall: Option<Wall>,
+    held: Option<HeldFrame>,
     active: bool,
     error: Option<anyhow::Error>,
     start: Instant,
@@ -473,6 +499,11 @@ impl Player {
             Wall::fit(&panels)?
         };
         if self.wall.as_ref() != Some(&wall) {
+            if let Some(held) = &self.held
+                && (held.wall.size != wall.size || !self.options.mirror && held.wall != wall)
+            {
+                self.held = None;
+            }
             if self.options.stats {
                 eprintln!(
                     "wall={}x{} views={:?}",
@@ -486,6 +517,62 @@ impl Player {
                     peer.request();
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn present(
+        &mut self,
+        images: Vec<Surface>,
+        picture: &Shot,
+        detail: Detail,
+        paths: usize,
+    ) -> Result<()> {
+        for (view, image) in images {
+            if desktop::cancelled(&self.options) {
+                return Ok(());
+            }
+            let peer = &mut self.windows[view.id];
+            let id = Frame {
+                panel: view.id,
+                frame: peer.frames + 1,
+                submission: self.frames,
+            };
+            if let Some(feedback) = &self.feedback {
+                feedback.watch(&peer.window, id)?;
+            }
+            peer.window.pre_present_notify();
+            self.renderer.queue.present(image);
+            let now = Instant::now();
+            peer.frames = id.frame;
+            if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
+                eprintln!(
+                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",
+                    view.id,
+                    peer.frames,
+                    picture.time,
+                    paths,
+                    ms(now - peer.last.unwrap_or(now)),
+                    ms(now - self.start),
+                    ms(peer.period),
+                    self.options.flock,
+                    self.flight.steering_tick()
+                );
+            }
+            if let Some(log) = &mut self.timings {
+                let time = Timing {
+                    world_s: picture.time,
+                    elapsed: now - self.start,
+                    interval: now - peer.last.unwrap_or(now),
+                    size: view.size,
+                    paths,
+                };
+                log.record(id, time, format_args!("{detail:?}"))?;
+            }
+            if self.options.bookmarks.is_some() {
+                peer.picture = Some((picture.clone(), detail));
+            }
+            peer.last = Some(now);
         }
         Ok(())
     }
@@ -537,6 +624,27 @@ impl Player {
         if views.is_empty() {
             return Ok(None);
         }
+        let mirror = self.options.mirror;
+        let source = |view: &View| if mirror { 0 } else { view.id };
+        if let Some(held) = &self.held {
+            // Panels can become ready on different callbacks. Draw only
+            // missing views of this pose, even after a surface is replaced.
+            views.retain(|view| held.pixels[source(view)].is_none());
+            if views.is_empty() {
+                let gpu = &self.renderer;
+                let mut cmd = gpu.device.create_command_encoder(&Default::default());
+                for (view, image) in &images {
+                    let pixels = held.pixels[source(view)].as_ref().unwrap();
+                    self.windows[view.id].copy(&gpu.device, &mut cmd, pixels, image, *view, mirror);
+                }
+                gpu.queue.submit([cmd.finish()]);
+                self.frames += 1;
+                images.sort_by_key(|(view, _)| self.windows[view.id].period);
+                // Count the presentation, but no new paths, ticks or load sample.
+                self.present(images, &held.picture.clone(), held.detail, 0)?;
+                return Ok(None);
+            }
+        }
         let timer = if let Some(adaptive) = &mut self.monitor {
             adaptive.begin(&self.renderer, &mut self.flight.detail)?
         } else {
@@ -573,20 +681,31 @@ impl Player {
         if let Some(query) = &timer {
             query.capture(&mut cmd);
         }
+        if self.options.multi_output()
+            && self.flight.paused
+            && let Some(wall) = &self.wall
+        {
+            // A view keeps the final texture alive after a layout change
+            // drops the intermediate targets. A mirror needs just one.
+            let held = self.held.get_or_insert_with(|| HeldFrame {
+                wall: wall.clone(),
+                pixels: vec![None; if mirror { 1 } else { wall.views.len() }],
+                picture: picture.clone(),
+                detail: self.flight.detail,
+            });
+            for view in &views {
+                let id = source(view);
+                held.pixels[id] = Some(gpu.output(id).view.clone());
+            }
+        }
         for (view, image) in &images {
-            let target = image.texture.create_view(&Default::default());
-            let source = if self.options.mirror { 0 } else { view.id };
-            let viewport = self
-                .options
-                .mirror
-                .then(|| crate::wall::contain([view.rect[2], view.rect[3]], view.size));
-            self.windows[view.id].blit.copy_into(
-                &gpu.device,
-                &mut cmd,
-                &gpu.output(source).view,
-                &target,
-                viewport,
-            );
+            let id = source(view);
+            let pixels = self
+                .held
+                .as_ref()
+                .and_then(|held| held.pixels[id].as_ref())
+                .unwrap_or_else(|| &gpu.output(id).view);
+            self.windows[view.id].copy(&gpu.device, &mut cmd, pixels, image, *view, mirror);
         }
         if desktop::cancelled(&self.options) {
             return Ok(None);
@@ -614,52 +733,7 @@ impl Player {
         }
         self.frames += 1;
         images.sort_by_key(|(view, _)| self.windows[view.id].period);
-        for (view, image) in images {
-            if desktop::cancelled(&self.options) {
-                return Ok(None);
-            }
-            let peer = &mut self.windows[view.id];
-            let id = Frame {
-                panel: view.id,
-                frame: peer.frames + 1,
-                submission: self.frames,
-            };
-            if let Some(feedback) = &self.feedback {
-                feedback.watch(&peer.window, id)?;
-            }
-            peer.window.pre_present_notify();
-            gpu.queue.present(image);
-            let now = Instant::now();
-            peer.frames = id.frame;
-            if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
-                eprintln!(
-                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",
-                    view.id,
-                    peer.frames,
-                    self.flight.time(elapsed),
-                    plan.paths,
-                    ms(now - peer.last.unwrap_or(now)),
-                    ms(now - self.start),
-                    ms(peer.period),
-                    self.options.flock,
-                    self.flight.steering_tick()
-                );
-            }
-            if let Some(log) = &mut self.timings {
-                let time = Timing {
-                    world_s: self.flight.time(elapsed),
-                    elapsed: now - self.start,
-                    interval: now - peer.last.unwrap_or(now),
-                    size: view.size,
-                    paths: plan.paths,
-                };
-                log.record(id, time, format_args!("{detail:?}"))?;
-            }
-            if self.options.bookmarks.is_some() {
-                peer.picture = Some((picture.clone(), detail));
-            }
-            peer.last = Some(now);
-        }
+        self.present(images, &picture, detail, plan.paths)?;
         Ok(Some(scene))
     }
 
@@ -737,6 +811,7 @@ impl ApplicationHandler for Player {
             return;
         }
         self.active = false;
+        self.held = None;
         if let Some(audio) = &self.audio {
             audio.silence();
         }
@@ -839,6 +914,7 @@ impl ApplicationHandler for Player {
                 } else if let Some(k) = key
                     && self.flight.handle(k)
                 {
+                    self.held = None;
                     if let Some(season) = &mut self.season
                         && let Err(error) = season.controls(self.flight.paused, self.flight.speed())
                     {

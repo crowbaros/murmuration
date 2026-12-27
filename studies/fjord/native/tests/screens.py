@@ -69,7 +69,8 @@ def exercise(binary, pack, root, env):
     left, right = "HEADLESS-1", "HEADLESS-2"
     sway(f"output {left} mode 1024x576@60Hz scale 1 pos 0 0")
     sway(f"output {right} mode 1024x768@75Hz scale 1 pos 1024 0")
-    with watch("mirror", "--mirror", "--size", "1024x576") as log:
+    held = root / "held.csv"
+    with watch("mirror", "--mirror", "--size", "1024x576", "--timings", held) as log:
         wait(lambda: "panel=1 frame=1 " in log.read_text(), "second view")
         wait(lambda: any(screen(left)[2]), "empty mirrored flight")
         w, h, picture = screen(left)
@@ -114,6 +115,23 @@ def exercise(binary, pack, root, env):
             "the returning display changed the composition",
         )
         assert screen(left)[2] == next_picture
+        key("c")
+        wait(
+            lambda: screen(left)[2] != next_picture,
+            "camera change reused the old picture",
+        )
+        from_shore = screen(left)[2]
+        wait(
+            lambda: screen(right)[2] == border + from_shore + border,
+            "new camera did not reach the returned mirror",
+        )
+    with held.open() as src:
+        rows = list(csv.DictReader(src))
+    renders = {r["submission"] for r in rows if int(r["paths"]) != 0}
+    assert len(renders) == 3, (
+        "render only at launch, seek and camera change while paused"
+    )
+    assert any(r["paths"] == "0" for r in rows), "no paused picture reuse"
     print("Both views share the full film through seek, portrait rotation and hotplug")
 
     timings = root / "mirrored.csv"
@@ -148,6 +166,23 @@ def exercise(binary, pack, root, env):
             )
 
         wait(bars, "automatic mirror lost its side bars or highlight limit")
+        # The film size can change without a key press. A stale 4:3 copy
+        # will leave side bars on the remaining 16:9 screen.
+        sway(f"output {right} disable")
+
+        def wide():
+            w, h, pixels = screen(left)
+            edge = (h // 2) * w * 3
+            return (
+                "wall=1024x576" in log.read_text()
+                and any(pixels[edge : edge + 3])
+                and any(pixels[edge - 3 : edge])
+            )
+
+        wait(wide, "automatic mirror retained the removed film size")
+        sway(f"output {right} enable")
+        wait(bars, "automatic mirror did not recover the larger film")
+        sway('[app_id="murmuration"] focus')
         key("space")
         wait(
             lambda: all(f"panel={i} frame=60 " in log.read_text() for i in (0, 1)),
@@ -230,6 +265,11 @@ def exercise(binary, pack, root, env):
     assert {r["panel"] for r in rows} == {"0"}
     assert all((int(r["width"]), int(r["height"])) == (1024, 576) for r in rows)
     assert all(name not in log.read_text() for name in (left, right))
+    for second in (383600, 383630):
+        shots = [
+            row for row in rows if float(row["world_s"]) == second and int(row["paths"]) > 0
+        ]
+        assert len(shots) == 1, "a dark screen or hotplug redrew the paused panorama"
     print(
         "Only selected views render. The rest stay black through layout changes and hotplug"
     )

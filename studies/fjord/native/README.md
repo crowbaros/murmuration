@@ -382,6 +382,8 @@ With `--fullscreen`, the compositor chooses the display for one window. If the d
 
 `--mirror` shows one complete composition on each output. Try `./fjord watch --mirror --size 1920x1080 --moment 383600 --flock 2048 --natural`. Every screen shows the full 16∶9 picture with black bars where needed. Omit `--size` to use the screen with the most pixels, preferring the wider one in a tie. The player updates that choice when the screens change. Screens ready together share a single render. Different refresh rates can present the flight at different instants.
 
+While paused, the player holds each panorama view or the single mirrored picture. It copies those pixels to returning screens when the composition still fits. These copies have zero paths in `--timings`. Changing the panorama layout, automatic film size or camera draws a new picture.
+
 Use `--show-on` with `--span` or `--mirror` to leave some outputs dark. For example, `./fjord watch --span --show-on DP-1,DP-2` composes the panorama on the two named outputs. Substitute the Wayland names from your compositor. The names are local launch arguments and never enter a shared scene. Without a list every output participates.
 
 Unselected outputs get a black fullscreen picture. They stay out of the panorama, rendering loop and sound mix. Connecting another display leaves it dark unless its name is on the list. If none of the selected displays is present at launch, playback cannot start. If the last one leaves during a visit, drawing and sound stop until a selected display returns. **Esc** still works on a dark display. The desktop controls display sleep and locking. Black windows offer no protection against exposure of the desktop during layout changes.
