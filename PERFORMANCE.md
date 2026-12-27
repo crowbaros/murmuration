@@ -32,6 +32,8 @@ The [Waterfall trials](studies/fjord/trial/2026-12-21-waterfall/README.md) measu
 
 In [two more twenty-minute visits](studies/fjord/trial/2026-12-27-shore/README.md) on one virtual 4K60 screen, 99.44% of scheduled intervals and 98.68% with spectacles off fell within 20.83 ms. Both used 2,048 steering birds on an active desktop. In the second visit, 344 of 358 hitches came in a minute and a half. Detail fell to Low and the cap briefly reached 30 fps. System CPU pressure also rose in this stretch. Compare the same sections of both visits before attributing a stall to a reveal.
 
+The [four settings at 4K](studies/fjord/trial/2026-12-27-profiles/README.md) crossed 1,024 and 2,048 steering birds with 30 and 60 fps caps on the same active desktop. With logs in memory, Eco used 6.82 Wh above the graphics board baseline in twenty minutes and Balanced used 13.73 Wh. They presented 99.91% and 98.54% of intervals within their respective allowances. In a separate disk run, 99.96% of intervals fell within budget despite a 13.67-second stall. Compare individual hitches, time beyond the allowance and the log destination alongside the percentage. Power ceilings remain open.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

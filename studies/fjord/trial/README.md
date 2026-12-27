@@ -117,6 +117,8 @@ If a stall interrupts the one-second process or power readings, keep that visit 
 
 The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.
 
+Compare [Eco and Balanced at 4K](2026-12-27-profiles/README.md) with the two settings that change just the frame cap or the flock size. The archived measurements include three five-minute repeats and twenty minutes for each combination. Use the [individual hitches](2026-12-27-profiles/hitches.csv) and [minute totals](2026-12-27-profiles/minutes.csv) to see how much time a single long delay can take.
+
 The [27 December playback record](2026-12-27-shore/README.md) compares two such twenty-minute visits on one virtual 4K screen. Rebuild the presentation, motion and power tables from the archived readings or compare the same thirty seconds around each of six scheduled events with spectacles on and off.
 
 ### Watch twenty minutes from either camera

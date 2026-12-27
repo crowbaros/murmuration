@@ -1,0 +1,9 @@
+visit,ambient_out_of_slot,ambient_max_lag_s,sensors_out_of_slot,sensors_max_lag_s,process_out_of_slot,process_max_lag_s
+again-balanced-1024-long,0,0.027,5,3.4305,5,3.40487
+again-eco-2048-long,0,0.034,0,0.1727,0,0.01788
+first-balanced,0,0.0296,12,10.0296,12,10.00224
+first-balanced-1024,0,0.0626,10,9.9682,10,9.93203
+first-balanced-1024-long,0,0.0319,22,14.4345,22,14.4047
+first-eco,0,0.0469,0,0.0543,0,0.00081
+first-eco-2048,0,0.0499,0,0.1982,0,0.00285
+first-eco-2048-long,0,0.0347,0,0.3388,0,0.00641
