@@ -28,6 +28,71 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_a_returned_frame_only_changes_the_camera_time_light_and_pace(self):
+        source = Scene(
+            light="Last light",
+            weather="Cycle",
+            weather_minute=240,
+            speed=37,
+            soft_light=True,
+            audio=True,
+            display="Mirror",
+            show_on=("panel",),
+        )
+        frame = {
+            "mark": "0:09:02",
+            "fixed": True,
+            "dim": True,
+            "speed": 25,
+            "framing": [125, 60, 50],
+        }
+        report = b"ready\nsnapshot=" + json.dumps(frame).encode() + b"\n"
+        visit = source.picture_scene(report)
+        self.assertEqual(
+            visit,
+            replace(
+                source, mark="0:09:02", fixed=True, dim=True, speed=25, framing=Framing(125, 60, 50)
+            ),
+        )
+        self.assertNotIn("panel", " ".join(visit.opening()))
+        self.assertNotIn("--audio", visit.opening())
+        self.assertEqual(value(visit.opening(), "--weather-minute"), "240")
+        self.assertEqual(source.weather_minute, 240)
+        self.assertFalse(source.fixed)
+        self.assertTrue(source.can_mark_picture)
+        for item in [
+            Scene(),
+            Scene(light="Calendar", weather="Fair"),
+            Scene(light="Calendar", custom_time=60, weather="Fair", location=(62, -6)),
+            Scene(light="Automatic", weather="Changing"),
+            Scene(light="Last light", weather="Persistent"),
+            Scene(gentle=True, spectacles="The Stillness", weather="Rain"),
+        ]:
+            self.assertFalse(item.can_mark_picture)
+            self.assertIsNone(item.picture_scene(report))
+        self.assertTrue(Scene(spectacles="The Stillness", weather="Rain").can_mark_picture)
+        for raw in [b"", b"snapshot=broken\n", report[:-1], report + report, b"snapshot=[]\n"]:
+            self.assertIsNone(source.picture_scene(raw))
+        for values in [
+            {"mark": "20:00:01"},
+            {"mark": "1"},
+            {"mark": None},
+            {"fixed": 1},
+            {"speed": 38},
+            {"speed": True},
+            {"dim": "false"},
+            {"fixed": False},
+            {"framing": [210, 1, 2]},
+            {"framing": [120]},
+            {"framing": {}},
+            {"weather": "Fair"},
+            {"seed": 9},
+            {"position": [0, 0]},
+            {"moment_s": "3300"},
+        ]:
+            bad = b"snapshot=" + json.dumps(frame | values).encode() + b"\n"
+            self.assertIsNone(source.picture_scene(bad), values)
+
     def test_only_sharing_carries_the_time_mark(self):
         scene = Scene(
             light="Last light",

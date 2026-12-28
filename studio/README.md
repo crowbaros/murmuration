@@ -16,7 +16,7 @@ For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.p
 
 ## Watch from a picture
 
-Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow beside **Watch** and choose **Watch from…**. The time starts at the illustration. Choose **Open paused** to find the birds at the turn. Press **C** to see the same wingbeat from shore. Tap `.` to advance one frame. **Space** lets the birds fly on. **F12** returns with a [picture](#keep-a-picture-while-watching). **Esc** returns empty-handed.
+Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow beside **Watch** and choose **Watch from…**. The time starts at the illustration. Choose **Open paused** to find the birds at the turn. Press **C** to see the same wingbeat from shore. Tap `.` to advance one frame. **Space** lets the birds fly on. **F12** returns with a [picture](#keep-a-picture-while-watching). If you’re still stepping through the turn, [open the time](#use-the-time-of-a-picture) beside it to start a clip. **Esc** returns empty-handed.
 
 For a later turn, choose **Long evening** with **Spectacles → None**. Press **Ctrl+T** and enter `17:40:09`. The last two digits count frames from 00 to 29 in each world second. **↑** and **↓** change the time by one frame. You can also enter seconds or minutes and seconds, just as for a [still or clip](#save-a-still-or-a-clip). Slowing the flight changes how fast it plays after you press Space.
 
@@ -186,6 +186,20 @@ To frame a detail, press **Space**. Use **Page Up** to zoom in, **Page Down** to
 
 In **Panorama**, focus the screen you want to keep. **Mirror** saves the latest shared picture without black bars. An unchecked screen ignores F12. The PNG keeps the detail and highlight limit you saw. It contains only the artwork. Studio holds the preview in a private temporary file until you save or discard it.
 
+### Use the time of a picture
+
+Choose **After rain**, press **Ctrl+T**, enter `0:09:01` and choose **Open paused**. Tap `.` once, let the bird move and press **F12**. The time beside **1:1** now reads `0:09:02`. Open the time menu to use that wingbeat.
+
+- **Save scene…** (**Ctrl+Shift+S**) keeps the opening, weather, camera, pace and [time mark](#share-an-opening) in a small JSON file.
+- **Record clip…** (**Ctrl+R**) starts the clip there. Use **Preview first frame** to check the shot.
+- **Render still…** (**Ctrl+S**) lets you choose a different picture size or camera.
+
+These choices leave the original picture open. **Save As…** at the top keeps the exact PNG. A scene describes the whole flight, even if you took the picture from one panel of a panorama. Your main Studio controls stay as you left them.
+
+The time menu appears for a [replayable start](../studies/fjord/native/README.md#return-the-time-with-a-picture) through 20:00. Start paused with a chosen light and weather or a directed spectacle with chosen weather. For a zoom, use **C** to switch to a fixed, unframed view first. **Home** clears a temporary zoom. You can change cameras, dim the light, adjust speed and step forward while paused. The time must fall on a whole frame or millisecond.
+
+After you resume, seek, change the flight’s direction or switch Gentle or Natural, F12 keeps the picture alone. The same applies to Persistent weather, the live clock and private sky positions.
+
 ## Save a still or a clip
 
 Choose **Save still** (**Ctrl+S**) for a PNG. Choose **Record clip** (**Ctrl+R**) for 1 to 30 seconds of silent video at 30 fps. MP4 export needs FFmpeg with the libx264 encoder on PATH. The player renders only the artwork, even if sound is on or another window covers the desktop.
@@ -238,7 +252,7 @@ Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle
 
 Build the player and Studio together for the [weather guide](#return-after-rain). The earlier [standalone build](../studies/fjord/native/evidence/pair/2026-12-28-light.json) supports holding a flock and softening changes in light. See the [comparison with the Void build](../studies/fjord/native/evidence/pair/2026-12-28-light-void.md) for the gallery, playback and camera checks. The [earlier capture study](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) gives the launch and timing for the turn at 17:40.3.
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, later previews with `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, paused starts with `--from-launch`, single steps at 30 frames per world second and scene marks. It then asks the player to replay each included scene.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, later previews with `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, paused starts with `--from-launch`, single steps at 30 frames per world second, scene marks and `--snapshot-mark`. It then asks the player to replay each included scene.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
@@ -259,6 +273,7 @@ Run `python3 -B -m unittest` here for scene, picture, argument and quality tests
 To include the native Vulkan player, set `PLAYER` and `PACK` as above and run the following command with grim, FFmpeg, libx264 and ffprobe available.
 
 - **Playback.** Mirror the flight on a private Wayland desktop with one screen black and dismiss it from that screen. Compare an F12 picture with the focused panel at fractional scale. Check panoramic playback with a private sound sink, Escape and a weather checkpoint. In the idle preview F12 must return silently without a picture or a change to the next Watch.
+- **Picture menu.** Step once after changing the weather, framing, light and speed. Save the scene, open it at its mark and compare the returned PNG with both export previews. Save a one-second clip and the still, then inspect the original at 1:1.
 - **Watch from.** Change the time and front for one flight. Check the cursor and selection at 320 × 360. Cancel the approach to 20:00. Open After rain from shore at `0:09:01` and 37% speed. Compare the first picture and F12 with a full-size still.
 - **Weather.** Switch from Cloudburst to After rain in a clip preview. Check that the first player exits, the second records the new weather and Watch keeps its original minute. Compare all 30 frames with a separate replay. Reopen the six gallery visits while keeping a private checkpoint untouched.
 - **Stills.** Use **Ctrl+S** and type `0` and `19.5` for **Last light**. Compare each saved 1080p PNG with continuous flight from both cameras, with 2,048 steering birds and with Live flock off. Only the file chooser is replaced in this comparison. Check an Eclipse still against a direct render.

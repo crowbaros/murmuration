@@ -17,6 +17,7 @@ OPTIONS = [
     "--idle",
     "--ready",
     "--snapshot",
+    "--snapshot-mark",
     "--stop-after",
     "--ignore-pointer-motion",
     "--follow-power",
@@ -119,6 +120,7 @@ class ReviewFolder(unittest.TestCase):
         for info, reason in (
             ({**INFO, "options": [i for i in OPTIONS if i != "--stop-after"]}, "idle preview"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--snapshot"]}, "F12"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--snapshot-mark"]}, "paused picture"),
             ({**INFO, "max_lead_seconds": 120}, "twenty"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--from-launch"]}, "twenty"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--follow-power"]}, "power"),

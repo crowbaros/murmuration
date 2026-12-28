@@ -310,6 +310,44 @@ class Scene:
             return replace(self, light="Custom", custom_time=self.automatic_time())
         return self
 
+    @property
+    def can_mark_picture(self):
+        return (
+            self.weather in FRONTS
+            and not self.needs_opening_light
+            and self.location is None
+            and (self.light != "Calendar" or self.custom_time is not None)
+        )
+
+    def picture_scene(self, diagnostics):
+        """A missing or invalid time report must never cost someone the PNG."""
+        if not self.can_mark_picture:
+            return None
+        reports = re.findall(rb"(?m)^snapshot=(.*)\n", diagnostics)
+        if len(reports) != 1 or len(reports[0]) > 256:
+            return None
+        try:
+            data = json.loads(reports[0])
+            if (
+                not isinstance(data, dict)
+                or set(data) != {"mark", "fixed", "framing", "dim", "speed"}
+                or not isinstance(data["mark"], str)
+                or not isinstance(data["fixed"], bool)
+                or not isinstance(data["dim"], bool)
+                or type(data["speed"]) is not int
+                or data["speed"] > self.speed
+                or (self.gentle and not data["fixed"])
+            ):
+                return None
+            crop = data.pop("framing")
+            if crop is not None and not isinstance(crop, list):
+                return None
+            scene = replace(self, framing=Framing(*crop) if crop is not None else None, **data)
+            scene.opening()
+            return scene
+        except (ValueError, TypeError):
+            return None
+
     def arguments(self, *, capture=False):
         if not 0 <= self.seed < 2**32 or self.flock not in FLOCKS:
             raise ValueError("Invalid seed or flock size")

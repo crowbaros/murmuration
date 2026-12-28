@@ -39,7 +39,12 @@ your saved weather alone.
 In Watch from, choose Save scene to include the selected time in
 a small JSON file. Opening that file lets you edit the time before
 you choose Open paused. Escape returns to the opening.
-Try ./Studio moments/after-rain.json and step through the turn.
+Try ./Studio moments/after-rain.json and choose Open paused.
+Tap period once, then press F12. Open the 0:09:02 menu beside 1:1
+to save a scene, record a clip or render a still at that moment.
+Save As above the picture keeps the original PNG.
+The time menu needs a repeatable paused flight. It goes away
+after you resume. The picture remains available.
 In moments/ you can also try last-light.json above the water,
 still.json inside The Stillness and long-evening.json for a crossing
 at 17:40:09 with spectacles off. A late start can take several minutes.
@@ -166,6 +171,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player with idle preview support")
     if "--snapshot" not in options:
         raise ValueError("Studio needs a Fjord player with F12 snapshot support")
+    if "--snapshot-mark" not in options:
+        raise ValueError("Studio needs a Fjord player that can mark a paused picture")
     if "--follow-power" not in options:
         raise ValueError("Studio needs a Fjord player that follows power changes")
     if "--from-launch" not in options or info["max_lead_seconds"] < MAX_OFFSET:

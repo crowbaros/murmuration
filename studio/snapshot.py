@@ -371,7 +371,7 @@ class Photograph(Gtk.Widget):
 
 
 class SnapshotDialog(Adw.Dialog):
-    def __init__(self, window, picture, size, request=None, accepted=None):
+    def __init__(self, window, picture, size, request=None, accepted=None, *, moment=None):
         width, height = size
         title = "Save still"
         if request:
@@ -379,6 +379,7 @@ class SnapshotDialog(Adw.Dialog):
         super().__init__(title=title, content_width=680, content_height=474)
         self.clip = bool(request and request.kind == "clip")
         self.accepted = accepted
+        self.moment = moment
         self.window = window
         self.picture = picture
         self.cancel = Gio.Cancellable()
@@ -421,6 +422,10 @@ class SnapshotDialog(Adw.Dialog):
             label="Preparing picture…", wrap=True, xalign=0, hexpand=True, css_classes=["caption"]
         )
         footer.append(self.note)
+        self.when = None
+        if moment:
+            self.when = self.time_menu()
+            footer.append(self.when)
         self.zoom = Gtk.Button(label="1:1", sensitive=False, width_request=54)
         self.zoom.connect("clicked", lambda *_: dialog().inspect())
         footer.append(self.zoom)
@@ -435,6 +440,58 @@ class SnapshotDialog(Adw.Dialog):
         GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
             self.reader(), min(width, 1296), min(height, 768), True, self.cancel, self.ready
         )
+
+    def time_menu(self):
+        menu = Gio.Menu()
+        actions = Gio.SimpleActionGroup()
+        self.shortcuts = {}
+        for kind, label, shortcut in [
+            ("scene", "Save scene…", "<Control><Shift>s"),
+            ("clip", "Record clip…", "<Control>r"),
+            ("still", "Render still…", "<Control>s"),
+        ]:
+            action = Gio.SimpleAction.new(kind, None)
+            action.connect("activate", weak_callback(self.use_time))
+            actions.add_action(action)
+            name = "moment." + kind
+            item = Gio.MenuItem.new(label, name)
+            item.set_attribute_value("accel", GLib.Variant("s", shortcut))
+            menu.append_item(item)
+            _, key, mods = Gtk.accelerator_parse(shortcut)
+            self.shortcuts[key, mods] = name
+        self.insert_action_group("moment", actions)
+        hint = f"Use {self.moment.mark} for a scene, clip or still"
+        button = Gtk.MenuButton(
+            label=self.moment.mark,
+            menu_model=menu,
+            tooltip_text=hint,
+            direction=Gtk.ArrowType.UP,
+            always_show_arrow=True,
+            sensitive=False,
+        )
+        button.update_property([Gtk.AccessibleProperty.LABEL], [hint])
+        return button
+
+    def use_time(self, action, _):
+        if not self.when.get_sensitive() or self.window.busy():
+            return
+        kind = action.get_name()
+        if kind == "scene":
+            self.window.save_scene(self.moment)
+        else:
+            self.window.save(kind, self.moment.mark, scene=self.moment)
+
+    def saved(self, kind):
+        notice = f"Saved {kind}"
+        self.note.remove_css_class("error")
+        self.note.set_text(notice)
+        self.announce(notice, Gtk.AccessibleAnnouncementPriority.MEDIUM)
+        GLib.timeout_add(3000, weak_callback(self.restore_note), notice)
+
+    def restore_note(self, notice):
+        if self.note.get_text() == notice:
+            self.note.set_text(self.caption)
+        return GLib.SOURCE_REMOVE
 
     def reader(self):
         self.picture.seek(0)
@@ -491,6 +548,8 @@ class SnapshotDialog(Adw.Dialog):
         # save in sequence so a second reader can never move the first.
         self.save.set_sensitive(False)
         self.zoom.set_sensitive(False)
+        if self.when:
+            self.when.set_sensitive(False)
         self.note.remove_css_class("error")
         self.note.set_text("Loading detail…")
         try:
@@ -499,6 +558,10 @@ class SnapshotDialog(Adw.Dialog):
             self.retry("Could not load the full picture.")
 
     def key(self, _, key, code, state):
+        if self.when and self.when.get_sensitive():
+            mods = state & Gtk.accelerator_get_default_mod_mask()
+            if name := self.shortcuts.get((Gdk.keyval_to_lower(key), mods)):
+                return self.activate_action(name, None)
         if not self.zoom.get_sensitive() or state & (
             Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK
         ):
@@ -533,6 +596,8 @@ class SnapshotDialog(Adw.Dialog):
         self.save.set_sensitive(False)
         self.discard.set_sensitive(False)
         self.zoom.set_sensitive(False)
+        if self.when:
+            self.when.set_sensitive(False)
         self.set_can_close(False)
         picker = save_dialog("clip", ".mp4") if self.clip else save_dialog("still", ".png")
         picker.save(self.window, self.cancel, self.chosen)
@@ -541,6 +606,8 @@ class SnapshotDialog(Adw.Dialog):
         self.set_can_close(True)
         self.discard.set_sensitive(True)
         self.zoom.set_sensitive(True)
+        if self.when:
+            self.when.set_sensitive(True)
         self.save.set_sensitive(True)
         self.note.set_text(message or self.caption)
         if message:
@@ -604,7 +671,7 @@ class SnapshotDialog(Adw.Dialog):
         finally:
             folder.cleanup()
         self.complete(target)
-        self.window.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))
+        self.window.saved(target, "still" if self.accepted else None)
 
     def complete(self, target):
         self.set_can_close(True)

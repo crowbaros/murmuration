@@ -36,6 +36,19 @@ def choose(window, picker, settings):
     complete(picker, None, request)
 
 
+def fields_in(widget, adw):
+    def entries(widget):
+        if isinstance(widget, adw.PreferencesRow):
+            yield widget.get_title(), widget
+        else:
+            child = widget.get_first_child()
+            while child:
+                yield from entries(child)
+                child = child.get_next_sibling()
+
+    return dict(entries(widget))
+
+
 def viewfinder(window, until):
     window.frame_button.emit("clicked")
     assert window.progress.get_heading() == "Preparing the view…"
@@ -449,6 +462,7 @@ def snapshot_controls(app, studio, options, root, until, real):
         assert parent == window and not cancel.is_cancelled() and not dialog.get_can_close()
         assert not dialog.discard.get_sensitive() and not dialog.save.get_sensitive()
         assert not dialog.zoom.get_sensitive()
+        assert not dialog.when or not dialog.when.get_sensitive()
         if path:
             picker.save_finish.side_effect = None
             picker.save_finish.return_value = Gio.File.new_for_path(str(path))
@@ -490,6 +504,10 @@ def snapshot_controls(app, studio, options, root, until, real):
             with patch.dict(os.environ, RETURN_PICTURE="valid"):
                 window.watch()
         dialog = review()
+        if real.player:
+            assert dialog.moment == replace(initial, mark="0:00:00")
+        else:
+            assert dialog.when is None, "A picture without a time is still a valid PNG"
         inspect_picture(dialog, studio, until)
         if real.player:
             from display_layout import dimensions
@@ -1043,15 +1061,6 @@ def weather_controls(app, studio, options, until, real):
         assert dialog.history.samples and window.process is None
         return dialog
 
-    def controls(widget):
-        if isinstance(widget, studio["Adw"].PreferencesRow):
-            yield widget.get_title(), widget
-        else:
-            child = widget.get_first_child()
-            while child:
-                yield from controls(child)
-                child = child.get_next_sibling()
-
     def dismiss(dialog):
         dialog.close()
         until(lambda: window.get_visible_dialog() is not dialog, 4)
@@ -1122,7 +1131,7 @@ def weather_controls(app, studio, options, until, real):
         # even when the compact editor opens directly on a weather cycle.
         window.record()
         clip = window.get_visible_dialog()
-        fields = dict(controls(clip.controls))
+        fields = fields_in(clip.controls, studio["Adw"])
         until(lambda: clip.preview.get_mapped() and visible(clip.preview), 4)
         bottom = fields["Clip length (s)"]
         _, area = bottom.compute_bounds(clip)
@@ -1140,7 +1149,7 @@ def weather_controls(app, studio, options, until, real):
                 else:
                     window.save(kind)
                 editor = window.get_visible_dialog()
-                rows = dict(controls(editor))
+                rows = fields_in(editor, studio["Adw"])
                 away, front = rows["Time away"], rows["Weather"]
                 assert away.selected == 150
                 front.set_selected(0)
@@ -1163,7 +1172,7 @@ def weather_controls(app, studio, options, until, real):
         if real.player:
             window.record()
             editor = window.get_visible_dialog()
-            rows = dict(controls(editor))
+            rows = fields_in(editor, studio["Adw"])
             rows["Clip length (s)"].set_value(1)
             editor.offset.set_text("0:01:00")
             editor.preview.emit("clicked")
@@ -1850,7 +1859,11 @@ def watch_from_controls(app, studio, options, until, real):
             keys("-k", "Return")
             until(lambda: not window.get_visible_dialog())
             expected = replace(source, weather_minute=150).watch("unused", offset=271 / 30)
-            launch.assert_called_once_with([*expected, "--stop-after", "300"], sky_input=None)
+            launch.assert_called_once_with(
+                [*expected, "--stop-after", "300"],
+                sky_input=None,
+                photo_origin=replace(source, weather_minute=150),
+            )
         assert window.scene() == source and window.opening is opening
         print("Ctrl+T changes one visit's time and weather while keeping the camera and timer")
 
@@ -1915,6 +1928,157 @@ def watch_from_controls(app, studio, options, until, real):
             until(lambda: not window.get_visible_dialog(), 4)
             assert window.scene() == source and window.opening is opening and not state.exists()
             print("Open paused and F12 reproduce frame 271 from shore at 37% speed")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
+def picture_time_controls(app, studio, options, real, root, until):
+    """Use the submitted frame after changing this visit's weather, camera and pace."""
+    from openings import WEATHER
+    from scene import Framing, Scene, command
+
+    Gtk, GLib, Gio = studio["Gtk"], studio["GLib"], studio["Gio"]
+    settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    window = studio["Studio"](app, settings)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+
+    def keys(*actions):
+        proc = subprocess.Popen(["wtype", "-s", "160", "-d", "70", *actions])
+        until(lambda: proc.poll() is not None, 5)
+        assert proc.returncode == 0
+
+    def shortcut(letter):
+        keys("-M", "ctrl", "-k", letter, "-m", "ctrl")
+
+    def share(target=None):
+        picker = Mock()
+        with patch.object(Gtk, "FileDialog", return_value=picker):
+            keys("-M", "ctrl", "-M", "shift", "-k", "s", "-m", "shift", "-m", "ctrl")
+        picker.set_initial_name.assert_called_once_with("Fjord at 0-09-02.json")
+        _, _, complete, request = picker.save.call_args.args
+        assert request[1].scene == expected
+        if target:
+            picker.save_finish.return_value = Gio.File.new_for_path(str(target))
+        else:
+            picker.save_finish.side_effect = GLib.Error.new_literal(
+                Gtk.dialog_error_quark(), "Cancelled", Gtk.DialogError.DISMISSED
+            )
+        complete(picker, None, request)
+        until(lambda: not window.busy() and window.get_visible_dialog() is photo)
+
+    try:
+        window.apply_opening(WEATHER[2].scene, WEATHER[2])
+        window.display_mode.set_selected(3)
+        window.set_speed(37)
+        original = window.scene()
+        expected = replace(
+            original,
+            weather_minute=150,
+            fixed=True,
+            framing=Framing(125, 60, 50),
+            dim=True,
+            speed=25,
+            mark="0:09:02",
+        )
+        window.watch_from("0:09:01")
+        editor = window.get_visible_dialog()
+        editor.away.set_minute(150)
+        with patch.dict(os.environ, RETURN_PICTURE="marked"):
+            editor.begin.emit("clicked")
+        if real.player:
+            from snapshots import decode
+
+            until(lambda: not window.get_visible() and panorama(), 40)
+            subprocess.run(["swaymsg", "-q", "focus output HEADLESS-1"], check=True, timeout=4)
+            keys("-k", "c", "-k", "Page_Up", "-M", "shift", "-k", "Right", "-m", "shift")
+            keys("-k", "d", "-k", "Down", "-k", "period")
+            keys("-k", "F12")
+        until(lambda: not window.process and window.get_visible_dialog(), 15)
+        photo = window.get_visible_dialog()
+        assert isinstance(photo, studio["SnapshotDialog"]) and photo.moment == expected
+        until(lambda: photo.when.get_sensitive() and photo.save.is_focus(), 5)
+        assert photo.when.get_label() == expected.mark
+        png = os.pread(photo.picture.fileno(), 16 << 20, 0)
+        resize(window, until, 320, 360)
+        share()
+        assert window.scene() == original and photo.save.get_sensitive()
+        if real.player:
+            scene = root / "From a picture.json"
+            share(scene)
+            assert Scene.from_opening(scene.read_bytes()) == replace(expected, display="Window")
+            assert photo.note.get_text() == "Saved scene"
+            still = root / "From a picture.png"
+            replay = [
+                "still",
+                "--replay",
+                str(scene),
+                "--at-mark",
+                "--size",
+                "1920x1080",
+                "--output",
+                str(still),
+            ]
+            subprocess.run(command(real.player, real.pack, replay), timeout=60, check=True)
+            assert decode(png) == decode(still.read_bytes())
+        for kind, key in (("clip", "r"), ("still", "s")):
+            shortcut(key)
+            capture = window.get_visible_dialog()
+            until(lambda capture=capture: capture.get_mapped() and capture.get_width() > 0)
+            assert capture.offset.get_text() == expected.mark and capture.fixed
+            assert capture.framing == expected.framing
+            if real.player:
+                if kind == "clip":
+                    fields_in(capture.controls, studio["Adw"])["Clip length (s)"].set_value(1)
+                capture.preview.emit("clicked")
+                until(lambda: not window.process, 60)
+                preview = window.get_visible_dialog()
+                until(preview.save.get_sensitive)
+                assert not preview.when
+                assert decode(os.pread(preview.picture.fileno(), 16 << 20, 0)) == decode(png)
+                path = root / ("Look.mp4" if kind == "clip" else "Look.png")
+                picker = Mock()
+                picker.save_finish.return_value = Gio.File.new_for_path(str(path))
+                with patch.object(Gtk, "FileDialog", return_value=picker):
+                    preview.save.emit("clicked")
+                _, _, complete = picker.save.call_args.args
+                complete(picker, None)
+                until(lambda: not window.busy() and window.get_visible_dialog() is photo, 90)
+                assert photo.note.get_text() == f"Saved {kind}", (kind, photo.note.get_text())
+                if kind == "clip":
+                    check_movie(path)
+                else:
+                    assert decode(path.read_bytes()) == decode(png)
+                continue
+            with patch.object(window, "pick") as pick:
+                capture.save.emit("clicked")
+                request = pick.call_args.args[1]
+            assert request.kind == kind and request.offset == 272 / 30
+            assert request.scene == expected
+            until(lambda: window.get_visible_dialog() is photo)
+        assert window.scene() == original and window.opening is WEATHER[2]
+        assert os.pread(photo.picture.fileno(), len(png), 0) == png
+        keys("-k", "1")
+        until(lambda: photo.preview.centre)
+        before = photo.preview.centre
+        photo.when.popup()
+        until(photo.when.get_popover().get_mapped)
+        keys("-k", "Down", "-k", "Return")
+        nested = window.get_visible_dialog()
+        assert isinstance(nested, studio["CaptureDialog"])
+        assert nested.get_title() == "Record a clip" and nested.offset.get_text() == expected.mark
+        assert photo.preview.centre == before
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is photo)
+        refs = [w.weak_ref() for w in (photo, photo.when, photo.preview)]
+        photo.discard.emit("clicked")
+        until(lambda: photo.picture.closed and not window.get_visible_dialog())
+        photo = None
+        until(lambda: all(ref() is None for ref in refs), 4)
+        print("F12 keeps the new frame, framing and weather for a scene, still and clip")
     finally:
         if window.process:
             window.process.force_exit()
@@ -2539,15 +2703,6 @@ def preview_controls(app, studio, options, root, until, real):
     size = studio["PICTURE_SIZES"][1]
     picker = Mock()
 
-    def rows(widget):
-        if isinstance(widget, studio["Adw"].PreferencesRow):
-            yield widget.get_title(), widget
-        else:
-            child = widget.get_first_child()
-            while child:
-                yield from rows(child)
-                child = child.get_next_sibling()
-
     def save(dialog, path):
         picker.save_finish.return_value = Gio.File.new_for_path(str(path))
         with patch.object(Gtk, "FileDialog", return_value=picker):
@@ -2571,7 +2726,7 @@ def preview_controls(app, studio, options, root, until, real):
             window.save(kind)
             settings = window.get_visible_dialog()
             controls = settings.controls
-            fields = dict(rows(controls))
+            fields = fields_in(controls, studio["Adw"])
             fields["Picture size"].set_selected(1)
             fields["Weather"].set_selected(1)
             offset = settings.offset
@@ -3630,6 +3785,13 @@ elif sys.argv[1] == 'watch' and os.getenv('RETURN_PICTURE'):
     if mode == 'crash':
         sys.stdout.buffer.write(image)
         sys.exit(1)
+    if mode == 'marked':
+        assert '--snapshot-mark' in sys.argv and '--from-launch' in sys.argv
+        assert sys.argv[sys.argv.index('--weather-minute') + 1] == "150"
+        mode = 'valid'
+        print('snap', file=sys.stderr, end="", flush=True)
+        time.sleep(0.04)
+        print('shot={"mark":"0:09:02","fixed":true,"framing":[125,60,50],"speed":25,"dim":true}', file=sys.stderr)
     sys.stdout.buffer.write({'valid': image, 'truncated': image[:24], 'bad': b'broken'}[mode])
 elif '--paused' in sys.argv and '--from-launch' in sys.argv:
     print("lead=0 total=72000\nlea", file=sys.stderr, end="", flush=True)
@@ -3673,6 +3835,7 @@ time.sleep(0.3)
         timer_controls(window, studio, until)
         time_entry_resize(app, studio, options, until)
         watch_from_controls(app, studio, options, until, real)
+        picture_time_controls(app, studio, options, real, root, until)
         marked_controls(app, studio, options, real, root, until)
         comfort_controls(app, studio, options, root, until)
         opening_controls(app, studio, real, root, until)
@@ -3830,7 +3993,7 @@ time.sleep(0.3)
         window.process = failed
         window.progress = spinner = Mock()
         staging = studio["Destination"](settings, path)
-        window.finished(failed, None, ("still", staging, None))
+        window.finished(failed, None, ("still", staging, None, None))
         spinner.force_close.assert_called_once()
         assert not Path(staging.folder.name).exists() and not window.progress
         assert window.get_visible_dialog().get_heading() == "Could not finish"
