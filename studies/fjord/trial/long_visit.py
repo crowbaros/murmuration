@@ -40,8 +40,12 @@ def chapters(name):
 
 
 def metadata(name):
+    return chapter_metadata(chapters(name))
+
+
+def chapter_metadata(entries):
     out = [";FFMETADATA1"]
-    for start, end, title in chapters(name):
+    for start, end, title in entries:
         out.extend(
             [
                 "[CHAPTER]",
@@ -66,14 +70,17 @@ def direction(name, locked):
 
 
 def verify(probe, name):
-    """Require the whole film, with one video and no audio or subtitles."""
+    verify_timeline(probe, FLOCK_TAKES[name].seconds, chapters(name), SIZE)
+
+
+def verify_timeline(probe, seconds, entries, size):
+    """Require one complete 30 fps picture track and no audio or subtitles."""
     streams = [s for s in probe["streams"] if s["codec_type"] != "data"]
     if len(streams) != 1 or streams[0]["codec_type"] != "video":
         raise ValueError("Expected a single silent picture track")
     video = streams[0]
-    seconds = FLOCK_TAKES[name].seconds
     if (
-        (video["width"], video["height"]) != SIZE
+        (video["width"], video["height"]) != size
         or video["codec_name"] != "h264"
         or video.get("pix_fmt") != "yuv420p"
         or video.get("color_range") != "tv"
@@ -103,11 +110,17 @@ def verify(probe, name):
         (float(c["start_time"]), float(c["end_time"]), c["tags"]["title"])
         for c in probe["chapters"]
     ]
-    if actual != chapters(name):
+    if actual != entries:
         raise ValueError("Chapter times or titles changed")
 
 
 def add_chapters(raw, film, name):
+    copy_chapters(["-i", raw], film, chapters(name))
+    verify_file(film, name)
+
+
+def copy_chapters(source, film, entries):
+    """Copy either a single take or a concat input, without a second encode."""
     subprocess.run(
         [
             "ffmpeg",
@@ -115,8 +128,8 @@ def add_chapters(raw, film, name):
             "-loglevel",
             "error",
             "-n",
-            "-i",
-            raw,
+            "-xerror",
+            *source,
             "-f",
             "ffmetadata",
             "-i",
@@ -134,16 +147,21 @@ def add_chapters(raw, film, name):
             "+faststart",
             film,
         ],
-        input=metadata(name).encode(),
+        input=chapter_metadata(entries).encode(),
         check=True,
     )
-    verify_file(film, name)
 
 
 def verify_file(film, name):
+    verify(probe_file(film), name)
+
+
+def probe_file(film):
     probe = subprocess.check_output(
         [
             "ffprobe",
+            "-protocol_whitelist",
+            "file",
             "-v",
             "error",
             "-count_packets",
@@ -151,10 +169,10 @@ def verify_file(film, name):
             "packet=stream_index,pts,duration:stream:chapter:chapter_tags",
             "-of",
             "json",
-            film,
+            film.absolute(),
         ]
     )
-    verify(json.loads(probe), name)
+    return json.loads(probe)
 
 
 def record(player, pack, folder, name, locked):

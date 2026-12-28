@@ -161,6 +161,30 @@ class LongVisitTest(unittest.TestCase):
         ):
             long_visit.add_chapters(movie, Path(folder) / "labelled.mp4", "open")
 
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs FFmpeg"
+    )
+    def test_join_has_a_continuous_clock_and_new_chapter_times(self):
+        films = (
+            Path(__file__).resolve().parents[1]
+            / "native/evidence/flight/2026-12-28-softer"
+        )
+        with TemporaryDirectory(prefix="Two takes ") as tmp:
+            root = Path(tmp)
+            for light in ("original", "soft"):
+                (root / f"{light}.mp4").symlink_to(films / f"eclipse-{light}-shore.mp4")
+            source = root / "takes.txt"
+            source.write_text("file original.mp4\nfile soft.mp4\n")
+            joined = root / "together.mp4"
+            entries = [(0, 10, "Original"), (10, 20, "Softer")]
+            long_visit.copy_chapters(
+                ["-f", "concat", "-safe", "1", "-i", source], joined, entries
+            )
+            probe = long_visit.probe_file(joined)
+            long_visit.verify_timeline(probe, 20, entries, (768, 432))
+            with self.assertRaisesRegex(ValueError, "Chapter"):
+                long_visit.verify_timeline(probe, 20, [], (768, 432))
+
     def test_keep_an_earlier_take_even_when_only_the_scene_remains(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
