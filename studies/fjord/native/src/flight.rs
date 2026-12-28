@@ -225,6 +225,10 @@ impl Flight {
     }
 
     pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
+        self.exposure(options, frame, options.exposure_offset(tap))
+    }
+
+    fn exposure(&self, options: &Options, frame: u32, offset: f64) -> Shot {
         // A live trace already includes the pace of the flight. Apply speed
         // only to elapsed recording time, never twice to a world offset.
         let time = if !options.sample_at.is_empty() {
@@ -248,7 +252,7 @@ impl Flight {
                 // --at can specify a time between ticks. Keep it exact.
                 start + advance / hz
             };
-            origin + (elapsed + speed.rate() * options.exposure_offset(tap))
+            origin + (elapsed + speed.rate() * offset)
         };
         self.frame([self.shot.width, self.shot.height], time)
     }
@@ -279,7 +283,14 @@ impl Flight {
             .map_or(&[], |bank| bank.instances.as_slice())
     }
 
-    pub fn scene(&mut self, world: &World, request: &Shot) -> Result<Scene> {
+    /// The listener follows the near birds, weather and water at the centre
+    /// of the shutter. It must never step the distant steering flock.
+    pub fn listen(&mut self, world: &World, options: &Options, frame: u32) -> Result<Scene> {
+        let picture = self.exposure(options, frame, 0.);
+        self.scenery(world, &picture)
+    }
+
+    fn scenery(&mut self, world: &World, request: &Shot) -> Result<Scene> {
         let world = self.cycle.as_ref().unwrap_or(world);
         let mut scene = world.scene_with_weather(request, self.weather)?;
         if self.soft_light {
@@ -291,7 +302,13 @@ impl Flight {
         if let Some(arrival) = &self.arrival {
             arrival.append(&mut scene);
         }
+        Ok(scene)
+    }
+
+    pub fn scene(&mut self, world: &World, request: &Shot) -> Result<Scene> {
+        let mut scene = self.scenery(world, request)?;
         if let Some(bank) = &mut self.bank {
+            let world = self.cycle.as_ref().unwrap_or(world);
             let origin = bank.origin();
             bank.expose(&mut scene, world, self.weather, self.paused)?;
             if self.mark_origin.is_some() {

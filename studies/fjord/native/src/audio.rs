@@ -1,4 +1,5 @@
 //! One listener for the whole wall. The window thread only publishes scene controls.
+pub mod clip;
 mod synth;
 
 use crate::{options::Options, world::Scene};
@@ -11,7 +12,7 @@ use std::{
 };
 use synth::{Mix, Synth};
 
-const RATE: usize = 48_000;
+pub const RATE: usize = 48_000;
 const BLOCK: Duration = Duration::from_millis(10);
 const FRAMES: usize = RATE * BLOCK.as_millis() as usize / 1000;
 const BYTES: usize = FRAMES * size_of::<[i16; 2]>();

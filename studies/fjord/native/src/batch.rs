@@ -66,7 +66,7 @@ pub fn retake(mut shot: HeldShot) -> Result<()> {
             // SAFETY: glibc's thread-safe allocator hint takes only a padding size.
             unsafe { malloc_trim(0) };
         }
-        eprintln!("shot-clip\nshot-rewind\nshot-forward\nshot-ready");
+        eprintln!("shot-mix\nshot-clip\nshot-rewind\nshot-forward\nshot-ready");
         if !crate::retake::next(&mut shot.options, io::stdin().lock())? {
             return Ok(());
         }
@@ -138,11 +138,6 @@ fn render(
         return Ok(None);
     }
     drop(pack);
-    let mut movie = options
-        .mp4
-        .as_deref()
-        .map(|path| Movie::start(path, options.panel_size.unwrap_or(layout.size), options.fps))
-        .transpose()?;
     let mut shutter = None;
     let highlights = options.highlights.curve();
     let mut load = crate::quality::Load::default();
@@ -155,6 +150,16 @@ fn render(
     if options.sky.is_some() {
         options.moment = Some(flight.shot.moment);
     }
+    let mut movie = if let Some(path) = &options.mp4 {
+        let track = options
+            .clip_mix
+            .map(|levels| crate::audio::clip::track(&mut flight, world, options, levels))
+            .transpose()?;
+        let size = options.panel_size.unwrap_or(layout.size);
+        Some(Movie::start(path, size, options.fps, track)?)
+    } else {
+        None
+    };
     let verbose = options.stats || options.task == Task::Bench;
     if verbose {
         let info = renderer.adapter.get_info();

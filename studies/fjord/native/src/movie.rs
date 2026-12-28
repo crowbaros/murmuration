@@ -1,7 +1,9 @@
-//! Feed FFmpeg the player's own top-first RGBA pictures. No screen or audio input.
+//! Feed FFmpeg the player's own top-first RGBA pictures and optional synthesized track.
 use anyhow::{Context, Result, ensure};
 use std::{
+    fs::File,
     io::Write,
+    os::{fd::AsRawFd, unix::process::CommandExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
 };
@@ -12,7 +14,12 @@ pub struct Movie {
 }
 
 impl Movie {
-    pub fn start(path: &Path, [width, height]: [u32; 2], fps: u32) -> Result<Self> {
+    pub fn start(
+        path: &Path,
+        [width, height]: [u32; 2],
+        fps: u32,
+        track: Option<File>,
+    ) -> Result<Self> {
         // An absolute local filename cannot be an FFmpeg option or protocol.
         let path = std::path::absolute(path)?;
         ensure!(!path.try_exists()?, "choose a new MP4 destination");
@@ -25,8 +32,37 @@ impl Movie {
             .args(["-nostdin", "-loglevel", "error", "-xerror", "-n"])
             .args(["-f", "rawvideo", "-pixel_format", "rgba"])
             .args(["-video_size", &format!("{width}x{height}")])
-            .args(["-framerate", &fps.to_string(), "-i", "pipe:0"])
-            .args(["-map", "0:v:0", "-an", "-map_metadata", "-1"])
+            .args(["-framerate", &fps.to_string(), "-i", "pipe:0"]);
+        if let Some(file) = track {
+            // Keep the input outside the three standard descriptors. Only
+            // the encoder child may inherit it, even during another launch.
+            let sound = rustix::io::fcntl_dupfd_cloexec(file, 3)?;
+            encoder
+                .args([
+                    "-f",
+                    "s16le",
+                    "-ar",
+                    &crate::audio::RATE.to_string(),
+                    "-ac",
+                    "2",
+                ])
+                .args(["-i", &format!("pipe:{}", sound.as_raw_fd())])
+                .args([
+                    "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "160k",
+                ]);
+            // SAFETY: the closure owns the descriptor and only issues
+            // fcntl in the child between fork and exec.
+            unsafe {
+                encoder.pre_exec(move || {
+                    rustix::io::fcntl_setfd(&sound, rustix::io::FdFlags::empty())?;
+                    Ok(())
+                });
+            }
+        } else {
+            encoder.args(["-map", "0:v:0", "-an"]);
+        }
+        encoder
+            .args(["-map_metadata", "-1"])
             .args(["-filter_threads", "2", "-vf", filter])
             .args(["-c:v", "libx264", "-threads", "4", "-crf", "16"])
             .args(["-movflags", "+faststart", "-f", "mp4"])

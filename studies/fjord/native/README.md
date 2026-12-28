@@ -301,11 +301,11 @@ print(json.dumps({"size": "1920x1080", "locked": True, "framing": [160, 60, 70],
 PY
 ```
 
-`--hold-shot` requires a steering flock. Use `--from-launch` for a single-exposure still or a short MP4 preview. For a [paused F12 picture](#return-the-time-with-a-picture), use `--snapshot-mark`. It excludes idle, replay, bookmarks, panel crops, portrait regions and `--sky local`. Use a trusted private pipe. Each line is at most 8 KiB including the newline. Give `size`, `locked` and a new `output`. Optional `framing` uses the usual [fixed view](#frame-a-fixed-view). A PNG leaves the player waiting for another request. A `seconds` field from 1 through 30 records a silent 30 fps MP4 and ends the session.
+`--hold-shot` requires a steering flock. Use `--from-launch` for a single-exposure still or a short MP4 preview. For a [paused F12 picture](#return-the-time-with-a-picture), use `--snapshot-mark`. It excludes idle, replay, bookmarks, panel crops, portrait regions and `--sky local`. Use a trusted private pipe. Each line is at most 8 KiB including the newline. Give `size`, `locked` and a new `output`. Optional `framing` uses the usual [fixed view](#frame-a-fixed-view). A PNG leaves the player waiting for another request. A `seconds` field from 1 through 30 records a 30 fps MP4 and ends the session. To [include sound](#record-the-sound-of-the-fjord), add `"clip_mix": [30,30,100]` to that request. Look for `clip_mix` in `--studio-info` or `shot-mix` on the held pipe first. The next request starts silent again.
 
 To keep steering after a preview, start with `record --hold-shot --from-launch --fps 30 --frames 360 --mp4 preview.mp4` and the same opening choices. Use one exposure and at most 900 frames. Or send `"keep_clip": true` alongside `seconds` on an existing pipe. The player finishes the MP4 and restores the birds to its first exposure. The next request can ask for that picture, a moment in the film or a different view. Use `held_clip` in `--studio-info` before launch or look for `shot-clip` in the reply before asking an existing session to keep a preview.
 
-After each held picture or film the player releases the renderer and pack. It prints `shot-clip`, `shot-rewind`, `shot-forward` and `shot-ready` on separate lines on standard error. Wait for `shot-ready` before sending the next request. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file.
+After each held picture or film the player releases the renderer and pack. It prints `shot-mix`, `shot-clip`, `shot-rewind`, `shot-forward` and `shot-ready` on separate lines on standard error. Wait for `shot-ready` before sending the next request. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file.
 
 The first picture also prepares the shaders for that view. On a driver with Vulkan pipeline caching, [another camera](../trial/README.md#time-a-change-of-camera) can reuse up to 16 MiB of compiled data in the same process. The first wait keeps no Vulkan instance. Once you request another view, the player keeps one instance for the remaining requests. This avoids repeatedly loading the driver, which can exhaust static thread-local storage. The player still releases the device, textures and pack between pictures. On glibc it also asks the allocator to return unused pages. Time each request through `shot-ready` to include that work.
 
@@ -361,6 +361,19 @@ Use `--audio --mix 30,30,100` for the **Flight** preset from [Studio](../../../s
 One stereo stream serves the whole panorama. **Space** pauses the picture and fades the sound over 10 ms. The worker allows up to 120 ms for a visible pause to drain. Dismissal, hiding and a quick resume interrupt the fade. Suspension and loss of the last visible output stop the stream. If Wayland withholds frame callbacks without reporting visibility, sound stops after two frame periods or 250 ms, whichever is longer. Fresh pictures bring it back. The player queues at most 40 ms of sound in its pipe. A stalled reader can resume on the same stream. Device buffering adds its own delay. If the helper is missing or exits, the player continues silently.
 
 `--idle` always stays silent. Only `watch` accepts `--audio`. There is no music, network access, microphone or system audio capture.
+
+### Record the sound of the Fjord
+
+For a short MP4 with the **Flight** mix, use a new file and a local FFmpeg with libx264 and AAC. Add `--locked` with a different filename for the view from shore.
+
+```sh
+./fjord record --cue passage --weather rain --at 5 --from-launch --flock 2048 \
+  --fps 30 --frames 240 --clip-mix 30,30,100 --mp4 Passage.mp4
+```
+
+`--clip-mix` sets water, wind and wings for this recording. Use three whole percentages from 0 to 100, with at least one above zero. Choose up to thirty seconds of video. The [track](src/audio/clip.rs) follows the centre of each exposure at the chosen speed and fades at both ends. The player generates stereo at 48 kHz from the same inlet and nearby birds as the picture. It needs no PipeWire connection.
+
+Recordings without this option stay silent. Idle, raw frames, PNGs and scene files cannot carry a mix. A clip with only wings can be quiet for a long time away from a close pass.
 
 ### Desktop idle session v1
 
@@ -652,7 +665,7 @@ Without `--panel-size`, a capture keeps the original canvas dimensions, includin
 
 The capture path outputs SDR. Recording advances one frame per time step and may take longer than the resulting film. Add `--locked` for a fixed view.
 
-To record twelve seconds of [the saved flight](#share-a-flight) starting at its fifteenth second, use a new local MP4 filename. The [encoder](src/movie.rs) requires FFmpeg with libx264 on PATH. Both output dimensions must be even. The player sends only its own frames and writes a silent H.264 film with BT.709 colour and 4:2:0 sampling. `--stats` reports steering steps during the approach and the number of frames sent to FFmpeg. Wait for a successful exit before using the file. A command-line interruption can leave an unfinished MP4. [Studio](../../../studio/README.md#save-a-still-or-a-clip) handles temporary files and replacement.
+To record twelve seconds of [the saved flight](#share-a-flight) starting at its fifteenth second, use a new local MP4 filename. The [encoder](src/movie.rs) requires FFmpeg with libx264 on PATH. Both output dimensions must be even. The player writes H.264 with BT.709 colour and 4:2:0 sampling. The default film has only a video track. `--stats` reports steering steps during the approach and the number of frames sent to FFmpeg. Wait for a successful exit before using the file. A command-line interruption can leave an unfinished MP4. [Studio](../../../studio/README.md#save-a-still-or-a-clip) handles temporary files and replacement.
 
 ```sh
 ./fjord record --replay Turn.json --from-launch --at 15 --fps 30 --frames 360 \
@@ -827,6 +840,6 @@ Run `python3 tests/returns.py "$player" "$pack"` with the private Wayland prereq
 
 ## Credits
 
-*The Fjord — Water, wind and wings*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [original synthesizer](src/audio/synth.rs) was written with OpenAI GPT-6.3-astra in Codex from the project's [sound direction](../../../ART_DIRECTION.md#sound), [weather](../source/river/weather.mjs) and [flight poses](../source/river/flight.mjs). No recordings or third-party samples were used. The sound is generated during playback. The system supplies `pw-cat` separately.
+*The Fjord — Water, wind and wings*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [original synthesizer](src/audio/synth.rs) was written with OpenAI GPT-6.3-astra in Codex from the project's [sound direction](../../../ART_DIRECTION.md#sound), [weather](../source/river/weather.mjs) and [flight poses](../source/river/flight.mjs). No recordings or third-party samples were used. The sound is generated during playback or an optional clip export. The system supplies `pw-cat` for playback and FFmpeg for recording separately.
 
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. [Scene and Moon credits](../FLIGHT.md#credits), [landscape inputs](../inputs/files.json) and [lunar data](../inputs/lunar.json) apply. The pack includes source records. The Vulkan study adapts the existing Blender exports, procedural shaders and direction with OpenAI GPT-6.3-astra in Codex. No reference portrait is packaged. Code and documentation under [MIT](../../../LICENSE). Dependencies retain their own terms. Review notices before distributing a binary.

@@ -325,9 +325,18 @@ pub struct Options {
         long,
         value_name = "FILE",
         conflicts_with = "output",
-        help = "Encode a silent H.264 recording with local FFmpeg instead of writing raw frames"
+        help = "Encode H.264 with local FFmpeg, silent by default"
     )]
     pub mp4: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "WATER,WIND,WINGS",
+        requires = "mp4",
+        conflicts_with_all = ["idle", "audio"],
+        value_parser = parse_mix,
+        help = "Add synthesized ambience to this MP4 only (0 to 100 per layer, up to 30 seconds)"
+    )]
+    pub clip_mix: Option<[u8; 3]>,
     #[arg(long, help = "Open a borderless fullscreen window")]
     pub fullscreen: bool,
     #[arg(
@@ -481,6 +490,7 @@ impl Options {
             "held_rewind": true,
             "held_snapshot": true,
             "held_clip": true,
+            "clip_mix": true,
             "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
             "paused_back_frames": PAUSED_BACK_FRAMES,
@@ -730,6 +740,17 @@ impl Options {
             );
         }
         let layout = self.layout()?;
+        if let Some(levels) = self.clip_mix {
+            // A held request enters here without going through clap.
+            ensure!(
+                self.mp4.is_some() && !self.idle && self.frames <= 30 * self.fps,
+                "--clip-mix needs a non-idle MP4 of up to 30 seconds"
+            );
+            ensure!(
+                levels != [0; 3] && levels.iter().all(|&level| level <= 100),
+                "choose water, wind and wings from 0 to 100 with at least one above zero"
+            );
+        }
         if let Some(path) = &self.mp4 {
             ensure!(self.task == Task::Record, "--mp4 requires record");
             let size = self.panel_size.unwrap_or(layout.size);
@@ -791,6 +812,72 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clip_mix_is_a_separate_choice_for_one_offline_mp4() {
+        let accepts = |extra: &[&str]| {
+            let args = [
+                "fjord",
+                "record",
+                "--mp4",
+                "film.mp4",
+                "--clip-mix",
+                "70,40,0",
+            ];
+            Options::try_parse_from(args.into_iter().chain(extra.iter().copied()))
+                .is_ok_and(|o| o.check().is_ok())
+        };
+        assert!(accepts(&[]));
+        assert!(accepts(&[
+            "--fps", "30", "--frames", "900", "--speed", "37"
+        ]));
+        assert!(accepts(&[
+            "--fps",
+            "24",
+            "--frames",
+            "24",
+            "--exposures",
+            "4"
+        ]));
+        assert!(!accepts(&["--fps", "30", "--frames", "901"]));
+        for arg in ["--audio", "--idle"] {
+            assert!(!accepts(&[arg]), "{arg}");
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from([
+                    "fjord",
+                    "--desktop-v1",
+                    "--clip-mix",
+                    "10,90,30",
+                    "--mp4",
+                    "film.mp4"
+                ])
+                .is_err()
+        );
+        for bad in ["0,0,0", "3,101,0", "3,4", "0,-1,0", "2,3,4,5"] {
+            assert!(
+                !Options::try_parse_from([
+                    "fjord",
+                    "record",
+                    "--mp4",
+                    "film.mp4",
+                    "--clip-mix",
+                    bad
+                ])
+                .is_ok_and(|o| o.check().is_ok())
+            );
+        }
+        for task in [
+            "record", "watch", "still", "scene", "bench", "track", "inspect",
+        ] {
+            assert!(
+                !Options::try_parse_from(["fjord", task, "--clip-mix", "10,90,30"])
+                    .is_ok_and(|o| o.check().is_ok())
+            );
+        }
+        assert_eq!(Options::studio_info()["clip_mix"], true);
+    }
 
     #[test]
     fn a_time_mark_is_only_for_explicit_scene_work() {

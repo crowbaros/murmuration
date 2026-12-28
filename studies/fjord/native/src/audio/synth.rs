@@ -149,7 +149,12 @@ impl Synth {
 
     pub(super) fn block(&mut self, target: Mix) -> [[i16; 2]; FRAMES] {
         let mut samples = [[0; 2]; FRAMES];
-        for stereo in &mut samples {
+        self.fill(target, &mut samples);
+        samples
+    }
+
+    pub(super) fn fill(&mut self, target: Mix, samples: &mut [[i16; 2]]) {
+        for stereo in samples {
             let breeze = self.noise();
             let feathers = self.noise();
             let wind = self.air.sample(breeze, 0.019, 0.004);
@@ -169,7 +174,6 @@ impl Synth {
                 *sample = (sum.clamp(-0.10, 0.10) * i16::MAX as f32).round() as i16;
             }
         }
-        samples
     }
 }
 

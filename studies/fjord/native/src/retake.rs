@@ -67,6 +67,7 @@ struct View {
     framing: Option<Framing>,
     output: PathBuf,
     seconds: Option<u32>,
+    clip_mix: Option<[u8; 3]>,
     #[serde(default)]
     keep_clip: bool,
     #[serde(default, deserialize_with = "read_time")]
@@ -103,6 +104,8 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
     options.size = Some(parse_size(&view.size)?);
     options.locked = view.locked;
     options.framing = view.framing;
+    // Replace the previous choice even for a still or a silent retake.
+    options.clip_mix = view.clip_mix;
     if let Some(seconds) = view.seconds {
         ensure!((1..=30).contains(&seconds), "choose 1 to 30 seconds");
         // A normal recording still ends the session.
@@ -157,6 +160,39 @@ mod tests {
 
     fn view() -> Value {
         json!({"size":"320x180","locked":true,"framing":[160,60,70],"output":"/picture.png"})
+    }
+
+    #[test]
+    fn clip_mix_requires_a_short_movie_and_never_carries_over() {
+        let mut movie = view();
+        movie["seconds"] = json!(1);
+        movie["keep_clip"] = json!(true);
+        movie["output"] = json!("/take.mp4");
+        let mut audible = movie.clone();
+        audible["clip_mix"] = json!([100, 15, 0]);
+        let send = |o: &mut Options, v: &Value| next(o, format!("{v}\n").as_bytes());
+        let mut o = opening();
+        for following in [movie.clone(), view()] {
+            assert!(send(&mut o, &audible).unwrap());
+            assert_eq!(o.clip_mix, Some([100, 15, 0]));
+            assert!(o.hold_shot && !o.audio && o.mix.is_none());
+            assert!(send(&mut o, &following).unwrap());
+            assert!(o.clip_mix.is_none());
+        }
+        let mut still = view();
+        still["clip_mix"] = json!([10, 20, 30]);
+        assert!(send(&mut opening(), &still).is_err());
+        for levels in [
+            json!([0, 0, 0]),
+            json!([101, 15, 0]),
+            json!([1, -1, 2]),
+            json!([10, 20]),
+            json!([1, true, 0]),
+            json!("10,20,30"),
+        ] {
+            movie["clip_mix"] = levels;
+            assert!(send(&mut opening(), &movie).is_err());
+        }
     }
 
     #[test]
