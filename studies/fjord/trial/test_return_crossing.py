@@ -2,6 +2,8 @@ import json
 import math
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -20,6 +22,84 @@ from return_crossing import (
     sample_flags,
 )
 from separation import handoff
+
+
+class VirtualRates(unittest.TestCase):
+    def test_fractional_rates_survive_capture_and_replay(self):
+        for rates in (
+            [59.94],
+            [59.94, 59.94],
+            [59.94, 119.88],
+            [119.88, 59.94],
+            [60, 119.88],
+        ):
+            with (
+                self.subTest(rates=rates),
+                patch(
+                    "sys.argv",
+                    [
+                        "visit",
+                        "player",
+                        "pack",
+                        "out",
+                        "--measure-only",
+                        "--refresh",
+                        *map(str, rates),
+                    ],
+                ),
+                patch.object(trial, "sha", return_value="known"),
+                patch.object(trial, "capture") as capture,
+            ):
+                trial.main()
+                args = capture.call_args.args[0]
+                self.assertEqual(args.refresh, rates)
+                modes = [
+                    {
+                        "rect": {"x": i * 1920, "y": 0, "width": 1920, "height": 1080},
+                        "scale": 1,
+                        "transform": "normal",
+                        "current_mode": {
+                            "width": 1920,
+                            "height": 1080,
+                            "refresh": round(hz * 1000),
+                        },
+                    }
+                    for i, hz in enumerate(rates)
+                ]
+                visit = {
+                    "flight": trial.FLIGHT,
+                    "cap": trial.CAP,
+                    "warmup": trial.WARMUP,
+                    "seconds": trial.SECONDS,
+                    "refresh": args.refresh,
+                    "panels": [{"mode": mode} for mode in modes],
+                }
+                self.assertEqual(trial.checked_modes(visit), modes)
+                modes[0]["current_mode"]["refresh"] += 1
+                with self.assertRaisesRegex(ValueError, "layout"):
+                    trial.checked_modes(visit)
+
+    def test_unsupported_rates_stop_before_startup(self):
+        for rates in (
+            "59.941 119.88",
+            "nan 120",
+            "120",
+            "119.88 120",
+            "50 100",
+            "60 120 60",
+        ):
+            with (
+                self.subTest(rates=rates),
+                patch(
+                    "sys.argv",
+                    ["visit", "player", "pack", "out", "--refresh", *rates.split()],
+                ),
+                patch.object(trial, "sha", side_effect=AssertionError),
+                redirect_stderr(StringIO()),
+                self.assertRaises(SystemExit) as result,
+            ):
+                trial.main()
+            self.assertEqual(result.exception.code, 2)
 
 
 class CurrentPair(unittest.TestCase):

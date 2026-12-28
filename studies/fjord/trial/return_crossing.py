@@ -155,6 +155,13 @@ def pair_rates(rates):
     )
 
 
+def virtual_rates(hz):
+    """Keep the private compositor on the requested whole or fractional mode."""
+    if not all(rate in (59.94, 60, 119.88, 120) for rate in hz):
+        return False
+    return hz in ([59.94], [60]) or pair_rates([round(rate * 1000) for rate in hz])
+
+
 def active_modes(text):
     from screen_visit import displays
 
@@ -270,8 +277,7 @@ def capture(args, build):
     return trial
 
 
-def analyse(args, trial, *, motion_folder=None):
-    folder = args.output
+def checked_modes(trial):
     modes = [p["mode"] for p in trial["panels"]]
     current = trial.get("current")
     rates = [m["current_mode"]["refresh"] for m in modes]
@@ -284,10 +290,7 @@ def analyse(args, trial, *, motion_folder=None):
         trial["flight"] != FLIGHT
         or (trial["cap"], trial["warmup"], trial["seconds"]) != (CAP, WARMUP, SECONDS)
         or len(modes) not in (1, 2)
-        or (
-            current is None
-            and trial["refresh"] not in ([60], [60, 60], [60, 120], [120, 60])
-        )
+        or (current is None and not virtual_rates(trial["refresh"]))
         or trial["refresh"] != [rate / 1000 for rate in rates]
         or any(
             mode["rect"] != {"x": i * 1920, "y": 0, "width": 1920, "height": 1080}
@@ -299,6 +302,13 @@ def analyse(args, trial, *, motion_folder=None):
         )
     ):
         raise ValueError("Unexpected flight or panel layout")
+    return modes
+
+
+def analyse(args, trial, *, motion_folder=None):
+    folder = args.output
+    current = trial.get("current")
+    modes = checked_modes(trial)
     tracks = presented_tracks(folder, modes, WARMUP, SECONDS)
     if any(
         len(track) != p["presentation"]["presented"]
@@ -421,7 +431,10 @@ def main():
     for key in ("binary", "pack", "output"):
         parser.add_argument(key, type=lambda p: Path(p).resolve())
     parser.add_argument(
-        "--refresh", type=int, nargs="+", help="Hz per output, default 60 120"
+        "--refresh",
+        type=float,
+        nargs="+",
+        help="Hz per output, e.g. 59.94 119.88 (default 60 120)",
     )
     action = parser.add_mutually_exclusive_group()
     parser.add_argument(
@@ -451,8 +464,10 @@ def main():
     if args.replay and args.refresh:
         parser.error("--replay uses the measured panel rates")
     args.refresh = args.refresh or [60, 120]
-    if args.refresh not in ([60], [60, 60], [60, 120], [120, 60]):
-        parser.error("Use 60, 60 60, 60 120 or 120 60 Hz")
+    if not virtual_rates(args.refresh):
+        parser.error(
+            "Use 60, 60 60, 60 120 or 120 60 Hz. Fractional modes are 59.94 and 119.88."
+        )
     if args.strips and args.measure_only:
         parser.error("Use --strips during replay or after a full measurement")
     if args.motion and (not args.replay or args.strips):

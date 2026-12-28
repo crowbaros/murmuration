@@ -466,7 +466,9 @@ python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/outbound" --replay --strips
 python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/reversed" --replay --strips
 ```
 
-Use `--refresh 60 60` for a matched pair or `--refresh 60` for the single-screen pacing control. Use a fresh directory per visit. Without `--measure-only` the survey runs after the player closes. For a comparison, finish all live visits before starting offline work. Keep both CSV logs and the matching player and pack. The replay checks their build digests.
+Use `--refresh 60 60` for a matched pair or `--refresh 60` for the single-screen pacing control. Try `--refresh 59.94 119.88` and `--refresh 119.88 59.94` for the corresponding fractional rates. Either 60 Hz output can use 59.94 Hz, and either 120 Hz output can use 119.88 Hz. The 60 fps cap stays the same. The check requires the compositor to apply the exact requested rates in millihertz. Replay checks those rates again.
+
+Use a fresh directory per visit. Without `--measure-only` the survey runs after the player closes. For a comparison, finish all live visits before starting offline work. Keep both CSV logs and the matching player and pack. The replay checks their build digests.
 
 In `summary.json`, read each panel's `presentation` for what the compositor showed. In `crossing.json`, `world_s_per_s` compares the world clock with elapsed presentation time. An uneven step advances by less than half or more than one and a half 60 fps frames. The pair's `separation` weights gaps by how long the two pictures stayed on screen together.
 
