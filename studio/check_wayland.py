@@ -1560,6 +1560,102 @@ def timer_controls(window, studio, until):
     print("Ctrl+I plays a silent idle preview and leaves the next Watch unchanged")
 
 
+def retake_controls(app, studio, options, root, until, real):
+    """A single export owns the waiting player, even with a chooser in front."""
+    settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    window = studio["Studio"](app, settings)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    original = window.scene()
+    picker = Mock()
+
+    def start():
+        window.save()
+        draft = window.get_visible_dialog()
+        until(lambda: draft.get_mapped() and draft.get_width() > 0)
+        draft.offset.set_text("0:02:01")
+        return draft
+
+    def frame(draft, keep=None):
+        with patch.dict(os.environ, RETAKE="yes"):
+            draft.frame.activate(None)
+        process = window.process
+        assert process and (keep is None or keep == process)
+        until(lambda: not window.process, timeout=90)
+        assert window.held and window.held.process == process
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.finder.get_width() > 0)
+        dialog.apply.emit("clicked")
+        until(lambda: window.get_visible_dialog() == draft)
+        return process
+
+    def choose(draft):
+        with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+            draft.save.emit("clicked")
+        until(lambda: not window.get_visible_dialog())
+        assert window.held and window.picking
+        parent, cancellation, complete, request = picker.save.call_args.args
+        assert parent is window and window.picking == cancellation
+        return complete, request
+
+    def released(process):
+        until(lambda: process.get_identifier() is None)
+        assert process.get_successful()
+
+    try:
+        draft = start()
+        first = frame(draft)
+        draft.sizes.set_selected(1)
+        frame(draft, first)
+        draft.preview.emit("clicked")
+        assert window.process == first
+        until(lambda: not window.process, timeout=90)
+        preview = window.get_visible_dialog()
+        until(preview.save.get_sensitive)
+        image = os.pread(preview.picture.fileno(), os.fstat(preview.picture.fileno()).st_size, 0)
+        preview.discard.emit("clicked")
+        until(lambda: window.get_visible_dialog() == draft)
+        done, request = choose(draft)
+        path = root / "Held picture.png"
+        picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(path))
+        done(picker, None, request)
+        assert window.process == first and window.held is None
+        until(lambda: not window.process, timeout=90)
+        released(first)
+        assert path.read_bytes() == image
+
+        draft = start()
+        previous = frame(draft)
+        draft.offset.set_text("0:02:02")
+        current = frame(draft)
+        assert current != previous
+        released(previous)
+        done, request = choose(draft)
+        window.picking.cancel()
+        done(picker, None, request)
+        released(current)
+        assert not window.held and not window.busy()
+
+        draft = start()
+        process = frame(draft)
+        if not real.player:
+            process.force_exit()
+            until(lambda: process.get_identifier() is None)
+            replacement = frame(draft)
+            assert replacement != process
+            process = replacement
+        draft.close()
+        until(lambda: not window.get_visible_dialog() and window.held is None)
+        released(process)
+        assert window.scene() == original and not list(root.glob(".fjord-*"))
+        print("One approach through resize, preview and save. Changing time or closing releases it")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
 def preview_controls(app, studio, options, root, until, real):
     """Review an actual export without touching the live scene."""
     from display_layout import dimensions
@@ -2513,6 +2609,23 @@ if sys.argv[1] == 'still':
     target = Path(sys.argv[sys.argv.index('--output') + 1])
     size = sys.argv[sys.argv.index('--size') + 1]
     reference = Path.home() / (size + '.png')
+    if os.getenv("RETAKE"):
+        assert "--hold-shot" in sys.argv
+        while True:
+            assert not target.exists()
+            target.write_bytes(reference.read_bytes())
+            print("shot-", end="", file=sys.stderr, flush=True)
+            time.sleep(0.04)
+            print("ready", file=sys.stderr, flush=True)
+            line = sys.stdin.buffer.readline()
+            if not line:
+                sys.exit(0)
+            view = json.loads(line)
+            assert set(view) <= {"size","locked","framing","output"}
+            target = Path(view["output"])
+            size = view["size"]
+            name = "portrait" if size == "1080x1920" else size
+            reference = Path.home() / (name + ".png")
     if result := os.environ.get("EXPORT_PREVIEW"):
         assert size == "1080x1920" and "--from-launch" in sys.argv
         assert sys.argv[sys.argv.index("--at") + 1] == "1.5"
@@ -2603,6 +2716,7 @@ time.sleep(0.3)
         camera_controls(root, window, until)
         picture_controls(app, studio, options, root, until)
         frame_export(app, studio, options, until)
+        retake_controls(app, studio, options, root, until, real)
         preview_controls(app, studio, options, root, until, real)
         speed_controls(window, until)
         highlight_controls(window, until)

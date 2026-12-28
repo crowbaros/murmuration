@@ -162,7 +162,9 @@ Press **Ctrl+F** inside the dialog, or choose **Frame fixed view…** in the cam
 
 Enter seconds (`1060.3`), minutes and seconds (`17:40.3`) or a timecode (`17:40:09`). All three reach the same picture. Use **↑** and **↓** or the **+** and **−** buttons to move by a tenth of a second. In a timecode they move one frame. Frames run from 00 through 29 in each **world** second, even when you slow the flight. The clip length measures time on screen. Ten seconds of film at 25% speed cover 2.5 world seconds.
 
-For a repeatable opening, choose a named light, enter a date or direct a spectacle. The birds steer from the opening to the selected instant before rendering begins. A late start or a dense flock can take time. The viewfinder, full preview and recording each fly the approach.
+For a repeatable opening, choose a named light, enter a date or direct a spectacle. A late start or a dense flock can take time. The birds steer from the opening to the selected instant before rendering begins.
+
+Keep the dialog open to try another camera or picture size at the same instant. Studio [holds the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory so the viewfinder, full preview and recording can share one approach. Changing the time or weather starts a fresh flight. Closing the dialog releases the flock. A private sky position always uses a fresh flight for each render.
 
 Choose **Preview still** or **Preview first frame** to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. The first viewfinder or preview holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
 
@@ -184,7 +186,7 @@ Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in ef
 
 The [standalone player](../studies/fjord/native/evidence/pair/2026-12-27-clock.json) supports captures through 20:00, all twelve openings, nine spectacles, idle preview and automatic power changes. See [Two cameras at 17:40.3](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) for the tested Studio and Void builds and the comparison with continuous flight.
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes and captures through 20:00. Older players can replay every opening and still lack these features.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00 and `--hold-shot`. Older players can replay every opening and still lack these features.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
@@ -204,7 +206,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 
 - **Playback.** Mirror the flight on a private Wayland desktop with one screen black and dismiss it from that screen. Compare an F12 picture with the focused panel at fractional scale. Check panoramic playback with a private sound sink, Escape and a weather checkpoint. In the idle preview F12 must return silently without a picture or a change to the next Watch.
 - **Stills.** Use **Ctrl+S** and type `0` and `19.5` for **Last light**. Compare each saved 1080p PNG with continuous flight from both cameras, with 2,048 steering birds and with Live flock off. Only the file chooser is replaced in this comparison. Check an Eclipse still against a direct render.
-- **Preview and export.** Frame a clip at `7:40:16`, change its shape and switch cameras. Check that cancelling a second framing keeps the first and leaves Watch alone. Cancel a preview on the way to 20:00. Check a portrait preview, stop a blocked encoder and decode a one-second clip. Reopen a scene and check that incompatible files leave the controls unchanged.
+- **Preview and export.** Frame a clip at `7:40:16`, change its shape and switch cameras. Check that cancelling a second framing keeps the first and leaves Watch alone. Use one player through a change of shape, full preview and still export. Check that changing the time or cancelling the file chooser releases it. Cancel a preview on the way to 20:00. Check a portrait preview, stop a blocked encoder and decode a one-second clip. Reopen a scene and check that incompatible files leave the controls unchanged.
 
 ```sh
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"

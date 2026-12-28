@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -112,6 +113,72 @@ def check_long_evening(player, pack, root):
         assert progress[0][0] == b"0" and progress[-1][0] == progress[-1][1]
         assert pixels(picture) == expected, when
         print(f"Still at {when} matches the reference")
+
+
+def check_held_shot(player, pack, root):
+    """Look through three lenses, then check every frame into the real encoder."""
+    source = Scene(light="Last light", weather="Changing", speed=25, season="Winter")
+    fixed = replace(source, fixed=True, framing=Framing(160, 60, 70))
+    offset = 19.5
+    output = root / "another view"
+    output.mkdir()
+    views = (
+        (source.viewfinder(), output / "finder.png", "480x270"),
+        (source, output / "flight.png", "360x640"),
+        (fixed, output / "shore.png", "640x360"),
+    )
+    movie = output / "shore.mp4"
+    raw = output / "encoder.rgba"
+    encoder = output / "ffmpeg"
+    encoder.write_text('#!/bin/sh\ntee "$INPUT" | "$ENCODER" "$@"\n')
+    encoder.chmod(0o700)
+    ffmpeg = shutil.which("ffmpeg")
+    assert ffmpeg
+    env = {
+        **os.environ,
+        "PATH": str(output) + os.pathsep + os.environ["PATH"],
+        "INPUT": str(raw),
+        "ENCODER": ffmpeg,
+    }
+
+    def run(args, **kwargs):
+        return subprocess.run(
+            command(player, pack, args), timeout=240, capture_output=True, check=True, **kwargs
+        )
+
+    first, path, shape = views[0]
+    start = [*first.still(path, offset, size=shape), "--hold-shot"]
+    requests = [scene.retake(path, size) for scene, path, size in views[1:]]
+    requests.append(fixed.retake(movie, "640x360", 1))
+    result = run(start, input=b"".join(requests), env=env)
+    assert result.stdout == b""
+    assert result.stderr.splitlines().count(b"shot-ready") == len(views)
+    assert result.stderr.count(b"lead=0 total=") == 1
+    assert b"recorded=30 total=30\n" in result.stderr
+    for scene, path, shape in views:
+        still = output / "fresh.png"
+        run(scene.still(still, offset, size=shape))
+        assert pixels(still) == pixels(path)
+    direct = fixed.clip(movie, offset, 1, size="640x360")
+    reference = run(direct[:-2]).stdout
+    assert len(reference) == 30 * 640 * 360 * 4
+    assert reference == raw.read_bytes()
+    assert reference[: 640 * 360 * 4] == pixels(views[-1][1])
+    print("Three views and 30 quarter-speed clip frames match after one approach")
+
+    # A path left behind by another task must survive even a valid request.
+    _, existing, dimensions = views[0]
+    previous = existing.read_bytes()
+    test = command(player, pack, [*first.still(output / "new.png", 0), "--hold-shot"])
+    failed = subprocess.run(
+        test,
+        input=source.retake(existing, dimensions),
+        timeout=60,
+        capture_output=True,
+        check=False,
+    )
+    assert failed.returncode and failed.stderr.splitlines().count(b"shot-ready") == 1
+    assert previous == existing.read_bytes()
 
 
 def check_picture_sizes(player, pack, root):
@@ -538,6 +605,7 @@ if __name__ == "__main__":
             check(options.player, options.pack, Path(folder), fixed)
             check_speed(options.player, options.pack, Path(folder), fixed)
         check_picture_sizes(options.player, options.pack, Path(folder))
+        check_held_shot(options.player, options.pack, Path(folder))
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_passage_light(options.player, options.pack)

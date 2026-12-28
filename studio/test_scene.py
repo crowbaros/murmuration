@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -27,6 +28,54 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_only_the_camera_and_shape_can_change_on_a_held_shot(self):
+        source = Scene(light="Last light", weather="Changing", speed=25, audio=True, paused=True)
+        fixed = replace(source, fixed=True, framing=Framing(160, 60, 70))
+        key = source.shot_key(1060.3)
+        self.assertIsNotNone(key)
+        self.assertEqual(key, fixed.shot_key(1060.3))
+        self.assertEqual(key, fixed.viewfinder().shot_key(1060.3))
+        self.assertNotEqual(key, fixed.shot_key(1060.4))
+        for update in (
+            {"weather": "Rain"},
+            {"seed": 42},
+            {"flock": 4096},
+            {"speed": 100},
+            {"spectacles": "None"},
+            {"season": "Winter"},
+            {"dim": True},
+            {"highlights": 65},
+        ):
+            self.assertNotEqual(key, replace(source, **update).shot_key(1060.3))
+        self.assertIsNone(source.shot_key(0))
+        self.assertIsNone(replace(source, flock=0).shot_key(1))
+        self.assertIsNone(replace(source, light="Calendar", location=(0, 0)).shot_key(1))
+        self.assertIsNone(replace(source, light="Automatic").shot_key(1))
+        self.assertIsNone(replace(source, light="Calendar").shot_key(1))
+
+    def test_retake_pipe_only_carries_the_projection_and_new_output(self):
+        scene = Scene(weather="Fair", light="Sunset", gentle=True, framing=Framing(160, 60, 70))
+        movie = Path("A & B\nfjord.mp4").absolute()
+        data = scene.retake(movie, "1920x1080", 8)
+        self.assertTrue(data.endswith(b"\n"))
+        self.assertEqual(data.count(b"\n"), 1)
+        self.assertEqual(
+            json.loads(data),
+            {
+                "output": str(movie),
+                "size": "1920x1080",
+                "locked": True,
+                "framing": [160, 60, 70],
+                "seconds": 8,
+            },
+        )
+        image = Path("frame.png").absolute()
+        self.assertEqual(
+            json.loads(Scene().retake(image, "320x180")),
+            {"output": str(image), "size": "320x180", "locked": False},
+        )
+        self.assertIsNone(scene.retake("a" * 4096, "320x180"))
+
     def test_preview_holds_light_only_for_this_export(self):
         for scene, expected in (
             (Scene(weather="Fair"), 100),

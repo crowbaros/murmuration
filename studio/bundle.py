@@ -57,6 +57,8 @@ For a later crossing, set Spectacles to None and choose Save still.
 Enter 17:40.3 and preview the birds behind the gliding crow.
 Go Back, press Ctrl+F and try Zoom 160%, Across 60%, Down 70%.
 Apply and preview the same crossing beside the waterfall.
+At the same instant, switch cameras or picture sizes in this dialog
+to keep the birds in place. A private sky always flies the approach again.
 Choose any start through 20:00. Use 17:40:09 for steps of one frame
 with the up and down arrows. Each world second has 30 frames.
 Choose Set a timer beside Watch to return to Studio after 20 minutes.
@@ -142,6 +144,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that follows power changes")
     if "--from-launch" not in options or info["max_lead_seconds"] < MAX_OFFSET:
         raise ValueError("Studio needs a Fjord player that can reach twenty minutes")
+    if "--hold-shot" not in options:
+        raise ValueError("Studio needs a Fjord player with held shot support")
 
 
 def add_scenes(output):

@@ -4,7 +4,7 @@
 import argparse
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 
@@ -182,10 +182,23 @@ class Export:
     offset: float = 0
     seconds: int = 0
     size: PictureSize = PICTURE_SIZES[0]
+    session: object | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def shot(self):
+        if self.session is not None and (key := self.scene.shot_key(self.offset)):
+            return self.session, key
+        return None
 
     @property
     def suffix(self):
         return {"still": ".png", "preview": ".png", "scene": ".json", "clip": ".mp4"}[self.kind]
+
+
+@dataclass
+class HeldShot:
+    key: tuple
+    process: Gio.Subprocess
 
 
 @dataclass
@@ -200,6 +213,11 @@ class Destination:
         self.folder = TemporaryDirectory(prefix=f".fjord-{self.request.kind}-", dir=folder)
         suffix = self.request.suffix if self.target else ".png"
         self.output = Path(self.folder.name) / ("Fjord" + suffix)
+
+    @property
+    def dimensions(self):
+        size = self.request.size
+        return size.dimensions if self.target or self.review else size.preview
 
 
 def percentage_scale(title, minimum=0):
@@ -468,6 +486,7 @@ class Studio(Adw.ApplicationWindow):
         )
         self.options = options
         self.process = None
+        self.held = None
         self.progress = None
         self.picking = None
         self.closing = False
@@ -715,6 +734,7 @@ class Studio(Adw.ApplicationWindow):
         self.add_action_key("keys", "F1", self.shortcuts)
         self.add_action_key("close", "<Control>q", self.close)
         self.connect("close-request", self.on_close)
+        self.connect("unrealize", weak_callback(self.release_shot))
         watch.grab_focus()
 
     def on_close(self, *_):
@@ -724,6 +744,7 @@ class Studio(Adw.ApplicationWindow):
         ):
             return True
         self.closing = True
+        self.release_shot()
         if self.picking:
             self.picking.cancel()
             self.picking = None
@@ -731,6 +752,19 @@ class Studio(Adw.ApplicationWindow):
 
     def busy(self):
         return self.closing or self.picking is not None or self.process is not None
+
+    def release_shot(self, *_, session=None):
+        if not self.held:
+            return
+        if session is not None and session is not self.held.key[0]:
+            return
+        process = self.held.process
+        self.held = None
+        try:
+            process.get_stdin_pipe().close(None)
+        except GLib.Error:
+            process.force_exit()
+        process.wait_async(None, None)
 
     def add_action_key(self, name, key, callback):
         action = Gio.SimpleAction.new(name, None)
@@ -774,8 +808,7 @@ class Studio(Adw.ApplicationWindow):
             self.message("Could not prepare the view", str(error))
             return
         try:
-            size = request.size.dimensions if review else request.size.preview
-            args = request.scene.still(dest.output, request.offset, size=size)
+            args = request.scene.still(dest.output, request.offset, size=dest.dimensions)
             sky = request.scene.sky_input()
         except ValueError as error:
             dest.folder.cleanup()
@@ -1250,6 +1283,8 @@ class Studio(Adw.ApplicationWindow):
         group(controls, "", *rows)
         dialog = CaptureDialog(clip, controls, offset, sizes, scene)
         editor = dialog.weak_ref()
+        session = object()
+        cleanup = dialog.connect("closed", lambda *_: self.release_shot(session=session))
 
         def settings():
             if clip:
@@ -1266,6 +1301,7 @@ class Studio(Adw.ApplicationWindow):
                 offset.seconds,
                 int(duration.get_value()) if clip else 0,
                 PICTURE_SIZES[sizes.get_selected()],
+                session,
             )
 
         def prepare():
@@ -1281,7 +1317,11 @@ class Studio(Adw.ApplicationWindow):
         def frame(*_):
             if request := prepare():
                 view = Export(
-                    request.scene.viewfinder(), "preview", request.offset, size=request.size
+                    request.scene.viewfinder(),
+                    "preview",
+                    request.offset,
+                    size=request.size,
+                    session=session,
                 )
                 self.render_frame(view, editor())
 
@@ -1292,11 +1332,15 @@ class Studio(Adw.ApplicationWindow):
 
             def accepted(target):
                 if current := editor():
+                    current.disconnect(cleanup)
                     current.force_close()
-                if clip:
-                    self.export_to(request, target)
-                else:
-                    self.picture_size = request.size
+                try:
+                    if clip:
+                        self.export_to(request, target)
+                    else:
+                        self.picture_size = request.size
+                finally:
+                    self.release_shot(session=session)
 
             self.render_frame(request, review=accepted)
 
@@ -1304,6 +1348,8 @@ class Studio(Adw.ApplicationWindow):
             if offset.seconds is None:
                 return
             request = settings()
+            # The file chooser now owns the held shot until save or cancellation.
+            editor().disconnect(cleanup)
             editor().close()
             self.pick(save_dialog(kind, request.suffix), request)
 
@@ -1319,6 +1365,14 @@ class Studio(Adw.ApplicationWindow):
         picker.save(self, self.picking, self.chosen, (self.picking, settings))
 
     def chosen(self, picker, result, request):
+        _, settings = request
+        try:
+            self.finish_choice(picker, result, request)
+        finally:
+            if settings and settings.session is not None:
+                self.release_shot(session=settings.session)
+
+    def finish_choice(self, picker, result, request):
         cancellation, settings = request
         if cancellation is not self.picking:
             return
@@ -1354,17 +1408,35 @@ class Studio(Adw.ApplicationWindow):
                 args = settings.scene.opening()
             elif settings.kind == "clip":
                 args = settings.scene.clip(
-                    dest.output, settings.offset, settings.seconds, size=settings.size.dimensions
+                    dest.output, settings.offset, settings.seconds, size=dest.dimensions
                 )
             else:
-                args = settings.scene.still(
-                    dest.output, settings.offset, size=settings.size.dimensions
-                )
+                args = settings.scene.still(dest.output, settings.offset, size=dest.dimensions)
         except ValueError as error:
             dest.folder.cleanup()
             self.message("Check the scene", str(error))
             return
         self.launch(args, dest, sky_input=settings.scene.sky_input())
+
+    def start_capture(self, argv, flags, capture):
+        key = capture.request.shot if capture else None
+        if self.held and self.held.key == key and self.held.process.get_identifier() is not None:
+            request = capture.request
+            seconds = request.seconds if capture.target and request.kind == "clip" else None
+            if line := request.scene.retake(capture.output, capture.dimensions, seconds):
+                self.process, self.held = self.held.process, None
+                pipe = self.process.get_stdin_pipe()
+                # The previous ready line acknowledges a drained pipe. Only
+                # one request can be in flight. A final save closes the pipe.
+                pipe.write_all(line, None)
+                if capture.target:
+                    pipe.close(None)
+                return
+        self.release_shot()
+        if key and capture.target is None:
+            argv = [*argv, "--hold-shot"]
+            flags |= Gio.SubprocessFlags.STDIN_PIPE
+        self.process = Gio.Subprocess.new(argv, flags)
 
     def launch(self, args, capture=None, *, sky_input=None):
         if self.busy():
@@ -1379,7 +1451,9 @@ class Studio(Adw.ApplicationWindow):
                 flags |= Gio.SubprocessFlags.STDOUT_PIPE
             if sky_input is not None:
                 flags |= Gio.SubprocessFlags.STDIN_PIPE
-            if args[0] == "watch" and "--idle" in args:
+            if args[0] in ("still", "record"):
+                self.start_capture(argv, flags, capture)
+            elif args[0] == "watch" and "--idle" in args:
                 # Any key dismisses an idle preview, including F12.
                 self.process = Gio.Subprocess.new(
                     [*argv, "--ready"], flags | Gio.SubprocessFlags.STDOUT_SILENCE
@@ -1448,6 +1522,15 @@ class Studio(Adw.ApplicationWindow):
             return
         data = self.diagnostics + chunk
         self.diagnostics = data[-2048:]
+        if (
+            job[0] == "preview"
+            and (key := job[1].request.shot)
+            and not self.cancelled
+            and re.search(rb"(?m)^shot-ready\n", data)
+        ):
+            self.held = HeldShot(key, self.process)
+            self.finished(self.process, None, job, held=True)
+            return
         if job[0] == "watch" and b"Environmental audio unavailable." in data:
             self.sound_failed = True
         if self.progress:
@@ -1487,7 +1570,7 @@ class Studio(Adw.ApplicationWindow):
             self.process.force_exit()
             self.progress = None
 
-    def finished(self, process, result, job):
+    def finished(self, process, result, job, *, held=False):
         kind, capture, picture = job
         self.process = None
         progress, self.progress = self.progress, None
@@ -1498,18 +1581,19 @@ class Studio(Adw.ApplicationWindow):
                 _, stdout, stderr = process.communicate_finish(result)
                 diagnostics = stderr.get_data()
             else:
-                process.wait_finish(result)
+                if not held:
+                    process.wait_finish(result)
                 diagnostics = self.diagnostics
                 if kind == "watch":
                     self.present()
             if self.cancelled:
                 return
-            if not process.get_successful():
+            if not held and not process.get_successful():
                 lines = (diagnostics or b"").decode(errors="replace").splitlines()
                 reason = "\n".join(
                     line
                     for line in lines
-                    if line != "ready"
+                    if line not in ("ready", "shot-ready")
                     and not line.startswith(
                         ("lead=", "recorded=", "frame=", "adapter=", "content=")
                     )
@@ -1559,6 +1643,8 @@ class Studio(Adw.ApplicationWindow):
                     Adw.Toast(title=f"Saved {capture.target.name}", use_markup=False)
                 )
         except (GLib.Error, OSError, ValueError) as error:
+            if held:
+                self.release_shot()
             if not self.cancelled:
                 self.present()
                 self.message("Could not finish", str(error))

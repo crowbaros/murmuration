@@ -413,6 +413,36 @@ class Scene:
         front = "Clearing" if self.weather == "Persistent" else self.weather
         return replace(self, fixed=True, framing=None, weather=front, paused=False, audio=False)
 
+    def shot_key(self, offset):
+        """Only a frozen, non-private opening can lend its flock to another view."""
+        if (
+            not self.flock
+            or not offset
+            or self.location is not None
+            or self.weather == "Persistent"
+        ):
+            return None
+        if self.light == "Calendar" and self.custom_time is None:
+            return None
+        if self.light == "Automatic" and (self.gentle or not SPECTACLES[self.spectacles]):
+            return None
+        return self.viewfinder(), offset
+
+    def retake(self, output, size, seconds=None):
+        """One bounded line on a drained pipe. Longer paths use an ordinary launch."""
+        data = {
+            "output": str(Path(output).absolute()),
+            "size": size,
+            "locked": self.fixed or self.gentle,
+        }
+        if self.framing:
+            view = self.framing
+            data["framing"] = [view.zoom, view.left, view.top]
+        if seconds is not None:
+            data["seconds"] = seconds
+        line = json.dumps(data).encode("ascii") + b"\n"
+        return line if len(line) <= 4096 else None
+
     def capture(self, offset, size=PICTURE_SIZES[0].dimensions):
         if not 0 <= offset <= MAX_OFFSET:
             raise ValueError("Choose an offset from 0 to 1,200 seconds")

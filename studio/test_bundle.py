@@ -20,6 +20,7 @@ OPTIONS = [
     "--ignore-pointer-motion",
     "--follow-power",
     "--from-launch",
+    "--hold-shot",
 ]
 INFO = {"options": OPTIONS, "max_lead_seconds": 1200}
 
@@ -88,6 +89,7 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "max_lead_seconds": 120}, "twenty"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--from-launch"]}, "twenty"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--follow-power"]}, "power"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--hold-shot"]}, "held shot"),
             ({**INFO, "options": " ".join(OPTIONS)}, "invalid"),
             ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
             (None, "invalid"),
