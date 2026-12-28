@@ -376,7 +376,16 @@ def inspect_checkerboard(view, studio, until):
 
 def inspect_picture(dialog, studio, until, *, keyboard=False):
     view = dialog.preview
-    until(lambda: view.get_width() > 0 and dialog.zoom.get_sensitive())
+    # The decoder and the first allocation can both finish before GTK maps
+    # the sheet. Only a mapped picture has a surface for the 1:1 check.
+    until(
+        lambda: (
+            view.get_mapped()
+            and view.get_width() > 0
+            and view.get_height() > 0
+            and dialog.zoom.get_sensitive()
+        )
+    )
     w, h = view.size
     assert dialog.zoom.get_label() == "1:1" and view.centre is None
     area = view.area()
@@ -399,7 +408,7 @@ def inspect_picture(dialog, studio, until, *, keyboard=False):
         with patch.object(studio["Gtk"], "FileDialog") as picker:
             dialog.choose()
             picker.assert_not_called()
-    until(lambda: view.centre and dialog.save.get_sensitive(), timeout=8)
+    until(lambda: view.get_mapped() and view.centre and dialog.save.get_sensitive(), timeout=8)
     assert dialog.zoom.get_label() == "Fit" and dialog.zoom.get_sensitive()
     assert not dialog.note.has_css_class("error")
     assert (view.texture.get_width(), view.texture.get_height()) == (w, h)
