@@ -75,6 +75,8 @@ In the [five- and twenty-minute flights](studies/fjord/trial/2026-12-28-sustaine
 
 With the [portable player at 60 and 120 Hz](studies/fjord/trial/2026-12-28-screens/README.md), both virtual 1080p views met the target in all six five-minute visits. Neither met it in either twenty-minute visit. One long flight ran seven minutes before the first hitch. In the other, 209 of 311 hitches came in the first two minutes. The longest interval across both visits was 250.21 ms.
 
+With [a portrait between two landscapes](studies/fjord/trial/2026-12-28-three/README.md), grouping nearby request periods reduced the mean gap across all three virtual screens in five of six comparisons. The number of late intervals rose from 5,916 to 19,334. The fast portrait held 61.13% of intervals within budget in one moving visit despite presenting 59.9 fps. Keep shared periods limited to pairs.
+
 During the shot, remove and reconnect an output, rotate one, change scale, switch from panorama to independent worlds, mirror and disable an output. Repeat while locking. No old desktop frame may appear. Test host policy with the renderer unavailable.
 
 ## Quality profiles

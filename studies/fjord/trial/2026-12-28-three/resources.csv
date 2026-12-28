@@ -1,0 +1,15 @@
+visit,schedule,camera,cpu_seconds,average_cores,peak_mib
+setup-01,reference,moving,3.4,0.34,833.188
+setup-02,grouped,moving,2.66,0.266,858.164
+visit-01,reference,moving,112.67,0.3756,848.641
+visit-02,grouped,moving,81.38,0.2713,849.914
+visit-03,grouped,moving,84.76,0.2825,842.051
+visit-04,reference,moving,113.32,0.3777,841.016
+visit-05,grouped,fixed,93.52,0.3117,848.652
+visit-06,reference,fixed,107.61,0.3587,835.246
+visit-07,reference,fixed,107.23,0.3574,833.105
+visit-08,grouped,fixed,85.39,0.2846,858.469
+visit-09,reference,moving,124.87,0.4162,851.703
+visit-10,grouped,moving,111.18,0.3706,862.098
+visit-11,grouped,moving,106.41,0.3547,858.004
+visit-12,reference,moving,125.43,0.4181,840.574
