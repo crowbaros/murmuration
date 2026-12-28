@@ -9,10 +9,16 @@ local filenames = {
     'evening-shore.mp4', 'evening-moving.mp4',
 }
 
+local function mark(now)
+    local frame = math.max(0, math.min(35999, math.floor(now * 30 + 0.5)))
+    return string.format('%d:%02d:%02d', math.floor(frame / 1800),
+        math.floor(frame / 30) % 60, frame % 30)
+end
+
 local function describe()
     local camera = current % 2 == 1 and 'From shore' or 'Moving camera'
     local sky = current <= 2 and 'Natural flight' or 'With spectacles'
-    mp.osd_message(sky .. '  ·  ' .. camera .. '  ·  ' .. mp.get_property_osd('time-pos', ''), 1.6)
+    mp.osd_message(sky .. '  ·  ' .. camera .. '  ·  ' .. mark(mp.get_property_number('time-pos', 0)), 1.6)
 end
 
 local function select(index)
@@ -63,11 +69,8 @@ local function editor(launcher, kind)
         for index, track in pairs(views) do
             if track == vid then
                 mp.set_property_bool('pause', true)
-                local frame = math.max(0, math.min(35999, math.floor(now * 30 + 0.5)))
-                local mark = string.format('%d:%02d:%02d', math.floor(frame / 1800),
-                    math.floor(frame / 30) % 60, frame % 30)
                 local scene = filenames[index]:gsub('%.mp4$', '.json')
-                mp.commandv('run', launcher, utils.join_path(folder, scene), '--' .. kind .. '-at', mark)
+                mp.commandv('run', launcher, utils.join_path(folder, scene), '--' .. kind .. '-at', mark(now))
                 return
             end
         end
@@ -108,6 +111,7 @@ mp.register_event('file-loaded', function()
         mp.commandv('quit', 1)
         return
     end
+    mp.add_forced_key_binding('?', 'help', function() mp.osd_message(keys, 6) end)
     mp.osd_message(keys, 3)
 end)
 

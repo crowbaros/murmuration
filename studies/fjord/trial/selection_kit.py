@@ -1,0 +1,248 @@
+"""Keep full Fjord recordings, their two-camera viewers and Studio together."""
+
+import argparse
+import shutil
+import subprocess
+from pathlib import Path
+
+from long_visit import direction, verify_file
+from render_selections import digest
+from selections import HERE, programme
+
+GUIDES = {
+    "weather": """After rain · 2:24
+Press P to pause nine seconds into the first chapter. W takes the
+same frame through storm and clearing. Try C to fly with the birds.
+W works in chapters 1 to 3. Press 4 for the Witness, 5 for the
+waterfall or 6 for the low turn above the spruce.""",
+    "ten": """Ten flights · 2:00
+Try 6 then P to stop at the crossing above the waterfall. Press C
+to follow the same bank in flight. Press 0 for The Last Bird.""",
+    "light": """Light through the flock · eight 20-second films
+Start in softer light. Use E for The Eclipse and P for The Passage.
+Press L to compare the two kinds of light. A pauses at the illustration.""",
+    "evening": """Long evening · four uncut 20-minute films
+The first film holds the camera on shore with spectacles off.
+S switches spectacles. R finds quiet passages and B finds crossings.
+Hold Shift to go back. Try Shift+B from the start for a wingbeat at
+17:40.3. Page Up and Page Down change chapters.""",
+}
+
+HELP = """The Fjord
+
+Start with ./Review or choose a programme below. The films start paused.
+Use Space to play or pause, C to change cameras and I to see the time.
+Press comma or period for a single frame. F goes full screen. Q leaves.
+Press ? to see the keys for the current film.
+
+Enter opens Save still in Studio at the selected frame. Ctrl+R opens
+Record clip. Both pause the film. A new clip can continue past a cut.
+Studio starts from the scene's opening and draws the flight again.
+This can take a minute or more late in a flight. Your comfort settings
+and differences in rendering can change the picture. No file is saved
+until you choose a destination. See Studio/Read me.txt for details.
+
+"""
+
+REQUIREMENTS = """
+These silent 1920 × 1080 films were rendered offline at 30 fps.
+Playback needs Linux, mpv with Lua, ffprobe, Python 3.11+ and GNU
+sha256sum. Studio also needs Wayland, Vulkan and the GTK libraries
+listed in Studio/Read me.txt. The picture alone cannot measure live
+performance. Keep your own captures outside this folder.
+
+Move the whole folder together. Use a trusted copy. Each launch checks
+the tools and selected films for accidental changes. Reading four long
+films can take a few seconds. See each programme's Credits.txt and
+Studio/player/ for sources, the licence and third-party notices.
+"""
+
+EVENING = """The Fjord — Long evening, Murmuration contributors
+Original art under CC BY 4.0 where rights exist.
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/crowbaros/murmuration
+https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits
+
+Four offline Vulkan recordings of the existing Fjord artwork with
+long_visit.py, FFmpeg and libx264. Each camera has the same twenty
+minutes with and without spectacles. The JSON files supply the launch
+settings for Studio. See ../Studio/player/Fjord.json for asset sources.
+OpenAI GPT-6.3-astra in Codex directed the original comparison.
+https://github.com/crowbaros/murmuration/tree/main/studies/fjord/native/evidence/flight/2026-12-27-evening
+"""
+
+START = r"""#!/bin/sh
+set -eu
+base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+usage() { cat "$base/Read me.txt"; }
+if [ "$#" -gt 1 ]; then usage >&2; exit 2; fi
+if [ "$#" -eq 0 ]; then set -- @DEFAULT@; fi
+case "$1" in
+  -h|--help) usage; exit 0 ;;
+  @PROGRAMMES@) choice=$1 ;;
+  *) usage >&2; exit 2 ;;
+esac
+(cd "$base" && sha256sum --quiet --check --strict SHA256SUMS)
+(cd "$base/$choice" && sha256sum --quiet --check --strict SHA256SUMS)
+tools="$base/Tools/studies/fjord/trial"
+studio="$base/Studio/Studio"
+case "$choice" in
+  evening) exec sh "$tools/review_visit" "$base/evening" --studio "$studio" ;;
+  weather|light) set -- "--$choice" ;;
+  ten) set -- ;;
+esac
+exec python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio"
+"""
+
+
+def pins(folder, files):
+    return "".join(
+        f"{digest(path)}  {path.relative_to(folder)}\n"
+        for path in sorted(files)
+        if path.is_file()
+    )
+
+
+def copy(source, target, name):
+    """Choose every path here. A recording never supplies code or a path list."""
+    path = source / name
+    if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+        raise ValueError(f"Expected a regular file for {name}")
+    dest = target / name
+    shutil.copyfile(path, dest)
+    return dest
+
+
+def check_scene(player, path, options):
+    if path.stat().st_size > 8192:
+        raise ValueError(f"Unexpected scene size for {path.name}")
+    data = path.read_bytes()
+    for command in (options, ["scene", "--replay", path]):
+        if subprocess.check_output([player, *command], timeout=30) != data:
+            raise ValueError(f"Scene does not match {path.name}")
+
+
+def add_evening(source, folder, player):
+    for name in ("open", "evening"):
+        for fixed, camera in ((True, "shore"), (False, "moving")):
+            stem = f"{name}-{camera}"
+            path = copy(source, folder, stem + ".json")
+            check_scene(player, path, direction(name, fixed))
+            verify_file(copy(source, folder, stem + ".mp4"), name)
+    (folder / "Credits.txt").write_text(EVENING)
+    (folder / "SHA256SUMS").write_text(pins(folder, folder.iterdir()))
+
+
+def add_selection(key, source, folder, player):
+    title, films = programme(light=key == "light", weather=key == "weather")
+    (folder / "scenes").mkdir()
+    (folder / "pictures").mkdir()
+    for name in ("Fjord.json", "LICENSE"):
+        # Reuse the staged copies. The recording's ledger must agree below.
+        copy(player.parent, folder, name)
+    copy(source, folder, "Credits.txt")
+    for film in films:
+        for cut in film.cuts:
+            name = cut.opening.name
+            path = copy(source, folder, f"scenes/{name}.json")
+            cut.check_scene(path)
+            check_scene(player, path, cut.opening.scene.opening())
+            copy(source, folder, f"pictures/{name}.png")
+        film.check(copy(source, folder, f"{film.name}.mp4"))
+    expected = pins(folder, folder.rglob("*"))
+    ledger = source / "SHA256SUMS"
+    if (
+        ledger.is_symlink()
+        or not ledger.is_file()
+        or ledger.stat().st_size != len(expected)
+        or ledger.read_bytes() != expected.encode()
+    ):
+        raise ValueError(f"Recordings or credits changed for {title}")
+    (folder / "SHA256SUMS").write_text(expected)
+
+
+def add_viewers(output, choices):
+    tools = output / "Tools/studies/fjord/trial"
+    tools.mkdir(parents=True)
+    if "evening" in choices:
+        for name in ("review_visit", "review_visit.lua"):
+            copy(HERE, tools, name)
+    if choices != ["evening"]:
+        for name in (
+            "review_selections.py",
+            "review_selections.lua",
+            "long_visit.py",
+            "shots.py",
+            "selections.py",
+        ):
+            copy(HERE, tools, name)
+        helpers = output / "Tools/studio"
+        helpers.mkdir()
+        for name in ("scene", "display_layout", "openings", "render_openings"):
+            copy(HERE.parents[2] / "studio", helpers, f"{name}.py")
+
+    notes = HELP
+    for key in choices:
+        notes += f"  ./Review {key}\n\n{GUIDES[key]}\n\n"
+    if any(key in choices for key in ("weather", "ten")):
+        notes += (
+            "In the short chaptered films, P pauses at the illustration. Press\n"
+            "a number to choose a chapter, Page Up or Page Down to move one\n"
+            "chapter and R to restart it.\n"
+        )
+    (output / "Read me.txt").write_text(notes + REQUIREMENTS)
+    start = output / "Review"
+    start.write_text(
+        START.replace("@DEFAULT@", choices[0]).replace(
+            "@PROGRAMMES@", "|".join(choices)
+        )
+    )
+    return start
+
+
+def build(record, player, pack, output, **sources):
+    # Import after selections has added the matching Studio to the module path.
+    import bundle
+
+    if set(sources) - GUIDES.keys():
+        raise ValueError("Unknown programme")
+    choices = [key for key in GUIDES if sources.get(key) is not None]
+    if not choices:
+        raise ValueError("Choose at least one programme")
+    output = output.absolute()
+    output.mkdir(mode=0o700)
+    try:
+        studio = output / "Studio"
+        bundle.build(record, player, pack, studio)
+        start = add_viewers(output, choices)
+        # Verify common files and the selected films at launch. Keep the
+        # cost of a short comparison independent of the longer recordings.
+        common = list(output.rglob("*"))
+        for key in choices:
+            folder = output / key
+            folder.mkdir()
+            native = studio / "player/fjord"
+            if key == "evening":
+                add_evening(sources[key], folder, native)
+            else:
+                add_selection(key, sources[key], folder, native)
+            common.append(folder / "SHA256SUMS")
+        (output / "SHA256SUMS").write_text(pins(output, common))
+        start.chmod(0o700)
+    except BaseException:
+        shutil.rmtree(output)
+        raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("record", type=Path, help="trusted native build record")
+    parser.add_argument("player", type=Path)
+    parser.add_argument("pack", type=Path)
+    parser.add_argument("output", type=Path, help="new folder in private storage")
+    for name, guide in GUIDES.items():
+        parser.add_argument(f"--{name}", type=Path, help=guide.splitlines()[0])
+    try:
+        build(**vars(parser.parse_args()))
+    except (OSError, ValueError, subprocess.SubprocessError) as problem:
+        parser.error(str(problem))

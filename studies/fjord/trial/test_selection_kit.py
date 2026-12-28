@@ -1,0 +1,183 @@
+"""Exercise a movable film selection without a display or the large recordings."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import call, patch
+
+import selection_kit as kit
+from selections import SAMPLES, Film, lighting
+
+
+def stage(record, player, pack, folder):
+    native = folder / "player"
+    native.mkdir(parents=True)
+    (native / "fjord").write_bytes(b"player")
+    (native / "Fjord.json").write_bytes(b"manifest")
+    (native / "LICENSE").write_bytes(b"licence")
+    (folder / "Studio").write_text("#!/bin/sh\nexit 1\n")
+    (folder / "Studio").chmod(0o700)
+
+
+class SelectionKit(unittest.TestCase):
+    def setUp(self):
+        space = tempfile.TemporaryDirectory()
+        self.addCleanup(space.cleanup)
+        self.root = Path(space.name)
+        self.output = self.root / "New kit"
+        self.source = self.root / "Light"
+        self.evening = self.root / "Evening"
+        self.evening.mkdir()
+        for name in ("evening", "open"):
+            for camera in ("shore", "moving"):
+                for ext in ("mp4", "json"):
+                    (self.evening / f"{name}-{camera}.{ext}").write_text(name + camera)
+        (self.source / "pictures").mkdir(parents=True)
+        (self.source / "scenes").mkdir()
+        for film in lighting():
+            stem = film.name
+            (self.source / f"{stem}.mp4").write_text(stem)
+            (self.source / f"pictures/{stem}.png").write_text(stem)
+            name = f"{stem}.json"
+            shutil.copyfile(SAMPLES / name, self.source / "scenes" / name)
+        (self.source / "Credits.txt").write_text("Art")
+        (self.source / "Fjord.json").write_bytes(b"manifest")
+        (self.source / "LICENSE").write_bytes(b"licence")
+        sums = kit.pins(self.source, self.source.rglob("*"))
+        (self.source / "SHA256SUMS").write_text(sums)
+        (self.source / "Review").write_text("Never include this")
+
+    def build(self, **names):
+        with patch("bundle.build", stage):
+            kit.build(None, None, None, self.output, **names)
+
+    def test_choose_only_known_programmes_and_a_new_folder(self):
+        with self.assertRaisesRegex(ValueError, "at least"):
+            self.build()
+        with self.assertRaisesRegex(ValueError, "Unknown"):
+            self.build(other=self.source)
+        self.output.mkdir()
+        prior = self.output / "mine"
+        prior.write_text("earlier visit")
+        with self.assertRaises(FileExistsError):
+            self.build(light=self.source)
+        self.assertEqual(prior.read_text(), "earlier visit")
+
+    def test_compare_each_opening_and_replay_with_the_staged_player(self):
+        path = self.evening / "open-moving.json"
+        data = path.read_bytes()
+        for responses in ([b"different"], [data, b"other"]):
+            with (
+                patch("subprocess.check_output", side_effect=responses),
+                self.assertRaisesRegex(ValueError, "open-moving.json"),
+            ):
+                kit.check_scene("fjord", path, ["scene", "--natural"])
+        with patch("subprocess.check_output", return_value=data) as run:
+            kit.check_scene("fjord", path, ["scene", "--natural"])
+            self.assertEqual(
+                run.call_args_list,
+                [
+                    call(["fjord", "scene", "--natural"], timeout=30),
+                    call(["fjord", "scene", "--replay", path], timeout=30),
+                ],
+            )
+
+    def test_reject_bad_timelines_exchanged_scenes_and_unlisted_changes(self):
+        with (
+            patch.object(kit, "check_scene"),
+            patch.object(kit, "verify_file", side_effect=ValueError("bad timeline")),
+            self.assertRaisesRegex(ValueError, "timeline"),
+        ):
+            self.build(evening=self.evening)
+        self.assertFalse(self.output.exists())
+        with patch.object(kit, "check_scene"), patch.object(Film, "check"):
+            (self.source / "Credits.txt").write_text("changed")
+            with self.assertRaisesRegex(ValueError, "credits changed"):
+                self.build(light=self.source)
+            self.assertFalse(self.output.exists())
+            first, second, *_ = lighting()
+            path = self.source / "scenes" / (first.name + ".json")
+            wrong = SAMPLES / (second.name + ".json")
+            shutil.copyfile(wrong, path)
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                self.build(light=self.source)
+            self.assertFalse(self.output.exists())
+            path.unlink()
+            path.symlink_to(wrong)
+            with self.assertRaisesRegex(ValueError, "regular"):
+                self.build(light=self.source)
+            self.assertFalse(self.output.exists())
+            self.assertTrue(path.is_symlink())
+
+    def test_launch_from_another_folder_and_stop_if_selected_files_change(self):
+        with (
+            patch.object(kit, "check_scene") as scenes,
+            patch.object(kit, "verify_file") as visits,
+            patch.object(Film, "check") as takes,
+        ):
+            self.build(evening=self.evening, light=self.source)
+        self.assertEqual(
+            (scenes.call_count, visits.call_count, takes.call_count), (12, 4, 8)
+        )
+        home = self.output.rename(self.root / "A new place #2 & films")
+        self.assertFalse((home / "light/Review").exists())
+        self.assertNotIn(str(self.root), (home / "SHA256SUMS").read_text())
+        for name in ("mpv", "python3"):
+            stub = self.root / name
+            stub.write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$MURMURATION_REVIEW_STUDIO" "$@"\n'
+            )
+            stub.chmod(0o700)
+
+        def run(*args):
+            return subprocess.run(
+                [home / "Review", *args],
+                check=False,
+                cwd=self.root,
+                env={"PATH": str(self.root) + os.pathsep + os.defpath},
+                timeout=5,
+                text=True,
+                capture_output=True,
+            )
+
+        help_text = run("--help").stdout
+        self.assertIn("./Review evening", help_text)
+        self.assertNotIn("./Review weather", help_text)
+        for args in [("weather",), ("--studio",), ("light", "--weather")]:
+            self.assertEqual(run(*args).returncode, 2)
+        self.assertEqual(run().stdout, run("light").stdout)
+        self.assertEqual(
+            run().stdout.splitlines()[-4:],
+            ["--light", str(home / "light"), "--studio", str(home / "Studio/Studio")],
+        )
+        self.assertTrue((home / "Tools/studio/render_openings.py").is_file())
+        (home / "light/Credits.txt").write_text("new credit")
+        self.assertNotEqual(run("light").returncode, 0)
+        # Other films are checked separately.
+        result = run("evening")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[0], str(home / "Studio/Studio"))
+        self.assertEqual(
+            result.stdout.splitlines()[-1], str(home / "evening/open-shore.mp4")
+        )
+        (home / "evening/SHA256SUMS").write_text("")
+        self.assertNotEqual(run("evening").returncode, 0)
+
+    def test_evening_only_checks_the_viewer_and_the_film(self):
+        with patch.object(kit, "check_scene"), patch.object(kit, "verify_file"):
+            self.build(evening=self.evening)
+        tools = self.output / "Tools/studies/fjord/trial"
+        self.assertFalse((tools / "review_selections.py").exists())
+        (tools / "review_visit.lua").write_text("changed")
+        result = subprocess.run(
+            [self.output / "Review"],
+            check=False,
+            env={"PATH": os.defpath},
+            timeout=5,
+            capture_output=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"review_visit.lua", result.stdout)

@@ -47,6 +47,10 @@ Use [Gentle motion](../../studio/README.md#slow-the-flight), [lower highlights](
 
 For a direct comparison, the [four uncut recordings](trial/README.md#watch-twenty-minutes-from-either-camera) share a clock. Pause with **Space**, change cameras with **C** and switch spectacles with **S**. Try **R** for quiet stretches or **B** for crossings. Only a live visit can show how well your hardware keeps up.
 
+## Take a viewing home
+
+With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme or `./Review evening` for the uncut films. Press **?** to see the keys. **Enter** opens a still in Studio. **Ctrl+R** starts a clip at that frame. The film pauses while you choose what to keep.
+
 ## Keep a moment
 
 Give the flight, camera, time and the detail that caught your eye. During Watch, pause and press **F12** to [keep the picture](../../studio/README.md#keep-a-picture-while-watching). For a repeatable [still or clip](../../studio/README.md#save-a-still-or-a-clip), try Long evening with spectacles off. Use **Ctrl+S** at `17:40.3`. In the dialog, press **Ctrl+F** and frame the bank above the waterfall at 160% zoom, 60% across and 70% down. Try **Ctrl+R** at `17:37.3` for eight seconds around the same turn.

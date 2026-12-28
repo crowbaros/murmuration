@@ -239,6 +239,26 @@ Studio checks the scene and applies your local comfort choices. Preview or save 
 
 Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
 
+### Keep the films and Studio together
+
+The [review kit](selection_kit.py) puts any of the four programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. A copy with every programme needs about 7 GB of free space in addition to the recordings.
+
+From this directory with Python 3.11+, ffprobe and the [staging tools](../native/README.md#stage-a-tested-pair), choose a fresh folder outside Git. Omit any programmes you do not have.
+
+```bash
+python3 -BS selection_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord" \
+  --weather "$RUN/After rain" --ten "$RUN/ten" --light "$RUN/light" \
+  --evening "$RUN/films"
+cd "$RUN/Fjord"
+./Review
+```
+
+Move the whole folder together. The kit opens the first included programme in the order above. Use `./Review --help` to see the choices, `./Review evening` for the four long films or `./Studio/Studio` to start with a live visit. Playback needs mpv with Lua support, ffprobe, Python and GNU `sha256sum`. Press **?** for the keys or **I** for minutes, seconds and frames at 30 fps. Try **P**, **W**, **W**, **C**, **Enter** in After rain. The editor should open nine seconds into the clearing, with four hours of weather and the moving camera.
+
+The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For the three short programmes, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
+
+On each launch the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
+
 ### How much the flock moves between pictures
 
 The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.

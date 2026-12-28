@@ -111,6 +111,15 @@ mp.register_event('file-loaded', function()
         end
     end
     local bind = mp.add_forced_key_binding
+    local keys = 'Space plays  ·  C camera  ·  I scene time  ·  , . step  ·  Q quit'
+    if count == 1 then
+        keys = keys .. '\nE Eclipse  ·  P Passage  ·  L lighting  ·  A illustration'
+    else
+        keys = keys .. '\nNumbers choose a chapter  ·  R restart  ·  P illustration'
+        if plan.weather then keys = keys .. '\nW weather in chapters 1 to 3' end
+    end
+    if plan.studio then keys = keys .. '\nEnter for a still  ·  Ctrl+R for a clip in Studio' end
+    bind('?', 'help', function() mp.osd_message(keys, 6) end)
     bind('c', 'camera', switch('c'))
     bind('i', 'identify', identify)
     if plan.weather then bind('w', 'weather', weather) end
