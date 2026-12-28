@@ -12,6 +12,57 @@ from long_visit import chapters, direction, metadata, record, verify
 
 
 class LongVisitTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("lua"), "needs Lua")
+    def test_the_six_comparison_points_keep_the_view_and_name_what_it_shows(self):
+        viewer = Path(__file__).resolve().with_name("review_visit.lua")
+        # Exercise the actual bindings without needing the twenty-minute masters.
+        script = """
+local keys, events, pos, paused, label = {}, {}, 0, false, ''
+local tracks = {}
+for i, name in ipairs({'open-shore', 'open-moving', 'evening-shore', 'evening-moving'}) do
+    tracks[i] = {id=i, type='video', ['external-filename']=name .. '.mp4'}
+end
+local mp = {
+    get_property_number = function(key)
+        return ({duration=1200, ['time-pos']=pos})[key]
+    end,
+    get_property_native = function() return tracks end,
+    set_property_number = function(key) assert(key == 'vid') end,
+    set_property_bool = function(key, flag) assert(key == 'pause') paused = flag end,
+    commandv = function(action, time, mode)
+        assert(action == 'seek' and mode == 'absolute+exact')
+        pos = time
+    end,
+    add_forced_key_binding = function(key, _, action) keys[key] = action end,
+    register_event = function(name, callback) events[name] = callback end,
+    osd_message = function(text) label = text end,
+}
+package.loaded['mp'] = mp
+package.loaded['mp.utils'] = {split_path=function(s) return '', s end}
+dofile(arg[1])
+events['file-loaded']()
+keys.g()
+assert(paused and math.abs(pos * 30 - 1709) < 0.001)
+assert(label:find('0:56:29') and label:find('spectacles off'))
+keys.s()
+keys.G()
+assert(math.abs(pos * 30 - 34634) < 0.001)
+keys.G()
+assert(label:find('13:36:10') and not label:find('The Last Bird'))
+keys.c()
+keys.g()
+keys.G()
+assert(label:find('The Last Bird') and label:find('13:36:10'))
+"""
+        subprocess.run(
+            ["lua", "-", viewer],
+            env={"PATH": os.defpath},
+            text=True,
+            input=script,
+            check=True,
+            timeout=5,
+        )
+
     def test_editing_requires_an_explicit_launcher_and_four_scenes(self):
         viewer = Path(__file__).resolve().with_name("review_visit")
         with TemporaryDirectory() as tmp:

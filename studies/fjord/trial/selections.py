@@ -19,6 +19,7 @@ from scene import Framing, Scene, capture_text
 class Cut:
     opening: Opening
     first: int  # Frame since launch at the first picture of this cut.
+    label: str | None = None  # The two cameras share a chapter title in the films.
 
     @property
     def picture(self):
@@ -106,7 +107,9 @@ def ten_flights():
             )
             name = f"{number:02}-{item.name}-{camera}"
             opening = replace(item, name=name, scene=scene)
-            cuts.append(Cut(opening, round(item.second * FPS) - 6 * FPS))
+            # Only the moving camera visits the Witness on the rock.
+            label = "Across the inlet" if locked and item.name == "rock" else None
+            cuts.append(Cut(opening, round(item.second * FPS) - 6 * FPS, label))
         yield Film(camera.title(), tuple(cuts), 12)
 
 

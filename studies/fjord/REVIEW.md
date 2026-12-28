@@ -41,11 +41,13 @@ In Studio, choose **Limit…** beside **Dim light**. Turn on **Soften light chan
 
 In [Studio](../../studio/README.md), press **Ctrl+E** and choose **Long evening**. Choose **Fixed camera** and set **Spectacles** to **None**. Open the arrow beside **Watch**, choose **Set a timer → 20 minutes**, then press **Watch**. Sound starts off. Try this first flight without seeking or changing the camera.
 
-Return to the same opening. Set **Spectacles** to **Occasional** and keep the camera fixed for a second viewing. At normal speed, look for The Passage near 00:57 and The Great Crow near 11:22. After The Last Bird leaves at about 13:36, give the water a few seconds. The Eclipse has [a different opening](../../studio/README.md#explore-the-fjord).
+Return to the same opening. Set **Spectacles** to **Occasional** and keep the camera fixed for a second viewing. At normal speed, look for The Passage near 00:57 and The Great Crow near 11:22. At 13:36, stay with the inlet. Only the moving camera visits the rock for The Last Bird. The Eclipse has [a different opening](../../studio/README.md#explore-the-fjord).
+
+For a closer look afterwards, press **Ctrl+T** and [find a spectacle](../../studio/README.md#find-a-spectacle) with **Ctrl+G**. Try **Include approach → The Passage**. Choose **Open paused** and press **Space**. With the moving camera, try The Last Bird and watch how long the inlet stays empty.
 
 Use [Gentle motion](../../studio/README.md#slow-the-flight), [lower highlights](../../studio/README.md#limit-highlights) or [skip particular figures](../../studio/README.md#choose-the-spectacles) as needed. These choices can change which events you see and when. **Esc** returns to Studio.
 
-For a direct comparison, the [four uncut recordings](trial/README.md#watch-twenty-minutes-from-either-camera) share a clock. Pause with **Space**, change cameras with **C** and switch spectacles with **S**. Try **R** for quiet stretches or **B** for crossings. Only a live visit can show how well your hardware keeps up.
+For a direct comparison, the [four uncut recordings](trial/README.md#watch-twenty-minutes-from-either-camera) share a clock. Pause with **Space**, change cameras with **C** and switch spectacles with **S**. Try **R** for quiet stretches or **B** for crossings. Press **G** to pause at the same six spectacle times in all four films. Only a live visit can show how well your hardware keeps up.
 
 ## Take a viewing home
 

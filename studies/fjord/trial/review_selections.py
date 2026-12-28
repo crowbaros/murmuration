@@ -14,7 +14,11 @@ def view(film, scenes, light):
     """Only this edit list supplies scene paths, labels and launch times."""
     cuts = []
     for cut in film.cuts:
-        item = {"first": cut.first, "picture": cut.picture, "title": cut.opening.title}
+        item = {
+            "first": cut.first,
+            "picture": cut.picture,
+            "title": cut.label or cut.opening.title,
+        }
         if scenes:
             path = scenes / f"{cut.opening.name}.json"
             cut.check_scene(path)

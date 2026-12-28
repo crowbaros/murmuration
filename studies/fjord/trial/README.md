@@ -180,6 +180,8 @@ python3 -BS review_selections.py "$RUN/light" --light
 | 9 | The Eclipse | 0:15:00 |
 | 0 | The Last Bird | 13:36:00 |
 
+At **0**, the moving camera follows The Last Bird. From shore, **I** identifies the view across the inlet. Both films keep the same chapter title and time.
+
 The crossing and Beyond the trees use Long evening with spectacles off. The fixed view of the crossing looks closer, at 160% zoom, 60% across and 70% down. The Passage and The Eclipse in the edit use the ordinary schedule with softer light. The lighting comparisons use directed flights.
 
 Add `--studio "$STUDIO/Studio"` with the path to a trusted [Studio launcher](../../../studio/README.md) to any viewer command above. Press **Enter** or **Ctrl+S** for a still, **Ctrl+R** for a clip or **Ctrl+T** to [fly on from that frame](../../../studio/README.md#watch-from-a-picture). For example, try **6**, **P**, **Ctrl+T** in Ten flights. Choose **Open paused** and wait for the bank to cross the waterfall. Press **Space** to follow the birds past the end of the shot. The time is minutes, seconds and frames at 30 fps, counted from the launch of the scene. A clip continues that flight past the next cut. **,** and **.** step one frame each way. The [controls](review_selections.lua) also restore the first five seconds omitted from the short lighting films when reporting a time or opening Studio. Studio checks the scene and honours your comfort settings before a preview or save.
@@ -229,6 +231,8 @@ All four flocks start at world second 165900 with Changing weather. These films 
 
 With all four recordings together and mpv with Lua support, run `./review_visit "$RUN/films"`. The [viewer](review_visit) opens paused on the fixed, natural flight. **Space** plays or pauses. Press **C** to switch cameras and **S** to add or remove spectacles. **I** identifies the view. Use **Page Down** and **Page Up** to move between chapters, **,** and **.** to step through a wingbeat, **F** for fullscreen and **Q** to quit. The [switches](review_visit.lua) seek to the current instant without altering the files. A decoder may take a moment to catch up. Pause first to compare individual frames.
 
+Press **G** or **Shift+G** to pause at the next or previous spectacle time. All four films stop on the same six frames. Start with **S**, **C**, **G** to see The Passage at `0:56:29`. Compare the bank there with **S**. At `13:36:10`, only the moving camera with spectacles on follows The Last Bird. The fixed view stays over the inlet.
+
 Press **R** or **Shift+R** in the full recordings to move forward or back among [five quieter passages](2026-12-27-quiet/README.md) without changing the view. Press **R** twice from the opening for the birds over the snow. See how much of that flight you can follow with each camera.
 
 Press **B** or **Shift+B** to compare [five busy crossings](2026-12-27-crossings/README.md). From the opening, press **Shift+B** and **C** for a crow gliding in front of the bank at 17:40.3. The same flock occupies a much smaller patch of sky from shore.
@@ -237,7 +241,19 @@ To bring an individual frame into [Studio](../../../studio/README.md#save-a-stil
 
 Studio checks the scene and applies your local comfort choices. Preview or save to draw a fresh picture from the scene. Neither the viewer nor Studio writes a capture on opening. The option needs the full twenty minutes because the excerpts begin partway into the flight.
 
-Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
+Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone. With the four full films, add `--player "$PLAYER" --pack "$PACK"` to check the stops against the [Studio guide](../../../studio/README.md#find-a-spectacle) for each opening.
+
+### Check the spectacle times
+
+Run the [picture comparison](check_guide.py) from this directory with Python 3.11+, the [player and pack](../native/README.md#build), Vulkan and FFmpeg. The query reads the same scheduled turns as [Find a spectacle](../../../studio/README.md#find-a-spectacle) in Studio. Use a new directory for the optional `--keep` flag.
+
+```sh
+python3 -BS check_guide.py "$PLAYER" "$PACK" --keep "$RUN/figures" > "$RUN/figures.csv"
+```
+
+The comparison follows Long evening from launch through The Inversion at `19:14:14`. Three shorter openings start just before The Eclipse, The Leviathan and The Awakening. Each uses Changing weather, seed 9801, 2,048 steering birds and both cameras. To check just The Great Crow and the other scheduled turns from shore, add `--take evening --camera shore`. To try a short flight, use `--take eclipse`.
+
+Each row compares a Studio still or the first frame of a recording from a marked scene with the corresponding picture in a recording from launch. By default the reference takes every steering step but draws only the opening and the selected pictures. Add `--continuous` to record every frame from launch through the last selected picture at 30 fps. The comparison reads raw video through a pipe and keeps just the selected frames in memory. Allow time to draw 34,635 frames per camera for Long evening. The last two columns identify the 1920 × 1080 raw RGBA frames by SHA-256. A mismatch gives a nonzero exit after the last row. These are offline checks. With `--keep`, open a JSON file in Studio and choose **Open paused** to try the same moment live.
 
 ### Compare a live picture with a film
 
@@ -481,7 +497,7 @@ Each flight warms up for five seconds and records two. The sampler projects the 
 
 The [27 December comparison](2026-12-27-join/README.md) follows the same bird out and back through two experimental schedules. Inspect the six strips at the largest splits and compare the presentation intervals with the unchanged player.
 
-Watch the [59.94 and 119.88 Hz comparison](2026-12-28-fractional/README.md) with each screen on the left in turn. Use the linked measurements to compare the length of a split with its width in the picture.
+Watch the [59.94 and 119.88 Hz comparison](2026-12-28-fractional/README.md) with each screen on the left in turn. Use the linked measurements to compare the length of a split with its width in the picture. The [longer comparison](2026-12-28-sustained/README.md) measures the time between pictures, hitches, detail and board power over twelve five-minute and four twenty-minute flights.
 
 Follow [one bird across the join in both directions](return_crossing.py) on two virtual 1920 × 1080 outputs. The player caps both at 60 fps, warms for three seconds and measures the next 24. It flies 2,048 steering birds from Last light with Clearing weather and the camera on shore. Spectacles and sound are off.
 

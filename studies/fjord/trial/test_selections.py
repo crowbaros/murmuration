@@ -86,6 +86,16 @@ class SelectionsTest(unittest.TestCase):
                     self.assertEqual(view["cuts"], other["cuts"])
                     self.assertEqual(view["cuts"][2]["picture"], FPS)
 
+    def test_moving_camera_alone_visits_the_rock_at_the_final_cut(self):
+        shore, moving = [
+            review_selections.view(film, None, False)["cuts"][-1]
+            for film in ten_flights()
+        ]
+        self.assertEqual(shore["title"], "Across the inlet")
+        self.assertEqual(moving["title"], "The Last Bird")
+        for key in ("first", "picture"):
+            self.assertEqual(shore[key], moving[key])
+
     def test_every_cut_reaches_its_picture_six_seconds_in(self):
         shore, moving = ten_flights()
         self.assertEqual(shore.chapters, moving.chapters)

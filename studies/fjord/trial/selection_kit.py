@@ -17,7 +17,8 @@ W works in chapters 1 to 3. Press 4 for the Witness, 5 for the
 waterfall or 6 for the low turn above the spruce.""",
     "ten": """Ten flights · 2:00
 Try 6 then P to stop at the crossing above the waterfall. Press C
-to follow the same bank in flight. Press 0 for The Last Bird.""",
+to follow the same bank in flight. Press 0 in the moving view for
+The Last Bird. The fixed camera stays over the inlet.""",
     "light": """Light through the flock · eight 20-second films
 Start in softer light. Use E for The Eclipse and P for The Passage.
 Press L to compare the two kinds of light. A pauses at the illustration.""",
@@ -25,7 +26,11 @@ Press L to compare the two kinds of light. A pauses at the illustration.""",
 The first film holds the camera on shore with spectacles off.
 S switches spectacles. R finds quiet passages and B finds crossings.
 Hold Shift to go back. Try Shift+B from the start for a wingbeat at
-17:40.3. Page Up and Page Down change chapters.""",
+17:40.3. Page Up and Page Down change chapters.
+Try S, C and G from the start for The Passage. G or Shift+G pauses
+at the next or previous spectacle time in all four films. Only the
+moving view with spectacles visits the rock at 13:36:10.
+Press Ctrl+T then Ctrl+G in Studio for this camera’s list.""",
 }
 
 HELP = """The Fjord

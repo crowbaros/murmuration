@@ -37,6 +37,18 @@ end
 local passages = {180, 360, 540, 780, 960}
 -- Compare the same wingbeat even when the other camera is much quieter.
 local crossings = {56, 13816 / 30, 817, 945.3, 1060.3}
+-- Frames of the uncut moving recording, checked against its Studio scene.
+-- Use the same points on all four tracks for a direct comparison.
+local figures = {1709 / 30, 7304 / 30, 13707 / 30, 20472 / 30, 24490 / 30, 34634 / 30}
+local names = {'The Passage', 'The Feather', 'The Stillness', 'The Great Crow',
+    'The Last Bird', 'The Inversion'}
+
+local function figure(index)
+    local name = names[index]
+    if current <= 2 then return name .. '  ·  spectacles off' end
+    if current == 3 and name == 'The Last Bird' then return 'Across the inlet' end
+    return name
+end
 
 local function visit(stops, title, step)
     local now = mp.get_property_number('time-pos')
@@ -51,7 +63,12 @@ local function visit(stops, title, step)
         end
     end
     local t = stops[goal]
+    if stops == figures then mp.set_property_bool('pause', true) end
     mp.commandv('seek', t, 'absolute+exact')
+    if stops == figures then
+        mp.osd_message(figure(goal) .. '  ·  ' .. mark(t), 1.8)
+        return
+    end
     mp.osd_message(string.format('%s %d  ·  %02d:%04.1f', title, goal, math.floor(t / 60), t % 60), 1.6)
 end
 
@@ -98,7 +115,8 @@ mp.register_event('file-loaded', function()
     if math.abs(mp.get_property_number('duration', 0) - 1200) < 1 / 60 then
         bind('r', 'passage', passages, 'Quiet passage')
         bind('b', 'crossing', crossings, 'Busy crossing')
-        keys = keys .. '\nR quiet passages  ·  B busy crossings  ·  Shift to go back'
+        bind('g', 'spectacle', figures)
+        keys = keys .. '\nG spectacle times  ·  R quiet  ·  B crossings  ·  Shift to go back'
         if studio then
             mp.add_forced_key_binding('ENTER', 'edit', editor(studio, 'still'))
             mp.add_forced_key_binding('Ctrl+s', 'still', editor(studio, 'still'))

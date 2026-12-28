@@ -19,19 +19,25 @@ VIEWS = ("open-shore", "open-moving", "evening-shore", "evening-moving")
 SHORT = (0, 37, 186, 330, 359)
 PASSAGES = tuple(t * 30 for t in (180, 360, 540, 780, 960))
 CROSSINGS = (1680, 13816, 24510, 28359, 31809)
+SPECTACLES = (
+    (1709, "passage"),
+    (7304, "plume"),
+    (13707, "still"),
+    (20472, "great"),
+    (24490, "last"),
+    (34634, "inversion"),
+)
+FIGURES = tuple(frame for frame, _ in SPECTACLES)
 LONG = tuple(
     sorted(
         (
             0,
             1710,
-            7304,
-            13707,
             17100,
-            20472,
             24660,
             28317,
-            34634,
             35999,
+            *FIGURES,
             *PASSAGES,
             *CROSSINGS,
         )
@@ -180,6 +186,34 @@ def test_editor():
             assert not select.select([stream], [], [], 0)[0]
 
 
+def timecode(frame):
+    seconds, sub = divmod(frame, 30)
+    return f"{seconds // 60}:{seconds % 60:02}:{sub:02}"
+
+
+def guides(folder, player, pack):
+    """Cross-check the six stops against the actual four openings in Studio."""
+    for view in VIEWS:
+        command = [
+            player,
+            "scene",
+            "--replay",
+            folder / f"{view}.json",
+            "--spectacle-times",
+        ]
+        if pack:
+            command.extend(["--pack", pack])
+        report = json.loads(subprocess.check_output(command, timeout=30))
+        moments = [
+            {"name": name, "mark": timecode(frame)}
+            for frame, name in SPECTACLES
+            if view.startswith("evening")
+            and (name != "last" or view.endswith("moving"))
+        ]
+        assert report == {"fps": 30, "moments": moments}, (view, report)
+        print(f"{view} · {len(moments)} spectacle times matched")
+
+
 def editors(folder):
     """Verify all shortcuts at the beginning, middle and end of each take."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -195,10 +229,13 @@ def editors(folder):
         ):
             player.wait_binding("ENTER", "edit")
             player.wait_binding("Ctrl+t", "watch")
+            player.wait_binding("g", "next-spectacle")
+            player.send("keypress", "g", restart=True)
+            player.send("keypress", "Ctrl+t")
+            expect(films / "open-shore.json", "watch", "0:56:29")
             for frame in (0, 1, 1710, 13816, 31809, 35999):
                 player.send("seek", frame / 30, "absolute+exact", restart=True)
-                seconds, sub = divmod(frame, 30)
-                mark = f"{seconds // 60}:{seconds % 60:02}:{sub:02}"
+                mark = timecode(frame)
                 for key, index in (("c", 1), ("s", 3), ("c", 2), ("s", 0)):
                     player.send("keypress", key, restart=True)
                     scene = films / f"{VIEWS[index]}.json"
@@ -242,7 +279,7 @@ def compare(folder, frames):
                 assert player.get("chapter") == chapter
             player.send("keypress", "c", restart=True)
             player.send("keypress", "s", restart=True)
-            for key, stops in (("r", PASSAGES), ("b", CROSSINGS)):
+            for key, stops in (("r", PASSAGES), ("b", CROSSINGS), ("g", FIGURES)):
                 player.send("seek", 0, "absolute+exact", restart=True)
                 for button, targets in (
                     (key, (*stops, stops[0])),
@@ -256,10 +293,18 @@ def compare(folder, frames):
                 print(f"{key.upper()} stops match in both directions including wrap")
             player.send("keypress", "s", restart=True)
             player.send("keypress", "c", restart=True)
+            player.send("seek", 0, "absolute+exact", restart=True)
         player.send("keypress", "SPACE")
         assert not player.get("pause")
         player.send("keypress", "s", restart=True)
         assert not player.get("pause")
+        if frames == LONG:
+            player.send("keypress", "g", restart=True)
+            assert player.picture(FIGURES[0]) == expected["evening-shore", FIGURES[0]]
+        else:
+            assert not any(
+                "next-spectacle" in b["cmd"] for b in player.get("input-bindings")
+            )
 
 
 if __name__ == "__main__":
@@ -267,7 +312,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "films", type=Path, nargs="?", help="Full films instead of the excerpts"
     )
+    parser.add_argument(
+        "--player", type=Path, help="Check the full films' spectacle times"
+    )
+    parser.add_argument("--pack", type=Path)
     args = parser.parse_args()
+    if args.pack and not args.player:
+        parser.error("--pack needs --player")
+    if args.player:
+        if not args.films:
+            parser.error("Specify the folder of four full films and scenes")
+        guides(args.films, args.player.resolve(), args.pack)
     compare(
         args.films.resolve() if args.films else SAMPLES, LONG if args.films else SHORT
     )
