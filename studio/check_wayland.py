@@ -617,6 +617,39 @@ def shortcut_controls(app, studio, options, until):
         window.destroy()
 
 
+def release_during_resize(app, studio, options, until):
+    """Closing a dialog can finish inside the allocation of a shrinking window."""
+    glib = studio["GLib"]
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    try:
+        resize(window, until, 908, 714)
+        window.record()
+        dialog = window.get_visible_dialog()
+        until(lambda dialog=dialog: dialog.get_mapped() and dialog.get_width() > 0)
+        alive = dialog.weak_ref()
+        checked = []
+
+        def unmapped(*_):
+            # Check on the way out of this allocation, before a normal idle
+            # can release the dialog. It must then go away on its own.
+            glib.idle_add(
+                lambda: checked.append(alive() is not None), priority=glib.PRIORITY_HIGH_IDLE
+            )
+
+        dialog.connect("unmap", unmapped)
+        dialog.close()
+        del dialog
+        resize(window, until, 320, 360)
+        until(lambda: checked and alive() is None, timeout=4)
+        assert checked == [True], "the closing dialog vanished during allocation"
+        assert window.get_visible_dialog() is None
+        print("A resize can finish the closing animation and then release the dialog")
+    finally:
+        window.destroy()
+
+
 def reflow_controls(app, studio, options, until):
     from openings import SCENES
 
@@ -2982,6 +3015,7 @@ time.sleep(0.3)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
         snapshot_controls(app, studio, options, root, until, real)
+        release_during_resize(app, studio, options, until)
         reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
         seasonal_controls(app, studio, options, until)

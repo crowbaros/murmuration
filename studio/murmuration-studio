@@ -142,6 +142,17 @@ def on_choice(row, *callbacks):
     row.connect("notify::selected", changed)
 
 
+def watch_dialogs(dialogs, position, removed, added):
+    # Resizing can turn a closing dialog into a sheet. Adwaita may drop
+    # its last reference inside the allocation that unmaps it. Let GTK
+    # finish the layout before releasing the widget and its children.
+    def unmap(dialog):
+        GLib.idle_add(lambda closing: GLib.SOURCE_REMOVE, dialog)
+
+    for index in range(position, position + added):
+        dialogs.get_item(index).connect("unmap", unmap)
+
+
 def landscape():
     art = Gtk.Picture(content_fit=Gtk.ContentFit.COVER)
     card = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN, css_classes=["landscape"])
@@ -626,6 +637,8 @@ class Studio(Adw.ApplicationWindow):
             height_request=360,
         )
         self.options = options
+        self.dialogs = self.get_dialogs()
+        self.dialogs.connect("items-changed", watch_dialogs)
         self.process = None
         self.held = None
         self.progress = None
