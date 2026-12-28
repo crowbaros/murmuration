@@ -27,6 +27,9 @@ The first film holds the camera on shore with spectacles off.
 S switches spectacles. R finds quiet passages and B finds crossings.
 Hold Shift to go back. Try Shift+B from the start for a wingbeat at
 17:40.3. Page Up and Page Down change chapters.
+If J appears in the help, press it to find a time. Type 13:36:10
+or 816.333 and press Enter. The last two digits after a second
+colon count frames, from 00 to 29. Esc cancels the jump.
 Try S, C and G from the start for The Passage. G or Shift+G pauses
 at the next or previous spectacle time in all four films. Only the
 moving view with spectacles visits the rock at 13:36:10.
@@ -38,7 +41,9 @@ camera visits the rock. Try Ctrl+R and Place → Middle for a
 twelve-second clip with the wingbeat six seconds in. Choose Play
 clip, then press P to pause at that moment if the decoder can seek.
 Use comma or period to step through the wingbeat. Press P to return
-to frame 181. Save As keeps that recording.""",
+to frame 181. Press period, then Ctrl+P to draw frame 182 as a
+full-size still. After saving the PNG, press Enter with the film
+focused to save the same recording.""",
 }
 
 HELP = """The Fjord

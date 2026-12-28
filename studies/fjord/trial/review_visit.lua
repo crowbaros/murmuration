@@ -15,10 +15,63 @@ local function mark(now)
         math.floor(frame / 30) % 60, frame % 30)
 end
 
-local function describe()
+local function describe(time)
     local camera = current % 2 == 1 and 'From shore' or 'Moving camera'
     local sky = current <= 2 and 'Natural flight' or 'With spectacles'
-    mp.osd_message(sky .. '  ·  ' .. camera .. '  ·  ' .. mark(mp.get_property_number('time-pos', 0)), 1.6)
+    mp.osd_message(sky .. '  ·  ' .. camera .. '  ·  ' .. mark(time or mp.get_property_number('time-pos', 0)), 1.6)
+end
+
+-- The same clock as Studio, limited to pictures in the uncut recording.
+-- Round milliseconds in integers so a half frame always goes forward.
+local function destination(text)
+    text = text:match('^%s*(.-)%s*$'):gsub(',', '.')
+    local m, s, f = text:match('^(%d%d?):([0-5]%d):([0-2]%d)$')
+    if f then
+        if tonumber(m) >= 20 then return end
+        return (tonumber(m) * 60 + tonumber(s)) * 30 + tonumber(f)
+    end
+
+    local whole, fraction = text:match('^(.-)%.(%d%d?%d?)$')
+    if not whole then whole, fraction = text, '' end
+    m, s = whole:match('^(%d%d?):([0-5]%d)$')
+    local seconds
+    if m then
+        seconds = tonumber(m) * 60 + tonumber(s)
+    elseif whole:match('^%d%d?%d?%d?$') then
+        seconds = tonumber(whole)
+    elseif whole == '' and fraction ~= '' then
+        seconds = 0
+    end
+    if not seconds or seconds >= 1200 then return end
+    local ms = tonumber((fraction .. '000'):sub(1, 3))
+    return math.min(35999, seconds * 30 + math.floor((ms * 30 + 500) / 1000))
+end
+
+local function jump(input)
+    local resume = not mp.get_property_bool('pause')
+    mp.set_property_bool('pause', true)
+    input.get({
+        prompt = 'Go to time  ›  ',
+        keep_open = true,
+        opened = function()
+            input.set_log({'Try 13:36:10 or 816.333  ·  Enter to jump  ·  Esc to cancel'})
+        end,
+        submit = function(text)
+            local frame = destination(text)
+            if not frame then
+                input.set_log({'Choose a time before 20:00. Use frames 00 to 29.',
+                    'Try 13:36:10 or 816.333  ·  Esc to cancel'})
+                return
+            end
+            resume = false
+            input.terminate()
+            mp.commandv('seek', frame / 30, 'absolute+exact')
+            describe(frame / 30)
+        end,
+        closed = function()
+            if resume then mp.set_property_bool('pause', false) end
+        end,
+    })
 end
 
 local function select(index)
@@ -29,7 +82,7 @@ local function select(index)
     -- Changing an external track can land on a keyframe. Seek the next
     -- decoder to the picture we were actually looking at.
     mp.commandv('seek', time, 'absolute+exact')
-    describe()
+    describe(time)
 end
 
 -- One quieter half-minute per four minutes, measured across all four
@@ -113,6 +166,11 @@ mp.register_event('file-loaded', function()
     local keys = 'Space to play  ·  C camera  ·  S spectacles  ·  I view'
     local studio = os.getenv('MURMURATION_REVIEW_STUDIO')
     if math.abs(mp.get_property_number('duration', 0) - 1200) < 1 / 60 then
+        local ok, input = pcall(require, 'mp.input')
+        if ok and input.get and input.set_log and input.terminate then
+            mp.add_forced_key_binding('j', 'jump', function() jump(input) end)
+            keys = keys .. '  ·  J go to time'
+        end
         bind('r', 'passage', passages, 'Quiet passage')
         bind('b', 'crossing', crossings, 'Busy crossing')
         bind('g', 'spectacle', figures)
@@ -140,6 +198,6 @@ end)
 mp.add_forced_key_binding('s', 'spectacles', function()
     select(current + (current <= 2 and 2 or -2))
 end)
-mp.add_forced_key_binding('i', 'view', describe)
+mp.add_forced_key_binding('i', 'view', function() describe() end)
 mp.add_forced_key_binding('PGUP', 'previous', function() mp.commandv('add', 'chapter', -1) end)
 mp.add_forced_key_binding('PGDWN', 'next', function() mp.commandv('add', 'chapter', 1) end)

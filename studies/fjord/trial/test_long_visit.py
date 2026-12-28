@@ -12,8 +12,9 @@ from long_visit import chapters, direction, metadata, record, verify
 
 
 class LongVisitTest(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("lua"), "needs Lua")
-    def test_the_six_comparison_points_keep_the_view_and_name_what_it_shows(self):
+    def run_viewer(self, example):
+        if not shutil.which("lua"):
+            self.skipTest("needs Lua")
         viewer = Path(__file__).resolve().with_name("review_visit.lua")
         # Exercise the actual bindings without needing the twenty-minute masters.
         script = """
@@ -27,6 +28,7 @@ local mp = {
         return ({duration=1200, ['time-pos']=pos})[key]
     end,
     get_property_native = function() return tracks end,
+    get_property_bool = function(key) assert(key == 'pause') return paused end,
     set_property_number = function(key) assert(key == 'vid') end,
     set_property_bool = function(key, flag) assert(key == 'pause') paused = flag end,
     commandv = function(action, time, mode)
@@ -39,8 +41,23 @@ local mp = {
 }
 package.loaded['mp'] = mp
 package.loaded['mp.utils'] = {split_path=function(s) return '', s end}
+"""
+        subprocess.run(
+            ["lua", "-", viewer],
+            env={"PATH": os.defpath},
+            text=True,
+            input=script + example,
+            check=True,
+            timeout=5,
+        )
+
+    def test_the_six_comparison_points_keep_the_view_and_name_what_it_shows(self):
+        self.run_viewer(
+            """
+package.preload['mp.input'] = function() error('no console') end
 dofile(arg[1])
 events['file-loaded']()
+assert(not keys.j)
 keys.g()
 assert(paused and math.abs(pos * 30 - 1709) < 0.001)
 assert(label:find('0:56:29') and label:find('spectacles off'))
@@ -53,14 +70,55 @@ keys.c()
 keys.g()
 keys.G()
 assert(label:find('The Last Bird') and label:find('13:36:10'))
+            """
+        )
+
+    def test_jump_in_the_same_view_by_mark_or_reported_second(self):
+        self.run_viewer(
+            """
+local box, hint
+package.loaded['mp.input'] = {
+    get = function(opts) box = opts end,
+    set_log = function(lines) hint = lines[1] end,
+    terminate = function() box.closed() box = nil end,
+}
+dofile(arg[1])
+events['file-loaded']()
+keys.s()
+keys.c()
+keys.j()
+assert(box and paused)
+box.closed()
+assert(not paused and pos == 0)
+keys.j()
+for _, bad in ipairs({'', '0:0', '13:36:30', '10:60', '20:00', '20:00:00',
+                      '-1', '1e2', '12.0001', '1200', '9.9.9', '1:04.', '3; quit'}) do
+    hint = nil
+    box.submit(bad)
+    assert(box and paused and pos == 0 and hint, bad)
+end
+box.submit('13:36:10')
+assert(not box and paused and label:find('13:36:10') and label:find('Moving'))
+local function go(text, frame)
+    keys.j()
+    box.submit(text)
+    assert(not box and paused and math.abs(pos * 30 - frame) < 0.001, text)
+end
+go('816.333', 24490)
+go('17:40.3', 31809)
+go(' 7:40,533 ', 13816)
+go('0:56:29', 1709)
+go('7:00', 12600)
+go('0', 0)
+go('.016', 0)
+go('0.017', 1)
+go('0.050', 2)
+go('19:59:29', 35999)
+go('1199.999', 35999)
+keys.j()
+box.closed()
+assert(paused and math.abs(pos * 30 - 35999) < 0.001)
 """
-        subprocess.run(
-            ["lua", "-", viewer],
-            env={"PATH": os.defpath},
-            text=True,
-            input=script,
-            check=True,
-            timeout=5,
         )
 
     def test_editing_requires_an_explicit_launcher_and_four_scenes(self):

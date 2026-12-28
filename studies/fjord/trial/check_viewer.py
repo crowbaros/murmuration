@@ -78,18 +78,27 @@ class Player:
     def get(self, name):
         return self.send("get_property", name)
 
+    def bound(self, key, action):
+        return any(
+            b["key"] == key and action in b["cmd"] for b in self.get("input-bindings")
+        )
+
     def wait_binding(self, key, action):
         # The first restart can arrive before Lua's file-loaded handler
         # has finished registering keys for the available tracks.
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            if any(
-                b["key"] == key and action in b["cmd"]
-                for b in self.get("input-bindings")
-            ):
+            if self.bound(key, action):
                 return
             time.sleep(0.02)
         raise RuntimeError(f"The viewer did not bind {key} to {action}")
+
+    def jump(self, text):
+        self.send("keypress", "j")
+        self.wait_binding("ENTER", "console/")
+        for key in text:
+            self.send("keypress", key)
+        self.send("keypress", "ENTER", restart=True)
 
     def picture(self, frame):
         assert self.get("pause")
@@ -233,6 +242,10 @@ def editors(folder):
             player.send("keypress", "g", restart=True)
             player.send("keypress", "Ctrl+t")
             expect(films / "open-shore.json", "watch", "0:56:29")
+            if player.bound("j", "jump"):
+                player.jump("816.333")
+                player.send("keypress", "ENTER")
+                expect(films / "open-shore.json", "still", "13:36:10")
             for frame in (0, 1, 1710, 13816, 31809, 35999):
                 player.send("seek", frame / 30, "absolute+exact", restart=True)
                 mark = timecode(frame)
@@ -274,6 +287,21 @@ def compare(folder, frames):
         player.send("seek", 0, "absolute+exact", restart=True)
         if frames == LONG:
             assert len(player.get("chapter-list")) == 13
+            if player.bound("j", "jump"):
+                for key, view, text, frame in (
+                    ("s", "evening-shore", "13:36:10", 24490),
+                    ("c", "evening-moving", "816.333", 24490),
+                    ("s", "open-moving", "17:40.3", 31809),
+                    ("c", "open-shore", "19:59:29", 35999),
+                ):
+                    player.send("keypress", key, restart=True)
+                    player.jump(text)
+                    assert player.picture(frame) == expected[view, frame]
+                player.jump("0")
+                assert player.picture(0) == expected["open-shore", 0]
+                print("Typed times match the separate films in all four views")
+            else:
+                print("Time entry unavailable without mp.input")
             for key, chapter in (("PGDWN", 1), ("PGUP", 0)):
                 player.send("keypress", key, restart=True)
                 assert player.get("chapter") == chapter
@@ -302,9 +330,8 @@ def compare(folder, frames):
             player.send("keypress", "g", restart=True)
             assert player.picture(FIGURES[0]) == expected["evening-shore", FIGURES[0]]
         else:
-            assert not any(
-                "next-spectacle" in b["cmd"] for b in player.get("input-bindings")
-            )
+            assert not player.bound("g", "next-spectacle")
+            assert not player.bound("j", "jump")
 
 
 if __name__ == "__main__":

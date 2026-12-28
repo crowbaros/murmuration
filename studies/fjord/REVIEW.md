@@ -58,6 +58,8 @@ Use [Gentle motion](../../studio/README.md#slow-the-flight), [lower highlights](
 
 For a direct comparison, the [four uncut recordings](trial/README.md#watch-twenty-minutes-from-either-camera) share a clock. Pause with **Space**, change cameras with **C** and switch spectacles with **S**. Try **R** for quiet stretches or **B** for crossings. Press **G** to pause at the same six spectacle times in all four films. Only a live visit can show how well your hardware keeps up.
 
+If **?** lists **J**, press it, type `13:36:10` and press **Enter**. Try all four views at that moment. Where is your eye drawn in the three that stay over the inlet?
+
 ## Take a viewing home
 
 With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys.
@@ -67,6 +69,8 @@ To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/
 In **Watch from**, choose **Save scene…** to [keep that frame’s time](../../studio/README.md#share-an-opening) with the weather and camera. Open the file in Studio to try another view. For an example, run `./Studio/Studio Studio/moments/after-rain.json` from the kit.
 
 From the film, **Enter** opens the still editor and **Ctrl+R** opens the clip editor at that frame. The film pauses while you choose what to keep.
+
+In **The Last Bird**, press **P**, then **Ctrl+R**. Choose **Place → Middle** and **Play clip**. When the [clip preview](../../studio/README.md#play-a-clip-before-saving) can seek, press **P** there to stop on the same wingbeat. Tap `.` once and press **Ctrl+P**. Look at the feathers at **1:1**. Save the full picture or go back to the paused recording. **Save As…** above the film keeps the twelve seconds.
 
 ## Keep a moment
 

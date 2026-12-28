@@ -145,6 +145,8 @@ class SelectionKit(unittest.TestCase):
 
         help_text = run("--help").stdout
         self.assertIn("./Review evening", help_text)
+        self.assertIn("13:36:10", help_text)
+        self.assertIn("816.333", help_text)
         self.assertIn("Ctrl+T", help_text)
         self.assertIn("Open paused", help_text)
         self.assertNotIn("./Review weather", help_text)
