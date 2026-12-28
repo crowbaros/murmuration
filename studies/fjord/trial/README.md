@@ -377,6 +377,19 @@ The [comparison](clip_times.py) records twelve seconds of [The Last Bird](../nat
 
 In `timings.csv` each wait includes launch or the pipe request through `shot-ready`, or process exit for a fresh recording. The player’s resident memory in KiB comes from Linux after each request. Zero means the process has exited. The script checks the video timeline and compares each decoded PNG with a [continuous flight](../native/evidence/flight/2026-12-28-guide/README.md#what-matched) after the measurements. It retains every capture, its file digest and the player and pack digests.
 
+### Check the saved MP4 against a longer film
+
+Use the [decoded picture comparison](compare_clip.py) with NumPy, FFmpeg and ffprobe. It checks two 1080p silent H.264 recordings at 30 fps in limited-range BT.709 SDR. Give it the original film and a Studio clip of one to thirty whole seconds, with the same pace, opening and camera. Use `--first` for the clip’s first picture in the reference, counting from zero.
+
+For the twelve-second [clip above](#time-a-still-from-a-finished-clip), the full-size film in the [review kit](#keep-the-films-and-studio-together) begins at the same instant. A [live retake](#keep-the-last-second-of-a-live-flight) marked `17:40:09` would start at frame 31,809 of the uncut film. Substitute the actual returned mark, using thirty frames per second.
+
+```sh
+python3 -B compare_clip.py "$KIT/last/Moving.mp4" "$RUN/clip-times/1-Moving-held/clip.mp4"
+python3 -B compare_clip.py "$KIT/evening/open-moving.mp4" "$RUN/open/preview.mp4" --first 31809
+```
+
+Each row compares the decoded luma plane with the corresponding plane of the reference and its immediate neighbours. Empty cells mean there is no neighbour on that side. **Nearer** means the mean squared error at that instant is strictly less than at either available neighbour. A tie can occur in a quiet stretch. **Farther** warrants checking the timing and the recording settings. PSNR uses a peak of 255. Identical luma gives infinite PSNR. Compression can change these scores. For an exact match compare the original RGBA bytes before encoding.
+
 ### First picture
 
 With `grim` installed, run the [opening check](opening.py) separately from the performance trials. It samples only a private, initially black 1080p output. The first non-black picture must match the opening of Blue hour within 1.5 levels of mean absolute RGB error after reduction to 240 × 135. Check the same number of scene pipelines at launch and exit. Keep each first picture for inspection.
