@@ -114,7 +114,8 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | --- | --- |
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |
 | F2, −, + | Mute, lower or raise the volume with [sound enabled](#listen-from-shore) |
-| `.` | Advance one frame while paused (1/30 of a world second) |
+| `,`, `.` | Previous or next frame while paused (1/30 of a world second) |
+| Backspace, End | First or last available frame in the [paused second](#continue-from-a-picture) |
 | ←, → | Move back or forward thirty seconds of playback, including while paused |
 | ↓, ↑ | Slow down or speed up within the [flight speed limit](#slow-the-flight) |
 | H | Keep the last picture sent to this window when `--bookmarks` is enabled |
@@ -271,11 +272,13 @@ Change cameras with **C**. Tap `,` for frame 270 and `.` to return to 271, then 
 
 With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. While paused, each press of `.` advances the picture by 1/30 of a world second at any playback speed. Tap `,` to go back over the last 30 frames. With `--from-launch` these include the second before the selected picture, up to the start of the flight. Even if several presses arrive before a redraw, the flock makes each turn in sequence.
 
+Press **Backspace** to see the earliest available frame and **End** to return to the latest. In After rain above, the first jump takes you from frame 271 to 241. Step to 242 and try the other camera. **End** returns to 271 in that camera. Going forward past 271 moves the one-second window with you.
+
 Pausing a moving flight lets you retrace the steps taken since that pause. With a [replayable time report](#return-the-time-with-a-picture), you can also return through the last second that played. Resuming starts a new history. Seeking, changing Gentle or Natural and calling a spectacle clear it. Switching cameras, zooming, dimming or adjusting speed keep it. Once you resume, live playback has the usual limit of eight steering ticks per frame. The clock, weather, camera, flock and light are the same choices as for a still. Keep picture size, detail and sampling the same to compare pixels.
 
 `--from-launch` accepts up to 1,200 world seconds. In live playback it requires a paused, interactive flight without `--state` or a study bookmark. The option stays outside idle sessions. `--at` by itself keeps its original behaviour.
 
-The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, single and repeated steps in both directions at 37% speed, a zoomed step and a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
+The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, single and repeated steps in both directions at 37% speed, jumps to both ends across a camera change, a zoomed step and a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
 
 Just before the hold in The Stillness, the steering clock advances by less than a microsecond from frame 242 to 243. Older recordings could reuse the earlier wing position. [Studio’s capture check](../../../studio/README.md#checks) compares the recorded frame with a separate still at `0:08:03` from each camera.
 

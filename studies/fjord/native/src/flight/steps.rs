@@ -15,6 +15,7 @@ pub(super) struct Steps {
     origin: f64,
     count: i64,
     past: VecDeque<Option<Pose>>,
+    future: VecDeque<Option<Pose>>,
 }
 
 impl Steps {
@@ -23,7 +24,33 @@ impl Steps {
             origin,
             count: 0,
             past: VecDeque::new(),
+            future: VecDeque::new(),
         }
+    }
+
+    // The two queues share one 30-frame window. Their backs are next
+    // to the current picture. A jump moves the intervening poses without
+    // drawing or steering them again. Only a new frame can evict a pose.
+    fn step(&mut self, back: bool, jump: bool, bank: Option<&Bank>) -> Option<Pose> {
+        let (from, to) = if back {
+            (&mut self.past, &mut self.future)
+        } else {
+            (&mut self.future, &mut self.past)
+        };
+        let distance = if jump { from.len() } else { 1 };
+        if to.len() == PAUSED_BACK_FRAMES as usize {
+            to.pop_front();
+        }
+        to.push_back(bank.map(Bank::pose));
+        for _ in 1..distance {
+            to.push_back(from.pop_back().unwrap());
+        }
+        self.count += if back {
+            -(distance as i64)
+        } else {
+            distance as i64
+        };
+        from.pop_back().flatten()
     }
 
     // Count from one origin. Adding a rounded fraction at each press
@@ -184,37 +211,28 @@ impl Flight {
                 return Ok(true);
             }
         }
-        if !matches!(key, ',' | '.') {
+        if !matches!(key, ',' | '.' | '⏮' | '⏭') {
             return self.direct(key, epoch);
         }
         if !self.paused {
             return Ok(false);
         }
         let steps = self.steps.get_or_insert_with(|| Steps::new(self.shot.time));
-        if key == ',' {
-            let Some(previous) = steps.past.pop_back() else {
-                return Ok(false);
-            };
-            steps.count -= 1;
-            let next = steps.time(self.shot.moment, self.mark_origin, steps.count);
-            if let Some(pose) = previous {
-                self.bank
-                    .as_mut()
-                    .expect("pose belongs to this bank")
-                    .restore(pose);
-            } else if self.bank.is_some() {
-                self.steer_to(world, next, false)?;
-            }
+        let back = matches!(key, ',' | '⏮');
+        if back && steps.past.is_empty() || key == '⏭' && steps.future.is_empty() {
+            return Ok(false);
+        }
+        let saved = steps.step(back, matches!(key, '⏮' | '⏭'), self.bank.as_ref());
+        let next = steps.time(self.shot.moment, self.mark_origin, steps.count);
+        if let Some(pose) = saved {
+            self.bank
+                .as_mut()
+                .expect("pose belongs to this bank")
+                .restore(pose);
             self.shot.time = next;
         } else {
-            if steps.past.len() == PAUSED_BACK_FRAMES as usize {
-                steps.past.pop_front();
-            }
-            steps.past.push_back(self.bank.as_ref().map(Bank::pose));
-            steps.count += 1;
-            let next = steps.time(self.shot.moment, self.mark_origin, steps.count);
-            // Keys can arrive in batches. Steer every interval, even when
-            // we don't draw until after several changes of direction.
+            // Recover an unvisited playback frame from the recent bank,
+            // or steer the new step even if the next key is already here.
             self.steer_to(world, next, false)?;
         }
         Ok(true)

@@ -1123,6 +1123,8 @@ impl ApplicationHandler for Player {
                     Key::Named(NamedKey::Space) => Some(' '),
                     Key::Named(NamedKey::ArrowLeft) => Some('['),
                     Key::Named(NamedKey::ArrowRight) => Some(']'),
+                    Key::Named(NamedKey::Backspace) => Some('⏮'),
+                    Key::Named(NamedKey::End) => Some('⏭'),
                     Key::Named(NamedKey::ArrowDown) => Some('↓'),
                     Key::Named(NamedKey::ArrowUp) => Some('↑'),
                     _ => None,

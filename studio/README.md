@@ -20,7 +20,7 @@ Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow
 
 To keep a moment without starting playback, open the camera menu in **Watch from**. Choose **Render still…** (**Ctrl+S**) or **Record clip…** (**Ctrl+R**). The editor starts with the time and weather you see here. Use [Place → Middle](#place-a-moment-in-a-clip) to include the approach to a wingbeat. Close the editor to return to the same visit.
 
-Try the frame just before the illustration. You can go back up to 30 frames, as far as the start of the flight. For an earlier view, return to **Watch from** and choose another time.
+Try the frame just before the illustration. Press **Backspace** to go back up to 30 frames, as far as the start of the flight. **End** returns to the latest frame you reached. For an earlier view, return to **Watch from** and choose another time.
 
 For a later turn, choose **Long evening** with **Spectacles → None**. Press **Ctrl+T** and enter `17:40:09`. The last two digits count frames from 00 to 29 in each world second. **↑** and **↓** change the time by one frame. You can also enter seconds or minutes and seconds, just as for a [still or clip](#save-a-still-or-a-clip). Slowing the flight changes how fast it plays after you press Space.
 
@@ -210,9 +210,9 @@ In **Panorama**, focus the screen you want to keep. **Mirror** saves the latest 
 
 ### Use the time of a picture
 
-Try **After rain** and press **Watch**. When a bird starts to turn, press **Space**. The player stops on the next whole frame, up to 1/30 of a world second later. Tap `,` to go back through the last second. Use `.` to find the wingbeat you want. Wait for it to appear, then press **F12**. Open the time beside **1:1** to save a scene, a clip or a still.
+Try **After rain** and press **Watch**. When a bird starts to turn, press **Space**. The player stops on the next whole frame, up to 1/30 of a world second later. Press **Backspace** to go back up to one second. Use `,` and `.` to find the wingbeat you want. Wait for it to appear, then press **F12**. Open the time beside **1:1** to save a scene, a clip or a still.
 
-You can press **Space** to resume and pause again later. Each time you resume, the player starts a fresh second of history.
+**End** takes you back to the newest frame you reached during this pause. Try **C** to change cameras, then **Backspace** and **End** to see both ends of the turn from shore. If you step past the newest frame, the last second moves forward with you. The rewind stops at the start of the flight or the point where you last pressed **Space** to resume. [Follow a late crossing in slow motion](../studies/fjord/trial/2026-12-28-rewind/README.md) to see how much fits in one second.
 
 For a specific frame, choose **After rain**, press **Ctrl+T**, enter `0:09:01` and choose **Open paused**. Tap `.` once, let the bird move and press **F12**. The time beside **1:1** now reads `0:09:02`. Open the time menu to use that wingbeat.
 
@@ -330,7 +330,7 @@ Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle
 
 Build the player and Studio together for the [weather](#return-after-rain) and [spectacle](#find-a-spectacle) guides. The earlier [standalone build](../studies/fjord/native/evidence/pair/2026-12-28-light.json) supports holding a flock and softening changes in light. See the [comparison with the Void build](../studies/fjord/native/evidence/pair/2026-12-28-light-void.md) for the gallery, playback and camera checks. The [earlier capture study](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) gives the launch and timing for the turn at 17:40.3.
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, stills and clips with `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, `--spectacle-times`, paused starts with `--from-launch`, single steps at 30 frames per world second, 30 steps back, scene marks and keeping a paused flight after F12. It then asks the player to replay each included scene.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, stills and clips with `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, `--spectacle-times`, paused starts with `--from-launch`, single steps at 30 frames per world second, 30 steps back, **Backspace** and **End** during a pause, scene marks and keeping a paused flight after F12. It then asks the player to replay each included scene.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
@@ -386,7 +386,7 @@ python3 -Bu check_capture.py --from-picture --player "$PLAYER" --pack "$PACK"
 
 ## Artwork
 
-See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 53 illustrations. The [Ridge player](../studies/fjord/native/evidence/pair/2026-12-28-ridge.json) rendered the full set. The [Void build](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.json) reproduced all 53 scene descriptions. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use the matching build for these scenes. The flight identifier can change with the shaders.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 53 illustrations. The [Ridge player](../studies/fjord/native/evidence/pair/2026-12-28-ridge.json) rendered the full set. The [Void build](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.json) reproduced all 53 scene descriptions. Both builds [matched the paired pictures](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.md#what-reached-the-screen) when opened in that edition of Studio. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use the matching build for these scenes. The flight identifier can change with the shaders.
 
 To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
 

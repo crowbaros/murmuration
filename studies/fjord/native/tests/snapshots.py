@@ -358,8 +358,8 @@ def exercise(binary, pack, root, env):
 
     # An explicit step is one 30 fps world frame even at a slower playback
     # speed. Several key presses may reach the player before the next draw.
-    def after_rain(frame):
-        path = root / f"after-{frame}.png"
+    def after_rain(frame, *, shore=False):
+        path = root / f"after-{frame}-{int(shore)}.png"
         command(
             binary,
             "still",
@@ -367,6 +367,7 @@ def exercise(binary, pack, root, env):
             pack,
             "--replay",
             rain,
+            *(["--locked"] if shore else []),
             "--from-launch",
             "--at",
             str(frame / 30),
@@ -396,6 +397,28 @@ def exercise(binary, pack, root, env):
         "37",
     )
     log = root / "player.log"
+    first = after_rain(241)
+    first_fixed = after_rain(241, shore=True)
+    with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start before returning to shore")
+        for action, expected in [
+            ("BackSpace", first),
+            ("c", first_fixed),
+            ("End", fixed),
+            ("c", moving),
+            ("BackSpace", first),
+        ]:
+            key(action)
+            wait(
+                lambda rgb=expected: pixels(left) == rgb, f"wrong frame after {action}"
+            )
+            wait(
+                lambda rgb=expected: pixels(right) == bars + rgb + bars,
+                f"second mirror missed {action}",
+            )
+        assert decode(finish()) == first and marked_frame() == 241
+    print("Changing cameras keeps both ends of a paused second and its F12 time")
+
     with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
         wait(lambda: pixels(left) == moving, "wrong start for a marked picture")
         sway(f"focus output {right}")
@@ -495,8 +518,17 @@ def exercise(binary, pack, root, env):
         # step back through the second that just played, including both mirrors.
         command("wtype", "-s", "3000", "-k", "space", "-s", "250")
         held = pixels(left)
+        key("BackSpace")
+        wait(lambda: pixels(left) != held, "could not reach the previous second")
+        earlier = pixels(left)
+        wait(lambda: pixels(right) == bars + earlier + bars, "missed the first frame")
+        key("period")
+        wait(lambda: pixels(left) not in (earlier, held), "did not step into the turn")
+        key("End")
+        wait(lambda: pixels(left) == held, "could not return to the pause")
+        wait(lambda: pixels(right) == bars + held + bars, "missed the last frame")
         command("wtype", "-s", "100", *(["-k", "comma"] * 30))
-        wait(lambda: pixels(left) != held, "could not return through live playback")
+        wait(lambda: pixels(left) == earlier, "jump and 30 steps disagree")
         wait(lambda: pixels(right) == bars + pixels(left) + bars, "different mirrors")
         key("F12")
         wait(lambda: "shot-ready\n" in log.read_text(), "no flock after live playback")
@@ -566,6 +598,11 @@ def exercise(binary, pack, root, env):
         wait(lambda: pixels(right) == bars + previous + bars, "wrong earlier pose")
         command("wtype", "-s", "100", *(["-k", "period"] * 14))
         wait(lambda: pixels(left) == later, "the flight changed after stepping back")
+        earliest = after_rain(254)
+        key("BackSpace")
+        wait(lambda: pixels(left) == earliest, "the first available frame did not move")
+        key("End")
+        wait(lambda: pixels(left) == later, "End lost a step beyond the original pause")
         command("wtype", "-s", "100", *(["-k", "comma"] * 14))
         wait(lambda: pixels(right) == bars + previous + bars, "missed a backward step")
         wait(

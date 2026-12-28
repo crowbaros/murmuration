@@ -494,6 +494,7 @@ impl Options {
             "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
             "paused_back_frames": PAUSED_BACK_FRAMES,
+            "paused_history_keys": true,
         })
     }
 
@@ -1493,6 +1494,7 @@ mod tests {
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
         assert_eq!(Options::studio_info()["paused_step_fps"], 30);
         assert_eq!(Options::studio_info()["paused_back_frames"], 30);
+        assert_eq!(Options::studio_info()["paused_history_keys"], true);
         assert_eq!(Options::studio_info()["held_rewind"], true);
     }
 

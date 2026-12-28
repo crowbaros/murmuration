@@ -44,6 +44,7 @@ INFO = {
     "pause_after_playback": True,
     "paused_step_fps": 30,
     "paused_back_frames": 30,
+    "paused_history_keys": True,
 }
 
 
@@ -232,6 +233,8 @@ class ReviewFolder(unittest.TestCase):
             ({k: v for k, v in INFO.items() if k != "held_advance"}, "later"),
             ({**INFO, "paused_step_fps": 60}, "steps"),
             ({**INFO, "paused_back_frames": 1}, "step back"),
+            ({**INFO, "paused_history_keys": 1}, "Backspace"),
+            ({k: v for k, v in INFO.items() if k != "paused_history_keys"}, "Backspace"),
             ({k: v for k, v in INFO.items() if k != "paused_back_frames"}, "step back"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--mark"]}, "time mark"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--at-mark"]}, "time mark"),

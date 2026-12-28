@@ -73,6 +73,8 @@ FLIGHT = (
             ("Space", "Pause or resume"),
             ("Comma (,)", "Previous frame while paused"),
             ("Period (.)", "Next frame while paused"),
+            ("Backspace", "First available frame while paused"),
+            ("End", "Latest frame while paused"),
             ("← / →", "Seek 30 seconds"),
             ("↓ / ↑", "Slow down or speed up"),
             ("F", "Fullscreen in one window"),

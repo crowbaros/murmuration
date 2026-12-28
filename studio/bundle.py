@@ -73,8 +73,9 @@ Save As above the picture keeps the original PNG. After a long
 approach, keep the picture open to let your next export use
 the same flock.
 On your next flight, press Watch with a chosen light and weather.
-Press Space when a bird turns. Tap comma to go back through the
-last second. Press Space to fly on or F12 to keep a picture.
+Press Space when a bird turns. Backspace takes you back up to one
+second. Use comma and period to choose a frame or End to return
+to the latest one. Press Space to fly on or F12 to keep a picture.
 The time menu needs a replayable paused frame. During motion,
 after a seek or if steering skipped a step, F12 keeps the PNG alone.
 In moments/ you can also try last-light.json above the water,
@@ -252,6 +253,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that steps through 30 frames per second")
     if info.get("paused_back_frames") != 30:
         raise ValueError("Studio needs a Fjord player that can step back 30 paused frames")
+    if info.get("paused_history_keys") is not True:
+        raise ValueError("Studio needs a Fjord player with Backspace and End during a pause")
     if not {"--mark", "--at-mark"} <= options:
         raise ValueError("Studio needs a Fjord player that supports scene time marks")
     if info.get("held_advance") is not True:

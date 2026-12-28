@@ -183,6 +183,14 @@ fn check_history(playing: bool) {
             assert!(visit.pause_on_frame(&world, press).unwrap());
         }
         check(&mut visit, end);
+        assert!(!visit.control(&world, '⏭').unwrap());
+        assert!(visit.control(&world, '⏮').unwrap());
+        check(&mut visit, first);
+        assert!(!visit.control(&world, '⏮').unwrap());
+        assert!(visit.control(&world, '.').unwrap());
+        check(&mut visit, first + 1);
+        assert!(visit.control(&world, '⏭').unwrap());
+        check(&mut visit, end);
         for frame in (first..end).rev() {
             assert!(visit.control(&world, ',').unwrap());
             check(&mut visit, frame);
@@ -198,6 +206,51 @@ fn check_history(playing: bool) {
             assert!(visit.control(&world, ',').unwrap());
         }
         check(&mut visit, end);
+        // The newest pose now lies three steps beyond the first pause.
+        // A short opening still stops at frame zero.
+        assert!(visit.control(&world, '⏭').unwrap());
+        check(&mut visit, end + 3);
+        assert!(visit.control(&world, '⏮').unwrap());
+        check(&mut visit, (end + 3).saturating_sub(30));
+        assert!(visit.control(&world, '⏭').unwrap());
+        check(&mut visit, end + 3);
+    }
+}
+
+#[test]
+fn jumping_through_the_last_second_never_extends_it_or_carries_it_to_a_new_pause() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    for count in ["0", "16"] {
+        let mut visit = Flight::new(&moving(count), &world, 8192).unwrap();
+        for key in ['⏮', '⏭'] {
+            assert!(!visit.control(&world, key).unwrap());
+        }
+        let start = visit.shot.moment;
+        assert!(visit.pause_on_frame(&world, start).unwrap());
+        for _ in 0..100 {
+            assert!(visit.control(&world, '.').unwrap());
+        }
+        for _ in 0..3 {
+            assert!(visit.control(&world, '⏮').unwrap());
+            assert_eq!(visit.shot.time, start + 70. / 30.);
+            assert!(!visit.control(&world, ',').unwrap());
+            assert!(visit.control(&world, 'c').unwrap());
+            assert!(visit.control(&world, '⏭').unwrap());
+            assert_eq!(visit.shot.time, start + 100. / 30.);
+            assert!(!visit.control(&world, '⏭').unwrap());
+        }
+        assert!(visit.control(&world, ',').unwrap());
+        assert!(visit.control(&world, ' ').unwrap());
+        let resumed = visit.shot.time;
+        assert!(visit.pause_on_frame(&world, resumed).unwrap());
+        assert!(!visit.control(&world, '⏭').unwrap());
+        assert!(!visit.control(&world, '⏮').unwrap());
+        assert_eq!(visit.shot.time, resumed);
+        assert!(visit.control(&world, '.').unwrap());
+        assert!(visit.control(&world, '⏮').unwrap());
+        assert!(visit.control(&world, 'n').unwrap());
+        assert!(!visit.control(&world, '⏭').unwrap());
+        assert!(visit.snapshot_mark().is_none());
     }
 }
 
