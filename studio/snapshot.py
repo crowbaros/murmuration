@@ -472,6 +472,31 @@ class Photograph(Gtk.Widget):
                 self.inspect(point)
 
 
+def moment_menu(owner, callback, kinds):
+    """Keep the time menu and keyboard choices together across picture and time editors."""
+    options = {
+        "scene": ("Save scene…", "<Control><Shift>s"),
+        "clip": ("Record clip…", "<Control>r"),
+        "still": ("Render still…", "<Control>s"),
+    }
+    menu = Gio.Menu()
+    actions = Gio.SimpleActionGroup()
+    shortcuts = {}
+    for kind in kinds:
+        label, shortcut = options[kind]
+        action = Gio.SimpleAction.new(kind, None)
+        action.connect("activate", weak_callback(callback))
+        actions.add_action(action)
+        name = "moment." + kind
+        item = Gio.MenuItem.new(label, name)
+        item.set_attribute_value("accel", GLib.Variant("s", shortcut))
+        menu.append_item(item)
+        _, key, mods = Gtk.accelerator_parse(shortcut)
+        shortcuts[key, mods] = name
+    owner.insert_action_group("moment", actions)
+    return menu, shortcuts
+
+
 class SnapshotDialog(Adw.Dialog):
     def __init__(self, window, picture, size, request=None, accepted=None, *, moment=None):
         width, height = size
@@ -570,28 +595,8 @@ class SnapshotDialog(Adw.Dialog):
         )
 
     def time_actions(self, *, preview):
-        menu = Gio.Menu()
-        actions = Gio.SimpleActionGroup()
-        self.shortcuts = {}
-        choices = [("scene", "Save scene…", "<Control><Shift>s")]
-        if not preview:
-            choices.extend(
-                [
-                    ("clip", "Record clip…", "<Control>r"),
-                    ("still", "Render still…", "<Control>s"),
-                ]
-            )
-        for kind, label, shortcut in choices:
-            action = Gio.SimpleAction.new(kind, None)
-            action.connect("activate", weak_callback(self.use_time))
-            actions.add_action(action)
-            name = "moment." + kind
-            item = Gio.MenuItem.new(label, name)
-            item.set_attribute_value("accel", GLib.Variant("s", shortcut))
-            menu.append_item(item)
-            _, key, mods = Gtk.accelerator_parse(shortcut)
-            self.shortcuts[key, mods] = name
-        self.insert_action_group("moment", actions)
+        kinds = ("scene",) if preview else ("scene", "clip", "still")
+        menu, self.shortcuts = moment_menu(self, self.use_time, kinds)
         if preview:
             return Gtk.Button(
                 label="Save scene…",

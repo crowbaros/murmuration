@@ -37,9 +37,11 @@ a flight. Select Open paused and wait for the birds to reach the turn.
 Tap comma to go back one frame or period to go forward. The player
 remembers up to 30 frames, including the second before a late start.
 Press Space to continue. This visit leaves your saved weather alone.
-In Watch from, choose Save scene to include the selected time in
-a small JSON file. Opening that file lets you edit the time before
-you choose Open paused. Escape returns to the opening.
+In Watch from, the camera menu opens a still (Ctrl+S) or clip
+(Ctrl+R) with the time and weather you chose. Esc goes back.
+Choose Save scene to include the selected time in a small JSON file.
+Opening that file lets you edit the time before you choose Open paused.
+Escape returns to the opening.
 Try ./Studio moments/after-rain.json and choose Open paused.
 Tap period once, then press F12. Open the 0:09:02 menu beside 1:1
 to save a scene, record a clip or render a still at that moment.

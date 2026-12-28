@@ -18,6 +18,8 @@ For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.p
 
 Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow beside **Watch** and choose **Watch from…**. The time starts at the illustration. Choose **Open paused** to find the birds at the turn. Press **C** to see the same wingbeat from shore. Tap `,` to step back one frame or `.` to move forward. Press **Space** to fly on and again to settle on a later frame. **F12** returns with a [picture](#keep-a-picture-while-watching). If you paused first, [open the time](#use-the-time-of-a-picture) beside it to start a clip when available. **Esc** returns empty-handed.
 
+To keep a moment without starting playback, open the camera menu in **Watch from**. Choose **Render still…** (**Ctrl+S**) or **Record clip…** (**Ctrl+R**). The editor starts with the time and weather you see here. Use [Place → Middle](#place-a-moment-in-a-clip) to include the approach to a wingbeat. Close the editor to return to the same visit.
+
 Try the frame just before the illustration. You can go back up to 30 frames, as far as the start of the flight. For an earlier view, return to **Watch from** and choose another time.
 
 For a later turn, choose **Long evening** with **Spectacles → None**. Press **Ctrl+T** and enter `17:40:09`. The last two digits count frames from 00 to 29 in each world second. **↑** and **↓** change the time by one frame. You can also enter seconds or minutes and seconds, just as for a [still or clip](#save-a-still-or-a-clip). Slowing the flight changes how fast it plays after you press Space.
@@ -266,7 +268,7 @@ Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Stud
 
 To share a particular wingbeat, choose **After rain**, press **Ctrl+T** and enter `0:09:01`. Choose **Save scene…** or press **Ctrl+Shift+S** inside **Watch from**. The [time mark](../studies/fjord/native/README.md#share-a-time-in-the-flight) travels with the weather and time away in this dialog. With Automatic light, Studio asks for a light if the flight would use your clock. A calendar scene needs a chosen date and **The Fjord** as its place. Private coordinates stay local.
 
-A marked file opens **Watch from** at the saved time. Edit the time or choose **Open paused**. You can also press **Esc**, then **Ctrl+S** for a still or **Ctrl+R** for a clip. Both start at the mark. **Ctrl+T** brings it back until you change the opening or time away. Ordinary **Watch** and the idle preview start at launch. To save just the opening, choose **Scene → Save scene** in the main window.
+A marked file opens **Watch from** at the saved time. Try **Open paused**, **Ctrl+S** for a still or **Ctrl+R** for a clip. If you change the time or weather here, the editor uses your new choices. **Esc** returns to the main window. **Ctrl+T** brings the original mark back until you change the opening or time away. Ordinary **Watch** and the idle preview start at launch. To save just the opening, choose **Scene → Save scene** in the main window.
 
 To work from a frame in a recording, give the launcher the matching scene and the time since that scene began. In a [review copy](#make-a-local-review-copy), try the turn above the water in Last light.
 

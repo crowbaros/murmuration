@@ -2790,8 +2790,50 @@ def marked_controls(app, studio, options, real, root, until):
         dialog = window.get_visible_dialog()
         until(lambda: dialog.offset.get_delegate().is_focus())
         assert not dialog.save.get_sensitive() and not dialog.begin.get_sensitive()
+        assert not dialog.capture.get_sensitive()
+        assert dialog.activate_action("moment.clip", None)
+        assert window.get_visible_dialog() is dialog
         dialog.away.set_minute(150)
         dialog.offset.set_text("0:09:01")
+        assert dialog.capture.get_sensitive()
+        for kind, key in (("clip", "r"), ("still", "s"), ("clip", None), ("still", None)):
+            if key:
+                dialog.offset.grab_focus()
+                process = subprocess.Popen(
+                    ["wtype", "-s", "140", "-M", "ctrl", "-k", key, "-m", "ctrl"]
+                )
+                until(lambda process=process: process.poll() is not None, 5)
+                assert process.returncode == 0
+            else:
+                assert dialog.activate_action("moment." + kind, None)
+            editor = window.get_visible_dialog()
+            assert isinstance(editor, studio["CaptureDialog"])
+            until(lambda editor=editor: editor.offset.get_width() and editor.get_mapped())
+            assert editor.offset.get_text() == "0:09:01"
+            if kind == "clip":
+                assert editor.placement.get_subtitle() == "Frame 1 of 360"
+                # Even the short sheet must show Place above the pinned footer.
+                ok, area = editor.placement.menu.compute_bounds(editor)
+                assert ok and area.get_height() > 0
+                ok, hint = editor.hint.compute_bounds(editor)
+                assert ok and area.get_y() + area.get_height() <= hint.get_y(), (
+                    "Time away pushed Place under the footer"
+                )
+            # A shortcut for the underlying visit must never cover another editor.
+            assert dialog.activate_action("moment.clip", None)
+            assert window.get_visible_dialog() is editor
+            with patch.object(window, "pick") as pick:
+                editor.save.emit("clicked")
+            request = pick.call_args.args[1]
+            assert request.kind == kind and request.timecode and request.offset == 271 / 30
+            assert request.scene == replace(source, weather_minute=150)
+            until(lambda: window.get_visible_dialog() is dialog)
+            window.saved(root / ("Turn" + request.suffix), request.kind)
+            assert dialog.hint.get_text() == f"Saved {kind}"
+            assert dialog.offset.get_text() == "0:09:01" and dialog.away.selected == 150
+            assert window.scene() == source
+        check_buttons(dialog)
+        print("Stills and clips keep the time and weather chosen in Watch from")
         picker = Mock()
         with patch.object(Gtk, "FileDialog", return_value=picker):
             share()
