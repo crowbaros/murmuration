@@ -6,7 +6,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const MAX_LEAD_SECONDS: f64 = 20. * 60.;
+pub const MAX_LEAD_SECONDS: f64 = 20. * 60.;
+pub const CALENDAR: std::ops::Range<f64> = -820_540_800.0..2_335_219_200.0;
 pub const PAUSED_STEP_FPS: u32 = 30;
 
 /// A shareable weather choice. Changing samples the original time-varying
@@ -160,6 +161,21 @@ pub struct Options {
     pub replay: Option<PathBuf>,
     #[arg(skip)]
     pub replay_time: Option<f64>,
+    #[arg(
+        long,
+        value_name = "TIME",
+        value_parser = crate::mark::Mark::parse,
+        conflicts_with_all = ["at", "from_launch", "at_mark"],
+        help = "With scene, suggest a time from launch (m:ss, m:ss.sss or m:ss:ff, up to 20:00)"
+    )]
+    pub mark: Option<crate::mark::Mark>,
+    #[arg(
+        long,
+        requires = "replay",
+        conflicts_with_all = ["at", "from_launch", "sample_at", "idle"],
+        help = "Steer from launch to the saved time in still, record or watch (opens paused)"
+    )]
+    pub at_mark: bool,
     #[arg(long, value_parser=parse_size, value_name="WxH", help="Canvas in pixels, default 1280x720 in a window or 1920x1080 offline")]
     pub size: Option<[u32; 2]>,
     #[arg(long,value_parser=parse_panel,value_delimiter=',',value_name="WxH+X+Y,...",help="Crops on a single canvas, measured from top left")]
@@ -536,9 +552,8 @@ impl Options {
                 "a private sky cannot be shared"
             );
             let moment = self.moment.unwrap_or_else(epoch);
-            let calendar = -820_540_800.0..2_335_219_200.0;
             ensure!(
-                calendar.contains(&moment) && calendar.contains(&(moment + self.at)),
+                CALENDAR.contains(&moment) && CALENDAR.contains(&(moment + self.at)),
                 "choose a calendar opening from 2000 through 2099 UTC"
             );
         }
@@ -563,6 +578,16 @@ impl Options {
                     Task::Watch | Task::Still | Task::Record | Task::Track
                 ),
             "--idle requires watch, still, record or track"
+        );
+        ensure!(
+            self.mark.is_none() || self.task == Task::Scene,
+            "--mark requires scene"
+        );
+        ensure!(
+            !self.at_mark
+                || (self.from_launch
+                    && matches!(self.task, Task::Watch | Task::Still | Task::Record)),
+            "--at-mark needs a marked Studio scene for watch, still or record"
         );
         if self.from_launch {
             ensure!(
@@ -727,6 +752,25 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_time_mark_is_only_for_explicit_scene_work() {
+        assert!(Options::try_parse_from(["fjord", "watch", "--at-mark"]).is_err());
+        for flags in [
+            &["--mark", "0:09:01"][..],
+            &["--replay", "turn.json", "--at-mark"],
+        ] {
+            assert!(
+                Options::cli()
+                    .try_get_matches_from(
+                        ["fjord", "watch", "--desktop-v1"]
+                            .into_iter()
+                            .chain(flags.iter().copied())
+                    )
+                    .is_err()
+            );
+        }
+    }
 
     #[test]
     fn idle_openings_can_be_recorded_without_window_controls() {

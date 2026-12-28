@@ -2,6 +2,7 @@
 use crate::{
     bookmark,
     landscape::Season,
+    mark::Mark,
     options::{Options, Weather, time},
     season::WORLD,
     sky::Sky,
@@ -24,6 +25,12 @@ pub struct Opening {
     seed: u32,
     // Keep the exact decimal even when the director chose the cue’s light.
     moment_s: String,
+    #[serde(
+        default,
+        deserialize_with = "read_mark",
+        skip_serializing_if = "Option::is_none"
+    )]
+    mark: Option<Mark>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     calendar: bool,
     #[serde(
@@ -68,6 +75,12 @@ fn read_season<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Seas
 
 fn read_minute<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u16>, D::Error> {
     u16::deserialize(input).map(Some)
+}
+
+fn read_mark<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Mark>, D::Error> {
+    Mark::parse(&String::deserialize(input)?)
+        .map(Some)
+        .map_err(serde::de::Error::custom)
 }
 
 fn flight(
@@ -133,6 +146,9 @@ impl Opening {
             .moment
             .or(cue_light)
             .context("choose an opening light")?;
+        if let Some(mark) = &options.mark {
+            mark.check(moment, options.sky.is_some())?;
+        }
         let mut exclude = options.exclude.clone();
         exclude.sort_unstable();
         Ok(Self {
@@ -149,6 +165,7 @@ impl Opening {
             .into(),
             seed: options.seed,
             moment_s: moment.to_string(),
+            mark: options.mark.clone(),
             calendar: options.sky == Some(Sky::Fjord),
             season: options.season,
             weather: options.weather.context("choose weather for replay")?,
@@ -176,6 +193,9 @@ impl Opening {
             "unknown Studio scene"
         );
         ensure!(entry.pack == pack, "scene requires another Fjord pack");
+        if let Some(mark) = &entry.mark {
+            mark.check(time(&entry.moment_s)?, entry.calendar)?;
+        }
         ensure!(
             entry.flight
                 == flight(
@@ -204,6 +224,15 @@ impl Opening {
             "a Studio flight cannot save study bookmarks"
         );
         let moment = time(&self.moment_s)?;
+        // A file alone must never request a long approach. Keep a mark
+        // when checking or re-saving the scene, and use it only on request.
+        if options.at_mark {
+            options.at = self.mark.context("this scene has no time mark")?.seconds;
+            options.from_launch = true;
+            options.paused |= options.task == crate::options::Task::Watch;
+        } else if options.task == crate::options::Task::Scene && options.mark.is_none() {
+            options.mark = self.mark;
+        }
         ensure!(
             (moment + options.at).abs() < 1e10,
             "scene time out of range"
@@ -238,6 +267,157 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn only_an_explicit_request_steers_to_the_mark() -> Result<()> {
+        let world = World::from_tracks(&vec![0; 246348])?;
+        let schedule = world.schedule()?;
+        let options = Options::try_parse_from([
+            "fjord",
+            "scene",
+            "--moment",
+            "383600",
+            "--natural",
+            "--weather",
+            "cycle",
+            "--weather-minute",
+            "240",
+            "--flock",
+            "16",
+            "--speed",
+            "37",
+            "--mark",
+            "0:09:01",
+        ])?;
+        options.check()?;
+        let encode = |o: &Options| -> Result<_> {
+            Ok(serde_json::to_vec(&Opening::new(o, "pack", &schedule)?)?)
+        };
+        let bytes = encode(&options)?;
+        let replay = |task: &str, extra: &[&str]| -> Result<Options> {
+            let mut o = Options::try_parse_from(
+                ["fjord", task, "--replay", "turn.json"]
+                    .into_iter()
+                    .chain(extra.iter().copied()),
+            )?;
+            Opening::decode(&bytes, "pack")?.restore(&mut o)?;
+            o.check()?;
+            Ok(o)
+        };
+        assert_eq!(bytes, encode(&replay("scene", &[])?)?);
+        let changed = encode(&replay("scene", &["--mark", "1:02.125"])?)?;
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&changed)?["mark"],
+            "1:02.125"
+        );
+        for task in ["watch", "record", "still"] {
+            let plain = replay(task, &[])?;
+            assert!(!plain.from_launch && !plain.paused && plain.at == 0.);
+            assert_eq!(replay(task, &["--at", "5"])?.at, 5.);
+            let o = replay(task, &["--at-mark", "--speed", "25", "--locked", "--dim"])?;
+            assert_eq!(o.at, 271. / 30.);
+            assert_eq!(o.paused, task == "watch");
+            assert!(o.locked && o.dim && o.from_launch && o.state.is_none());
+            assert_eq!(o.speed.rate(), 0.25);
+            assert_eq!(o.weather_minute, Some(240));
+            let mut marked = Flight::new(&o, &world, 8192)?;
+            let mut direct = Flight::new(
+                &replay(
+                    "still",
+                    &[
+                        "--from-launch",
+                        "--at",
+                        "9.033333333333333",
+                        "--locked",
+                        "--dim",
+                    ],
+                )?,
+                &world,
+                8192,
+            )?;
+            let a = marked.scene(&world, &marked.picture([1280, 720], 0.))?;
+            let b = direct.scene(&world, &direct.picture([1280, 720], 0.))?;
+            assert_eq!(a.common, b.common);
+            assert!(marked.instances() == direct.instances() && !marked.instances().is_empty());
+        }
+        for args in [
+            &["--at", "0"][..],
+            &["--sample-at", "0,1"],
+            &["--from-launch"],
+            &["--idle"],
+            &["--mark", "0:09"],
+            &["--state", "weather"],
+        ] {
+            let mut flags = vec!["--at-mark"];
+            flags.extend(args);
+            assert!(replay("record", &flags).is_err(), "{args:?}");
+        }
+        assert!(replay("watch", &["--mark", "0:00"]).is_err());
+        assert!(replay("scene", &["--at-mark"]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn check_marks_before_using_or_replacing_a_scene() -> Result<()> {
+        let schedule = World::from_tracks(&vec![0; 246348])?.schedule()?;
+        let save = |flags: &[&str]| -> Result<_> {
+            let o = Options::try_parse_from(
+                ["fjord", "scene", "--weather", "fair"]
+                    .into_iter()
+                    .chain(flags.iter().copied()),
+            )?;
+            o.check()?;
+            Ok(serde_json::to_value(Opening::new(&o, "pack", &schedule)?)?)
+        };
+        let plain = save(&["--cue", "still"])?;
+        assert!(plain.get("mark").is_none());
+        let mut marked = save(&["--cue", "still", "--mark", "20:00:00"])?;
+        assert_eq!(
+            marked.as_object_mut().unwrap().remove("mark"),
+            Some(json!("20:00:00"))
+        );
+        assert_eq!(marked, plain);
+        let mut o =
+            Options::try_parse_from(["fjord", "watch", "--replay", "wing.json", "--at-mark"])?;
+        assert!(
+            Opening::decode(&serde_json::to_vec(&plain)?, "pack")?
+                .restore(&mut o)
+                .is_err()
+        );
+        for mark in [
+            json!(null),
+            json!(false),
+            json!(3),
+            json!({"path":"scene.json"}),
+            json!([]),
+            json!("0:09:30"),
+            json!("20:00.001"),
+            json!("--idle"),
+            json!("0:01\n"),
+        ] {
+            marked["mark"] = mark;
+            assert!(Opening::decode(&serde_json::to_vec(&marked)?, "pack").is_err());
+        }
+        for flags in [
+            &["--sky", "local", "--moment", "12", "--mark", "0:01"][..],
+            &["--sky", "fjord", "--moment", "2335219199", "--mark", "0:01"],
+            &["--moment", "9999999999", "--mark", "0:01"],
+            &["--mark", "0:01"],
+        ] {
+            assert!(save(flags).is_err(), "{flags:?}");
+        }
+        let mut calendar = save(&[
+            "--sky",
+            "fjord",
+            "--moment",
+            "2335219199",
+            "--mark",
+            "0:00:29",
+        ])?;
+        calendar["mark"] = json!("0:01");
+        assert!(Opening::decode(&serde_json::to_vec(&calendar)?, "pack").is_err());
+        Ok(())
+    }
 
     #[test]
     fn each_combination_of_view_and_light_options_identifies_its_own_flight() {

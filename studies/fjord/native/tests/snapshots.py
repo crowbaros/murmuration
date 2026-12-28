@@ -312,14 +312,27 @@ def exercise(binary, pack, root, env):
                 "wrong wingbeat on second mirror",
             )
         assert decode(finish()) == moving
+    marked = root / "Turn.json"
+    marked.write_bytes(
+        command(binary, "scene", "--pack", pack, "--replay", rain, "--mark", "0:09:01")
+    )
     with watch(
-        "--mirror", "--snapshot", "--size", "1024x576", opening=late, quiet=True
+        "--mirror",
+        "--snapshot",
+        "--size",
+        "1024x576",
+        opening=("--replay", marked, "--at-mark"),
+        paused=False,  # Only the explicit request to join at the mark holds the pose.
+        quiet=True,
     ) as (_, finish):
-        wait(lambda: pixels(left) == moving, "wrong start after rain")
+        wait(lambda: pixels(left) == moving, "the saved mark missed frame 271")
+        wait(lambda: pixels(right) == bars + moving + bars, "wrong marked mirror")
         key("space")
         wait(lambda: pixels(left) != moving, "the paused visit did not resume")
         assert finish("Escape") == b""
-    print("After rain matches both cameras and F12 at frame 271, then Space resumes")
+    print(
+        "Frame 271 matches both cameras and F12, then Space resumes from the saved mark"
+    )
 
     # An explicit step is one 30 fps world frame even at a slower playback
     # speed. Several key presses may reach the player before the next draw.

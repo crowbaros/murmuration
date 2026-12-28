@@ -198,6 +198,17 @@ mod tests {
     }
 
     #[test]
+    fn a_study_bookmark_has_no_approach_from_launch() {
+        let mut opts =
+            Options::try_parse_from(["fjord", "watch", "--at-mark", "--replay", "picture.json"])
+                .unwrap();
+        Bookmark::new(&sample(), Detail::Medium, true, "pack")
+            .restore(&mut opts)
+            .unwrap();
+        assert!(opts.check().is_err());
+    }
+
+    #[test]
     fn an_exact_bookmark_can_be_reframed_or_replayed_with_a_lead() {
         let mut shot = sample();
         for cue in ["awakening", "gaze", "catchlight", "answer", ""]

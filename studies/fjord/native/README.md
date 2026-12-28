@@ -437,6 +437,20 @@ The optional `speed` field stores the [flight speed limit](#slow-the-flight) as 
 
 The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening). Add local exclusions to a replay with `--exclude`. The player honours both lists. Use a Studio scene to save this choice. Study bookmarks cannot record it.
 
+### Share a time in the flight
+
+To send the turn with the opening, add a [time mark](src/mark.rs). Use new output files.
+
+```sh
+./fjord scene --replay Turn.json --mark 0:19:15 > At-the-turn.json
+./fjord watch --replay At-the-turn.json --at-mark
+./fjord still --replay At-the-turn.json --at-mark --output Wing.png
+```
+
+The optional `mark` string gives a time since launch, up to 20:00. Use `m:ss`, `m:ss.sss` with one to three decimal places, or `m:ss:ff` with frames 00–29. The last form keeps frame stepping in Studio even at a whole second. Scene validation checks both the opening and the marked time. Repeating `scene --replay` preserves the mark. Add `--mark` to replace it.
+
+With `--at-mark`, `watch` opens paused and `still` or `record` begins at the marked picture. The flock [steers from launch](#continue-from-a-picture), which can take several minutes. Plain `--replay` starts at the opening as usual. To visit a different time, use `--at` and `--from-launch` instead of `--at-mark`. Time marks are for Studio scenes. Idle playback, study bookmarks and `--sample-at` have their own timing.
+
 ### Keep the picture on screen
 
 Launchers can add `--ready` to a standalone flight or idle preview. The player writes `ready` once on standard error after submitting the first picture on any lit panel. A [paused approach](#continue-from-a-picture) with `--from-launch` can first write up to 101 lines of `lead=N total=M` in steering ticks. The last progress line precedes drawing the picture. Wait for the separate `ready` line. The launcher can then hide its controls. This says nothing about physical scanout. For recurring frame reports use `--stats` instead. The desktop protocol has its own greeting and does not accept `--ready` or `--ignore-pointer-motion`.
