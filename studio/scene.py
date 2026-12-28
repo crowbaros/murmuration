@@ -282,6 +282,7 @@ class Scene:
     show_on: tuple[str, ...] = field(default=(), repr=False)
     measurements: tuple[Measurement, ...] = field(default=(), repr=False)
     quality: str = "Automatic"
+    mark: str | None = None
 
     @property
     def rate(self):
@@ -296,11 +297,16 @@ class Scene:
     def automatic_time(self):
         return (time.time() - EPOCH) * (0.48 if self.gentle else 1)
 
+    @property
+    def needs_opening_light(self):
+        """A directed spectacle supplies its own light unless Gentle suppresses it."""
+        return self.light == "Automatic" and (self.gentle or not SPECTACLES[self.spectacles])
+
     def freeze_light(self):
         """Hold a live sky while composing one view or reviewing an export."""
         if self.light == "Calendar" and self.custom_time is None:
             return replace(self, custom_time=time.time() - EPOCH)
-        if self.light == "Automatic" and (self.gentle or not SPECTACLES[self.spectacles]):
+        if self.needs_opening_light:
             return replace(self, light="Custom", custom_time=self.automatic_time())
         return self
 
@@ -448,7 +454,7 @@ class Scene:
             return None
         if self.light == "Calendar" and self.custom_time is None:
             return None
-        if self.light == "Automatic" and (self.gentle or not SPECTACLES[self.spectacles]):
+        if self.needs_opening_light:
             return None
         return self.viewfinder(), offset
 
@@ -501,6 +507,22 @@ class Scene:
         args = self.arguments()
         if "--moment" not in args and "--cue" not in args:
             raise ValueError("Choose an opening light for the scene.")
+        if self.mark is not None:
+            # The file uses the player's clock or timecode syntax. Only
+            # the editor accepts bare seconds and local decimal separators.
+            if (
+                not isinstance(self.mark, str)
+                or ":" not in self.mark
+                or self.mark.strip() != self.mark
+                or "," in self.mark
+            ):
+                raise ValueError("Choose a time in the flight.")
+            offset = capture_time(self.mark)
+            if self.light == "Calendar":
+                calendar_text(self.custom_time + offset)
+            elif self.light == "Custom":
+                world_time(float(self.custom_time) + offset)
+            args.extend(["--mark", self.mark])
         return ["scene", *args]
 
     def check_sharing(self):
@@ -537,6 +559,8 @@ class Scene:
                 raise ValueError
             if ("weather_minute" in item) != (front == "Cycle"):
                 raise ValueError
+            if "mark" in item and item["mark"] is None:
+                raise ValueError
             excluded = item.get("exclude", [])
             if not isinstance(excluded, list) or len(excluded) != len(set(excluded)):
                 raise ValueError
@@ -551,6 +575,7 @@ class Scene:
                 season=season,
                 weather=front,
                 weather_minute=item.get("weather_minute"),
+                mark=item.get("mark"),
                 flock=item["flock"],
                 spectacles=spectacle,
                 exclude=frozenset(excluded),

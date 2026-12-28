@@ -66,7 +66,14 @@ def check(player, pack, root, fixed):
     size = len(reference[0])
     assert len(samples) == 3 * size
     assert samples[:size] == reference[0] and samples[-size:] == reference[19.5]
-    print(f"{camera} camera scene reopens on the same turn")
+    marked = root / f"{camera}-marked.json"
+    scene = replace(scene, mark="0:19:15")
+    marked.write_bytes(subprocess.check_output(command(player, pack, scene.opening()), timeout=15))
+    assert Scene.from_opening(marked.read_bytes()) == scene
+    for flags, time in [([], 0), (["--at-mark"], 19.5)]:
+        args = ["record", "--replay", str(marked), *flags, "--frames", "1"]
+        assert subprocess.check_output(command(player, pack, args), timeout=120) == reference[time]
+    print(f"{camera} camera scene reopens at launch or on the marked turn")
 
 
 def check_long_evening(player, pack, root):
@@ -100,7 +107,23 @@ def check_long_evening(player, pack, root):
         clip = scene.clip(root / "turn.mp4", start, 1, size=size)
         assert clip[-2] == "--mp4"
         assert run(clip[:-2]).stdout == reference[3 * stride : -2 * stride], mark
-        print(f"All 30 clip frames from {mark} match the reference")
+        saved = root / f"{scene.speed}.json"
+        saved.write_bytes(run(replace(scene, mark=mark).opening()).stdout)
+        assert Scene.from_opening(saved.read_bytes()).mark == mark
+        args = [
+            "record",
+            "--replay",
+            str(saved),
+            "--at-mark",
+            "--size",
+            size,
+            "--fps",
+            "30",
+            "--frames",
+            "30",
+        ]
+        assert run(args).stdout == reference[3 * stride : -2 * stride], mark
+        print(f"All 30 clip frames from {mark} and its saved scene match the reference")
 
         when, expected = (
             ("20:00", reference[-stride:])

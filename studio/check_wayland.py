@@ -1776,6 +1776,15 @@ def time_entry_resize(app, studio, options, until):
         window.destroy()
 
 
+def visible_labels(widget, gtk):
+    if isinstance(widget, gtk.Label) and widget.get_mapped():
+        yield widget
+    child = widget.get_first_child()
+    while child:
+        yield from visible_labels(child, gtk)
+        child = child.get_next_sibling()
+
+
 def watch_from_controls(app, studio, options, until, real):
     from openings import WEATHER
 
@@ -1788,14 +1797,6 @@ def watch_from_controls(app, studio, options, until, real):
         proc = subprocess.Popen(["wtype", "-s", "160", "-d", "60", *actions])
         until(lambda: proc.poll() is not None, 5)
         assert proc.returncode == 0
-
-    def labels(widget):
-        if isinstance(widget, studio["Gtk"].Label) and widget.get_mapped():
-            yield widget
-        child = widget.get_first_child()
-        while child:
-            yield from labels(child)
-            child = child.get_next_sibling()
 
     def editor():
         keys("-M", "ctrl", "-k", "t", "-m", "ctrl")
@@ -1811,7 +1812,11 @@ def watch_from_controls(app, studio, options, until, real):
         resize(window, until, 320, 360)
         dialog = editor()
         assert studio["choice"](dialog.front) == "Clearing" and not dialog.away.get_visible()
-        front = next(label for label in labels(dialog.front) if label.get_text() == "Clearing")
+        front = next(
+            label
+            for label in visible_labels(dialog.front, studio["Gtk"])
+            if label.get_text() == "Clearing"
+        )
         assert not front.get_layout().is_ellipsized(), "The weather name is clipped"
         dialog.offset.set_text("20:00:01")
         assert not dialog.begin.get_sensitive() and dialog.offset.has_css_class("error")
@@ -2021,6 +2026,160 @@ def timer_controls(window, studio, until):
     window.audio.set_active(False)
     assert window.scene() == original
     print("Ctrl+I plays a silent idle preview and leaves the next Watch unchanged")
+
+
+def marked_controls(app, studio, options, real, root, until):
+    """Send the time and weather beside Open paused without starting a visit."""
+    from openings import WEATHER
+    from scene import Scene
+
+    Gtk, GLib, Gio = studio["Gtk"], studio["GLib"], studio["Gio"]
+    settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    window = studio["Studio"](app, settings)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+
+    def share():
+        keys = ["-M", "ctrl", "-M", "shift", "-k", "s", "-m", "shift", "-m", "ctrl"]
+        process = subprocess.Popen(["wtype", "-s", "160", "-d", "40", *keys])
+        until(lambda: process.poll() is not None, 5)
+        assert process.returncode == 0
+
+    def close():
+        window.get_visible_dialog().close()
+        until(lambda: not window.get_visible_dialog())
+
+    def check_buttons(dialog):
+        # A toast over a short sheet would hide both buttons.
+        elapsed = []
+        GLib.timeout_add(450, lambda: elapsed.append(True))
+        until(lambda: elapsed)
+        for button in (dialog.save, dialog.begin):
+            valid, area = button.compute_bounds(window)
+            x = area.get_x() + area.get_width() / 2
+            y = area.get_y() + area.get_height() / 2
+            target = Gtk.Widget.pick(window, x, y, Gtk.PickFlags.DEFAULT)
+            assert valid and target and (target == button or target.is_ancestor(button)), (
+                "Confirmation covered a button"
+            )
+
+    try:
+        resize(window, until, 320, 360)
+        window.watch_from("0:00:00")
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.offset.get_delegate().is_focus())
+        share()
+        light = window.get_visible_dialog()
+        assert light.get_heading() == "Choose an opening light"
+        until(lambda: light.get_mapped() and light.get_width() > 0)
+        choice = next(
+            label for label in visible_labels(light, Gtk) if label.get_text() == "Blue hour"
+        )
+        assert not choice.get_layout().is_ellipsized(), "The light name is clipped"
+        with patch.object(window, "pick") as pick:
+            light.emit("response", "save")
+            light.force_close()
+            selected = pick.call_args.args[1].scene
+            assert selected.mark == "0:00:00" and selected.light == "Blue hour"
+            assert "--moment" in selected.opening()
+        until(lambda: window.get_visible_dialog() is dialog)
+        assert window.scene() == Scene()
+        close()
+        window.apply_opening(Scene(light="Calendar", weather="Fair", custom_time=100))
+        window.location = (0, 0)
+        window.watch_from("0:07")
+        dialog = window.get_visible_dialog()
+        with patch.object(window, "pick") as pick:
+            dialog.save.emit("clicked")
+            warning = window.get_visible_dialog()
+            assert "Private coordinates" in warning.get_body()
+            warning.force_close()
+            pick.assert_not_called()
+        until(lambda: window.get_visible_dialog() is dialog)
+        close()
+        window.apply_opening(WEATHER[2].scene, WEATHER[2])
+        window.set_speed(37)
+        window.audio.set_active(True)
+        window.display_mode.set_selected(3)
+        source = window.scene()
+        window.watch_from("20:00:01")
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.offset.get_delegate().is_focus())
+        assert not dialog.save.get_sensitive() and not dialog.begin.get_sensitive()
+        dialog.away.set_minute(150)
+        dialog.offset.set_text("0:09:01")
+        picker = Mock()
+        with patch.object(Gtk, "FileDialog", return_value=picker):
+            share()
+        picker.set_initial_name.assert_called_once_with("Fjord at 0-09-01.json")
+        _, _, complete, request = picker.save.call_args.args
+        expected = replace(source, weather_minute=150, mark="0:09:01")
+        assert request[1].scene == expected
+        picker.save_finish.side_effect = GLib.Error.new_literal(
+            Gtk.dialog_error_quark(), "Cancelled", Gtk.DialogError.DISMISSED
+        )
+        complete(picker, None, request)
+        assert not window.busy() and window.get_visible_dialog() is dialog
+        assert dialog.offset.get_text() == "0:09:01" and dialog.away.selected == 150
+        assert window.scene() == source
+        print("Saving a time keeps the clock and private sky local and survives cancellation")
+        if not real.player:
+            return
+
+        path = root / "A new name.json"
+        path.write_bytes(b"previous")
+        picker.save_finish.side_effect = None
+        picker.save_finish.return_value = Gio.File.new_for_path(str(path))
+        with patch.object(Gtk, "FileDialog", return_value=picker):
+            dialog.save.emit("clicked")
+        _, _, complete, request = picker.save.call_args.args
+        complete(picker, None, request)
+        until(lambda: not window.busy() and window.get_visible_dialog() is dialog)
+        original = path.read_bytes()
+        assert Scene.from_opening(original) == replace(expected, audio=False, display="Window")
+        assert not list(root.glob(".fjord-scene-*"))
+        check_buttons(dialog)
+        assert "0:09:01" in dialog.hint.get_text()
+        close()
+        window.set_speed(25)
+        window.fixed.set_active(True)
+        with patch.object(window, "launch", wraps=window.launch) as launch:
+            assert window.open_file(path)
+            until(lambda: not window.busy())
+            launch.assert_called_once_with(["scene", "--replay", str(path)], edit=None)
+        dialog = window.get_visible_dialog()
+        assert isinstance(dialog, studio["WatchFromDialog"])
+        assert dialog.offset.get_text() == "0:09:01" and dialog.away.selected == 150
+        assert window.opening == WEATHER[1] and window.scene().fixed and window.scene().speed == 25
+        assert window.scene().audio and window.scene().display == "Mirror"
+        check_buttons(dialog)
+        close()
+        with patch.object(window, "pick") as pick:
+            window.save_scene()
+            ordinary = window.get_visible_dialog()
+            ordinary.emit("response", "save")
+            ordinary.force_close()
+            assert pick.call_args.args[1].scene.mark is None
+        until(lambda: not window.get_visible_dialog())
+        for action in (window.watch_from, window.save, window.record):
+            action()
+            assert window.get_visible_dialog().offset.get_text() == "0:09:01"
+            close()
+        assert window.open_file(path, edit=("clip", "0:07:00"))
+        until(lambda: not window.busy())
+        assert window.get_visible_dialog().offset.get_text() == "0:07:00"
+        close()
+        window.away.save(240)
+        window.watch_from()
+        assert window.get_visible_dialog().offset.seconds == WEATHER[2].second
+        close()
+        assert path.read_bytes() == original and not panorama()
+        print("A renamed scene restores the time and weather, waiting for an explicit start")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
 
 
 def opening_controls(app, studio, real, root, until):
@@ -3486,6 +3645,7 @@ time.sleep(0.3)
         timer_controls(window, studio, until)
         time_entry_resize(app, studio, options, until)
         watch_from_controls(app, studio, options, until, real)
+        marked_controls(app, studio, options, real, root, until)
         comfort_controls(app, studio, options, root, until)
         opening_controls(app, studio, real, root, until)
         shortcut_controls(app, studio, options, until)

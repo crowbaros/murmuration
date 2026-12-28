@@ -28,6 +28,37 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_only_sharing_carries_the_time_mark(self):
+        scene = Scene(
+            light="Last light",
+            weather="Cycle",
+            weather_minute=240,
+            mark="0:09:01",
+            display="Mirror",
+            audio=True,
+            speed=37,
+        )
+        self.assertEqual(value(scene.opening(), "--mark"), "0:09:01")
+        self.assertNotIn("--mark", replace(scene, mark=None).opening())
+        for args in (
+            scene.watch("state"),
+            scene.idle_preview("state", wake_on_motion=True),
+            scene.still("Flight.png", 0),
+            scene.clip("Flight.mp4", 1, 12),
+        ):
+            self.assertNotIn("--mark", args)
+            self.assertNotIn("--at-mark", args)
+            self.assertNotIn("0:09:01", args)
+        for bad in [
+            replace(scene, light="Automatic"),
+            replace(scene, light="Calendar", custom_time=10, location=(0, 0)),
+            replace(scene, light="Calendar", custom_time=2335219192),
+            replace(scene, light="Custom", custom_time=9999999999),
+            replace(scene, mark="20:00:01"),
+        ]:
+            with self.assertRaises(ValueError):
+                bad.opening()
+
     def test_watch_from_a_mark_uses_the_flight_clock_and_keeps_local_controls(self):
         scene = Scene(
             light="Last light",
@@ -117,6 +148,7 @@ class SceneTest(unittest.TestCase):
         for scene, expected in (
             (Scene(weather="Fair"), 100),
             (Scene(weather="Rain", speed=25, gentle=True), 48),
+            (Scene(weather="Fair", spectacles="The Great Crow", gentle=True), 48),
             (Scene(weather="Fair", light="Calendar", gentle=True), 100),
             (Scene(weather="Fair", light="Calendar", location=(40.23, -13.7)), 100),
         ):
@@ -139,6 +171,18 @@ class SceneTest(unittest.TestCase):
             self.assertEqual(
                 scene.still("still.png", 0), scene.freeze_light().still("still.png", 0)
             )
+
+    def test_saving_a_suppressed_spectacle_requires_an_explicit_light(self):
+        directed = Scene(weather="Fair", spectacles="The Stillness", mark="0:08:03")
+        self.assertFalse(directed.needs_opening_light)
+        self.assertEqual(value(directed.opening(), "--cue"), "still")
+        quiet = replace(directed, gentle=True)
+        self.assertTrue(quiet.needs_opening_light)
+        with self.assertRaisesRegex(ValueError, "opening light"):
+            quiet.opening()
+        opening = replace(quiet, light="Blue hour").opening()
+        self.assertNotIn("--cue", opening)
+        self.assertEqual(value(opening, "--mark"), directed.mark)
 
     def test_held_seasons_work_with_a_sky_or_a_cue_and_follow_date_requires_calendar(self):
         for selected in ("Winter", "Spring", "Summer", "Autumn", "Follow date"):
@@ -566,6 +610,10 @@ class SceneTest(unittest.TestCase):
             "dim": False,
         }
         cycle = {**data, "weather": "cycle", "weather_minute": 0}
+        for text in ("0:00", "0:09:01", "17:40.3", "19:59.999", "20:00:00"):
+            timed = Scene.from_opening(json.dumps({**cycle, "mark": text}))
+            self.assertEqual(timed.mark, text)
+            self.assertEqual(value(timed.opening(), "--mark"), text)
         checked = Scene.from_opening(json.dumps(cycle))
         self.assertEqual(value(checked.opening(), "--weather-minute"), "0")
         for invalid in (
@@ -659,6 +707,15 @@ class SceneTest(unittest.TestCase):
             ("version", 1),
             ("cue", "unknown"),
             ("weather", "persistent"),
+            ("mark", None),
+            ("mark", False),
+            ("mark", 19.5),
+            ("mark", "1:02:30"),
+            ("mark", "0:09\n"),
+            ("mark", "19.5"),
+            ("mark", "--idle"),
+            ("mark", [1, 2]),
+            ("mark", "20:00.001"),
             ("moment_s", "NaN"),
             ("seed", 2**32),
             ("flock", 100000),
