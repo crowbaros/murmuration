@@ -238,6 +238,8 @@ To capture a turn already in progress, add `--from-launch` to `still`, `record` 
   --natural --from-launch --at 19.5 --output Turn.png
 ```
 
+A marked clip uses the same exposure times as the corresponding frames of a recording from launch. For example, at 30 fps and full speed, start at `13:30:10` (frame 24,310). Frame 205 of the clip is frame 24,515 of the flight. At 37% speed, frame 20,700 of a 30 fps recording reaches `4:15:09` in world time. Keep the recording speed and frame rate the same when comparing a sequence. A mark can also fall between the frames of a film.
+
 To revisit [the crossing at 17:40.3](../trial/2026-12-27-crossings/README.md), use the long evening with spectacles off. Add `--locked` to stay on shore. The progress reports count steering ticks. A dense flock can take several minutes to reach the far end of a flight.
 
 ```sh

@@ -218,10 +218,28 @@ impl Flight {
     pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
         // A live trace already includes the pace of the flight. Apply speed
         // only to elapsed recording time, never twice to a world offset.
-        let time = if options.sample_at.is_empty() {
-            self.time(f64::from(frame) / f64::from(options.fps) + options.exposure_offset(tap))
-        } else {
+        let time = if !options.sample_at.is_empty() {
             self.shot.time + options.sample_at[frame as usize]
+        } else {
+            let (origin, start) = if options.from_launch {
+                (options.replay_time.unwrap_or(self.shot.moment), options.at)
+            } else {
+                (self.shot.time, 0.)
+            };
+            // A mark uses 1/3000 s units. Subdivide each by the frame
+            // rate so every playback speed adds a whole number of ticks.
+            // Divide once before adding the inlet clock, as at launch.
+            let speed = self.speed();
+            let hz = 3000. * f64::from(options.fps);
+            let advance = f64::from(frame) * 3. * f64::from(speed.permille());
+            let first = (start * hz).round();
+            let elapsed = if first / hz == start {
+                (first + advance) / hz
+            } else {
+                // --at can specify a time between ticks. Keep it exact.
+                start + advance / hz
+            };
+            origin + (elapsed + speed.rate() * options.exposure_offset(tap))
         };
         self.frame([self.shot.width, self.shot.height], time)
     }
@@ -560,6 +578,82 @@ mod tests {
             assert!(flight.paused);
             assert_eq!(flight.time(0.), 31.);
             assert_eq!(flight.time(100.), 31. + f64::from(expected), "key {key}");
+        }
+    }
+
+    #[test]
+    fn a_clip_keeps_the_exposure_times_of_the_original_recording() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for (fps, speed, gentle, first, taps) in [
+            (30, 100, false, 24310, 1),
+            (30, 25, false, 55264, 1),
+            (30, 37, false, 20700, 1),
+            (30, 75, false, 12, 3),
+            (30, 37, false, 30000, 3),
+            (24, 100, true, 5807, 5),
+            (60, 100, false, 61937, 3),
+        ] {
+            let settings = || {
+                let mut options =
+                    Options::try_parse_from(["fjord", "record", "--moment", "165900"]).unwrap();
+                options.fps = fps;
+                options.speed = speed.try_into().unwrap();
+                options.gentle = gentle;
+                options.exposures = taps;
+                options
+            };
+            let options = settings();
+            options.check().unwrap();
+            let full = Flight::new(&options, &world, 8192).unwrap();
+            let mut excerpt = settings();
+            excerpt.from_launch = true;
+            // Convert a whole frame to a world offset as a single fraction.
+            // At 37%, frame 20,700 is exactly 4:15:09.
+            excerpt.at = f64::from(first * full.speed().permille()) / f64::from(fps * 1000);
+            excerpt.check().unwrap();
+            let clip = Flight::new(&excerpt, &world, 8192).unwrap();
+            // Rounding twice at frame 205 of The Last Bird changed
+            // the blue channel of a pixel in the 1080p recording.
+            for i in 0..900 {
+                for tap in 0..taps {
+                    assert_eq!(
+                        clip.capture(&excerpt, i, tap).time,
+                        full.capture(&options, first + i, tap).time,
+                        "start {first}, frame {i}, tap {tap}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_clip_can_also_start_between_playback_frames() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut options = Options::try_parse_from([
+            "fjord",
+            "record",
+            "--moment",
+            "165900",
+            "--fps",
+            "30",
+            "--speed",
+            "37",
+            "--at",
+            "810.33301234",
+        ])
+        .unwrap();
+        for from_launch in [true, false] {
+            options.from_launch = from_launch;
+            let clip = Flight::new(&options, &world, 8192).unwrap();
+            for i in 0..900 {
+                let elapsed = f64::from(i * 37) / 3000.;
+                let expected = if from_launch {
+                    165900. + (810.33301234 + elapsed)
+                } else {
+                    165900. + 810.33301234 + elapsed
+                };
+                assert_eq!(clip.capture(&options, i, 0).time, expected);
+            }
         }
     }
 
