@@ -76,9 +76,12 @@ Press Ctrl+F to preview a fixed camera. Choose Picture size for a
 portrait, a wider view or a 4K still or clip.
 Inside Save still (Ctrl+S) or Record clip (Ctrl+R), use the camera
 menu to switch views. Ctrl+F here frames the selected time for this
-export alone. Watch and shared scenes keep their own camera.
+export. Watch keeps its own camera.
 Choose Preview still or Preview first frame to check a picture before
 saving. Back keeps your settings and the same opening light.
+In the preview, choose Save scene (Ctrl+Shift+S) to keep the time,
+weather and camera in a small file. Choose a light, a date or a
+spectacle first. The current clock and private locations stay here.
 After a late preview, go Back and try an earlier frame. Studio keeps
 poses from the approach in memory until you close the editor.
 Click a detail or press 1 in any picture preview. Drag or use the

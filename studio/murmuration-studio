@@ -204,6 +204,7 @@ class Export:
     seconds: int = 0
     size: PictureSize = PICTURE_SIZES[0]
     session: object | None = field(default=None, compare=False, repr=False)
+    timecode: bool = field(default=False, compare=False)
 
     @property
     def weather_label(self):
@@ -1762,6 +1763,7 @@ class Studio(Adw.ApplicationWindow):
                 int(duration.get_value()) if clip else 0,
                 PICTURE_SIZES[sizes.get_selected()],
                 session,
+                timecode=offset.get_text().count(":") == 2,
             )
 
         def prepare():
@@ -2042,11 +2044,16 @@ class Studio(Adw.ApplicationWindow):
     def saved(self, target, kind=None, mark=None):
         # A closing preview or progress sheet can still be on top. Confirm
         # in the dialog the person returns to, where a toast can hide controls.
-        for dialog in self.dialogs:
+        for dialog in reversed(list(self.dialogs)):
             if mark and isinstance(dialog, WatchFromDialog):
                 dialog.saved(mark)
                 return
-            if kind and isinstance(dialog, SnapshotDialog) and dialog.moment:
+            if (
+                kind
+                and isinstance(dialog, SnapshotDialog)
+                and dialog.moment
+                and (kind == "scene" or dialog.session)
+            ):
                 dialog.saved(kind)
                 return
         self.overlay.add_toast(Adw.Toast(title=f"Saved {target.name}", use_markup=False))

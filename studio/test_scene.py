@@ -93,6 +93,61 @@ class SceneTest(unittest.TestCase):
             bad = b"snapshot=" + json.dumps(frame | values).encode() + b"\n"
             self.assertIsNone(source.picture_scene(bad), values)
 
+    def test_a_preview_shares_its_selected_time_weather_and_camera(self):
+        scene = Scene(
+            light="Last light",
+            weather="Cycle",
+            weather_minute=240,
+            mark="0:09:01",
+            fixed=True,
+            framing=Framing(125, 60, 50),
+            speed=37,
+            audio=True,
+            display="Mirror",
+        )
+        for offset, frames, expected in [
+            (0, True, "0:00:00"),
+            (271 / 30, True, "0:09:01"),
+            (1060.3, True, "17:40:09"),
+            (1060.3, False, "17:40.3"),
+            (0.001, False, "0:00.001"),
+            (1200, True, "20:00:00"),
+        ]:
+            shared = scene.preview_scene(offset, frames=frames)
+            self.assertEqual(shared, replace(scene, mark=expected))
+            args = shared.opening()
+            self.assertEqual(value(args, "--mark"), expected)
+            self.assertEqual(value(args, "--framing"), "125,60,50")
+            self.assertEqual(value(args, "--weather-minute"), "240")
+            self.assertNotIn("--mirror", args)
+            self.assertNotIn("--audio", args)
+        self.assertEqual(scene.mark, "0:09:01")
+        self.assertIsNone(scene.preview_scene(0.001, frames=True))
+        self.assertIsNone(scene.preview_scene(1200.001))
+        boundary = replace(scene, light="Custom", custom_time=9_999_999_999)
+        self.assertIsNone(boundary.preview_scene(1))
+        for explicit in (
+            Scene(spectacles="The Stillness", weather="Changing"),
+            Scene(light="Calendar", custom_time=1000, weather="Fair", flock=0),
+        ):
+            self.assertEqual(explicit.preview_scene(19.5).mark, "0:19.5")
+
+    def test_a_frozen_clock_never_becomes_a_chosen_light_for_sharing(self):
+        for source in (
+            Scene(weather="Changing"),
+            Scene(weather="Rain", gentle=True, spectacles="The Great Crow"),
+            Scene(light="Calendar", weather="Fair"),
+            Scene(light="Calendar", weather="Fair", location=(42, -6)),
+        ):
+            held = source.freeze_light().freeze_light()
+            self.assertFalse(held.can_mark_picture)
+            self.assertIsNone(held.preview_scene(19.5))
+            with self.assertRaises(ValueError):
+                held.opening()
+            self.assertIn("--moment", held.still("preview.png", 19.5))
+        private = Scene(light="Calendar", custom_time=1000, location=(42, -6), weather="Fair")
+        self.assertIsNone(private.preview_scene(0))
+
     def test_only_sharing_carries_the_time_mark(self):
         scene = Scene(
             light="Last light",

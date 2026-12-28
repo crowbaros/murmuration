@@ -1964,10 +1964,21 @@ def picture_time_controls(app, studio, options, real, root, until):
     def shortcut(letter):
         keys("-M", "ctrl", "-k", letter, "-m", "ctrl")
 
-    def share(target=None):
+    def picture_size(preview):
+        # Wait for the new caption to take part in layout.
+        clock = preview.get_frame_clock()
+        frame = clock.get_frame_counter()
+        preview.queue_draw()
+        until(lambda: clock.get_frame_counter() > frame and preview.preview.get_height() > 0)
+        return preview.preview.get_width(), preview.preview.get_height()
+
+    def share(target=None, *, owner=None, click=False):
         picker = Mock()
         with patch.object(Gtk, "FileDialog", return_value=picker):
-            keys("-M", "ctrl", "-M", "shift", "-k", "s", "-m", "shift", "-m", "ctrl")
+            if click:
+                owner.when.emit("clicked")
+            else:
+                keys("-M", "ctrl", "-M", "shift", "-k", "s", "-m", "shift", "-m", "ctrl")
         picker.set_initial_name.assert_called_once_with("Fjord at 0-09-02.json")
         _, _, complete, request = picker.save.call_args.args
         assert request[1].scene == expected
@@ -1978,7 +1989,7 @@ def picture_time_controls(app, studio, options, real, root, until):
                 Gtk.dialog_error_quark(), "Cancelled", Gtk.DialogError.DISMISSED
             )
         complete(picker, None, request)
-        until(lambda: not window.busy() and window.get_visible_dialog() is photo)
+        until(lambda: not window.busy() and window.get_visible_dialog() is (owner or photo))
 
     try:
         window.apply_opening(WEATHER[2].scene, WEATHER[2])
@@ -2057,7 +2068,27 @@ def picture_time_controls(app, studio, options, real, root, until):
                 until(lambda: not window.process, 60)
                 preview = window.get_visible_dialog()
                 until(preview.save.get_sensitive)
-                assert not preview.when
+                assert preview.moment == expected and preview.session is None
+                assert preview.when.get_label() == "Save scene…" and preview.when.get_sensitive()
+                assert expected.mark in preview.caption and not preview.activate_action(
+                    "moment.clip", None
+                )
+                # The image can finish decoding before the narrow layout takes effect.
+                until(
+                    lambda preview=preview: (
+                        preview.notes.get_width() > 0
+                        and preview.notes.get_width() == preview.preview.get_width()
+                    )
+                )
+                before = window.held
+                size = picture_size(preview)
+                assert preview.when.get_height() <= preview.save.get_height() + 2
+                shared = root / f"From {kind} preview.json"
+                share(owner=preview)
+                share(shared, owner=preview, click=kind == "still")
+                assert preview.note.get_text() == "Saved scene"
+                assert window.held is before and shared.read_bytes() == scene.read_bytes()
+                assert picture_size(preview) == size
                 assert decode(os.pread(preview.picture.fileno(), 16 << 20, 0)) == decode(png)
                 path = root / ("Look.mp4" if kind == "clip" else "Look.png")
                 picker = Mock()
@@ -2698,16 +2729,49 @@ def retake_controls(app, studio, options, root, until, real):
         assert process.get_successful()
 
     try:
+        window.light.set_selected(list(studio["LIGHT"]).index("Last light"))
         draft = start()
         first = frame(draft)
         draft.sizes.set_selected(1)
         frame(draft, first)
+        draft.offset.set_text("0:02:02")
         draft.preview.emit("clicked")
         assert window.process == first
         until(lambda: not window.process, timeout=90)
         preview = window.get_visible_dialog()
         until(preview.save.get_sensitive)
         image = os.pread(preview.picture.fileno(), os.fstat(preview.picture.fileno()).st_size, 0)
+        assert preview.when and preview.moment.mark == "0:02:02"
+        assert preview.moment.fixed and preview.moment.framing == draft.framing
+        with patch.object(window, "pick") as save:
+            preview.when.emit("clicked")
+            chooser, request = save.call_args.args
+            assert request.scene == preview.moment and request.session is None
+            assert chooser.get_initial_name() == "Fjord at 0-02-02.json"
+        if real.player:
+            from scene import command
+            from snapshots import decode
+
+            saved = root / "Preview scene.json"
+            window.export_to(request, saved)
+            until(lambda: not window.busy() and window.get_visible_dialog() is preview)
+            assert preview.note.get_text() == "Saved scene"
+            replay = [
+                "record",
+                "--replay",
+                str(saved),
+                "--at-mark",
+                "--size",
+                "1080x1920",
+                "--frames",
+                "1",
+            ]
+            rgb = bytearray(
+                subprocess.check_output(command(real.player, real.pack, replay), timeout=60)
+            )
+            del rgb[3::4]  # The player records RGBA. The saved PNG is RGB.
+            assert rgb == decode(image)
+        assert window.held.process == first
         preview.discard.emit("clicked")
         until(lambda: window.get_visible_dialog() == draft)
         done, request = choose(draft)
@@ -2718,6 +2782,7 @@ def retake_controls(app, studio, options, root, until, real):
         until(lambda: not window.process, timeout=90)
         released(first)
         assert path.read_bytes() == image
+        window.light.set_selected(list(studio["LIGHT"]).index(original.light))
 
         draft = start()
         previous = frame(draft)
@@ -2930,6 +2995,7 @@ def preview_controls(app, studio, options, root, until, real):
                     until(dialog.save.get_sensitive)
                     if not back:
                         inspect_picture(dialog, studio, until, keyboard=not clip)
+                    assert not dialog.when and not dialog.moment, "Unchosen clock in preview"
                     assert dialog.discard.get_label() == "Back" and "Mist" in dialog.caption
                     assert dimensions(size.width, size.height) in dialog.caption
                     assert dialog.get_title() == ("First frame" if clip else "Still preview")

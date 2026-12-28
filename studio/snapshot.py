@@ -376,10 +376,22 @@ class SnapshotDialog(Adw.Dialog):
         title = "Save still"
         if request:
             title = "First frame" if request.kind == "clip" else "Still preview"
-        super().__init__(title=title, content_width=680, content_height=474)
+        super().__init__(
+            title=title,
+            content_width=680,
+            content_height=474,
+            width_request=320,
+            height_request=240,
+        )
         self.clip = bool(request and request.kind == "clip")
         self.accepted = accepted
-        self.moment = moment
+        self.moment = (
+            request.scene.preview_scene(request.offset, frames=request.timecode)
+            if request
+            else moment
+        )
+        # Only an F12 picture owns a flight. Closing an export preview
+        # leaves the editor's flight available for the next choice.
         self.session = object() if moment else None
         self.window = window
         self.picture = picture
@@ -414,22 +426,35 @@ class SnapshotDialog(Adw.Dialog):
         self.caption = f"{pixels} · PNG"
         if request:
             self.caption = f"{pixels} · {request.weather_label}"
+            time = capture_text(request.offset, frames=request.timecode)
             if self.clip:
-                self.caption += f"\nFrom {capture_text(request.offset)} · {request.seconds} s clip"
+                self.caption += f"\nFrom {time} · {request.seconds} s clip"
             else:
-                self.caption += f" · {capture_text(request.offset)}"
+                self.caption += f" · {time}"
         footer = Gtk.Box(spacing=8)
-        self.note = Gtk.Label(
-            label="Preparing picture…", wrap=True, xalign=0, hexpand=True, css_classes=["caption"]
+        # Reserve the caption's height even during a shorter confirmation.
+        # The picture must stay under the viewer's eye at the same scale.
+        self.notes = Gtk.Stack(hexpand=True)
+        self.notes.add_named(
+            Gtk.Label(label=self.caption, wrap=True, xalign=0, css_classes=["caption"]), "caption"
         )
-        footer.append(self.note)
+        self.notes.add_named(Gtk.Label(wrap=True, xalign=0, css_classes=["caption"]), "status")
+        self.show_note("Preparing picture…")
+        footer.append(self.notes)
+        buttons = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
         self.when = None
-        if moment:
-            self.when = self.time_menu()
-            footer.append(self.when)
+        if self.moment:
+            self.when = self.time_actions(preview=bool(request))
+            buttons.append(self.when)
+            if request:
+                narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 460sp"))
+                narrow.add_setter(footer, "orientation", Gtk.Orientation.VERTICAL)
+                narrow.add_setter(self.when, "hexpand", True)
+                self.add_breakpoint(narrow)
         self.zoom = Gtk.Button(label="1:1", sensitive=False, width_request=54)
         self.zoom.connect("clicked", lambda *_: dialog().inspect())
-        footer.append(self.zoom)
+        buttons.append(self.zoom)
+        footer.append(buttons)
         body.append(footer)
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
@@ -442,15 +467,19 @@ class SnapshotDialog(Adw.Dialog):
             self.reader(), min(width, 1296), min(height, 768), True, self.cancel, self.ready
         )
 
-    def time_menu(self):
+    def time_actions(self, *, preview):
         menu = Gio.Menu()
         actions = Gio.SimpleActionGroup()
         self.shortcuts = {}
-        for kind, label, shortcut in [
-            ("scene", "Save scene…", "<Control><Shift>s"),
-            ("clip", "Record clip…", "<Control>r"),
-            ("still", "Render still…", "<Control>s"),
-        ]:
+        choices = [("scene", "Save scene…", "<Control><Shift>s")]
+        if not preview:
+            choices.extend(
+                [
+                    ("clip", "Record clip…", "<Control>r"),
+                    ("still", "Render still…", "<Control>s"),
+                ]
+            )
+        for kind, label, shortcut in choices:
             action = Gio.SimpleAction.new(kind, None)
             action.connect("activate", weak_callback(self.use_time))
             actions.add_action(action)
@@ -461,6 +490,13 @@ class SnapshotDialog(Adw.Dialog):
             _, key, mods = Gtk.accelerator_parse(shortcut)
             self.shortcuts[key, mods] = name
         self.insert_action_group("moment", actions)
+        if preview:
+            return Gtk.Button(
+                label="Save scene…",
+                action_name="moment.scene",
+                tooltip_text=f"Keep the camera and time at {self.moment.mark} (Ctrl+Shift+S)",
+                sensitive=False,
+            )
         hint = f"Use {self.moment.mark} for a scene, clip or still"
         button = Gtk.MenuButton(
             label=self.moment.mark,
@@ -482,16 +518,28 @@ class SnapshotDialog(Adw.Dialog):
         else:
             self.window.save(kind, self.moment.mark, photo=self)
 
+    @property
+    def note(self):
+        return self.notes.get_visible_child()
+
+    def show_note(self, text=None, *, error=False):
+        status = self.notes.get_child_by_name("status")
+        status.set_text(text or "")
+        if error:
+            status.add_css_class("error")
+        else:
+            status.remove_css_class("error")
+        self.notes.set_visible_child_name("status" if text else "caption")
+
     def saved(self, kind):
         notice = f"Saved {kind}"
-        self.note.remove_css_class("error")
-        self.note.set_text(notice)
+        self.show_note(notice)
         self.announce(notice, Gtk.AccessibleAnnouncementPriority.MEDIUM)
         GLib.timeout_add(3000, weak_callback(self.restore_note), notice)
 
     def restore_note(self, notice):
         if self.note.get_text() == notice:
-            self.note.set_text(self.caption)
+            self.show_note()
         return GLib.SOURCE_REMOVE
 
     def reader(self):
@@ -507,8 +555,7 @@ class SnapshotDialog(Adw.Dialog):
             if centre:
                 self.retry("Could not load the full picture.")
             else:
-                self.note.set_text("The player returned an unreadable picture.")
-                self.note.add_css_class("error")
+                self.show_note("The player returned an unreadable picture.", error=True)
             return
         finally:
             stream.close(None)
@@ -551,8 +598,7 @@ class SnapshotDialog(Adw.Dialog):
         self.zoom.set_sensitive(False)
         if self.when:
             self.when.set_sensitive(False)
-        self.note.remove_css_class("error")
-        self.note.set_text("Loading detail…")
+        self.show_note("Loading detail…")
         try:
             GdkPixbuf.Pixbuf.new_from_stream_async(self.reader(), self.cancel, self.ready, point)
         except (GLib.Error, OSError):
@@ -612,11 +658,7 @@ class SnapshotDialog(Adw.Dialog):
         if self.when:
             self.when.set_sensitive(True)
         self.save.set_sensitive(True)
-        self.note.set_text(message or self.caption)
-        if message:
-            self.note.add_css_class("error")
-        else:
-            self.note.remove_css_class("error")
+        self.show_note(message, error=bool(message))
         self.save.grab_focus()
 
     def chosen(self, picker, result):
@@ -643,8 +685,7 @@ class SnapshotDialog(Adw.Dialog):
             folder = TemporaryDirectory(prefix=".fjord-still-", dir=target.parent)
             staged = Path(folder.name) / "Fjord.png"
             output = Gio.File.new_for_path(str(staged)).create(Gio.FileCreateFlags.PRIVATE, None)
-            self.note.remove_css_class("error")
-            self.note.set_text("Saving…")
+            self.show_note("Saving…")
             output.splice_async(
                 self.reader(),
                 Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET,

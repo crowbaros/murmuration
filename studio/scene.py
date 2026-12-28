@@ -283,6 +283,7 @@ class Scene:
     measurements: tuple[Measurement, ...] = field(default=(), repr=False)
     quality: str = "Automatic"
     mark: str | None = None
+    sampled_light: bool = field(default=False, repr=False)
 
     @property
     def rate(self):
@@ -305,19 +306,36 @@ class Scene:
     def freeze_light(self):
         """Hold a live sky while composing one view or reviewing an export."""
         if self.light == "Calendar" and self.custom_time is None:
-            return replace(self, custom_time=time.time() - EPOCH)
+            return replace(self, custom_time=time.time() - EPOCH, sampled_light=True)
         if self.needs_opening_light:
-            return replace(self, light="Custom", custom_time=self.automatic_time())
+            return replace(
+                self, light="Custom", custom_time=self.automatic_time(), sampled_light=True
+            )
         return self
 
     @property
     def can_mark_picture(self):
         return (
             self.weather in FRONTS
+            and not self.sampled_light
             and not self.needs_opening_light
             and self.location is None
             and (self.light != "Calendar" or self.custom_time is not None)
         )
+
+    def preview_scene(self, offset, *, frames=False):
+        """Share the current export only if its exact instant can be replayed."""
+        if not self.can_mark_picture:
+            return None
+        try:
+            mark = capture_text(offset, frames=frames)
+            if capture_time(mark) != offset:
+                return None
+            scene = replace(self, mark=mark)
+            scene.opening()
+            return scene
+        except ValueError:
+            return None
 
     def picture_scene(self, diagnostics):
         """A missing or invalid time report must never cost someone the PNG."""
@@ -576,6 +594,10 @@ class Scene:
         return ["scene", *args]
 
     def check_sharing(self):
+        # A preview may have turned Automatic or Now into a fixed instant.
+        # That private reading was never a date the viewer chose to share.
+        if self.sampled_light:
+            raise ValueError("Choose an opening light or date before sharing this preview.")
         if self.light == "Calendar":
             if self.location is not None:
                 raise ValueError(
