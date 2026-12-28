@@ -440,6 +440,40 @@ def check_held_shot(player, pack, root):
     assert previous == existing.read_bytes()
 
 
+def check_many_previews(player, pack, root):
+    """Switch cameras past the point where reloading Vulkan lost the adapter."""
+    size = "640x360"
+    scene = Scene(light="Last light", weather="Clearing", spectacles="None")
+    cameras = (scene, replace(scene, fixed=True))
+    at = 19.5
+    paths = [root / f"preview-{i}.png" for i in range(40)]
+    args = [*scene.still(paths[0], at, size=size), "--hold-shot"]
+    changes = [cameras[i % 2].retake(path, size) for i, path in enumerate(paths[1:], 1)]
+    result = subprocess.run(
+        command(player, pack, args),
+        input=b"".join(changes),
+        capture_output=True,
+        timeout=300,
+        check=False,
+    )
+    completed = result.stderr.splitlines().count(b"shot-ready")
+    assert completed == len(paths), f"lost the flight after {completed} of {len(paths)} previews"
+    assert result.returncode == 0 and not result.stdout
+    assert result.stderr.count(b"lead=0 total=") == 1
+    for index, camera in enumerate(cameras):
+        reference = root / f"independent-{index}.png"
+        subprocess.run(
+            command(player, pack, camera.still(reference, at, size=size)),
+            capture_output=True,
+            check=True,
+            timeout=120,
+        )
+        expected = pixels(reference)
+        for path in paths[index::2]:
+            assert pixels(path) == expected, f"{path.name} differs from a fresh approach"
+    print(f"All {completed} alternating views match both independent approaches")
+
+
 def check_clip_positions(player, pack, root):
     """Keep a selected picture through a rewind, before the H.264 encode."""
     size = "640x360"
@@ -978,6 +1012,11 @@ if __name__ == "__main__":
     parser.add_argument("--player", type=Path, required=True)
     parser.add_argument("--pack", type=Path, required=True)
     parser.add_argument(
+        "--many-previews",
+        action="store_true",
+        help="compare 40 stills from one approach with fresh views from both cameras",
+    )
+    parser.add_argument(
         "--long-evening",
         action="store_true",
         help="only compare late captures across twenty minutes",
@@ -1007,6 +1046,11 @@ if __name__ == "__main__":
         parser.error("--rewind needs --from-picture")
     if options.step_back and not options.from_picture:
         parser.error("--step-back needs --from-picture")
+    if options.many_previews:
+        with TemporaryDirectory() as folder:
+            check_many_previews(options.player, options.pack, Path(folder))
+        if not (options.long_evening or options.from_picture or options.from_playback):
+            raise SystemExit(0)
     if options.from_playback:
         check_playback(options.player, options.pack)
         if not (options.long_evening or options.from_picture):

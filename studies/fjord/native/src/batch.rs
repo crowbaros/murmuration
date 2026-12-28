@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The lifetime of a held flight excludes all windows and graphics resources.
+/// Only the flight and CPU-side shader data cross over from a window or first still.
 pub struct HeldShot {
     pub options: Options,
     pub content: String,
@@ -29,7 +29,16 @@ pub struct HeldShot {
 pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
     let content = pack.hash.clone();
     let mut shaders = PreviewCache::default();
-    let Some(flight) = render(&mut options, pack, &world, start, None, &mut shaders)? else {
+    let Some(flight) = render(
+        &mut options,
+        pack,
+        &world,
+        start,
+        None,
+        &mut shaders,
+        &wgpu::Instance::default(),
+    )?
+    else {
         return Ok(());
     };
     retake(HeldShot {
@@ -42,6 +51,10 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
 }
 
 pub fn retake(mut shot: HeldShot) -> Result<()> {
+    // Leave the first wait free of driver resources. Once a second view
+    // is requested, reuse the instance. Repeatedly unloading and loading
+    // the Vulkan driver can exhaust the process's static thread-local storage.
+    let mut instance = None;
     loop {
         // The renderer, decoded pack and output file have been dropped.
         // Return unused compiler and texture pages before a potentially long wait.
@@ -70,6 +83,7 @@ pub fn retake(mut shot: HeldShot) -> Result<()> {
             start,
             Some(shot.flight),
             &mut shot.shaders,
+            instance.get_or_insert_with(wgpu::Instance::default),
         )?
         else {
             return Ok(());
@@ -85,6 +99,7 @@ fn render(
     start: Instant,
     mut held: Option<Flight>,
     shaders: &mut PreviewCache,
+    instance: &wgpu::Instance,
 ) -> Result<Option<Flight>> {
     let layout = options.layout()?;
     let mut views = layout.views();
@@ -96,7 +111,7 @@ fn render(
     let preview = options.hold_shot || held.is_some();
     let mut first = None;
     let mut renderer = Renderer::new(
-        &wgpu::Instance::default(),
+        instance,
         &pack,
         options.season.is_some(),
         &|| Ok(()),
