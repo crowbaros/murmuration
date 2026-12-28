@@ -266,6 +266,7 @@ class Scene:
     framing: Framing | None = None
     dim: bool = False
     highlights: int = 100
+    soft_light: bool = False
     paused: bool = False
     audio: bool = False
     mix: tuple[int, int, int] = ORIGINAL_MIX
@@ -329,6 +330,10 @@ class Scene:
             raise ValueError("Choose a highlight limit from 1 to 100%.")
         if self.highlights < 100:
             args.extend(["--highlights", str(self.highlights)])
+        if type(self.soft_light) is not bool:
+            raise ValueError("Choose whether to soften the light during spectacles.")
+        if self.soft_light:
+            args.append("--soft-light")
         moment = world_time(self.custom_time) if self.light == "Custom" else LIGHT[self.light]
         # Offline captures would otherwise start at the study's fixed blue hour.
         if self.light == "Calendar":
@@ -537,6 +542,7 @@ class Scene:
                 speed=item.get("speed", 100),
                 dim=item["dim"],
                 highlights=item.get("highlights", 100),
+                soft_light=item.get("soft_light", False),
             )
             result.opening()
             return result

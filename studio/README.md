@@ -128,7 +128,11 @@ The frame applies once across a panorama. A wider or taller display reveals a di
 
 Choose **Limit…** beside **Dim light**. Move the slider and watch the sky between the spruce trees in the Low sun example. Try **61%** to soften the sunlight while keeping the darkest trees unchanged. [Compare three stills](../studies/fjord/native/evidence/flight/2026-12-27-highlights/README.md). The arrow resets the limit to **100%**. Choose **Apply** to use it for playback, the viewfinder, stills, clips and saved scenes. The gallery keeps its original illustrations.
 
-**Dim light** lowers the whole picture. You can use either control alone or both together. The [highlight limit](../studies/fjord/native/README.md#limit-highlights) applies to the colours in an SDR picture before video compression. Your monitor and the desktop still control the brightness you see.
+Choose **The Eclipse** or **The Passage** from the menu under the picture. Switch on **Soften light changes**. The shadow falls more slowly as the birds cover the Moon. Less sunlight breaks through the corridor in The Passage. By night the glints of moonlight stay the same. Turning on this switch while looking at Low sun brings up The Passage so you can see the difference. Changing the example leaves your flight as you set it.
+
+This [lighting choice](../studies/fjord/native/README.md#soften-light-changes) also applies when the two spectacles arrive on their own. To skip them entirely, use the [spectacle filter](#choose-the-spectacles). Wings can still cross bright patches of sky.
+
+**Dim light** lowers the whole picture. You can use all three settings independently. The [highlight limit](../studies/fjord/native/README.md#limit-highlights) applies to the colours in an SDR picture before video compression. Your monitor and the desktop still control the brightness you see.
 
 ## Mix the sound
 
@@ -180,13 +184,13 @@ Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a smal
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Opening the file leaves playback stopped.
 
-Your current Gentle, Fixed camera, Dim light and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
+Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
 ## Make a local review copy
 
-The [standalone player](../studies/fjord/native/evidence/pair/2026-12-27-clock.json) supports captures through 20:00, all twelve openings, nine spectacles, idle preview and automatic power changes. See [Two cameras at 17:40.3](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) for the tested Studio and Void builds and the comparison with continuous flight.
+Build the player and Studio together. The [earlier standalone player](../studies/fjord/native/evidence/pair/2026-12-27-clock.json) can reach [17:40.3 from both cameras](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md). For this edition you also need support for holding a flock and softening changes in light.
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00 and `--hold-shot`. Older players can replay every opening and still lack these features.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, `--hold-shot` and `--soft-light`. It then asks the player to replay each included scene.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
@@ -194,7 +198,7 @@ cd "$RUN/The Fjord"
 ./Studio scenes/march-moon.json
 ```
 
-The folder holds Studio, the checked native pair with notices, the twelve openings and nine directed spectacles as replayed scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
+The folder holds Studio, the checked native pair with notices, the twelve openings, nine directed spectacles and two softer lighting choices as replayable scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
 Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.
 
@@ -218,7 +222,9 @@ For a longer check, run `python3 -B check_capture.py --long-evening --player "$P
 
 ## Artwork
 
-See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 21 illustrations. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. Use the [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) for the complete set. To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 23 illustrations. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use a player with `--soft-light` for the complete set.
+
+To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
 
 ```sh
 python3 -B render_openings.py "$PLAYER" "$PACK" "$RUN/openings"

@@ -376,6 +376,40 @@ def check_highlights(player, pack, root):
     print("The highlight example matches replay, PNG, shutter, split and single-panel captures")
 
 
+def check_soft_light(player, pack, root):
+    """Softening a cue must work with a local switch or a shared opening."""
+    from openings import FIGURES, SOFTER
+
+    def run(args):
+        return subprocess.check_output(command(player, pack, args), timeout=120)
+
+    size = 480 * 270 * 4
+    sample = ["record", "--size", "480x270", "--sample-at", "0,6,10.5,13,28,75"]
+    for name, item in SOFTER.items():
+        original = next(fig for fig in FIGURES if fig.name == name)
+        for fixed in (False, True):
+            scene = replace(original.scene, fixed=fixed)
+            soft = replace(item.scene, fixed=fixed)
+            assert soft == replace(scene, soft_light=True)
+            path = root / f"{name}-{fixed}.json"
+            path.write_bytes(run(soft.opening()))
+            assert Scene.from_opening(path.read_bytes()) == soft
+            before = run([*sample, *scene.arguments()])
+            after = run([*sample, "--replay", str(path)])
+            assert len(before) == len(after) == 6 * size
+            assert before[3 * size : 4 * size] != after[3 * size : 4 * size]
+            # At full cover the original shadow still reaches the water.
+            if name == "eclipse":
+                assert before[2 * size : 3 * size] == after[2 * size : 3 * size]
+            # The flight continues identically once the cue has passed.
+            assert before[-size:] == after[-size:]
+            assert after == run([*sample, *scene.arguments(), "--soft-light"])
+            output = root / f"{name}-{fixed}.png"
+            run(soft.still(output, 13, size="480x270"))
+            assert pixels(output) == after[3 * size : 4 * size]
+    print("Softer light matches both saved scenes, both cameras and their 13-second stills")
+
+
 def check_passage_light(player, pack):
     # Long evening at 00:57 from shore. Look through the corridor, below
     # the actual Moon. Use a percentile to tolerate individual wing edges.
@@ -608,6 +642,7 @@ if __name__ == "__main__":
         check_held_shot(options.player, options.pack, Path(folder))
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
+        check_soft_light(options.player, options.pack, Path(folder))
         check_passage_light(options.player, options.pack)
         check_changing(options.player, options.pack, Path(folder))
         check_exclusions(options.player, options.pack, Path(folder))

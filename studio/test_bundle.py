@@ -21,6 +21,7 @@ OPTIONS = [
     "--follow-power",
     "--from-launch",
     "--hold-shot",
+    "--soft-light",
 ]
 INFO = {"options": OPTIONS, "max_lead_seconds": 1200}
 
@@ -90,6 +91,7 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "options": [i for i in OPTIONS if i != "--from-launch"]}, "twenty"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--follow-power"]}, "power"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--hold-shot"]}, "held shot"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--soft-light"]}, "spectacle light"),
             ({**INFO, "options": " ".join(OPTIONS)}, "invalid"),
             ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
             (None, "invalid"),

@@ -35,6 +35,8 @@ Press Ctrl+E to explore twelve openings. Use Ctrl+Page Down to
 switch between Flights and Seasons. Try Winter narrows, then change
 Season to Summer to see the same sunset on a greener shore.
 Press Ctrl+K to choose which of the nine spectacles can appear.
+For gentler changes in the sky, choose Limit beside Dim light and
+turn on Soften light changes. Try The Eclipse or The Passage.
 Esc returns from the flight.
 During Watch, F12 brings back a picture to save or discard. Press Space
 first to pause. Zoom with Page Up or Page Down, move with Shift and
@@ -146,6 +148,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can reach twenty minutes")
     if "--hold-shot" not in options:
         raise ValueError("Studio needs a Fjord player with held shot support")
+    if "--soft-light" not in options:
+        raise ValueError("Studio needs a Fjord player with softer spectacle light")
 
 
 def add_scenes(output):

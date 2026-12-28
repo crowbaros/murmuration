@@ -652,6 +652,7 @@ def reflow_controls(app, studio, options, until):
         )
         assert window.season.get_subtitle() == "Follow date"
         assert window.scene() == expected
+        small_highlights(window, until)
         assert window.season.grab_focus()
         for key, target in (("Home", "Original"), ("End", "Follow date")):
             for press in ("Return", key, "Return"):
@@ -834,7 +835,10 @@ def release_controls(window, until):
     original = window.scene()
     for action, children in (
         (window.edit_calendar, lambda d: (d.date, d.latitude, d.longitude)),
-        (window.edit_highlights, lambda d: (d.scale, d.picture, d.picture.get_paintable())),
+        (
+            window.edit_highlights,
+            lambda d: (d.example, d.scale, d.soften, d.picture, d.picture.get_paintable()),
+        ),
         (window.edit_mix, lambda d: d.sliders),
         (window.edit_speed, lambda d: (d.scale, d.value)),
     ):
@@ -1937,18 +1941,62 @@ def speed_controls(window, until):
     print("Flight speed cancels, trims by keyboard and works independently of Gentle")
 
 
+def small_highlights(window, until):
+    original = window.scene()
+    window.limiter.emit("clicked")
+    dialog = window.get_visible_dialog()
+    until(lambda: dialog.scale.is_focus() and dialog.scale.get_width() > 0)
+    dialog.soften.set_active(True)
+    dialog.scale.set_value(61)
+
+    def visible(widget):
+        valid, rect = widget.compute_bounds(window)
+        return valid and 0 <= rect.get_y() < rect.get_y() + rect.get_height() <= window.get_height()
+
+    # Let the bottom sheet finish sliding into place.
+    until(
+        lambda: all(
+            visible(w) for w in (dialog.picture, dialog.example, dialog.scale, dialog.soften)
+        ),
+        4,
+    )
+    assert dialog.picture.get_width() >= 160 and dialog.picture.get_height() >= 90
+    dialog.close()
+    until(lambda: window.get_visible_dialog() is None)
+    assert window.scene() == original
+
+
 def highlight_controls(window, until):
+    def apply(dialog):
+        until(dialog.apply.get_mapped)
+        dialog.apply.emit("clicked")
+        until(lambda: not window.get_visible_dialog())
+
     original = window.scene()
     window.limiter.emit("clicked")
     dialog = window.get_visible_dialog()
     until(dialog.scale.is_focus)
     assert dialog.limit == 100 and not dialog.reset.get_sensitive()
+    assert not dialog.soften.get_active()
     picture = dialog.picture.get_paintable()
     assert picture and picture.get_width() == 320
     dialog.scale.set_value(1)
     assert dialog.picture.get_paintable() != picture and dialog.value.get_text() == "1%"
     dialog.reset.emit("clicked")
     assert dialog.limit == 100
+    dialog.show_cue("low-sun")
+    low_sun = dialog.rgb
+    dialog.soften.set_active(True)
+    assert dialog.example.get_selected_item().get_string() == "The Passage"
+    for name in ("passage", "eclipse"):
+        dialog.show_cue(name)
+        soft = dialog.rgb
+        dialog.soften.set_active(False)
+        assert dialog.rgb != soft and soft != low_sun
+        dialog.soften.set_active(True)
+        assert dialog.rgb == soft
+    dialog.show_cue("low-sun")
+    assert dialog.rgb == low_sun
     dialog.scale.set_value(76)
     dialog.close()
     until(lambda: window.get_visible_dialog() is None)
@@ -1956,19 +2004,28 @@ def highlight_controls(window, until):
     window.limiter.emit("clicked")
     dialog = window.get_visible_dialog()
     dialog.scale.set_value(61)
-    apply_dialog(dialog, window, until)
+    dialog.soften.set_active(True)
+    apply(dialog)
     assert window.scene().highlights == 61 and not window.scene().dim
-    assert "61%" in window.dim.get_subtitle()
+    assert window.scene().soft_light
+    assert "61%" in window.dim.get_subtitle() and "Softer" in window.dim.get_subtitle()
     window.dim.set_active(True)
-    assert window.scene().highlights == 61
+    assert window.scene().highlights == 61 and window.scene().soft_light
     window.dim.set_active(False)
     window.limiter.emit("clicked")
     dialog = window.get_visible_dialog()
     assert dialog.limit == 61
     dialog.reset.emit("clicked")
-    apply_dialog(dialog, window, until)
+    assert dialog.soften.get_active()
+    apply(dialog)
+    assert window.scene() == replace(original, soft_light=True)
+    assert window.dim.get_subtitle() == "Softer light changes"
+    window.limiter.emit("clicked")
+    dialog = window.get_visible_dialog()
+    dialog.soften.set_active(False)
+    apply(dialog)
     assert window.scene() == original and not window.dim.get_subtitle()
-    print("A highlight limit previews, cancels and resets independently of Dim light")
+    print("Highlight limits, softer spectacle light and Dim light work independently")
 
 
 def sound_controls(window, studio, until):
@@ -2217,7 +2274,7 @@ def matched(root, window, player, pack, until, picker, studio):
     for scale, value in zip(dialog.sliders, (73, 32, 90), strict=True):
         scale.set_value(value)
     apply_dialog(dialog, window, until)
-    window.set_highlights(61)
+    window.set_highlights(61, soft_light=True)
     window.set_speed(63)
     initial = window.scene()
     assert initial.flock == 8192 and initial.mix == (73, 32, 90)
@@ -2293,6 +2350,7 @@ def matched(root, window, player, pack, until, picker, studio):
             "fair",
             "--highlights",
             "61",
+            "--soft-light",
             "--at",
             "12.6",
             "--from-launch",
@@ -2339,6 +2397,7 @@ def matched(root, window, player, pack, until, picker, studio):
         assert opening["moment_s"] == "7632" and opening["cue"] == "eclipse"
         assert opening["weather"] == "fair" and opening["flock"] == 8192
         assert opening["highlights"] == 61
+        assert opening["soft_light"] is True
         assert opening["speed"] == 63
         assert not opening.keys() & {"state", "audio", "mix", "display", "paused", "agent", "path"}
         window.seed.set_value(1)
@@ -2346,7 +2405,7 @@ def matched(root, window, player, pack, until, picker, studio):
         window.weather.set_selected(0)
         window.spectacles.set_selected(0)
         window.dim.set_active(True)
-        window.set_highlights(82)
+        window.set_highlights(82, soft_light=False)
         window.set_speed(75)
         window.audio.set_active(False)
         window.display_mode.set_selected(0)
@@ -2363,7 +2422,7 @@ def matched(root, window, player, pack, until, picker, studio):
         assert chosen.seed == 9801 and chosen.flock == 8192
         assert chosen.weather == "Fair" and chosen.spectacles == "The Eclipse"
         assert chosen.light == "Moonlight" and chosen.dim
-        assert chosen.highlights == 61
+        assert chosen.highlights == 61 and chosen.soft_light
         assert chosen.speed == 63
         assert not chosen.audio and chosen.display == "Window" and not chosen.paused
         assert chosen.mix == initial.mix
@@ -2445,7 +2504,7 @@ def matched(root, window, player, pack, until, picker, studio):
     dialog.apply.emit("clicked")
     until(lambda: window.get_visible_dialog() is None)
     window.dim.set_active(False)
-    window.set_highlights(100)
+    window.set_highlights(100, soft_light=False)
     window.set_speed(100)
     window.mixer.emit("clicked")
     dialog = window.get_visible_dialog()

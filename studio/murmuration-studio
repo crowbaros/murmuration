@@ -17,7 +17,7 @@ from displays import ScreenDialog, connected
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-from openings import FIGURES, GALLERY
+from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER
 from scene import (
     DISPLAYS,
     FLOCKS,
@@ -287,52 +287,115 @@ class SpeedDialog(Adw.AlertDialog):
         self.example.set_text(f"A 10 s clip covers {travel:g} s of flight.")
 
 
-class HighlightDialog(Adw.AlertDialog):
-    def __init__(self, limit):
+class HighlightDialog(Adw.Dialog):
+    def __init__(self, limit, soft_light, cue, apply):
         super().__init__(
-            heading="Limit highlights",
-            body="Soften bright skies and reflections, even with Dim light off.",
+            title="Highlights", content_width=380, width_request=288, height_request=240
         )
+        toolbar = Adw.ToolbarView()
+        bar = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        dialog = self.weak_ref()
+        self.cancel = Gtk.Button(label="Cancel")
+        self.cancel.connect("clicked", lambda *_: dialog().close())
+        bar.pack_start(self.cancel)
+        self.apply = Gtk.Button(label="Apply", css_classes=["suggested-action"])
+
+        def keep(*_):
+            current = dialog()
+            apply(current.limit, soft_light=current.soften.get_active())
+            current.close()
+
+        self.apply.connect("clicked", keep)
+        bar.pack_end(self.apply)
+        toolbar.add_top_bar(bar)
         body = column(8)
-        self.rgb = None
+        body.set_margin_top(6)
+        body.set_margin_bottom(14)
         self.picture = Gtk.Picture(
-            alternative_text="Low sun through the spruce, with the selected highlight limit",
             content_fit=Gtk.ContentFit.COVER,
             overflow=Gtk.Overflow.HIDDEN,
             css_classes=["landscape"],
         )
-        # Use one known illustration, even for a private sky or a closed player.
-        sample = Path(__file__).resolve().with_name("scenes") / "low-sun.jpg"
-        try:
-            image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(sample), 320, 180, False)
-            if image.get_n_channels() == 3 and image.get_rowstride() == 960:
-                self.rgb = image.get_pixels()
-                body.append(Gtk.AspectFrame(ratio=16 / 9, obey_child=False, child=self.picture))
-        except GLib.Error:
-            pass
+        self.frame = Gtk.AspectFrame(
+            ratio=16 / 9, obey_child=False, child=self.picture, height_request=96
+        )
+        body.append(self.frame)
         header = Gtk.Box(spacing=8)
-        caption = "Low sun example" if self.rgb else "Highlight limit"
-        header.append(Gtk.Label(label=caption, xalign=0, hexpand=True))
+        self.example = Gtk.DropDown.new_from_strings([item.title for item in LIGHT_SAMPLES])
+        self.example.update_property([Gtk.AccessibleProperty.LABEL], ["Lighting example"])
+        self.example.set_tooltip_text("Choose a lighting example")
+        self.example.set_hexpand(True)
+        self.example.set_halign(Gtk.Align.START)
+        default = "passage" if soft_light else "low-sun"
+        self.show_cue(cue if cue in SOFTER else default)
+        header.append(self.example)
         self.value = Gtk.Label(css_classes=["numeric"])
         header.append(self.value)
         self.reset = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Reset to 100%")
         self.reset.update_property([Gtk.AccessibleProperty.LABEL], ["Reset to 100%"])
-        dialog = self.weak_ref()
         self.reset.connect("clicked", lambda *_: dialog().scale.set_value(100))
         header.append(self.reset)
         body.append(header)
         self.scale = percentage_scale("Highlight limit", 1)
+        hint = "The limit applies even with Dim light off."
+        self.scale.set_tooltip_text(hint)
+        self.scale.update_property([Gtk.AccessibleProperty.DESCRIPTION], [hint])
         self.scale.set_value(limit)
         self.scale.connect("value-changed", weak_callback(self.update_limit))
-        self.update_limit(self.scale)
         body.append(self.scale)
-        self.set_extra_child(body)
-        self.add_response("cancel", "Cancel")
-        self.add_response("apply", "Apply")
-        self.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
-        self.set_close_response("cancel")
-        self.set_default_response("apply")
+        self.soften = Adw.SwitchRow(
+            title="Soften light changes",
+            subtitle="The Eclipse and The Passage",
+            active=soft_light,
+        )
+        group(body, "", self.soften)
+        self.soften.connect("notify::active", weak_callback(self.change_light))
+        self.example.connect("notify::selected", weak_callback(self.load_example))
+        self.load_example()
+        note = Gtk.Label(label=hint, wrap=True, xalign=0, css_classes=["caption"])
+        body.append(note)
+        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-height: 400sp"))
+        compact.add_setter(note, "visible", False)
+        compact.add_setter(body, "spacing", 4)
+        self.add_breakpoint(compact)
+        toolbar.set_content(
+            Gtk.ScrolledWindow(
+                child=inset(body),
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+                propagate_natural_height=True,
+            )
+        )
+        self.set_child(toolbar)
+        self.set_default_widget(self.apply)
         self.set_focus(self.scale)
+
+    def show_cue(self, name):
+        self.example.set_selected(
+            next(i for i, item in enumerate(LIGHT_SAMPLES) if item.name == name)
+        )
+
+    def change_light(self, *_):
+        if LIGHT_SAMPLES[self.example.get_selected()].name == "low-sun":
+            # The ordinary sky has no spectacle to soften.
+            self.show_cue("passage")
+        else:
+            self.load_example()
+
+    def load_example(self, *_):
+        # Only local illustrations, even for a private sky or a closed player.
+        item = LIGHT_SAMPLES[self.example.get_selected()]
+        if self.soften.get_active():
+            item = SOFTER.get(item.name, item)
+        self.rgb = None
+        try:
+            image = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(item.picture), 320, 180, False)
+            if image.get_n_channels() == 3 and image.get_rowstride() == 960:
+                self.rgb = image.get_pixels()
+        except GLib.Error:
+            pass
+        self.frame.set_visible(self.rgb is not None)
+        self.picture.set_alternative_text(f"{item.title} with the selected highlight limit")
+        self.update_limit(self.scale)
 
     def update_limit(self, scale):
         self.limit = round(scale.get_value())
@@ -540,6 +603,7 @@ class Studio(Adw.ApplicationWindow):
 
         right = column(24)
         self.exclude = frozenset()
+        self.soft_light = False
         self.spectacles = combo("Spectacles", SPECTACLES)
         self.spectacles.connect("notify::use-subtitle", self.describe_spectacles)
         self.illustrate(None)
@@ -592,9 +656,13 @@ class Studio(Adw.ApplicationWindow):
         self.dim = Adw.SwitchRow(title="Dim light")
         self.highlights = 100
         self.limiter = Gtk.Button(
-            label="Limit…", valign=Gtk.Align.CENTER, tooltip_text="Limit bright highlights"
+            label="Limit…",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Limit highlights and soften light changes",
         )
-        self.limiter.update_property([Gtk.AccessibleProperty.LABEL], ["Limit highlights"])
+        self.limiter.update_property(
+            [Gtk.AccessibleProperty.LABEL], ["Limit highlights and soften light changes"]
+        )
         self.limiter.connect("clicked", self.edit_highlights)
         self.dim.add_suffix(self.limiter)
         self.mix = ORIGINAL_MIX
@@ -904,21 +972,26 @@ class Studio(Adw.ApplicationWindow):
         dialog.connect("response", apply)
         dialog.present(self)
 
-    def set_highlights(self, limit):
+    def set_highlights(self, limit, *, soft_light=None):
         self.highlights = limit
-        self.dim.set_subtitle(f"Highlights up to {limit}%" if limit < 100 else "")
+        if soft_light is not None:
+            self.soft_light = soft_light
+        labels = [f"Highlights up to {limit}%"] if limit < 100 else []
+        if self.soft_light:
+            labels.append("Softer changes" if labels else "Softer light changes")
+        self.dim.set_subtitle(" · ".join(labels))
+        if not self.opening:
+            self.illustrate(None)
 
     def edit_highlights(self, *_):
         if self.busy() or self.get_visible_dialog():
             return
-        dialog = HighlightDialog(self.highlights)
-
-        def apply(dialog, response):
-            if response == "apply":
-                self.set_highlights(dialog.limit)
-
-        dialog.connect("response", apply)
-        dialog.present(self)
+        HighlightDialog(
+            self.highlights,
+            self.soft_light,
+            SPECTACLES[choice(self.spectacles)],
+            self.set_highlights,
+        ).present(self)
 
     def edit_mix(self, *_):
         if self.busy() or self.get_visible_dialog():
@@ -1081,6 +1154,7 @@ class Studio(Adw.ApplicationWindow):
             framing=self.framing if self.fixed.get_active() else None,
             dim=self.dim.get_active(),
             highlights=self.highlights,
+            soft_light=self.soft_light,
             paused=self.paused.get_active(),
             audio=self.audio.get_active(),
             mix=self.mix,
@@ -1124,7 +1198,8 @@ class Studio(Adw.ApplicationWindow):
         if example:
             subject = "Original" if opening else "Example"
             self.poster_caption.set_text(f"The Fjord · {subject} at {example.second:g} s")
-            art.set_filename(str(example.picture))
+            picture = SOFTER.get(example.name, example) if self.soft_light else example
+            art.set_filename(str(picture.picture))
             art.set_alternative_text(example.subject)
         else:
             art.set_filename(str(Path(__file__).resolve().with_name("fjord.jpg")))
@@ -1175,7 +1250,9 @@ class Studio(Adw.ApplicationWindow):
         self.fixed.set_active(fixed)
         self.describe_camera()
         self.dim.set_active(dim)
-        self.set_highlights(min(self.highlights, scene.highlights))
+        self.set_highlights(
+            min(self.highlights, scene.highlights), soft_light=self.soft_light or scene.soft_light
+        )
         self.set_speed(min(self.speed, scene.speed))
         self.pace.set_selected(int(gentle))
         kept = (
@@ -1184,6 +1261,7 @@ class Studio(Adw.ApplicationWindow):
             dim,
             choice(self.spectacles),
             self.highlights,
+            self.soft_light,
             self.exclude,
             self.speed,
         ) != (
@@ -1192,13 +1270,14 @@ class Studio(Adw.ApplicationWindow):
             scene.dim,
             scene.spectacles,
             scene.highlights,
+            scene.soft_light,
             scene.exclude,
             scene.speed,
         )
         if opening is None:
             # Match the validated settings only. A renamed file still has
             # its illustration and timing. A different seed gets neither.
-            direction = replace(scene, speed=100)
+            direction = replace(scene, speed=100, soft_light=False)
             opening = next((item for item in GALLERY if item.scene == direction), None)
         self.illustrate(opening)
         if opening:

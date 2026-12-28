@@ -45,6 +45,7 @@ class SceneTest(unittest.TestCase):
             {"season": "Winter"},
             {"dim": True},
             {"highlights": 65},
+            {"soft_light": True},
         ):
             self.assertNotEqual(key, replace(source, **update).shot_key(1060.3))
         self.assertIsNone(source.shot_key(0))
@@ -209,6 +210,24 @@ class SceneTest(unittest.TestCase):
         for bad in (0, 101, True, 65.5, "78", None):
             with self.assertRaises(ValueError):
                 Scene(highlights=bad).watch("weather")
+
+    def test_soft_light_keeps_the_spectacle_in_every_mode(self):
+        for enabled in (False, True):
+            scene = Scene(
+                light="Moonlight", weather="Changing", spectacles="The Eclipse", soft_light=enabled
+            )
+            for args in (
+                scene.watch("weather"),
+                scene.idle_preview("weather", wake_on_motion=True),
+                scene.viewfinder().still("preview.png", 9.6),
+                scene.still("out.png", 9.6),
+                scene.clip("out.mp4", 8, 6),
+                scene.opening(),
+            ):
+                self.assertEqual("--soft-light" in args, enabled)
+                self.assertEqual(value(args, "--cue"), "eclipse")
+                for flag in ("--dim", "--highlights", "--natural", "--gentle"):
+                    self.assertNotIn(flag, args)
 
     def test_highlight_example_preserves_the_shadows(self):
         samples = bytes([17, 25, 93, 255, 255, 255, 0, 127, 255])
@@ -514,6 +533,10 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(framed.highlights, 100)
         limited = Scene.from_opening(json.dumps({**data, "highlights": 61}))
         self.assertEqual(limited.highlights, 61)
+        self.assertFalse(limited.soft_light)
+        softer = Scene.from_opening(json.dumps({**data, "soft_light": True}))
+        self.assertTrue(softer.soft_light)
+        self.assertIn("--soft-light", softer.opening())
         self.assertEqual(limited.speed, 100)
         slow = Scene.from_opening(json.dumps({**data, "speed": 37}))
         self.assertEqual(slow.speed, 37)
@@ -533,6 +556,9 @@ class SceneTest(unittest.TestCase):
             ("highlights", None),
             ("highlights", 101),
             ("highlights", True),
+            ("soft_light", None),
+            ("soft_light", 1),
+            ("soft_light", "false"),
             ("speed", None),
             ("speed", 101),
             ("speed", 24),

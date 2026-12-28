@@ -1,6 +1,6 @@
 """Illustrated starting points for The Fjord. All choices are local."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from scene import ILLUSTRATIONS, SPECTACLES, Framing, Scene
@@ -172,4 +172,19 @@ FIGURES = (
     spectacle("The Last Bird", "The Witness leaves the ledge", "Blue hour", "Clearing"),
 )
 
-ARTWORK = GALLERY + FIGURES
+# Keep the two lighting comparisons at the exact time of the original cover.
+LIGHT_SAMPLES = tuple(
+    item for item in SCENES + FIGURES if item.name in ("low-sun", "eclipse", "passage")
+)
+SOFTER = {
+    item.name: replace(
+        item,
+        title=f"{item.title} in softer light",
+        name=f"{item.name}-soft",
+        scene=replace(item.scene, soft_light=True),
+    )
+    for item in LIGHT_SAMPLES
+    if item.name != "low-sun"
+}
+
+ARTWORK = GALLERY + FIGURES + tuple(SOFTER.values())

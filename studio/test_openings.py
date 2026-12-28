@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from openings import ARTWORK, FIGURES, GALLERY, SEASONAL
+from openings import ARTWORK, FIGURES, GALLERY, LIGHT_SAMPLES, SEASONAL, SOFTER
 from render_openings import render
 from scene import ILLUSTRATIONS, SEASONS, SPECTACLES, Scene
 
@@ -45,6 +45,17 @@ class OpeningTest(unittest.TestCase):
             self.assertEqual(item.name, SPECTACLES[item.scene.spectacles])
             self.assertEqual(item.second, item.scene.still_time())
 
+    def test_the_two_lighting_examples_keep_all_other_control_settings_and_time(self):
+        self.assertEqual([item.name for item in LIGHT_SAMPLES], ["low-sun", "eclipse", "passage"])
+        self.assertEqual(set(SOFTER), {"eclipse", "passage"})
+        for original in LIGHT_SAMPLES[1:]:
+            soft = SOFTER[original.name]
+            self.assertEqual(soft.scene, replace(original.scene, soft_light=True))
+            self.assertEqual(original.second, soft.second)
+            self.assertNotEqual(original.picture.read_bytes(), soft.picture.read_bytes())
+            self.assertIn(soft, ARTWORK)
+            self.assertNotIn(soft, FIGURES)
+
     def test_every_picture_has_a_matching_digest(self):
         pictures = Path(__file__).resolve().with_name("scenes")
         actual = "".join(
@@ -80,5 +91,6 @@ class OpeningTest(unittest.TestCase):
                     self.assertNotIn("--state", args)
                     self.assertNotIn("local", args)
                     self.assertEqual("--locked" in args, scene.fixed)
+                    self.assertEqual("--soft-light" in args, scene.soft_light)
                     self.assertEqual("--natural" in args, scene.spectacles == "None")
                     self.assertEqual("--framing" in args, scene.framing is not None)
