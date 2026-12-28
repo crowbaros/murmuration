@@ -1,5 +1,6 @@
 import cv2 as cv
 import numpy as np
+import stratus_check
 from air_check import ASPECTS, margin
 from glide_check import Silhouette
 from scope import DRAFTS, Scope
@@ -191,6 +192,7 @@ def main():
     camera = Scope(960, 540)
     try:
         mist(camera)
+        stratus_check.reference(camera)
         night_climb(camera)
         descent(camera)
         clearance(camera)

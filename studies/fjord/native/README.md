@@ -734,10 +734,13 @@ pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
 python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
 python3 ../source/river/water_check.py "$player" "$pack"
+python3 ../source/river/stratus_check.py "$player" "$pack"
 python3 tests/steering.py "$player" "$pack" "$CARGO_TARGET_DIR/steering"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
 ```
+
+The [high cloud check](../source/river/stratus_check.py) needs NumPy and OpenCV. It measures horizontal ripples, grain and motion in four views of the Divide, including the fixed lookout. The same measurements run on the reference renderer in the [Divide check](../source/river/divide_check.py).
 
 The [water check](../source/river/water_check.py) needs NumPy and the native player. It uses raw pictures at 120 samples per second to check for shimmer in both camera modes. The [flight study](../FLIGHT.md#check-the-shot) runs the same check on the reference renderer.
 

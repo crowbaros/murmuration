@@ -1,9 +1,10 @@
 #include "alpine.glsl"
 uniform sampler3D uWeather;
 out vec4 result;
+const vec3 weatherScale = vec3(.000213, .000174, .000427);
 
 vec3 drift(vec3 v) {
-    return v * vec3(.000213, .000174, .000427) + vec3(uThermal.xy, uAnvil.z);
+    return v * weatherScale + vec3(uThermal.xy, uAnvil.z);
 }
 
 float billow(vec3 p, float z) {
@@ -34,7 +35,7 @@ float liquid(vec3 p, float z, out float curlLight) {
     return bulk * smoothstep(-23., 43., d + dot(noise, vec2(26., 13.)) + dot(curl, vec2(11., 4.)));
 }
 float sunlit(vec3 p, vec3 beam, float z) {
-    vec3 d = beam * vec3(.000213, .000174, .000427);
+    vec3 d = beam * weatherScale;
     float a = wick(p + d * 28., z + beam.z * 28.);
     float b = wick(p + d * 93., z + beam.z * 93.);
     float c = wick(p + d * 282., z + beam.z * 282.);
@@ -57,7 +58,8 @@ void main() {
     float a = (top - start.z) / vertical;
     float b = (uThermal.w - 41. - start.z) / vertical;
     float near = max(.0, min(a, b));
-    float far = min(cap, max(a, b));
+    const float reach = 6810.;
+    float far = min(min(cap, max(a, b)), near + reach);
     if (far <= near) {
         result = vec4(.0);
         return;
@@ -82,23 +84,28 @@ void main() {
     // inlet. Keep the deep cap overhead and the thick rain curtains.
     float fringeAir = (1. - uThermal.z) * (1. - .61 * rain);
     float lengthRay = length(ray);
-    float span = min(6810., 419. / max(.02, abs(vertical)));
-    vec2 pixel = gl_FragCoord.xy;
-    vec2 index = mod(floor(pixel), 2.);
+    // March through planes that move with the weather. Starting a new
+    // set of steps at each ray's entry height draws stripes across the
+    // ridge. A whole number of planes per repeat keeps the wind seamless.
+    const float planes = 160.;
+    const float spacing = 1. / (weatherScale.y * planes);
+    const int layers = 2 + int(reach / spacing);
+    float offset = fract(drift(start).y * planes);
+    float first = floor(near / spacing + offset) - offset;
+    // The four neighbours combined in highCountry cover the entire
+    // interval between planes, even on the first and last partial steps.
+    vec2 index = mod(floor(gl_FragCoord.xy), 2.);
     float layer = 2. * mod(index.x + index.y, 2.) + index.y;
-    float jitter = .25 * (layer + rand(pixel));
+    float phase = .25 * (layer + .5);
     float remaining = 1.;
     vec3 colour = vec3(0.);
     float centre = 0.;
-    const int layers = 72;
     for (int i = 0; i < layers; i++) {
-        float inv = 1. / float(layers);
-        float q = float(i) * inv;
-        float begin = near + q * (.067 + .933 * q) * span;
+        float plane = (first + float(i)) * spacing;
+        float begin = max(near, plane);
         if (begin >= far) break;
-        float stepSize = min(far - begin, (.067 + .933 * (2. * q + inv)) * span * inv);
-        float seed = fract(jitter + float(i) * .618033989);
-        float y = begin + stepSize * mix(.197, .803, seed);
+        float stepSize = min(far, plane + spacing) - begin;
+        float y = begin + stepSize * phase;
         vec3 world = start + ray * y;
         vec3 p = drift(world);
         vec2 lower = textureLod(uWeather, p * 2. + vec3(.16, .44, .0), .0).rg - .5;
