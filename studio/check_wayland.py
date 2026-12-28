@@ -622,9 +622,15 @@ def shortcut_controls(app, studio, options, until):
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
         keys("Right")
         until(lambda: guide.pages.get_visible_child_name() == "Flight", timeout=4)
-        assert {"Period (.)", "Next frame while paused", "F12", "Home", "F2"} <= set(
-            labels(guide.pages.get_visible_child())
-        )
+        assert {
+            "Comma (,)",
+            "Previous frame while paused",
+            "Period (.)",
+            "Next frame while paused",
+            "F12",
+            "Home",
+            "F2",
+        } <= set(labels(guide.pages.get_visible_child()))
         keys("Right")
         until(lambda: guide.pages.get_visible_child_name() == "Cues", timeout=4)
         scroller = guide.pages.get_visible_child()
@@ -1988,7 +1994,7 @@ def picture_time_controls(app, studio, options, real, root, until):
             speed=25,
             mark="0:09:02",
         )
-        window.watch_from("0:09:01")
+        window.watch_from("0:09:03")
         editor = window.get_visible_dialog()
         editor.away.set_minute(150)
         with patch.dict(os.environ, RETURN_PICTURE="marked"):
@@ -2000,7 +2006,7 @@ def picture_time_controls(app, studio, options, real, root, until):
             until(lambda: not window.get_visible() and panorama(), 40)
             subprocess.run(["swaymsg", "-q", "focus output HEADLESS-1"], check=True, timeout=4)
             keys("-k", "c", "-k", "Page_Up", "-M", "shift", "-k", "Right", "-m", "shift")
-            keys("-k", "d", "-k", "Down", "-k", "period")
+            keys("-k", "d", "-k", "Down", "-k", "comma")
             keys("-k", "F12")
         until(lambda: not window.process and window.get_visible_dialog(), 15)
         photo = window.get_visible_dialog()

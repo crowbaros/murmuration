@@ -90,7 +90,7 @@ def check(player, pack, root, fixed):
     print(f"{camera} camera scene reopens at launch or on the marked turn")
 
 
-def check_long_evening(player, pack, root, *, direct=True, from_picture=False):
+def check_long_evening(player, pack, root, *, direct=True, from_picture=False, step_back=False):
     """Compare two late exports to a flight steered from zero through 20:00."""
     from openings import SCENES
 
@@ -120,7 +120,9 @@ def check_long_evening(player, pack, root, *, direct=True, from_picture=False):
         expected_clip = reference[3 * stride : -2 * stride]
         if from_picture:
             with TemporaryDirectory() as folder:
-                check_picture_clip(player, pack, scene, start, expected_clip, Path(folder))
+                check_picture_clip(
+                    player, pack, scene, start, expected_clip, Path(folder), step_back=step_back
+                )
         if not direct:
             continue
 
@@ -173,7 +175,7 @@ def encoder_copy(raw):
     }
 
 
-def check_picture_clip(player, pack, scene, start, expected, root):
+def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=False):
     """Follow one late picture from the two mirrors to a clip without restarting."""
     size = "640x360"
     first = expected[: 640 * 360 * 4]
@@ -197,7 +199,8 @@ def check_picture_clip(player, pack, scene, start, expected, root):
         panels = ("HEADLESS-1", "HEADLESS-2")
         for name, rate, x in zip(panels, (60, 120), (0, 640), strict=True):
             call("swaymsg", "-q", f"output {name} mode {size}@{rate}Hz scale 1 pos {x} 0")
-        args = replace(scene, display="Mirror").watch(root / "state", offset=start)
+        opening = (round(start * 30) + 30) / 30 if step_back else start
+        args = replace(scene, display="Mirror").watch(root / "state", offset=opening)
         args += ["--ready", "--snapshot", "--snapshot-mark", "--hold-shot", "--size", size]
 
         def reported(line, count=1, timeout=60):
@@ -219,6 +222,9 @@ def check_picture_clip(player, pack, scene, start, expected, root):
             try:
                 reported("ready", timeout=600)
                 launch = monotonic() - began
+                if step_back:
+                    call("swaymsg", "-q", f"focus output {panels[0]}")
+                    call("wtype", "-s", "150", *(["-k", "comma"] * 30))
                 rgb = b"P6\n640 360\n255\n" + bytes(
                     value for i, value in enumerate(first) if i % 4 != 3
                 )
@@ -612,6 +618,23 @@ def check_passage_light(player, pack):
     print(f"The moonlit gap rises from {base} to {night} blue levels during the Passage")
 
 
+def check_stillness(player, pack, root):
+    """The last two samples into the hold are less than a microsecond apart."""
+    size = "1024x576"
+    stride = 1024 * 576 * 4
+    for fixed in (False, True):
+        scene = Scene(spectacles="The Stillness", weather="Cycle", weather_minute=240, fixed=fixed)
+        samples = ",".join(str(frame / 30) for frame in (0, 241, 242, 243, 244))
+        film = ["record", *scene.arguments(), "--size", size, "--sample-at", samples]
+        raw = subprocess.check_output(command(player, pack, film), timeout=120)
+        assert len(raw) == 5 * stride
+        path = root / f"stillness-{fixed}.png"
+        still = scene.still(path, 8.1, size=size)
+        subprocess.run(command(player, pack, still), capture_output=True, check=True, timeout=120)
+        assert pixels(path) == raw[3 * stride : 4 * stride], f"frame 243, fixed={fixed}"
+    print("Both cameras match frame 243 as the flock settles into The Stillness")
+
+
 def check_changing(player, pack, root):
     scene = Scene(light="Custom", custom_time=165840, weather="Changing", spectacles="None")
     path = root / "inlet.json"
@@ -800,7 +823,14 @@ if __name__ == "__main__":
         action="store_true",
         help="compare late F12 pictures and clips against uninterrupted flight on private Sway",
     )
+    parser.add_argument(
+        "--step-back",
+        action="store_true",
+        help="with --from-picture, open one second later and step back all 30 frames",
+    )
     options = parser.parse_args()
+    if options.step_back and not options.from_picture:
+        parser.error("--step-back needs --from-picture")
     with TemporaryDirectory() as folder:
         if options.long_evening or options.from_picture:
             check_long_evening(
@@ -809,6 +839,7 @@ if __name__ == "__main__":
                 Path(folder),
                 direct=options.long_evening,
                 from_picture=options.from_picture,
+                step_back=options.step_back,
             )
             raise SystemExit(0)
         for fixed in (False, True):
@@ -820,6 +851,7 @@ if __name__ == "__main__":
         check_highlights(options.player, options.pack, Path(folder))
         check_soft_light(options.player, options.pack, Path(folder))
         check_passage_light(options.player, options.pack)
+        check_stillness(options.player, options.pack, Path(folder))
         check_changing(options.player, options.pack, Path(folder))
         check_exclusions(options.player, options.pack, Path(folder))
         check_seasons(options.player, options.pack, Path(folder))

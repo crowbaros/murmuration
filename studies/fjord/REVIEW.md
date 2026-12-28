@@ -51,7 +51,7 @@ For a direct comparison, the [four uncut recordings](trial/README.md#watch-twent
 
 With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme or `./Review evening` for the uncut films. Press **?** to see the keys.
 
-To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Tap `.` to move forward one frame at a time while paused. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
+To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Use `,` and `.` to step through the turn. You can go back up to a second, including the frames just before the cut. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
 
 In **Watch from**, choose **Save scene…** to [keep that frame’s time](../../studio/README.md#share-an-opening) with the weather and camera. Open the file in Studio to try another view. For an example, run `./Studio/Studio Studio/moments/after-rain.json` from the kit.
 

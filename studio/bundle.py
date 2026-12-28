@@ -34,8 +34,9 @@ still editor at the turn. Use --clip-at 0:15 for the clip editor.
 Choose Preview or Save As to render. Esc returns to the controls.
 Use --watch-at 0:19:15 or press Ctrl+T to choose where to join
 a flight. Select Open paused and wait for the birds to reach the turn.
-Press . to advance one frame or Space to continue. This visit leaves
-your saved weather alone.
+Tap comma to go back one frame or period to go forward. The player
+remembers up to 30 frames, including the second before a late start.
+Press Space to continue. This visit leaves your saved weather alone.
 In Watch from, choose Save scene to include the selected time in
 a small JSON file. Opening that file lets you edit the time before
 you choose Open paused. Escape returns to the opening.
@@ -187,6 +188,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can start paused at a recorded frame")
     if info.get("paused_step_fps") != 30:
         raise ValueError("Studio needs a Fjord player that steps through 30 frames per second")
+    if info.get("paused_back_frames") != 30:
+        raise ValueError("Studio needs a Fjord player that can step back 30 paused frames")
     if not {"--mark", "--at-mark"} <= options:
         raise ValueError("Studio needs a Fjord player that supports scene time marks")
     if info.get("held_advance") is not True:
