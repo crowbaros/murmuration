@@ -138,7 +138,7 @@ The frame applies once across a panorama. A wider or taller display reveals a di
 
 Choose **Limit…** beside **Dim light**. Move the slider and watch the sky between the spruce trees in the Low sun example. Try **61%** to soften the sunlight while keeping the darkest trees unchanged. [Compare three stills](../studies/fjord/native/evidence/flight/2026-12-27-highlights/README.md). The arrow resets the limit to **100%**. Choose **Apply** to use it for playback, the viewfinder, stills, clips and saved scenes. The gallery keeps its original illustrations.
 
-Choose **The Eclipse** or **The Passage** from the menu under the picture. Switch on **Soften light changes**. The shadow falls more slowly as the birds cover the Moon. Less sunlight breaks through the corridor in The Passage. By night the glints of moonlight stay the same. Turning on this switch while looking at Low sun brings up The Passage so you can see the difference. Changing the example leaves your flight as you set it.
+Choose **The Eclipse** or **The Passage** from the menu under the picture. Switch on **Soften light changes**. The shadow falls more slowly as the birds cover the Moon. Less sunlight breaks through the corridor in The Passage. By night the glints of moonlight stay the same. Turning on this switch while looking at Low sun brings up The Passage so you can see the difference. Changing the example leaves your flight as you set it. [Compare the films from both cameras](../studies/fjord/native/evidence/flight/2026-12-28-softer/README.md).
 
 This [lighting choice](../studies/fjord/native/README.md#soften-light-changes) also applies when the two spectacles arrive on their own. To skip them entirely, use the [spectacle filter](#choose-the-spectacles). Wings can still cross bright patches of sky.
 
@@ -207,7 +207,7 @@ Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle
 
 ## Make a local review copy
 
-Build the player and Studio together. The [earlier standalone player](../studies/fjord/native/evidence/pair/2026-12-27-clock.json) can reach [17:40.3 from both cameras](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md). For this edition you also need support for holding a flock and softening changes in light.
+Build the player and Studio together. The [standalone build](../studies/fjord/native/evidence/pair/2026-12-28-light.json) supports holding a flock and softening changes in light. See the [comparison with the Void build](../studies/fjord/native/evidence/pair/2026-12-28-light-void.md) for the gallery, playback and camera checks. The [earlier capture study](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) gives the launch and timing for the turn at 17:40.3.
 
 Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, `--hold-shot` and `--soft-light`. It then asks the player to replay each included scene.
 
