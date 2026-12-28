@@ -285,6 +285,16 @@ The steering birds have their own clock. The Stillness can hold them in place, a
 
 The [visit harness](inlet.py) runs at normal speed. For each panel, both tables skip discarded pictures and compare successive presentations after warmup. Each uses the lower of the panel refresh rate and the requested cap to compute the 1.25× threshold. Only the presentation intervals count towards the [playback target](../../../PERFORMANCE.md#repeatable-run).
 
+To follow the same evening across two virtual 1080p screens, use the same 60 fps cap for both orders. Each run warms for one minute and measures five. The camera stays fixed and spectacles stay off.
+
+```sh
+python3 inlet.py "$PLAYER" "$PACK" "$RUN/slow-left" --layout hdpair --refresh 59.94 119.88 --seconds 300 --locked --natural --pressure
+python3 inlet.py "$PLAYER" "$PACK" "$RUN/fast-left" --layout hdpair --refresh 119.88 59.94 --seconds 300 --locked --natural --pressure
+python3 inlet_report.py "$RUN/pair-report" "$RUN/slow-left" "$RUN/fast-left"
+```
+
+Give `--refresh` one rate per panel in hertz, with up to three decimal places. Both `inlet.py` and `windows.py` check the rates reported by the compositor in whole millihertz. Omit the override for the layout’s usual rates. Drop `--pressure` on systems without Linux pressure counters.
+
 For visits spanning multiple outputs the report also writes `separation.csv`. Each row compares the earliest and latest world times on display, including pictures the player submitted separately. A panel holds its previous picture until its next presentation. The [comparison](separation.py) weights each gap by how long it lasted. `same_pct` gives the share of time when every panel showed the same instant. The shared columns in `live.csv` measure the arrival times of pictures submitted together.
 
 ### First picture

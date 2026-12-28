@@ -16,6 +16,27 @@ class FilmTiming(unittest.TestCase):
     def visit(self, *flags):
         return options(["player", "pack", "output", *flags])
 
+    def test_fractional_refresh_changes_the_virtual_outputs_only(self):
+        start = self.visit("--layout", "hdpair", "--locked", "--natural")
+        self.assertEqual([r[2] for r in start.outputs], [60, 120])
+        for left, right in [(59.94, 119.88), (119.88, 59.94), (59.951, 120)]:
+            args = self.visit(
+                "--layout",
+                "hdpair",
+                "--locked",
+                "--natural",
+                "--refresh",
+                str(left),
+                str(right),
+            )
+            self.assertEqual(
+                args.outputs, [(1920, 1080, left, 1), (1920, 1080, right, 1)]
+            )
+            self.assertEqual(launch(args), launch(start))
+        for rates in ("60", "60 120 60", "0 60", "nan 120", "59.9401 120", "60 361"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.visit("--layout", "hdpair", "--refresh", *rates.split())
+
     def test_pressure_is_opt_in_and_does_not_change_the_flight(self):
         ordinary = self.visit("--take", "split")
         measured = self.visit("--take", "split", "--pressure")

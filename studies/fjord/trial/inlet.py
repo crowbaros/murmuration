@@ -15,7 +15,7 @@ from measure import baseline, sensors, wayland
 from playback import prepared
 from report import live_sensors
 from shots import FLOCK_TAKES
-from windows import LAYOUTS, configure, review
+from windows import LAYOUTS, configure, refresh_option, review, settings
 
 # Seconds from the start of the measured stretch. Both visits use the same list.
 VIEWS = {
@@ -214,6 +214,7 @@ def options(argv=None):
     for name in ["binary", "pack", "output"]:
         parser.add_argument(name, type=Path)
     parser.add_argument("--layout", choices=LAYOUTS, default="uhd")
+    refresh_option(parser)
     parser.add_argument(
         "--take",
         choices=FLOCK_TAKES,
@@ -257,6 +258,10 @@ def options(argv=None):
         args.flock = 2048 if args.flock is None else args.flock
     if args.warmup < 0 or args.seconds < 2 or args.baseline <= 0:
         parser.error("Invalid duration")
+    try:
+        _, args.outputs, _ = settings(args.layout, args.cap, args.refresh)
+    except ValueError as error:
+        parser.error(str(error))
     args.binary = args.binary.resolve()
     return args
 
@@ -267,7 +272,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         with wayland.desktop(root, args.output) as env:
-            modes = configure(env, LAYOUTS[args.layout][1], layout=args.layout)
+            modes = configure(env, args.outputs, layout=args.layout)
             result = visit(args, env, root, modes)
     (args.output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
     for panel in result["panels"]:

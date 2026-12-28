@@ -82,7 +82,7 @@ def configure(env, outputs, *, layout=None):
         if (mode["width"], mode["height"], mode["refresh"], record["scale"]) != (
             w,
             h,
-            hz * 1000,
+            round(hz * 1000),
             scale,
         ) or (rect["x"], rect["y"]) != position:
             raise ValueError("Compositor did not apply layout")
@@ -286,6 +286,15 @@ def watch(cmd, env, log_path, markers, args):
     return {}
 
 
+def refresh_option(parser):
+    parser.add_argument(
+        "--refresh",
+        type=float,
+        nargs="+",
+        help="Virtual rates in panel order, in Hz to three decimal places",
+    )
+
+
 def settings(layout, cap=None, refresh=None):
     default_cap, outputs, extra = LAYOUTS[layout]
     if cap is None:
@@ -293,9 +302,12 @@ def settings(layout, cap=None, refresh=None):
     if not 1 <= cap <= 360:
         raise ValueError("Use a frame cap of 1 to 360 fps")
     if refresh is not None:
-        if len(refresh) != len(outputs) or not all(1 <= hz <= 360 for hz in refresh):
+        if len(refresh) != len(outputs) or not all(
+            1 <= hz <= 360 and hz == round(hz, 3) for hz in refresh
+        ):
             raise ValueError(
-                f"Use one refresh rate of 1 to 360 Hz per output in {layout}"
+                f"Use one refresh rate of 1 to 360 Hz per output in {layout}, "
+                "to three decimal places"
             )
         outputs = [
             (w, h, hz, scale)
@@ -344,9 +356,7 @@ def main():
     )
     parser.add_argument("--feedback", action="store_true")
     parser.add_argument("--cap", type=int, help="Override the player cap in fps")
-    parser.add_argument(
-        "--refresh", type=int, nargs="+", help="Virtual refresh rates in panel order"
-    )
+    refresh_option(parser)
     parser.add_argument(
         "--moment", type=float, help="Start the flight at this world time"
     )
