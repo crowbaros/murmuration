@@ -25,12 +25,13 @@ from selections import (
 
 class SelectionsTest(unittest.TestCase):
     def test_gallery_movies_keep_the_studio_marks_and_both_cameras(self):
-        from openings import RIDGE, WATER, camera_view
+        from openings import QUIET, RIDGE, WATER, camera_view
         from scene import capture_time
 
         for key, items, anchors in (
             ("water", WATER, [2010, 45, 1050, 690, 1755, 3504]),
             ("ridge", RIDGE, [2910, 3270, 360, 9360, 360, 360]),
+            ("quiet", QUIET, [5850, 11250, 16650, 23850, 29250, 35400]),
         ):
             with self.subTest(key=key):
                 _, films = programme(gallery=key)

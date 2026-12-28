@@ -23,6 +23,11 @@ Watch the ripples in Glass inlet. Press C to follow the light
 during the descent. Try 3 for Moon path and 5 for Crosswind.
 Press P for the wing just above its reflection. In Hanging River,
 press C to find the cyan feather beside the waterfall.""",
+    "quiet": """Before dawn · 1:12
+Six views of Long evening with spectacles off. Press 2 for Treetops,
+then P. Look just beyond the last spruce on the left for a flock
+crossing the valley. Press C to look up through the trees.
+Try 5 for the headland and 6 for the last birds in the light.""",
     "weather": """After rain · 2:24
 Press P to pause nine seconds into the first chapter. W takes the
 same frame through storm and clearing. Try C to fly with the birds.

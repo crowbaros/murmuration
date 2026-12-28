@@ -12,7 +12,16 @@ RETURNS = HERE.parent / "native/evidence/flight/2026-12-28-rain"
 DEPARTURE = HERE.parent / "native/evidence/flight/2026-12-28-guide"
 PASSAGE = HERE.parent / "native/evidence/sound/2026-12-28-passage"
 sys.path.insert(0, str(HERE.parents[2] / "studio"))
-from openings import FIGURES, GALLERY, RIDGE, WATER, WEATHER, Opening, camera_view
+from openings import (
+    FIGURES,
+    GALLERY,
+    QUIET,
+    RIDGE,
+    WATER,
+    WEATHER,
+    Opening,
+    camera_view,
+)
 from render_openings import write_scene
 from scene import FLIGHT_MIX, SHORE_MIX, Framing, Scene, capture_text
 
@@ -162,6 +171,7 @@ def ten_flights():
 GALLERIES = {
     "ridge": ("Above the water", RIDGE),
     "water": ("Light on the water", WATER),
+    "quiet": ("Before dawn", QUIET),
 }
 
 

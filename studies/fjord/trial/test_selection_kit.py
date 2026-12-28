@@ -292,6 +292,22 @@ choose()
 box.submit(1)
 box.closed()
 assert(paused and code == 81)
+
+-- All nine entries can be reached. Reject a larger list.
+for i = 3, 10 do
+    entries[i] = {name='film' .. i, title='Film ' .. i, code=80+i}
+end
+enabled, choose, code = false, nil, nil
+dofile(arg[1])
+assert(not enabled and not choose)
+entries[10] = nil
+dofile(arg[1])
+assert(enabled and choose)
+choose()
+assert(#box.items == 9)
+box.submit(9)
+box.closed()
+assert(paused and code == 89)
 """
         subprocess.run(
             ["lua", "-", kit.HERE / "review_programmes.lua"],

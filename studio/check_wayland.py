@@ -1091,7 +1091,7 @@ def seasonal_controls(app, studio, options, until):
 
 
 def paired_controls(app, studio, options, until):
-    from openings import RIDGE, SCENES, WATER, camera_view
+    from openings import QUIET, RIDGE, SCENES, WATER, camera_view
     from scene import LIGHT, ROUTES, SPECTACLES
 
     window = studio["Studio"](app, options)
@@ -1157,6 +1157,22 @@ def paired_controls(app, studio, options, until):
         select(SCENES[3])
         dialog = browse("Flights", 3)
         assert dialog.original.get_active()
+        keys("-M", "ctrl", "-k", "Page_Up", "-m", "ctrl")
+        until(lambda: dialog.pages.get_visible_child_name() == "Quiet", 4)
+        until(lambda: dialog.choices[0].is_focus() and dialog.cameras.get_mapped(), 4)
+        assert dialog.moving.get_active() and not dialog.original.get_visible()
+        keys("-k", "End")
+        until(dialog.choices[-1].is_focus, 4)
+        change(dialog, True, -1)
+        select(camera_view(QUIET[-1], True))
+        assert window.scene().spectacles == "None" and window.scene().fixed
+        window.watch_from()
+        sheet = window.get_visible_dialog()
+        assert sheet.offset.seconds == 1180 and sheet.visit() == window.scene()
+        sheet.close()
+        until(lambda: not window.get_visible_dialog(), 4)
+        dialog = browse("Quiet", -1)
+        change(dialog, False, -1)
         keys("-M", "ctrl", "-k", "Page_Up", "-m", "ctrl")
         until(lambda: dialog.pages.get_visible_child_name() == "Ridge", 4)
         until(lambda: dialog.choices[0].is_focus() and dialog.cameras.get_mapped(), 4)

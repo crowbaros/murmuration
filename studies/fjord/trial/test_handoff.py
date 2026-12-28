@@ -13,6 +13,7 @@ class HandoffTest(unittest.TestCase):
         counts = {
             "ridge": 12,
             "water": 12,
+            "quiet": 12,
             "weather": 12,
             "ten": 20,
             "light": 8,
@@ -32,6 +33,8 @@ class HandoffTest(unittest.TestCase):
         for key, scene, expected in (
             ("ridge", "divide-shore", "1p"),
             ("water", "sunset", "2cp"),
+            ("quiet", "treetops-shore", "2p"),
+            ("quiet", "daybreak", "6cp"),
             ("weather", "after-rain-moving", "3cp"),
             ("ten", "06-crossing-shore", "6p"),
             ("ten", "10-rock-moving", "0cp"),

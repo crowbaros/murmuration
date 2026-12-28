@@ -70,7 +70,9 @@ In [Studio](../../studio/README.md), press **Ctrl+E** and choose **Long evening*
 
 Return to the same opening. Set **Spectacles** to **Occasional** and keep the camera fixed for a second viewing. At normal speed, look for The Passage near 00:57 and The Great Crow near 11:22. At 13:36, stay with the inlet. Only the moving camera visits the rock for The Last Bird. The Eclipse has [a different opening](../../studio/README.md#explore-the-fjord).
 
-For a closer look afterwards, press **Ctrl+T** and [find a spectacle](../../studio/README.md#find-a-spectacle) with **Ctrl+G**. Try **Include approach → The Passage**. Choose **Open paused** and press **Space**. With the moving camera, try The Last Bird and watch how long the inlet stays empty.
+To return to the ordinary flight, press **Ctrl+E** and choose **[Quiet](../../studio/scenes/README.md#quiet)**. Highlight **Treetops** and press **C** to compare the two views. Press **Enter**, then **Ctrl+T** and **Open paused**. It can take a few minutes for the player to retrace the flight. Where were the birds while the camera looked up through the spruce?
+
+For a closer look at the spectacles, return to **Long evening** with **Occasional** selected. Press **Ctrl+T** and [find a spectacle](../../studio/README.md#find-a-spectacle) with **Ctrl+G**. Try **Include approach → The Passage**. Choose **Open paused** and press **Space**. With the moving camera, try The Last Bird and watch how long the inlet stays empty.
 
 Use [Gentle motion](../../studio/README.md#slow-the-flight), [lower highlights](../../studio/README.md#limit-highlights) or [skip particular figures](../../studio/README.md#choose-the-spectacles) as needed. These choices can change which events you see and when. **Esc** returns to Studio.
 
@@ -82,7 +84,7 @@ Press **L** on a wingbeat to repeat twelve seconds around it. Use **Space** to p
 
 ## Take a viewing home
 
-With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys. Where available, **Tab** pauses the picture and lists the films. Type a name and press **Enter** to start the next one paused and silent.
+With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review quiet` for six passages before dawn, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys. Where available, **Tab** pauses the picture and lists the films. Type a name and press **Enter** to start the next one paused and silent.
 
 To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Use `,` and `.` to step through the turn. You can go back up to a second, including the frames just before the cut. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
 

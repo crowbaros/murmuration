@@ -7,7 +7,7 @@ if not ok or not input.select then return end
 
 local list = utils.parse_json(os.getenv('MURMURATION_PROGRAMMES') or '')
 local name = os.getenv('MURMURATION_PROGRAMME')
-if type(list) ~= 'table' or #list < 2 or #list > 8 or not name then return end
+if type(list) ~= 'table' or #list < 2 or #list > 9 or not name then return end
 local items, current = {}
 for i, film in ipairs(list) do
     if type(film) ~= 'table' or type(film.name) ~= 'string' or

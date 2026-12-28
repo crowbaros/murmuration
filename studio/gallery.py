@@ -6,7 +6,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Graphene, Gtk
-from openings import FIGURES, RIDGE, SCENES, SEASONAL, WATER, WEATHER, camera_view
+from openings import FIGURES, QUIET, RIDGE, SCENES, SEASONAL, WATER, WEATHER, camera_view
 from widgets import weak_callback
 
 COLLECTIONS = {
@@ -15,6 +15,7 @@ COLLECTIONS = {
     "Weather": WEATHER,
     "Water": WATER,
     "Ridge": RIDGE,
+    "Quiet": QUIET,
 }
 
 STYLE = b"""
@@ -188,9 +189,9 @@ class SceneDialog(Adw.Dialog):
     def page_changed(self, *_):
         name = self.pages.get_visible_child_name()
         self.sections.set_selected(list(self.cards).index(name))
-        # Water and Ridge were composed in flight throughout. Don't offer
-        # the same view twice or lose the mixed collection on returning.
-        self.original.set_visible(name not in ("Water", "Ridge"))
+        # Original offers a third choice only for a mix of cameras.
+        cameras = {item.scene.fixed for item in COLLECTIONS[name]}
+        self.original.set_visible(len(cameras) > 1)
         self.active_camera().set_active(True)
         self.refresh()
 

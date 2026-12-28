@@ -19,6 +19,9 @@ class Opening:
         return Path(__file__).resolve().with_name("scenes") / f"{self.name}.jpg"
 
 
+LONG_EVENING = Scene(light="Custom", custom_time=165900, weather="Changing")
+NATURAL_EVENING = replace(LONG_EVENING, spectacles="None")
+
 SCENES = (
     Opening(
         "Last light",
@@ -67,7 +70,7 @@ SCENES = (
         "Twenty minutes of changing light",
         "long-evening",
         60,
-        Scene(light="Custom", custom_time=165900, weather="Changing"),
+        LONG_EVENING,
     ),
 )
 
@@ -304,7 +307,17 @@ RIDGE = (
     ),
 )
 
-MOVING = WATER + RIDGE
+# The midpoints of five quiet half-minutes, then a last crossing in the dawn light.
+QUIET = (
+    paired("Late wings", "A few birds under the Moon", "late-wings", 195, NATURAL_EVENING),
+    paired("Treetops", "Stars above the spruce", "treetops", 375, NATURAL_EVENING),
+    paired("Snowline", "Moonlight on the snow", "snowline", 555, NATURAL_EVENING),
+    paired("Pale veil", "Mist drifts across the falls", "pale-veil", 795, NATURAL_EVENING),
+    paired("Grey light", "A bank above the headland", "grey-light", 975, NATURAL_EVENING),
+    paired("Daybreak", "The flock parts in the light", "daybreak", 1180, NATURAL_EVENING),
+)
+
+MOVING = WATER + RIDGE + QUIET
 SHORE = tuple(
     replace(
         item,
@@ -328,6 +341,12 @@ SHORE = tuple(
             "Two flocks between the cliff and the falls",
             "A ribbon turns behind the trees",
             "A loop of birds beside the waterfall",
+            "Birds cross the gap above the inlet",
+            "A distant flock beyond the spruce",
+            "Birds rise past the near trees",
+            "A break in the cloud above the water",
+            "A flock lifts from the point",
+            "A gold reflection behind the last birds",
         ),
         strict=True,
     )
@@ -391,6 +410,13 @@ def illustration(scene):
     ]
     if not matches:
         return None
+    # Long evening without spectacles also underlies many unrelated stills.
+    # Only a quiet chapter's own mark should put that picture on the cover.
+    if camera_view(matches[0], None) in QUIET:
+        if scene.mark is None:
+            return None
+        second = capture_time(scene.mark)
+        return next((item for item in matches if item.second == second), None)
     if scene.mark is None or len(matches) == 1:
         return matches[0]
     second = capture_time(scene.mark)

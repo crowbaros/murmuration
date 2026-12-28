@@ -12,6 +12,7 @@ from selection_kit import GUIDES
 NAMES = {
     "ridge": "ridge",
     "water": "water",
+    "quiet": "quiet",
     "weather": "rain",
     "ten": "ten",
     "light": "light",

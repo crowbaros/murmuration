@@ -11,7 +11,9 @@ from openings import (
     FIGURES,
     GALLERY,
     LIGHT_SAMPLES,
+    QUIET,
     RIDGE,
+    SCENES,
     SEASONAL,
     SHORE,
     SOFTER,
@@ -36,11 +38,24 @@ class OpeningTest(unittest.TestCase):
             args = scene.opening()
             self.assertEqual(args[args.index("--season") + 1], SEASONS[scene.season])
 
-    def test_water_and_ridge_pair_the_same_moment_in_both_cameras(self):
+    def test_quiet_turns_keep_one_uninterrupted_evening_without_spectacles(self):
+        flight = replace(SCENES[-1].scene, spectacles="None")
+        self.assertEqual([item.second for item in QUIET], [195, 375, 555, 795, 975, 1180])
+        self.assertIsNone(illustration(flight))
+        self.assertIsNone(illustration(replace(flight, mark="17:40:09")))
+        for item in QUIET:
+            self.assertEqual(replace(item.scene, mark=None), flight)
+            m, s = divmod(item.second, 60)
+            self.assertIs(illustration(replace(flight, mark=f"{m}:{s:02d}")), item)
+            self.assertEqual(item.scene.clip_timing(item.second), (item.second - 6, 12))
+            self.assertIsNone(illustration(replace(item.scene, weather="Fair")))
+
+    def test_paired_collections_keep_the_same_moment_in_both_cameras(self):
         self.assertEqual(len(WATER), 6)
         self.assertEqual(len(RIDGE), 6)
-        self.assertEqual(len(SHORE), 12)
-        for moving, shore in zip(WATER + RIDGE, SHORE, strict=True):
+        self.assertEqual(len(QUIET), 6)
+        self.assertEqual(len(SHORE), 18)
+        for moving, shore in zip(WATER + RIDGE + QUIET, SHORE, strict=True):
             self.assertEqual(moving.scene.other_camera(), shore.scene)
             self.assertEqual(moving.second, shore.second)
             self.assertNotEqual(moving.subject, shore.subject)
@@ -53,8 +68,8 @@ class OpeningTest(unittest.TestCase):
                 self.assertIs(illustration(replace(item.scene, speed=40, soft_light=True)), item)
                 self.assertIsNone(illustration(replace(item.scene, seed=999)))
 
-    def test_each_of_the_thirty_openings_has_two_views_of_the_same_moment(self):
-        self.assertEqual(len(GALLERY), 30)
+    def test_every_opening_has_two_views_of_the_same_moment(self):
+        self.assertEqual(len(GALLERY), 36)
         pictures = set()
         for item in GALLERY:
             with self.subTest(name=item.name):
@@ -74,7 +89,7 @@ class OpeningTest(unittest.TestCase):
                     self.assertIs(illustration(view.scene), view)
                     self.assertIn(view, ARTWORK)
                     pictures.add(view.picture)
-        self.assertEqual(len(pictures), 60)
+        self.assertEqual(len(pictures), 72)
         self.assertIsNone(camera_view(None, True))
         self.assertIs(camera_view(FIGURES[0], True), FIGURES[0])
 
