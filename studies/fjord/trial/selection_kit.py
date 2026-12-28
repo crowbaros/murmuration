@@ -35,12 +35,16 @@ Use Space to play or pause, C to change cameras and I to see the time.
 Press comma or period for a single frame. F goes full screen. Q leaves.
 Press ? to see the keys for the current film.
 
-Enter opens Save still in Studio at the selected frame. Ctrl+R opens
-Record clip. Both pause the film. A new clip can continue past a cut.
-Studio starts from the scene's opening and draws the flight again.
-This can take a minute or more late in a flight. Your comfort settings
-and differences in rendering can change the picture. No file is saved
-until you choose a destination. See Studio/Read me.txt for details.
+Press Ctrl+T to fly on from the picture in Studio. Choose Open paused,
+then press Space when the birds arrive. Escape returns to Studio.
+Enter opens Save still. Ctrl+R opens Record clip. All three pause
+the film and pass the original camera, scene and time to Studio.
+Live playback and new clips can continue past a cut.
+
+Studio draws the flight again. Late starts can take several minutes.
+Your comfort settings and differences in rendering can change the
+picture. No file is saved until you choose a destination.
+See Studio/Read me.txt for details.
 
 """
 

@@ -194,6 +194,7 @@ def editors(folder):
             launch(films, studio=launcher) as player,
         ):
             player.wait_binding("ENTER", "edit")
+            player.wait_binding("Ctrl+t", "watch")
             for frame in (0, 1, 1710, 13816, 31809, 35999):
                 player.send("seek", frame / 30, "absolute+exact", restart=True)
                 seconds, sub = divmod(frame, 30)
@@ -205,12 +206,15 @@ def editors(folder):
                         ("ENTER", "still"),
                         ("Ctrl+s", "still"),
                         ("Ctrl+r", "clip"),
+                        ("Ctrl+t", "watch"),
                     ):
                         player.send("keypress", shortcut)
                         expect(scene, task, mark)
                         assert player.get("pause")
                         assert abs(player.get("time-pos") * 30 - frame) < 0.01
-        print("All four scenes reached the still and clip editors at six timecodes")
+        print(
+            "All four scenes reached the still, clip and Watch editors at six timecodes"
+        )
 
 
 def compare(folder, frames):

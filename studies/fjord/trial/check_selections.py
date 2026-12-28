@@ -48,6 +48,7 @@ def compare(folder, light, weather=False):
         launch(folder, viewer=command, studio=studio) as player,
     ):
         player.wait_binding("ENTER", "edit")
+        player.wait_binding("Ctrl+t", "watch")
 
         def press(key):
             player.send("keypress", key, restart=True)
@@ -59,11 +60,8 @@ def compare(folder, light, weather=False):
             seconds, sub = divmod(cut.first + offset, FPS)
             mark = f"{seconds // 60}:{seconds % 60:02}:{sub:02}"
             player.send("keypress", key)
-            expect(
-                scenes / f"{cut.opening.name}.json",
-                "clip" if key == "Ctrl+r" else "still",
-                mark,
-            )
+            kind = {"Ctrl+r": "clip", "Ctrl+t": "watch"}.get(key, "still")
+            expect(scenes / f"{cut.opening.name}.json", kind, mark)
             assert player.get("pause")
 
         if light:
@@ -84,6 +82,7 @@ def compare(folder, light, weather=False):
                 for key, index in route:
                     press(key)
                     check(films[index], frame, "Ctrl+r")
+                    check(films[index], frame, "Ctrl+t")
             for key, index in route:
                 press(key)
                 press("a")
@@ -98,6 +97,7 @@ def compare(folder, light, weather=False):
                     check(film, start, "Ctrl+r")
                     press("p")
                     check(film, start + cut.picture, "ENTER")
+                    check(film, start + cut.picture, "Ctrl+t")
                     press(",")
                     check(film, start + cut.picture - 1, "Ctrl+s")
                     press(".")
@@ -120,12 +120,14 @@ def compare(folder, light, weather=False):
                     for part in (1, 2, 0):
                         press("w")
                         check(film, (part + 1) * length - 1, "ENTER")
+                        check(film, (part + 1) * length - 1, "Ctrl+t")
                     press("c")
             last = length * len(shore.cuts) - 1
             player.send("seek", last / FPS, "absolute+exact", restart=True)
             press(".")
             press("c")
             check(moving, last, "ENTER")
+            check(moving, last, "Ctrl+t")
 
         player.send("seek", 0, "absolute+exact", restart=True)
         player.send("keypress", "SPACE")

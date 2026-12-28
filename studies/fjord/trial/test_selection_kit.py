@@ -145,6 +145,8 @@ class SelectionKit(unittest.TestCase):
 
         help_text = run("--help").stdout
         self.assertIn("./Review evening", help_text)
+        self.assertIn("Ctrl+T", help_text)
+        self.assertIn("Open paused", help_text)
         self.assertNotIn("./Review weather", help_text)
         for args in [("weather",), ("--studio",), ("light", "--weather")]:
             self.assertEqual(run(*args).returncode, 2)

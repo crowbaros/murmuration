@@ -103,7 +103,8 @@ mp.register_event('file-loaded', function()
             mp.add_forced_key_binding('ENTER', 'edit', editor(studio, 'still'))
             mp.add_forced_key_binding('Ctrl+s', 'still', editor(studio, 'still'))
             mp.add_forced_key_binding('Ctrl+r', 'clip', editor(studio, 'clip'))
-            keys = keys .. '\nEnter for a still  ·  Ctrl+R for a clip in Studio'
+            mp.add_forced_key_binding('Ctrl+t', 'watch', editor(studio, 'watch'))
+            keys = keys .. '\nStudio  ·  Enter still  ·  Ctrl+R clip  ·  Ctrl+T watch from here'
         end
     elseif studio then
         -- The excerpts start partway through the flight.

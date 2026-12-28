@@ -49,7 +49,11 @@ For a direct comparison, the [four uncut recordings](trial/README.md#watch-twent
 
 ## Take a viewing home
 
-With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme or `./Review evening` for the uncut films. Press **?** to see the keys. **Enter** opens a still in Studio. **Ctrl+R** starts a clip at that frame. The film pauses while you choose what to keep.
+With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme or `./Review evening` for the uncut films. Press **?** to see the keys.
+
+To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
+
+**Enter** opens the still editor. **Ctrl+R** opens the clip editor at that frame. The film pauses while you choose what to keep.
 
 ## Keep a moment
 

@@ -118,7 +118,9 @@ mp.register_event('file-loaded', function()
         keys = keys .. '\nNumbers choose a chapter  ·  R restart  ·  P illustration'
         if plan.weather then keys = keys .. '\nW weather in chapters 1 to 3' end
     end
-    if plan.studio then keys = keys .. '\nEnter for a still  ·  Ctrl+R for a clip in Studio' end
+    if plan.studio then
+        keys = keys .. '\nStudio  ·  Enter still  ·  Ctrl+R clip  ·  Ctrl+T watch from here'
+    end
     bind('?', 'help', function() mp.osd_message(keys, 6) end)
     bind('c', 'camera', switch('c'))
     bind('i', 'identify', identify)
@@ -143,5 +145,6 @@ mp.register_event('file-loaded', function()
         bind('ENTER', 'edit', edit('still'))
         bind('Ctrl+s', 'still', edit('still'))
         bind('Ctrl+r', 'clip', edit('clip'))
+        bind('Ctrl+t', 'watch', edit('watch'))
     end
 end)
