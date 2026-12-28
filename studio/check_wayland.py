@@ -2544,12 +2544,24 @@ def picture_time_controls(app, studio, options, real, root, until):
         keys("-M", "ctrl", "-k", letter, "-m", "ctrl")
 
     def picture_size(preview):
-        # Wait for the new caption to take part in layout.
+        # The bottom sheet can briefly grow past its final height while
+        # opening, even after the caption has wrapped. Compare settled
+        # allocations so a change in the footer still fails the check.
         clock = preview.get_frame_clock()
         frame = clock.get_frame_counter()
+        size, changed = None, 0
+
+        def settled():
+            nonlocal size, changed
+            current = preview.preview.get_width(), preview.preview.get_height()
+            now = GLib.get_monotonic_time()
+            if current != size:
+                size, changed = current, now
+            return min(size) > 0 and clock.get_frame_counter() > frame and now - changed >= 200_000
+
         preview.queue_draw()
-        until(lambda: clock.get_frame_counter() > frame and preview.preview.get_height() > 0)
-        return preview.preview.get_width(), preview.preview.get_height()
+        until(settled, 4)
+        return size
 
     def share(target=None, *, owner=None, click=False):
         picker = Mock()
@@ -3424,7 +3436,8 @@ def opening_controls(app, studio, real, root, until):
         assert path.read_bytes() == data and not window.held
         print("Opening at a timecode only opens the requested editor after a valid replay")
 
-        for item in ORIGINALS + ALTERNATES + PAIRS:
+        views = ORIGINALS + ALTERNATES + PAIRS
+        for item in views:
             # Reuse one filename. Only the direction and mark should tell
             # the two instants on the Divide or the inlet apart.
             window.spectacles.set_selected(0)
@@ -3452,7 +3465,7 @@ def opening_controls(app, studio, real, root, until):
                 window.fixed.set_active(other.scene.fixed)
                 assert window.opening == other and window.scene() == other.scene, item.name
                 assert window.still_time(window.scene()) == item.second
-        print("All 60 views restore their picture and time without starting playback")
+        print(f"All {len(views)} views restore their picture and time without starting playback")
     finally:
         window.destroy()
 
