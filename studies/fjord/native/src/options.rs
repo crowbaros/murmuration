@@ -9,6 +9,7 @@ use std::{
 pub const MAX_LEAD_SECONDS: f64 = 20. * 60.;
 pub const CALENDAR: std::ops::Range<f64> = -820_540_800.0..2_335_219_200.0;
 pub const PAUSED_STEP_FPS: u32 = 30;
+pub const PAUSED_BACK_FRAMES: u32 = PAUSED_STEP_FPS;
 
 /// A shareable weather choice. Changing samples the original time-varying
 /// inlet at each instant, including intervening steering ticks.
@@ -475,6 +476,7 @@ impl Options {
             "held_advance": true,
             "held_snapshot": true,
             "paused_step_fps": PAUSED_STEP_FPS,
+            "paused_back_frames": PAUSED_BACK_FRAMES,
         })
     }
 
@@ -1317,6 +1319,7 @@ mod tests {
         assert!(!accepts(&["--at", "1200.01"]));
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
         assert_eq!(Options::studio_info()["paused_step_fps"], 30);
+        assert_eq!(Options::studio_info()["paused_back_frames"], 30);
     }
 
     #[test]

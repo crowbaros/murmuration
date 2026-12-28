@@ -77,6 +77,13 @@ fn read_minute<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u16>
     u16::deserialize(input).map(Some)
 }
 
+// Frame navigation and exposure timing belong to the player. Only the
+// two module declarations are new in the version 2 steering sources.
+// Keep hashing every original byte, including the interpolation code.
+fn steering_source(source: &[u8]) -> &[u8] {
+    source.strip_suffix(b"\npub mod pause;\n").unwrap_or(source)
+}
+
 fn flight(
     framed: bool,
     limited: bool,
@@ -95,8 +102,8 @@ fn flight(
         hash.update(bookmark::scene());
         // Study bookmarks predate steering and steady weather. Include those
         // inputs here without changing the identity of an earlier study.
-        hash.update(include_bytes!("flock.rs"));
-        hash.update(include_bytes!("live.rs"));
+        hash.update(steering_source(include_bytes!("flock.rs")));
+        hash.update(steering_source(include_bytes!("live.rs")));
         hash.update(include_bytes!("season.rs"));
         hash.update(include_bytes!("speed.rs"));
         hash.update(include_bytes!("sky.rs"));
@@ -411,6 +418,19 @@ mod tests {
         calendar["mark"] = json!("0:01");
         assert!(Opening::decode(&serde_json::to_vec(&calendar)?, "pack").is_err());
         Ok(())
+    }
+
+    #[test]
+    fn frame_stepping_preserves_the_version_two_steering_sources() {
+        let mut hash = Sha256::new();
+        hash.update(steering_source(include_bytes!("flock.rs")));
+        hash.update(steering_source(include_bytes!("live.rs")));
+        assert_eq!(
+            format!("{:x}", hash.finalize()),
+            "7d4693d7d43196868e758bc3d19769a5fb93cfb76e8d483b54b5c8e20d5f5fd3"
+        );
+        let extra = b"source\npub mod pause;\nmore\n";
+        assert_eq!(steering_source(extra), extra);
     }
 
     #[test]

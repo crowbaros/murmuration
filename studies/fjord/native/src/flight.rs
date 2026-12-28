@@ -1,7 +1,9 @@
+mod steps;
+
 use crate::{
     frame::{Plan, View},
-    mark::{Mark, SnapshotMark},
-    options::{Options, PAUSED_STEP_FPS, Task, Weather, epoch},
+    mark::SnapshotMark,
+    options::{Options, Task, Weather, epoch},
     speed::Speed,
     world::{Scene, Schedule, Shot, World},
 };
@@ -22,7 +24,7 @@ pub struct Flight {
     pub crop: crate::crop::Crop,
     bank: Option<crate::live::Bank>,
     arrival: Option<crate::world::Arrival>,
-    steps: Option<(f64, u64)>,
+    steps: Option<steps::Steps>,
     mark_origin: Option<f64>,
     start: Instant,
     pub paused: bool,
@@ -135,35 +137,8 @@ impl Flight {
                 None => saved,
             },
         };
-        if options.from_launch
-            && options.at > 0.
-            && let Some(bank) = &mut flight.bank
-        {
-            // Anchor on the same first exposure as an uninterrupted recording,
-            // including the Stillness clock. The first requested picture then
-            // advances every wind and steering tick without drawing the lead-in.
-            let opening = Shot {
-                time: moment
-                    + options.speed.for_view(options.gentle).rate() * options.exposure_offset(0),
-                ..flight.shot.clone()
-            };
-            let world = flight.cycle.as_ref().unwrap_or(world);
-            let first = world.scene_with_weather(&opening, flight.weather)?;
-            if options.task == Task::Watch {
-                let end = world
-                    .scene_with_weather(&flight.shot, flight.weather)?
-                    .air_time;
-                steer_interval(
-                    bank,
-                    world,
-                    flight.weather,
-                    first,
-                    end,
-                    options.ready || options.stats,
-                )?;
-            } else {
-                bank.start_at(first.air_time, options.stats);
-            }
+        if options.from_launch && options.at > 0. {
+            flight.approach(world, options)?;
         }
         Ok(flight)
     }
@@ -203,10 +178,6 @@ impl Flight {
         let mut picture = self.frame(size, self.time(elapsed));
         picture.wall = self.crop.wall(size, picture.wall);
         picture
-    }
-
-    fn stepped_mark(&self) -> Option<Mark> {
-        Mark::stepped(self.mark_origin?, self.steps.map_or(0, |(_, count)| count))
     }
 
     pub fn snapshot_mark(&self) -> Option<SnapshotMark> {
@@ -278,7 +249,7 @@ impl Flight {
             arrival.append(&mut scene);
         }
         if let Some(bank) = &mut self.bank {
-            bank.append(&mut scene, world, self.weather)?;
+            bank.expose(&mut scene, world, self.weather, self.paused)?;
         }
         Ok(scene)
     }
@@ -299,44 +270,6 @@ impl Flight {
     fn anchor(&mut self) {
         self.shot.time = self.time(self.elapsed());
         self.start = Instant::now();
-    }
-
-    pub fn control(&mut self, world: &World, key: char) -> Result<bool> {
-        if key != '.' {
-            return self.direct(key, epoch);
-        }
-        if !self.paused {
-            return Ok(false);
-        }
-        // Count from one origin. Adding a rounded fraction at each press
-        // drifts at large calendar times. A frame is always 1/30 world s.
-        let (origin, count) = self.steps.get_or_insert((self.shot.time, 0));
-        *count += 1;
-        let next = *origin + *count as f64 / f64::from(PAUSED_STEP_FPS);
-        // At a large calendar time, adding one frame to an already
-        // rounded instant can differ from replaying a mark from launch.
-        let next = self
-            .stepped_mark()
-            .map_or(next, |m| self.shot.moment + m.seconds);
-        // Multiple presses can arrive before a redraw. Steer each
-        // interval here, so a burst never looks like a dropped frame.
-        self.steer_to(world, next, false)?;
-        Ok(true)
-    }
-
-    fn steer_to(&mut self, world: &World, next: f64, report: bool) -> Result<()> {
-        if let Some(bank) = &mut self.bank {
-            let world = self.cycle.as_ref().unwrap_or(world);
-            let first = world.scene_with_weather(&self.shot, self.weather)?;
-            let shot = Shot {
-                time: next,
-                ..self.shot.clone()
-            };
-            let end = world.scene_with_weather(&shot, self.weather)?.air_time;
-            steer_interval(bank, world, self.weather, first, end, report)?;
-        }
-        self.shot.time = next;
-        Ok(())
     }
 
     #[cfg(test)]
@@ -402,7 +335,7 @@ impl Flight {
         // A resumed flight can drop steering work. Seeks and redirection
         // also change its history. A later pause cannot undo those changes.
         if !matches!(key, 'c' | 'd' | '↑' | '↓') {
-            self.mark_origin = None;
+            self.finish_stepping();
         }
         if let (Some(before), Some(world)) = (before, &mut self.cycle) {
             // A change of direction can enter or leave The Stillness. Compare
@@ -419,9 +352,6 @@ impl Flight {
         if !self.paused {
             self.crop = crate::crop::Crop::default();
         }
-        if !self.paused || matches!(key, '[' | ']') {
-            self.steps = None;
-        }
         if (redirect || matches!(key, '[' | ']'))
             && let Some(bank) = &mut self.bank
         {
@@ -429,43 +359,6 @@ impl Flight {
         }
         Ok(true)
     }
-}
-
-/// Steer to a paused picture without rendering the approach. A live bank
-/// deliberately drops work beyond MAX_STEPS after a stall. Feed it short
-/// intervals on the original air clock so no wind or steering tick is lost.
-/// Hiding this preparatory sample also avoids building any vertex streams.
-fn steer_interval(
-    bank: &mut crate::live::Bank,
-    world: &World,
-    weather: Option<fjord::weather::WeatherSample>,
-    mut first: Scene,
-    end: f64,
-    report: bool,
-) -> Result<()> {
-    use fjord::flock::{HZ, MAX_STEPS};
-    let start = first.air_time;
-    let hz = f64::from(HZ);
-    let steps = ((end - start) * hz).ceil() as u32;
-    first.bank.fade = 1.;
-    // Keep the complete progress stream and ready line under one Linux pipe
-    // page, even when a launcher waits for a late picture without reading.
-    let mut previous = None;
-    for tick in (0..steps).step_by(MAX_STEPS as usize) {
-        let percent = 100 * u64::from(tick) / u64::from(steps);
-        if report && previous.replace(percent) != Some(percent) {
-            eprintln!("lead={tick} total={steps}");
-        }
-        first.air_time = start + f64::from(tick) / hz;
-        bank.append(&mut first, world, weather)?;
-    }
-    // Keep the fractional tick at the mark, including a held wingbeat.
-    first.air_time = end;
-    bank.append(&mut first, world, weather)?;
-    if report && steps > 0 {
-        eprintln!("lead={steps} total={steps}");
-    }
-    Ok(())
 }
 
 // Gentle has its own inlet clock. A speed limit only stretches elapsed

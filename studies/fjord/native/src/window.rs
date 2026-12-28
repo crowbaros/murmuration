@@ -189,14 +189,15 @@ fn watch(
                 "snapshot={}",
                 serde_json::to_string(&mark)?
             );
-            // An unsubmitted step may already have moved this flock past
-            // the picture. In that case the launcher can replay the mark.
+            // An unsubmitted step can move the flock away from the
+            // picture. In that case the launcher can replay the mark.
             if sent.is_ok()
                 && app.options.hold_shot
                 && app.flight.snapshot_mark().as_ref() == Some(&mark)
             {
                 let options =
                     crate::retake::after_picture(app.options, app.flight.shot.moment, mark)?;
+                app.flight.finish_stepping();
                 app.flight.detail = options.detail;
                 return Ok(Some(crate::batch::HeldShot {
                     options,

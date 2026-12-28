@@ -46,7 +46,7 @@ Version 2 requires the world ID `murmuration.fjord`, pack version `1`, exactly t
 
 ### Stage a tested pair
 
-Run `./fjord --studio-info` on its own to list long option names in `options` and the maximum capture start in `max_lead_seconds` as JSON. This query opens no pack, graphics device or window. The [Studio bundler](../../../studio/README.md#make-a-local-review-copy) checks these values in the staged player before replaying the gallery.
+Run `./fjord --studio-info` on its own to list long option names in `options` and the maximum capture start in `max_lead_seconds` as JSON. `paused_step_fps` gives the number of steps per world second. `paused_back_frames` gives the maximum number of steps back. This query opens no pack, graphics device or window. The [Studio bundler](../../../studio/README.md#make-a-local-review-copy) checks these values in the staged player before replaying the gallery.
 
 Use [stage.py](stage.py) on the native Linux build host, with Python 3.11+, the matching Rust toolchain including its documentation, and the offline Cargo registry cache. Start from a **trusted build record** obtained separately from the files being checked. A locally computed digest alone cannot establish where an executable came from.
 
@@ -265,13 +265,17 @@ Open [After rain](evidence/flight/2026-12-28-rain/README.md) nine seconds and on
     --paused --from-launch --at 9.033333333333333
 ```
 
-Change cameras with **C**. Tap `.` to advance from frame 271 to 272, then press **Space** to fly. Try `--mirror` on two screens. For the [late crossing](../trial/2026-12-27-crossings/README.md), use `--moment 165900 --weather changing --flock 2048 --natural` in place of `--replay` and its file, and `--at 1060.3`.
+Change cameras with **C**. Tap `,` for frame 270 and `.` to return to 271, then press **Space** to fly. Try `--mirror` on two screens. For the [late crossing](../trial/2026-12-27-crossings/README.md), use `--moment 165900 --weather changing --flock 2048 --natural` in place of `--replay` and its file, and `--at 1060.3`.
 
-With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. While paused, each press of `.` advances the picture by 1/30 of a world second at any playback speed. Even if several presses arrive before a redraw, the flock makes each turn in sequence. Once you resume, live playback has the usual limit of eight steering ticks per frame. The clock, weather, camera, flock and light are the same choices as for a still. Keep picture size, detail and sampling the same to compare pixels.
+With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. While paused, each press of `.` advances the picture by 1/30 of a world second at any playback speed. Tap `,` to go back over the last 30 frames. With `--from-launch` these include the second before the selected picture, up to the start of the flight. Even if several presses arrive before a redraw, the flock makes each turn in sequence.
+
+Pausing a moving flight lets you retrace the steps taken since that pause. Resuming, seeking, changing Gentle or Natural and calling a spectacle clear the history. Switching cameras, zooming, dimming or adjusting speed keep it. Once you resume, live playback has the usual limit of eight steering ticks per frame. The clock, weather, camera, flock and light are the same choices as for a still. Keep picture size, detail and sampling the same to compare pixels.
 
 `--from-launch` accepts up to 1,200 world seconds. In live playback it requires a paused, interactive flight without `--state` or a study bookmark. The option stays outside idle sessions. `--at` by itself keeps its original behaviour.
 
-The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, single and repeated steps at 37% speed, a zoomed step and a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
+The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, single and repeated steps in both directions at 37% speed, a zoomed step and a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
+
+Just before the hold in The Stillness, the steering clock advances by less than a microsecond from frame 242 to 243. Older recordings could reuse the earlier wing position. [Studio’s capture check](../../../studio/README.md#checks) compares the recorded frame with a separate still at `0:08:03` from each camera.
 
 ### Keep a shot for another camera
 
@@ -471,7 +475,7 @@ In Bash, use a new filename and keep only a nonempty result. The shell opens the
 
 The picture comes from the player's own last submitted render target. It can be a frame ahead of the compositor. Pause with **Space** first for a precise choice. Capture keeps the camera, adaptive detail, flock and [highlight limit](#limit-highlights) in that picture, even late in a visit. No second flight is simulated. Driver colour management and the desktop stay out of the PNG.
 
-While paused, press **Page Up** or **Page Down** to zoom in or out. Each step changes the magnification by 25 percentage points, up to twice the current view. Hold **Shift** and press an arrow to move across the picture. Tap `.` to follow the next wingbeat at the same magnification. **Home** clears the crop at the current instant. **Space** resumes with the original framing. These controls need `--snapshot` and are off with `--bookmarks`. A study bookmark has no field for the temporary crop.
+While paused, press **Page Up** or **Page Down** to zoom in or out. Each step changes the magnification by 25 percentage points, up to twice the current view. Hold **Shift** and press an arrow to move across the picture. Use `,` and `.` to [step through the wingbeat](#continue-from-a-picture) at the same magnification. **Home** clears the crop at the current instant. **Space** resumes with the original framing. These controls need `--snapshot` and are off with `--bookmarks`. A study bookmark has no field for the temporary crop.
 
 In a [panorama](#compose), F12 saves the focused panel at its native pixel size. In Mirror it saves the latest shared film at its own resolution without the fitting bars. A black output cannot take a picture. If the picture exceeds the device’s readback limit the player reports an error.
 
@@ -496,7 +500,7 @@ A valid PNG can arrive on its own. Resuming, seeking, redirecting the flight or 
 
 To reuse a long approach, pass the opening choices directly to `watch` with `--paused --from-launch --snapshot --snapshot-mark --ready --hold-shot` and a steering flock. Use a private pipe for standard input and an open picture file for standard output. Read standard error throughout. The player closes its windows, stops audio and finishes the PNG before it offers the flock. Only `shot-ready` means a [camera request](#keep-a-shot-for-another-camera) can be sent. Expect capture progress and diagnostics on standard error during exports.
 
-If an extra step moved the birds past the picture, the player returns the mark and exits. Start a fresh capture at the reported time. If there is no mark, keep the PNG alone. `--hold-shot` excludes `--replay`. A launcher opening a scene should first check the file with `scene --replay` and then supply the validated choices, as Studio does.
+If an extra step moved the birds away from the picture, the player returns the mark and exits. Start a fresh capture at the reported time. If there is no mark, keep the PNG alone. `--hold-shot` excludes `--replay`. A launcher opening a scene should first check the file with `scene --replay` and then supply the validated choices, as Studio does.
 
 ### Keep a moment
 

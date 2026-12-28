@@ -510,6 +510,39 @@ def exercise(binary, pack, root, env):
             "lead=0 total=24",
             "lead=0 total=25",
         }, advances
+    previous = after_rain(270)
+    assert previous != moving
+    with watch(*marked_visit, "--hold-shot", opening=after, quiet=True) as (
+        player,
+        finish,
+    ):
+        wait(lambda: pixels(left) == moving, "wrong opening before stepping back")
+        key("comma")
+        wait(lambda: pixels(left) == previous, "the first step back missed frame 270")
+        sway(f"focus output {right}")
+        wait(lambda: pixels(right) == bars + previous + bars, "wrong earlier pose")
+        command("wtype", "-s", "100", *(["-k", "period"] * 14))
+        wait(lambda: pixels(left) == later, "the flight changed after stepping back")
+        command("wtype", "-s", "100", *(["-k", "comma"] * 14))
+        wait(lambda: pixels(right) == bars + previous + bars, "missed a backward step")
+        wait(
+            lambda: pixels(left) == previous, "the two mirrors did not return together"
+        )
+        key("F12")
+        wait(lambda: "shot-ready\n" in log.read_text(), "lost the earlier flock")
+        assert selection(log.read_text().splitlines())["mark"] == "0:09:00"
+        path = root / "from-earlier.png"
+        request = {
+            "size": "1024x576",
+            "locked": False,
+            "advance_to": "0:09:01",
+            "output": str(path),
+        }
+        player.stdin.write(json.dumps(request).encode() + b"\n")
+        player.stdin.close()
+        assert decode(finish(None)) == previous
+        assert decode(path.read_bytes()) == moving
+    print("Both mirrors return fourteen steps and the earlier flock flies on after F12")
     with watch(*marked_visit, "--hold-shot", opening=after, quiet=True) as (_, finish):
         wait(lambda: pixels(left) == moving, "wrong start before leaving the mark")
         key("space")

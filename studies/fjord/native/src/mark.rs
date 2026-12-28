@@ -78,12 +78,12 @@ impl Mark {
     /// A millisecond and a frame share a grid of 3,000 divisions per
     /// second. A step from a millisecond may land between both notations.
     /// Never round the bird into a neighbouring picture.
-    pub fn stepped(start: f64, count: u64) -> Option<Self> {
+    pub fn stepped(start: f64, count: i64) -> Option<Self> {
         let base = (start * 3000.).round() as u32;
         if f64::from(base) / 3000. != start {
             return None;
         }
-        let units = base.checked_add(u32::try_from(count).ok()?.checked_mul(100)?)?;
+        let units = base.checked_add_signed(i32::try_from(count).ok()?.checked_mul(100)?)?;
         if f64::from(units) / 3000. > MAX_LEAD_SECONDS {
             return None;
         }
@@ -114,8 +114,11 @@ mod tests {
     fn stepping_never_rounds_an_unrepresentable_mark() {
         for frame in 0_u32..=36_000 {
             let start = f64::from(frame) / 30.;
-            let end = Mark::stepped(start, 36_000 - u64::from(frame)).unwrap();
+            let end = Mark::stepped(start, 36_000 - i64::from(frame)).unwrap();
             assert_eq!(end.clock, "20:00:00");
+            let zero = Mark::stepped(start, -i64::from(frame)).unwrap();
+            assert_eq!(zero.clock, "0:00:00");
+            assert!(Mark::stepped(start, -i64::from(frame) - 1).is_none());
             let now = Mark::stepped(start, 0).unwrap();
             assert_eq!(Mark::parse(&now.clock).unwrap().seconds, start);
         }
@@ -125,7 +128,11 @@ mod tests {
         assert_eq!(Mark::stepped(0.001, 3).unwrap().clock, "0:00.101");
         assert!(Mark::stepped(0.0001, 0).is_none());
         assert!(Mark::stepped(1200., 1).is_none());
-        assert!(Mark::stepped(0., u64::MAX).is_none());
+        assert!(Mark::stepped(0., i64::MAX).is_none());
+        assert!(Mark::stepped(0., i64::MIN).is_none());
+        assert!(Mark::stepped(0.101, -1).is_none());
+        assert!(Mark::stepped(0.101, -2).is_none());
+        assert_eq!(Mark::stepped(0.101, -3).unwrap().clock, "0:00.001");
     }
 
     #[test]
