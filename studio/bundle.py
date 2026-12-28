@@ -42,9 +42,9 @@ you choose Open paused. Escape returns to the opening.
 Try ./Studio moments/after-rain.json and choose Open paused.
 Tap period once, then press F12. Open the 0:09:02 menu beside 1:1
 to save a scene, record a clip or render a still at that moment.
-Save As above the picture keeps the original PNG.
-The time menu needs a repeatable paused flight. It goes away
-after you resume. The picture remains available.
+Save As above the picture keeps the original PNG. After a long
+approach, keep the picture open to let your next export use
+the same flock. Once you resume with Space, F12 returns a PNG alone.
 In moments/ you can also try last-light.json above the water,
 still.json inside The Stillness and long-evening.json for a crossing
 at 17:40:09 with spectacles off. A late start can take several minutes.
@@ -191,6 +191,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that supports scene time marks")
     if info.get("held_advance") is not True:
         raise ValueError("Studio needs a Fjord player that can advance to later previews")
+    if info.get("held_snapshot") is not True:
+        raise ValueError("Studio needs a Fjord player that can keep the flock after F12")
 
 
 def add_scenes(output):

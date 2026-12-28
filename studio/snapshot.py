@@ -380,6 +380,7 @@ class SnapshotDialog(Adw.Dialog):
         self.clip = bool(request and request.kind == "clip")
         self.accepted = accepted
         self.moment = moment
+        self.session = object() if moment else None
         self.window = window
         self.picture = picture
         self.cancel = Gio.Cancellable()
@@ -479,7 +480,7 @@ class SnapshotDialog(Adw.Dialog):
         if kind == "scene":
             self.window.save_scene(self.moment)
         else:
-            self.window.save(kind, self.moment.mark, scene=self.moment)
+            self.window.save(kind, self.moment.mark, photo=self)
 
     def saved(self, kind):
         notice = f"Saved {kind}"
@@ -587,6 +588,8 @@ class SnapshotDialog(Adw.Dialog):
 
     def release(self, *_):
         self.cancel.cancel()
+        if self.session:
+            self.window.release_shot(session=self.session)
         self.picture.close()
         self.fitted = self.original = self.preview.texture = None
 

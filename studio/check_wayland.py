@@ -1919,13 +1919,17 @@ def watch_from_controls(app, studio, options, until, real):
 
             until(lambda: any(picture()), 5)
             assert picture() == expected
+            held = window.process
             keys("-k", "F12")
             until(lambda: window.process is None and window.get_visible_dialog(), 10)
             review = window.get_visible_dialog()
             until(review.save.get_sensitive, 5)
             assert decode(os.pread(review.picture.fileno(), 16 << 20, 0)) == expected
+            assert window.held and window.held.process is held
             review.discard.emit("clicked")
             until(lambda: not window.get_visible_dialog(), 4)
+            until(lambda: held.get_identifier() is None, 5)
+            assert held.get_successful() and not window.held
             assert window.scene() == source and window.opening is opening and not state.exists()
             print("Open paused and F12 reproduce frame 271 from shore at 37% speed")
     finally:
@@ -1989,6 +1993,7 @@ def picture_time_controls(app, studio, options, real, root, until):
         editor.away.set_minute(150)
         with patch.dict(os.environ, RETURN_PICTURE="marked"):
             editor.begin.emit("clicked")
+        visit = window.process
         if real.player:
             from snapshots import decode
 
@@ -2002,10 +2007,17 @@ def picture_time_controls(app, studio, options, real, root, until):
         assert isinstance(photo, studio["SnapshotDialog"]) and photo.moment == expected
         until(lambda: photo.when.get_sensitive() and photo.save.is_focus(), 5)
         assert photo.when.get_label() == expected.mark
+        assert window.held and window.held.process is visit and window.held.offset == 272 / 30
+        assert visit.get_identifier() is not None and not panorama()
         png = os.pread(photo.picture.fileno(), 16 << 20, 0)
         resize(window, until, 320, 360)
         share()
         assert window.scene() == original and photo.save.get_sensitive()
+        assert window.held.process is visit, "Cancelling a scene must keep the flock"
+        shortcut("s")
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is photo)
+        assert window.held.process is visit, "Closing an unused editor must keep the flock"
         if real.player:
             scene = root / "From a picture.json"
             share(scene)
@@ -2034,6 +2046,8 @@ def picture_time_controls(app, studio, options, real, root, until):
                 if kind == "clip":
                     fields_in(capture.controls, studio["Adw"])["Clip length (s)"].set_value(1)
                 capture.preview.emit("clicked")
+                if kind == "clip":
+                    assert window.process is visit, "Replaying the approach after F12"
                 until(lambda: not window.process, 60)
                 preview = window.get_visible_dialog()
                 until(preview.save.get_sensitive)
@@ -2049,6 +2063,7 @@ def picture_time_controls(app, studio, options, real, root, until):
                 until(lambda: not window.busy() and window.get_visible_dialog() is photo, 90)
                 assert photo.note.get_text() == f"Saved {kind}", (kind, photo.note.get_text())
                 if kind == "clip":
+                    assert visit.get_identifier() is None and not window.held
                     check_movie(path)
                 else:
                     assert decode(path.read_bytes()) == decode(png)
@@ -2076,9 +2091,68 @@ def picture_time_controls(app, studio, options, real, root, until):
         refs = [w.weak_ref() for w in (photo, photo.when, photo.preview)]
         photo.discard.emit("clicked")
         until(lambda: photo.picture.closed and not window.get_visible_dialog())
+        until(lambda: visit.get_identifier() is None)
+        assert visit.get_successful() and not window.held
         photo = None
         until(lambda: all(ref() is None for ref in refs), 4)
         print("F12 keeps the new frame, framing and weather for a scene, still and clip")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
+def picture_time_failures(app, studio, options, root, until):
+    """A bad optional report or failed retake must not lose a good PNG."""
+    from openings import WEATHER
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    window.apply_opening(WEATHER[1].scene, WEATHER[1])
+
+    def returned(mode):
+        with patch.dict(os.environ, RETURN_PICTURE=mode):
+            window.start_visit(window.scene(), offset=9)
+        visit = window.process
+        until(lambda: not window.busy() and window.get_visible_dialog(), 5)
+        return visit, window.get_visible_dialog()
+
+    def discard(photo):
+        until(photo.save.get_sensitive)
+        assert os.pread(photo.picture.fileno(), 16 << 20, 0) == (root / "sample.png").read_bytes()
+        photo.discard.emit("clicked")
+        until(lambda: photo.picture.closed and not window.get_visible_dialog())
+
+    try:
+        for mode in ("missing-mark", "bad-mark", "bad-header", "no-hold"):
+            visit, dialog = returned(mode)
+            until(lambda visit=visit: visit.get_identifier() is None)
+            assert visit.get_successful() and window.held is None
+            if mode == "bad-header":
+                assert dialog.get_heading() == "Could not finish"
+                dialog.force_close()
+                until(lambda: not window.get_visible_dialog())
+            else:
+                assert bool(dialog.when) == (mode == "no-hold")
+                discard(dialog)
+        visit, photo = returned("bad-retake")
+        until(photo.when.get_sensitive)
+        assert photo.activate_action("moment.still", None)
+        editor = window.get_visible_dialog()
+        editor.preview.emit("clicked")
+        assert window.process is visit
+        until(lambda: not window.busy())
+        failed = window.get_visible_dialog()
+        assert failed.get_heading() == "Could not prepare the view" and window.held is None
+        failed.force_close()
+        until(lambda: window.get_visible_dialog() is editor)
+        editor.close()
+        until(lambda: window.get_visible_dialog() is photo)
+        discard(photo)
+        assert window.opening is WEATHER[1]
+        print("F12 releases bad reports, falls back without a hold and survives a failed retake")
     finally:
         if window.process:
             window.process.force_exit()
@@ -3785,13 +3859,27 @@ elif sys.argv[1] == 'watch' and os.getenv('RETURN_PICTURE'):
     if mode == 'crash':
         sys.stdout.buffer.write(image)
         sys.exit(1)
-    if mode == 'marked':
+    if mode in ('marked', 'missing-mark', 'bad-mark', 'bad-header', 'no-hold', 'bad-retake'):
         assert '--snapshot-mark' in sys.argv and '--from-launch' in sys.argv
+        assert '--hold-shot' in sys.argv
         assert sys.argv[sys.argv.index('--weather-minute') + 1] == "150"
-        mode = 'valid'
-        print('snap', file=sys.stderr, end="", flush=True)
+        sys.stdout.buffer.write(b'bad' if mode == 'bad-header' else image)
+        sys.stdout.buffer.flush()
+        if mode != 'missing-mark':
+            print('snap', file=sys.stderr, end="", flush=True)
+            time.sleep(0.04)
+            stamp = {"mark":"0:09:02","fixed":True,"framing":[125,60,50],"speed":25,"dim":True}
+            print('shot=' + ('?' if mode == 'bad-mark' else json.dumps(stamp)), file=sys.stderr)
+        if mode == 'no-hold':
+            sys.exit(0)
+        print("shot-forward\nshot-re", end="", file=sys.stderr, flush=True)
         time.sleep(0.04)
-        print('shot={"mark":"0:09:02","fixed":true,"framing":[125,60,50],"speed":25,"dim":true}', file=sys.stderr)
+        print("ady", file=sys.stderr, flush=True)
+        if mode == 'bad-retake':
+            assert json.loads(sys.stdin.readline())["framing"] == [125,60,50]
+            sys.exit("Could not load the pack")
+        assert not sys.stdin.buffer.read(1)
+        sys.exit(0)
     sys.stdout.buffer.write({'valid': image, 'truncated': image[:24], 'bad': b'broken'}[mode])
 elif '--paused' in sys.argv and '--from-launch' in sys.argv:
     print("lead=0 total=72000\nlea", file=sys.stderr, end="", flush=True)
@@ -3836,6 +3924,7 @@ time.sleep(0.3)
         time_entry_resize(app, studio, options, until)
         watch_from_controls(app, studio, options, until, real)
         picture_time_controls(app, studio, options, real, root, until)
+        picture_time_failures(app, studio, options, root, until)
         marked_controls(app, studio, options, real, root, until)
         comfort_controls(app, studio, options, root, until)
         opening_controls(app, studio, real, root, until)

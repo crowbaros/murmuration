@@ -34,6 +34,7 @@ INFO = {
     "max_lead_seconds": 1200,
     "watch_from_launch": True,
     "held_advance": True,
+    "held_snapshot": True,
     "paused_step_fps": 30,
 }
 
@@ -132,6 +133,8 @@ class ReviewFolder(unittest.TestCase):
             ({"options": OPTIONS, "max_lead_seconds": 1200}, "paused"),
             ({**INFO, "watch_from_launch": 1}, "paused"),
             ({**INFO, "held_advance": 1}, "later"),
+            ({**INFO, "held_snapshot": 1}, "after F12"),
+            ({k: v for k, v in INFO.items() if k != "held_snapshot"}, "after F12"),
             ({k: v for k, v in INFO.items() if k != "held_advance"}, "later"),
             ({**INFO, "paused_step_fps": 60}, "steps"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--mark"]}, "time mark"),

@@ -1103,8 +1103,19 @@ class Studio(Adw.ApplicationWindow):
             return
         if session is not None and session is not self.held.key[0]:
             return
+        # An export opened from F12 borrows the picture's session. Going
+        # back from the editor or cancelling a picker leaves it available.
+        if session is not None and any(
+            isinstance(d, SnapshotDialog) and d.session is session and not d.cancel.is_cancelled()
+            for d in self.dialogs
+        ):
+            return
         process = self.held.process
         self.held = None
+        self.finish_shot(process)
+
+    @staticmethod
+    def finish_shot(process):
         try:
             process.get_stdin_pipe().close(None)
         except GLib.Error:
@@ -1690,8 +1701,8 @@ class Studio(Adw.ApplicationWindow):
     def record(self):
         self.save("clip")
 
-    def save(self, kind="still", start_text=None, *, scene=None):
-        scene = scene or self.scene()
+    def save(self, kind="still", start_text=None, *, photo=None):
+        scene = photo.moment if photo else self.scene()
         start_text = start_text or self.scene_mark
         front, away = export_weather(scene, self.options.player)
         controls = column(0)
@@ -1716,7 +1727,7 @@ class Studio(Adw.ApplicationWindow):
         group(controls, "", *rows)
         dialog = CaptureDialog(clip, controls, offset, sizes, scene)
         editor = dialog.weak_ref()
-        session = object()
+        session = photo.session if photo else object()
         cleanup = dialog.connect("closed", lambda *_: self.release_shot(session=session))
 
         def settings():
@@ -1901,6 +1912,9 @@ class Studio(Adw.ApplicationWindow):
                 )
                 if photo_origin is not None:
                     argv.append("--snapshot-mark")
+                    flags |= Gio.SubprocessFlags.STDIN_PIPE
+                    if photo_origin.flock and "--from-launch" in args:
+                        argv.append("--hold-shot")
                 self.process = start_watch(argv, flags, picture)
             else:
                 self.process = Gio.Subprocess.new(argv, flags)
@@ -1961,17 +1975,16 @@ class Studio(Adw.ApplicationWindow):
             return
         data = self.diagnostics + chunk
         self.diagnostics = data[-2048:]
-        if (
-            job[0] == "preview"
-            and (key := job[1].request.shot)
-            and not self.cancelled
-            and re.search(rb"(?m)^shot-ready\n", data)
-        ):
-            # A player that only signals shot-ready can still reframe this instant.
-            forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
-            self.held = HeldShot(key, self.process, job[1].request.offset, forward)
-            self.finished(self.process, None, job, held=True)
-            return
+        if not self.cancelled and re.search(rb"(?m)^shot-ready\n", data):
+            if job[0] == "watch" and job[3] is not None:
+                self.finished(self.process, None, job, held=True)
+                return
+            if job[0] == "preview" and (key := job[1].request.shot):
+                # Older players can still reframe this instant.
+                forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
+                self.held = HeldShot(key, self.process, job[1].request.offset, forward)
+                self.finished(self.process, None, job, held=True)
+                return
         if job[0] == "watch" and b"Environmental audio unavailable." in data:
             self.sound_failed = True
         if self.progress:
@@ -2025,6 +2038,7 @@ class Studio(Adw.ApplicationWindow):
 
     def finished(self, process, result, job, *, held=False, edit=None):
         kind, capture, picture, photo_origin = job
+        waiting = held and kind == "watch"
         self.process = None
         progress, self.progress = self.progress, None
         if progress:
@@ -2064,7 +2078,14 @@ class Studio(Adw.ApplicationWindow):
                 )
             if picture and (size := dimensions(picture)):
                 moment = photo_origin.picture_scene(diagnostics) if photo_origin else None
-                SnapshotDialog(self, picture, size, moment=moment).present(self)
+                dialog = SnapshotDialog(self, picture, size, moment=moment)
+                if waiting and moment:
+                    offset = capture_time(moment.mark)
+                    if key := moment.shot_key(offset):
+                        forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", diagnostics))
+                        self.held = HeldShot((dialog.session, key), process, offset, forward)
+                        waiting = False
+                dialog.present(self)
                 picture = None  # The dialog now owns the file through any save retries.
                 return
             if kind == "preview":
@@ -2108,6 +2129,9 @@ class Studio(Adw.ApplicationWindow):
                 self.present()
                 self.message("Could not finish", str(error))
         finally:
+            if waiting:
+                # An unreadable or unmarked picture cannot own a flight.
+                self.finish_shot(process)
             if picture:
                 picture.close()
             if capture:
