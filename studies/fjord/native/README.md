@@ -303,6 +303,8 @@ PY
 
 For each held PNG the player releases the renderer and pack. It prints `shot-rewind`, `shot-forward` and `shot-ready` on separate lines on standard error. Wait for `shot-ready` before sending the next request. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file.
 
+The first picture also prepares the shaders for that view. On a driver with Vulkan pipeline caching, [another camera](../trial/README.md#time-a-change-of-camera) can reuse up to 16 MiB of compiled data in the same process. The player still releases the device, textures and pack between pictures. On glibc it also asks the allocator to return unused pages. Time each request through `shot-ready` to include that work.
+
 Choose one [time mark](#share-a-time-in-the-flight) from `0:00` through `20:00`. Use `rewind_to` for an earlier picture or `advance_to` for a later one. Omit both to stay at the current time. Count from launch at 30 frames per world second, even for a slow clip. Older players can change time only in the directions they report. Use a fresh launch for other directions or different weather.
 
 The [player](src/flight/rewind.rs) remembers the flock near the start of each minute on the birds’ clock and about two seconds before a long approach ends. When you go back it restores a pose and steers forward to the new mark. If you move ahead again, it can use a later pose from the first approach. Finishing a clip, resuming the flight or closing the player releases these poses.

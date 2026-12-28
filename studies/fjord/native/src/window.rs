@@ -4,11 +4,12 @@ use crate::{
     bookmark::Bookmark,
     desktop,
     flight::Flight,
-    frame::View,
+    frame::{View, playback_pipelines},
     gpu::Renderer,
     options::Options,
     outputs::Outputs,
     pack::Pack,
+    pipeline::PreviewCache,
     presentation::{Feedback, Frame, Timing, Timings},
     quality::{Detail, Monitor},
     timing::{ms, panel_deadline, panel_period, single_deadline},
@@ -84,13 +85,15 @@ fn watch(
     let power = crate::power::Supply::start(options.follow_power, options.fps);
     let instance = w::Instance::default();
     let before = Instant::now();
+    let mut shaders = PreviewCache::default();
     let Some(renderer) = desktop::load(&options, |check| {
         Renderer::new(
             &instance,
             &pack,
-            Some(options.samples()),
             options.season.is_some(),
             check,
+            options.hold_shot.then_some(&mut shaders),
+            |_| Ok(playback_pipelines(options.samples())),
         )
     })?
     else {
@@ -204,6 +207,7 @@ fn watch(
                     content: app.pack_hash,
                     world: app.world,
                     flight: app.flight,
+                    shaders,
                 }));
             }
         }

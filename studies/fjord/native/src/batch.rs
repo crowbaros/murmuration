@@ -5,6 +5,7 @@ use crate::{
     movie::Movie,
     options::{Options, Task},
     pack::Pack,
+    pipeline::PreviewCache,
     shutter::Shutter,
     timing::{Timer, deadline, ms},
     world::World,
@@ -22,11 +23,13 @@ pub struct HeldShot {
     pub content: String,
     pub world: World,
     pub flight: Flight,
+    pub shaders: PreviewCache,
 }
 
 pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
     let content = pack.hash.clone();
-    let Some(flight) = render(&mut options, pack, &world, start, None)? else {
+    let mut shaders = PreviewCache::default();
+    let Some(flight) = render(&mut options, pack, &world, start, None, &mut shaders)? else {
         return Ok(());
     };
     retake(HeldShot {
@@ -34,12 +37,22 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
         content,
         world,
         flight,
+        shaders,
     })
 }
 
 pub fn retake(mut shot: HeldShot) -> Result<()> {
     loop {
-        // Release the renderer, decoded pack and output file before waiting.
+        // The renderer, decoded pack and output file have been dropped.
+        // Return unused compiler and texture pages before a potentially long wait.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        {
+            unsafe extern "C" {
+                fn malloc_trim(pad: usize) -> std::ffi::c_int;
+            }
+            // SAFETY: glibc's thread-safe allocator hint takes only a padding size.
+            unsafe { malloc_trim(0) };
+        }
         eprintln!("shot-rewind\nshot-forward\nshot-ready");
         if !crate::retake::next(&mut shot.options, io::stdin().lock())? {
             return Ok(());
@@ -56,6 +69,7 @@ pub fn retake(mut shot: HeldShot) -> Result<()> {
             &shot.world,
             start,
             Some(shot.flight),
+            &mut shot.shaders,
         )?
         else {
             return Ok(());
@@ -69,25 +83,46 @@ fn render(
     pack: Pack,
     world: &World,
     start: Instant,
-    held: Option<Flight>,
+    mut held: Option<Flight>,
+    shaders: &mut PreviewCache,
 ) -> Result<Option<Flight>> {
+    let layout = options.layout()?;
+    let mut views = layout.views();
+    if let Some(size) = options.panel_size {
+        views[0].size = size;
+    }
+    // Prepare only the variants the first picture needs, in parallel with
+    // uploads. Keep the plan so the flock samples that exposure just once.
+    let preview = options.hold_shot || held.is_some();
+    let mut first = None;
     let mut renderer = Renderer::new(
         &wgpu::Instance::default(),
         &pack,
-        None,
         options.season.is_some(),
         &|| Ok(()),
+        preview.then_some(shaders),
+        |limit| {
+            if !preview {
+                return Ok(Vec::new());
+            }
+            let flight = if let Some(flight) = &mut held {
+                flight.reframe(options, world, limit)?;
+                flight
+            } else {
+                held.insert(Flight::new(options, world, limit)?)
+            };
+            let picture = flight.capture(options, 0, 0);
+            let (plan, _) = flight.views(world, &picture, &views, options.samples())?;
+            let keys = plan.preview_pipelines(options.samples());
+            first = Some(plan);
+            Ok(keys)
+        },
     )?;
     if options.task == Task::Track {
         crate::survey::track(options, world, &pack, &renderer)?;
         return Ok(None);
     }
     drop(pack);
-    let layout = options.layout()?;
-    let mut views = layout.views();
-    if let Some(size) = options.panel_size {
-        views[0].size = size;
-    }
     let mut movie = options
         .mp4
         .as_deref()
@@ -96,11 +131,9 @@ fn render(
     let mut shutter = None;
     let highlights = options.highlights.curve();
     let mut load = crate::quality::Load::default();
-    let mut flight = if let Some(mut flight) = held {
-        flight.reframe(options, world, renderer.limit)?;
-        flight
-    } else {
-        Flight::new(options, world, renderer.limit)?
+    let mut flight = match held {
+        Some(flight) => flight,
+        None => Flight::new(options, world, renderer.limit)?,
     };
     // A benchmark can restart the flight after warmup. Even a calendar
     // chosen with "Now" must replay the same opening on the measured pass.
@@ -168,8 +201,12 @@ fn render(
         } as u32;
         let mut tap = 0;
         let (plan, planned) = loop {
-            let picture = flight.capture(options, frame, tap);
-            let (plan, _) = flight.views(world, &picture, &views, options.samples())?;
+            let plan = if let Some(plan) = first.take() {
+                plan
+            } else {
+                let picture = flight.capture(options, frame, tap);
+                flight.views(world, &picture, &views, options.samples())?.0
+            };
             let planned = Instant::now();
             let mut encoder = renderer.device.create_command_encoder(&Default::default());
             renderer.encode(

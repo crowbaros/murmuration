@@ -135,6 +135,10 @@ pub struct Pass {
 }
 
 impl Pass {
+    pub fn pipeline(&self, draw: &Draw) -> Pipeline {
+        (draw.shader, draw.mode, self.depth, self.samples)
+    }
+
     fn new(name: &'static str, size: [u32; 2], depth: bool, samples: u32, mips: bool) -> Self {
         Self {
             name,
@@ -333,6 +337,17 @@ impl View {
 }
 
 impl Plan {
+    /// Keep playback's compilation order, skipping variants this picture won't use.
+    pub fn preview_pipelines(&self, samples: u32) -> Vec<Pipeline> {
+        let mut keys = playback_pipelines(samples);
+        keys.retain(|key| {
+            self.passes
+                .iter()
+                .any(|pass| pass.draws.iter().any(|draw| pass.pipeline(draw) == *key))
+        });
+        keys
+    }
+
     pub fn new(scene: &Scene, views: &[View], samples: u32, limit: u32) -> Result<Self> {
         let mut frame = Block([0.; UNIFORM_BYTES / 4]);
         frame.fill(&scene.common);
