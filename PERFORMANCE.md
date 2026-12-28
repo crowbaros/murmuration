@@ -60,6 +60,8 @@ Test curved and angled layouts with and without bezel compensation. Follow one b
 
 The [slow-motion crossing films](studies/fjord/trial/2026-12-28-join/README.md) reconstruct both halves at their reported presentation times. The outward flight’s widest split lasted 0.242 ms of a 19.133 ms overlap. Compare the duration of the full crossing with the worst individual picture.
 
+At [59.94 and 119.88 Hz](studies/fjord/trial/2026-12-28-fractional/README.md), giving both views the longer request period reduced the mean gap between world times from 8.47 to 4.27 ms in 18 paired virtual flights. Late intervals rose from 196 to 462 across the 36 panels per schedule. One visit accounts for 256 of those 462. Keep the duration of a split, the projected distance and each screen’s pacing separate when assessing the change.
+
 During the shot, remove and reconnect an output, rotate one, change scale, switch from panorama to independent worlds, mirror and disable an output. Repeat while locking. No old desktop frame may appear. Test host policy with the renderer unavailable.
 
 ## Quality profiles
