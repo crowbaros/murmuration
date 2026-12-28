@@ -40,6 +40,8 @@ The [four settings at 4K](studies/fjord/trial/2026-12-27-profiles/README.md) cro
 
 With the [camera fixed at 1080p60](studies/fjord/trial/2026-12-28-fixed/README.md), Balanced and Eco both met the 99% target in twenty-minute visits with spectacles scheduled and switched off. Across the four visits, 32 of 33 hitches fell outside the six half minutes around scheduled events. The longest wait was 186 ms. These were virtual SDR presentations on an active desktop with a discrete GPU. Power was unmeasured.
 
+For offline [Studio previews](studies/fjord/trial/2026-12-28-previews/README.md), changing cameras on a held flight took a median 0.96 s across 32 requests, down from 4.22 s. Peak process memory rose from 940 to 973 MiB. Count time through `shot-ready`, including renderer teardown, and report launch separately.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

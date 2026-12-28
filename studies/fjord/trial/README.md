@@ -305,7 +305,7 @@ Use two release players with the same [Fjord pack](../native/README.md#build). E
 python3 preview_times.py "$BEFORE" "$PLAYER" "$PACK" "$RUN/previews" --repeats 4
 ```
 
-The [comparison](preview_times.py) alternates which player goes first. Each visit starts with the fixed viewfinder. It follows the flock, changes to a larger picture from shore and retraces both steps. All five pictures in a visit have the same time. The second visit uses Winter at 19.5 seconds. Retain the PNGs for inspection. The check stops if the same view changes between players, repeats or requests.
+The [first four rounds](2026-12-28-previews/README.md) compare each picture and report the wait and memory cost. The [comparison](preview_times.py) alternates which player goes first. Each visit starts with the fixed viewfinder. It follows the flock, changes to a larger picture from shore and retraces both steps. All five pictures in a visit have the same time. The second visit uses Winter at 19.5 seconds. Retain the PNGs for inspection. The check stops if the same view changes between players, repeats or requests.
 
 In `previews.csv`, view 0 includes process launch and any approach. Views 1–4 start with the next camera request. Each ends when the player reports `shot-ready`. CPU time comes from the player’s Linux process counters. The two memory readings give the resident size at that instant and the reported high-water mark since launch, both in KiB. They exclude dedicated video memory.
 
