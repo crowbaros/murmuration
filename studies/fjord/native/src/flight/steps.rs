@@ -4,6 +4,7 @@ use crate::{
     live::{Bank, pause::Pose},
     mark::Mark,
     options::{Options, PAUSED_BACK_FRAMES, PAUSED_STEP_FPS, Task, epoch},
+    quality::Detail,
     world::{Scene, Shot, World},
 };
 use anyhow::{Result, ensure};
@@ -38,6 +39,16 @@ impl Steps {
 }
 
 impl Flight {
+    /// A replayable pause has no cadence to maintain. Give every view
+    /// the same cloud and reflection detail as a retake from this mark.
+    pub fn picture_detail(&self, requested: Detail) -> Detail {
+        if self.paused && self.mark_origin.is_some() {
+            requested
+        } else {
+            self.detail
+        }
+    }
+
     pub(super) fn stepped_mark(&self) -> Option<Mark> {
         Mark::stepped(
             self.mark_origin?,

@@ -843,11 +843,14 @@ impl Player {
             self.flight.weather = Some(season.sample());
         }
         let elapsed = self.flight.redraw_elapsed(Instant::now());
+        let detail = self.flight.picture_detail(self.options.detail);
+        let live_detail = std::mem::replace(&mut self.flight.detail, detail);
         let mut picture = self.flight.picture(wall.size, elapsed);
         picture.portrait_area = wall.portrait_area();
         let (plan, scene) =
             self.flight
                 .views(&self.world, &picture, &views, self.options.samples())?;
+        self.flight.detail = live_detail;
         if !plan.portrait {
             picture.portrait_area = None;
         }
@@ -872,7 +875,7 @@ impl Player {
                 wall: wall.clone(),
                 pixels: vec![None; if mirror { 1 } else { wall.views.len() }],
                 picture: picture.clone(),
-                detail: self.flight.detail,
+                detail,
             });
             for view in &views {
                 let id = source(view);
@@ -897,7 +900,6 @@ impl Player {
         }
         gpu.queue.submit([cmd.finish()]);
         let cpu_ms = ms(cpu.elapsed());
-        let detail = self.flight.detail;
         if let Some(adaptive) = &mut self.monitor {
             let load = self
                 .windows

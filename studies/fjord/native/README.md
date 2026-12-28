@@ -540,7 +540,7 @@ snapshot={"mark":"0:09:02","fixed":false,"framing":null,"dim":false,"speed":100}
 
 After an interruption the camera, light and replayable flock catch up together across redraws. The player recovers up to one world second, taking at most eight steering steps per redraw. A longer wait acts like a pause for the remaining time. This leaves the visit timer, persistent weather and idle flight on their usual clocks.
 
-With this option, press **Space** in motion to draw the next whole 30 fps frame on the flight clock. Give the frame time to appear before pressing **F12**. Tap `,` to return as far as the most recent start or one world second, whichever comes first. Press **Space** again to fly on. The launcher can check for `pause_after_playback` in `--studio-info`.
+With this option, press **Space** in motion to draw the next whole 30 fps frame on the flight clock. The pause restores the requested picture detail, even if adaptive playback had reduced it during the flight. Give the frame time to appear before pressing **F12**. Tap `,` to return as far as the most recent start or one world second, whichever comes first. Press **Space** again to fly on. The launcher can check for `pause_after_playback` in `--studio-info`.
 
 A valid PNG can arrive on its own. A picture submitted in motion has no time report. Seeking, redirecting the flight, changing Gentle or Natural or skipping steering ticks ends time reporting for that visit. A temporary crop needs a fixed camera with no existing frame. **Home** clears it. The time must still fit a scene mark through 20:00, exactly on a whole frame or millisecond. A step from `0:00.001` lands between both. Three steps reach `0:00.101`, which can be saved again. The PNG contains no time or settings.
 

@@ -395,6 +395,30 @@ fn only_a_recent_replayable_bank_limits_the_live_clock() {
 }
 
 #[test]
+fn a_paused_retake_uses_the_requested_detail_despite_a_slow_live_frame() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    let mut visit = Flight::new(&moving("16"), &world, 8192).unwrap();
+    visit.detail = Detail::Low;
+    assert_eq!(visit.picture_detail(Detail::Full), Detail::Low);
+    assert!(
+        visit
+            .pause_on_frame(&world, visit.shot.moment + 0.05)
+            .unwrap()
+    );
+    assert!(visit.snapshot_mark().is_some());
+    for requested in [Detail::Full, Detail::Medium, Detail::Low] {
+        assert_eq!(visit.picture_detail(requested), requested);
+        assert!(visit.control(&world, '.').unwrap());
+    }
+    assert!(visit.control(&world, ' ').unwrap());
+    assert_eq!(visit.picture_detail(Detail::Full), Detail::Low);
+    assert!(visit.control(&world, 'n').unwrap());
+    assert!(visit.control(&world, ' ').unwrap());
+    assert!(visit.paused && visit.snapshot_mark().is_none());
+    assert_eq!(visit.picture_detail(Detail::Full), Detail::Low);
+}
+
+#[test]
 fn a_lost_steering_interval_leaves_the_picture_without_a_mark() {
     let world = World::from_tracks(&vec![0; 246348]).unwrap();
     for dropped_on_pause in [false, true] {
