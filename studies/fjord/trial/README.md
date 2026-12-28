@@ -349,6 +349,18 @@ The [first four rounds](2026-12-28-previews/README.md) compare each picture and 
 
 In `previews.csv`, view 0 includes process launch and any approach. Views 1–4 start with the next camera request. Each ends when the player reports `shot-ready`. CPU time comes from the player’s Linux process counters. The two memory readings give the resident size at that instant and the reported high-water mark since launch, both in KiB. They exclude dedicated video memory.
 
+### Time a still from a finished clip
+
+Use a release player that advertises `held_clip` in `--studio-info`. On Linux with FFmpeg, libx264 and ffprobe, allow space for twelve 1080p films and 36 PNGs. These are offline captures. The renderer needs Vulkan and runs without a desktop.
+
+```sh
+python3 -BS clip_times.py "$PLAYER" "$PACK" "$RUN/clip-times" --repeats 3
+```
+
+The [comparison](clip_times.py) records twelve seconds of [The Last Bird](../native/evidence/flight/2026-12-28-guide/README.md) from `13:30:10` in both cameras. The same player either exits when the film is complete (`fresh`) or stays ready with the starting flock (`held`). The order alternates. In each case, ask for frame 182, then 180, then 181 from the other camera. Frame numbers here start at one. The fresh run opens a player for frame 182 and keeps it for the next two pictures.
+
+In `timings.csv` each wait includes launch or the pipe request through `shot-ready`, or process exit for a fresh recording. The player’s resident memory in KiB comes from Linux after each request. Zero means the process has exited. The script checks the video timeline and compares each decoded PNG with a [continuous flight](../native/evidence/flight/2026-12-28-guide/README.md#what-matched) after the measurements. It retains every capture, its file digest and the player and pack digests.
+
 ### First picture
 
 With `grim` installed, run the [opening check](opening.py) separately from the performance trials. It samples only a private, initially black 1080p output. The first non-black picture must match the opening of Blue hour within 1.5 levels of mean absolute RGB error after reduction to 240 × 135. Check the same number of scene pipelines at launch and exit. Keep each first picture for inspection.
