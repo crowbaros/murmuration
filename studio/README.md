@@ -294,6 +294,8 @@ cd "$RUN/The Fjord"
 
 Try `./Studio moments/after-rain.json` to open the clearing at `0:09:01`. The other marked files in `moments/` are `last-light.json` at `0:19:15`, `still.json` at `0:08:03` during The Stillness and `long-evening.json` at `17:40:09` with spectacles off. The unmarked originals are in `scenes/`.
 
+For [nine spectacles in ordinary flight](../studies/fjord/native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight), try `./Studio guide/moving/last-bird.json`. Choose **Open paused** at `13:36:10` and step through the takeoff. Try `./Studio guide/shore/eclipse.json` for a short approach from shore. The builder asks the included player for the times. There are nine files in `guide/moving` and eight in `guide/shore`. Only the moving camera visits the rock.
+
 The folder holds Studio, the checked native pair with notices, the eighteen openings, nine directed spectacles and two softer lighting choices as replayable scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
 Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.

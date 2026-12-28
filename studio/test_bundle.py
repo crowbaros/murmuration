@@ -85,18 +85,77 @@ class ReviewFolder(unittest.TestCase):
                 self.assertEqual(json.loads((folder / opening.name).read_text()), scene.opening())
         self.assertIn("./Studio moments/after-rain.json", (self.out / "Read me.txt").read_text())
 
-    def assemble(self, info=INFO):
+    def test_guide_uses_the_first_turn_in_the_selected_flights(self):
+        self.assemble()
+        base = self.out / "guide"
+        for fixed, camera in ((True, "shore"), (False, "moving")):
+            folder = base / camera
+            names = {
+                "passage",
+                "feather",
+                "stillness",
+                "great-crow",
+                "inversion",
+                "leviathan",
+                "eclipse",
+                "awakening",
+            }
+            if not fixed:
+                names.add("last-bird")
+            self.assertEqual({path.stem for path in folder.glob("*.json")}, names)
+            for path in folder.glob("*.json"):
+                args = json.loads(path.read_text())
+                self.assertEqual("--locked" in args, fixed)
+                self.assertNotIn("--cue", args)
+                self.assertIn("--mark", args)
+            eclipse = json.loads((folder / "eclipse.json").read_text())
+            self.assertEqual(eclipse[eclipse.index("--mark") + 1], "0:13:17")
+            self.assertEqual(eclipse[eclipse.index("--moment") + 1], "170264.0")
+        last = json.loads((base / "moving/last-bird.json").read_text())
+        self.assertEqual(last[last.index("--mark") + 1], "13:36:10")
+        self.assertIn("guide/moving/last-bird.json", (self.out / "Read me.txt").read_text())
+
+    def test_missing_spectacle_cannot_leave_a_partial_guide(self):
+        with self.assertRaisesRegex(ValueError, "Awakening"):
+            self.assemble(missing="awakening")
+        self.assertFalse(self.out.exists())
+
+    def assemble(self, info=INFO, *, missing=None):
+        def answer(argv, **_):
+            if argv[1] == "--studio-info":
+                return json.dumps(info).encode()
+            self.assertEqual(argv[-1], "--spectacle-times")
+            light = float(argv[argv.index("--moment") + 1])
+            times = {
+                165900: [
+                    ("passage", "0:56:29"),
+                    ("plume", "4:03:14"),
+                    ("still", "7:36:27"),
+                    ("great", "11:22:12"),
+                    ("last", "13:36:10"),
+                    ("inversion", "19:14:14"),
+                ],
+                170264: [("eclipse", "0:13:17"), ("eclipse", "3:01:01")],
+                11430: [("leviathan", "0:20:25")],
+                39020: [("awakening", "0:19:13")],
+            }
+            moments = [
+                {"name": name, "mark": mark}
+                for name, mark in times[light]
+                if name != missing and not (name == "last" and "--locked" in argv)
+            ]
+            return json.dumps({"fps": 30, "moments": moments}).encode()
+
         with (
             patch.object(bundle.subprocess, "run", self.stage),
-            patch.object(
-                bundle.subprocess, "check_output", return_value=json.dumps(info).encode()
-            ) as query,
+            patch.object(bundle.subprocess, "check_output", side_effect=answer) as query,
             patch.object(bundle, "write_scene", self.opening),
         ):
             bundle.build(*self.native, self.out)
-            query.assert_called_once_with(
+            query.assert_any_call(
                 [self.out / "player/fjord", "--studio-info"], stderr=subprocess.PIPE, timeout=5
             )
+            self.assertEqual(query.call_count, 9)
 
     def test_never_replace_an_existing_folder(self):
         self.out.mkdir()
@@ -237,6 +296,7 @@ class ReviewFolder(unittest.TestCase):
             "player/Fjord.pack",
             "scenes/march-moon.json",
             "moments/after-rain.json",
+            "guide/moving/last-bird.json",
         ):
             path = moved / name
             data = path.read_bytes()

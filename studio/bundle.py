@@ -9,7 +9,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from openings import ARTWORK
+from openings import ARTWORK, FIGURES
 from render_openings import write_scene
 from scene import MAX_OFFSET
 
@@ -54,6 +54,10 @@ after a seek or if steering skipped a step, F12 keeps the PNG alone.
 In moments/ you can also try last-light.json above the water,
 still.json inside The Stillness and long-evening.json for a crossing
 at 17:40:09 with spectacles off. A late start can take several minutes.
+For a turn in ordinary flight, run ./Studio guide/moving/last-bird.json
+and choose Open paused. Tap period to follow the first wingbeat.
+The guide/moving folder has all nine figures. The eight in guide/shore
+stay with the fixed camera. Try eclipse.json to start close to the turn.
 Ctrl+S and Ctrl+R use the saved time for a still or clip.
 In Record clip, use Place to put that moment in the middle or
 at the end. Change the length to see the new start. Latest shows
@@ -223,6 +227,29 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can pause after playback")
 
 
+def add_guide(player, output, evening):
+    """Use the staged player's schedule to mark one ordinary visit to each figure."""
+    # Three turns are absent from these twenty minutes of Long evening.
+    openings = {"eclipse": 170264, "leviathan": 11430, "awakening": 39020}
+    for fixed, camera in ((False, "moving"), (True, "shore")):
+        folder = output / "guide" / camera
+        folder.mkdir(parents=True)
+        visits = {}
+        for clock in (evening.custom_time, *openings.values()):
+            scene = replace(evening, fixed=fixed, custom_time=clock)
+            data = subprocess.check_output([player, *scene.spectacle_query()], timeout=5)
+            for name, mark in scene.spectacle_times(data):
+                if openings.get(name, evening.custom_time) == clock:
+                    visits.setdefault(name, replace(scene, mark=mark))
+        for item in FIGURES:
+            if fixed and item.name == "last":
+                continue
+            if item.name not in visits:
+                raise ValueError(f"Missing {item.title} in the {camera} guide")
+            name = item.title.removeprefix("The ").lower().replace(" ", "-")
+            write_scene([player], replace(item, name=name, scene=visits[item.name]), folder)
+
+
 def add_scenes(output):
     scenes = output / "scenes"
     scenes.mkdir()
@@ -246,6 +273,7 @@ def add_scenes(output):
             # Follow the bank from the uncut ordinary flight.
             scene = replace(scene, spectacles="None")
         write_scene([player], replace(item, scene=scene), moments)
+    add_guide(player, output, openings["long-evening"].scene)
 
 
 def build(record, player, pack, output):
