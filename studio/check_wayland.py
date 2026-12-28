@@ -2325,6 +2325,75 @@ def picture_time_controls(app, studio, options, real, root, until):
         complete(picker, None, request)
         until(lambda: not window.busy() and window.get_visible_dialog() is (owner or photo))
 
+    def play_from_picture():
+        # The clip editor borrows the F12 flight. Keep it through a
+        # private fractional exposure, a return to the mark and Save As.
+        shortcut("r")
+        cut = window.get_visible_dialog()
+        fields_in(cut.controls, studio["Adw"])["Clip length (s)"].set_value(1)
+        assert cut.placement.activate_action("clip.place", GLib.Variant("s", "middle"))
+        assert cut.offset.get_text() == "0:08.95"
+        cut.play.emit("clicked")
+        assert window.process is visit
+        until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
+        movie = window.get_visible_dialog()
+        until(movie.cue.get_mapped, 5)
+        assert window.held.process is visit and window.held.offset == 8.95
+        assert movie.frame == 14
+        stream = movie.media.get_input_stream()
+
+        def inspect(index):
+            until(lambda: movie.paused_frame and movie.paused_frame.preview_frame == index)
+            assert movie.still.is_sensitive()
+            shortcut("p")
+            until(lambda: isinstance(window.get_visible_dialog(), studio["SnapshotDialog"]), 60)
+            frame = window.get_visible_dialog()
+            until(frame.save.get_sensitive)
+            assert window.held.process is visit and not frame.session and not frame.clip
+            if index == 14:
+                assert frame.moment == expected
+                assert decode(os.pread(frame.picture.fileno(), 16 << 20, 0)) == decode(png)
+            else:
+                # 8.95 seconds plus 16 frames at 25% speed.
+                at = (26850 + 16 * 25) / 3000
+                assert window.held.offset == at
+                assert frame.moment is None and frame.when is None
+                assert "From" in movie.caption and "0:08.95" in movie.caption
+                direct = root / "Between marks.png"
+                args = expected.still(direct, at, size="1920x1080")
+                subprocess.run(
+                    command(real.player, real.pack, args),
+                    capture_output=True,
+                    timeout=60,
+                    check=True,
+                )
+                data = os.pread(frame.picture.fileno(), 16 << 20, 0)
+                assert decode(data) == decode(direct.read_bytes())
+            frame.discard.emit("clicked")
+            until(lambda: window.get_visible_dialog() == movie and frame.picture.closed)
+
+        keys("-k", "p")
+        until(lambda: movie.paused_frame and movie.paused_frame.preview_frame == 14)
+        keys("-k", "period", "-k", "period")
+        inspect(16)
+        keys("-k", "p")
+        inspect(14)
+        saved = root / "From F12.mp4"
+        picker = Mock()
+        picker.save_finish.return_value = Gio.File.new_for_path(str(saved))
+        with patch.object(Gtk, "FileDialog", return_value=picker):
+            movie.save.emit("clicked")
+            picker.save.call_args.args[2](picker, None)
+        until(lambda: window.get_visible_dialog() is photo and movie.picture.closed)
+        assert photo.note.get_text() == "Saved clip"
+        assert window.held.process is visit and window.held.offset == 272 / 30
+        assert os.pread(photo.picture.fileno(), len(png), 0) == png
+        check_movie(saved)
+        picker.reset_mock()
+        movie = None
+        until(stream.is_closed, 5)
+        print("A slow film kept the F12 picture and flight through a frame between marks")
+
     try:
         window.apply_opening(WEATHER[2].scene, WEATHER[2])
         window.display_mode.set_selected(3)
@@ -2387,6 +2456,8 @@ def picture_time_controls(app, studio, options, real, root, until):
             ]
             subprocess.run(command(real.player, real.pack, replay), timeout=60, check=True)
             assert decode(png) == decode(still.read_bytes())
+            if real.require_clip_playback:
+                play_from_picture()
         for kind, key in (("clip", "r"), ("still", "s")):
             shortcut(key)
             capture = window.get_visible_dialog()
