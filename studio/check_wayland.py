@@ -2478,6 +2478,10 @@ def retake_controls(app, studio, options, root, until, real):
         draft = start()
         previous = frame(draft)
         draft.offset.set_text("0:02:02")
+        frame(draft, previous)
+        draft.offset.set_text("0:02.3")
+        frame(draft, previous)
+        draft.offset.set_text("0:02:02")
         current = frame(draft)
         assert current != previous
         released(previous)
@@ -2486,6 +2490,20 @@ def retake_controls(app, studio, options, root, until, real):
         done(picker, None, request)
         released(current)
         assert not window.held and not window.busy()
+
+        if not real.player:
+            # Older players can reframe a picture but reject a new time.
+            draft = start()
+            with patch.dict(os.environ, CAMERA_ONLY="yes"):
+                original_player = frame(draft)
+            frame(draft, original_player)
+            draft.offset.set_text("0:02:02")
+            replacement = frame(draft)
+            assert replacement != original_player
+            released(original_player)
+            draft.close()
+            until(lambda: not window.get_visible_dialog() and window.held is None)
+            released(replacement)
 
         draft = start()
         process = frame(draft)
@@ -2499,7 +2517,7 @@ def retake_controls(app, studio, options, root, until, real):
         until(lambda: not window.get_visible_dialog() and window.held is None)
         released(process)
         assert window.scene() == original and not list(root.glob(".fjord-*"))
-        print("One approach through resize, preview and save. Changing time or closing releases it")
+        print("One flight through resize, later frames and save. Going back or closing releases it")
     finally:
         if window.process:
             window.process.force_exit()
@@ -3547,9 +3565,12 @@ if sys.argv[1] == 'still':
     reference = Path.home() / (size + '.png')
     if os.getenv("RETAKE"):
         assert "--hold-shot" in sys.argv
+        at = float(sys.argv[sys.argv.index("--at") + 1])
         while True:
             assert not target.exists()
             target.write_bytes(reference.read_bytes())
+            if not os.getenv("CAMERA_ONLY"):
+                print("shot-forward", file=sys.stderr, flush=True)
             print("shot-", end="", file=sys.stderr, flush=True)
             time.sleep(0.04)
             print("ready", file=sys.stderr, flush=True)
@@ -3557,7 +3578,14 @@ if sys.argv[1] == 'still':
             if not line:
                 sys.exit(0)
             view = json.loads(line)
-            assert set(view) <= {"size","locked","framing","output"}
+            assert set(view) <= {"size","locked","framing","output","advance_to"}
+            if "advance_to" in view:
+                assert not os.getenv("CAMERA_ONLY")
+                label = view["advance_to"]
+                assert label in ("0:02:02", "0:02.3")
+                new_at = 62 / 30 if label == "0:02:02" else 2.3
+                assert new_at > at
+                at = new_at
             target = Path(view["output"])
             size = view["size"]
             name = "portrait" if size == "1080x1920" else size

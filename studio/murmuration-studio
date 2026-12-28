@@ -226,6 +226,16 @@ class Export:
 class HeldShot:
     key: tuple
     process: Gio.Subprocess
+    offset: float
+    forward: bool
+
+    def request(self, capture):
+        view = capture.request
+        if view.offset < self.offset or (view.offset > self.offset and not self.forward):
+            return None
+        seconds = view.seconds if capture.target and view.kind == "clip" else None
+        later = view.offset if view.offset > self.offset else None
+        return view.scene.retake(capture.output, capture.dimensions, seconds, advance_to=later)
 
 
 @dataclass
@@ -1842,18 +1852,20 @@ class Studio(Adw.ApplicationWindow):
 
     def start_capture(self, argv, flags, capture):
         key = capture.request.shot if capture else None
-        if self.held and self.held.key == key and self.held.process.get_identifier() is not None:
-            request = capture.request
-            seconds = request.seconds if capture.target and request.kind == "clip" else None
-            if line := request.scene.retake(capture.output, capture.dimensions, seconds):
-                self.process, self.held = self.held.process, None
-                pipe = self.process.get_stdin_pipe()
-                # The previous ready line acknowledges a drained pipe. Only
-                # one request can be in flight. A final save closes the pipe.
-                pipe.write_all(line, None)
-                if capture.target:
-                    pipe.close(None)
-                return
+        if (
+            self.held
+            and self.held.key == key
+            and self.held.process.get_identifier() is not None
+            and (line := self.held.request(capture))
+        ):
+            self.process, self.held = self.held.process, None
+            pipe = self.process.get_stdin_pipe()
+            # The previous ready line acknowledges a drained pipe. Only
+            # one request can be in flight. A final save closes the pipe.
+            pipe.write_all(line, None)
+            if capture.target:
+                pipe.close(None)
+            return
         self.release_shot()
         if key and capture.target is None:
             argv = [*argv, "--hold-shot"]
@@ -1951,7 +1963,9 @@ class Studio(Adw.ApplicationWindow):
             and not self.cancelled
             and re.search(rb"(?m)^shot-ready\n", data)
         ):
-            self.held = HeldShot(key, self.process)
+            # A player that only signals shot-ready can still reframe this instant.
+            forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
+            self.held = HeldShot(key, self.process, job[1].request.offset, forward)
             self.finished(self.process, None, job, held=True)
             return
         if job[0] == "watch" and b"Environmental audio unavailable." in data:
@@ -2016,7 +2030,7 @@ class Studio(Adw.ApplicationWindow):
                 reason = "\n".join(
                     line
                     for line in lines
-                    if line not in ("ready", "shot-ready")
+                    if line not in ("ready", "shot-ready", "shot-forward")
                     and not line.startswith(
                         ("lead=", "recorded=", "frame=", "adapter=", "content=")
                     )

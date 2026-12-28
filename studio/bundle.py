@@ -182,6 +182,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that steps through 30 frames per second")
     if not {"--mark", "--at-mark"} <= options:
         raise ValueError("Studio needs a Fjord player that supports scene time marks")
+    if info.get("held_advance") is not True:
+        raise ValueError("Studio needs a Fjord player that can advance to later previews")
 
 
 def add_scenes(output):

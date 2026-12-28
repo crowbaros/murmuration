@@ -189,6 +189,26 @@ def check_held_shot(player, pack, root):
     assert reference[: 640 * 360 * 4] == pixels(views[-1][1])
     print("Three views and 30 quarter-speed clip frames match after one approach")
 
+    # The Stillness bends the air clock here. Half a world second can
+    # require more than 30 ticks, but never a second flight from launch.
+    early = output / "before.png"
+    later = output / "later.png"
+    next_frame = capture_time("0:19:16")
+    start = [*fixed.still(early, offset, size="640x360"), "--hold-shot"]
+    movie = output / "later.mp4"
+    requests = source.retake(later, "640x360", advance_to=next_frame)
+    requests += fixed.retake(movie, "640x360", 1, advance_to=20)
+    result = run(start, input=requests, env=env)
+    assert result.stderr.splitlines().count(b"shot-forward") == 2
+    counts = re.findall(rb"(?m)^lead=0 total=(\d+)$", result.stderr)
+    assert len(counts) == 3 and int(counts[0]) > 1000, counts
+    assert 0 < int(counts[1]) < int(counts[2]) < 60, counts
+    assert pixels(early) == pixels(views[-1][1])
+    run(source.still(still, next_frame, size="640x360"))
+    assert pixels(later) == pixels(still)
+    assert run(fixed.clip(movie, 20, 1, size="640x360")[:-2]).stdout == raw.read_bytes()
+    print("The next world frame and a later clip match independent approaches")
+
     # A path left behind by another task must survive even a valid request.
     _, existing, dimensions = views[0]
     previous = existing.read_bytes()

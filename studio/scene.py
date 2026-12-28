@@ -447,7 +447,7 @@ class Scene:
         """Only a frozen, non-private opening can lend its flock to another view."""
         if (
             not self.flock
-            or not offset
+            or not 0 < offset <= MAX_OFFSET
             or self.location is not None
             or self.weather == "Persistent"
         ):
@@ -456,9 +456,9 @@ class Scene:
             return None
         if self.needs_opening_light:
             return None
-        return self.viewfinder(), offset
+        return self.viewfinder()
 
-    def retake(self, output, size, seconds=None):
+    def retake(self, output, size, seconds=None, *, advance_to=None):
         """One bounded line on a drained pipe. Longer paths use an ordinary launch."""
         data = {
             "output": str(Path(output).absolute()),
@@ -470,6 +470,13 @@ class Scene:
             data["framing"] = [view.zoom, view.left, view.top]
         if seconds is not None:
             data["seconds"] = seconds
+        if advance_to is not None:
+            if not 0 < advance_to <= MAX_OFFSET:
+                return None
+            label = capture_text(advance_to)
+            if capture_time(label) != advance_to:
+                return None
+            data["advance_to"] = label
         line = json.dumps(data).encode("ascii") + b"\n"
         return line if len(line) <= 4096 else None
 

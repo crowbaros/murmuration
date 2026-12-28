@@ -95,14 +95,14 @@ class SceneTest(unittest.TestCase):
         self.assertNotIn("--at", scene.idle_preview("private", wake_on_motion=True))
         self.assertEqual(scene.watch("private"), base)
 
-    def test_only_the_camera_and_shape_can_change_on_a_held_shot(self):
+    def test_held_views_share_the_same_opening_across_shapes_cameras_and_times(self):
         source = Scene(light="Last light", weather="Changing", speed=25, audio=True, paused=True)
         fixed = replace(source, fixed=True, framing=Framing(160, 60, 70))
         key = source.shot_key(1060.3)
         self.assertIsNotNone(key)
         self.assertEqual(key, fixed.shot_key(1060.3))
         self.assertEqual(key, fixed.viewfinder().shot_key(1060.3))
-        self.assertNotEqual(key, fixed.shot_key(1060.4))
+        self.assertEqual(key, fixed.shot_key(1060.4))
         for update in (
             {"weather": "Rain"},
             {"seed": 42},
@@ -116,10 +116,22 @@ class SceneTest(unittest.TestCase):
         ):
             self.assertNotEqual(key, replace(source, **update).shot_key(1060.3))
         self.assertIsNone(source.shot_key(0))
+        self.assertIsNone(source.shot_key(-1))
+        self.assertIsNone(source.shot_key(1200.01))
         self.assertIsNone(replace(source, flock=0).shot_key(1))
         self.assertIsNone(replace(source, light="Calendar", location=(0, 0)).shot_key(1))
         self.assertIsNone(replace(source, light="Automatic").shot_key(1))
         self.assertIsNone(replace(source, light="Calendar").shot_key(1))
+
+    def test_later_requests_use_world_time_and_never_round_the_selected_frame(self):
+        scene = Scene(light="Last light", weather="Cycle", weather_minute=240, speed=37, audio=True)
+        for when in (0.001, 10.5, 272 / 30, 31810 / 30, 1200):
+            data = scene.retake("Frame.png", "1920x1080", advance_to=when)
+            view = json.loads(data)
+            self.assertEqual(capture_time(view["advance_to"]), when)
+            self.assertEqual(set(view), {"advance_to", "locked", "size", "output"})
+        for when in (0.000125, -2, 1201, float("nan")):
+            self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=when))
 
     def test_retake_pipe_only_carries_the_projection_and_new_output(self):
         scene = Scene(weather="Fair", light="Sunset", gentle=True, framing=Framing(160, 60, 70))
