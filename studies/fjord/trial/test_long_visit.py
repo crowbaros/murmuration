@@ -20,6 +20,7 @@ class LongVisitTest(unittest.TestCase):
         script = """
 local keys, events, pos, paused, label = {}, {}, 0, false, ''
 local tracks, programmes = {}, false
+local props, bindings = {}, {}
 for i, name in ipairs({'open-shore', 'open-moving', 'evening-shore', 'evening-moving'}) do
     tracks[i] = {id=i, type='video', ['external-filename']=name .. '.mp4'}
 end
@@ -33,13 +34,18 @@ local mp = {
         assert(key == 'user-data/murmuration-programmes' and fallback == false)
         return programmes or fallback
     end,
-    set_property_number = function(key) assert(key == 'vid') end,
+    set_property = function(key, value) props[key] = value end,
+    set_property_number = function(key, value) props[key] = value end,
     set_property_bool = function(key, flag) assert(key == 'pause') paused = flag end,
     commandv = function(action, time, mode)
+        if action == 'add' and time == 'chapter' then return end
         assert(action == 'seek' and mode == 'absolute+exact')
         pos = time
     end,
-    add_forced_key_binding = function(key, _, action) keys[key] = action end,
+    add_forced_key_binding = function(key, name, action)
+        keys[key], bindings[name] = action, key
+    end,
+    remove_key_binding = function(name) keys[bindings[name]] = nil end,
     register_event = function(name, callback) events[name] = callback end,
     osd_message = function(text) label = text end,
 }
@@ -75,6 +81,94 @@ keys.g()
 keys.G()
 assert(label:find('The Last Bird') and label:find('13:36:10'))
             """
+        )
+
+    def test_repeat_holds_one_picture_across_both_switches_and_a_jump(self):
+        self.run_viewer(
+            """
+local box
+package.loaded['mp.input'] = {
+    get = function(opts) box = opts end,
+    set_log = function(lines) end,
+    terminate = function() box.closed() box = nil end,
+}
+dofile(arg[1])
+events['file-loaded']()
+assert(keys.l and not keys.p and not keys[','] and not keys['.'])
+keys.g()
+local first = 1709
+keys.l()
+local function bounds(a)
+    assert(math.abs(props['ab-loop-a'] * 30 - a) < .001)
+    assert(math.abs(props['ab-loop-b'] * 30 - a - 360) < .001)
+end
+bounds(first - 180)
+assert(paused and pos == first/30 and label:find('0:56:29'))
+pos = (first + 96)/30
+keys.c()
+keys.s()
+bounds(first - 180)
+assert(pos == (first + 96)/30)
+keys.p()
+assert(paused and pos == first/30)
+keys.j()
+box.closed()
+bounds(first - 180)
+keys.j()
+box.submit('17:40.3')
+bounds(31809-180)
+keys['.']()
+assert(pos == 31810/30)
+keys.p()
+assert(pos == 31809/30)
+keys.G()
+bounds(24490-180)
+keys.R()
+bounds(780*30-180)
+keys.b()
+bounds(817*30-180)
+keys.l()
+assert(paused and pos == 817 and not keys.p and not keys[','] and not keys['.'])
+assert(props['ab-loop-a']=='no' and props['ab-loop-b']=='no')
+"""
+        )
+
+    def test_repeat_at_the_edges_wraps_whole_frames_and_releases_on_seek(self):
+        self.run_viewer(
+            """
+dofile(arg[1])
+events['file-loaded']()
+keys.l()
+assert(not paused and pos == 0 and props['ab-loop-a']==0 and props['ab-loop-b']==12)
+keys[',']()
+assert(paused and pos == 359/30)
+events['playback-restart']()
+keys['.']()
+assert(paused and pos == 0)
+pos = 50
+events['playback-restart']()
+assert(not keys.p and props['ab-loop-a']=='no' and props['ab-loop-b']=='no')
+pos = 35999/30
+keys.l()
+assert(props['ab-loop-a']==1188 and props['ab-loop-b']==1200)
+keys['.']()
+assert(pos == 1188)
+keys[',']()
+assert(pos == 35999/30)
+keys.PGUP()
+assert(not keys.p and props['ab-loop-a']=='no' and props['ab-loop-b']=='no')
+"""
+        )
+
+    def test_short_excerpts_have_no_uncut_repeat_keys(self):
+        self.run_viewer(
+            """
+mp.get_property_number = function(key) assert(key=='duration') return 12 end
+dofile(arg[1])
+events['file-loaded']()
+assert(not keys.l and not keys.p and not keys[','] and not keys['.'])
+assert(not label:find('repeat'))
+"""
         )
 
     def test_jump_in_the_same_view_by_mark_or_reported_second(self):

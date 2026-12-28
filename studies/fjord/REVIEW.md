@@ -78,6 +78,8 @@ For a direct comparison, the [four uncut recordings](trial/README.md#watch-twent
 
 If **?** lists **J**, press it, type `13:36:10` and press **Enter**. Try all four views at that moment. Where is your eye drawn in the three that stay over the inlet?
 
+Press **L** on a wingbeat to repeat twelve seconds around it. Use **Space** to play, then **C** to see how the turn reads from the other camera. Press **P** to pause on the original wingbeat. **L** ends the repeat.
+
 ## Take a viewing home
 
 With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys. Where available, **Tab** pauses the picture and lists the films. Type a name and press **Enter** to start the next one paused and silent.

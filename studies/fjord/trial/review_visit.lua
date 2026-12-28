@@ -9,16 +9,86 @@ local filenames = {
     'evening-shore.mp4', 'evening-moving.mp4',
 }
 
+local function frame_at(now)
+    return math.max(0, math.min(35999, math.floor(now * 30 + 0.5)))
+end
+
 local function mark(now)
-    local frame = math.max(0, math.min(35999, math.floor(now * 30 + 0.5)))
+    local frame = frame_at(now)
     return string.format('%d:%02d:%02d', math.floor(frame / 1800),
         math.floor(frame / 30) % 60, frame % 30)
 end
 
+-- Keep one 12-second interval on all four tracks. Near either end the
+-- interval slides inward, but P always returns to the chosen picture.
+local anchor, start_frame
+local span = 12 * 30
+
+local function centre(frame)
+    start_frame = math.max(0, math.min(36000 - span, frame - span / 2))
+    anchor = frame
+    mp.set_property('ab-loop-b', 'no')
+    mp.set_property_number('ab-loop-a', start_frame / 30)
+    mp.set_property_number('ab-loop-b', (start_frame + span) / 30)
+end
+
+local function release()
+    if not anchor then return end
+    anchor, start_frame = nil, nil
+    mp.set_property('ab-loop-b', 'no')
+    mp.set_property('ab-loop-a', 'no')
+    mp.remove_key_binding('repeat-picture')
+    mp.remove_key_binding('repeat-forward')
+    mp.remove_key_binding('repeat-back')
+end
+
+local function step(delta)
+    return function()
+        local time = mp.get_property_number('time-pos')
+        if not anchor or not time then return end
+        local frame = anchor
+        if delta then frame = start_frame + (frame_at(time) + delta - start_frame) % span end
+        mp.set_property_bool('pause', true)
+        mp.commandv('seek', frame / 30, 'absolute+exact')
+    end
+end
+
+local function repeat_turn()
+    if anchor then
+        release()
+        mp.osd_message('Play through', 1.2)
+        return
+    end
+    local time = mp.get_property_number('time-pos')
+    if not time then return end
+    centre(frame_at(time))
+    mp.add_forced_key_binding('p', 'repeat-picture', step())
+    mp.add_forced_key_binding('.', 'repeat-forward', step(1), {repeatable = true})
+    mp.add_forced_key_binding(',', 'repeat-back', step(-1), {repeatable = true})
+    mp.osd_message('Repeat 12 seconds  ·  P for ' .. mark(time), 1.6)
+end
+
+local function seek(time)
+    if anchor then centre(frame_at(time)) end
+    mp.commandv('seek', time, 'absolute+exact')
+end
+
+-- A free seek can leave the repeated interval. Wait for the new picture
+-- before testing it, so changing tracks never uses a temporary keyframe.
+mp.register_event('playback-restart', function()
+    if not anchor then return end
+    local time = mp.get_property_number('time-pos')
+    if time and (frame_at(time) < start_frame or frame_at(time) >= start_frame + span) then
+        release()
+    end
+end)
+
 local function describe(time)
     local camera = current % 2 == 1 and 'From shore' or 'Moving camera'
     local sky = current <= 2 and 'Natural flight' or 'With spectacles'
-    mp.osd_message(sky .. '  ·  ' .. camera .. '  ·  ' .. mark(time or mp.get_property_number('time-pos', 0)), 1.6)
+    local now = mark(time or mp.get_property_number('time-pos', 0))
+    local loop = anchor and ('\nRepeat 12 seconds  ·  P for ' .. mark(anchor / 30)) or ''
+    mp.osd_message(sky .. '  ·  ' .. camera .. '  ·  ' .. now .. loop, 1.6)
 end
 
 -- The same clock as Studio, limited to pictures in the uncut recording.
@@ -65,7 +135,7 @@ local function jump(input)
             end
             resume = false
             input.terminate()
-            mp.commandv('seek', frame / 30, 'absolute+exact')
+            seek(frame / 30)
             describe(frame / 30)
         end,
         closed = function()
@@ -117,7 +187,7 @@ local function visit(stops, title, step)
     end
     local t = stops[goal]
     if stops == figures then mp.set_property_bool('pause', true) end
-    mp.commandv('seek', t, 'absolute+exact')
+    seek(t)
     if stops == figures then
         mp.osd_message(figure(goal) .. '  ·  ' .. mark(t), 1.8)
         return
@@ -171,6 +241,8 @@ mp.register_event('file-loaded', function()
             mp.add_forced_key_binding('j', 'jump', function() jump(input) end)
             keys = keys .. '  ·  J go to time'
         end
+        mp.add_forced_key_binding('l', 'repeat-turn', repeat_turn)
+        keys = keys .. '\nL repeat 12 seconds  ·  P return to the picture'
         bind('r', 'passage', passages, 'Quiet passage')
         bind('b', 'crossing', crossings, 'Busy crossing')
         bind('g', 'spectacle', figures)
@@ -202,5 +274,12 @@ mp.add_forced_key_binding('s', 'spectacles', function()
     select(current + (current <= 2 and 2 or -2))
 end)
 mp.add_forced_key_binding('i', 'view', function() describe() end)
-mp.add_forced_key_binding('PGUP', 'previous', function() mp.commandv('add', 'chapter', -1) end)
-mp.add_forced_key_binding('PGDWN', 'next', function() mp.commandv('add', 'chapter', 1) end)
+local function chapter(delta)
+    return function()
+        release()
+        mp.commandv('add', 'chapter', delta)
+    end
+end
+
+mp.add_forced_key_binding('PGUP', 'previous', chapter(-1))
+mp.add_forced_key_binding('PGDWN', 'next', chapter(1))

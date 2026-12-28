@@ -48,6 +48,11 @@ def visit(player, folder):
     if folder.name == "evening" and player.bound("j", "jump"):
         player.jump("13:36:10")
         assert round(player.get("time-pos") * 30) == 24490
+    if folder.name == "evening":
+        player.wait_binding("l", "repeat-turn")
+        player.send("keypress", "l")
+        player.wait_binding("p", "repeat-picture")
+        assert abs(player.get("ab-loop-b") - player.get("ab-loop-a") - 12) < 0.001
     if folder.name == "passage":
         player.send("keypress", "m", restart=True)
         assert player.get("current-ao") == "null"

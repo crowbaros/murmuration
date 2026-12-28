@@ -253,8 +253,15 @@ def editors(folder):
             player.wait_binding("Ctrl+t", "watch")
             player.wait_binding("g", "next-spectacle")
             player.send("keypress", "g", restart=True)
+            player.send("keypress", "l")
+            player.wait_binding("p", "repeat-picture")
+            player.send("keypress", ".", restart=True)
+            player.send("keypress", "Ctrl+r")
+            expect(films / "open-shore.json", "clip", "0:57:00")
+            player.send("keypress", "p", restart=True)
             player.send("keypress", "Ctrl+t")
             expect(films / "open-shore.json", "watch", "0:56:29")
+            player.send("keypress", "l")
             if player.bound("j", "jump"):
                 player.jump("816.333")
                 player.send("keypress", "ENTER")
@@ -280,6 +287,82 @@ def editors(folder):
         )
 
 
+def repeat_check(player, expected):
+    """Keep a chosen picture on all four tracks while the turn repeats."""
+    player.wait_binding("l", "repeat-turn")
+
+    def press(key):
+        player.send("keypress", key, restart=True)
+
+    def limits(start):
+        # mpv reports seconds with decimal precision. Compare frame numbers.
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            lo, hi = (player.get(f"ab-loop-{key}") for key in "ab")
+            if start is None:
+                if lo == hi == "no" and not player.bound("p", "repeat-picture"):
+                    return
+            elif (
+                lo != "no"
+                and hi != "no"
+                and abs(lo * 30 - start) < 0.01
+                and abs(hi * 30 - start - 360) < 0.01
+                and player.bound("p", "repeat-picture")
+            ):
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"Unexpected repeat interval {lo} to {hi} for {start}")
+
+    def wrap(start):
+        player.send("keypress", "SPACE", restart=True)
+        player.send("set_property", "pause", True)
+        frame = round(player.get("time-pos") * 30)
+        assert start <= frame < start + 30, (frame, start)
+        limits(start)
+
+    player.send("keypress", "l")
+    limits(0)
+    assert player.picture(0) == expected["open-shore", 0]
+    press(",")
+    assert round(player.get("time-pos") * 30) == 359
+    press(".")
+    assert player.picture(0) == expected["open-shore", 0]
+    press(",")
+    wrap(0)
+    press("g")
+    frame = FIGURES[0]
+    limits(frame - 180)
+    for key, view in (("c", 1), ("s", 3), ("c", 2), ("s", 0)):
+        press(".")
+        press(key)
+        limits(frame - 180)
+        press("p")
+        assert player.picture(frame) == expected[VIEWS[view], frame]
+    if player.bound("j", "jump"):
+        player.jump("17:40.3")
+        limits(31809 - 180)
+        assert player.picture(31809) == expected["open-shore", 31809]
+    press("PGUP")
+    limits(None)
+    press("r")
+    player.send("keypress", "l")
+    limits(round(player.get("time-pos") * 30) - 180)
+    player.send("seek", 0, "absolute+exact", restart=True)
+    limits(None)
+    player.send("seek", 35999 / 30, "absolute+exact", restart=True)
+    player.send("keypress", "l")
+    limits(35640)
+    press(".")
+    assert round(player.get("time-pos") * 30) == 35640
+    press("p")
+    assert player.picture(35999) == expected["open-shore", 35999]
+    wrap(35640)
+    player.send("keypress", "l")
+    limits(None)
+    player.send("seek", 0, "absolute+exact", restart=True)
+    print("A twelve-second repeat kept the chosen frame and wrapped at both ends")
+
+
 def compare(folder, frames):
     expected = {}
     for view in VIEWS:
@@ -300,6 +383,7 @@ def compare(folder, frames):
         player.send("seek", 0, "absolute+exact", restart=True)
         if frames == LONG:
             assert len(player.get("chapter-list")) == 13
+            repeat_check(player, expected)
             if player.bound("j", "jump"):
                 for key, view, text, frame in (
                     ("s", "evening-shore", "13:36:10", 24490),
@@ -345,6 +429,7 @@ def compare(folder, frames):
         else:
             assert not player.bound("g", "next-spectacle")
             assert not player.bound("j", "jump")
+            assert not player.bound("l", "repeat-turn")
 
 
 if __name__ == "__main__":

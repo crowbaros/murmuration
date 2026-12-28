@@ -40,6 +40,10 @@ The first film holds the camera on shore with spectacles off.
 S switches spectacles. R finds quiet passages and B finds crossings.
 Hold Shift to go back. Try Shift+B from the start for a wingbeat at
 17:40.3. Page Up and Page Down change chapters.
+Press L for twelve seconds around the current picture. Space plays
+or pauses. C and S keep the repeat. Press P to pause on the chosen
+picture. J, R, B and G move the repeat. Press L again to play
+through. Changing chapters or seeking outside the repeat ends it.
 If J appears in the help, press it to find a time. Type 13:36:10
 or 816.333 and press Enter. The last two digits after a second
 colon count frames, from 00 to 29. Esc cancels the jump.
