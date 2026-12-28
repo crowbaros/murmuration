@@ -154,7 +154,9 @@ def section_rows(track, panel, mode):
         ]
 
 
-def report(player, pack, visits, *, hitches=False, gap_ms=None, sections=None):
+def report(
+    player, pack, visits, *, hitches=False, gap_ms=None, sections=None, between=None
+):
     pair = sha(player), sha(pack)
     seen = set()
     lengths = Counter()
@@ -184,6 +186,7 @@ def report(player, pack, visits, *, hitches=False, gap_ms=None, sections=None):
             hitches=log,
             gap_ms=gap_ms,
             timelines=tracks if sections else None,
+            between=between,
         )
         if sections:
             for screen, (track, panel) in enumerate(
@@ -261,11 +264,22 @@ def report(player, pack, visits, *, hitches=False, gap_ms=None, sections=None):
             )
         )
     if gaps:
-        lines.append("\nWorld gap across screens (ms, weighted by time on display)")
+        scope = "across screens"
+        leads = []
+        if between is not None:
+            a, b = between
+            scope = f"between screens {a} and {b}"
+            leads = [
+                (f"{a} ahead %", "first_ahead_pct", 3),
+                (f"{b} ahead %", "second_ahead_pct", 3),
+                ("Common s", "duration_s", 3),
+            ]
+        lines.append(f"\nWorld gap {scope} (ms, weighted by time on display)")
         lines.extend(
             measurements(
                 gaps,
                 ("Same time %", "same_pct", 3),
+                *leads,
                 ("Mean", "mean_ms", 3),
                 ("p99", "p99_ms", 3),
                 ("Max", "maximum_ms", 3),
@@ -371,6 +385,7 @@ if __name__ == "__main__":
                 hitches=args.hitches,
                 gap_ms=args.gap_ms,
                 sections=args.sections,
+                between=args.between,
             )
         )
     except Mismatch as problem:

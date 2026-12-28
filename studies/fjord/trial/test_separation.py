@@ -95,6 +95,23 @@ class PanelTime(unittest.TestCase):
             self.assertAlmostEqual(result["mean_ms"], 60 / 38)
             self.assertEqual(result["maximum_ms"], 10)
 
+    def test_lead_changes_are_weighted_by_visible_time_in_the_selected_pair(self):
+        # The two outer screens share 20 ns. The middle screen changes a
+        # picture in that window, but cannot interrupt a hold at the edges.
+        first = [(0, 0.0), (8, 0.010), (18, 0.020), (20, 0.030)]
+        middle = [(5, 0.0), (11, 0.1), (12, 0.2)]
+        last = [(0, 0.0), (13, 0.020), (21, 0.030)]
+        data = separation(first, middle, last, between=(1, 3), threshold_ms=8)
+        self.assertEqual(data["duration_s"], 20e-9)
+        self.assertEqual(data["same_pct"], 50)
+        self.assertEqual(data["first_ahead_pct"], 25)
+        self.assertEqual(data["second_ahead_pct"], 25)
+        self.assertEqual(data["mean_ms"], 5)
+        self.assertEqual(data["gaps"]["holds"], 1)
+        self.assertEqual(data["gaps"]["longest_ms"], 10e-6)
+        self.assertEqual(data["gaps"]["longest_picture_ms"], 5e-6)
+        self.assertEqual(data["gaps"]["longest_start_s"], 8e-9)
+
     def test_time_weighting_and_simultaneous_updates(self):
         left = [(0, 0.0), (19_000_000, 0.019), (20_000_000, 0.02)]
         right = [(0, 0.0), (20_000_000, 0.020)]

@@ -21,6 +21,7 @@ from screen_visit import (
     direction,
     verify_window,
 )
+from separation import InvalidPair
 
 
 class Mismatch(ValueError):
@@ -38,6 +39,14 @@ def gap_option(parser):
         "--gap-ms",
         type=threshold,
         help="measure how long screen times differ by more than this many ms",
+    )
+
+    parser.add_argument(
+        "--between",
+        type=int,
+        nargs=2,
+        metavar=("A", "B"),
+        help="measure the gap between two numbered screens in a visit",
     )
 
 
@@ -172,14 +181,26 @@ def delays(track, budget, hitches):
     }
 
 
-def measure(folder, meta, *, hitches=None, gap_ms=None, timelines=None):
+def measure(folder, meta, *, hitches=None, gap_ms=None, timelines=None, between=None):
     # Recompute from submissions, presentation feedback and numerical samples.
     gaps, movements, tracks, log = [], [], [], []
     if gap_ms is not None and len(meta["modes"]) < 2:
         raise Mismatch("Choose at least two screens to measure a world gap.")
-    screens = list(
-        panels(folder, meta, log, movements, gaps, gap_ms=gap_ms, timelines=tracks)
-    )
+    try:
+        screens = list(
+            panels(
+                folder,
+                meta,
+                log,
+                movements,
+                gaps,
+                gap_ms=gap_ms,
+                timelines=tracks,
+                between=between,
+            )
+        )
+    except InvalidPair as error:
+        raise Mismatch(str(error)) from None
     for row, motion, track in zip(screens, movements, tracks, strict=True):
         verify_window(row, meta["seconds"])
         for key in ("world_s_per_s", "uneven_steps", "error_p99_ms"):
@@ -201,7 +222,7 @@ def measure(folder, meta, *, hitches=None, gap_ms=None, timelines=None):
     return screens, gaps, costs, battery
 
 
-def compare(player, pack, first, second, *, gap_ms=None):
+def compare(player, pack, first, second, *, gap_ms=None, between=None):
     pair = sha(player), sha(pack)
     a, left, original = read_visit(first, pair)
     b, right, other = read_visit(second, pair)
@@ -218,7 +239,9 @@ def compare(player, pack, first, second, *, gap_ms=None):
         raise Mismatch("Change only one setting at a time or compare two repeats.")
 
     screens, gaps, costs, batteries = zip(
-        measure(a, left, gap_ms=gap_ms), measure(b, right, gap_ms=gap_ms), strict=True
+        measure(a, left, gap_ms=gap_ms, between=between),
+        measure(b, right, gap_ms=gap_ms, between=between),
+        strict=True,
     )
     title = changes[0] if changes else "Repeat"
     table = Columns(
@@ -262,6 +285,17 @@ def compare(player, pack, first, second, *, gap_ms=None):
         )
     table.lines.append("\nWhole visit")
     if gaps[0]:
+        if between is not None:
+            a, b = between
+            table.lines.append(f"\nWorld gap between screens {a} and {b}")
+            table.numbers(
+                [g[0] for g in gaps],
+                [
+                    ("Common time (s)", "duration_s", 3),
+                    (f"Screen {a} ahead (%)", "first_ahead_pct", 3),
+                    (f"Screen {b} ahead (%)", "second_ahead_pct", 3),
+                ],
+            )
         table.numbers(
             [g[0] for g in gaps],
             [
@@ -273,6 +307,7 @@ def compare(player, pack, first, second, *, gap_ms=None):
         )
         if gap_ms is not None:
             table.holds([g[0] for g in gaps])
+        if gap_ms is not None or between is not None:
             table.lines.append("\nPlayer")
     table.numbers(
         costs,
@@ -438,10 +473,13 @@ if __name__ == "__main__":
     gap_option(parser)
     args = parser.parse_args()
     try:
-        report = compare_crossings if args.crossings else compare
-        print(
-            report(args.player, args.pack, args.first, args.second, gap_ms=args.gap_ms)
-        )
+        source = (args.player, args.pack, args.first, args.second)
+        if args.crossings:
+            if args.between is not None:
+                raise Mismatch("A crossing already uses exactly two screens.")
+            print(compare_crossings(*source, gap_ms=args.gap_ms))
+        else:
+            print(compare(*source, gap_ms=args.gap_ms, between=args.between))
     except Mismatch as problem:
         raise SystemExit(str(problem)) from None
     except (

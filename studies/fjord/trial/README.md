@@ -826,6 +826,20 @@ A **hold** begins when the earliest and latest world times on display differ by 
 
 **Apart %** gives the share of common presentation time in holds. **>16 ms** counts holds lasting longer than 16 milliseconds of real time. **Starts at** locates the first longest hold in seconds from the first common presentation after warmup. A dash means there were no holds. That clock can differ from the world time in the hitch list. **Unchanged** gives the longest time above the threshold while no panel changed its picture. It can fall outside the longest hold or well away from the measured bird crossing. These thresholds are useful for comparison. Check the join by eye on physical screens.
 
+#### Check one join in a panorama
+
+If the bird crosses from screen 1 onto screen 2, the picture on screen 3 can hide what happened at the join in the full report. Choose two numbers from the screen headings and read the recorded visit again. The player numbers screens by logical position, first across and then down when left edges coincide. Check the actual layout when choosing neighbours.
+
+```sh
+./Check report "$RUN/a" --between 1 2 --gap-ms 8
+./Check report "$RUN/a" --between 2 3 --gap-ms 8
+./Check compare "$RUN/a" "$RUN/b" --between 1 2
+```
+
+**Common s** counts from the later of the two first presentations to the earlier of their last presentations. **1 ahead %** is the share of this time when screen 1 showed a later moment than its partner. The two lead percentages and **Same time %** add to 100% before rounding. Changes on a third screen cannot break a hold or shorten an unchanged picture on the chosen pair. The report still checks pacing and hitches on every screen.
+
+Omit `--between` for the spread across the whole panorama. A [crossing](#compare-two-crossings) always uses both of its screens.
+
 #### Compare two screen visits
 
 Compare the visit folders in the order you ran them. The [comparison](screen_compare.py) works offline. It checks the actual player and pack against both visits, reads the original logs and prints one column per visit. It leaves the folders alone. In a review copy run

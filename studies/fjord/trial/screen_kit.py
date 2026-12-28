@@ -42,8 +42,8 @@ Input ends it early. Choose physical or virtual and a new output directory.
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
   ./Check visit virtual OUTPUT [--length check|five|twenty]
   ./Check report VISIT [VISIT ...] [--hitches] [--gap-ms MS]
-                 [--sections minutes|moments]
-  ./Check compare FIRST SECOND [--gap-ms MS]
+                 [--sections minutes|moments] [--between A B]
+  ./Check compare FIRST SECOND [--gap-ms MS] [--between A B]
   ./Check compare --crossings FIRST SECOND [--gap-ms MS]
   ./Check crossing physical OUTPUT
   ./Check crossing virtual OUTPUT
@@ -162,6 +162,13 @@ seconds from the first common presentation after warmup. Unchanged gives
 the longest time above the threshold with no new pictures on any panel.
 Use a different threshold to suit the flight. These numbers cannot predict
 visibility.
+
+To study just one join in a panorama, choose two numbers from the screen
+headings. Use --between 1 3 with report or compare on visit folders. This
+keeps pacing and hitches for every screen and measures the gap over the
+common presentation time of screens 1 and 3. Ahead is the share of that
+time when the indicated screen shows a later moment in the flight. The
+hold clock also starts with this pair. A crossing always uses both screens.
 
 Power source and GPU class are your labels. Check battery sensor methods
 and desktop watts before drawing conclusions about energy use. Missing

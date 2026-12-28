@@ -72,6 +72,8 @@ class ScreenKit(unittest.TestCase):
         self.assertIn("./Check report VISIT", help_result.stdout)
         self.assertIn("--sections minutes|moments", help_result.stdout)
         self.assertEqual(help_result.stdout.count("--gap-ms MS"), 3)
+        self.assertEqual(help_result.stdout.count("--between A B"), 2)
+        self.assertIn("--between 1 3", (home / "Read me.txt").read_text())
         self.assertIn("./Check compare FIRST SECOND", help_result.stdout)
         self.assertIn("--motion NEW_FOLDER", help_result.stdout)
         self.assertIn("compare --crossings FIRST SECOND", help_result.stdout)

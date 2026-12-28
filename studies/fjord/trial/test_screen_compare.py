@@ -299,6 +299,74 @@ class Compare(unittest.TestCase):
         no_gap = self.offline("screen_report", self.a, "--gap-ms", "70")
         self.assertRegex(no_gap, r"(?m)^\s*1\s+0\.000\s+0\s+0\s+0\.000\s+—\s+0\.000$")
 
+    def add_copy(self, root, delay_ns):
+        folder = root / "readings"
+        info = folder / "visit.json"
+        meta = json.loads(info.read_text())
+        for key in ("modes", "targets_ms"):
+            meta[key].append(meta[key][0])
+        info.write_text(json.dumps(meta))
+        for name in ("windows.csv", "feedback.csv"):
+            data = folder / name
+            rows = data.read_text().splitlines()
+            with data.open("a") as out:
+                for row in rows:
+                    if row.startswith("0,"):
+                        fields = row.split(",")
+                        fields[0] = "2"
+                        if name == "feedback.csv" and fields[3] == "presented":
+                            fields[4] = str(int(fields[4]) + delay_ns)
+                        print(",".join(fields), file=out)
+
+    def test_choose_one_join_without_ignoring_the_remaining_screen(self):
+        self.add_copy(self.a, 0)
+        self.add_copy(self.b, 5_000_000)
+        args = ("--between", "1", "3", "--gap-ms", "8")
+        out = self.offline("screen_compare", self.a, self.b, *args)
+        self.assertIn("World gap between screens 1 and 3", out)
+        self.assertIn("Screen 2 ·", out)
+        self.assertRegex(out, r"Same picture time \(%\)\s+100\.000\s+75\.238")
+        self.assertRegex(out, r"Screen 1 ahead \(%\)\s+0\.000\s+24\.762")
+        self.assertRegex(out, r"Screen 3 ahead \(%\)\s+0\.000\s+0\.000")
+        self.assertRegex(out, r"Time apart \(%\)\s+0\.000\s+24\.762")
+        out = self.offline(
+            "screen_report", self.b, "--between", "3", "1", "--sections", "minutes"
+        )
+        self.assertIn("World gap between screens 3 and 1", out)
+        self.assertIn("Screen 2 ·", out)
+        self.assertIn("Sections ·", out)
+        self.assertRegex(out, r"3 ahead %\s+1 ahead %")
+        self.assertRegex(out, r"(?m)^\s*1\s+75\.238\s+0\.000\s+24\.762\s+")
+        self.assertNotIn("ahead %", self.offline("screen_report", self.a))
+        # The second screen contributes no gap, but its feedback still matters.
+        path = self.a / "readings/feedback.csv"
+        path.write_text(path.read_text().replace("1,111,", "1,10111,", 1))
+        self.assertIn(
+            "inconsistent", self.offline("screen_report", self.a, *args, success=False)
+        )
+
+    def test_reject_unknown_or_repeated_screens_and_a_crossing_override(self):
+        for tool, visits in [
+            ("screen_report", [self.a]),
+            ("screen_compare", [self.a, self.b]),
+        ]:
+            for a, b in [(0, 1), (1, 1), (1, 3), (-1, 2)]:
+                error = self.offline(
+                    tool, *visits, "--between", str(a), str(b), success=False
+                )
+                self.assertIn("two different screen numbers", error)
+        error = self.offline(
+            "screen_compare",
+            self.a,
+            self.b,
+            "--crossings",
+            "--between",
+            "1",
+            "2",
+            success=False,
+        )
+        self.assertIn("two screens", error)
+
     def test_a_gap_needs_two_panels_and_a_nonnegative_finite_threshold(self):
         for tool, visits in [
             ("screen_report", [self.a]),

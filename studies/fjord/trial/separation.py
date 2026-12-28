@@ -172,10 +172,27 @@ def visible_gaps(*tracks, threshold_ms):
     }
 
 
-def separation(*tracks, threshold_ms=None):
+class InvalidPair(ValueError):
+    """The chosen screens cannot form a pair in this visit."""
+
+
+def separation(*tracks, threshold_ms=None, between=None):
+    """Measure all screens, or the common coverage of two one-based screen numbers."""
+    if between is not None:
+        a, b = between
+        if a == b or not (1 <= a <= len(tracks) and 1 <= b <= len(tracks)):
+            raise InvalidPair("Choose two different screen numbers from this visit.")
+        tracks = tracks[a - 1], tracks[b - 1]
     holds = Counter()
+    first_ahead = second_ahead = 0
     for length, *pictures in overlap(*tracks):
-        holds[spread_ms(pictures)] += length
+        gap = spread_ms(pictures)
+        holds[gap] += length
+        if between is not None and gap:
+            if pictures[0][1] > pictures[1][1]:
+                first_ahead += length
+            else:
+                second_ahead += length
     if not holds:
         raise ValueError("The panels have no common presentation interval")
     total = holds.total()
@@ -191,6 +208,9 @@ def separation(*tracks, threshold_ms=None):
         for pct in (50, 95, 99):
             if elapsed * 100 >= pct * total:
                 result.setdefault(f"p{pct}_ms", gap)
+    if between is not None:
+        result["first_ahead_pct"] = 100 * first_ahead / total
+        result["second_ahead_pct"] = 100 * second_ahead / total
     if threshold_ms is not None:
         result["gaps"] = visible_gaps(*tracks, threshold_ms=threshold_ms)
     return result
