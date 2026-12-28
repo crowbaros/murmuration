@@ -131,6 +131,20 @@ With [the camera fixed at 1080p](2026-12-28-fixed/README.md), compare the same p
 
 The [loading comparison](2026-12-27-replay/README.md) repeats the two idle openings and both full flights with both cameras. Use [replay_pixels.py](replay_pixels.py) with Python 3.11+ to compare the raw RGBA output. The table records a pair of hashes and counts the changed pixels in each group of pictures, including differences on a repeat of the same player.
 
+#### Draw one picture repeatedly
+
+To isolate small differences, hold the opening of the ordinary evening at world second 165900. This [check](held_picture.py) uses the same trusted player and pack throughout. From this directory run the following with a fresh output name.
+
+```sh
+python3 -BS held_picture.py "$PACK" "$PLAYER" > held.csv
+```
+
+By default it draws the view from shore 4,096 times at 1920 × 1080. Add `--camera moving` to hold the starting view of the other camera. Try `--single-sample` to check the foreground with one sample per pixel. Use `--draws` for 2 to 8,192 pictures.
+
+Each `--sample-at` offset is a quadrillionth of a second larger than the last. At this opening, adding any of them to the native 64-bit clock gives **exactly** the opening time. The check verifies this arithmetic, then runs `track` and requires identical times, counts and sampled bird paths before starting a separate raw recording. The survey covers a sample of the flock.
+
+Each row covers consecutive identical RGBA pictures. Draws count from zero. The SHA-256 covers one complete picture in row order. Pixel counts and peak RGB difference compare **one picture** in that run with the first draw. Check that the run lengths sum to the requested number of draws. A difference returns a nonzero status after the table. A short recording, a changed survey or an unsuccessful player also fails the check.
+
 ### Measure changes in light
 
 Compare [The Eclipse and The Passage](../native/evidence/flight/2026-12-28-softer/README.md) from shore and in flight. The films show ten seconds of each treatment. The measurements cover twenty seconds and include the scheduled opening by moonlight.
