@@ -65,6 +65,15 @@ fn an_exposure_at_the_edge_of_the_stillness_is_independent_of_the_previous_one()
 
 #[test]
 fn one_second_back_from_a_paused_opening_matches_every_recorded_pose() {
+    check_history(false);
+}
+
+#[test]
+fn one_second_back_after_playing_matches_every_recorded_pose() {
+    check_history(true);
+}
+
+fn check_history(playing: bool) {
     let world = World::from_tracks(&vec![0; 246348]).unwrap();
     for flags in [
         &[
@@ -103,10 +112,19 @@ fn one_second_back_from_a_paused_opening_matches_every_recorded_pose() {
         )
         .unwrap();
         opts.check().unwrap();
-        let mut visit = Flight::new(&opts, &world, 8192).unwrap();
         let end = (opts.at * 30.).round() as u32;
         let first = end.saturating_sub(30);
+        let start = end.saturating_sub(47);
+        if playing {
+            opts.at = f64::from(start) / 30.;
+            opts.paused = start != 0;
+            opts.from_launch = opts.paused;
+            opts.hold_shot = opts.paused;
+            opts.check().unwrap();
+        }
+        let mut visit = Flight::new(&opts, &world, 8192).unwrap();
         opts.task = Task::Record;
+        opts.hold_shot = false;
         opts.at = 0.;
         opts.paused = false;
         opts.ready = false;
@@ -143,6 +161,27 @@ fn one_second_back_from_a_paused_opening_matches_every_recorded_pose() {
                 "{flags:?}, {frame}"
             );
         };
+        if playing {
+            if visit.paused {
+                assert!(visit.control(&world, ' ').unwrap());
+            }
+            assert!(!visit.paused);
+            assert!(visit.snapshot_mark().is_none());
+            // Sample between steering ticks and change camera twice as
+            // the birds fly. Let the key arrive between pictures, about
+            // 3 ms before the next frame.
+            for n in 0..(end - start) * 2 {
+                if n == 2 || n == 9 {
+                    assert!(visit.control(&world, 'c').unwrap());
+                }
+                let shift = [0., 0.0042, -0.005, 0.0001, -0.002][n as usize % 5];
+                let instant = launch + f64::from(start * 2 + n) / 60. + shift;
+                sample(&mut visit, instant);
+                assert!(visit.snapshot_mark().is_none());
+            }
+            let press = launch + f64::from(end) / 30. - 0.003;
+            assert!(visit.pause_on_frame(&world, press).unwrap());
+        }
         check(&mut visit, end);
         for frame in (first..end).rev() {
             assert!(visit.control(&world, ',').unwrap());
@@ -159,6 +198,98 @@ fn one_second_back_from_a_paused_opening_matches_every_recorded_pose() {
             assert!(visit.control(&world, ',').unwrap());
         }
         check(&mut visit, end);
+    }
+}
+
+fn moving(flock: &str) -> Options {
+    let options = Options::try_parse_from([
+        "fjord",
+        "watch",
+        "--moment",
+        "691",
+        "--weather",
+        "fair",
+        "--ready",
+        "--snapshot",
+        "--snapshot-mark",
+        "--flock",
+        flock,
+    ])
+    .unwrap();
+    options.check().unwrap();
+    options
+}
+
+#[test]
+fn a_lost_steering_interval_leaves_the_picture_without_a_mark() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    for dropped_on_pause in [false, true] {
+        let mut flight = Flight::new(&moving("16"), &world, 8192).unwrap();
+        assert!(flight.rewind.is_some());
+        let shot = flight.picture([1280, 720], 1.);
+        if dropped_on_pause {
+            assert!(flight.pause_on_frame(&world, shot.time).unwrap());
+        } else {
+            flight.scene(&world, &shot).unwrap();
+            assert!(flight.control(&world, ' ').unwrap());
+        }
+        assert!(flight.paused);
+        assert!(flight.rewind.is_none());
+        assert!(flight.control(&world, '.').unwrap());
+        assert!(flight.snapshot_mark().is_none());
+    }
+}
+
+#[test]
+fn repeated_pauses_keep_distinct_histories_and_only_mark_paused_pictures() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    for count in ["0", "16"] {
+        let mut flight = Flight::new(&moving(count), &world, 8192).unwrap();
+        for frame in 0..12 {
+            let offset = f64::from(frame) / 30.;
+            let time = flight.shot.moment + offset;
+            assert!(flight.snapshot_mark().is_none());
+            assert!(!flight.control(&world, ',').unwrap());
+            assert!(flight.control(&world, 'c').unwrap());
+            assert!(flight.pause_on_frame(&world, time).unwrap());
+            assert_eq!(flight.snapshot_mark().unwrap().mark.seconds, offset);
+            assert_eq!(flight.control(&world, ',').unwrap(), frame > 0);
+            assert!(!flight.control(&world, ',').unwrap());
+            if frame > 0 {
+                assert!(flight.control(&world, '.').unwrap());
+            }
+            assert_eq!(flight.snapshot_mark().unwrap().mark.seconds, offset);
+            assert!(flight.control(&world, ' ').unwrap());
+        }
+        assert!(
+            !flight
+                .pause_on_frame(&world, flight.shot.moment + 1200.001)
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn resuming_between_frames_never_rewinds_before_the_new_start() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    for count in ["0", "16"] {
+        let mut opts = moving(count);
+        opts.at = 0.101;
+        opts.paused = true;
+        opts.from_launch = true;
+        opts.check().unwrap();
+        let mut flight = Flight::new(&opts, &world, 8192).unwrap();
+        // One step from the millisecond leaves no exact timecode. The
+        // next pause still lands on the first whole frame after the key.
+        assert!(flight.control(&world, '.').unwrap());
+        assert!(flight.snapshot_mark().is_none());
+        assert!(flight.control(&world, ' ').unwrap());
+        let press = flight.shot.moment + 0.196;
+        assert!(flight.pause_on_frame(&world, press).unwrap());
+        assert_eq!(flight.snapshot_mark().unwrap().mark.seconds, 0.2);
+        assert!(flight.control(&world, ',').unwrap());
+        assert_eq!(flight.snapshot_mark().unwrap().mark.seconds, 5. / 30.);
+        assert!(!flight.control(&world, ',').unwrap());
     }
 }
 

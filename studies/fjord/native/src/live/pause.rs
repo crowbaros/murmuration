@@ -16,6 +16,11 @@ pub struct Pose {
 }
 
 impl Bank {
+    /// Skipping a backlog or reanchoring changes the first wind sample.
+    pub fn origin(&self) -> Option<f64> {
+        self.origin
+    }
+
     pub fn pose(&self) -> Pose {
         Pose {
             birds: self.flock.rising_pose(),

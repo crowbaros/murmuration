@@ -213,7 +213,6 @@ pub struct Options {
     pub from_launch: bool,
     #[arg(
         long,
-        requires = "from_launch",
         conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
         help = "Keep a still or marked F12 frame for new views or times on a private stdin pipe"
     )]
@@ -476,6 +475,7 @@ impl Options {
             "held_advance": true,
             "held_rewind": true,
             "held_snapshot": true,
+            "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
             "paused_back_frames": PAUSED_BACK_FRAMES,
         })
@@ -547,24 +547,24 @@ impl Options {
         }
         if self.hold_shot {
             ensure!(
-                (self.task == Task::Still || (self.task == Task::Watch && self.snapshot_mark))
+                ((self.task == Task::Still && self.from_launch)
+                    || (self.task == Task::Watch && self.snapshot_mark))
                     && self.flock > 0
                     && self.exposures == 1
                     && self.sky != Some(crate::sky::Sky::Local),
-                "--hold-shot needs a single-exposure still or --snapshot-mark with a flock and an unused stdin pipe"
+                "--hold-shot needs a --from-launch still or --snapshot-mark with a flock and an unused stdin pipe"
             );
         }
         if self.snapshot_mark {
             ensure!(
-                self.paused
-                    && !self.desktop_v1
+                !self.desktop_v1
                     && self.replay_time.is_none()
                     && (self.from_launch || self.at == 0.)
                     && self.sky != Some(crate::sky::Sky::Local)
                     && self.weather.is_some()
                     && (self.moment.is_some() || self.allowed_cue().is_some())
                     && crate::mark::Mark::stepped(self.at, 0).is_some(),
-                "--snapshot-mark needs a paused opening with chosen light, weather and a frame or millisecond from launch"
+                "--snapshot-mark needs chosen light, weather and a frame or millisecond from launch"
             );
         }
         if let Some(sky) = self.sky {
@@ -871,6 +871,17 @@ mod tests {
             "2048",
         ];
         assert!(accepts("watch", &paused));
+        let live = Options::try_parse_from(
+            ["fjord", "watch", "--hold-shot"]
+                .into_iter()
+                .chain(paused.into_iter().skip(1)),
+        )
+        .unwrap();
+        live.check().unwrap();
+        assert!(!live.from_launch && !live.paused);
+        let still =
+            Options::try_parse_from(["fjord", "still", "--hold-shot", "--flock", "16"]).unwrap();
+        assert!(still.check().is_err());
         for flag in ["--paused", "--snapshot", "--snapshot-mark", "--ready"] {
             let missing = paused
                 .into_iter()
@@ -1488,7 +1499,11 @@ mod tests {
             "--moment",
             "0",
         ];
-        for flag in ["--ready", "--snapshot", "--paused"] {
+        let moving =
+            Options::try_parse_from(args.into_iter().filter(|arg| *arg != "--paused")).unwrap();
+        moving.check().unwrap();
+        assert_eq!(Options::studio_info()["pause_after_playback"], true);
+        for flag in ["--ready", "--snapshot"] {
             assert!(
                 !Options::try_parse_from(args.into_iter().filter(|arg| *arg != flag))
                     .is_ok_and(|o| o.check().is_ok()),

@@ -52,7 +52,10 @@ def exercise(binary, pack, root, env):
         return marks[0] if marks else None
 
     def command(*args):
-        return subprocess.check_output(args, env=env, timeout=8)
+        # An independent still builds fresh pipelines before drawing.
+        # Give it the same allowance as the Studio comparison.
+        timeout = 120 if args[:2] == (binary, "still") else 8
+        return subprocess.check_output(args, env=env, timeout=timeout)
 
     def sway(action):
         command("swaymsg", "-q", action)
@@ -374,6 +377,13 @@ def exercise(binary, pack, root, env):
         )
         return decode(path.read_bytes())
 
+    def marked_frame():
+        report = selection(log.read_text().splitlines())
+        assert report and not report["fixed"] and report["speed"] == 37
+        minutes, seconds, frame = map(int, report["mark"].split(":"))
+        assert 0 <= seconds < 60 and 0 <= frame < 30
+        return (60 * minutes + seconds) * 30 + frame
+
     next_frame, later = after_rain(272), after_rain(284)
     assert len({moving, next_frame, later}) == 3
     marked_visit = (
@@ -448,9 +458,13 @@ def exercise(binary, pack, root, env):
         key("space")
         wait(lambda: pixels(left) != moving, "flight did not resume")
         key("space")
-        assert decode(finish())
-        assert selection(log.read_text().splitlines()) is None
-    print("F12 carries the submitted paused time and fixed crop only while replayable")
+        held = pixels(left)
+        key("comma")
+        wait(lambda: pixels(left) != held, "no earlier frame after resuming")
+        png = decode(finish())
+        resumed = marked_frame()
+        assert resumed > 271 and png == after_rain(resumed)
+    print("F12 after a second pause matches an independent recording frame")
 
     after = (
         "--flock",
@@ -462,10 +476,39 @@ def exercise(binary, pack, root, env):
         "cycle",
         "--weather-minute",
         "240",
-        "--from-launch",
-        "--at",
-        str(271 / 30),
     )
+    with watch(
+        *marked_visit, "--hold-shot", opening=after, quiet=True, paused=False
+    ) as (_, finish):
+        # F12 during motion must finish even with the control pipe still open.
+        # Only a submitted pause can lend a time or a flock to another view.
+        running = pixels(left)
+        wait(lambda: pixels(left) != running, "the ordinary visit did not play")
+        assert decode(finish())
+        assert selection(log.read_text().splitlines()) is None
+        assert "shot-ready" not in log.read_text()
+    print("F12 in motion returns a picture on its own")
+    with watch(
+        *marked_visit, "--hold-shot", opening=after, quiet=True, paused=False
+    ) as (player, finish):
+        # Start in motion. Let a full second pass on the world clock, then
+        # step back through the second that just played, including both mirrors.
+        command("wtype", "-s", "3000", "-k", "space", "-s", "250")
+        held = pixels(left)
+        command("wtype", "-s", "100", *(["-k", "comma"] * 30))
+        wait(lambda: pixels(left) != held, "could not return through live playback")
+        wait(lambda: pixels(right) == bars + pixels(left) + bars, "different mirrors")
+        key("F12")
+        wait(lambda: "shot-ready\n" in log.read_text(), "no flock after live playback")
+        index = marked_frame()
+        path = root / "from-playback.png"
+        request = {"size": "1024x576", "locked": False, "output": str(path)}
+        player.stdin.write(json.dumps(request).encode() + b"\n")
+        player.stdin.close()
+        assert decode(finish(None)) == decode(path.read_bytes()) == after_rain(index)
+        assert after_rain(index + 30) == held
+    print("The last second of playback and the held F12 export match both frames")
+    after = (*after, "--from-launch", "--at", str(271 / 30))
     with watch(
         *marked_visit,
         "--hold-shot",

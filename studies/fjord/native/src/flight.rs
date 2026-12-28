@@ -140,8 +140,15 @@ impl Flight {
                 None => saved,
             },
         };
-        if options.from_launch && (options.at > 0. || options.hold_shot) {
+        if options.from_launch && (options.at > 0. || options.hold_shot)
+            || options.snapshot_mark && flight.bank.is_some()
+        {
+            // Start a replayable bank on the opening, before the first
+            // Wayland callback can shift its wind samples.
             flight.approach(world, options)?;
+        }
+        if options.snapshot_mark && !flight.paused {
+            flight.play_marked(world)?;
         }
         Ok(flight)
     }
@@ -184,6 +191,9 @@ impl Flight {
     }
 
     pub fn snapshot_mark(&self) -> Option<SnapshotMark> {
+        if !self.paused {
+            return None;
+        }
         let mark = self.stepped_mark()?;
         mark.check(self.shot.moment, self.calendar).ok()?;
         let fixed = self.shot.locked || self.shot.reduced;
@@ -255,7 +265,20 @@ impl Flight {
             arrival.append(&mut scene);
         }
         if let Some(bank) = &mut self.bank {
+            let origin = bank.origin();
             bank.expose(&mut scene, world, self.weather, self.paused)?;
+            if self.mark_origin.is_some() {
+                if origin != bank.origin()
+                    || !self.paused
+                        && request.time > self.shot.moment + crate::options::MAX_LEAD_SECONDS
+                {
+                    self.lose_mark();
+                } else if !self.paused
+                    && let Some(history) = &mut self.rewind
+                {
+                    history.follow(bank, request.time, scene.air_time);
+                }
+            }
         }
         Ok(scene)
     }
@@ -285,7 +308,9 @@ impl Flight {
 
     fn direct(&mut self, key: char, clock: impl FnOnce() -> f64) -> Result<bool> {
         let jump = key == '0' || self.schedule.cues.contains_key(&key);
-        let redirect = jump || matches!(key, 'n' | 'm' | 'c');
+        // A camera change leaves the air clock alone. Reanchoring a
+        // replayable flock here would discard the time since the last draw.
+        let redirect = jump || matches!(key, 'n' | 'm') || key == 'c' && self.mark_origin.is_none();
         let old_time = self.time(self.elapsed());
         let before = (redirect && self.cycle.is_some()).then(|| Shot {
             time: old_time,
@@ -338,11 +363,9 @@ impl Flight {
                 self.paused = false;
             }
         }
-        // A resumed flight can drop steering work. Seeks and redirection
-        // also change its history. A later pause cannot undo those changes.
+        // A seek or a change of direction changes the flight's history.
         if !matches!(key, 'c' | 'd' | '↑' | '↓') {
-            self.finish_stepping();
-            self.rewind = None;
+            self.lose_mark();
         }
         if let (Some(before), Some(world)) = (before, &mut self.cycle) {
             // A change of direction can enter or leave The Stillness. Compare
@@ -882,7 +905,7 @@ mod tests {
             "--snapshot-mark",
         ])
         .unwrap();
-        for key in [' ', '0', 'n', 'm', 'g', '[', ']'] {
+        for key in ['0', 'n', 'm', 'g', '[', ']'] {
             let mut visit = Flight::new(&opts, &world, 8192).unwrap();
             assert!(visit.snapshot_mark().is_some());
             assert!(visit.control(&world, key).unwrap());

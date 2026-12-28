@@ -1,4 +1,4 @@
-//! A private export session can return to an earlier point in its approach.
+//! A paused visit or a private export can return to an earlier pose.
 //! Index poses on air time, since The Stillness can hold the same pose over
 //! many different times on the film.
 use crate::{
@@ -6,6 +6,7 @@ use crate::{
     options::MAX_LEAD_SECONDS,
 };
 use fjord::flock::{HZ, MAX_STEPS};
+use std::collections::VecDeque;
 
 struct Stop {
     time: f64,
@@ -16,10 +17,53 @@ struct Stop {
 pub(super) struct Rewind {
     minutes: Vec<Stop>,
     nearby: Option<Stop>,
+    recent: VecDeque<(f64, Stop)>,
+    recent_only: bool,
 }
 
 impl Rewind {
+    pub(super) fn recent_only() -> Self {
+        Self {
+            recent_only: true,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn clear_recent(&mut self) {
+        self.recent.clear();
+    }
+
+    pub(super) fn oldest_recent(&self) -> Option<f64> {
+        self.recent.front().map(|(time, _)| *time)
+    }
+
+    pub(super) fn follow(&mut self, bank: &Bank, picture: f64, air: f64) {
+        self.remember(bank, air, air);
+        // Eight samples per world second, with room on either side. Space
+        // them on the picture clock even when the steering clock slows.
+        if self
+            .recent
+            .back()
+            .is_some_and(|(last, _)| picture < last + 0.125)
+        {
+            return;
+        }
+        if self.recent.len() == 10 {
+            self.recent.pop_front();
+        }
+        self.recent.push_back((
+            picture,
+            Stop {
+                time: air,
+                pose: bank.pose(),
+            },
+        ));
+    }
+
     pub(super) fn remember(&mut self, bank: &Bank, time: f64, end: f64) {
+        if self.recent_only {
+            return;
+        }
         // The approach includes the launch pose and advances at most
         // MAX_STEPS ticks at a time. Keep the first pose of each minute,
         // even across multiple short approaches.
@@ -53,6 +97,7 @@ impl Rewind {
             .minutes
             .iter()
             .chain(&self.nearby)
+            .chain(self.recent.iter().map(|(_, stop)| stop))
             .filter(|stop| stop.time <= end)
             .max_by(|a, b| a.time.total_cmp(&b.time))
         else {
@@ -69,6 +114,23 @@ impl Rewind {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_running_second_keeps_only_sparse_samples_even_when_the_air_stops() {
+        let mut history = Rewind::recent_only();
+        let bank = Bank::new(16, 7, true).unwrap().unwrap();
+        for tick in 0..1800 {
+            let at = f64::from(tick) / 120.;
+            history.follow(&bank, at, at.min(12.));
+            assert!(history.recent.len() <= 10);
+            assert!(history.oldest_recent().unwrap() <= (at - 1.).max(0.));
+        }
+        assert_eq!(history.recent.len(), 10);
+        assert!(history.minutes.is_empty());
+        assert!(history.nearby.is_none());
+        history.clear_recent();
+        assert!(history.oldest_recent().is_none());
+    }
 
     #[test]
     fn the_latest_usable_stop_survives_a_jump_and_the_return() {
