@@ -1,0 +1,74 @@
+Profile · virtual · discrete GPU · 10 s after 5 s warmup
+                                          First           Second
+Profile                                     Eco         Balanced
+Power                                   unknown          unknown
+Camera                                    fixed            fixed
+Spectacles                                  off              off
+Steering birds                             1024             2048
+Cap (fps)                                    30               60
+
+Screen 1 · 1920 × 1080 · 60 Hz · scale 1
+Presented (fps)                          30.002           59.920
+Allowance (ms)                            41.67            20.83
+Within allowance (%)                   100.0000         100.0000
+Outside allowance                             0                0
+Median (ms)                               33.30            16.72
+p95 (ms)                                  33.94            17.08
+p99 (ms)                                  34.34            19.01
+Longest (ms)                              35.41            19.67
+Hitches                                       0                0
+Beyond 1.25× (ms)                          0.00             0.00
+Beyond 2× (ms)                             0.00             0.00
+Discarded                                     0                0
+Medium detail frames                          0                0
+Low detail frames                             0                0
+Longest target (ms)                       33.33            16.67
+World s per second                      1.00007          1.00008
+Uneven steps                                  0                0
+World step error p99 (ms)                 0.995            2.325
+
+Screen 2 · 1920 × 1080 · 120 Hz · scale 1
+Presented (fps)                          30.002           60.002
+Allowance (ms)                            41.67            20.83
+Within allowance (%)                   100.0000         100.0000
+Outside allowance                             0                0
+Median (ms)                               33.31            16.65
+p95 (ms)                                  33.94            18.05
+p99 (ms)                                  34.38            19.70
+Longest (ms)                              36.06            20.01
+Hitches                                       0                0
+Beyond 1.25× (ms)                          0.00             0.00
+Beyond 2× (ms)                             0.00             0.00
+Discarded                                     0                0
+Medium detail frames                          0                0
+Low detail frames                             0                0
+Longest target (ms)                       33.33            16.67
+World s per second                      1.00008          1.00003
+Uneven steps                                  0                0
+World step error p99 (ms)                 1.146            3.146
+
+Whole visit
+Same picture time (%)                    99.333           76.977
+Mean world gap (ms)                       0.222            3.430
+World time gap p99 (ms)                   0.000           16.728
+Largest world gap (ms)                   33.568           30.753
+
+World gap above 8 ms
+Start times count from the first common presentation. Ties use the first hold.
+Unchanged is the longest time above the threshold without a new picture.
+Time apart (%)                            0.667           21.716
+Holds                                       298              577
+Holds over 16 ms                              0                1
+Longest hold (ms)                         2.720          353.017
+Starts at (s)                          0.499239         0.292283
+Unchanged (ms)                            2.720           17.915
+
+Player
+CPU (mean cores)                         0.0930           0.2040
+Peak RSS (MiB)                           839.95           848.89
+System battery readings unavailable.
+
+Allowance is 1.25× the requested interval. Hitches exceed 2×.
+Beyond sums only the time past each threshold.
+Uneven steps advance less than 0.5 or more than 1.5 frames.
+Step error compares world and presentation intervals.

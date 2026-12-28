@@ -66,6 +66,8 @@ At [59.94 and 119.88 Hz](studies/fjord/trial/2026-12-28-fractional/README.md), g
 
 In the [five- and twenty-minute flights](studies/fjord/trial/2026-12-28-sustained/README.md), the mean and p99 gaps fell in all eight paired comparisons. Late intervals fell in seven. Across the two twenty-minute visits per schedule, the mean gap fell from 8.61 to 4.50 ms and the hitch count fell from 1,699 to 379. With the shared period, only one of those two visits met the pacing target on both screens. The longest interval was 157.75 ms. Physical joins remain untested.
 
+With the [portable player at 60 and 120 Hz](studies/fjord/trial/2026-12-28-screens/README.md), both virtual 1080p views met the target in all six five-minute visits. Neither met it in either twenty-minute visit. One long flight ran seven minutes before the first hitch. In the other, 209 of 311 hitches came in the first two minutes. The longest interval across both visits was 250.21 ms.
+
 During the shot, remove and reconnect an output, rotate one, change scale, switch from panorama to independent worlds, mirror and disable an output. Repeat while locking. No old desktop frame may appear. Test host policy with the renderer unavailable.
 
 ## Quality profiles

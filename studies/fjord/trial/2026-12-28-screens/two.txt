@@ -1,0 +1,46 @@
+Eco · virtual · discrete GPU · unknown power
+1024 birds · 30 fps cap · fixed camera · spectacles off
+Setup checks 2 · Five minutes 0 (plan 3) · Twenty minutes 0 (plan 1)
+Visit numbers follow input order. Setup checks are unscored.
+
+Screen 1 · 1920 × 1080 · 60 Hz · scale 1 · allowance 41.67 ms
+Visit  Sec     fps  Median    p95    p99    Max   Within%  Outside/all   ≥99%
+    1   10  30.001   33.29  33.99  34.52  36.43  100.0000        0/299  check
+    2   10  30.002   33.30  33.94  34.34  35.41  100.0000        0/299  check
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0       0    0       33.33
+    2        0         0       0    0       33.33
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1          0.00       0.00    1.00004       0      1.298
+    2          0.00       0.00    1.00007       0      0.995
+
+Screen 2 · 1920 × 1080 · 120 Hz · scale 1 · allowance 41.67 ms
+Visit  Sec     fps  Median    p95    p99    Max   Within%  Outside/all   ≥99%
+    1   10  30.001   33.29  34.03  34.79  36.45  100.0000        0/299  check
+    2   10  30.002   33.31  33.94  34.38  36.06  100.0000        0/299  check
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0       0    0       33.33
+    2        0         0       0    0       33.33
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1          0.00       0.00    1.00004       0      1.759
+    2          0.00       0.00    1.00008       0      1.146
+
+World gap across screens (ms, weighted by time on display)
+Visit  Same time %   Mean    p99     Max
+    1       99.358  0.214  0.000  34.890
+    2       99.333  0.222  0.000  33.568
+
+Player
+Visit  Mean CPU cores  Peak RSS (MiB)
+    1          0.0930          856.34
+    2          0.0930          839.95
+System battery readings unavailable.
+
+Hitches · end time from the measured opening on the world clock
+Step and Next give the world time advanced at that picture and the next.
+None
+
+Intervals, targets and step errors in ms. Allowance is 1.25× the frame budget.
+Beyond sums the time past each threshold. Hitches exceed 2×.
+Uneven steps advance less than 0.5 or more than 1.5 frames.
+Inspect the picture, detail changes and hitches even when pacing reaches 99%.
