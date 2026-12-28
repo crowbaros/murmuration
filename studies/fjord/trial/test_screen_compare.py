@@ -162,10 +162,40 @@ class Compare(unittest.TestCase):
         self.assertIn("World gap", out)
         self.assertRegex(out, r"(?m)^\s*1\s+unavailable\s+unavailable$")
         self.assertRegex(out, r"(?m)^\s*2\s+0\.2500\s+2\.00$")
-        self.assertRegex(out, r"(?m)^\s*2\s+1\s+315\s+1\.280\s+100\.000$")
+        self.assertRegex(
+            out, r"(?m)^\s*2\s+1\s+315\s+1\.280\s+100\.000\s+100\.000\s+20\.000$"
+        )
         self.assertEqual(
             before, {f: sha(f) for f in self.root.rglob("*") if f.is_file()}
         )
+
+    def test_time_past_each_allowance_and_a_delayed_step_at_the_end(self):
+        # An ordinary late 60 ms presentation and a final 90 ms stall.
+        # Each picture advances the world only 20 ms. The last hitch
+        # has no next presentation inside the window.
+        path = self.a / "readings/feedback.csv"
+        updated = []
+        for line in path.read_text().splitlines():
+            if line.startswith("0,"):
+                row = line.split(",")
+                frame = int(row[1])
+                if frame >= 500:
+                    delay = 40_000_000 + (70_000_000 if frame >= 750 else 0)
+                    row[4] = str(int(row[4]) + delay)
+                    line = ",".join(row)
+            updated.append(line)
+        path.write_text("\n".join(updated) + "\n")
+        out = self.offline("screen_report", self.a, "--hitches")
+        self.assertRegex(out, r"Beyond 1\.25×\s+Beyond 2×")
+        # Eco 30 Hz, gaps of 100, 60 and 90 ms over allowances of
+        # 41.67 and 66.67 ms. The second screen runs within its 24 Hz budget.
+        self.assertRegex(out, r"(?m)^\s*1\s+125\.00\s+56\.67\s+0\.9891")
+        self.assertRegex(out, r"(?m)^\s*1\s+0\.00\s+0\.00\s+1\.0")
+        self.assertRegex(out, r"Gap \(ms\)\s+Step \(ms\)\s+Next \(ms\)")
+        self.assertRegex(out, r"(?m)750\s+9\.980\s+90\.000\s+20\.000\s+—$")
+        self.assertNotIn("500  4.980", out)
+        self.assertIn("Beyond 1.25×", self.offline("screen_report", self.a))
+        self.assertRegex(self.invoke(), r"Beyond 1\.25× \(ms\)\s+125\.00\s+79\.17")
 
     def test_gap_report_uses_presentations_and_keeps_only_the_first_longest_hold(self):
         self.flight(self.b, offset=8)

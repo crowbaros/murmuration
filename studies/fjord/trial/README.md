@@ -672,7 +672,9 @@ The [report](screen_report.py) accepts any number of completed visits, including
 
 Read across each screen’s row for the fraction of intervals outside the allowance. The [99% trial target](../../../PERFORMANCE.md#repeatable-run) uses exact counts for each screen and visit. A setup check lasts ten seconds and earns no score. A sustained visit counts toward the total only when every screen reaches the target. Check **Hitches**, **Discards**, the Medium and Low frame counts and the longest reported target alongside it. **World s/s**, **Uneven** and **p99 error** use the [same definitions as Compare](#compare-two-screen-visits).
 
-Add `--hitches` for each interval longer than two frame budgets. **End (s)** gives the time of the new picture on the world clock, in seconds from the measured opening. Compare the same part of the flight across runs. A high score can still hide a visible pause. Only a viewing can establish whether the join and the birds look right.
+Add `--hitches` for each interval longer than two frame budgets. **End (s)** gives the time of the new picture on the world clock, in seconds from the measured opening. **Gap** measures the real time since the preceding presentation on that screen. **Step** and **Next** give the advance of the world at the new picture and the one after it. The last hitch can have a dash in **Next** if measurement ends there. A discarded submission leaves the preceding picture on screen.
+
+Look for a long gap with a small step, then a large step. In [one flight at 60 fps](2026-12-28-fixed/README.md#when-the-pictures-arrived), the wait was 158.30 ms. The next picture advanced by just 17.07 ms and the one after it jumped 158.36 ms. Only a viewing can establish whether the join and the birds look right.
 
 #### Time a split across screens
 
@@ -698,7 +700,7 @@ Compare the visit folders in the order you ran them. The [comparison](screen_com
 
 From this source directory use `python3 -BS screen_compare.py "$PLAYER" "$PACK" "$RUN/eco" "$RUN/balanced"`. Either command also accepts the two `readings` directories directly. Use the same duration, display type, screen modes and GPU class. Compare repeats or change one setting at a time. **Profile** changes the bird count and cap together. The other choices are **Camera**, **Spectacles** and **Power**. The check knows only the recorded modes and labels. Keep the actual device, driver, panel arrangement, brightness and desktop load consistent.
 
-Each screen uses the lower of its reported refresh rate and the original frame cap. The allowance is 1.25 times that frame interval, even when adaptive playback slows. A hitch exceeds two intervals. **Beyond 2×** totals the excess above those two intervals across all hitches. Check the longest gap and the detail counts alongside the percentage within budget.
+Each screen uses the lower of its reported refresh rate and the original frame cap. The allowance is 1.25 times that frame interval, even when adaptive playback slows. A hitch exceeds two intervals. **Beyond 1.25×** and **Beyond 2×** total only the time past each threshold. A 50 ms wait at 60 fps adds 29.17 and 16.67 ms respectively. Both reports use the same calculation. Check the longest gap and the detail counts alongside the percentage within budget.
 
 Read **World s per second** for the speed of the flight between the first and last pictures actually shown. **Uneven steps** counts advances of less than half a frame or more than one and a half at that screen’s requested rate. **World step error p99** compares each world advance with its presentation interval. A steady average can hide a series of short and long steps. On several screens, the world gap spans the earliest and latest pictures on display. The mean and p99 weight each gap by its duration.
 

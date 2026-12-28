@@ -123,7 +123,10 @@ visits and a twenty-minute visit, run
 
 Numbering follows the order above. Each screen gets its own 99% timing
 check at each visit. Setup checks are listed separately. Hitches end at
-the world time shown in seconds from the measured opening. Omit --hitches
+the world time shown in seconds from the measured opening. Compare Gap
+with Step and Next. The gap is the time between presentations. Step gives
+the advance of the world at that picture and Next the advance at the
+following picture. A dash means the measurement ended. Omit --hitches
 for the shorter report. Inspect detail changes and motion by eye as well.
 Report and Compare read the original logs and leave them in place.
 
@@ -135,8 +138,9 @@ Use the same screen modes, GPU, driver, brightness and desktop load. Vary
 one of profile, camera, spectacles or power source, or compare repeats.
 The first folder is the left column. Compare reads the numerical logs
 again and leaves both folders alone. The allowance uses the lower of the
-profile cap and each screen's refresh rate. Beyond 2× sums the time past
-two frame budgets in every hitch. An uneven step advances the world
+profile cap and each screen's refresh rate. Beyond 1.25× and Beyond 2×
+sum the time past each threshold, in milliseconds. A hitch exceeds two
+frame budgets. An uneven step advances the world
 by less than half a frame or more than one and a half. Compare world
 seconds per second with the error between individual world steps and
 presentation intervals. For several screens, each gap is weighted by

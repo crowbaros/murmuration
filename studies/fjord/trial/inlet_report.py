@@ -182,7 +182,7 @@ def motion(track, hz):
     }
 
 
-def panels(folder, meta, hitches, movements, gaps, *, gap_ms=None):
+def panels(folder, meta, hitches, movements, gaps, *, gap_ms=None, timelines=None):
     flight = meta["flight"]
     cap = int(flight[flight.index("--fps") + 1])
     modes = meta["modes"]
@@ -194,6 +194,8 @@ def panels(folder, meta, hitches, movements, gaps, *, gap_ms=None):
         folder / "feedback.csv",
     )
     tracks = window_tracks(measured, feedback)
+    if timelines is not None:
+        timelines.extend(tracks)
     if len(modes) > 1:
         gaps.append(
             {

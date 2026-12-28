@@ -81,6 +81,11 @@ def screen_lines(index, rows):
         ("Medium", "medium", 0),
         ("Low", "low", 0),
         ("Max target", "target_max_ms", 2),
+    )
+    yield from measurements(
+        rows,
+        ("Beyond 1.25×", "over_125_ms", 2),
+        ("Beyond 2×", "excess_ms", 2),
         ("World s/s", "world_s_per_s", 5),
         ("Uneven", "uneven_steps", 0),
         ("p99 error", "error_p99_ms", 3),
@@ -124,6 +129,8 @@ def report(player, pack, visits, *, hitches=False, gap_ms=None):
                         hit["frame"],
                         f"{float(hit['world_s']) - OPENING:.3f}",
                         f"{hit['interval_ms']:.3f}",
+                        f"{hit['step_ms']:.3f}",
+                        "—" if hit["next_ms"] is None else f"{hit['next_ms']:.3f}",
                     ]
                 )
 
@@ -209,15 +216,30 @@ def report(player, pack, visits, *, hitches=False, gap_ms=None):
         lines.append(
             "\nHitches · end time from the measured opening on the world clock"
         )
+        lines.append(
+            "Step and Next give the world time advanced at that picture and the next."
+        )
         lines.extend(
-            table(["Visit", "Screen", "Frame", "End (s)", "Gap (ms)"], late)
+            table(
+                [
+                    "Visit",
+                    "Screen",
+                    "Frame",
+                    "End (s)",
+                    "Gap (ms)",
+                    "Step (ms)",
+                    "Next (ms)",
+                ],
+                late,
+            )
             if late
             else ["None"]
         )
     lines.extend(
         [
             "\nIntervals, targets and step errors in ms. Allowance is 1.25× the frame budget.",
-            "Hitches exceed 2×. Uneven steps advance less than 0.5 or more than 1.5 frames.",
+            "Beyond sums the time past each threshold. Hitches exceed 2×.",
+            "Uneven steps advance less than 0.5 or more than 1.5 frames.",
             "Inspect the picture, detail changes and hitches even when pacing reaches 99%.",
         ]
     )

@@ -5,6 +5,7 @@ import csv
 import json
 import math
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -146,25 +147,48 @@ def read_visit(root, pair):
     return folder, meta, settings
 
 
+def delays(track, budget, hitches):
+    """How long the pictures waited and how far the world moved in a hitch."""
+    allowance = 1.25 * budget
+    late = []
+    missed = []
+    for index, ((start, _), (end, _)) in enumerate(pairwise(track), 1):
+        duration = (end - start) / 1e6
+        if duration > allowance:
+            late.append(duration - allowance)
+        if duration > 2 * budget:
+            missed.append((index, duration))
+    for hit, (i, duration) in zip(hitches, missed, strict=True):
+        if hit["interval_ms"] != duration or float(hit["world_s"]) != track[i][1]:
+            raise ValueError("Hitch and presented picture disagree")
+        hit["step_ms"] = (track[i][1] - track[i - 1][1]) * 1000
+        hit["next_ms"] = (
+            (track[i + 1][1] - track[i][1]) * 1000 if i + 1 < len(track) else None
+        )
+    return {
+        "allowance_ms": allowance,
+        "over_125_ms": math.fsum(late),
+        "excess_ms": math.fsum(dt - 2 * budget for _, dt in missed),
+    }
+
+
 def measure(folder, meta, *, hitches=None, gap_ms=None):
     # Recompute from submissions, presentation feedback and numerical samples.
-    if hitches is None:
-        hitches = []
-    gaps, movements = [], []
+    gaps, movements, timelines, log = [], [], [], []
     if gap_ms is not None and len(meta["modes"]) < 2:
         raise Mismatch("Choose at least two screens to measure a world gap.")
-    screens = list(panels(folder, meta, hitches, movements, gaps, gap_ms=gap_ms))
-    for row, motion in zip(screens, movements, strict=True):
+    screens = list(
+        panels(folder, meta, log, movements, gaps, gap_ms=gap_ms, timelines=timelines)
+    )
+    for row, motion, track in zip(screens, movements, timelines, strict=True):
         verify_window(row, meta["seconds"])
         for key in ("world_s_per_s", "uneven_steps", "error_p99_ms"):
             row[key] = motion[key]
         budget = 1000 / min(row["hz"], row["cap"])
-        row["allowance_ms"] = 1.25 * budget
-        row["excess_ms"] = math.fsum(
-            hitch["interval_ms"] - 2 * budget
-            for hitch in hitches
-            if hitch["panel"] == row["panel"]
-        )
+        hits = (hit for hit in log if hit["panel"] == row["panel"])
+        row.update(delays(track, budget, hits))
+    if hitches is not None:
+        hitches.extend(log)
     try:
         costs = process_usage(folder / "process.csv", meta["warmup"], meta["seconds"])
     except (OSError, KeyError, ValueError, TypeError, csv.Error):
@@ -223,6 +247,7 @@ def compare(player, pack, first, second, *, gap_ms=None):
                 ("p99 (ms)", "p99_ms", 2),
                 ("Longest (ms)", "maximum_ms", 2),
                 ("Hitches", "hitches", 0),
+                ("Beyond 1.25× (ms)", "over_125_ms", 2),
                 ("Beyond 2× (ms)", "excess_ms", 2),
                 ("Discarded", "discarded", 0),
                 ("Medium detail frames", "medium", 0),
@@ -271,9 +296,7 @@ def compare(player, pack, first, second, *, gap_ms=None):
     table.lines.append(
         "\nAllowance is 1.25× the requested interval. Hitches exceed 2×."
     )
-    table.lines.append(
-        "Beyond 2× sums only the part of each hitch past that threshold."
-    )
+    table.lines.append("Beyond sums only the time past each threshold.")
     table.lines.append("Uneven steps advance less than 0.5 or more than 1.5 frames.")
     table.lines.append("Step error compares world and presentation intervals.")
     return "\n".join(table.lines)
