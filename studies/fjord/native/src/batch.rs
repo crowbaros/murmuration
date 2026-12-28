@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Only the flight and CPU-side shader data cross over from a window or first still.
+/// Only the flight and CPU-side shader data cross over from a window or first preview.
 pub struct HeldShot {
     pub options: Options,
     pub content: String,
@@ -66,7 +66,7 @@ pub fn retake(mut shot: HeldShot) -> Result<()> {
             // SAFETY: glibc's thread-safe allocator hint takes only a padding size.
             unsafe { malloc_trim(0) };
         }
-        eprintln!("shot-rewind\nshot-forward\nshot-ready");
+        eprintln!("shot-clip\nshot-rewind\nshot-forward\nshot-ready");
         if !crate::retake::next(&mut shot.options, io::stdin().lock())? {
             return Ok(());
         }
@@ -176,6 +176,11 @@ fn render(
             flight.time(0.)
         );
     }
+    let clip_start = if options.hold_shot && movie.is_some() {
+        flight.clip_start()
+    } else {
+        None
+    };
     let mut out = BufWriter::new(io::stdout().lock());
     let trial = options.task == Task::Bench;
     let timer = if trial { Timer::new(&renderer) } else { None };
@@ -319,6 +324,9 @@ fn render(
     out.flush()?;
     if let Some(movie) = movie {
         movie.finish()?;
+        if let Some(pose) = clip_start {
+            flight.restore_clip_start(pose);
+        }
     }
     Ok(options.hold_shot.then_some(flight))
 }

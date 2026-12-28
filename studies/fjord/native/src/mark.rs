@@ -66,7 +66,11 @@ impl Mark {
     }
 
     pub fn check(&self, moment: f64, calendar: bool) -> Result<()> {
-        let time = moment + self.seconds;
+        Self::check_at(moment, self.seconds, calendar)
+    }
+
+    pub fn check_at(moment: f64, offset: f64, calendar: bool) -> Result<()> {
+        let time = moment + offset;
         ensure!(time.abs() < 1e10, "marked time out of range");
         ensure!(
             !calendar || crate::options::CALENDAR.contains(&time),

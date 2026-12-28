@@ -219,7 +219,7 @@ pub struct Options {
     #[arg(
         long,
         conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
-        help = "Keep a still or marked F12 frame for new views or times on a private stdin pipe"
+        help = "Keep a still, 30 fps MP4 preview (up to 30 s) or marked F12 frame for new views on a private stdin pipe"
     )]
     pub hold_shot: bool,
     #[arg(long, default_value_t = 9801)]
@@ -480,6 +480,7 @@ impl Options {
             "held_advance": true,
             "held_rewind": true,
             "held_snapshot": true,
+            "held_clip": true,
             "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
             "paused_back_frames": PAUSED_BACK_FRAMES,
@@ -551,13 +552,17 @@ impl Options {
             );
         }
         if self.hold_shot {
+            let clip = self.task == Task::Record
+                && self.mp4.is_some()
+                && self.fps == 30
+                && self.frames <= 900;
             ensure!(
-                ((self.task == Task::Still && self.from_launch)
+                (((self.task == Task::Still || clip) && self.from_launch)
                     || (self.task == Task::Watch && self.snapshot_mark))
                     && self.flock > 0
                     && self.exposures == 1
                     && self.sky != Some(crate::sky::Sky::Local),
-                "--hold-shot needs a --from-launch still or --snapshot-mark with a flock and an unused stdin pipe"
+                "--hold-shot needs a --from-launch still or short 30 fps MP4, or --snapshot-mark, with a flock and an unused stdin pipe"
             );
         }
         if self.snapshot_mark {
@@ -926,6 +931,40 @@ mod tests {
                 .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--hold-shot"])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn held_clip_is_a_short_studio_mp4_with_a_private_request_pipe() {
+        let accepts = |flags: &[&str]| {
+            Options::try_parse_from(
+                [
+                    "fjord",
+                    "record",
+                    "--hold-shot",
+                    "--from-launch",
+                    "--flock",
+                    "16",
+                ]
+                .into_iter()
+                .chain(flags.iter().copied()),
+            )
+            .is_ok_and(|opts| opts.check().is_ok())
+        };
+        let clip = ["--mp4", "preview.mp4", "--fps", "30"];
+        assert!(accepts(&clip));
+        assert!(accepts(&[&clip[..], &["--frames", "900"]].concat()));
+        for extra in [
+            &["--frames", "901"][..],
+            &["--sky", "local"],
+            &["--exposures", "2"],
+            &["--idle"],
+            &["--panels", "640x360+0+0"],
+        ] {
+            assert!(!accepts(&[&clip[..], extra].concat()), "{extra:?}");
+        }
+        assert!(!accepts(&["--fps", "30"]));
+        assert!(!accepts(&["--mp4", "preview.mp4", "--fps", "60"]));
+        assert_eq!(Options::studio_info()["held_clip"], true);
     }
 
     #[test]

@@ -8,6 +8,21 @@ use crate::{
 use fjord::flock::{HZ, MAX_STEPS};
 use std::collections::VecDeque;
 
+impl super::Flight {
+    // A movie advances the bank at each exposure without moving the
+    // editor's time. Keep just the first pose, including interpolation
+    // and roll, so the next camera starts on that same clock.
+    pub fn clip_start(&self) -> Option<Pose> {
+        self.bank.as_ref().map(Bank::pose)
+    }
+
+    pub fn restore_clip_start(&mut self, pose: Pose) {
+        if let Some(bank) = &mut self.bank {
+            bank.restore(pose);
+        }
+    }
+}
+
 struct Stop {
     time: f64,
     pose: Pose,

@@ -42,6 +42,23 @@ pub fn after_picture(
     })
 }
 
+// Slowing a recording can put an exposure between both a millisecond
+// and a whole frame. Only the private pipe accepts the finer clock.
+fn read_time<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<f64>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged, deny_unknown_fields)]
+    enum Time {
+        Clock(String),
+        Exposure { ticks: u32 },
+    }
+    match Time::deserialize(input)? {
+        Time::Clock(text) => Mark::parse(&text)
+            .map(|mark| Some(mark.seconds))
+            .map_err(serde::de::Error::custom),
+        Time::Exposure { ticks } => Ok(Some(f64::from(ticks) / 3000.)),
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct View {
@@ -50,10 +67,12 @@ struct View {
     framing: Option<Framing>,
     output: PathBuf,
     seconds: Option<u32>,
-    #[serde(default, deserialize_with = "Mark::read")]
-    advance_to: Option<Mark>,
-    #[serde(default, deserialize_with = "Mark::read")]
-    rewind_to: Option<Mark>,
+    #[serde(default)]
+    keep_clip: bool,
+    #[serde(default, deserialize_with = "read_time")]
+    advance_to: Option<f64>,
+    #[serde(default, deserialize_with = "read_time")]
+    rewind_to: Option<f64>,
 }
 
 pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
@@ -71,23 +90,23 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
     ensure!(view.output.is_absolute(), "choose an absolute local path");
     let at = match (view.advance_to, view.rewind_to) {
         (None, None) => None,
-        (Some(mark), None) if mark.seconds > options.at => Some(mark),
-        (None, Some(mark)) if mark.seconds < options.at => Some(mark),
+        (Some(time), None) if time > options.at => Some(time),
+        (None, Some(time)) if time < options.at => Some(time),
         _ => anyhow::bail!("choose one later advance or earlier rewind time"),
     };
-    if let Some(mark) = at {
+    if let Some(time) = at {
         if let Some(moment) = options.moment {
-            mark.check(moment, options.sky.is_some())?;
+            Mark::check_at(moment, time, options.sky.is_some())?;
         }
-        options.at = mark.seconds;
+        options.at = time;
     }
     options.size = Some(parse_size(&view.size)?);
     options.locked = view.locked;
     options.framing = view.framing;
     if let Some(seconds) = view.seconds {
         ensure!((1..=30).contains(&seconds), "choose 1 to 30 seconds");
-        // A movie advances the bank, so it always ends the session.
-        options.hold_shot = false;
+        // A normal recording still ends the session.
+        options.hold_shot = view.keep_clip;
         options.task = Task::Record;
         options.fps = 30;
         options.frames = 30 * seconds;
@@ -99,6 +118,9 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("png")),
             "use a .png destination"
         );
+        ensure!(!view.keep_clip, "keep_clip needs a movie duration");
+        options.task = Task::Still;
+        options.mp4 = None;
         options.output = view.output;
     }
     options.check()?;
@@ -245,6 +267,64 @@ mod tests {
     }
 
     #[test]
+    fn held_clip_can_return_to_a_still_then_finish_with_another_movie() {
+        let mut opts = opening();
+        let mut movie = view();
+        movie["output"] = json!("/preview.mp4");
+        movie["seconds"] = json!(12);
+        movie["keep_clip"] = json!(true);
+        let send = |opts: &mut Options, request: &Value| {
+            next(opts, format!("{request}\n").as_bytes()).unwrap()
+        };
+        assert!(send(&mut opts, &movie));
+        assert!(opts.hold_shot);
+        assert_eq!(
+            (opts.task, opts.fps, opts.frame_count()),
+            (Task::Record, 30, 360)
+        );
+        let mut picture = view();
+        picture["advance_to"] = json!({"ticks": 3400});
+        assert!(send(&mut opts, &picture));
+        assert!(opts.hold_shot && opts.mp4.is_none());
+        assert_eq!((opts.task, opts.frame_count()), (Task::Still, 1));
+        assert_eq!(opts.at, 3400. / 3000.);
+        picture["advance_to"] = json!({"ticks": 3425});
+        assert!(send(&mut opts, &picture));
+        assert_eq!(opts.at, 3425. / 3000.);
+        movie.as_object_mut().unwrap().remove("keep_clip");
+        movie["rewind_to"] = json!({"ticks": 3376});
+        assert!(send(&mut opts, &movie));
+        assert_eq!(opts.at, 3376. / 3000.);
+        assert!(!opts.hold_shot);
+        assert_eq!(opts.task, Task::Record);
+    }
+
+    #[test]
+    fn held_clip_does_not_accept_an_ambiguous_or_unbounded_exposure() {
+        for (key, value) in [
+            ("keep_clip", json!(true)),
+            ("advance_to", json!({"ticks": 3375})),
+            ("advance_to", json!({"ticks": 3600001})),
+            ("advance_to", json!({"ticks": 3425.5})),
+            ("advance_to", json!({"ticks": 3425, "at": 0})),
+            ("rewind_to", json!({"ticks": 3425})),
+            ("rewind_to", json!({"ticks": -1})),
+            ("rewind_to", json!({"ticks": null})),
+        ] {
+            let mut invalid = view();
+            invalid[key] = value;
+            let line = format!("{invalid}\n");
+            assert!(next(&mut opening(), line.as_bytes()).is_err(), "{line}");
+        }
+        let mut end = opening();
+        end.sky = Some(crate::sky::Sky::Fjord);
+        end.moment = Some(crate::options::CALENDAR.end - 2.);
+        let mut picture = view();
+        picture["advance_to"] = json!({"ticks": 6001});
+        assert!(next(&mut end, format!("{picture}\n").as_bytes()).is_err());
+    }
+
+    #[test]
     fn revisiting_a_frame_in_both_directions_matches_a_fresh_approach() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         for cue in [None, Some("still"), Some("narrows")] {
@@ -309,6 +389,77 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn held_clip_keeps_the_first_pose_for_both_neighbours_and_another_camera() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for (cue, start, speed) in [
+            (None, 19.5, 100),
+            (None, 19.501, 37),
+            (Some("still"), 8., 25),
+        ] {
+            let mut opts = opening();
+            opts.at = start;
+            opts.speed = speed.try_into().unwrap();
+            opts.cue = cue.map(String::from);
+            if cue.is_some() {
+                opts.moment = None;
+            }
+            let mut film = Flight::new(&opts, &world, 8192).unwrap();
+            let mut request = view();
+            request["seconds"] = json!(1);
+            request["keep_clip"] = json!(true);
+            request["output"] = json!("/preview.mp4");
+            next(&mut opts, format!("{request}\n").as_bytes()).unwrap();
+            film.reframe(&opts, &world, 8192).unwrap();
+            let first = film.capture(&opts, 0, 0);
+            film.scene(&world, &first).unwrap();
+            let pose = film.clip_start().unwrap();
+            let mut frames = vec![(first.time, film.steering_tick(), film.instances().to_vec())];
+            for frame in 1..30 {
+                let shot = film.capture(&opts, frame, 0);
+                film.scene(&world, &shot).unwrap();
+                frames.push((shot.time, film.steering_tick(), film.instances().to_vec()));
+            }
+            film.restore_clip_start(pose);
+            for index in [0, 29, 1, 15, 14, 0] {
+                let mut picture = view();
+                let ticks = (start * 3000.).round() as u32 + index * u32::from(speed);
+                let at = f64::from(ticks) / 3000.;
+                if at != opts.at {
+                    let field = if at > opts.at {
+                        "advance_to"
+                    } else {
+                        "rewind_to"
+                    };
+                    picture[field] = json!({"ticks":ticks});
+                }
+                next(&mut opts, format!("{picture}\n").as_bytes()).unwrap();
+                film.reframe(&opts, &world, 8192).unwrap();
+                let shot = film.capture(&opts, 0, 0);
+                film.scene(&world, &shot).unwrap();
+                let (time, tick, instances) = &frames[index as usize];
+                assert_eq!(shot.time, *time);
+                assert_eq!(film.steering_tick(), *tick);
+                assert!(
+                    film.instances() == instances,
+                    "speed {speed}, frame {index}"
+                );
+            }
+            let other = json!({"size":"640x360","locked":false,"output":"/moving.png"});
+            next(&mut opts, format!("{other}\n").as_bytes()).unwrap();
+            film.reframe(&opts, &world, 8192).unwrap();
+            opts.hold_shot = false;
+            let mut fresh = Flight::new(&opts, &world, 8192).unwrap();
+            let a = film.capture(&opts, 0, 0);
+            let b = fresh.capture(&opts, 0, 0);
+            assert_eq!(a.time, b.time);
+            let held = film.scene(&world, &a).unwrap();
+            let expected = fresh.scene(&world, &b).unwrap();
+            assert_eq!(held.common, expected.common);
+            assert!(fresh.instances() == film.instances());
         }
     }
 
