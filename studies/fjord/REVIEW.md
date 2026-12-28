@@ -50,7 +50,7 @@ For [two minutes from each camera](trial/README.md#watch-ten-flights), start on 
 
 In [Studio](../../studio/README.md#explore-the-fjord), press **Ctrl+E** and choose **Ridge**. Try **The Divide** at `1:37:00`, **Dark water** at `0:12:00` or **White ribbon** at `5:12:00`. Press **C** to switch cameras before choosing a picture. Press **Ctrl+T**, then **Open paused** to see it at full size. See [what reached the screen](native/evidence/pair/2026-12-28-ridge-void.md#what-reached-the-screen) in both player builds.
 
-For the whole frame, [make two films for each collection](trial/README.md#watch-water-and-ridge). In the [review kit](trial/README.md#keep-the-films-and-studio-together), run `./Review ridge`. Press **3**, **P**, then **C** to see both sides of the low turn. Press **L** and **Space** to repeat the shot. **Ctrl+T** carries the original scene, time and view into Studio.
+For the whole frame, [make two films for each collection](trial/README.md#watch-water-and-ridge). In the [review kit](trial/README.md#keep-the-films-and-studio-together), run `./Review ridge`. Press **3**, **P**, then **C** to see both sides of the low turn. Press **L** and **Space** to repeat the shot. **Ctrl+T** carries the original scene, time and view into Studio. If **Tab** appears in **?**, press it and choose **Water** to follow the reflections. Press **Esc** to stay with the same turn.
 
 ## Watch the light on the water
 
@@ -80,7 +80,7 @@ If **?** lists **J**, press it, type `13:36:10` and press **Enter**. Try all fou
 
 ## Take a viewing home
 
-With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys.
+With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys. Where available, **Tab** pauses the picture and lists the films. Type a name and press **Enter** to start the next one paused and silent.
 
 To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Use `,` and `.` to step through the turn. You can go back up to a second, including the frames just before the cut. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
 

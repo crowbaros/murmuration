@@ -210,6 +210,9 @@ mp.register_event('file-loaded', function()
     if plan.studio then
         keys = keys .. '\nStudio  ·  Enter still  ·  Ctrl+R clip  ·  Ctrl+T watch from here'
     end
+    if mp.get_property_bool('user-data/murmuration-programmes', false) then
+        keys = keys .. '\nTab  ·  Choose a film'
+    end
     bind('?', 'help', function() mp.osd_message(keys, 6) end)
     bind('c', 'camera', switch('c'))
     bind('i', 'identify', identify)

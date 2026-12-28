@@ -1,5 +1,6 @@
 """Exercise a movable film selection without a display or the large recordings."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -170,6 +171,137 @@ class SelectionKit(unittest.TestCase):
         (home / "evening/SHA256SUMS").write_text("")
         self.assertNotEqual(run("evening").returncode, 0)
 
+    def test_switch_programmes_through_the_same_checked_launcher(self):
+        with (
+            patch.object(kit, "check_scene"),
+            patch.object(kit, "verify_file"),
+            patch.object(Film, "check"),
+        ):
+            self.build(light=self.source, evening=self.evening, last=self.last_inputs())
+        home = self.output.rename(self.root / "Film night #1 & friends")
+        launcher = home / "Review"
+        menu = home / "Tools/studies/fjord/trial/review_programmes.lua"
+        self.assertTrue(menu.is_file())
+        self.assertIn("Tab", (home / "Read me.txt").read_text())
+        # Stand in for mpv and the Python viewer. Pass only the selected
+        # index back to Review. Exercise both directions and a normal quit.
+        for name in ("python3", "mpv"):
+            stub = self.root / name
+            stub.write_text(
+                "#!/bin/sh\n"
+                'printf "%s\\n" "$MURMURATION_PROGRAMME" "$MURMURATION_PROGRAMMES"\n'
+                'case "$MURMURATION_PROGRAMME" in\n'
+                '  light) exit "$PICK" ;;\n'
+                "  evening) exit 83 ;;\n"
+                "  last) exit 0 ;;\n"
+                "  *) exit 2 ;;\n"
+                "esac\n"
+            )
+            stub.chmod(0o700)
+
+        def run(status):
+            return subprocess.run(
+                [launcher, "light"],
+                check=False,
+                env={
+                    "PATH": str(self.root) + os.pathsep + os.defpath,
+                    "MURMURATION_PROGRAMME": "other",
+                    "MURMURATION_PROGRAMMES": "other",
+                    "PICK": str(status),
+                },
+                cwd=self.root,
+                timeout=5,
+                text=True,
+                capture_output=True,
+            )
+
+        result = run(82)
+        rows = result.stdout.splitlines()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(rows[::2], ["light", "evening", "last"])
+        self.assertEqual(len(set(rows[1::2])), 1)
+        choices = json.loads(rows[1])
+        self.assertEqual([c["name"] for c in choices], rows[::2])
+        self.assertEqual([c["code"] for c in choices], [81, 82, 83])
+        self.assertEqual(
+            [c["title"] for c in choices],
+            [kit.GUIDES[key].splitlines()[0] for key in rows[::2]],
+        )
+        for status in (0, 1, 2, 81, 84, 127, 143):
+            failure = run(status)
+            self.assertEqual(failure.returncode, status)
+            self.assertEqual(failure.stdout.splitlines()[::2], ["light"])
+        # Re-check the new selection even if the first movie was intact.
+        (home / "evening/open-shore.mp4").write_text("changed")
+        failed = run(82)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("open-shore.mp4", failed.stdout)
+        self.assertNotIn("\nevening\n", failed.stdout)
+        menu.write_text("changed")
+        self.assertIn(menu.name, run(0).stdout)
+
+    @unittest.skipUnless(shutil.which("lua"), "needs Lua")
+    def test_menu_follows_playback_and_requires_mpv_selection_support(self):
+        script = """
+local paused, enabled, choose, box, code = false, false
+local help = 'Current keys'
+package.loaded['mp'] = {
+    get_property_bool = function(k) assert(k == 'pause') return paused end,
+    set_property_bool = function(k, v)
+        if k == 'pause' then paused = v
+        else assert(k == 'user-data/murmuration-programmes') enabled = v end
+    end,
+    add_forced_key_binding = function(k, _, f) assert(k == 'TAB') choose = f end,
+    commandv = function(cmd, v) assert(cmd == 'quit') code = v end,
+    osd_message = function(text) help = text end,
+}
+local entries = {
+    {name='ridge', title='Ridge', code=81},
+    {name='water', title='Water', code=82},
+}
+package.loaded['mp.utils'] = {parse_json = function() return entries end}
+package.loaded['mp.input'] = {}
+dofile(arg[1])
+assert(not choose and not enabled)
+package.loaded['mp.input'].select = function(opts) box = opts end
+local list = entries
+for _, invalid in ipairs({false, 8, {}, {list[2]}, {list[1], 'water'},
+                          {list[1], {name='water', title='Water', code=127}}}) do
+    entries = invalid
+    dofile(arg[1])
+    assert(not choose and not enabled)
+end
+entries = list
+dofile(arg[1])
+assert(enabled and choose)
+choose()
+assert(paused and box.default_item == 2 and help == '')
+assert(box.items[1] == 'Ridge' and box.items[2] == 'Water')
+box.closed()
+assert(not paused and not code)
+choose()
+box.submit(2)
+box.closed()
+assert(not paused and not code)
+paused = true
+choose()
+box.closed()
+assert(paused and not code)
+paused = false
+choose()
+box.submit(1)
+box.closed()
+assert(paused and code == 81)
+"""
+        subprocess.run(
+            ["lua", "-", kit.HERE / "review_programmes.lua"],
+            env={"PATH": os.defpath, "MURMURATION_PROGRAMME": "water"},
+            text=True,
+            input=script,
+            check=True,
+            timeout=5,
+        )
+
     def last_inputs(self):
         inputs = []
         for name in ("Moving", "Shore"):
@@ -222,6 +354,10 @@ class SelectionKit(unittest.TestCase):
         )
         self.assertIn("White ribbon", (home / "Read me.txt").read_text())
         self.assertFalse((home / "water").exists())
+        self.assertFalse(
+            (home / "Tools/studies/fjord/trial/review_programmes.lua").exists()
+        )
+        self.assertNotIn("Tab", (home / "Read me.txt").read_text())
         (source / "scenes/divide.json").write_bytes(
             (source / "scenes/over-the-valley.json").read_bytes()
         )

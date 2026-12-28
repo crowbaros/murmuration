@@ -410,13 +410,19 @@ For a small kit with just **The Last Bird** and Studio, use only `--last`. Give 
 
 For just the sound comparison and Studio, supply only `--passage "$RUN/Passage"`. Start with `./Review passage`. Press **5**, **M** and **Space** for the wings, then **R** and **1** for the full Flight mix.
 
-Move the whole folder together. The kit opens the first included programme in the order above. Use `./Review --help` to see the choices, `./Review evening` for the four long films or `./Studio/Studio` to start with a live visit. Playback needs mpv with Lua support, ffprobe, Python and GNU `sha256sum`. Press **?** for the keys or **I** for minutes, seconds and frames at 30 fps. Try **P**, **W**, **W**, **C**, **Ctrl+T** in After rain. **Watch from** should open nine seconds into the clearing, with four hours of weather and the moving camera. Press **↑** for the next frame. Choose **Save scene…** to [share the time](../../../studio/README.md#share-an-opening) with the opening. Choose **Open paused**, then tap `.` to advance a frame or press **Space** to fly on. **Esc** returns to Studio. Close that window to go back to the paused film.
+Move the whole folder together. The kit opens the first included programme in the order above. Use `./Review --help` to see the choices, `./Review evening` for the four long films or `./Studio/Studio` to start with a live visit. Playback needs mpv with Lua support, ffprobe, Python and GNU `sha256sum`. Press **?** for the keys or **I** for minutes, seconds and frames at 30 fps.
+
+With two or more programmes and an mpv build with `mp.input.select`, press **Tab** to choose a film. Use **↑** or **↓**, or type part of the name, then press **Enter**. The next programme opens paused with sound off. Press **Esc** or choose the current film to keep your camera, time, loop and sound. If the film was playing, it resumes. If **Tab** is missing from **?**, use `./Review` with a name from `./Review --help`.
+
+Try **P**, **W**, **W**, **C**, **Ctrl+T** in After rain. **Watch from** should open nine seconds into the clearing, with four hours of weather and the moving camera. Press **↑** for the next frame. Choose **Save scene…** to [share the time](../../../studio/README.md#share-an-opening) with the opening. Choose **Open paused**, then tap `.` to advance a frame or press **Space** to fly on. **Esc** returns to Studio. Close that window to go back to the paused film.
 
 To open the same wingbeat without the film, run `./Studio/Studio Studio/moments/after-rain.json`. The kit also includes marked scenes for Last light, The Stillness and the crossing at `17:40:09` in Long evening.
 
 The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For Water, Ridge, Ten flights, After rain, Light through the flock and The Passage, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
 
-On each launch the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
+On each launch and before switching films the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
+
+To [check the film list](check_programmes.py), run `python3 -BS check_programmes.py "$RUN/Fjord"` from this directory with a trusted multi-programme kit and an mpv build with `mp.input.select`. The check uses private playback with no display or audio output. It compares the decoded picture after cancelling, checks that playback can resume and opens every programme from its neighbour.
 
 ### How much the flock moves between pictures
 

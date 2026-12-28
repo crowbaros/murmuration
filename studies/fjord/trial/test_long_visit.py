@@ -19,7 +19,7 @@ class LongVisitTest(unittest.TestCase):
         # Exercise the actual bindings without needing the twenty-minute masters.
         script = """
 local keys, events, pos, paused, label = {}, {}, 0, false, ''
-local tracks = {}
+local tracks, programmes = {}, false
 for i, name in ipairs({'open-shore', 'open-moving', 'evening-shore', 'evening-moving'}) do
     tracks[i] = {id=i, type='video', ['external-filename']=name .. '.mp4'}
 end
@@ -28,7 +28,11 @@ local mp = {
         return ({duration=1200, ['time-pos']=pos})[key]
     end,
     get_property_native = function() return tracks end,
-    get_property_bool = function(key) assert(key == 'pause') return paused end,
+    get_property_bool = function(key, fallback)
+        if key == 'pause' then return paused end
+        assert(key == 'user-data/murmuration-programmes' and fallback == false)
+        return programmes or fallback
+    end,
     set_property_number = function(key) assert(key == 'vid') end,
     set_property_bool = function(key, flag) assert(key == 'pause') paused = flag end,
     commandv = function(action, time, mode)
@@ -57,7 +61,7 @@ package.loaded['mp.utils'] = {split_path=function(s) return '', s end}
 package.preload['mp.input'] = function() error('no console') end
 dofile(arg[1])
 events['file-loaded']()
-assert(not keys.j)
+assert(not keys.j and not label:find('Tab'))
 keys.g()
 assert(paused and math.abs(pos * 30 - 1709) < 0.001)
 assert(label:find('0:56:29') and label:find('spectacles off'))
@@ -77,6 +81,7 @@ assert(label:find('The Last Bird') and label:find('13:36:10'))
         self.run_viewer(
             """
 local box, hint
+programmes = true
 package.loaded['mp.input'] = {
     get = function(opts) box = opts end,
     set_log = function(lines) hint = lines[1] end,
@@ -84,6 +89,8 @@ package.loaded['mp.input'] = {
 }
 dofile(arg[1])
 events['file-loaded']()
+keys['?']()
+assert(label:find('Tab') and label:find('J go to time'))
 keys.s()
 keys.c()
 keys.j()

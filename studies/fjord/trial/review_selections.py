@@ -109,6 +109,8 @@ def launch(
         f"--title=The Fjord · {title}",
         f"--script={HERE / 'review_selections.lua'}",
     ]
+    if studio and os.environ.get("MURMURATION_PROGRAMMES"):
+        command.append(f"--script={HERE / 'review_programmes.lua'}")
     if first.mixes:
         # Without a seekable packet cache mpv can reset time-pos to zero
         # when enabling audio on the last picture, even with that picture held.

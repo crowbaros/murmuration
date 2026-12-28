@@ -188,6 +188,9 @@ mp.register_event('file-loaded', function()
         mp.commandv('quit', 1)
         return
     end
+    if mp.get_property_bool('user-data/murmuration-programmes', false) then
+        keys = keys .. '\nTab  ·  Choose a film'
+    end
     mp.add_forced_key_binding('?', 'help', function() mp.osd_message(keys, 6) end)
     mp.osd_message(keys, 3)
 end)

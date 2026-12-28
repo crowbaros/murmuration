@@ -1,6 +1,8 @@
 """Keep full Fjord recordings, their two-camera viewers and Studio together."""
 
 import argparse
+import json
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -140,16 +142,25 @@ case "$1" in
   @PROGRAMMES@) choice=$1 ;;
   *) usage >&2; exit 2 ;;
 esac
-(cd "$base" && sha256sum --quiet --check --strict SHA256SUMS)
-(cd "$base/$choice" && sha256sum --quiet --check --strict SHA256SUMS)
 tools="$base/Tools/studies/fjord/trial"
 studio="$base/Studio/Studio"
-case "$choice" in
-  evening) exec sh "$tools/review_visit" "$base/evening" --studio "$studio" ;;
-  weather|light|last|passage|water|ridge) set -- "--$choice" ;;
-  ten) set -- ;;
-esac
-exec python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio"
+export MURMURATION_PROGRAMMES=@MENU@
+while :; do
+  (cd "$base" && sha256sum --quiet --check --strict SHA256SUMS)
+  (cd "$base/$choice" && sha256sum --quiet --check --strict SHA256SUMS)
+  export MURMURATION_PROGRAMME="$choice"
+  status=0
+  if [ "$choice" = evening ]; then
+    sh "$tools/review_visit" "$base/evening" --studio "$studio" || status=$?
+  else
+    if [ "$choice" = ten ]; then set --; else set -- "--$choice"; fi
+    python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio" || status=$?
+  fi
+  case "$status" in
+@SWITCHES@    *) exit "$status" ;;
+  esac
+  [ "$choice" != "$MURMURATION_PROGRAMME" ] || exit "$status"
+done
 """
 
 
@@ -257,6 +268,21 @@ def add_viewers(output, choices):
             copy(HERE.parents[2] / "studio", helpers, f"{name}.py")
 
     notes = HELP
+    # mpv can return a small selection code on quit. Never take a command
+    # or a recording path from a film, scene, console entry or the caller.
+    menu = []
+    if len(choices) > 1:
+        copy(HERE, tools, "review_programmes.lua")
+        for code, key in enumerate(choices, 81):
+            title = GUIDES[key].splitlines()[0]
+            if key in GALLERIES:
+                title = f"{key.title()} · {title.split(' · ')[-1]}"
+            menu.append({"name": key, "title": title, "code": code})
+        notes += (
+            "If Tab appears in the help, press it to choose another film.\n"
+            "Use the arrows or type a name, then press Enter. Esc returns\n"
+            "to this film. The next film opens paused with sound off.\n\n"
+        )
     for key in choices:
         notes += f"  ./Review {key}\n\n{GUIDES[key]}\n\n"
     if any(key in choices for key in ("weather", "ten", *GALLERIES)):
@@ -268,9 +294,15 @@ def add_viewers(output, choices):
         )
     (output / "Read me.txt").write_text(notes + REQUIREMENTS)
     start = output / "Review"
+    switches = "".join(
+        f"    {item['code']}) choice={item['name']} ;;\n" for item in menu
+    )
     start.write_text(
-        START.replace("@DEFAULT@", choices[0]).replace(
-            "@PROGRAMMES@", "|".join(choices)
+        START.replace("@DEFAULT@", choices[0])
+        .replace("@PROGRAMMES@", "|".join(choices))
+        .replace("@SWITCHES@", switches)
+        .replace(
+            "@MENU@", shlex.quote(json.dumps(menu, ensure_ascii=False) if menu else "")
         )
     )
     return start

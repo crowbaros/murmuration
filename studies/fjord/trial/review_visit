@@ -29,7 +29,11 @@ for name in open-shore open-moving evening-shore evening-moving; do
         exit 1
     fi
 done
-exec mpv --no-config --no-load-scripts --no-autoload-files --no-audio --no-sub \
+set --
+if [ -n "${MURMURATION_REVIEW_STUDIO:-}" ] && [ -n "${MURMURATION_PROGRAMMES:-}" ]; then
+    set -- "--script=$here/review_programmes.lua"
+fi
+exec mpv "$@" --no-config --no-load-scripts --no-autoload-files --no-audio --no-sub \
     --pause --keep-open=yes --no-osc --vid=1 --title="The Fjord" \
     --script="$here/review_visit.lua" \
     --external-file="$films/open-moving.mp4" \
