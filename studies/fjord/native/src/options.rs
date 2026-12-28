@@ -203,6 +203,11 @@ pub struct Options {
     pub dim: bool,
     #[arg(
         long,
+        help = "Soften the change in light during The Eclipse and The Passage"
+    )]
+    pub soft_light: bool,
+    #[arg(
+        long,
         default_value = "100",
         value_name = "PERCENT",
         help = "Limit the brightest SDR channel after composition (1–100)"
@@ -449,6 +454,10 @@ impl Options {
         ensure!(
             self.exclude.is_empty() || (self.task != Task::Inspect && self.bookmarks.is_none()),
             "--exclude needs playback or capture without study bookmarks"
+        );
+        ensure!(
+            !self.soft_light || (self.task != Task::Inspect && self.bookmarks.is_none()),
+            "--soft-light needs a flight without study bookmarks"
         );
         ensure!(
             self.highlights.full()
@@ -770,6 +779,7 @@ mod tests {
             "--follow-power",
             "--ignore-pointer-motion",
             "--hold-shot",
+            "--soft-light",
         ] {
             assert!(
                 info["options"]

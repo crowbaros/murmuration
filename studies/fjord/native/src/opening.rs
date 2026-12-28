@@ -47,6 +47,8 @@ pub struct Opening {
     dim: bool,
     #[serde(default, skip_serializing_if = "Highlights::full")]
     highlights: Highlights,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    soft_light: bool,
 }
 
 // Only an omitted key selects the original materials. Reject null and
@@ -58,10 +60,12 @@ fn read_season<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Seas
         .map_err(serde::de::Error::custom)
 }
 
-fn flight(framed: bool, limited: bool, seasonal: bool) -> &'static str {
-    static DIGESTS: [OnceLock<String>; 8] = [const { OnceLock::new() }; 8];
-    let digest =
-        &DIGESTS[usize::from(framed) + 2 * usize::from(limited) + 4 * usize::from(seasonal)];
+fn flight(framed: bool, limited: bool, seasonal: bool, soft_light: bool) -> &'static str {
+    static DIGESTS: [OnceLock<String>; 16] = [const { OnceLock::new() }; 16];
+    let digest = &DIGESTS[usize::from(framed)
+        + 2 * usize::from(limited)
+        + 4 * usize::from(seasonal)
+        + 8 * usize::from(soft_light)];
     digest.get_or_init(|| {
         let mut hash = Sha256::new();
         hash.update(bookmark::scene());
@@ -84,6 +88,9 @@ fn flight(framed: bool, limited: bool, seasonal: bool) -> &'static str {
             for bytes in fjord::frame::SHADERS.iter().filter_map(|s| s.seasonal) {
                 hash.update(bytes);
             }
+        }
+        if soft_light {
+            hash.update(include_bytes!("soft_light.rs"));
         }
         format!("{:x}", hash.finalize())
     })
@@ -114,6 +121,7 @@ impl Opening {
                 options.framing.is_some(),
                 !options.highlights.full(),
                 options.season.is_some(),
+                options.soft_light,
             )
             .into(),
             seed: options.seed,
@@ -131,6 +139,7 @@ impl Opening {
             exclude,
             dim: options.dim,
             highlights: options.highlights,
+            soft_light: options.soft_light,
         })
     }
 
@@ -147,7 +156,8 @@ impl Opening {
                 == flight(
                     entry.framing.is_some(),
                     !entry.highlights.full(),
-                    entry.season.is_some()
+                    entry.season.is_some(),
+                    entry.soft_light
                 ),
             "scene requires another flight build"
         );
@@ -190,6 +200,7 @@ impl Opening {
         options.exclude.dedup();
         options.dim |= self.dim;
         options.highlights = options.highlights.min(self.highlights);
+        options.soft_light |= self.soft_light;
         Ok(())
     }
 }
@@ -200,6 +211,20 @@ mod tests {
     use crate::{flight::Flight, world::World};
     use clap::Parser;
     use serde_json::json;
+
+    #[test]
+    fn each_combination_of_view_and_light_options_identifies_its_own_flight() {
+        let mut seen = std::collections::HashSet::new();
+        for framed in [false, true] {
+            for limited in [false, true] {
+                for seasonal in [false, true] {
+                    for soft in [false, true] {
+                        assert!(seen.insert(flight(framed, limited, seasonal, soft)));
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_season_travels_without_a_location_or_a_local_weather_record() {
@@ -524,11 +549,11 @@ mod tests {
         let saved = Opening::new(&options, "pack", &schedule).unwrap();
         let original = serde_json::to_value(saved).unwrap();
         assert_eq!(original["framing"], json!([150, 25, 25]));
-        assert_ne!(original["flight"], flight(false, false, false));
+        assert_ne!(original["flight"], flight(false, false, false, false));
         let decode = |v| Opening::decode(&serde_json::to_vec(&v).unwrap(), "pack");
         for (key, value) in [
             ("locked", json!(false)),
-            ("flight", json!(flight(false, false, false))),
+            ("flight", json!(flight(false, false, false, false))),
             ("framing", json!([150, 25])),
             ("framing", json!([150.2, 25, 25])),
             ("framing", json!([150, 101, 25])),

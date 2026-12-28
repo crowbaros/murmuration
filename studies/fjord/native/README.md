@@ -172,6 +172,19 @@ Use [Studio’s viewfinder](../../../studio/README.md#frame-a-fixed-view) or giv
 
 At 960 × 540 the example selects the rectangle starting at (384, 162) from the upper left of 1920 × 1080 film. The player draws the foreground at the output resolution. Zoom can increase the cost of the shared background up to the [buffer limits](#capture-and-measure). The position follows resizes and applies to the entire panorama before [panel selection](#compose). The crop can exclude a bird or part of a formation. **C** releases the frame when the camera moves and restores it on return. Gentle keeps the view fixed.
 
+### Soften light changes
+
+Add `--soft-light` to spread the shadow of The Eclipse over the slow gathering of the flock. At full cover the shadow is just as deep. In daylight less light reaches the wings, mist and water as the corridor opens in The Passage. Try each flight with and without the option.
+
+```sh
+./fjord watch --cue eclipse --weather fair --flock 2048 --soft-light
+./fjord watch --cue passage --weather clearing --flock 2048 --locked --soft-light
+```
+
+The [lighting adjustment](src/soft_light.rs) gives four fifths of the eclipse shadow to the wide spiral and one fifth to the short crossing of the disc. In The Passage the shade changes over the full crossing and the daylight shaft has half its usual strength. The effect fades through twilight, leaving the moonlit glints intact. The flock, camera and ordinary sky keep their timing. Wings can still cross bright parts of the sky. This setting gives no guarantee about flashes or the brightness of a display.
+
+The option works for scheduled and directed flight, standalone idle previews, captures and shared scenes. It leaves the desktop protocol and study bookmarks alone. On replay either a saved `soft_light` choice or the local option enables it. With the option off, the field is absent and existing scenes keep their flight digest. You can set the [highlight limit](#limit-highlights) independently.
+
 ### Limit highlights
 
 Use [Studio’s slider](../../../studio/README.md#limit-highlights) or add `--highlights PERCENT` to `watch`, `still`, `record` or `scene`. Choose a whole number from 1 to 100. The default 100 leaves the picture unchanged. **D** still toggles the separate `--dim` setting for the whole picture.

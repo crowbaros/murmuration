@@ -20,6 +20,7 @@ mod retake;
 mod season;
 mod shutter;
 mod sky;
+mod soft_light;
 mod speed;
 mod survey;
 mod timing;

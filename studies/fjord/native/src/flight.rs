@@ -14,6 +14,7 @@ pub struct Flight {
     speed: Speed,
     speed_limit: Speed,
     calendar: bool,
+    soft_light: bool,
     landscape: Option<crate::landscape::Landscape>,
     framing: Option<crate::framing::Framing>,
     pub crop: crate::crop::Crop,
@@ -94,6 +95,7 @@ impl Flight {
             speed: options.speed,
             speed_limit: options.speed,
             calendar,
+            soft_light: options.soft_light,
             landscape: options.season.map(|season| {
                 crate::landscape::Landscape::new(season, world.southern_sky(), moment)
             }),
@@ -194,6 +196,9 @@ impl Flight {
 
     pub fn scene(&mut self, world: &World, request: &Shot) -> Result<Scene> {
         let mut scene = world.scene_with_weather(request, self.weather)?;
+        if self.soft_light {
+            crate::soft_light::apply(&mut scene);
+        }
         if let Some(landscape) = &mut self.landscape {
             landscape.apply(request, &mut scene);
         }

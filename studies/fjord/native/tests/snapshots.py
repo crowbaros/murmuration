@@ -59,8 +59,22 @@ def exercise(binary, pack, root, env):
         assert header == b"P6" and maximum == b"255"
         return rgb
 
+    calendar = (
+        "--moment",
+        "5376900",
+        "--sky",
+        "local",
+        "--flock",
+        "1024",
+        "--weather",
+        "fair",
+        "--natural",
+        "--highlights",
+        "61",
+    )
+
     @contextmanager
-    def watch(*args, paused=True, quiet=False):
+    def watch(*args, paused=True, quiet=False, opening=calendar):
         log = root / "player.log"
         with log.open("w") as reports, tempfile.TemporaryFile() as image:
             player = subprocess.Popen(
@@ -71,17 +85,7 @@ def exercise(binary, pack, root, env):
                     pack,
                     "--ready" if quiet else "--stats",
                     *(["--paused"] if paused else []),
-                    "--moment",
-                    "5376900",
-                    "--sky",
-                    "local",
-                    "--flock",
-                    "1024",
-                    "--weather",
-                    "fair",
-                    "--natural",
-                    "--highlights",
-                    "61",
+                    *opening,
                     *args,
                 ],
                 env=env,
@@ -90,7 +94,8 @@ def exercise(binary, pack, root, env):
                 stdin=subprocess.PIPE,
             )
             try:
-                player.stdin.write(b"[62,-6]\n")
+                if opening == calendar:
+                    player.stdin.write(b"[62,-6]\n")
                 player.stdin.close()
 
                 def ready():
@@ -207,6 +212,43 @@ def exercise(binary, pack, root, env):
         assert decode(finish()) == source
         print("A snapshot matches the focused panorama panel, without private metadata")
     mirror = ("--snapshot", "--mirror", "--size", "1024x576", "--locked")
+
+    def check_light(cue, weather, *, saved):
+        # A local request and a saved choice must reach the same part of
+        # the render path as the still, on both sides of the mirror.
+        scene = root / f"{cue}.json"
+        original = ("--cue", cue, "--weather", weather, "--highlights", "61")
+        soft = ("--soft-light",)
+        settings = (*original, *soft) if saved else original
+        scene.write_bytes(command(binary, "scene", "--pack", pack, *settings))
+        sample = ("--at", "13")
+        still = (
+            binary,
+            "still",
+            "--pack",
+            pack,
+            *original,
+            *sample,
+            "--locked",
+            "--size",
+            "1024x576",
+        )
+        before, after = root / f"{cue}.png", root / f"{cue}-soft.png"
+        command(*still, "--output", before)
+        command(*still, *soft, "--output", after)
+        expected = decode(after.read_bytes())
+        assert expected != decode(before.read_bytes())
+        opening = ("--replay", scene, *sample, *(() if saved else soft))
+        with watch(*mirror, opening=opening) as (_, finish):
+            wait(lambda: pixels(left) == expected, "wrong light on the mirror")
+            bars = bytes(1024 * 96 * 3)
+            wait(lambda: pixels(right) == bars + expected + bars, "wrong second view")
+            assert decode(finish()) == expected
+            assert max(expected) <= 155
+        print(f"Softer light in {cue} matches both mirrors, F12 and the still")
+
+    check_light("eclipse", "fair", saved=False)
+    check_light("passage", "clearing", saved=True)
     with watch(*mirror, "--framing", "150,100,40") as (_, finish):
         wait(lambda: any(pixels(left)), "missing preset frame")
         expected = pixels(left)
