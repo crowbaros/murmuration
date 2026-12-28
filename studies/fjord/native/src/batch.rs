@@ -40,7 +40,7 @@ pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Re
 pub fn retake(mut shot: HeldShot) -> Result<()> {
     loop {
         // Release the renderer, decoded pack and output file before waiting.
-        eprintln!("shot-forward\nshot-ready");
+        eprintln!("shot-rewind\nshot-forward\nshot-ready");
         if !crate::retake::next(&mut shot.options, io::stdin().lock())? {
             return Ok(());
         }

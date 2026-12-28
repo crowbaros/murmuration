@@ -7,6 +7,7 @@ use fjord::{
     world::{Scene, World},
 };
 
+#[derive(Clone)]
 pub struct Pose {
     birds: fjord::flock::pause::Pose,
     rolls: Vec<Roll>,

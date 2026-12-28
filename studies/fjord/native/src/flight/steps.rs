@@ -1,12 +1,12 @@
-//! Hold at most one world second of poses, only while stepping a paused flight.
-use super::Flight;
+//! Steer a hidden approach and step through a paused flight.
+use super::{Flight, rewind::Rewind};
 use crate::{
     live::{Bank, pause::Pose},
     mark::Mark,
     options::{Options, PAUSED_BACK_FRAMES, PAUSED_STEP_FPS, Task, epoch},
     world::{Scene, Shot, World},
 };
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use fjord::flock::{HZ, MAX_STEPS};
 use std::collections::VecDeque;
 
@@ -76,7 +76,7 @@ impl Flight {
                 ..self.shot.clone()
             };
             let first = world.scene_with_weather(&opening, self.weather)?;
-            if options.task != Task::Watch {
+            if options.task != Task::Watch && !options.hold_shot {
                 bank.start_at(first.air_time, options.stats);
                 return Ok(());
             }
@@ -87,8 +87,11 @@ impl Flight {
                 self.weather,
                 first,
                 end,
-                options.ready || options.stats,
-                &earlier,
+                Approach {
+                    report: options.ready || options.stats,
+                    earlier: &earlier,
+                    rewind: self.rewind.as_mut(),
+                },
             )?;
         }
         if !steps.past.is_empty() {
@@ -140,7 +143,18 @@ impl Flight {
                 ..self.shot.clone()
             };
             let end = world.scene_with_weather(&shot, self.weather)?.air_time;
-            steer_interval(bank, world, self.weather, first, end, report, &[])?;
+            steer_interval(
+                bank,
+                world,
+                self.weather,
+                first,
+                end,
+                Approach {
+                    report,
+                    earlier: &[],
+                    rewind: self.rewind.as_mut(),
+                },
+            )?;
         }
         self.shot.time = next;
         Ok(())
@@ -152,6 +166,12 @@ impl Flight {
     }
 }
 
+struct Approach<'a> {
+    report: bool,
+    earlier: &'a [f64],
+    rewind: Option<&'a mut Rewind>,
+}
+
 /// A live bank drops work beyond MAX_STEPS after a stall. Advance in short
 /// intervals on the original air clock so every wind sample survives.
 /// Keep the bank hidden to avoid building vertex streams on the way.
@@ -161,10 +181,18 @@ fn steer_interval(
     weather: Option<fjord::weather::WeatherSample>,
     mut first: Scene,
     end: f64,
-    report: bool,
-    earlier: &[f64],
+    approach: Approach<'_>,
 ) -> Result<VecDeque<Option<Pose>>> {
-    let start = first.air_time;
+    let Approach {
+        report,
+        earlier,
+        mut rewind,
+    } = approach;
+    let mut start = first.air_time;
+    if let Some(history) = &rewind {
+        start = history.resume(bank, start, end);
+        ensure!(start <= end, "earlier pose unavailable for this flight");
+    }
     let hz = f64::from(HZ);
     let steps = ((end - start) * hz).ceil() as u32;
     first.bank.fade = 1.;
@@ -195,6 +223,9 @@ fn steer_interval(
         }
         first.air_time = time;
         bank.expose(&mut first, world, weather, true)?;
+        if let Some(history) = &mut rewind {
+            history.remember(bank, time, end);
+        }
     }
     Ok(past)
 }

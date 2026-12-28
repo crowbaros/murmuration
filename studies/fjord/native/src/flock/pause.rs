@@ -2,6 +2,7 @@
 use super::{Bird, Flock, STAGGER_ABOVE};
 
 /// Both sides of the interpolation interval. This never leaves the process.
+#[derive(Clone)]
 pub struct Pose {
     previous: Vec<Bird>,
     current: Vec<Bird>,

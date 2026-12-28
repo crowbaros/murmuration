@@ -1,4 +1,4 @@
-//! One private pipe for views of the same flight, in order from launch.
+//! One private pipe for views of the same flight, timed from launch.
 use crate::{
     framing::Framing,
     mark::Mark,
@@ -52,6 +52,8 @@ struct View {
     seconds: Option<u32>,
     #[serde(default, deserialize_with = "Mark::read")]
     advance_to: Option<Mark>,
+    #[serde(default, deserialize_with = "Mark::read")]
+    rewind_to: Option<Mark>,
 }
 
 pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
@@ -67,11 +69,13 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
     let view: View =
         serde_json::from_slice(&line).map_err(|_| anyhow!("invalid request for a held shot"))?;
     ensure!(view.output.is_absolute(), "choose an absolute local path");
-    if let Some(mark) = view.advance_to {
-        ensure!(
-            mark.seconds > options.at,
-            "choose a later time for this flight"
-        );
+    let at = match (view.advance_to, view.rewind_to) {
+        (None, None) => None,
+        (Some(mark), None) if mark.seconds > options.at => Some(mark),
+        (None, Some(mark)) if mark.seconds < options.at => Some(mark),
+        _ => anyhow::bail!("choose one later advance or earlier rewind time"),
+    };
+    if let Some(mark) = at {
         if let Some(moment) = options.moment {
             mark.check(moment, options.sky.is_some())?;
         }
@@ -209,7 +213,39 @@ mod tests {
     }
 
     #[test]
-    fn later_views_match_separate_approaches_through_a_hold_and_a_front() {
+    fn rewind_takes_one_earlier_mark_on_the_same_flight() {
+        let request = |when: Value, later: bool| {
+            let mut body = view();
+            body["rewind_to"] = when;
+            if later {
+                body["advance_to"] = json!("0:02");
+            }
+            format!("{body}\n")
+        };
+        for when in [
+            json!("0:01.125"),
+            json!("0:01.126"),
+            json!("0:01:30"),
+            json!("20:00:01"),
+            json!("0:00.0001"),
+            json!(0),
+            json!(null),
+        ] {
+            let line = request(when, false);
+            assert!(next(&mut opening(), line.as_bytes()).is_err(), "{line}");
+        }
+        let line = request(json!("0:00:01"), true);
+        assert!(next(&mut opening(), line.as_bytes()).is_err());
+        let mut options = opening();
+        for (when, at) in [("0:01.124", 1.124), ("0:01:03", 1.1), ("0:00", 0.)] {
+            let line = request(json!(when), false);
+            assert!(next(&mut options, line.as_bytes()).unwrap());
+            assert_eq!(options.at, at);
+        }
+    }
+
+    #[test]
+    fn revisiting_a_frame_in_both_directions_matches_a_fresh_approach() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         for cue in [None, Some("still"), Some("narrows")] {
             let mut options = opening();
@@ -220,23 +256,44 @@ mod tests {
             let mut held = Flight::new(&options, &world, 8192).unwrap();
             let first = held.capture(&options, 0, 0);
             held.scene(&world, &first).unwrap();
-            for (i, when) in ["0:08:03", "0:09.1", "0:09:04", "0:19.5", "1:00", "1:56:01"]
-                .iter()
-                .enumerate()
+            for (i, (key, when)) in [
+                ("advance_to", "0:08:03"),
+                ("advance_to", "0:09.1"),
+                ("advance_to", "0:09:04"),
+                ("advance_to", "0:19.5"),
+                ("advance_to", "1:00"),
+                ("advance_to", "1:56:01"),
+                ("advance_to", "2:06.3"),
+                ("rewind_to", "2:06:08"),
+                ("rewind_to", "1:00.001"),
+                ("rewind_to", "0:59.999"),
+                ("advance_to", "2:06.3"),
+                ("rewind_to", "0:08:03"),
+                ("rewind_to", "0:08:02"),
+                ("advance_to", "0:19:15"),
+                ("rewind_to", "0:00"),
+                ("advance_to", "2:04.1"),
+                ("rewind_to", "1:55:01"),
+            ]
+            .into_iter()
+            .enumerate()
             {
                 let mut request = view();
-                request["advance_to"] = json!(when);
+                request[key] = json!(when);
                 if i % 2 == 1 {
                     request["locked"] = json!(false);
                     request.as_object_mut().unwrap().remove("framing");
                 }
-                if i == 5 {
+                if when == "1:55:01" {
                     request["seconds"] = json!(1);
                     request["output"] = json!("/clip.mp4");
                 }
                 assert!(next(&mut options, format!("{request}\n").as_bytes()).unwrap());
                 held.reframe(&options, &world, 8192).unwrap();
+                // Use the uninterrupted one-pass approach as a reference.
+                let hold = std::mem::take(&mut options.hold_shot);
                 let mut fresh = Flight::new(&options, &world, 8192).unwrap();
+                options.hold_shot = hold;
                 for frame in 0..options.frame_count() {
                     let a = held.capture(&options, frame, 0);
                     let b = fresh.capture(&options, frame, 0);
@@ -320,6 +377,20 @@ mod tests {
             assert_eq!(options.at, 244. / 30.);
             assert_eq!(options.speed.rate(), 0.25);
             assert!(options.dim && options.soft_light && !options.highlights.full());
+            flight.finish_stepping();
+            let mut earlier = view();
+            earlier["rewind_to"] = json!("0:08:03");
+            assert!(next(&mut options, format!("{earlier}\n").as_bytes()).unwrap());
+            flight.reframe(&options, &world, 8192).unwrap();
+            let shot = flight.capture(&options, 0, 0);
+            let rewound = flight.scene(&world, &shot).unwrap();
+            options.hold_shot = false;
+            let mut single = Flight::new(&options, &world, 8192).unwrap();
+            options.hold_shot = true;
+            let fresh = single.scene(&world, &shot).unwrap();
+            assert!(rewound.common == fresh.common);
+            assert_eq!(flight.instances(), single.instances());
+
             let mut request = view();
             request["size"] = json!("1280x720");
             request["seconds"] = json!(1);

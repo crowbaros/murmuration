@@ -1,3 +1,4 @@
+mod rewind;
 mod steps;
 
 use crate::{
@@ -25,6 +26,7 @@ pub struct Flight {
     bank: Option<crate::live::Bank>,
     arrival: Option<crate::world::Arrival>,
     steps: Option<steps::Steps>,
+    rewind: Option<rewind::Rewind>,
     mark_origin: Option<f64>,
     start: Instant,
     pub paused: bool,
@@ -114,6 +116,7 @@ impl Flight {
         let mut flight = Self {
             arrival,
             steps: None,
+            rewind: options.hold_shot.then(rewind::Rewind::default),
             mark_origin: options.snapshot_mark.then_some(options.at),
             detail: options.detail,
             shot,
@@ -137,7 +140,7 @@ impl Flight {
                 None => saved,
             },
         };
-        if options.from_launch && options.at > 0. {
+        if options.from_launch && (options.at > 0. || options.hold_shot) {
             flight.approach(world, options)?;
         }
         Ok(flight)
@@ -213,11 +216,14 @@ impl Flight {
         self.frame([self.shot.width, self.shot.height], time)
     }
 
-    /// A later view uses the same origin, including during The Stillness.
+    /// Every view uses the same origin, including during The Stillness.
     pub fn reframe(&mut self, options: &Options, world: &World, limit: u32) -> Result<()> {
         let next = self.shot.moment + options.at;
-        if next > self.shot.time {
+        if next != self.shot.time {
             self.steer_to(world, next, options.stats)?;
+        }
+        if !options.hold_shot {
+            self.rewind = None;
         }
         [self.shot.width, self.shot.height] = options.layout()?.size;
         self.shot.limit = limit;
@@ -336,6 +342,7 @@ impl Flight {
         // also change its history. A later pause cannot undo those changes.
         if !matches!(key, 'c' | 'd' | '↑' | '↓') {
             self.finish_stepping();
+            self.rewind = None;
         }
         if let (Some(before), Some(world)) = (before, &mut self.cycle) {
             // A change of direction can enter or leave The Stillness. Compare

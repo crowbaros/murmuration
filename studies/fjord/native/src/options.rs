@@ -215,7 +215,7 @@ pub struct Options {
         long,
         requires = "from_launch",
         conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
-        help = "Keep a still or marked F12 frame for new views or later frames on a private stdin pipe"
+        help = "Keep a still or marked F12 frame for new views or times on a private stdin pipe"
     )]
     pub hold_shot: bool,
     #[arg(long, default_value_t = 9801)]
@@ -474,6 +474,7 @@ impl Options {
             "max_lead_seconds": MAX_LEAD_SECONDS as u32,
             "watch_from_launch": true,
             "held_advance": true,
+            "held_rewind": true,
             "held_snapshot": true,
             "paused_step_fps": PAUSED_STEP_FPS,
             "paused_back_frames": PAUSED_BACK_FRAMES,
@@ -1320,6 +1321,7 @@ mod tests {
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
         assert_eq!(Options::studio_info()["paused_step_fps"], 30);
         assert_eq!(Options::studio_info()["paused_back_frames"], 30);
+        assert_eq!(Options::studio_info()["held_rewind"], true);
     }
 
     #[test]
