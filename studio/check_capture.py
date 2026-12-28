@@ -664,7 +664,8 @@ def check_stillness(player, pack, root):
     stride = 1024 * 576 * 4
     for fixed in (False, True):
         scene = Scene(spectacles="The Stillness", weather="Cycle", weather_minute=240, fixed=fixed)
-        samples = ",".join(str(frame / 30) for frame in (0, 241, 242, 243, 244))
+        timeline = (0, 241, 242, 243, 244)
+        samples = ",".join(str(frame / 30) for frame in timeline)
         film = ["record", *scene.arguments(), "--size", size, "--sample-at", samples]
         raw = subprocess.check_output(command(player, pack, film), timeout=120)
         assert len(raw) == 5 * stride
@@ -672,7 +673,26 @@ def check_stillness(player, pack, root):
         still = scene.still(path, 8.1, size=size)
         subprocess.run(command(player, pack, still), capture_output=True, check=True, timeout=120)
         assert pixels(path) == raw[3 * stride : 4 * stride], f"frame 243, fixed={fixed}"
-    print("Both cameras match frame 243 as the flock settles into The Stillness")
+        # Approach the pause from both directions on one held flight. A
+        # reused plan must never stand in for the next exposure's steering.
+        frames = (244, 241, 242, 243)
+        held = [root / f"held-{fixed}-{index}.png" for index in frames]
+        opening = [*scene.still(held[0], frames[0] / 30, size=size), "--hold-shot"]
+        requests = scene.retake(held[1], size, rewind_to=frames[1] / 30)
+        for target, frame in zip(held[2:], frames[2:], strict=True):
+            requests += scene.retake(target, size, advance_to=frame / 30)
+        result = subprocess.run(
+            command(player, pack, opening),
+            input=requests,
+            capture_output=True,
+            check=True,
+            timeout=120,
+        )
+        assert result.stderr.splitlines().count(b"shot-ready") == len(frames)
+        for target, frame in zip(held, frames, strict=True):
+            start = timeline.index(frame) * stride
+            assert pixels(target) == raw[start : start + stride], (frame, fixed)
+    print("Both cameras match frames 241–244 while stepping through The Stillness")
 
 
 def check_changing(player, pack, root):
