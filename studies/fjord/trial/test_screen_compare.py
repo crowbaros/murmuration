@@ -167,6 +167,50 @@ class Compare(unittest.TestCase):
             before, {f: sha(f) for f in self.root.rglob("*") if f.is_file()}
         )
 
+    def test_gap_report_uses_presentations_and_keeps_only_the_first_longest_hold(self):
+        self.flight(self.b, offset=8)
+        report = self.offline(
+            "screen_report", self.a, self.b, "--gap-ms", "50", "--hitches"
+        )
+        self.assertIn("World gap above 50 ms", report)
+        self.assertIn("first common presentation", report)
+        # The first screen holds 1.18 through four discards. At 1.25
+        # the second screen moves 70 ms ahead, until 1.28 on the first.
+        self.assertRegex(
+            report, r"(?m)^\s*1\s+0\.302\s+1\s+1\s+30\.000\s+1\.250000\s+30\.000$"
+        )
+        self.assertRegex(
+            report, r"(?m)^\s*2\s+0\.302\s+1\s+1\s+30\.000\s+1\.250000\s+30\.000$"
+        )
+        self.assertIn("Hitches · end time", report)
+        self.assertNotIn("Longest hold", self.offline("screen_report", self.a))
+        text = self.offline("screen_compare", self.a, self.b, "--gap-ms", "50")
+        self.assertRegex(text, r"Longest hold \(ms\)\s+30\.000\s+30\.000")
+        self.assertRegex(text, r"Starts at \(s\)\s+1\.250000\s+1\.250000")
+        no_gap = self.offline("screen_report", self.a, "--gap-ms", "70")
+        self.assertRegex(no_gap, r"(?m)^\s*1\s+0\.000\s+0\s+0\s+0\.000\s+—\s+0\.000$")
+
+    def test_a_gap_needs_two_panels_and_a_nonnegative_finite_threshold(self):
+        for tool, visits in [
+            ("screen_report", [self.a]),
+            ("screen_compare", [self.a, self.b]),
+        ]:
+            for bad in ("-1", "inf", "nan"):
+                error = self.offline(tool, *visits, "--gap-ms", bad, success=False)
+                self.assertIn("finite", error)
+        self.change(
+            ["modes"],
+            [
+                {
+                    "current_mode": {"width": 1920, "height": 1080, "refresh": 60000},
+                    "scale": 1,
+                }
+            ],
+        )
+        self.change(["targets_ms"], [[1000 / 60]])
+        error = self.offline("screen_report", self.b, "--gap-ms", "8", success=False)
+        self.assertIn("two screens", error)
+
     def test_setup_checks_never_count_as_sustained_visits(self):
         self.flight(self.b, length="five")
         third = self.root / "long"

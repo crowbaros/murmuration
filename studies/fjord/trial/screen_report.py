@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from builds import sha
-from screen_compare import Mismatch, measure, read_visit
+from screen_compare import Mismatch, gap_option, gap_table, measure, read_visit
 from screen_visit import LENGTHS, OPENING
 
 
@@ -87,7 +87,7 @@ def screen_lines(index, rows):
     )
 
 
-def report(player, pack, visits, *, hitches=False):
+def report(player, pack, visits, *, hitches=False, gap_ms=None):
     pair = sha(player), sha(pack)
     seen = set()
     lengths = Counter()
@@ -110,7 +110,7 @@ def report(player, pack, visits, *, hitches=False):
         seen.add(identity)
         lengths[labels["length"]] += 1
         log = []
-        panels, gap, cost, battery = measure(folder, meta, hitches=log)
+        panels, gap, cost, battery = measure(folder, meta, hitches=log, gap_ms=gap_ms)
         screens.append(panels)
         gaps.extend(gap)
         costs.append(cost)
@@ -163,6 +163,23 @@ def report(player, pack, visits, *, hitches=False):
                 ("Max", "maximum_ms", 3),
             )
         )
+        if gap_ms is not None:
+            title, note, rows = gap_table(gaps)
+            lines.extend(["\n" + title, note])
+            lines.extend(
+                table(
+                    [
+                        "Visit",
+                        "Apart %",
+                        "Holds",
+                        ">16 ms",
+                        "Longest hold (ms)",
+                        "Starts at (s)",
+                        "Unchanged (ms)",
+                    ],
+                    [[i, *row] for i, row in enumerate(rows, 1)],
+                )
+            )
     lines.append("\nPlayer")
     lines.extend(
         measurements(
@@ -215,9 +232,18 @@ if __name__ == "__main__":
     parser.add_argument(
         "--hitches", action="store_true", help="list each gap over two budgets"
     )
+    gap_option(parser)
     args = parser.parse_args()
     try:
-        print(report(args.player, args.pack, args.visits, hitches=args.hitches))
+        print(
+            report(
+                args.player,
+                args.pack,
+                args.visits,
+                hitches=args.hitches,
+                gap_ms=args.gap_ms,
+            )
+        )
     except Mismatch as problem:
         raise SystemExit(str(problem)) from None
     except (

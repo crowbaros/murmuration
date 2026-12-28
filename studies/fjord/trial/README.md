@@ -674,6 +674,20 @@ Read across each screen’s row for the fraction of intervals outside the allowa
 
 Add `--hitches` for each interval longer than two frame budgets. **End (s)** gives the time of the new picture on the world clock, in seconds from the measured opening. Compare the same part of the flight across runs. A high score can still hide a visible pause. Only a viewing can establish whether the join and the birds look right.
 
+#### Time a split across screens
+
+Use `--gap-ms` on a visit, a series of visits or either comparison. For example, to study a gap of more than eight milliseconds on two or more screens, use
+
+```sh
+./Check report "$RUN/a" "$RUN/b" --gap-ms 8 --hitches
+./Check compare "$RUN/eco" "$RUN/balanced" --gap-ms 8
+./Check compare --crossings "$RUN/pair" "$RUN/second" --gap-ms 8
+```
+
+A **hold** begins when the earliest and latest world times on display differ by more than the chosen threshold. A new picture can keep the hold going. It ends when the gap falls to the threshold or below, or when common coverage ends. A discarded picture leaves the previous one on screen. Use `--gap-ms 0` to count every disagreement.
+
+**Apart %** gives the share of common presentation time in holds. **>16 ms** counts holds lasting longer than 16 milliseconds of real time. **Starts at** locates the first longest hold in seconds from the first common presentation after warmup. A dash means there were no holds. That clock can differ from the world time in the hitch list. **Unchanged** gives the longest time above the threshold while no panel changed its picture. It can fall outside the longest hold or well away from the measured bird crossing. These thresholds are useful for comparison. Check the join by eye on physical screens.
+
 #### Compare two screen visits
 
 Compare the visit folders in the order you ran them. The [comparison](screen_compare.py) works offline. It checks the actual player and pack against both visits, reads the original logs and prints one column per visit. It leaves the folders alone. In a review copy run

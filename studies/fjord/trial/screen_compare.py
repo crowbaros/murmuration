@@ -26,6 +26,43 @@ class Mismatch(ValueError):
     """A comparison the operator can correct, without naming local files."""
 
 
+def gap_option(parser):
+    def threshold(text):
+        value = float(text)
+        if not math.isfinite(value) or value < 0:
+            raise argparse.ArgumentTypeError("choose a finite, nonnegative gap in ms")
+        return value
+
+    parser.add_argument(
+        "--gap-ms",
+        type=threshold,
+        help="measure how long screen times differ by more than this many ms",
+    )
+
+
+def gap_table(gaps):
+    """Share the same numbers between a series of visits and a comparison."""
+    holds = [row["gaps"] for row in gaps]
+    threshold = str(holds[0]["threshold_ms"]).removesuffix(".0")
+    title = f"World gap above {threshold} ms"
+    note = (
+        "Start times count from the first common presentation. Ties use the first hold.\n"
+        "Unchanged is the longest time above the threshold without a new picture."
+    )
+    rows = [
+        [
+            f"{h['apart_pct']:.3f}",
+            str(h["holds"]),
+            str(h["over_16ms"]),
+            f"{h['longest_ms']:.3f}",
+            "—" if h["longest_start_s"] is None else f"{h['longest_start_s']:.6f}",
+            f"{h['longest_picture_ms']:.3f}",
+        ]
+        for h in holds
+    ]
+    return title, note, rows
+
+
 class Columns:
     def __init__(self, title):
         self.lines = [title]
@@ -40,6 +77,20 @@ class Columns:
                 label,
                 *(f"{r[key]:.{digits}f}" if key in r else "unavailable" for r in data),
             )
+
+    def holds(self, gaps):
+        title, note, rows = gap_table(gaps)
+        self.lines.extend(["\n" + title, note])
+        labels = (
+            "Time apart (%)",
+            "Holds",
+            "Holds over 16 ms",
+            "Longest hold (ms)",
+            "Starts at (s)",
+            "Unchanged (ms)",
+        )
+        for label, values in zip(labels, zip(*rows, strict=True), strict=True):
+            self.line(label, *values)
 
 
 def read_visit(root, pair):
@@ -95,12 +146,14 @@ def read_visit(root, pair):
     return folder, meta, settings
 
 
-def measure(folder, meta, *, hitches=None):
+def measure(folder, meta, *, hitches=None, gap_ms=None):
     # Recompute from submissions, presentation feedback and numerical samples.
     if hitches is None:
         hitches = []
     gaps, movements = [], []
-    screens = list(panels(folder, meta, hitches, movements, gaps))
+    if gap_ms is not None and len(meta["modes"]) < 2:
+        raise Mismatch("Choose at least two screens to measure a world gap.")
+    screens = list(panels(folder, meta, hitches, movements, gaps, gap_ms=gap_ms))
     for row, motion in zip(screens, movements, strict=True):
         verify_window(row, meta["seconds"])
         for key in ("world_s_per_s", "uneven_steps", "error_p99_ms"):
@@ -122,7 +175,7 @@ def measure(folder, meta, *, hitches=None):
     return screens, gaps, costs, battery
 
 
-def compare(player, pack, first, second):
+def compare(player, pack, first, second, *, gap_ms=None):
     pair = sha(player), sha(pack)
     a, left, original = read_visit(first, pair)
     b, right, other = read_visit(second, pair)
@@ -139,7 +192,7 @@ def compare(player, pack, first, second):
         raise Mismatch("Change only one setting at a time or compare two repeats.")
 
     screens, gaps, costs, batteries = zip(
-        measure(a, left), measure(b, right), strict=True
+        measure(a, left, gap_ms=gap_ms), measure(b, right, gap_ms=gap_ms), strict=True
     )
     title = changes[0] if changes else "Repeat"
     table = Columns(
@@ -191,6 +244,9 @@ def compare(player, pack, first, second):
                 ("Largest world gap (ms)", "maximum_ms", 3),
             ],
         )
+        if gap_ms is not None:
+            table.holds([g[0] for g in gaps])
+            table.lines.append("\nPlayer")
     table.numbers(
         costs,
         [("CPU (mean cores)", "average_cores", 4), ("Peak RSS (MiB)", "peak_mib", 2)],
@@ -248,7 +304,7 @@ def read_crossing(folder, pair):
     return trial
 
 
-def compare_crossings(player, pack, first, second):
+def compare_crossings(player, pack, first, second, *, gap_ms=None):
     from return_crossing import BIRD, CAP, SECONDS, WARMUP, analyse
 
     player, pack = player.resolve(), pack.resolve()
@@ -265,7 +321,11 @@ def compare_crossings(player, pack, first, second):
     # Only the supplied player can run. Ignore any earlier crossing.json
     # and reconstruct the centre directly from the two measured flights.
     results = [
-        analyse(SimpleNamespace(binary=player, pack=pack, output=folder), trial)
+        analyse(
+            SimpleNamespace(binary=player, pack=pack, output=folder),
+            trial,
+            gap_ms=gap_ms,
+        )
         for folder, trial in zip((first, second), trials, strict=True)
     ]
     if pair != (sha(player), sha(pack)):
@@ -283,6 +343,8 @@ def compare_crossings(player, pack, first, second):
             ("Largest world gap (ms)", "maximum_ms", 3),
         ],
     )
+    if gap_ms is not None:
+        table.holds([r["separation"] for r in results])
     for i, side in enumerate(("Left", "Right")):
         table.lines.append(f"\n{side} panel")
         readings = []
@@ -348,10 +410,13 @@ if __name__ == "__main__":
         action="store_true",
         help="compare two crossings and survey bird 1026 with the supplied player",
     )
+    gap_option(parser)
     args = parser.parse_args()
     try:
         report = compare_crossings if args.crossings else compare
-        print(report(args.player, args.pack, args.first, args.second))
+        print(
+            report(args.player, args.pack, args.first, args.second, gap_ms=args.gap_ms)
+        )
     except Mismatch as problem:
         raise SystemExit(str(problem)) from None
     except (

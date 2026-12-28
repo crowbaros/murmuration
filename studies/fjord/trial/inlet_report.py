@@ -182,7 +182,7 @@ def motion(track, hz):
     }
 
 
-def panels(folder, meta, hitches, movements, gaps):
+def panels(folder, meta, hitches, movements, gaps, *, gap_ms=None):
     flight = meta["flight"]
     cap = int(flight[flight.index("--fps") + 1])
     modes = meta["modes"]
@@ -199,7 +199,7 @@ def panels(folder, meta, hitches, movements, gaps):
             {
                 "visit": folder.name,
                 "panels": len(modes),
-                **separation(*tracks),
+                **separation(*tracks, threshold_ms=gap_ms),
             }
         )
     for index, (mode, window) in enumerate(zip(modes, measured, strict=True)):

@@ -302,7 +302,7 @@ def checked_modes(trial):
     return modes
 
 
-def analyse(args, trial, *, motion_folder=None):
+def analyse(args, trial, *, motion_folder=None, gap_ms=None):
     folder = args.output
     current = trial.get("current")
     modes = checked_modes(trial)
@@ -317,7 +317,7 @@ def analyse(args, trial, *, motion_folder=None):
         result.update(current=current, refresh=trial["refresh"])
     if len(tracks) == 1:
         return result
-    result["separation"] = separation(*tracks)
+    result["separation"] = separation(*tracks, threshold_ms=gap_ms)
     try:
         start = origin(rows(folder / "windows.csv"))
     except ValueError as error:

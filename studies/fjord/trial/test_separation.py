@@ -160,6 +160,20 @@ class PanelTime(unittest.TestCase):
             },
         )
 
+    def test_first_longest_hold_starts_on_the_common_presentation_clock(self):
+        a = [(2, 11), (12, 11.022), (17, 11.04), (20, 11.05), (32, 11.06)]
+        b = [(8, 11), (11, 11.010), (19, 11.04), (28, 11.05), (42, 11.06)]
+        # Common time starts at 8 ns. The clocks differ by over 8 ms
+        # from 11 to 19 and 20 to 28. The first run spans three poses.
+        gaps = separation(a, b, threshold_ms=8)["gaps"]
+        self.assertEqual(gaps["holds"], 2)
+        self.assertEqual(gaps["longest_ms"], 8e-6)
+        self.assertEqual(gaps["longest_start_s"], 3e-9)
+        self.assertEqual(gaps["longest_picture_ms"], 8e-6)
+        self.assertEqual(gaps["longest_picture"]["from_ns"], 20)
+        self.assertNotIn("gaps", separation(a, b))
+        self.assertIsNone(visible_gaps(a, a, threshold_ms=0)["longest_start_s"])
+
     def test_window_follows_first_panels_presentations_and_clips_the_hold(self):
         a = [(0, 1), (10, 1.02), (20, 1.04), (32, 1.06), (48, 1.08)]
         b = [(1, 1), (15, 1.02), (22, 1.06), (42, 1.08), (50, 1.1)]
@@ -210,6 +224,8 @@ class PanelTime(unittest.TestCase):
             (whole["holds"], whole["longest_ms"], whole["over_16ms"]), (1, 32, 1)
         )
         self.assertEqual(whole["longest_picture"]["from_ns"], 0)
+        self.assertEqual(whole["longest_picture_ms"], 16)
+        self.assertEqual(visible_gaps(a, a, threshold_ms=0)["longest_picture_ms"], 0)
         self.assertEqual(visible_gaps(a, a, threshold_ms=0)["apart_pct"], 0)
         for threshold in (-1, float("nan"), float("inf")):
             with self.assertRaises(ValueError):

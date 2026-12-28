@@ -78,7 +78,7 @@ class CompareCrossings(unittest.TestCase):
         (folder / "summary.json").write_text(json.dumps(trial))
         (folder / "crossing.json").write_text("earlier offline review")
 
-    def report(self, second=None, *, valid=True):
+    def report(self, second=None, *, valid=True, extra=()):
         def files():
             return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
 
@@ -93,6 +93,7 @@ class CompareCrossings(unittest.TestCase):
                 "--crossings",
                 self.first,
                 second or self.second,
+                *extra,
             ],
             check=False,
             env={"PATH": os.defpath},
@@ -123,6 +124,20 @@ class CompareCrossings(unittest.TestCase):
         self.assertRegex(report, r"Split \(ms\)\s+4\.000\s+2\.000")
         self.assertRegex(report, r"World s per second\s+1\.00000\s+1\.00000")
         self.assertIn("Widest split (px)", report)
+
+    def test_timing_holds_are_independent_of_the_bird_crossings(self):
+        report = self.report(extra=("--gap-ms", "8"))
+        self.assertIn("World gap above 8 ms", report)
+        self.assertRegex(report, r"Time apart \(%\)\s+19\.987\s+9\.992")
+        self.assertRegex(report, r"Holds\s+1198\s+1198")
+        self.assertRegex(report, r"Longest hold \(ms\)\s+4\.000\s+2\.000")
+        self.assertRegex(report, r"Starts at \(s\)\s+0\.016000\s+0\.018000")
+        self.assertRegex(report, r"Holds over 16 ms\s+0\s+0")
+        self.assertRegex(report, r"Unchanged \(ms\)\s+4\.000\s+2\.000")
+        none = self.report(extra=("--gap-ms", "20"))
+        self.assertRegex(none, r"Holds\s+0\s+0")
+        self.assertRegex(none, r"Starts at \(s\)\s+—\s+—")
+        self.assertNotIn("Longest hold", self.report())
 
     def test_skipped_ticks_keep_the_live_feedback_and_omit_only_the_projection(self):
         slow = self.root / "slow"

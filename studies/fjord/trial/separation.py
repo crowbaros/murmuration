@@ -132,7 +132,7 @@ def visible_gaps(*tracks, threshold_ms):
         raise ValueError("Choose a finite, nonnegative gap in milliseconds")
     total = apart = holds = sustained = 0
     consecutive = longest = maximum = 0
-    example = None
+    example = longest_start = None
     for length, *pictures in overlap(*tracks):
         total += length
         gap = spread_ms(pictures)
@@ -145,7 +145,10 @@ def visible_gaps(*tracks, threshold_ms):
         if consecutive <= 16_000_000 < consecutive + length:
             sustained += 1
         consecutive += length
-        longest = max(longest, consecutive)
+        if consecutive > longest:
+            longest = consecutive
+            # total is measured from the first common presentation.
+            longest_start = (total - consecutive) / 1e9
         if length > maximum:
             maximum = length
             start = max(p[0] for p in pictures)
@@ -163,11 +166,13 @@ def visible_gaps(*tracks, threshold_ms):
         "holds": holds,
         "over_16ms": sustained,
         "longest_ms": longest / 1e6,
+        "longest_start_s": longest_start,
+        "longest_picture_ms": maximum / 1e6,
         "longest_picture": example,
     }
 
 
-def separation(*tracks):
+def separation(*tracks, threshold_ms=None):
     holds = Counter()
     for length, *pictures in overlap(*tracks):
         holds[spread_ms(pictures)] += length
@@ -186,6 +191,8 @@ def separation(*tracks):
         for pct in (50, 95, 99):
             if elapsed * 100 >= pct * total:
                 result.setdefault(f"p{pct}_ms", gap)
+    if threshold_ms is not None:
+        result["gaps"] = visible_gaps(*tracks, threshold_ms=threshold_ms)
     return result
 
 
@@ -216,10 +223,7 @@ def from_trial(root, layout, *, bounds=None, threshold_ms=None):
     tracks = presented_tracks(root / layout, modes, data["warmup"], data["seconds"])
     if bounds is not None:
         tracks = world_window(*tracks, bounds=bounds)
-    result = separation(*tracks)
-    if threshold_ms is not None:
-        result["gaps"] = visible_gaps(*tracks, threshold_ms=threshold_ms)
-    return result
+    return separation(*tracks, threshold_ms=threshold_ms)
 
 
 def main():

@@ -41,9 +41,9 @@ Input ends it early. Choose physical or virtual and a new output directory.
 
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
   ./Check visit virtual OUTPUT [--length check|five|twenty]
-  ./Check report VISIT [VISIT ...] [--hitches]
-  ./Check compare FIRST SECOND
-  ./Check compare --crossings FIRST SECOND
+  ./Check report VISIT [VISIT ...] [--hitches] [--gap-ms MS]
+  ./Check compare FIRST SECOND [--gap-ms MS]
+  ./Check compare --crossings FIRST SECOND [--gap-ms MS]
   ./Check crossing physical OUTPUT
   ./Check crossing virtual OUTPUT
   ./Check replay OUTPUT [--strips | --motion NEW_FOLDER]
@@ -141,6 +141,16 @@ by less than half a frame or more than one and a half. Compare world
 seconds per second with the error between individual world steps and
 presentation intervals. For several screens, each gap is weighted by
 the time the pictures stayed up together.
+
+On two or more screens, add --gap-ms 8 to report or either compare
+command. A hold begins when the world times on display differ by more
+than eight milliseconds. It can span several changes of picture. The
+extra table gives the time spent apart, the number of holds, how many
+lasted over 16 ms and when the longest one started. Start times are in
+seconds from the first common presentation after warmup. Unchanged gives
+the longest time above the threshold with no new pictures on any panel.
+Use a different threshold to suit the flight. These numbers cannot predict
+visibility.
 
 Power source and GPU class are your labels. Check battery sensor methods
 and desktop watts before drawing conclusions about energy use. Missing
