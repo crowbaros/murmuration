@@ -127,6 +127,23 @@ With [the camera fixed at 1080p](2026-12-28-fixed/README.md), compare the same p
 
 The [loading comparison](2026-12-27-replay/README.md) repeats the two idle openings and both full flights with both cameras. Use [replay_pixels.py](replay_pixels.py) with Python 3.11+ to compare the raw RGBA output. The table records a pair of hashes and counts the changed pixels in each group of pictures, including differences on a repeat of the same player.
 
+### Measure changes in light
+
+Use [check_soft_light.py](check_soft_light.py) with Python 3.11+, NumPy and a player with [softer light](../native/README.md#soften-light-changes). Give it the player and pack paths. For the comparison, use an earlier player that reads the same pack. Write the tables to an empty review directory.
+
+```sh
+python3 -B check_soft_light.py "$PLAYER" "$PACK" > "$RUN/changes.csv"
+python3 -B check_soft_light.py "$PLAYER" "$PACK" --panels > "$RUN/panels.csv"
+python3 -B check_soft_light.py "$PLAYER" "$PACK" --moonlight > "$RUN/moonlight.csv"
+python3 -B check_soft_light.py "$PLAYER" "$PACK" --compare "$EARLIER" > "$RUN/defaults.csv"
+```
+
+The first table covers twenty seconds at 960 × 540 and 30 fps for each camera, light setting and direction. The script measures the mean across each raw frame and in each quadrant. It uses the same Rec. 709 weights before and after decoding each sRGB channel. The first series is luma in code values from 0 to 255. The second is relative luminance from 0 to 1. A one-second step spans 30 intervals. The start frame is zero-based. These readings do not establish a physical brightness or flash limit.
+
+`--panels` compares a 417 + 543 pixel split with the full picture at twelve instants. The [crossing check](crossing.py) limits the error in strips 128 and 16 pixels wide around the join. The table also gives the largest channel difference over the whole picture and the first pixel where it occurs, from the upper left.
+
+The last two commands report even a single changed pixel and exit with status 1 after writing the complete table if any pictures differ. Player 2 is a repeat of the first run. With `--moonlight`, player 3 enables softer light in the scheduled Passage. With `--compare`, player 3 uses the earlier build with the original lighting on all eight flights.
+
 ### Watch twenty minutes from either camera
 
 Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.
