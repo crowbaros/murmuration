@@ -53,7 +53,9 @@ With the full recordings, [keep the films and Studio in one folder](trial/README
 
 To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Tap `.` to move forward one frame at a time while paused. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
 
-**Enter** opens the still editor. **Ctrl+R** opens the clip editor at that frame. The film pauses while you choose what to keep.
+In **Watch from**, choose **Save scene…** to [keep that frame’s time](../../studio/README.md#share-an-opening) with the weather and camera. Open the file in Studio to try another view. For an example, run `./Studio/Studio Studio/moments/after-rain.json` from the kit.
+
+From the film, **Enter** opens the still editor and **Ctrl+R** opens the clip editor at that frame. The film pauses while you choose what to keep.
 
 ## Keep a moment
 

@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,6 +25,8 @@ OPTIONS = [
     "--soft-light",
     "--weather-minute",
     "--forecast",
+    "--mark",
+    "--at-mark",
 ]
 INFO = {
     "options": OPTIONS,
@@ -52,7 +55,28 @@ class ReviewFolder(unittest.TestCase):
     @staticmethod
     def opening(native, item, folder):
         path = folder / f"{item.name}.json"
-        path.write_text(item.name)
+        path.write_text(json.dumps(item.scene.opening()))
+
+    def test_moments_keep_the_original_openings(self):
+        self.assemble()
+        expected = {
+            "after-rain": "0:09:01",
+            "last-light": "0:19:15",
+            "still": "0:08:03",
+            "long-evening": "17:40:09",
+        }
+        folder = self.out / "moments"
+        self.assertEqual({path.stem for path in folder.glob("*.json")}, set(expected))
+        for item in ARTWORK:
+            opening = self.out / "scenes" / f"{item.name}.json"
+            self.assertEqual(json.loads(opening.read_text()), item.scene.opening())
+            self.assertIsNone(item.scene.mark)
+            if item.name in expected:
+                scene = replace(item.scene, mark=expected[item.name])
+                if item.name == "long-evening":
+                    scene = replace(scene, spectacles="None")
+                self.assertEqual(json.loads((folder / opening.name).read_text()), scene.opening())
+        self.assertIn("./Studio moments/after-rain.json", (self.out / "Read me.txt").read_text())
 
     def assemble(self, info=INFO):
         with (
@@ -105,6 +129,8 @@ class ReviewFolder(unittest.TestCase):
             ({"options": OPTIONS, "max_lead_seconds": 1200}, "paused"),
             ({**INFO, "watch_from_launch": 1}, "paused"),
             ({**INFO, "paused_step_fps": 60}, "steps"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--mark"]}, "time mark"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--at-mark"]}, "time mark"),
             ({k: v for k, v in INFO.items() if k != "paused_step_fps"}, "steps"),
             ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
             (None, "invalid"),
@@ -184,7 +210,12 @@ class ReviewFolder(unittest.TestCase):
                 scene,
             ],
         )
-        for name in ("studio/gallery.py", "player/Fjord.pack", "scenes/march-moon.json"):
+        for name in (
+            "studio/gallery.py",
+            "player/Fjord.pack",
+            "scenes/march-moon.json",
+            "moments/after-rain.json",
+        ):
             path = moved / name
             data = path.read_bytes()
             path.write_bytes(b"changed")

@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from openings import ARTWORK
@@ -35,6 +36,15 @@ Use --watch-at 0:19:15 or press Ctrl+T to choose where to join
 a flight. Select Open paused and wait for the birds to reach the turn.
 Press . to advance one frame or Space to continue. This visit leaves
 your saved weather alone.
+In Watch from, choose Save scene to include the selected time in
+a small JSON file. Opening that file lets you edit the time before
+you choose Open paused. Escape returns to the opening.
+Try ./Studio moments/after-rain.json and step through the turn.
+In moments/ you can also try last-light.json above the water,
+still.json inside The Stillness and long-evening.json for a crossing
+at 17:40:09 with spectacles off. A late start can take several minutes.
+Ctrl+S and Ctrl+R use the saved time for a still or clip.
+Ordinary Watch always starts at the opening.
 Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
 Open the arrow beside Watch to choose whether mouse movement ends it.
 With Persistent weather this visit advances the same weather as Watch.
@@ -170,6 +180,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can start paused at a recorded frame")
     if info.get("paused_step_fps") != 30:
         raise ValueError("Studio needs a Fjord player that steps through 30 frames per second")
+    if not {"--mark", "--at-mark"} <= options:
+        raise ValueError("Studio needs a Fjord player that supports scene time marks")
 
 
 def add_scenes(output):
@@ -179,6 +191,22 @@ def add_scenes(output):
     check_options(player)
     for item in ARTWORK:
         write_scene([player], item, scenes)
+
+    moments = output / "moments"
+    moments.mkdir()
+    openings = {item.name: item for item in ARTWORK}
+    for name, mark in (
+        ("after-rain", "0:09:01"),
+        ("last-light", "0:19:15"),
+        ("still", "0:08:03"),
+        ("long-evening", "17:40:09"),
+    ):
+        item = openings[name]
+        scene = replace(item.scene, mark=mark)
+        if name == "long-evening":
+            # Follow the bank from the uncut ordinary flight.
+            scene = replace(scene, spectacles="None")
+        write_scene([player], replace(item, scene=scene), moments)
 
 
 def build(record, player, pack, output):

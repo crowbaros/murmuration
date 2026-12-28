@@ -35,8 +35,10 @@ Use Space to play or pause, C to change cameras and I to see the time.
 Press comma or period for a single frame. F goes full screen. Q leaves.
 Press ? to see the keys for the current film.
 
-Press Ctrl+T to fly on from the picture in Studio. Choose Open paused,
-then press Space when the birds arrive. Escape returns to Studio.
+Press Ctrl+T to fly on from the picture in Studio. Use Save scene
+to keep this time in a small file. Choose Open paused and wait for
+the birds. Tap period for one frame or Space to fly on. Escape
+returns to Studio. Close Studio to return to the paused film.
 Enter opens Save still. Ctrl+R opens Record clip. All three pause
 the film and pass the original camera, scene and time to Studio.
 Live playback and new clips can continue past a cut.
@@ -44,7 +46,8 @@ Live playback and new clips can continue past a cut.
 Studio draws the flight again. Late starts can take several minutes.
 Your comfort settings and differences in rendering can change the
 picture. No file is saved until you choose a destination.
-See Studio/Read me.txt for details.
+Try ./Studio/Studio Studio/moments/after-rain.json to open a saved
+time without playing a film. See Studio/Read me.txt for details.
 
 """
 

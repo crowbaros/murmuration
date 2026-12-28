@@ -20,6 +20,8 @@ Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow
 
 For a later turn, choose **Long evening** with **Spectacles → None**. Press **Ctrl+T** and enter `17:40:09`. The last two digits count frames from 00 to 29 in each world second. **↑** and **↓** change the time by one frame. You can also enter seconds or minutes and seconds, just as for a [still or clip](#save-a-still-or-a-clip). Slowing the flight changes how fast it plays after you press Space.
 
+To [keep the turn](#share-an-opening), choose **Save scene…** here. Studio saves the selected weather and time together. You can still change either one before you choose **Open paused**.
+
 Choose any start through **20:00**. The [live flock](../studies/fjord/native/README.md#continue-from-a-picture) steers from the opening to that point. A late start can take several minutes. You can cancel while it flies. The [timer](#set-a-timer) starts with the first picture and runs while you’re paused.
 
 **Watch from** uses your screens, sound and comfort settings. If the scene has **Persistent** weather, this visit offers **Clearing**. Choose a different front or try [Cycle](#return-after-rain) to set the time away. The next **Watch** keeps its own weather and pause settings. Choose a named light, a date or a directed spectacle to come back to the same sky.
@@ -216,6 +218,10 @@ Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a smal
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Opening the file leaves playback stopped.
 
+To share a particular wingbeat, choose **After rain**, press **Ctrl+T** and enter `0:09:01`. Choose **Save scene…** or press **Ctrl+Shift+S** inside **Watch from**. The [time mark](../studies/fjord/native/README.md#share-a-time-in-the-flight) travels with the weather and time away in this dialog. With Automatic light, Studio asks for a light if the flight would use your clock. A calendar scene needs a chosen date and **The Fjord** as its place. Private coordinates stay local.
+
+A marked file opens **Watch from** at the saved time. Edit the time or choose **Open paused**. You can also press **Esc**, then **Ctrl+S** for a still or **Ctrl+R** for a clip. Both start at the mark. **Ctrl+T** brings it back until you change the opening or time away. Ordinary **Watch** and the idle preview start at launch. To save just the opening, choose **Scene → Save scene** in the main window.
+
 To work from a frame in a recording, give the launcher the matching scene and the time since that scene began. In a [review copy](#make-a-local-review-copy), try the turn above the water in Last light.
 
 ```sh
@@ -224,7 +230,7 @@ To work from a frame in a recording, give the launcher the matching scene and th
 ./Studio scenes/last-light.json --watch-at 0:19:15
 ```
 
-The first command opens **Save a still** at 19.5 seconds. The second opens **Record a clip** for twelve seconds starting at 15 seconds. The third opens [Watch from](#watch-from-a-picture) at the turn and waits for **Open paused**. All three accept [the same times](#save-a-still-or-a-clip) through 20:00. Use the original world time when working from a slowed or edited film. No picture is rendered until you ask. Close the dialog to return to the scene’s usual timing.
+The first command opens **Save a still** at 19.5 seconds. The second opens **Record a clip** for twelve seconds starting at 15 seconds. The third opens [Watch from](#watch-from-a-picture) at the turn and waits for **Open paused**. All three accept [the same times](#save-a-still-or-a-clip) through 20:00. An explicit time takes precedence over a saved mark for that editor. Use the original world time when working from a slowed or edited film. No picture is rendered until you ask. Close the dialog to return to the scene’s usual timing.
 
 Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
@@ -232,13 +238,15 @@ Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle
 
 Build the player and Studio together for the [weather guide](#return-after-rain). The earlier [standalone build](../studies/fjord/native/evidence/pair/2026-12-28-light.json) supports holding a flock and softening changes in light. See the [comparison with the Void build](../studies/fjord/native/evidence/pair/2026-12-28-light-void.md) for the gallery, playback and camera checks. The [earlier capture study](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) gives the launch and timing for the turn at 17:40.3.
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, paused starts with `--from-launch` and single steps at 30 frames per world second. It then asks the player to replay each included scene.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, paused starts with `--from-launch`, single steps at 30 frames per world second and scene marks. It then asks the player to replay each included scene.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
 cd "$RUN/The Fjord"
 ./Studio scenes/march-moon.json
 ```
+
+Try `./Studio moments/after-rain.json` to open the clearing at `0:09:01`. The other marked files in `moments/` are `last-light.json` at `0:19:15`, `still.json` at `0:08:03` during The Stillness and `long-evening.json` at `17:40:09` with spectacles off. The unmarked originals are in `scenes/`.
 
 The folder holds Studio, the checked native pair with notices, the eighteen openings, nine directed spectacles and two softer lighting choices as replayable scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
