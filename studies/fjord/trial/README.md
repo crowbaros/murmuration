@@ -182,9 +182,15 @@ To follow **Ctrl+T** into [the packaged Studio](#keep-the-films-and-studio-toget
 ```bash
 python3 -BS check_handoff.py "$RUN/Fjord" --ridge --scene dark-water-shore
 python3 -BS check_handoff.py "$RUN/Fjord" --water
+python3 -BS check_handoff.py "$RUN/Fjord" --weather --scene after-rain-moving
+python3 -BS check_handoff.py "$RUN/Fjord" --ten --scene 06-crossing-shore
+python3 -BS check_handoff.py "$RUN/Fjord" --light --scene eclipse-original-shore
+python3 -BS check_handoff.py "$RUN/Fjord" --passage --scene Shore
 ```
 
-Omit `--scene` for every chapter in both cameras. The check pauses on the illustration, repeats the chapter and chooses **Open paused** in Studio. It compares the virtual screen with the uncompressed film input. After **Esc** and closing Studio, the paused film must still show the same decoded picture with repeat on. The two frame columns count from zero at 30 fps, first from the beginning of the film, then from the beginning of the flight.
+Omit `--scene` to check every illustration in the chosen programme. All six together have 66 pictures. [Long evening](#watch-twenty-minutes-from-either-camera) and [The Last Bird](#follow-the-last-bird-from-a-mark) have separate checks because their folders have no illustration files.
+
+The check pauses on the illustration, turns on repeat for chaptered films and chooses **Open paused** in Studio. It compares the virtual screen with the uncompressed encoder input. After **Esc** and closing Studio, the same film must still be paused and silent, with the same decoded picture and repeat interval. The two frame columns count from zero at 30 fps, first from the beginning of the film, then from the beginning of the flight.
 
 In the [28 December comparison](../native/evidence/pair/2026-12-28-harbour-void.md), each of the 24 pictures matched the film input on both builds, through Studio and directly on two mirrored outputs.
 
