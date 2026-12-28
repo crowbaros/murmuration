@@ -3637,6 +3637,9 @@ def clip_review_controls(app, studio, options, root, until, real):
             until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
             movie = window.get_visible_dialog()
             assert not window.busy()
+            if real.player:
+                assert window.held and window.held.clip and window.held.offset == 3
+                assert window.held.process == held
             until(lambda: movie.media.is_prepared() or movie.media.get_error())
             return movie
 
@@ -3656,7 +3659,6 @@ def clip_review_controls(app, studio, options, root, until, real):
             assert not list(root.glob(".fjord-clip-*"))
 
         previous = review()
-        held = None
         discarded = watch_lifetime(previous)
         if real.player and not previous.media.get_error():
             until(lambda: previous.media.get_timestamp() > 0)
@@ -3675,6 +3677,9 @@ def clip_review_controls(app, studio, options, root, until, real):
         previous = None
         until(discarded, 5)
         print("Back released the stream, playback controls and decoded pictures")
+        if real.player:
+            assert window.held.process == held
+            print("The original flight stayed available after the film closed")
 
         movie = review(shortcut=True)
         saved = watch_lifetime(movie)
@@ -3746,6 +3751,7 @@ def clip_review_controls(app, studio, options, root, until, real):
                     picture.when.emit("clicked")
                     save.assert_called_once_with(picture.moment)
                 launch = window.held.process
+                assert launch == held and window.held.offset == 104 / 30
                 picture.discard.emit("clicked")
                 until(lambda: window.get_visible_dialog() == movie and picture.picture.closed)
                 inspect(15)
@@ -3819,7 +3825,31 @@ def clip_review_controls(app, studio, options, root, until, real):
         movie = None
         until(saved, 5)
         if real.player:
+            until(lambda: held.get_identifier() is None)
             check_movie(target)
+
+            # Play without first preparing a PNG. The player must wait after
+            # this direct encode too, then stop when the editor goes away.
+            window.save("clip", "0:03:15")
+            editor = window.get_visible_dialog()
+            fields_in(editor.controls, studio["Adw"])["Clip length (s)"].set_value(1)
+            editor.offset.set_text("0:03")
+            editor.play.emit("clicked")
+            direct = window.process
+            until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
+            movie = window.get_visible_dialog()
+            assert window.held.clip and window.held.process == direct
+            closed = watch_lifetime(movie)
+            until(lambda: movie.media.is_prepared() or movie.media.get_error())
+            until(movie.discard.get_mapped)
+            movie.discard.emit("clicked")
+            until(lambda: window.get_visible_dialog() == editor and movie.picture.closed)
+            movie = None
+            until(closed, 5)
+            assert window.held.process == direct
+            editor.force_close()
+            until(lambda: not window.held and direct.get_identifier() is None)
+            print("Closing the editor released a direct clip preview and its flock")
         if real.require_clip_playback:
             check_numbered_frames(window, studio, root, until, watch_lifetime)
         assert not list(root.glob(".fjord-*"))

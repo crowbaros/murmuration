@@ -115,9 +115,9 @@ saving. Back keeps your settings and the same opening light.
 In the preview, choose Save scene (Ctrl+Shift+S) to keep the time,
 weather and camera in a small file. Choose a light, a date or a
 spectacle first. The current clock and private locations stay here.
-After a late picture preview, go Back and try an earlier frame.
-Studio keeps poses from the approach in memory until you finish
-recording or close the editor.
+After a late picture or film preview, go Back and try an earlier
+frame. Studio can keep the flock in memory while you inspect a
+wingbeat or try another camera. Close the editor to let it go.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
@@ -247,6 +247,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can return to earlier previews")
     if info.get("held_snapshot") is not True:
         raise ValueError("Studio needs a Fjord player that can keep the flock after F12")
+    if info.get("held_clip") is not True:
+        raise ValueError("Studio needs a Fjord player that can keep a clip preview")
     if info.get("pause_after_playback") is not True:
         raise ValueError("Studio needs a Fjord player that can pause after playback")
 

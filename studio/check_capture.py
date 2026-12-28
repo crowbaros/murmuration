@@ -474,6 +474,49 @@ def check_many_previews(player, pack, root):
     print(f"All {completed} alternating views match both independent approaches")
 
 
+def check_held_clip(player, pack, root):
+    """Start with Play clip, inspect the film and finish on the other camera."""
+    size = "640x360"
+    stride = 640 * 360 * 4
+    scene = Scene(spectacles="The Stillness", weather="Cycle", weather_minute=240, speed=25)
+    other = replace(scene, fixed=True)
+    path = root / "from-film"
+    path.mkdir()
+    film, raw = path / "flight.mp4", path / "flight.rgba"
+    first, later = path / "first.png", path / "later.png"
+    start = 8.0
+    at = scene.clip_frame_time(start, 13)
+    assert scene.preview_scene(at) is None
+    args = scene.clip(film, start, 1, size=size)
+    requests = scene.retake(first, size)
+    requests += scene.retake(later, size, advance_to=at, precise=True)
+    shore = path / "shore.png"
+    requests += other.retake(shore, size, rewind_to=start)
+    result = subprocess.run(
+        command(player, pack, [*args, "--hold-shot"]),
+        env={**os.environ, **encoder_copy(raw)},
+        input=requests,
+        capture_output=True,
+        check=True,
+        timeout=120,
+    )
+    assert not result.stdout and result.stderr.splitlines().count(b"shot-ready") == 4
+    assert result.stderr.count(b"recorded=30 total=30") == 1 and film.stat().st_size
+    reference = subprocess.check_output(command(player, pack, args[:-2]), timeout=120)
+    assert len(reference) == 30 * stride and raw.read_bytes() == reference
+    assert pixels(first) == reference[:stride]
+    assert pixels(later) == reference[13 * stride : 14 * stride]
+    fresh = path / "fresh.png"
+    subprocess.run(
+        command(player, pack, other.still(fresh, start, size=size)),
+        capture_output=True,
+        check=True,
+        timeout=120,
+    )
+    assert pixels(shore) == pixels(fresh)
+    print("A held MP4 returns to its start, a slow exposure and a new camera during The Stillness")
+
+
 def check_clip_positions(player, pack, root):
     """Keep a selected picture through a rewind, before the H.264 encode."""
     size = "640x360"
@@ -499,19 +542,34 @@ def check_clip_positions(player, pack, root):
         index = mark.frame(start)
         assert 0 < index < 30
         picture = scene.still(png, capture_time(text), size=size)
+        requests = scene.retake(movie, size, 1, rewind_to=start, keep_clip=True)
+        held = []
+        previous = start
+        for i in (0, 29, index, index - 1):
+            at = scene.clip_frame_time(start, i)
+            still = path / f"after-{len(held)}.png"
+            change = {}
+            if at != previous:
+                change["advance_to" if at > previous else "rewind_to"] = at
+            requests += scene.retake(still, size, precise=True, **change)
+            held.append((i, still))
+            previous = at
         result = subprocess.run(
             command(player, pack, [*picture, "--hold-shot"]),
-            input=scene.retake(movie, size, 1, rewind_to=start),
+            input=requests,
             env={**os.environ, **encoder_copy(raw)},
             capture_output=True,
             timeout=120,
             check=True,
         )
-        assert result.stderr.splitlines().count(b"shot-rewind") == 1
-        assert b"recorded=30 total=30" in result.stderr and movie.stat().st_size
+        for message in (b"shot-clip", b"shot-rewind", b"shot-ready"):
+            assert result.stderr.splitlines().count(message) == 2 + len(held)
+        assert result.stderr.count(b"recorded=30 total=30") == 1 and movie.stat().st_size
         actual = raw.read_bytes()
         assert len(actual) == 30 * stride
         assert actual[index * stride : (index + 1) * stride] == pixels(png)
+        for frame, target in held:
+            assert pixels(target) == actual[frame * stride : (frame + 1) * stride], (text, frame)
         # Steer independently from the opening, drawing every requested exposure.
         times = [(round(start * 3000) + i * round(scene.rate * 100)) / 3000 for i in range(30)]
         assert times[index] == capture_time(text)
@@ -535,7 +593,9 @@ def check_clip_positions(player, pack, root):
         ]
         other = subprocess.check_output(command(player, pack, args), timeout=120)
         assert len(other) == len(times) * stride and actual == other[-len(actual) :]
-        print(f"{text} at {scene.rate:.0%} matches frame {index + 1} of 30 and all clip exposures")
+        print(
+            f"{text} at {scene.rate:.0%} matches frame {index + 1}, all 30 exposures and 4 retakes"
+        )
 
 
 def check_picture_sizes(player, pack, root):
@@ -893,15 +953,18 @@ def check_encoder(player, pack, root):
     args = ["record", "--size", "320x180", "--frames", "1", "--mp4", str(destination)]
     argv = command(player.absolute(), pack, args)
 
-    def failure(reason):
+    def failure(reason, *, keep=False):
+        extra = ["--hold-shot", "--flock", "16", "--fps", "30", "--from-launch"] if keep else []
         result = subprocess.run(
-            argv,
+            [*argv, *extra],
+            stdin=subprocess.DEVNULL,
             check=False,
             env={**os.environ, "PATH": str(root)},
             capture_output=True,
             timeout=30,
         )
         assert result.returncode != 0 and reason in result.stderr and not result.stdout
+        assert b"shot-ready" not in result.stderr
 
     destination.write_bytes(b"keep")
     failure(b"choose a new MP4 destination")
@@ -913,6 +976,7 @@ def check_encoder(player, pack, root):
     encoder.write_text("#!/bin/sh\n/bin/cat >/dev/null\n")
     encoder.chmod(0o700)
     failure(b"FFmpeg did not save a clip")
+    failure(b"FFmpeg did not save a clip", keep=True)
     assert not destination.exists()
     print("The player rejects an existing clip and missing or incomplete encodes")
 
@@ -1081,6 +1145,7 @@ if __name__ == "__main__":
         check_picture_sizes(options.player, options.pack, Path(folder))
         check_held_shot(options.player, options.pack, Path(folder))
         check_clip_positions(options.player, options.pack, Path(folder))
+        check_held_clip(options.player, options.pack, Path(folder))
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_soft_light(options.player, options.pack, Path(folder))

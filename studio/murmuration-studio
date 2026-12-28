@@ -265,14 +265,16 @@ class HeldShot:
     offset: float
     forward: bool
     rewind: bool
+    clip: bool
 
     @classmethod
     def reported(cls, key, process, offset, data):
         # Older players can still reframe the current picture, and some
-        # can advance. Only send a rewind after a complete acknowledgement.
+        # can advance. Only use the capabilities acknowledged before ready.
         forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
         rewind = bool(re.search(rb"(?m)^shot-rewind\nshot-forward\nshot-ready\n", data))
-        return cls(key, process, offset, forward, rewind)
+        clip = bool(re.search(rb"(?m)^shot-clip\nshot-rewind\nshot-forward\nshot-ready\n", data))
+        return cls(key, process, offset, forward, rewind, clip)
 
     def request(self, capture):
         view = capture.request
@@ -286,7 +288,16 @@ class HeldShot:
                 return None
             move["advance_to"] = view.offset
         seconds = view.seconds if not capture.frame and view.kind == "clip" else None
-        return view.scene.retake(capture.output, capture.dimensions, seconds, **move)
+        keep_clip = self.clip and capture.playback is not None
+        line = view.scene.retake(
+            capture.output,
+            capture.dimensions,
+            seconds,
+            keep_clip=keep_clip,
+            precise=self.clip,
+            **move,
+        )
+        return (line, capture.frame or keep_clip) if line else None
 
 
 @dataclass
@@ -1994,20 +2005,21 @@ class Studio(Adw.ApplicationWindow):
             self.held
             and self.held.key == key
             and self.held.process.get_identifier() is not None
-            and (line := self.held.request(capture))
+            and (request := self.held.request(capture))
         ):
+            line, keep = request
             self.process, self.held = self.held.process, None
             pipe = self.process.get_stdin_pipe()
             # The previous ready line acknowledges a drained pipe. Only
             # one request can be in flight. A final save closes the pipe.
             pipe.write_all(line, None)
-            if not capture.frame:
+            if not keep:
                 pipe.close(None)
             return
         self.release_shot()
         # An active session can revisit zero. A new one has no approach
         # to save at launch.
-        if key and capture.frame and capture.request.offset > 0:
+        if key and capture.target is None and capture.request.offset > 0:
             argv = [*argv, "--hold-shot"]
             flags |= Gio.SubprocessFlags.STDIN_PIPE
         self.process = Gio.Subprocess.new(argv, flags)
@@ -2106,7 +2118,11 @@ class Studio(Adw.ApplicationWindow):
             if job[0] == "watch" and job[3] is not None:
                 self.finished(self.process, None, job, held=True)
                 return
-            if job[0] == "preview" and (key := job[1].request.shot):
+            if (
+                job[0] in ("preview", "record")
+                and job[1].target is None
+                and (key := job[1].request.shot)
+            ):
                 self.held = HeldShot.reported(key, self.process, job[1].request.offset, data)
                 self.finished(self.process, None, job, held=True)
                 return
@@ -2193,7 +2209,8 @@ class Studio(Adw.ApplicationWindow):
                 reason = "\n".join(
                     line
                     for line in lines
-                    if line not in ("ready", "shot-ready", "shot-forward", "shot-rewind")
+                    if line
+                    not in ("ready", "shot-ready", "shot-forward", "shot-rewind", "shot-clip")
                     and not line.startswith(
                         ("lead=", "recorded=", "frame=", "adapter=", "content=", "snapshot=")
                     )

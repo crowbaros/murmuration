@@ -629,7 +629,17 @@ class Scene:
             return None
         return self.viewfinder()
 
-    def retake(self, output, size, seconds=None, *, advance_to=None, rewind_to=None):
+    def retake(
+        self,
+        output,
+        size,
+        seconds=None,
+        *,
+        advance_to=None,
+        rewind_to=None,
+        keep_clip=False,
+        precise=False,
+    ):
         """One bounded line on a drained pipe. Longer paths use an ordinary launch."""
         data = {
             "output": str(Path(output).absolute()),
@@ -641,6 +651,10 @@ class Scene:
             data["framing"] = [view.zoom, view.left, view.top]
         if seconds is not None:
             data["seconds"] = seconds
+        if keep_clip:
+            if seconds is None:
+                return None
+            data["keep_clip"] = True
         if advance_to is not None and rewind_to is not None:
             return None
         if advance_to is not None and not 0 < advance_to <= MAX_OFFSET:
@@ -650,9 +664,12 @@ class Scene:
         for key, offset in (("advance_to", advance_to), ("rewind_to", rewind_to)):
             if offset is not None:
                 label = capture_text(offset)
-                if capture_time(label) != offset:
+                if capture_time(label) == offset:
+                    data[key] = label
+                elif precise and (ticks := round(offset * 3000)) / 3000 == offset:
+                    data[key] = {"ticks": ticks}
+                else:
                     return None
-                data[key] = label
         line = json.dumps(data).encode("ascii") + b"\n"
         return line if len(line) <= 4096 else None
 

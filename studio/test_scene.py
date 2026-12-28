@@ -455,6 +455,21 @@ class SceneTest(unittest.TestCase):
         self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=0))
         self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=3, rewind_to=1))
 
+    def test_held_clip_can_seek_to_an_exact_exposure_without_changing_scene_marks(self):
+        scene = Scene(light="Last light", weather="Fair", speed=37)
+        before = scene.clip_frame_time(19.5, 1)
+        self.assertIsNone(scene.preview_scene(before))
+        self.assertIsNone(scene.retake("frame.png", "640x360", advance_to=before))
+        for key in ("advance_to", "rewind_to"):
+            data = scene.retake("frame.png", "640x360", precise=True, **{key: before})
+            self.assertEqual(json.loads(data)[key], {"ticks": 58537})
+            for when in (-1, 0.000125, 1200.001, float("nan")):
+                self.assertIsNone(scene.retake("frame.png", "640x360", precise=True, **{key: when}))
+        movie = scene.retake("clip.mp4", "640x360", 3, keep_clip=True, rewind_to=19.5)
+        self.assertEqual(json.loads(movie)["rewind_to"], "0:19.5")
+        self.assertIs(json.loads(movie)["keep_clip"], True)
+        self.assertIsNone(scene.retake("frame.png", "640x360", keep_clip=True))
+
     def test_retake_pipe_only_carries_the_projection_and_new_output(self):
         scene = Scene(weather="Fair", light="Sunset", gentle=True, framing=Framing(160, 60, 70))
         movie = Path("A & B\nfjord.mp4").absolute()
