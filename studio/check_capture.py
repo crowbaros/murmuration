@@ -515,6 +515,14 @@ def check_clip_positions(player, pack, root):
         # Steer independently from the opening, drawing every requested exposure.
         times = [(round(start * 3000) + i * round(scene.rate * 100)) / 3000 for i in range(30)]
         assert times[index] == capture_time(text)
+        # Step back in the finished clip. Even a frame that falls between
+        # both scene mark formats should give the same uncompressed still.
+        at = scene.clip_frame_time(start, index - 1)
+        assert at == times[index - 1]
+        before = path / "previous.png"
+        args = scene.still(before, at, size=size)
+        subprocess.run(command(player, pack, args), capture_output=True, check=True, timeout=120)
+        assert pixels(before) == actual[(index - 1) * stride : index * stride]
         if start:
             times.insert(0, 0)
         args = [

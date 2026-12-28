@@ -49,8 +49,13 @@ can seek. Press Space with the film focused to pause or resume.
 While paused, use comma or period to step through the recording.
 At the end, comma shows the final frame. The numbered bookmark
 takes you back to the moment you placed.
-Save As keeps that MP4 without rendering it again. Back discards
-this copy and returns to your settings.
+Render the paused frame with the camera button or Ctrl+P. Use
+1 to inspect the original pixels. Save As above the still keeps
+a PNG and returns to the film. Save scene keeps the exact time
+when the opening and time can be shared. Still previews go up
+to 20:00 of flight.
+Save As above the film keeps that MP4 without rendering it again.
+Back discards this copy and returns to your settings.
 Choose Save scene to include the selected time in a small JSON file.
 Opening that file lets you edit the time before you choose Open paused.
 Escape returns to the opening.

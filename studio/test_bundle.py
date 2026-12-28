@@ -250,6 +250,7 @@ class ReviewFolder(unittest.TestCase):
         self.assertIn("studio/widgets.py", paths)
         self.assertIn("studio/shortcuts.py", paths)
         self.assertIn("F12", (moved / "Read me.txt").read_text())
+        self.assertIn("Render the paused frame", (moved / "Read me.txt").read_text())
         for filename in ("weather.py", "forecast.py", "moments.py", "clip_review.py"):
             self.assertEqual(
                 (moved / "studio" / filename).read_bytes(), (bundle.HERE / filename).read_bytes()

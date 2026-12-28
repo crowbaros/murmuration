@@ -7,7 +7,6 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from display_layout import dimensions
 from gi.repository import Adw, Gdk, Gtk
-from scene import capture_text
 from snapshot import ReviewDialog
 from widgets import weak_callback
 
@@ -26,6 +25,7 @@ class ClipDialog(ReviewDialog):
         )
         # The decoder seeks independently of the save stream. Both handles
         # survive removal of the private render directory after this call.
+        self.request = request
         self.stream = stream
         self.media = Gtk.MediaFile.new_for_input_stream(stream)
         self.media.set_muted(True)
@@ -54,11 +54,10 @@ class ClipDialog(ReviewDialog):
             "error",
         )
         self.controls = Gtk.MediaControls(media_stream=self.media)
-        when = capture_text(request.offset, frames=request.timecode)
         size = dimensions(request.size.width, request.size.height)
-        self.caption = (
-            f"{size} · {request.seconds}\u00a0s\u2003From\u00a0{when}\u2003{request.weather_label}"
-        )
+        self.length = f"{size} · {request.seconds}\u00a0s"
+        self.paused_frame = None
+        self.caption = self.describe_frame()
         footer = Gtk.Box(spacing=8)
         self.note = Gtk.Label(
             label=self.caption, wrap=True, xalign=0, hexpand=True, css_classes=["caption"]
@@ -69,10 +68,11 @@ class ClipDialog(ReviewDialog):
         self.from_playback = False
         self.heading = Adw.WindowTitle(title=self.get_title())
         self.header.set_title_widget(self.heading)
-        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 360sp"))
-        narrow.add_setter(self.heading, "title", "Clip")
-        self.add_breakpoint(narrow)
-        self.steps = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        self.actions = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+        self.still = Gtk.Button(icon_name="camera-photo-symbolic")
+        self.still.connect("clicked", weak_callback(self.preview))
+        self.actions.append(self.still)
+        self.steps = Gtk.Box(css_classes=["linked"])
         self.previous = Gtk.Button(
             icon_name="media-skip-backward-symbolic", tooltip_text="Previous frame while paused (,)"
         )
@@ -82,7 +82,7 @@ class ClipDialog(ReviewDialog):
         for button in (self.previous, self.following):
             button.connect("clicked", weak_callback(self.step))
             self.steps.append(button)
-        footer.append(self.steps)
+        self.actions.append(self.steps)
         self.frame = request.preview_frame
         self.cue = Gtk.Button(valign=Gtk.Align.CENTER, visible=False)
         if self.frame is not None:
@@ -93,7 +93,15 @@ class ClipDialog(ReviewDialog):
             self.cue.set_tooltip_text(f"{hint} (P)")
             self.cue.update_property([Gtk.AccessibleProperty.LABEL], [hint])
             self.cue.connect("clicked", weak_callback(self.jump))
-        footer.append(self.cue)
+        self.actions.append(self.cue)
+        footer.append(self.actions)
+        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 420sp"))
+        compact.add_setter(self.heading, "title", "Clip")
+        compact.add_setter(footer, "orientation", Gtk.Orientation.VERTICAL)
+        compact.add_setter(self.note, "xalign", 0.5)
+        compact.add_setter(self.note, "justify", Gtk.Justification.CENTER)
+        compact.add_setter(self.actions, "halign", Gtk.Align.CENTER)
+        self.add_breakpoint(compact)
         body = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             margin_start=14,
@@ -160,6 +168,7 @@ class ClipDialog(ReviewDialog):
         seekable = not self.media.get_error() and self.media.is_seekable()
         self.cue.set_visible(self.frame is not None and seekable)
         self.steps.set_visible(seekable)
+        self.still.set_visible(seekable)
         self.playback()
         if self.media.get_error():
             self.views.set_visible_child_name("error")
@@ -200,6 +209,7 @@ class ClipDialog(ReviewDialog):
             if self.media.is_seeking():
                 self.from_playback = False
             current = self.position()
+        self.update_still(current)
         self.previous.set_sensitive(current is not None and current > 0)
         self.following.set_sensitive(current is not None and current < self.count - 1)
         if self.media.is_seeking():
@@ -213,6 +223,36 @@ class ClipDialog(ReviewDialog):
         else:
             self.heading.set_subtitle(f"\u2066{current + 1} / {self.count}\u2069")
             self.heading.set_tooltip_text(f"Frame {current + 1} of {self.count}")
+
+    def update_still(self, current):
+        # A pending seek has a destination, but no paused picture to keep yet.
+        self.paused_frame = None
+        hint = "Pause to render a still (Ctrl+P)"
+        if not self.media.is_seeking() and current is not None and current < self.count:
+            self.paused_frame = self.request.still_at(current)
+            if self.paused_frame is None:
+                hint = "Still previews are available through 20:00 of flight"
+            else:
+                hint = f"Render frame {current + 1} as a still (Ctrl+P)"
+        self.still.set_sensitive(self.paused_frame is not None)
+        self.still.set_tooltip_text(hint)
+        if not self.media.is_seeking():
+            old, self.caption = self.caption, self.describe_frame()
+            if old != self.caption and self.note.get_text() == old:
+                self.note.set_text(self.caption)
+
+    def describe_frame(self):
+        when = f"From\u00a0{self.request.time_label}"
+        if self.paused_frame and (at := self.paused_frame.time_label):
+            when = f"At\u00a0{at}"
+        return f"{self.length}\u2003{when}\u2003{self.request.weather_label}"
+
+    def preview(self, *_):
+        if self.paused_frame and self.still.is_sensitive() and not self.window.busy():
+            self.window.render_frame(self.paused_frame, review=weak_callback(self.kept_frame))
+
+    def kept_frame(self, _path):
+        self.window.picture_size = self.request.size
 
     def step(self, button):
         if button.is_sensitive():
@@ -234,7 +274,13 @@ class ClipDialog(ReviewDialog):
         self.video.grab_focus()
 
     def key(self, _, key, code, state):
-        if state & Gtk.accelerator_get_default_mod_mask() or not self.controls.is_sensitive():
+        if not self.controls.is_sensitive():
+            return False
+        modifiers = state & Gtk.accelerator_get_default_mod_mask()
+        if modifiers == Gdk.ModifierType.CONTROL_MASK and Gdk.keyval_to_lower(key) == Gdk.KEY_p:
+            self.preview()
+            return True
+        if modifiers:
             return False
         if Gdk.keyval_to_lower(key) == Gdk.KEY_p and self.cue.get_visible():
             self.jump()
@@ -252,8 +298,7 @@ class ClipDialog(ReviewDialog):
         if not enabled:
             self.media.pause()
         self.controls.set_sensitive(enabled)
-        self.steps.set_sensitive(enabled)
-        self.cue.set_sensitive(enabled)
+        self.actions.set_sensitive(enabled)
 
     def show_note(self, text=None, *, error=False):
         self.note.set_text(text or self.caption)

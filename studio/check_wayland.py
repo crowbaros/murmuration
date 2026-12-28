@@ -644,6 +644,7 @@ def shortcut_controls(app, studio, options, until):
             "Clip preview",
             "P",
             "Pause at the chosen moment",
+            "Render the paused frame as a still",
             "Comma (,)",
             "Previous frame while paused",
             "Period (.)",
@@ -3424,7 +3425,8 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         check=True,
         timeout=15,
     )
-    request = studio["Export"](window.scene(), "clip", seconds=2, preview_frame=30)
+    scene = replace(window.scene(), speed=37, weather="Clearing")
+    request = studio["Export"](scene, "clip", offset=1199.63, seconds=2, preview_frame=30)
     stream = Gio.File.new_for_path(str(path)).read(None)
     movie = studio["ClipDialog"](window, path.open("rb"), stream, request, None)
     path.unlink()
@@ -3470,11 +3472,24 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         until(lambda: movie.cue.get_mapped() and movie.media.is_seekable(), 5)
         movie.jump()
         check(31)
+        assert movie.still.is_sensitive() and movie.paused_frame.time_label == "20:00:00"
+        assert "20:00:00" in movie.note.get_text()
+        movie.following.emit("clicked")
+        check(32)
+        assert not movie.still.is_sensitive() and movie.paused_frame is None
         movie.media.seek(392_000)
         check(12)
+        with patch.object(window, "render_frame") as render:
+            movie.still.emit("clicked")
+            render.assert_called_once()
+            view = render.call_args.args[0]
+            assert view.preview_frame == 11 and view.offset == (3_598_890 + 11 * 37) / 3000
+            assert view.time_label is None and not scene.preview_scene(view.offset)
+            assert "From" in movie.note.get_text()
         for _ in range(4):
             movie.following.emit("clicked")
         check(16)
+        assert movie.paused_frame.time_label == "19:59.815"
         movie.previous.emit("clicked")
         check(15)
         movie.media.play()
@@ -3487,6 +3502,7 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         until(movie.media.get_ended, 5)
         movie.previous.emit("clicked")
         check(60)
+        assert not movie.still.is_sensitive()
     finally:
         movie.discard.emit("clicked")
         until(lambda: window.get_visible_dialog() is None and movie.picture.closed)
@@ -3526,6 +3542,7 @@ def clip_review_controls(app, studio, options, root, until, real):
         assert parent == window and not cancellation.is_cancelled()
         assert not dialog.get_can_close() and not dialog.save.get_sensitive()
         assert not dialog.steps.is_sensitive() and not dialog.cue.is_sensitive()
+        assert not dialog.still.is_sensitive()
         assert window.on_close() and not window.closing
         done(picker, None)
 
@@ -3649,7 +3666,7 @@ def clip_review_controls(app, studio, options, root, until, real):
         if movie.media.get_error():
             assert movie.views.get_visible_child_name() == "error"
             assert not movie.controls.get_visible() and not movie.cue.get_visible()
-            assert not movie.steps.get_visible()
+            assert not movie.steps.get_visible() and not movie.still.get_visible()
             assert movie.save.get_sensitive()
             print("The recording is still available when GTK cannot play it")
         if real.require_clip_playback:
@@ -3665,6 +3682,7 @@ def clip_review_controls(app, studio, options, root, until, real):
                 assert movie.cue.get_child().get_label() == "16"
                 assert movie.steps.get_mapped()
                 assert not movie.previous.is_sensitive() and not movie.following.is_sensitive()
+                assert not movie.still.is_sensitive()
                 jump = subprocess.Popen(["wtype", "-s", "120", "-k", "p"])
                 until(lambda: jump.poll() is not None and not movie.media.get_playing())
                 assert jump.returncode == 0
@@ -3691,6 +3709,55 @@ def clip_review_controls(app, studio, options, root, until, real):
 
                 inspect(15, "comma")
                 assert movie.cue.get_child().get_label() == "16"
+                assert movie.still.get_mapped() and movie.still.is_sensitive()
+                assert "0:03:14" in movie.note.get_text()
+                preview = subprocess.Popen(
+                    ["wtype", "-s", "120", "-M", "ctrl", "-k", "p", "-m", "ctrl"]
+                )
+                until(lambda: preview.poll() is not None)
+                assert preview.returncode == 0
+                until(lambda: isinstance(window.get_visible_dialog(), studio["SnapshotDialog"]), 90)
+                picture = window.get_visible_dialog()
+                until(picture.save.get_sensitive)
+                assert picture.get_title() == "Frame 15 of 30" and not picture.clip
+                assert picture.header.get_title_widget().get_title() == "Still"
+                assert picture.header.get_title_widget().get_subtitle() == "\u206615 / 30\u2069"
+                assert picture.moment.mark == "0:03:14"
+                assert picture.moment.weather == movie.request.scene.weather
+                assert picture.when.is_sensitive() and picture.zoom.is_sensitive()
+                with patch.object(window, "save_scene") as save:
+                    picture.when.emit("clicked")
+                    save.assert_called_once_with(picture.moment)
+                launch = window.held.process
+                picture.discard.emit("clicked")
+                until(lambda: window.get_visible_dialog() == movie and picture.picture.closed)
+                inspect(15)
+                assert not movie.picture.closed and window.held.process == launch
+                movie.following.emit("clicked")
+                inspect(16)
+                movie.still.emit("clicked")
+                until(lambda: isinstance(window.get_visible_dialog(), studio["SnapshotDialog"]), 90)
+                picture = window.get_visible_dialog()
+                until(picture.save.get_sensitive)
+                assert picture.get_title() == "Frame 16 of 30"
+                assert picture.moment.mark == "0:03:15" and window.held.process == launch
+                still = root / "Paused frame.PNG"
+                data = os.pread(
+                    picture.picture.fileno(), os.fstat(picture.picture.fileno()).st_size, 0
+                )
+                with patch.object(Gtk, "FileDialog", return_value=picker):
+                    picker.save_finish.side_effect = None
+                    picker.save_finish.return_value = Gio.File.new_for_path(str(still))
+                    picture.save.emit("clicked")
+                    picker.save.call_args.args[2](picker, None)
+                until(lambda: window.get_visible_dialog() == movie and picture.picture.closed)
+                assert data.startswith(b"\x89PNG") and still.read_bytes() == data
+                assert movie.note.get_text() == "Saved still" and not movie.picture.closed
+                picker.reset_mock()
+                picture = None
+                inspect(16)
+                inspect(15, "comma")
+                print("A paused clip keeps its place and recording while saving a full PNG")
                 inspect(18, "period", "period", "period")
                 movie.previous.emit("clicked")
                 inspect(17)
@@ -3704,7 +3771,7 @@ def clip_review_controls(app, studio, options, root, until, real):
                 movie.media.play()
                 until(movie.media.get_ended)
                 assert movie.heading.get_subtitle() == "End"
-                assert not movie.following.get_sensitive()
+                assert not movie.following.get_sensitive() and not movie.still.is_sensitive()
                 inspect(30, "comma")
                 inspect(29, "comma")
                 inspect(30, "period", "period")
@@ -3728,7 +3795,7 @@ def clip_review_controls(app, studio, options, root, until, real):
             target.write_bytes(b"previous")
             choose_path(movie, target)
             until(lambda: window.get_visible_dialog() is None and movie.picture.closed)
-            assert target.read_bytes() == expected
+            assert target.read_bytes() == expected and window.held is None
         # Drop the chooser's last bound callback and let the media backend
         # release its Wayland resources before the compositor exits.
         picker.reset_mock()

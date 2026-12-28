@@ -213,6 +213,8 @@ For a [clip](studies/fjord/native/src/movie.rs), the player pipes its own RGBA f
 
 For [Play clip](studio/README.md#play-a-clip-before-saving), Studio records once at the requested size. The [review dialog](studio/clip_review.py) and the save operation read the finished MP4 through independently opened handles. Remove the temporary directory as soon as the dialog has both. Saving can then stage the same bytes beside the destination and retry after a failure without another render. Back releases the handles. GTK media decoding is optional and never required to keep the file.
 
+To keep a still from the paused recording, [Studio](studio/clip_review.py) waits for the decoder to settle. Count frames from the original clip start on the same 1/3,000 second clock as the recorder. Use that world time for a new PNG at the size and camera settings of the clip. The MP4 stays open and paused. Only show a time for the frame or offer a scene if the corresponding label would recover the exact instant. The existing 20-minute approach limit and privacy checks still apply.
+
 The [offline film viewer](studies/fjord/trial/README.md#watch-ten-flights) maps each cut to a scene and a first frame since launch. The recorder and viewer use the same edit list. Only a launcher explicitly supplied by the viewer’s operator can receive an edit request. Pass it the scene path, the requested action (save a still, record a clip or open paused) and the 30 fps timecode. Studio validates the scene and applies local comfort settings as usual. The films and scenes supply no executable code.
 
 ## Artist contributions

@@ -221,6 +221,27 @@ class Export:
     preview_frame: int | None = field(default=None, compare=False)
 
     @property
+    def time_label(self):
+        # A paused video frame can fall between both milliseconds and
+        # world frames. Keep the PNG at that time without rounding its label.
+        stamp = capture_text(self.offset, frames=self.timecode)
+        return stamp if capture_time(stamp) == self.offset else None
+
+    def still_at(self, index):
+        if self.kind != "clip" or not 0 <= index < self.seconds * 30:
+            return None
+        at = self.scene.clip_frame_time(self.offset, index)
+        if at is None:
+            return None
+        return replace(
+            self,
+            kind="still",
+            offset=at,
+            timecode=round(at * 30) / 30 == at,
+            preview_frame=index,
+        )
+
+    @property
     def weather_label(self):
         if self.scene.weather_minute is not None:
             return f"{duration(self.scene.weather_minute)} away"
@@ -2132,6 +2153,9 @@ class Studio(Adw.ApplicationWindow):
         # A closing preview or progress sheet can still be on top. Confirm
         # in the dialog the person returns to, where a toast can hide controls.
         for dialog in reversed(list(self.dialogs)):
+            if kind == "still" and isinstance(dialog, ClipDialog):
+                dialog.saved(kind)
+                return
             if kind and isinstance(dialog, WatchFromDialog):
                 dialog.saved(kind, mark)
                 return

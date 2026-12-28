@@ -606,6 +606,17 @@ class ReviewDialog(Adw.Dialog):
         self.picture.seek(0)
         return GioUnix.InputStream.new(os.dup(self.picture.fileno()), True)
 
+    def saved(self, kind):
+        notice = f"Saved {kind}"
+        self.show_note(notice)
+        self.announce(notice, Gtk.AccessibleAnnouncementPriority.MEDIUM)
+        GLib.timeout_add(3000, weak_callback(self.restore_note), notice)
+
+    def restore_note(self, notice):
+        if self.note.get_text() == notice:
+            self.show_note()
+        return GLib.SOURCE_REMOVE
+
     def choose(self, *_):
         if not self.save.get_sensitive():
             return
@@ -696,7 +707,7 @@ class SnapshotDialog(ReviewDialog):
         title = "Save still"
         if request:
             title = "First frame" if request.kind == "clip" else "Still preview"
-            if request.preview_frame:
+            if request.preview_frame is not None:
                 title = f"Frame {request.preview_frame + 1} of {request.seconds * 30}"
         clip = bool(request and request.kind == "clip")
         super().__init__(
@@ -738,11 +749,11 @@ class SnapshotDialog(ReviewDialog):
         self.caption = f"{pixels} · PNG"
         if request:
             self.caption = f"{pixels} · {request.weather_label}"
-            time = capture_text(request.offset, frames=request.timecode)
+            time = request.time_label
             if self.clip:
                 where = f"{title} at {time}" if request.preview_frame else f"From {time}"
                 self.caption += f"\n{where} · {request.seconds} s clip"
-            else:
+            elif time:
                 self.caption += f" · {time}"
         footer = Gtk.Box(spacing=8)
         # Reserve the caption's height even during a shorter confirmation.
@@ -759,11 +770,23 @@ class SnapshotDialog(ReviewDialog):
         if self.moment:
             self.when = self.time_actions(preview=bool(request))
             buttons.append(self.when)
-            if request:
-                narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 460sp"))
+        if request and (self.when or request.preview_frame is not None):
+            narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 460sp"))
+            if self.when:
                 narrow.add_setter(footer, "orientation", Gtk.Orientation.VERTICAL)
                 narrow.add_setter(self.when, "hexpand", True)
-                self.add_breakpoint(narrow)
+            if request.preview_frame is not None:
+                # Both editors can show a numbered picture. Name the file
+                # that Save As will keep and fit the counter at large sizes.
+                kind = "Clip" if self.clip else "Still"
+                heading = Adw.WindowTitle(
+                    title=f"{kind} preview",
+                    subtitle=f"\u2066{request.preview_frame + 1} / {request.seconds * 30}\u2069",
+                    tooltip_text=title,
+                )
+                self.header.set_title_widget(heading)
+                narrow.add_setter(heading, "title", kind)
+            self.add_breakpoint(narrow)
         self.zoom = Gtk.Button(label="1:1", sensitive=False, width_request=54)
         self.zoom.connect("clicked", lambda *_: dialog().inspect())
         buttons.append(self.zoom)
@@ -821,17 +844,6 @@ class SnapshotDialog(ReviewDialog):
         else:
             status.remove_css_class("error")
         self.notes.set_visible_child_name("status" if text else "caption")
-
-    def saved(self, kind):
-        notice = f"Saved {kind}"
-        self.show_note(notice)
-        self.announce(notice, Gtk.AccessibleAnnouncementPriority.MEDIUM)
-        GLib.timeout_add(3000, weak_callback(self.restore_note), notice)
-
-    def restore_note(self, notice):
-        if self.note.get_text() == notice:
-            self.show_note()
-        return GLib.SOURCE_REMOVE
 
     def ready(self, stream, result, centre=None):
         try:

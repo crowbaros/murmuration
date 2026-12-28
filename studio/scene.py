@@ -589,6 +589,16 @@ class Scene:
             text.count(":") == 2,
         )
 
+    def clip_frame_time(self, start, index):
+        """Recover the original exposure of a zero-based 30 fps recording frame."""
+        ticks = round(start * 3000)
+        if index < 0 or start < 0 or ticks / 3000 != start:
+            return None
+        # Add on the recorder's clock before converting to world seconds.
+        # Some exposures fall between both milliseconds and world frames.
+        offset = (ticks + index * flight_speed(self.speed, self.gentle)) / 3000
+        return offset if offset <= MAX_OFFSET else None
+
     def clip_timing(self, illustration=None):
         """Return a start in world seconds and a duration in playback seconds."""
         if illustration is not None:

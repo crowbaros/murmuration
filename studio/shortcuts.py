@@ -47,6 +47,7 @@ STUDIO = (
         (
             ("Space", "Pause or resume with the film focused"),
             ("P", "Pause at the chosen moment"),
+            ("Ctrl+P", "Render the paused frame as a still"),
             ("Comma (,)", "Previous frame while paused"),
             ("Period (.)", "Next frame while paused"),
         ),

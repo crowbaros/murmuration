@@ -67,6 +67,35 @@ class SceneTest(unittest.TestCase):
                             (round(start * 3000) + actual * percent) / 3000, capture_time(text)
                         )
 
+    def test_paused_clip_frame_keeps_the_exact_exposure_and_only_shares_exact_times(self):
+        for speed in range(25, 101):
+            scene = Scene(light="Last light", weather="Clearing", speed=speed)
+            for first in ("0:00:00", "0:00.001", "0:56:29", "0:19.507", "13:30:10"):
+                start = capture_time(first)
+                for frame in (0, 1, 2, 15, 30, 179, 180, 359, 899):
+                    ticks = round(start * 3000) + frame * speed
+                    offset = scene.clip_frame_time(start, frame)
+                    self.assertEqual(offset, ticks / 3000)
+                    self.assertEqual(float(value(scene.still("turn.png", offset), "--at")), offset)
+                    share = scene.preview_scene(offset)
+                    if ticks % 3 and ticks % 100:
+                        self.assertIsNone(share)
+                    else:
+                        self.assertEqual(capture_time(share.mark), offset)
+                        self.assertEqual(scene.clip_mark(share.mark).frame(start), frame)
+
+    def test_paused_clip_honours_gentle_private_light_and_the_end_of_the_approach(self):
+        scene = Scene(light="Last light", weather="Clearing", gentle=True)
+        self.assertEqual(scene.clip_frame_time(3, 15), 3.24)
+        self.assertEqual(replace(scene, speed=25).clip_frame_time(3, 15), 3.125)
+        self.assertEqual(scene.clip_frame_time(1199.52, 30), 1200)
+        self.assertIsNone(scene.clip_frame_time(1199.52, 31))
+        self.assertIsNone(scene.clip_frame_time(1200, 1))
+        self.assertIsNone(scene.clip_frame_time(3, -1))
+        frozen = replace(scene, sampled_light=True)
+        self.assertIsNone(frozen.preview_scene(frozen.clip_frame_time(3, 15)))
+        self.assertEqual(scene.clip_frame_time(3, 0), 3)
+
     def test_include_approach_places_the_spectacle_on_a_video_frame(self):
         mark = Scene(speed=37).clip_mark("0:56:29")
         self.assertIsNone(mark.frame(capture_time("0:54:22")))
