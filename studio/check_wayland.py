@@ -3776,10 +3776,15 @@ def clip_review_controls(app, studio, options, root, until, real):
         previous = review()
         assert previous.request.clip_mix is None and not previous.media.has_audio()
         discarded = watch_lifetime(previous)
-        if real.player and not previous.media.get_error():
+        playing = real.player and not previous.media.get_error()
+        if playing:
             until(lambda: previous.media.get_timestamp() > 0)
-            resize(window, until, 840, 680)
-            resize(window, until, 320, 360)
+        # Returning quickly to the short sheet used to give the covered
+        # Picture size row a minimum height above its natural height.
+        size = editor.sizes.get_subtitle()
+        for width, height in ((840, 680), (320, 360)) * 2:
+            resize(window, until, width, height)
+        if playing:
             # The chooser may finish while Adwaita is still changing sheets.
             choose_path(previous, None)
             assert previous.save.get_sensitive()
@@ -3789,7 +3794,9 @@ def clip_review_controls(app, studio, options, root, until, real):
             assert not previous.cue.get_visible() and not previous.steps.get_visible()
         previous.discard.emit("clicked")
         until(lambda: window.get_visible_dialog() == editor and previous.picture.closed)
-        assert editor.offset.get_text() == "0:03"
+        until(lambda: editor.sizes.get_mapped() and editor.sizes.get_height() > 0)
+        assert editor.sizes.get_subtitle() == size and editor.offset.get_text() == "0:03"
+        actions_fit()
         previous = None
         until(discarded, 5)
         print("Back released the stream, playback controls and decoded pictures")

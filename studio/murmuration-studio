@@ -84,8 +84,7 @@ STYLE = (
 .directions list.boxed-list > row, .capture-controls list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
 .clip-actions > button { padding-left: 9px; padding-right: 9px; }
 .capture-controls.short row > box.header { min-height: 34px; }
-.capture-controls.clip row > box.header > box.title { margin: 2px 0; border-spacing: 1px; }
-.capture-controls.clip.short row > box.header > box.title { margin: 0; border-spacing: 0; }
+.capture-controls.clip row > box.header > box.title { margin: 0; border-spacing: 0; }
 .capture-controls.short row.spin spinbutton > button.image-button { margin: 2px; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
