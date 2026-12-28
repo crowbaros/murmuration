@@ -120,6 +120,7 @@ impl Arrival {
 
 pub struct World {
     context: Context,
+    cycle: Option<crate::cycle::Cycle>,
     // Keep the optional location out of Shot, bookmarks and diagnostics.
     observer: Option<[f64; 2]>,
 }
@@ -151,6 +152,7 @@ impl World {
         })?;
         Ok(Self {
             context: ctx,
+            cycle: None,
             observer: None,
         })
     }
@@ -158,6 +160,26 @@ impl World {
     pub fn with_observer(mut self, observer: [f64; 2]) -> Self {
         self.observer = Some(observer);
         self
+    }
+
+    /// Share the compiled choreography, keeping the weather clock local to
+    /// this flight. Different openings may sample one World in any order.
+    pub fn for_cycle(&self, cycle: crate::cycle::Cycle) -> Self {
+        Self {
+            context: self.context.clone(),
+            observer: self.observer,
+            cycle: Some(cycle),
+        }
+    }
+
+    pub fn shift_cycle(&mut self, jump: f64) {
+        if let Some(cycle) = &mut self.cycle {
+            cycle.shift(jump);
+        }
+    }
+
+    fn front(&self, time: f64) -> Option<crate::weather::WeatherSample> {
+        self.cycle.as_ref().map(|cycle| cycle.at(time))
     }
 
     pub fn southern_sky(&self) -> bool {
@@ -184,7 +206,7 @@ impl World {
     ) -> Result<crate::flock::Wind> {
         self.context.with(|js| {
             let wind: Function = js.globals().get("flockWind")?;
-            let values: Vec<f32> = match weather {
+            let values: Vec<f32> = match weather.or_else(|| self.front(time)) {
                 Some(air) => wind.call((time, air.wind, air.heading)),
                 None => wind.call((time,)),
             }
@@ -231,15 +253,27 @@ impl World {
         }
         self.context.with(|js| {
             let sample: Function = js.globals().get("sample")?;
-            let text: String = sample
-                .call((serde_json::to_string(&Request {
-                    shot,
-                    weather,
-                    observer: self.observer.filter(|_| shot.cue.is_none()),
-                })?,))
-                .catch(&js)
-                .map_err(|error| anyhow!("sampling flight: {error}"))?;
-            Ok(serde_json::from_str(&text)?)
+            let draw = |weather| -> Result<Scene> {
+                let text: String = sample
+                    .call((serde_json::to_string(&Request {
+                        shot,
+                        weather,
+                        observer: self.observer.filter(|_| shot.cue.is_none()),
+                    })?,))
+                    .catch(&js)
+                    .map_err(|error| anyhow!("sampling flight: {error}"))?;
+                Ok(serde_json::from_str(&text)?)
+            };
+            let scene = draw(weather.or_else(|| self.front(shot.time)))?;
+            // The score owns the Stillness curve. Only while that curve
+            // bends time do we need to resample the sky on the bank's clock.
+            if scene.air_time != shot.time
+                && weather.is_none()
+                && let Some(air) = self.front(scene.air_time)
+            {
+                return draw(Some(air));
+            }
+            Ok(scene)
         })
     }
 }
@@ -444,6 +478,33 @@ mod tests {
         assert!(
             (wind[0] - 2. * ordinary.common["uCoast"][2].as_f64().unwrap() as f32).abs() < 0.0001
         );
+    }
+
+    #[test]
+    fn cycle_water_and_wind_follow_the_flock_through_the_stillness() {
+        let world = World::from_tracks(&vec![0; 246348])
+            .unwrap()
+            .for_cycle(crate::cycle::Cycle::new(9801, 160, 691.));
+        let mut previous = None;
+        for t in [9.6, 10.1] {
+            let scene = world.scene(&shot(Some("still"), 691., t)).unwrap();
+            let wind = world.inlet_wind(scene.air_time, None).unwrap();
+            for (i, value) in wind.front.into_iter().enumerate() {
+                assert!(
+                    (scene.common["uGustFront"][i].as_f64().unwrap() - f64::from(value)).abs()
+                        < 1e-5
+                );
+            }
+            let front = (
+                scene.air_time,
+                scene.common["uCoast"].clone(),
+                scene.common["uLight"].clone(),
+            );
+            if let Some(last) = previous {
+                assert_eq!(last, front);
+            }
+            previous = Some(front);
+        }
     }
 
     #[test]

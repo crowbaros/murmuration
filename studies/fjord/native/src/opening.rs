@@ -33,6 +33,12 @@ pub struct Opening {
     )]
     season: Option<Season>,
     weather: Weather,
+    #[serde(
+        default,
+        deserialize_with = "read_minute",
+        skip_serializing_if = "Option::is_none"
+    )]
+    weather_minute: Option<u16>,
     flock: u32,
     cue: Option<String>,
     locked: bool,
@@ -60,12 +66,23 @@ fn read_season<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Seas
         .map_err(serde::de::Error::custom)
 }
 
-fn flight(framed: bool, limited: bool, seasonal: bool, soft_light: bool) -> &'static str {
-    static DIGESTS: [OnceLock<String>; 16] = [const { OnceLock::new() }; 16];
+fn read_minute<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u16>, D::Error> {
+    u16::deserialize(input).map(Some)
+}
+
+fn flight(
+    framed: bool,
+    limited: bool,
+    seasonal: bool,
+    soft_light: bool,
+    cycle: bool,
+) -> &'static str {
+    static DIGESTS: [OnceLock<String>; 32] = [const { OnceLock::new() }; 32];
     let digest = &DIGESTS[usize::from(framed)
         + 2 * usize::from(limited)
         + 4 * usize::from(seasonal)
-        + 8 * usize::from(soft_light)];
+        + 8 * usize::from(soft_light)
+        + 16 * usize::from(cycle)];
     digest.get_or_init(|| {
         let mut hash = Sha256::new();
         hash.update(bookmark::scene());
@@ -92,6 +109,10 @@ fn flight(framed: bool, limited: bool, seasonal: bool, soft_light: bool) -> &'st
         if soft_light {
             hash.update(include_bytes!("soft_light.rs"));
         }
+        if cycle {
+            hash.update(include_bytes!("weather.rs"));
+            hash.update(include_bytes!("cycle.rs"));
+        }
         format!("{:x}", hash.finalize())
     })
 }
@@ -102,6 +123,7 @@ impl Opening {
             options.sky != Some(Sky::Local),
             "a private sky cannot be shared"
         );
+        Weather::check_cycle(options.weather, options.weather_minute)?;
         let cue_light = options
             .cue
             .as_deref()
@@ -122,6 +144,7 @@ impl Opening {
                 !options.highlights.full(),
                 options.season.is_some(),
                 options.soft_light,
+                options.weather_minute.is_some(),
             )
             .into(),
             seed: options.seed,
@@ -129,6 +152,7 @@ impl Opening {
             calendar: options.sky == Some(Sky::Fjord),
             season: options.season,
             weather: options.weather.context("choose weather for replay")?,
+            weather_minute: options.weather_minute,
             flock: options.flock,
             cue: options.allowed_cue(),
             locked: options.locked,
@@ -146,6 +170,7 @@ impl Opening {
     pub fn decode(bytes: &[u8], pack: &str) -> Result<Self> {
         let entry: Self = serde_json::from_slice(bytes).context("reading Studio scene")?;
         Spectacle::check(&entry.exclude)?;
+        Weather::check_cycle(Some(entry.weather), entry.weather_minute)?;
         ensure!(
             entry.version == 2 && entry.world == WORLD,
             "unknown Studio scene"
@@ -157,7 +182,8 @@ impl Opening {
                     entry.framing.is_some(),
                     !entry.highlights.full(),
                     entry.season.is_some(),
-                    entry.soft_light
+                    entry.soft_light,
+                    entry.weather_minute.is_some(),
                 ),
             "scene requires another flight build"
         );
@@ -188,6 +214,7 @@ impl Opening {
         options.cue = self.cue;
         options.seed = self.seed;
         options.weather = Some(self.weather);
+        options.weather_minute = self.weather_minute;
         options.flock = self.flock;
         options.locked |= self.locked;
         options.framing = self.framing;
@@ -219,11 +246,83 @@ mod tests {
             for limited in [false, true] {
                 for seasonal in [false, true] {
                     for soft in [false, true] {
-                        assert!(seen.insert(flight(framed, limited, seasonal, soft)));
+                        for cycle in [false, true] {
+                            assert!(seen.insert(flight(framed, limited, seasonal, soft, cycle)));
+                        }
                     }
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_cycle_carries_no_checkpoint_and_requires_an_unambiguous_minute() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let schedule = world.schedule().unwrap();
+        let save = |args: &[&str]| {
+            let options = Options::try_parse_from(
+                [
+                    "fjord",
+                    "scene",
+                    "--moment",
+                    "691",
+                    "--seed",
+                    "9801",
+                    "--weather",
+                ]
+                .into_iter()
+                .chain(args.iter().copied()),
+            )
+            .unwrap();
+            options.check().unwrap();
+            serde_json::to_value(Opening::new(&options, "pack", &schedule).unwrap()).unwrap()
+        };
+        let decode = |entry: &serde_json::Value| {
+            Opening::decode(&serde_json::to_vec(entry).unwrap(), "pack")
+        };
+        let old = save(&["changing"]);
+        assert!(old.get("weather_minute").is_none());
+        for minute in [0, 150, 240, 720] {
+            let entry = save(&["cycle", "--weather-minute", &minute.to_string()]);
+            assert_eq!(entry["weather"], "cycle");
+            assert_eq!(entry["weather_minute"], minute);
+            assert_ne!(entry["flight"], old["flight"]);
+            assert_eq!(
+                entry.as_object().unwrap().len(),
+                old.as_object().unwrap().len() + 1
+            );
+            let mut options =
+                Options::try_parse_from(["fjord", "still", "--replay", "visit.json", "--gentle"])
+                    .unwrap();
+            decode(&entry).unwrap().restore(&mut options).unwrap();
+            options.check().unwrap();
+            assert_eq!(options.weather_minute, Some(minute));
+            assert!(options.state.is_none() && options.gentle);
+            assert!(matches!(options.weather, Some(Weather::Cycle)));
+        }
+        let entry = save(&["cycle", "--weather-minute", "240"]);
+        for bad in [
+            json!(-1),
+            json!(721),
+            json!(1.5),
+            json!("120"),
+            json!(false),
+            json!(null),
+            json!([55]),
+        ] {
+            let mut changed = entry.clone();
+            changed["weather_minute"] = bad;
+            assert!(decode(&changed).is_err());
+        }
+        let mut changed = entry.clone();
+        changed["flight"] = old["flight"].clone();
+        assert!(decode(&changed).is_err());
+        let mut changed = entry.clone();
+        changed.as_object_mut().unwrap().remove("weather_minute");
+        assert!(decode(&changed).is_err());
+        let mut changed = old;
+        changed["weather_minute"] = json!(0);
+        assert!(decode(&changed).is_err());
     }
 
     #[test]
@@ -549,11 +648,14 @@ mod tests {
         let saved = Opening::new(&options, "pack", &schedule).unwrap();
         let original = serde_json::to_value(saved).unwrap();
         assert_eq!(original["framing"], json!([150, 25, 25]));
-        assert_ne!(original["flight"], flight(false, false, false, false));
+        assert_ne!(
+            original["flight"],
+            flight(false, false, false, false, false)
+        );
         let decode = |v| Opening::decode(&serde_json::to_vec(&v).unwrap(), "pack");
         for (key, value) in [
             ("locked", json!(false)),
-            ("flight", json!(flight(false, false, false, false))),
+            ("flight", json!(flight(false, false, false, false, false))),
             ("framing", json!([150, 25])),
             ("framing", json!([150.2, 25, 25])),
             ("framing", json!([150, 101, 25])),

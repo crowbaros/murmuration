@@ -1,4 +1,5 @@
 pub mod blit;
+pub mod cycle;
 pub mod director;
 pub mod flock;
 pub mod frame;

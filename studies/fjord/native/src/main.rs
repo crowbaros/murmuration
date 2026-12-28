@@ -39,6 +39,14 @@ fn main() -> Result<()> {
         println!("{}", Options::studio_info());
         return Ok(());
     }
+    if let Some(seed) = options.forecast {
+        let minutes = fjord::cycle::forecast(seed);
+        println!(
+            "{}",
+            serde_json::json!({ "seed": seed, "minutes": minutes })
+        );
+        return Ok(());
+    }
     if options.list_screens {
         println!("{}", serde_json::to_string(&outputs::screens()?)?);
         return Ok(());

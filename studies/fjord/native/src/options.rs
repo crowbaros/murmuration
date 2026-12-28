@@ -14,8 +14,20 @@ const MAX_LEAD_SECONDS: f64 = 20. * 60.;
 #[serde(rename_all = "lowercase", try_from = "String")]
 pub enum Weather {
     Changing,
+    Cycle,
     #[serde(untagged)]
     Steady(crate::season::Front),
+}
+
+impl Weather {
+    pub fn check_cycle(weather: Option<Self>, minute: Option<u16>) -> Result<()> {
+        ensure!(
+            matches!(weather, Some(Self::Cycle)) == minute.is_some()
+                && minute.is_none_or(|v| u64::from(v) <= fjord::weather::CATCH_UP_TICKS),
+            "use --weather cycle with --weather-minute from 0 to 720"
+        );
+        Ok(())
+    }
 }
 
 impl TryFrom<String> for Weather {
@@ -35,12 +47,17 @@ impl ValueEnum for Weather {
             Self::Steady(Rain),
             Self::Steady(Clearing),
             Self::Changing,
+            Self::Cycle,
         ]
     }
 
     fn to_possible_value(&self) -> Option<clap::builder::PossibleValue> {
         match self {
             Self::Steady(front) => front.to_possible_value(),
+            Self::Cycle => Some(
+                clap::builder::PossibleValue::new("cycle")
+                    .help("Return to the seeded weather at --weather-minute"),
+            ),
             Self::Changing => Some(
                 clap::builder::PossibleValue::new("changing")
                     .help("Follow the inlet clock without a saved checkpoint"),
@@ -81,6 +98,13 @@ pub struct Options {
     #[arg(
         long,
         exclusive = true,
+        value_name = "SEED",
+        help = "Print the first twelve hours of seeded weather by minute as JSON, then exit"
+    )]
+    pub forecast: Option<u32>,
+    #[arg(
+        long,
+        exclusive = true,
         help = "Print option names and the maximum Studio capture offset as JSON, then exit"
     )]
     pub studio_info: bool,
@@ -91,8 +115,15 @@ pub struct Options {
     pub pack: Option<PathBuf>,
     #[arg(long, value_name = "DIRECTORY", conflicts_with_all = ["weather", "bookmarks", "replay"], help = "Remember Fjord weather across visits to this world and seed")]
     pub state: Option<PathBuf>,
-    #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"], help = "Choose steady or changing weather for playback or capture")]
+    #[arg(long, value_enum, conflicts_with_all = ["bookmarks", "replay"], help = "Choose the weather for playback or capture")]
     pub weather: Option<Weather>,
+    #[arg(
+        long,
+        requires = "weather",
+        value_name = "MINUTE",
+        help = "With --weather cycle, start 0–720 minutes into a fresh weather history"
+    )]
+    pub weather_minute: Option<u16>,
     #[arg(long, value_enum, conflicts_with_all = ["cue", "bookmarks", "replay"],
           help = "Use the calendar sky at the current UTC time or --moment seconds from 2026-01-01")]
     pub sky: Option<crate::sky::Sky>,
@@ -436,6 +467,7 @@ impl Options {
 
     pub fn check(&self) -> Result<()> {
         crate::calibration::check(&self.screen_mm)?;
+        Weather::check_cycle(self.weather, self.weather_minute)?;
         if !self.show_on.is_empty() {
             ensure!(self.multi_output(), "--show-on requires --span or --mirror");
             ensure!(
@@ -1312,6 +1344,67 @@ mod tests {
         ] {
             assert!(parse(vec!["fjord", "--replay", "wing.json", name, value]).is_err());
         }
+    }
+
+    #[test]
+    fn a_seeded_weather_cycle_has_one_start_and_no_path_to_private_state() {
+        use clap::FromArgMatches;
+        let accepts = |args: &[&str]| {
+            Options::cli()
+                .try_get_matches_from(["fjord"].into_iter().chain(args.iter().copied()))
+                .and_then(|matches| Options::from_arg_matches(&matches))
+                .is_ok_and(|options| options.check().is_ok())
+        };
+        for task in ["watch", "record", "still", "track"] {
+            for minute in ["0", "60", "240", "720"] {
+                assert!(accepts(&[
+                    task,
+                    "--weather",
+                    "cycle",
+                    "--weather-minute",
+                    minute
+                ]));
+            }
+            assert!(!accepts(&[task, "--weather", "cycle"]));
+            assert!(!accepts(&[task, "--weather-minute", "240"]));
+            for bad in ["-1", "721", "60s", "65536", "4.5"] {
+                assert!(!accepts(&[
+                    task,
+                    "--weather",
+                    "cycle",
+                    "--weather-minute",
+                    bad
+                ]));
+            }
+            for name in ["mist", "changing", "clearing"] {
+                assert!(!accepts(&[
+                    task,
+                    "--weather",
+                    name,
+                    "--weather-minute",
+                    "0"
+                ]));
+            }
+        }
+        for option in ["--state", "--replay", "--bookmarks"] {
+            assert!(!accepts(&[
+                "watch",
+                "--weather",
+                "cycle",
+                "--weather-minute",
+                "7",
+                option,
+                "file"
+            ]));
+        }
+        assert!(!accepts(&[
+            "watch",
+            "--desktop-v1",
+            "--weather",
+            "cycle",
+            "--weather-minute",
+            "0"
+        ]));
     }
 
     #[test]

@@ -410,7 +410,7 @@ Save a [Studio scene](../../../studio/README.md#share-an-opening) or use `scene`
 ./fjord still --replay Turn.json --from-launch --at 19.5 --locked --output Shore.png
 ```
 
-The second command checks the file and prints the settings without opening a window or using Vulkan. Version 2 [scenes](src/opening.rs) carry the Fjord identifier, pack digest, flight digest, seed, opening world seconds, weather preset, steering count, cue and comfort choices. The flight digest covers the choreography, shaders, steering and weather presets. A [framed scene](#frame-a-fixed-view) includes the three percentages and adds the framing code to the flight digest. The file cannot choose a path, display, sound device or program. The reader accepts regular files up to 8 KiB and rejects unrecognized fields and incompatible content. A person supplying a custom time can choose a value that corresponds to a real date.
+The second command checks the file and prints the settings without opening a window or using Vulkan. Version 2 [scenes](src/opening.rs) carry the Fjord identifier, pack digest, flight digest, seed, opening world seconds, weather choice, steering count, cue and comfort choices. The flight digest covers the choreography, shaders, steering and weather presets. A [framed scene](#frame-a-fixed-view) includes the three percentages and adds the framing code to the flight digest. The file cannot choose a path, display, sound device or program. The reader accepts regular files up to 8 KiB and rejects unrecognized fields and incompatible content. A person supplying a custom time can choose a value that corresponds to a real date.
 
 The native player can direct any supported cue and steering count. Studio opens the choices available in its controls. A version 1 [study bookmark](#keep-a-moment) still describes a single submitted picture with its own framing.
 
@@ -706,6 +706,26 @@ The clock measures fixed 1/120 s steps, at most 250 ms and 32 physics steps per 
 [Watch the moving camera](evidence/weather/clearing.mp4) or [stay on the shore](evidence/weather/shore.mp4). Both six-second SDR review copies show the clearing preset at 960 × 540, 30 fps. They are offline Vulkan captures of the `encounter` cue at 15.8 seconds with seed 9801, encoded with FFmpeg and libx264. The second uses `--locked`. [Compare all four presets](evidence/weather/fronts.webp) at 18.8 seconds with the camera fixed. The top row shows fair air and mist, the bottom row rain and clearing. These Vulkan stills were scaled from 1280 × 720 to 800 × 450 per view with ImageMagick. The [credits](#credits) below apply to all three review files. [Checksums](evidence/weather/SHA256SUMS) cover the distributed copies.
 
 The [private Wayland check](tests/season.py) opens two views, advances the saved time away by a day and resumes paused. Run it from the source directory with `python3 tests/season.py "$player" "$pack"` using the prerequisites above.
+
+### Return after rain
+
+Try the same last light three times. Leave the weather minute at zero to see the first crossing. At 150 minutes rain covers the falls. At 240 the sky has opened, water still runs off the rocks and the birds leave from the other side. A live visit with `--state` can make the same change of shore after rain. The player chooses the route once, before the birds lift.
+
+```sh
+./fjord watch --moment 383600 --seed 9801 --flock 2048 --natural \
+    --weather cycle --weather-minute 240
+./fjord scene --moment 383600 --seed 9801 --flock 2048 --natural \
+    --weather cycle --weather-minute 240 > Return.json
+./fjord still --replay Return.json --locked --from-launch --at 3 --output Return.png
+```
+
+`cycle` starts a fresh weather history, advancing it by **0–720 whole minutes** before launch. Keep the light and flight time independent of the absence. The weather then follows the flight through speed changes, pauses and seeks. Choosing a different cue keeps the current weather. Each replay starts at the chosen minute. Other seeds have different histories and some stay dry.
+
+Only this weather choice uses `weather_minute` in a version 2 scene and includes the [cycle](src/cycle.rs) and [weather](src/weather.rs) code in its flight digest. It cannot be combined with `--state`. The saved scene contains no checkpoint or timestamp from a previous visit.
+
+`./fjord --forecast 9801` returns the seed and a JSON array named `minutes`. Entry zero is the first visit and entry 720 is twelve hours later. Each entry uses the six 16-bit checkpoint channels. Heading is a fraction of a turn in units of 1/65536. The other five range from zero to 65535. This query needs only the player.
+
+Run `python3 tests/returns.py "$player" "$pack"` with the private Wayland prerequisites above. The [return check](tests/returns.py) simulates time away by moving copies of a temporary checkpoint into the past. It compares the six channels and uses separate copies aligned to the exact minute for pixel comparisons between both mirrors, F12, scene replay and a still from each camera.
 
 ## Credits
 

@@ -100,7 +100,8 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     if options.desktop_v1 {
         season = restore()?;
     }
-    let flight = Flight::new(&options, &world, renderer.limit)?;
+    let air = season.as_mut().map(crate::season::Season::sample);
+    let flight = Flight::visit(&options, &world, renderer.limit, air)?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
     let mut app = Player {

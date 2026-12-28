@@ -14,6 +14,7 @@ pub struct Flight {
     speed: Speed,
     speed_limit: Speed,
     calendar: bool,
+    cycle: Option<World>,
     soft_light: bool,
     landscape: Option<crate::landscape::Landscape>,
     framing: Option<crate::framing::Framing>,
@@ -27,13 +28,23 @@ pub struct Flight {
 
 impl Flight {
     pub fn new(options: &Options, world: &World, limit: u32) -> Result<Self> {
-        Self::with_clock(options, world, limit, epoch)
+        Self::visit(options, world, limit, None)
+    }
+
+    pub fn visit(
+        options: &Options,
+        world: &World,
+        limit: u32,
+        air: Option<fjord::weather::WeatherSample>,
+    ) -> Result<Self> {
+        Self::with_clock(options, world, limit, air, epoch)
     }
 
     fn with_clock(
         options: &Options,
         world: &World,
         limit: u32,
+        saved: Option<fjord::weather::WeatherSample>,
         clock: impl FnOnce() -> f64,
     ) -> Result<Self> {
         let schedule = world.schedule()?;
@@ -58,6 +69,14 @@ impl Flight {
         } else {
             691.
         };
+        let cycle = options
+            .weather_minute
+            .map(|minute| fjord::cycle::Cycle::new(options.seed, minute, moment));
+        if options.flock > 0
+            && let Some(front) = saved.or_else(|| cycle.as_ref().map(|cycle| cycle.at(moment)))
+        {
+            flock_seed = fjord::cycle::departure(flock_seed, front)?;
+        }
         let [width, height] = options.layout()?.size;
         let shot = Shot {
             width,
@@ -95,6 +114,7 @@ impl Flight {
             speed: options.speed,
             speed_limit: options.speed,
             calendar,
+            cycle: cycle.map(|cycle| world.for_cycle(cycle)),
             soft_light: options.soft_light,
             landscape: options.season.map(|season| {
                 crate::landscape::Landscape::new(season, world.southern_sky(), moment)
@@ -106,7 +126,8 @@ impl Flight {
             paused: options.paused,
             weather: match options.weather {
                 Some(Weather::Steady(front)) => Some(front.sample()),
-                Some(Weather::Changing) | None => None,
+                Some(Weather::Changing | Weather::Cycle) => None,
+                None => saved,
             },
         };
         if options.from_launch
@@ -121,6 +142,7 @@ impl Flight {
                     + options.speed.for_view(options.gentle).rate() * options.exposure_offset(0),
                 ..flight.shot.clone()
             };
+            let world = flight.cycle.as_ref().unwrap_or(world);
             let air = world.scene_with_weather(&opening, flight.weather)?.air_time;
             bank.start_at(air, options.stats);
         }
@@ -195,6 +217,7 @@ impl Flight {
     }
 
     pub fn scene(&mut self, world: &World, request: &Shot) -> Result<Scene> {
+        let world = self.cycle.as_ref().unwrap_or(world);
         let mut scene = world.scene_with_weather(request, self.weather)?;
         if self.soft_light {
             crate::soft_light::apply(&mut scene);
@@ -230,6 +253,7 @@ impl Flight {
     }
 
     pub fn handle(&mut self, key: char) -> bool {
+        let old_time = self.time(self.elapsed());
         match key {
             ' ' => {
                 self.anchor();
@@ -276,6 +300,11 @@ impl Flight {
                 self.start = Instant::now();
                 self.paused = false;
             }
+        }
+        if (key == '0' || self.schedule.cues.contains_key(&key))
+            && let Some(world) = &mut self.cycle
+        {
+            world.shift_cycle(self.shot.time - old_time);
         }
         if !self.paused {
             self.crop = crate::crop::Crop::default();
@@ -377,7 +406,7 @@ mod tests {
         desktop.idle = true;
         desktop.flock = 2048;
         let has_crossing = |options: &Options| {
-            Flight::with_clock(options, &world, 8192, || 209_076.)
+            Flight::with_clock(options, &world, 8192, None, || 209_076.)
                 .unwrap()
                 .arrival
                 .is_some()
@@ -416,7 +445,7 @@ mod tests {
             let options =
                 Options::try_parse_from(["fjord", "watch", "--paused", "--speed", speed]).unwrap();
             options.check().unwrap();
-            let mut flight = Flight::with_clock(&options, &world, 8192, || now).unwrap();
+            let mut flight = Flight::with_clock(&options, &world, 8192, None, || now).unwrap();
             assert_eq!(flight.time(0.), now);
             assert_eq!(flight.time(10.), now + travel);
             assert!(!flight.shot.locked && !flight.shot.natural && !flight.shot.reduced);
@@ -585,7 +614,7 @@ mod tests {
                     Options::try_parse_from(["fjord", task, "--sky", "fjord", "--weather", "fair"])
                         .unwrap();
                 options.gentle = gentle;
-                let mut flight = Flight::with_clock(&options, &world, 8192, || now).unwrap();
+                let mut flight = Flight::with_clock(&options, &world, 8192, None, || now).unwrap();
                 assert_eq!(flight.time(0.), now);
                 assert_eq!(flight.time(10.), now + if gentle { 4.8 } else { 10. });
                 let shot = flight.picture([1920, 1080], 0.);
@@ -747,13 +776,178 @@ mod tests {
     }
 
     #[test]
+    fn cycle_and_persistent_returns_share_the_weather_and_the_first_flock() {
+        use fjord::weather::WeatherState;
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let options = |args: &[&str]| {
+            Options::try_parse_from(
+                [
+                    "fjord",
+                    "watch",
+                    "--paused",
+                    "--flock",
+                    "128",
+                    "--seed",
+                    "9801",
+                    "--moment",
+                    "383600",
+                    "--natural",
+                ]
+                .into_iter()
+                .chain(args.iter().copied()),
+            )
+            .unwrap()
+        };
+        let state = options(&["--state", "private"]);
+        let first = |flight: &mut Flight| {
+            let picture = flight.picture([1920, 1080], 0.);
+            let scene = flight.scene(&world, &picture).unwrap();
+            (scene.common, flight.instances().to_vec())
+        };
+        let mut launches = vec![];
+        for minute in [0, 150, 240] {
+            let mut weather = WeatherState::climate(9801, 0);
+            weather.catch_up_ms(minute * 60_000);
+            let mut live = Flight::visit(&state, &world, 8192, Some(weather.sample())).unwrap();
+            let expected = first(&mut live);
+            let cycle = options(&[
+                "--weather",
+                "cycle",
+                "--weather-minute",
+                &minute.to_string(),
+            ]);
+            let mut flight = Flight::new(&cycle, &world, 8192).unwrap();
+            let seen = first(&mut flight);
+            assert_eq!(seen.0, expected.0);
+            assert!(seen.1 == expected.1);
+            assert!(!seen.1.is_empty());
+            launches.push(seen.0["uGather"][0].as_f64().unwrap());
+            // A front can pass while the inlet is paused. Keep the flock.
+            let mut later = weather.clone();
+            later.catch_up_ms(240 * 60_000);
+            live.weather = Some(later.sample());
+            let next = first(&mut live);
+            assert!(next.1 == seen.1);
+            assert_ne!(next.0["uLight"], seen.0["uLight"]);
+        }
+        assert_eq!(launches[0], launches[1]);
+        assert!((launches[0] - launches[2]).abs() > 20.);
+    }
+
+    #[test]
+    fn a_cycle_can_seek_without_restarting_when_the_light_changes() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let options = Options::try_parse_from([
+            "fjord",
+            "watch",
+            "--weather",
+            "cycle",
+            "--weather-minute",
+            "160",
+            "--sky",
+            "fjord",
+            "--moment",
+            "5376900",
+            "--speed",
+            "63",
+            "--paused",
+        ])
+        .unwrap();
+        options.check().unwrap();
+        let mut flight = Flight::new(&options, &world, 8192).unwrap();
+        let light = |flight: &mut Flight| {
+            let request = flight.picture([1280, 720], 0.);
+            let scene = flight.scene(&world, &request).unwrap();
+            (
+                scene.common["uLight"][2].clone(),
+                scene.common["uCoast"][0].clone(),
+            )
+        };
+        let start = light(&mut flight);
+        assert!(flight.handle(']'));
+        assert_eq!(flight.shot.time, 5376900. + 30. * 0.63);
+        assert_ne!(light(&mut flight), start);
+        assert!(flight.handle('['));
+        assert_eq!(light(&mut flight), start);
+        assert!(flight.handle('m'));
+        assert!(flight.handle(']'));
+        assert_eq!(flight.shot.time, 5376900. + 30. * 0.48);
+        let later = light(&mut flight);
+        assert_ne!(later, start);
+        assert!(flight.handle('m'));
+        let key = *flight
+            .schedule
+            .cues
+            .iter()
+            .find(|(_, name)| *name == "great")
+            .unwrap()
+            .0;
+        assert!(flight.handle(key));
+        flight.paused = true;
+        assert_eq!(light(&mut flight), later);
+        assert!(flight.handle('0'));
+        assert_eq!(light(&mut flight), later);
+    }
+
+    #[test]
+    fn a_cycle_samples_intervening_wind_at_every_tick_even_across_a_front() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for flags in [
+            &["--natural"][..],
+            &["--locked", "--natural"],
+            &["--cue", "still"],
+        ] {
+            let parse = || {
+                Options::try_parse_from(
+                    [
+                        "fjord",
+                        "record",
+                        "--fps",
+                        "2",
+                        "--weather",
+                        "cycle",
+                        "--weather-minute",
+                        "160",
+                        "--flock",
+                        "16",
+                        "--seed",
+                        "9801",
+                    ]
+                    .into_iter()
+                    .chain(flags.iter().copied()),
+                )
+                .unwrap()
+            };
+            let opts = parse();
+            let mut full = Flight::new(&opts, &world, 8192).unwrap();
+            for frame in 0..=124 {
+                let shot = full.capture(&opts, frame, 0);
+                let scene = full.scene(&world, &shot).unwrap();
+                if !matches!(frame, 19 | 39 | 119 | 120 | 124) {
+                    continue;
+                }
+                let mut still = parse();
+                still.at = f64::from(frame) / 2.;
+                still.from_launch = true;
+                still.task = Task::Still;
+                let mut check = Flight::new(&still, &world, 8192).unwrap();
+                let request = check.capture(&still, 0, 0);
+                let sampled = check.scene(&world, &request).unwrap();
+                assert_eq!(sampled.common, scene.common);
+                assert_eq!(full.steering_tick(), check.steering_tick());
+                assert!(full.instances() == check.instances(), "{flags:?}, {frame}");
+            }
+        }
+    }
+
+    #[test]
     fn desktop_returns_can_start_on_either_shore_of_the_same_world() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         let mut desktop = Options::try_parse_from(["fjord", "watch", "--desktop-v1"]).unwrap();
         desktop.natural = true;
         desktop.flock = 2048;
         let visit = |options: &Options, now| {
-            let mut flight = Flight::with_clock(options, &world, 8192, || now).unwrap();
+            let mut flight = Flight::with_clock(options, &world, 8192, None, || now).unwrap();
             let picture = flight.picture([1920, 1080], 0.);
             assert_eq!(picture.seed, 9801);
             let scene = flight.scene(&world, &picture).unwrap();
@@ -786,7 +980,7 @@ mod tests {
         let mut desktop = Options::try_parse_from(["fjord", "watch", "--desktop-v1"]).unwrap();
         desktop.natural = true;
         desktop.flock = 1024;
-        let mut flight = Flight::with_clock(&desktop, &world, 8192, || 383_639.95).unwrap();
+        let mut flight = Flight::with_clock(&desktop, &world, 8192, None, || 383_639.95).unwrap();
         let mut sample = |elapsed| {
             let picture = flight.picture([1920, 1080], elapsed);
             let scene = flight.scene(&world, &picture).unwrap();
