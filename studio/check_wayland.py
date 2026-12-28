@@ -1161,6 +1161,39 @@ def paired_controls(app, studio, options, until):
         until(lambda: dialog.pages.get_visible_child_name() == "Quiet", 4)
         until(lambda: dialog.choices[0].is_focus() and dialog.cameras.get_mapped(), 4)
         assert dialog.moving.get_active() and not dialog.original.get_visible()
+        keys("-k", "Right")
+        until(dialog.choices[1].is_focus, 4)
+        change(dialog, True, 1)
+        viewport = dialog.pages.get_visible_child().get_child()
+
+        def card_visible():
+            card = dialog.choices[1]
+            ok, box = card.compute_bounds(viewport)
+            return (
+                ok
+                and card.is_focus()
+                and box.get_y() >= -1
+                and box.get_y() + box.get_height() <= viewport.get_height() + 1
+            )
+
+        # The focused picture moves down a row when the columns collapse.
+        for width, height in ((639, 700), (405, 695)):
+            resize(window, until, width, height)
+            until(card_visible, 4)
+
+        # Scrolling away by hand must not snap the viewport back.
+        scroll = viewport.get_vadjustment()
+        assert scroll.get_value() > 0
+        scroll.set_value(0)
+        clock = window.get_frame_clock()
+        for _ in range(2):
+            frame = clock.get_frame_counter()
+            window.queue_draw()
+            until(lambda frame=frame: clock.get_frame_counter() > frame, 4)
+        assert scroll.get_value() == 0 and not card_visible()
+        resize(window, until, 930, 710)
+        until(card_visible, 4)
+        change(dialog, False, 1)
         keys("-k", "End")
         until(dialog.choices[-1].is_focus, 4)
         change(dialog, True, -1)

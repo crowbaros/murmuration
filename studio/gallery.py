@@ -143,7 +143,9 @@ class SceneDialog(Adw.Dialog):
             scenes = grid(index)
             scenes.connect("child-activated", choose, openings)
             self.cards[name] = self.populate(scenes, openings)
-            self.pages.add_titled(scroll(scenes), name, name)
+            page = scroll(scenes)
+            page.get_vadjustment().connect("changed", weak_callback(self.resize_page))
+            self.pages.add_titled(page, name, name)
             if initial in openings:
                 self.pages.set_visible_child_name(name)
                 focus = index
@@ -179,9 +181,21 @@ class SceneDialog(Adw.Dialog):
             self.add_tick_callback(weak_callback(self.restore_card))
 
     def restore_card(self, *_):
-        if self.get_focus() is None and self.cursor.get_mapped() and self.is_sensitive():
-            self.cursor.grab_focus()
+        card = self.cursor
+        if self.is_sensitive() and card.get_mapped() and card in self.choices:
+            if self.get_focus() is None:
+                card.grab_focus()
+            if card.is_focus():
+                self.pages.get_visible_child().get_child().scroll_to(card, None)
         return False
+
+    def resize_page(self, adjustment):
+        # Reflow can move the focused picture down a row without a
+        # focus change. Wait for allocation. Ordinary scrolling only
+        # changes the adjustment's value and should never pull it back.
+        page = self.pages.get_visible_child()
+        if page and page.get_mapped() and adjustment == page.get_vadjustment():
+            self.add_tick_callback(weak_callback(self.restore_card))
 
     def choose_section(self, *_):
         self.pages.set_visible_child_name(tuple(self.cards)[self.sections.get_selected()])
