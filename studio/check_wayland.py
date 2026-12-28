@@ -615,7 +615,7 @@ def shortcut_controls(app, studio, options, until):
             assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
         assert "The Passage · skipped" in text and "The Stillness" in text
         assert guide.pages.get_visible_child_name() == "Studio"
-        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I", "Ctrl+,", "Ctrl+T"} <= set(
+        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I", "Ctrl+,", "Ctrl+T", "Ctrl+G"} <= set(
             labels(guide.pages.get_visible_child())
         )
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
@@ -1787,7 +1787,8 @@ def time_entry_resize(app, studio, options, until):
                 assert (text.props.selection_bound, text.get_position()) == (anchor, cursor)
             dialog.close()
             until(lambda: window.get_visible_dialog() is None)
-        print("Both ends of a time selection survive a resize in all three editors")
+            assert not entry.get_selection_bounds(), "Closed editor kept a live text selection"
+        print("All three editors keep a selection across resize and release it on close")
     finally:
         window.destroy()
 
@@ -1799,6 +1800,258 @@ def visible_labels(widget, gtk):
     while child:
         yield from visible_labels(child, gtk)
         child = child.get_next_sibling()
+
+
+def spectacle_time_controls(app, studio, options, until, real):
+    """Ask for a moment in this flight. Only the open editor should change."""
+    from openings import SCENES
+    from scene import FRONTS, Scene, capture_time
+
+    settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    window = studio["Studio"](app, settings)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    action = "Find a spectacle…"
+    evening = SCENES[-1]
+    moving = [
+        ("The Passage", "0:56:29"),
+        ("The Feather", "4:03:14"),
+        ("The Stillness", "7:36:27"),
+        ("The Great Crow", "11:22:12"),
+        ("The Last Bird", "13:36:10"),
+        ("The Inversion", "19:14:14"),
+    ]
+
+    def keys(*args):
+        process = subprocess.Popen(["wtype", "-s", "160", "-d", "50", *args])
+        until(lambda: process.poll() is not None, 5)
+        assert process.returncode == 0
+
+    def fields(dialog):
+        return fields_in(dialog.get_child(), studio["Adw"])
+
+    def open_guide(editor, expected):
+        held = window.held
+        assert action in fields(editor)
+        keys("-M", "ctrl", "-k", "g", "-m", "ctrl")
+        guide = window.get_visible_dialog()
+        assert guide.get_title() == "Find a spectacle"
+        until(lambda: guide.query is None and guide.picks and guide.picks[0][0].is_focus(), 6)
+        choices = [(row.get_title(), time.get_text()) for row, time, _ in guide.picks]
+        assert choices == expected, (choices, expected)
+        assert not window.busy() and window.held is held
+        until(lambda: all(time.get_width() > 0 for _, time, _ in guide.picks))
+        for row, time, _ in guide.picks:
+            for label in visible_labels(row, studio["Gtk"]):
+                assert not label.get_layout().is_ellipsized(), "Clipped spectacle or time"
+        return guide
+
+    def chosen(editor, mark):
+        until(
+            lambda: (
+                window.get_visible_dialog() == editor and editor.offset.get_delegate().is_focus()
+            ),
+            5,
+        )
+        assert editor.offset.get_text() == mark
+        assert editor.offset.get_selection_bounds() == (0, len(mark))
+        assert editor.save.get_sensitive()
+
+    def close(dialog):
+        dialog.close()
+        until(lambda: window.get_visible_dialog() is None, 4)
+
+    try:
+        resize(window, until, 320, 360)
+        assert window.scene() == Scene()
+        dated = Scene(light="Calendar", weather="Changing", custom_time=165900)
+        for private in (False, True):
+            if private:
+                window.apply_opening(dated)
+                window.location = (0, 0)
+            window.watch_from("0:06")
+            dialog = window.get_visible_dialog()
+            assert action not in fields(dialog)
+            keys("-M", "ctrl", "-k", "g", "-m", "ctrl")
+            assert window.get_visible_dialog() == dialog and not window.busy()
+            close(dialog)
+
+        window.apply_opening(dated)
+        window.watch_from("0:01")
+        editor = window.get_visible_dialog()
+        guide = open_guide(editor, moving)
+        assert guide.scene == dated
+        guide.close()
+        until(lambda: window.get_visible_dialog() is editor)
+        close(editor)
+        window.apply_opening(evening.scene, evening)
+        window.set_speed(37)
+        source = window.scene()
+        window.watch_from("20:00:01")
+        dialog = window.get_visible_dialog()
+        assert not dialog.save.get_sensitive()
+        dialog.front.set_selected(FRONTS.index("Cycle"))
+        dialog.away.set_minute(150)
+        guide = open_guide(dialog, moving)
+        assert guide.scene == replace(source, weather="Cycle", weather_minute=150)
+        keys(*["-k", "Down"] * 5)
+        assert guide.picks[-1][0].is_focus()
+        refs = [w.weak_ref() for w in (guide, guide.approach, guide.picks[-1][0])]
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is dialog)
+        assert dialog.offset.get_text() == "20:00:01" and not dialog.save.get_sensitive()
+        del guide
+        until(lambda: all(ref() is None for ref in refs), 4)
+
+        guide = open_guide(dialog, moving)
+        guide.approach.set_active(True)
+        assert guide.picks[0][1].get_text() == "0:54:22"
+        keys("-k", "Return")
+        chosen(dialog, "0:54:22")
+        keys("-k", "Up")
+        with patch.object(window, "choose_scene_file") as save:
+            dialog.save.emit("clicked")
+            save.assert_called_once_with(replace(guide.scene, mark="0:54:23"))
+        close(dialog)
+        assert window.scene() == source and window.opening is evening
+        print("Watch from keeps changes local and finds the approach at 37% speed")
+
+        # A closing sheet may still have focus when the next editor opens.
+        # Change the camera so a shortcut reaching the old guide is visible.
+        resize(window, until, 908, 714)
+        window.watch_from("0:01")
+        editor = window.get_visible_dialog()
+        guide = open_guide(editor, moving)
+        keys("-k", "Up", "-k", "space", *["-k", "Down"] * 6, "-k", "Return")
+        chosen(editor, "19:12:07")
+        close(editor)
+        assert not editor.offset.get_selection_bounds()
+        del editor, guide
+        window.record()
+        clip = window.get_visible_dialog()
+        clip.mode.change_state(studio["GLib"].Variant("s", "fixed"))
+        guide = open_guide(clip, [item for item in moving if item != moving[4]])
+        keys("-k", "Escape")
+        until(lambda: window.get_visible_dialog() is clip)
+        close(clip)
+        del clip, guide
+        window.save()
+        still = window.get_visible_dialog()
+        guide = open_guide(still, moving)
+        keys(*["-k", "Down"] * 3, "-k", "Return")
+        chosen(still, "11:22:12")
+        close(still)
+        assert not still.offset.get_selection_bounds()
+        del still, guide
+        print("The spectacle shortcut and text selection follow the active editor")
+
+        resize(window, until, 320, 360)
+        window.exclude = frozenset({"plume"})
+        window.update_spectacles("Occasional")
+        origin = window.scene()
+        window.record()
+        clip = window.get_visible_dialog()
+        fields(clip)["Clip length (s)"].set_value(3)
+        clip.mode.change_state(studio["GLib"].Variant("s", "fixed"))
+        expected = [moving[i] for i in (0, 2, 3, 5)]
+        guide = open_guide(clip, expected)
+        assert guide.scene.fixed and guide.lead == 1.5
+        guide.approach.set_active(True)
+        guide.picks[0][0].emit("activated")
+        chosen(clip, "0:56:12")
+        with patch.object(window, "pick") as pick:
+            clip.save.emit("clicked")
+            request = pick.call_args.args[1]
+            assert request.offset == capture_time("0:56:12") and request.seconds == 3
+            assert request.timecode and request.scene == replace(origin, fixed=True)
+        until(lambda: window.get_visible_dialog() is None)
+        assert window.scene() == origin
+
+        resize(window, until, 908, 714)
+        window.save()
+        still = window.get_visible_dialog()
+        guide = open_guide(still, [item for item in moving if item != moving[1]])
+        assert guide.lead == 0 and not hasattr(guide, "approach")
+        keys("-k", "Down", "-k", "Down", "-k", "Return")
+        chosen(still, "11:22:12")
+        close(still)
+        assert window.scene() == origin
+        print("The fixed clip skips The Last Bird. A still keeps the exact scheduled frame")
+
+        if real.player:
+            from scene import command
+            from snapshots import decode
+
+            window.record()
+            clip = window.get_visible_dialog()
+            held = None
+            times = [item for item in moving if item != moving[1]]
+            frames = []
+            for approach in (False, True, False):
+                guide = open_guide(clip, times)
+                guide.approach.set_active(approach)
+                mark = "0:54:22" if approach else "0:56:29"
+                keys("-k", "Return")
+                chosen(clip, mark)
+                clip.preview.emit("clicked")
+                if held is None:
+                    held = window.process
+                assert held and window.process is held
+                until(lambda: not window.busy(), 90)
+                preview = window.get_visible_dialog()
+                until(preview.save.get_sensitive)
+                assert window.held.process is held and preview.moment == replace(origin, mark=mark)
+                frames.append(decode(os.pread(preview.picture.fileno(), 16 << 20, 0)))
+                preview.discard.emit("clicked")
+                until(lambda: window.get_visible_dialog() is clip)
+            close(clip)
+            until(lambda: not window.held and held.get_identifier() is None)
+            assert held.get_successful()
+            start, stop = map(capture_time, ("0:54:22", "0:56:29"))
+            args = [
+                "record",
+                *origin.arguments(),
+                "--size",
+                "1920x1080",
+                "--sample-at",
+                f"0,{start},{stop}",
+            ]
+            rgba = bytearray(
+                subprocess.check_output(command(real.player, real.pack, args), timeout=90)
+            )
+            del rgba[3::4]
+            stride = 1920 * 1080 * 3
+            assert len(rgba) == 3 * stride
+            assert frames[0] == frames[2] == rgba[2 * stride :]
+            assert frames[1] == rgba[stride : 2 * stride] and frames[1] != frames[0]
+            assert window.scene() == origin
+            print("The Passage, its approach and the return match a flight steered from launch")
+        else:
+            window.watch_from("0:04")
+            editor = window.get_visible_dialog()
+            row = fields(editor)[action]
+            for fault in ("empty", "invalid", "long", "exit", "cancel", "stall"):
+                with patch.dict(os.environ, MOMENTS_FAULT=fault):
+                    row.emit("activated")
+                report = window.get_visible_dialog()
+                process = report.query
+                assert process is not None
+                if fault != "cancel":
+                    until(lambda report=report: report.query is None, 7 if fault == "stall" else 3)
+                    assert not report.picks
+                    notice = "No spectacles" if fault == "empty" else "unavailable"
+                    assert notice in report.note.get_text()
+                report.close()
+                until(lambda: window.get_visible_dialog() is editor)
+                until(lambda process=process: process.get_identifier() is None)
+                assert not window.busy() and editor.offset.get_text() == "0:04"
+            close(editor)
+            print("Empty, failed and cancelled guides leave the editable time alone")
+    finally:
+        if window.process:
+            window.process.force_exit()
+        window.release_shot()
+        window.destroy()
 
 
 def watch_from_controls(app, studio, options, until, real):
@@ -3881,6 +4134,29 @@ from pathlib import Path
 import sys
 import time
 
+if '--spectacle-times' in sys.argv:
+    assert sys.argv[1] == 'scene' and '--moment' in sys.argv
+    assert '--state' not in sys.argv and '--mark' not in sys.argv and '--audio' not in sys.argv
+    assert float(sys.argv[sys.argv.index('--moment') + 1]) == 165900
+    fault = os.getenv("MOMENTS_FAULT")
+    if fault in ("stall", "cancel"):
+        time.sleep(12)
+    if fault == "long":
+        print(" " * 4097, flush=True)
+        time.sleep(12)
+    moments = [
+        ("passage","0:56:29"), ("plume","4:03:14"), ("still","7:36:27"),
+        ("great","11:22:12"), ("last","13:36:10"), ("inversion","19:14:14")
+    ]
+    skip = {"last"} if "--locked" in sys.argv else set()
+    if "--exclude" in sys.argv:
+        skip.update(sys.argv[sys.argv.index('--exclude') + 1].split(","))
+    times = [dict(name=name,mark=mark) for name,mark in moments if name not in skip]
+    reply = json.dumps(dict(fps=60 if fault=='invalid' else 30,moments=[] if fault=='empty' else times))
+    print(reply[:15], end="", flush=True)
+    time.sleep(0.04)
+    print(reply[15:])
+    sys.exit(int(fault == "exit"))
 if sys.argv[1] == '--forecast':
     assert len(sys.argv) == 3
     seed = int(sys.argv[2])
@@ -4074,6 +4350,7 @@ time.sleep(0.3)
         release_controls(window, until)
         timer_controls(window, studio, until)
         time_entry_resize(app, studio, options, until)
+        spectacle_time_controls(app, studio, options, until, real)
         watch_from_controls(app, studio, options, until, real)
         picture_time_controls(app, studio, options, real, root, until)
         picture_time_failures(app, studio, options, root, until)

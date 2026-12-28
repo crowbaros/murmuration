@@ -323,6 +323,61 @@ class Scene:
             and (self.light != "Calendar" or self.custom_time is not None)
         )
 
+    def spectacle_query(self):
+        """Ask only about ordinary, repeatable flight. Never sample a clock for the guide."""
+        if (
+            self.spectacles != "Occasional"
+            or self.gentle
+            or self.exclude.issuperset(ILLUSTRATIONS)
+            or not self.can_mark_picture
+        ):
+            return None
+        return [*replace(self, mark=None).opening(), "--spectacle-times"]
+
+    def spectacle_times(self, data):
+        """Only the name and an exact, usable world time can reach the editor."""
+        item = json.loads(data)
+        if (
+            not self.spectacle_query()
+            or not isinstance(item, dict)
+            or set(item) != {"fps", "moments"}
+            or type(item["fps"]) is not int
+            or item["fps"] != 30
+            or not isinstance(item["moments"], list)
+            or len(item["moments"]) > 32
+        ):
+            raise ValueError("Invalid spectacle guide")
+        times = []
+        previous = -1
+        for event in item["moments"]:
+            if not isinstance(event, dict) or set(event) != {"name", "mark"}:
+                raise ValueError("Invalid spectacle")
+            name, mark = event["name"], event["mark"]
+            if (
+                not isinstance(name, str)
+                or name not in ILLUSTRATIONS
+                or name in self.exclude
+                or (name == "last" and self.fixed)
+                or (name == "eclipse" and self.light == "Calendar")
+                or not isinstance(mark, str)
+            ):
+                raise ValueError("Unavailable spectacle")
+            offset = capture_time(mark)
+            if (
+                offset <= previous
+                or capture_text(offset, frames=True) != mark
+                or not self.preview_scene(offset, frames=True)
+            ):
+                raise ValueError("Invalid spectacle time")
+            times.append((name, mark))
+            previous = offset
+        return times
+
+    def approach_time(self, mark, seconds):
+        """Round the playback lead to the nearest frame on the world's clock."""
+        start = round(capture_time(mark) * 30) - round(seconds * self.rate * 30)
+        return capture_text(max(0, start) / 30, frames=True)
+
     def preview_scene(self, offset, *, frames=False):
         """Share the current export only if its exact instant can be replayed."""
         if not self.can_mark_picture:

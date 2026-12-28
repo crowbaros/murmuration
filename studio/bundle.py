@@ -92,6 +92,10 @@ poses from the approach in memory until you close the editor.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
+With Occasional spectacles, press Ctrl+T then Ctrl+G to find
+The Passage. Choose Include approach to see the flock gather.
+Ctrl+G also works inside the still and clip editors. The times follow
+the camera and filter. Choose a light or a Fjord date first.
 For a later crossing, set Spectacles to None and choose Save still.
 Enter 17:40.3 and preview the birds behind the gliding crow.
 Go Back, press Ctrl+F and try Zoom 160%, Across 60%, Down 70%.
@@ -139,6 +143,7 @@ def add_studio(output):
         "scene.py",
         "forecast.py",
         "weather.py",
+        "moments.py",
         "snapshot.py",
         "shortcuts.py",
         "viewfinder.py",
@@ -194,6 +199,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player with softer spectacle light")
     if not {"--weather-minute", "--forecast"} <= options:
         raise ValueError("Studio needs a Fjord player with the weather cycle guide")
+    if "--spectacle-times" not in options:
+        raise ValueError("Studio needs a Fjord player that can list spectacle times")
     if info.get("watch_from_launch") is not True:
         raise ValueError("Studio needs a Fjord player that can start paused at a recorded frame")
     if info.get("paused_step_fps") != 30:

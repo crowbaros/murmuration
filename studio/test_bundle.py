@@ -28,6 +28,7 @@ OPTIONS = [
     "--forecast",
     "--mark",
     "--at-mark",
+    "--spectacle-times",
 ]
 INFO = {
     "options": OPTIONS,
@@ -130,6 +131,10 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "options": [i for i in OPTIONS if i != "--follow-power"]}, "power"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--hold-shot"]}, "held shot"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--soft-light"]}, "spectacle light"),
+            (
+                {**INFO, "options": [i for i in OPTIONS if i != "--spectacle-times"]},
+                "spectacle times",
+            ),
             ({**INFO, "options": " ".join(OPTIONS)}, "invalid"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--weather-minute"]}, "weather"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--forecast"]}, "weather"),
@@ -186,7 +191,7 @@ class ReviewFolder(unittest.TestCase):
         self.assertIn("studio/widgets.py", paths)
         self.assertIn("studio/shortcuts.py", paths)
         self.assertIn("F12", (moved / "Read me.txt").read_text())
-        for filename in ("weather.py", "forecast.py"):
+        for filename in ("weather.py", "forecast.py", "moments.py"):
             self.assertEqual(
                 (moved / "studio" / filename).read_bytes(), (bundle.HERE / filename).read_bytes()
             )

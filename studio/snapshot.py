@@ -91,6 +91,12 @@ class FlightTime(Adw.EntryRow):
         text.connect("notify::cursor-position", weak_callback(self.restore))
         text.connect("notify::selection-bound", weak_callback(self.restore))
 
+    def finish(self, dialog):
+        # During a resize we give GTK its selection back. On dismissal
+        # relinquish it while the old entry still owns a live buffer.
+        self.selection = None
+        self.set_position(-1)
+
     def remember(self, text):
         self.selection = None
         if text.is_focus():
@@ -195,6 +201,7 @@ class CaptureDialog(Adw.Dialog):
         toolbar.add_bottom_bar(footer)
         self.set_default_widget(self.save)
         self.offset = offset
+        self.connect("closed", weak_callback(offset.finish))
         offset.connect("changed", weak_callback(self.check_time))
         self.check_time(offset)
         self.set_child(toolbar)

@@ -20,6 +20,7 @@ from forecast import duration
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
+from moments import offer_spectacles
 from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER, WEATHER
 from scene import (
     DISPLAYS,
@@ -116,6 +117,7 @@ def group(parent, title, *rows):
     for row in rows:
         section.add(row)
     parent.append(section)
+    return section
 
 
 def combo(title, choices, selected=0):
@@ -276,7 +278,7 @@ class Destination:
 class WatchFromDialog(Adw.Dialog):
     """Choose where to join a flight or save the time for another visit."""
 
-    def __init__(self, scene, player, time, start, share):
+    def __init__(self, scene, player, pack, time, start, share):
         super().__init__(
             title="Watch from", content_width=388, width_request=320, height_request=240
         )
@@ -293,6 +295,7 @@ class WatchFromDialog(Adw.Dialog):
         controls.set_margin_top(4)
         controls.set_margin_bottom(4)
         self.offset = FlightTime(0, scene.rate)
+        self.connect("closed", weak_callback(self.offset.finish))
         self.offset.set_text(time)
         self.front, self.away = export_weather(scene, player)
         if scene.weather == "Persistent":
@@ -300,7 +303,7 @@ class WatchFromDialog(Adw.Dialog):
             hint = "Choose weather for this visit without changing your saved weather"
             self.front.set_tooltip_text(hint)
             self.front.update_property([Gtk.AccessibleProperty.DESCRIPTION], [hint])
-        group(controls, "", self.offset, self.front, self.away)
+        section = group(controls, "", self.offset, self.front, self.away)
         toolbar.set_content(
             Gtk.ScrolledWindow(
                 child=controls,
@@ -333,14 +336,20 @@ class WatchFromDialog(Adw.Dialog):
         self.offset.connect("changed", weak_callback(self.check_time))
         self.check_time(self.offset)
 
+        def settings():
+            current = dialog()
+            return replace(
+                scene, weather=choice(current.front), weather_minute=current.away.selected
+            )
+
+        offer_spectacles(self, section, player, pack, lambda: (settings(), 6))
+
         def choose(button):
             current = dialog()
             offset = current.offset.seconds
             if offset is None:
                 return
-            visit = replace(
-                scene, weather=choice(current.front), weather_minute=current.away.selected
-            )
+            visit = settings()
             if button == current.save:
                 frames = current.offset.get_text().count(":") == 2
                 share(replace(visit, mark=capture_text(offset, frames=frames)))
@@ -1487,6 +1496,7 @@ class Studio(Adw.ApplicationWindow):
         WatchFromDialog(
             scene,
             self.options.player,
+            self.options.pack,
             mark,
             weak_callback(self.open_paused),
             weak_callback(self.save_scene),
@@ -1742,7 +1752,7 @@ class Studio(Adw.ApplicationWindow):
             duration.set_title("Clip length (s)")
             duration.set_value(seconds)
             rows.append(duration)
-        group(controls, "", *rows)
+        section = group(controls, "", *rows)
         dialog = CaptureDialog(clip, controls, offset, sizes, scene)
         editor = dialog.weak_ref()
         session = photo.session if photo else object()
@@ -1767,6 +1777,12 @@ class Studio(Adw.ApplicationWindow):
                 session,
                 timecode=offset.get_text().count(":") == 2,
             )
+
+        def guide_settings():
+            request = settings()
+            return request.scene, min(6, request.seconds / 2)
+
+        offer_spectacles(dialog, section, self.options.player, self.options.pack, guide_settings)
 
         def prepare():
             nonlocal scene

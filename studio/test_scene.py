@@ -28,6 +28,111 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_the_guide_reads_one_chosen_opening_without_a_mark_or_private_state(self):
+        scene = Scene(
+            light="Custom",
+            custom_time=165900,
+            weather="Cycle",
+            weather_minute=150,
+            fixed=True,
+            speed=37,
+            audio=True,
+            display="Mirror",
+            show_on=("panel",),
+            mark="4:00",
+            exclude=frozenset({"still"}),
+        )
+        self.assertEqual(
+            scene.spectacle_query(), [*replace(scene, mark=None).opening(), "--spectacle-times"]
+        )
+        self.assertIn("--locked", scene.spectacle_query())
+        self.assertNotIn("panel", scene.spectacle_query())
+        self.assertNotIn("--audio", scene.spectacle_query())
+        self.assertEqual(value(scene.spectacle_query(), "--exclude"), "still")
+        self.assertEqual(value(scene.spectacle_query(), "--weather-minute"), "150")
+        self.assertEqual(scene.mark, "4:00")
+        self.assertIn("--sky", replace(scene, light="Calendar").spectacle_query())
+        live = Scene(weather="Mist")
+        for item in [
+            live,
+            live.freeze_light(),
+            replace(live, light="Calendar"),
+            replace(live, light="Calendar").freeze_light(),
+            replace(scene, light="Calendar", location=(62, -6)),
+            replace(scene, weather="Persistent", weather_minute=None),
+            replace(scene, gentle=True),
+            replace(scene, spectacles="None"),
+            replace(scene, spectacles="The Great Crow"),
+            replace(scene, exclude=frozenset(ILLUSTRATIONS)),
+        ]:
+            self.assertIsNone(item.spectacle_query())
+            with self.assertRaises(ValueError):
+                item.spectacle_times('{"fps":30,"moments":[]}')
+
+    def test_guide_times_are_ordered_world_frames_in_this_view(self):
+        scene = Scene(light="Last light", weather="Changing", exclude=frozenset({"plume"}))
+        passage = {"name": "passage", "mark": "0:00:00"}
+        last = {"name": "last", "mark": "13:36:10"}
+        end = {"name": "passage", "mark": "20:00:00"}
+
+        def report(*moments, **extra):
+            return json.dumps({"fps": 30, "moments": list(moments)} | extra).encode()
+
+        self.assertEqual(scene.spectacle_times(report()), [])
+        self.assertEqual(
+            scene.spectacle_times(report(passage, last, end)),
+            [("passage", "0:00:00"), ("last", "13:36:10"), ("passage", "20:00:00")],
+        )
+        for data in (
+            b"?",
+            b"null",
+            b"{}",
+            report(1),
+            report({}),
+            report(last, passage),
+            report(passage, passage),
+            report(last, fps=30.0),
+            report(last, fps=60),
+            report(last, seed=1),
+            report(moments={}),
+            report(moments=[last] * 100),
+            report(last | {"moment_s": "0"}),
+            report(last | {"name": None}),
+            report(last | {"name": []}),
+            report(last | {"name": "plume"}),
+            report(last | {"name": "--cue"}),
+            report(last | {"mark": 7}),
+            report(last | {"mark": "20:00:01"}),
+            report(last | {"mark": "0:03:30"}),
+            report(last | {"mark": "00:00:01"}),
+            report(last | {"mark": "0:05.1"}),
+        ):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                scene.spectacle_times(data)
+        with self.assertRaises(ValueError):
+            replace(scene, fixed=True).spectacle_times(report(last))
+        dated = replace(scene, light="Calendar", custom_time=2335219199)
+        with self.assertRaises(ValueError):
+            dated.spectacle_times(report(end))
+        with self.assertRaises(ValueError):
+            dated.spectacle_times(report(passage | {"name": "eclipse"}))
+
+    def test_include_the_approach_keeps_frame_steps_at_any_speed(self):
+        scene = Scene()
+        self.assertEqual(scene.approach_time("0:56:29", 6), "0:50:29")
+        self.assertEqual(scene.approach_time("0:04:03", 6), "0:00:00")
+        self.assertEqual(replace(scene, speed=50).approach_time("0:56:29", 6), "0:53:29")
+        for speed in range(25, 101):
+            slowed = replace(scene, speed=speed)
+            for length in range(1, 31):
+                lead = min(length / 2, 6)
+                start = capture_time(slowed.approach_time("0:56:29", lead))
+                self.assertAlmostEqual(
+                    (capture_time("0:56:29") - start) / slowed.rate,
+                    lead,
+                    delta=0.50001 / (slowed.rate * 30),
+                )
+
     def test_a_returned_frame_only_changes_the_camera_time_light_and_pace(self):
         source = Scene(
             light="Last light",

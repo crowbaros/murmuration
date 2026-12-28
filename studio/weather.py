@@ -7,9 +7,9 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 gi.require_version("Gsk", "4.0")
 from forecast import duration, forecast, landmarks, shows_rain
-from gi.repository import Adw, Gio, GLib, Graphene, Gsk, Gtk
+from gi.repository import Adw, Graphene, Gsk, Gtk
 from scene import MAX_AWAY
-from widgets import integer_scale, weak_callback
+from widgets import GuideDialog, integer_scale, weak_callback
 
 
 class History(Gtk.Widget):
@@ -94,13 +94,12 @@ class History(Gtk.Widget):
             snapshot.append_fill(dot.to_path(), Gsk.FillRule.WINDING, colour)
 
 
-class WeatherDialog(Adw.Dialog):
+class WeatherDialog(GuideDialog):
     def __init__(self, player, seed, minute, save):
         super().__init__(
             title="Time away", content_width=448, width_request=288, height_request=240
         )
         self.seed = seed
-        self.query = self.deadline = None
         dialog = self.weak_ref()
         toolbar = Adw.ToolbarView()
         bar = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
@@ -173,29 +172,7 @@ class WeatherDialog(Adw.Dialog):
         self.set_default_widget(self.apply)
         self.scale.connect("value-changed", weak_callback(self.changed))
         self.changed()
-        self.connect("closed", weak_callback(self.cancel_query))
-        try:
-            flags = Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE
-            self.query = Gio.Subprocess.new([str(player), "--forecast", str(seed)], flags)
-        except GLib.Error:
-            self.unavailable()
-        else:
-            self.deadline = GLib.timeout_add(2000, weak_callback(self.expired))
-            self.query.communicate_async(None, None, self.received)
-
-    def cancel_query(self, *_):
-        if self.deadline is not None:
-            GLib.source_remove(self.deadline)
-            self.deadline = None
-        if self.query:
-            self.query.force_exit()
-            self.query = None
-
-    def expired(self):
-        self.deadline = None
-        self.cancel_query()
-        self.unavailable()
-        return GLib.SOURCE_REMOVE
+        self.request([str(player), "--forecast", str(seed)], 96 * 1024)
 
     def unavailable(self):
         self.note.set_text("Weather guide unavailable. You can still select a time.")
@@ -203,21 +180,8 @@ class WeatherDialog(Adw.Dialog):
         self.shortcuts.set_visible(False)
         self.rain.get_parent().set_visible(False)
 
-    def received(self, query, result):
-        try:
-            _, stdout, _ = query.communicate_finish(result)
-        except GLib.Error:
-            stdout = None
-        if query != self.query:
-            return
-        self.query = None
-        self.cancel_query()
-        if not stdout or not query.get_successful() or stdout.get_size() > 96 * 1024:
-            return self.unavailable()
-        try:
-            self.history.samples = forecast(stdout.get_data(), self.seed)
-        except (ValueError, RecursionError):
-            return self.unavailable()
+    def show_guide(self, data):
+        self.history.samples = forecast(data, self.seed)
         self.history.show_rain = shows_rain(self.history.samples)
         self.rain.set_tooltip_text(
             "Strength of the rain" if self.history.show_rain else "Cloud cover during a dry spell"

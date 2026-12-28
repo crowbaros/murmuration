@@ -18,6 +18,7 @@ STUDIO = (
             ("Ctrl+F", "Frame a fixed view"),
             ("Ctrl+Enter", "Watch"),
             ("Ctrl+T", "Watch from a time"),
+            ("Ctrl+G", "Find a spectacle in a time editor"),
             ("Ctrl+I", "Preview idle playback"),
         ),
     ),
