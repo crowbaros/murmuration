@@ -65,6 +65,8 @@ DISPLAYS = {
 }
 MULTI_OUTPUT = ("Panorama", "Mirror")
 ORIGINAL_MIX = (100, 100, 100)
+SHORE_MIX = (100, 40, 30)
+FLIGHT_MIX = (30, 30, 100)
 
 
 def flight_speed(speed, gentle):
@@ -297,6 +299,18 @@ class Framing:
             return min(100, max(0, round(100 * fraction / (1 - 100 / self.zoom))))
 
         return Framing(self.zoom, position(x), position(y))
+
+
+def sound_levels(levels, *, recording=False):
+    if (
+        not isinstance(levels, (list, tuple))
+        or len(levels) != 3
+        or any(type(n) is not int or not 0 <= n <= 100 for n in levels)
+    ):
+        raise ValueError("Choose water, wind and wing levels from 0 to 100.")
+    if recording and not any(levels):
+        raise ValueError("Raise a level or turn off sound for this clip.")
+    return levels
 
 
 @dataclass(frozen=True)
@@ -561,8 +575,7 @@ class Scene:
         if self.paused or offset is not None:
             args.append("--paused")
         if self.audio:
-            if len(self.mix) != 3 or any(type(n) is not int or not 0 <= n <= 100 for n in self.mix):
-                raise ValueError("Choose water, wind and wing levels from 0 to 100.")
+            sound_levels(self.mix)
             args.append("--audio")
             if self.mix != ORIGINAL_MIX:
                 args.extend(["--mix", ",".join(map(str, self.mix))])
@@ -644,6 +657,7 @@ class Scene:
         advance_to=None,
         rewind_to=None,
         keep_clip=False,
+        clip_mix=None,
         precise=False,
     ):
         """One bounded line on a drained pipe. Longer paths use an ordinary launch."""
@@ -657,6 +671,10 @@ class Scene:
             data["framing"] = [view.zoom, view.left, view.top]
         if seconds is not None:
             data["seconds"] = seconds
+        if clip_mix is not None:
+            if seconds is None:
+                return None
+            data["clip_mix"] = sound_levels(clip_mix, recording=True)
         if keep_clip:
             if seconds is None:
                 return None
@@ -691,9 +709,13 @@ class Scene:
     def still(self, output, offset, *, size=PICTURE_SIZES[0].dimensions):
         return ["still", *self.capture(offset, size), "--output", str(output)]
 
-    def clip(self, output, offset, seconds, *, size=PICTURE_SIZES[0].dimensions):
+    def clip(self, output, offset, seconds, *, size=PICTURE_SIZES[0].dimensions, clip_mix=None):
         if type(seconds) is not int or not 1 <= seconds <= 30:
             raise ValueError("Choose a clip length from 1 to 30 seconds")
+        sound = []
+        if clip_mix is not None:
+            levels = sound_levels(clip_mix, recording=True)
+            sound = ["--clip-mix", ",".join(map(str, levels))]
         return [
             "record",
             *self.capture(offset, size),
@@ -701,6 +723,7 @@ class Scene:
             "30",
             "--frames",
             str(30 * seconds),
+            *sound,
             "--mp4",
             str(output),
         ]

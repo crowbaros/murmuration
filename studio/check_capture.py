@@ -181,10 +181,11 @@ def check_long_evening(
         print(f"Still at {when} matches the reference")
 
 
-def encoder_copy(raw):
+def encoder_copy(raw, *, append=False):
     """Keep the bytes entering the real encoder inside this test directory."""
     encoder = raw.parent / "ffmpeg"
-    encoder.write_text('#!/bin/sh\ntee "$INPUT" | "$ENCODER" "$@"\n')
+    copy = "tee -a" if append else "tee"
+    encoder.write_text(f'#!/bin/sh\n{copy} "$INPUT" | "$ENCODER" "$@"\n')
     encoder.chmod(0o700)
     ffmpeg = shutil.which("ffmpeg")
     assert ffmpeg
@@ -515,6 +516,112 @@ def check_held_clip(player, pack, root):
     )
     assert pixels(shore) == pixels(fresh)
     print("A held MP4 returns to its start, a slow exposure and a new camera during The Stillness")
+
+
+def check_soundtrack(path, seconds=1):
+    """Check the time advertised by the container and both decoded channels."""
+    info = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
+        timeout=15,
+    )
+    video, audio = json.loads(info)["streams"]
+    assert video["codec_name"] == "h264" and video["start_pts"] == 0
+    assert video["avg_frame_rate"] == "30/1" and int(video["nb_frames"]) == seconds * 30
+    assert float(video["duration"]) == seconds
+    assert audio["codec_name"] == "aac" and audio["channel_layout"] == "stereo"
+    assert audio["channels"] == 2 and audio["sample_rate"] == "48000"
+    assert audio["time_base"] == "1/48000" and audio["start_pts"] == 0
+    assert audio["duration_ts"] == seconds * 48000
+    # An AAC decoder can emit padding to complete the last packet. Check
+    # the samples inside the advertised edit, without synthesizing silence.
+    data = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            path,
+            "-map",
+            "0:a:0",
+            "-af",
+            f"atrim=end_sample={seconds * 48000}",
+            "-f",
+            "s16le",
+            "-",
+        ],
+        timeout=15,
+    )
+    assert len(data) == seconds * 48000 * 4
+    samples = memoryview(data).cast("h")
+    left, right = samples[::2], samples[1::2]
+    assert any(left) and any(right) and left != right
+    return hashlib.sha256(data).digest()
+
+
+def check_clip_sound(player, pack, root):
+    """Change only the listener in a held flight, then make a silent take."""
+    folder = root / "clip sound"
+    folder.mkdir()
+    scene = Scene(
+        spectacles="The Passage",
+        speed=37,
+        weather="Cycle",
+        weather_minute=240,
+        season="Spring",
+        audio=True,
+        mix=(30, 30, 100),
+    )
+    size, at = "320x180", 8.36
+    first = folder / "first.png"
+    shore = folder / "other.png"
+    capture = folder / "all.rgba"
+    films = [folder / f"{name}.mp4" for name in ("wings", "water", "wind", "again", "silent")]
+    wings = (0, 0, 100)
+    start = scene.clip(films[0], at, 1, size=size, clip_mix=wings)
+    sequence = scene.retake(first, size)
+    sequence += replace(scene, fixed=True).retake(shore, size)
+    for movie, mix in zip(films[1:], [(100, 0, 0), (0, 100, 0), wings, None], strict=True):
+        sequence += scene.retake(movie, size, 1, keep_clip=mix is not None, clip_mix=mix)
+    result = subprocess.run(
+        command(player, pack, [*start, "--hold-shot"]),
+        env={**os.environ, **encoder_copy(capture, append=True)},
+        input=sequence,
+        capture_output=True,
+        check=True,
+        timeout=180,
+    )
+    assert not result.stdout
+    assert result.stderr.splitlines().count(b"shot-mix") == len(films) + 1
+    assert result.stderr.count(b"recorded=30 total=30") == len(films)
+    assert result.stderr.count(b"lead=0 total=") == 1
+    silent = scene.clip(films[-1], at, 1, size=size)
+    reference = subprocess.check_output(command(player, pack, silent[:-2]), timeout=120)
+    assert len(reference) == 30 * 320 * 180 * 4
+    with capture.open("rb") as recorded:
+        for film in films:
+            assert recorded.read(len(reference)) == reference, film.name
+        assert not recorded.read(1)
+    assert pixels(first) == reference[: 320 * 180 * 4]
+    other = replace(scene, fixed=True).clip(films[-1], at, 1, size=size)
+    assert pixels(shore) == subprocess.check_output(
+        command(player, pack, [*other[:-4], "--frames", "1"]), timeout=120
+    )
+    tracks = [check_soundtrack(film) for film in films[:-1]]
+    assert tracks[0] == tracks[3] and len(set(tracks)) == 3
+    streams = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", films[-1]], timeout=15
+    )
+    assert [s["codec_type"] for s in json.loads(streams)["streams"]] == ["video"]
+    video = {
+        subprocess.check_output(
+            ["ffmpeg", "-v", "error", "-i", film, "-map", "0:v", "-c:v", "copy", "-f", "h264", "-"],
+            timeout=15,
+        )
+        for film in films
+    }
+    assert len(video) == 1 and next(iter(video))
+    print("Three stereo layers, a repeat and silence keep the same 30 pictures and H.264 stream")
 
 
 def check_clip_positions(player, pack, root):
@@ -1068,7 +1175,8 @@ def check_private_sky(player, pack, root):
     assert offset == len(data)
 
     out = root / "other.mp4"
-    render(private, private.clip(out, 0, 1))
+    render(private, private.clip(out, 0, 1, clip_mix=(80, 50, 20)))
+    check_soundtrack(out)
     tags = subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", out],
         timeout=15,
@@ -1146,6 +1254,7 @@ if __name__ == "__main__":
         check_held_shot(options.player, options.pack, Path(folder))
         check_clip_positions(options.player, options.pack, Path(folder))
         check_held_clip(options.player, options.pack, Path(folder))
+        check_clip_sound(options.player, options.pack, Path(folder))
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_soft_light(options.player, options.pack, Path(folder))

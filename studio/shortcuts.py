@@ -27,6 +27,7 @@ STUDIO = (
         (
             ("Ctrl+S", "Save still"),
             ("Ctrl+R", "Record clip"),
+            ("Ctrl+M", "Mix sound for one recording"),
             ("Ctrl+P", "Preview the still or first frame"),
             ("Ctrl+Shift+P", "Preview the moment in a clip"),
             ("Ctrl+Shift+R", "Play a clip before saving"),
@@ -48,6 +49,7 @@ STUDIO = (
             ("Space", "Pause or resume with the film focused"),
             ("Enter", "Save As with the film focused"),
             ("P", "Pause at the chosen moment"),
+            ("M", "Mute or unmute clip sound"),
             ("Ctrl+P", "Render the paused frame as a still"),
             ("Ctrl+Shift+P", "Render it from the other camera"),
             ("Comma (,)", "Previous frame while paused"),

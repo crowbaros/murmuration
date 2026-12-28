@@ -1,4 +1,4 @@
-"""Play the completed silent recording and keep its original bytes for Save As."""
+"""Review the completed film, initially muted, and keep its original bytes for Save As."""
 
 from dataclasses import replace
 
@@ -127,6 +127,8 @@ class ClipDialog(ReviewDialog):
         self.add_controller(keys)
         for prop in ("playing", "ended", "seeking", "timestamp"):
             self.media.connect(f"notify::{prop}", weak_callback(self.playback))
+        if request.clip_mix:
+            self.media.connect("notify::muted", weak_callback(self.playback))
         self.save.set_sensitive(True)
         self.update()
         if not self.media.get_error():
@@ -248,7 +250,12 @@ class ClipDialog(ReviewDialog):
         when = f"From\u00a0{self.request.time_label}"
         if self.paused_frame and (at := self.paused_frame.time_label):
             when = f"At\u00a0{at}"
-        return f"{self.length}\u2003{when}\u2003{self.request.weather_label}"
+        text = f"{self.length}\u2003{when}\u2003{self.request.weather_label}"
+        if self.request.clip_mix:
+            if self.media.get_error() or (self.media.is_prepared() and not self.media.has_audio()):
+                return text + "\u2003Sound unavailable here"
+            text += "\u2003Muted (M)" if self.media.get_muted() else "\u2003Sound on (M)"
+        return text
 
     def camera_button(self):
         icon = "camera-photo-symbolic"
@@ -320,6 +327,13 @@ class ClipDialog(ReviewDialog):
                 return True
         if modifiers:
             return False
+        if (
+            Gdk.keyval_to_lower(key) == Gdk.KEY_m
+            and self.request.clip_mix
+            and self.media.has_audio()
+        ):
+            self.media.set_muted(not self.media.get_muted())
+            return True
         if Gdk.keyval_to_lower(key) == Gdk.KEY_p and self.cue.get_visible():
             self.jump()
             return True

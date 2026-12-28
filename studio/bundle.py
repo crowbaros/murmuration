@@ -43,8 +43,11 @@ In Watch from, the camera menu opens a still (Ctrl+S) or clip
 Choose Place, then Middle to include the approach. Ctrl+P shows
 the first frame. The eye beside Place (Ctrl+Shift+P) shows the
 moment. Save As records the full clip from either picture preview.
-Choose Play clip (Ctrl+Shift+R) in Record a clip to see the whole
-recording first. Press P to pause at a placed moment if your player
+Each recording starts silent. Turn on Clip sound to use your mix,
+or press Ctrl+M to mix water, wind and wings just for this clip.
+Choose Play clip (Ctrl+Shift+R) to see the whole recording first.
+Press M to hear a stereo clip. Muting the preview keeps the saved
+track intact. Press P to pause at a placed moment if your player
 can seek. Press Space with the film focused to pause or resume.
 While paused, use comma or period to step through the recording.
 At the end, comma shows the final frame. The numbered bookmark
@@ -145,10 +148,11 @@ and Flight. Press F1 in Studio to see all the shortcuts.
 
 Requires Linux, a Vulkan driver, Wayland, Python 3.10+, PyGObject,
 GTK 4.16+, libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection
-bindings and GNU sha256sum. Sound uses PipeWire and pw-cat. Silent
-MP4 capture uses FFmpeg with libx264. Playing a clip in Studio
-uses GTK media support with an H.264 decoder. You can still save
-the clip without a decoder. These dependencies come from the host.
+bindings and GNU sha256sum. Live sound uses PipeWire and pw-cat.
+MP4 capture uses FFmpeg with libx264 and optionally AAC for stereo.
+Clip preview uses GTK media support with an H.264 decoder and an
+AAC decoder for sound. You can save the clip without a decoder.
+These dependencies come from the host.
 
 Each launch checks the included files for accidental changes. Keep
 personal captures and new scenes outside this folder. The checksums
@@ -252,6 +256,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can keep the flock after F12")
     if info.get("held_clip") is not True:
         raise ValueError("Studio needs a Fjord player that can keep a clip preview")
+    if info.get("clip_mix") is not True or "--clip-mix" not in options:
+        raise ValueError("Studio needs a Fjord player with optional clip sound")
     if info.get("pause_after_playback") is not True:
         raise ValueError("Studio needs a Fjord player that can pause after playback")
 

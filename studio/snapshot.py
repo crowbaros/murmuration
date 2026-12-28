@@ -15,7 +15,15 @@ gi.require_version("Graphene", "1.0")
 from display_layout import Box
 from display_layout import dimensions as pixel_label
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, GObject, Graphene, Gtk
-from scene import MAX_OFFSET, PICTURE_SIZES, capture_text, capture_time
+from scene import (
+    FLIGHT_MIX,
+    MAX_OFFSET,
+    ORIGINAL_MIX,
+    PICTURE_SIZES,
+    SHORE_MIX,
+    capture_text,
+    capture_time,
+)
 from widgets import weak_callback
 
 
@@ -286,6 +294,7 @@ class CaptureDialog(Adw.Dialog):
         self.controls = controls
         self.sizes = sizes
         self.framing = scene.framing
+        self.light_held = False
         self.description = "Silent MP4 · 30 fps" if clip else "PNG"
         self.heading = Adw.WindowTitle(title=title, subtitle=self.description)
         header = Adw.HeaderBar(title_widget=self.heading)
@@ -344,6 +353,11 @@ class CaptureDialog(Adw.Dialog):
                 label.set_justify(Gtk.Justification.CENTER)
         footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.hint = Gtk.Label(xalign=0, wrap=True, margin_top=6, margin_start=20, margin_end=20)
+        if clip:
+            short.add_setter(controls, "margin-top", 1)
+            short.add_setter(self.hint, "margin-top", 3)
+            short.add_setter(actions, "margin-top", 4)
+            short.add_setter(actions, "margin-bottom", 6)
         footer.append(self.hint)
         footer.append(actions)
         toolbar.add_bottom_bar(footer)
@@ -356,12 +370,21 @@ class CaptureDialog(Adw.Dialog):
 
     def preview_key(self, _, key, code, state):
         key = Gdk.keyval_to_lower(key)
-        if key not in (Gdk.KEY_p, Gdk.KEY_r) or self.get_root().get_visible_dialog() is not self:
+        if (
+            key not in (Gdk.KEY_m, Gdk.KEY_p, Gdk.KEY_r)
+            or self.get_root().get_visible_dialog() is not self
+        ):
             return False
         mods = state & Gtk.accelerator_get_default_mod_mask()
         if key == Gdk.KEY_p and mods == Gdk.ModifierType.CONTROL_MASK:
             button = self.preview
-        elif self.play and mods == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK:
+        elif key == Gdk.KEY_m and self.play and mods == Gdk.ModifierType.CONTROL_MASK:
+            button = self.mix_button
+        elif (
+            key in (Gdk.KEY_p, Gdk.KEY_r)
+            and self.play
+            and mods == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
+        ):
             button = self.placement.peek if key == Gdk.KEY_p else self.play
         else:
             return False
@@ -372,6 +395,54 @@ class CaptureDialog(Adw.Dialog):
     def place_moment(self, section, duration):
         self.placement = ClipPosition(self.offset, duration)
         section.add(self.placement)
+
+    def add_sound(self, section, levels, mixer):
+        self.levels = levels
+        self.mixer = mixer
+        self.sound = Adw.SwitchRow(title="Clip sound")
+        self.mix_button = Gtk.Button(
+            label="Mix…",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Mix sound for this clip only (Ctrl+M)",
+        )
+        self.sound.add_suffix(self.mix_button)
+        self.mix_button.connect("clicked", weak_callback(self.edit_mix))
+        self.sound.connect("notify::active", weak_callback(self.update_sound))
+        self.update_sound()
+        section.add(self.sound)
+
+    @property
+    def clip_mix(self):
+        return self.levels if self.sound.get_active() else None
+
+    def edit_mix(self, *_):
+        dialog = self.mixer(self.levels, self.sound.get_active(), clip=True)
+        dialog.connect("response", weak_callback(self.apply_mix))
+        dialog.present(self.get_root())
+
+    def apply_mix(self, dialog, response):
+        if response == "apply" and any(dialog.levels()):
+            self.levels = dialog.levels()
+            self.sound.set_active(True)
+            self.update_sound()
+
+    def update_sound(self, *_):
+        if self.sound.get_active() and not any(self.levels):
+            self.sound.set_active(False)
+            self.edit_mix()
+            return
+        label = {
+            (0, 0, 0): "All layers muted",
+            ORIGINAL_MIX: "Water, wind and wings",
+            SHORE_MIX: "Shore mix",
+            FLIGHT_MIX: "Flight mix",
+        }.get(self.levels, "Custom mix")
+        self.sound.set_subtitle(label)
+        self.description = "Stereo MP4 · 30 fps" if self.clip_mix else "Silent MP4 · 30 fps"
+        if self.light_held:
+            self.hold_light()
+        else:
+            self.heading.set_subtitle(self.description)
 
     def camera_menu(self, scene):
         menu = Gio.Menu()
@@ -436,7 +507,11 @@ class CaptureDialog(Adw.Dialog):
         self.hint.set_css_classes(["caption", "dim-label" if valid else "error"])
 
     def hold_light(self):
-        self.heading.set_subtitle("Light held")
+        self.light_held = True
+        status = "Light held"
+        if self.play:
+            status = ("Stereo" if self.clip_mix else "Silent") + " · " + status
+        self.heading.set_subtitle(status)
         info = self.description + " · Opening light held for this export"
         self.heading.set_tooltip_text(info)
         self.heading.update_property([Gtk.AccessibleProperty.DESCRIPTION], [info])
@@ -753,6 +828,8 @@ class SnapshotDialog(ReviewDialog):
             if self.clip:
                 where = f"{title} at {time}" if request.preview_frame else f"From {time}"
                 self.caption += f"\n{where} · {request.seconds} s clip"
+                if request.clip_mix:
+                    self.caption += " · Stereo"
             else:
                 if time:
                     self.caption += f" · {time}"

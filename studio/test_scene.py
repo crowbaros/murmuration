@@ -1253,18 +1253,43 @@ class SceneTest(unittest.TestCase):
         args = Scene(display="Panorama", show_on=names).watch("state")
         self.assertEqual(value(args, "--show-on"), ",".join(names))
 
-    def test_mixing_is_confined_to_playback_when_sound_is_enabled(self):
+    def test_live_sound_never_opts_a_recording_into_audio(self):
         for mix in [(0, 0, 0), (7, 100, 45), (0, 100, 0)]:
             silent = Scene(mix=mix).watch("state")
             self.assertFalse({"--audio", "--mix"}.intersection(silent))
             scene = Scene(light="Last light", weather="Fair", audio=True, mix=mix)
             self.assertEqual(value(scene.watch("state"), "--mix"), ",".join(map(str, mix)))
             for args in (scene.still("out.png", 0), scene.clip("out.mp4", 0, 1), scene.opening()):
-                self.assertFalse({"--audio", "--mix"}.intersection(args))
+                self.assertFalse({"--audio", "--mix", "--clip-mix"}.intersection(args))
         self.assertNotIn("--mix", Scene(audio=True).watch("state"))
         for invalid in [(0, 100), (101, 0, 1), (True, 90, 7), (0, -1, 0), (1, 2, 3.5)]:
             with self.assertRaises(ValueError):
                 Scene(audio=True, mix=invalid).watch("state")
+
+    def test_clip_sound_applies_only_to_that_recording_and_held_request(self):
+        scene = Scene(light="Last light", weather="Changing", mix=(40, 60, 0))
+        size = "640x360"
+        for levels in [scene.mix, (30, 30, 100), (0, 0, 100)]:
+            args = scene.clip("flight.mp4", 5, 12, size=size, clip_mix=levels)
+            self.assertEqual(value(args, "--clip-mix"), ",".join(map(str, levels)))
+            self.assertFalse({"--mix", "--audio"}.intersection(args))
+            request = scene.retake("flight.mp4", size, 12, keep_clip=True, clip_mix=levels)
+            data = json.loads(request)
+            self.assertEqual(data["clip_mix"], list(levels))
+            self.assertTrue(data["keep_clip"])
+        for args in (
+            scene.clip("out.mp4", 5, 1),
+            scene.idle_preview("private", wake_on_motion=True),
+            scene.opening(),
+        ):
+            self.assertNotIn("--clip-mix", args)
+        self.assertNotIn("clip_mix", json.loads(scene.retake("out.mp4", size, 1)))
+        self.assertIsNone(scene.retake("still.png", size, clip_mix=scene.mix))
+        for levels in [(0, 0, 0), (1, 2), (-1, 1, 50), (3, True, 27), (2, 3, 101), (1, 2.5, 3)]:
+            with self.assertRaises(ValueError):
+                scene.clip("flight.mp4", 5, 1, clip_mix=levels)
+            with self.assertRaises(ValueError):
+                scene.retake("flight.mp4", size, 12, clip_mix=levels)
 
     @patch("scene.time.time", return_value=EPOCH + 100)
     def test_still_carries_scene_without_playback_options(self, _):

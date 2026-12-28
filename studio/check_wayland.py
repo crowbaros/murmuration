@@ -641,7 +641,11 @@ def shortcut_controls(app, studio, options, until):
             "Ctrl+P",
             "Ctrl+Shift+P",
             "Ctrl+Shift+R",
+            "Ctrl+M",
+            "Mix sound for one recording",
             "Clip preview",
+            "M",
+            "Mute or unmute clip sound",
             "Enter",
             "Save As with the film focused",
             "P",
@@ -3488,7 +3492,7 @@ def retake_controls(app, studio, options, root, until, real):
         window.destroy()
 
 
-def check_numbered_frames(window, studio, root, until, watch_lifetime):
+def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo=False):
     """Read the actual paused picture, independent of GTK's playback clock."""
     Gdk, Gio = studio["Gdk"], studio["Gio"]
     path = root / "Numbered frames.mp4"
@@ -3499,7 +3503,10 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         return row * 180
 
     raw = "ffmpeg -v error -nostdin -n -f rawvideo -pix_fmt gray -s 320x180 -r 30 -i -"
-    encode = "-an -c:v libx264 -threads 2 -pix_fmt yuv420p"
+    # Test the decoder clock with and without a second stream. Use digital
+    # silence even if the local GStreamer installation lacks a fake sink.
+    track = "-f lavfi -i anullsrc=r=48000:cl=stereo:d=2 -c:a aac" if stereo else "-an"
+    encode = f"{track} -c:v libx264 -threads 2 -pix_fmt yuv420p"
     subprocess.run(
         [*raw.split(), *encode.split(), path],
         input=b"".join(picture(n) for n in range(1, 61)),
@@ -3507,7 +3514,14 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         timeout=15,
     )
     scene = replace(window.scene(), speed=37, weather="Clearing")
-    request = studio["Export"](scene, "clip", offset=1199.63, seconds=2, preview_frame=30)
+    request = studio["Export"](
+        scene,
+        "clip",
+        offset=1199.63,
+        seconds=2,
+        preview_frame=30,
+        clip_mix=scene.mix if stereo else None,
+    )
     stream = Gio.File.new_for_path(str(path)).read(None)
     movie = studio["ClipDialog"](window, path.open("rb"), stream, request, None)
     path.unlink()
@@ -3551,6 +3565,17 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
 
     try:
         until(lambda: movie.cue.get_mapped() and movie.media.is_seekable(), 5)
+        assert movie.media.get_muted() and movie.media.has_audio() == stereo
+        if stereo:
+            for muted, caption in ((False, "Sound on (M)"), (True, "Muted (M)")):
+                press = subprocess.Popen(["wtype", "-s", "120", "-k", "m"])
+                until(lambda press=press: press.poll() is not None)
+                assert press.returncode == 0
+                until(
+                    lambda muted=muted, caption=caption: (
+                        movie.media.get_muted() == muted and caption in movie.note.get_text()
+                    )
+                )
         movie.jump()
         check(31)
         assert movie.still.is_sensitive() and movie.paused_frame.time_label == "20:00:00"
@@ -3568,6 +3593,7 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
             render.assert_called_once()
             view = render.call_args.args[0]
             assert view.preview_frame == 11 and view.offset == (3_598_890 + 11 * 37) / 3000
+            assert view.clip_mix is None
             assert view.time_label is None and not scene.preview_scene(view.offset)
             assert "From" in movie.note.get_text()
             render.reset_mock()
@@ -3613,7 +3639,8 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         until(lambda: window.get_visible_dialog() is None and movie.picture.closed)
         movie = None
         until(released, 5)
-    print("Frame numbers agree with the pictures after pause, scrub, step, bookmark and end")
+    playback = "Stereo" if stereo else "Silent"
+    print(f"{playback} frame numbers match after pause, scrub, step, bookmark and end")
 
 
 def clip_review_controls(app, studio, options, root, until, real):
@@ -3747,6 +3774,7 @@ def clip_review_controls(app, studio, options, root, until, real):
             assert not list(root.glob(".fjord-clip-*"))
 
         previous = review()
+        assert previous.request.clip_mix is None and not previous.media.has_audio()
         discarded = watch_lifetime(previous)
         if real.player and not previous.media.get_error():
             until(lambda: previous.media.get_timestamp() > 0)
@@ -3766,10 +3794,12 @@ def clip_review_controls(app, studio, options, root, until, real):
         until(discarded, 5)
         print("Back released the stream, playback controls and decoded pictures")
         if real.player:
-            assert window.held.process == held
+            assert window.held.process == held and window.held.mix
             print("The original flight stayed available after the film closed")
 
+        editor.sound.set_active(True)
         movie = review(shortcut=True)
+        assert movie.request.clip_mix == initial.mix
         saved = watch_lifetime(movie)
         assert movie.get_mapped()
         assert movie.media.get_muted()
@@ -3778,9 +3808,11 @@ def clip_review_controls(app, studio, options, root, until, real):
             assert not movie.controls.get_visible() and not movie.cue.get_visible()
             assert not movie.steps.get_visible() and not movie.still.get_visible()
             assert movie.save.get_sensitive()
+            assert "Muted (M)" not in movie.note.get_text()
             print("The recording is still available when GTK cannot play it")
         if real.require_clip_playback:
             assert not movie.media.get_error(), "GTK could not decode the H.264 clip"
+            assert movie.media.has_audio() and "Muted (M)" in movie.note.get_text()
             until(movie.media.is_seekable, 5)
         if real.player and not movie.media.get_error():
             until(lambda: movie.media.get_duration() == 1_000_000, 5)
@@ -3943,7 +3975,8 @@ def clip_review_controls(app, studio, options, root, until, real):
         until(saved, 5)
         if real.player:
             until(lambda: held.get_identifier() is None)
-            check_movie(target)
+            check_movie(target, stereo=True)
+            print("A muted preview saved its original stereo track without another encode")
 
             # Play without first preparing a PNG. The player must wait after
             # this direct encode too, then stop when the editor goes away.
@@ -3956,7 +3989,8 @@ def clip_review_controls(app, studio, options, root, until, real):
             direct = window.process
             until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
             movie = window.get_visible_dialog()
-            assert window.held.clip and window.held.process == direct
+            assert window.held.clip and window.held.mix and window.held.process == direct
+            assert movie.request.clip_mix is None
             closed = watch_lifetime(movie)
             until(lambda: movie.media.is_prepared() or movie.media.get_error())
             until(movie.discard.get_mapped)
@@ -3984,6 +4018,7 @@ def clip_review_controls(app, studio, options, root, until, real):
             print("Gentle kept its fixed camera and released the flock on close")
         if real.require_clip_playback:
             check_numbered_frames(window, studio, root, until, watch_lifetime)
+            check_numbered_frames(window, studio, root, until, watch_lifetime, stereo=True)
         assert not list(root.glob(".fjord-*"))
         assert window.scene() == initial
         print("The clip survives Back, save errors and replacement without another render")
@@ -4355,6 +4390,109 @@ def highlight_controls(window, until):
     print("Highlight limits, softer spectacle light and Dim light work independently")
 
 
+def clip_sound_controls(app, studio, options, until):
+    Gtk = studio["Gtk"]
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    resize(window, until, 320, 360)
+
+    def reachable(widget):
+        ok, area = widget.compute_bounds(window)
+        if not ok or area.get_height() <= 0:
+            return False
+        x = area.get_x() + area.get_width() / 2
+        y = area.get_y() + area.get_height() / 2
+        hit = Gtk.Widget.pick(window, x, y, Gtk.PickFlags.DEFAULT)
+        return hit and (hit == widget or hit.is_ancestor(widget))
+
+    try:
+        window.mix = (30, 30, 100)
+        window.audio.set_active(True)
+        initial = window.scene()
+        window.save("clip", "0:19:15")
+        editor = window.get_visible_dialog()
+        until(lambda: editor.play.get_mapped() and editor.play.get_width() > 0)
+        assert editor.clip_mix is None and "Silent" in editor.heading.get_subtitle()
+
+        def sound_fits():
+            _, row = editor.mix_button.compute_bounds(editor)
+            _, foot = editor.hint.compute_bounds(editor)
+            return reachable(editor.mix_button) and row.get_y() + row.get_height() <= foot.get_y()
+
+        until(sound_fits, 4)
+        editor.sound.set_active(True)
+        assert editor.clip_mix == initial.mix
+        editor.mix_button.emit("clicked")
+        mixer = window.get_visible_dialog()
+        widgets = [*mixer.sliders, *mixer.presets.values()]
+        until(lambda: all(reachable(w) for w in widgets), 4)
+        for scale in mixer.sliders:
+            scale.set_value(0)
+        assert not mixer.get_response_enabled("apply")
+        mixer.close()
+        until(lambda: window.get_visible_dialog() == editor)
+        assert editor.clip_mix == initial.mix
+        editor.sound.set_active(False)
+        assert editor.clip_mix is None
+        chord = subprocess.Popen(["wtype", "-s", "120", "-M", "ctrl", "-k", "m", "-m", "ctrl"])
+        until(lambda: chord.poll() is not None and window.get_visible_dialog() != editor)
+        assert chord.returncode == 0
+        mixer = window.get_visible_dialog()
+        mixer.presets["Shore"].emit("clicked")
+        mixer.emit("response", "apply")
+        mixer.force_close()
+        until(lambda: window.get_visible_dialog() == editor)
+        assert editor.clip_mix == (100, 40, 30) and "Stereo" in editor.heading.get_subtitle()
+        editor.hold_light()
+        editor.sound.set_active(False)
+        assert editor.heading.get_subtitle() == "Silent · Light held"
+        assert "Silent" in editor.heading.get_tooltip_text()
+        editor.sound.set_active(True)
+        assert editor.heading.get_subtitle() == "Stereo · Light held"
+        assert "Stereo" in editor.heading.get_tooltip_text()
+        with patch.object(window, "pick") as picker:
+            editor.save.emit("clicked")
+        request = picker.call_args.args[1]
+        assert request.clip_mix == (100, 40, 30)
+        assert request.still_at(3).clip_mix is None
+        report = b"shot-clip\nshot-rewind\nshot-forward\nshot-ready\n"
+        old = studio["HeldShot"].reported(request.shot, None, request.offset, report)
+        current = studio["HeldShot"].reported(
+            request.shot, None, request.offset, b"shot-mix\n" + report
+        )
+        take = SimpleNamespace(
+            request=request,
+            output="file.mp4",
+            dimensions=request.size.dimensions,
+            frame=False,
+            playback=True,
+        )
+        assert old.clip and not old.mix and old.request(take) is None
+        assert json.loads(current.request(take)[0])["clip_mix"] == [100, 40, 30]
+        take.frame, take.playback = True, None
+        assert "clip_mix" not in json.loads(current.request(take)[0])
+        assert old.request(take) == current.request(take)
+        assert window.scene() == initial
+        until(lambda: window.get_visible_dialog() is None)
+        window.mix = (0, 0, 0)
+        window.record()
+        editor = window.get_visible_dialog()
+        assert editor.clip_mix is None
+        editor.sound.set_active(True)
+        until(lambda: window.get_visible_dialog() != editor)
+        mixer = window.get_visible_dialog()
+        assert not mixer.get_response_enabled("apply") and editor.clip_mix is None
+        mixer.close()
+        until(lambda: window.get_visible_dialog() == editor)
+        assert editor.clip_mix is None
+        editor.close()
+        until(lambda: window.get_visible_dialog() is None)
+        print("One clip can use its own mix without changing Watch, stills or the next recording")
+    finally:
+        window.destroy()
+
+
 def sound_controls(window, studio, until):
     original = window.scene()
     window.mixer.emit("clicked")
@@ -4477,12 +4615,18 @@ def calendar_controls(window, studio, until):
     print("Calendar validates UTC and private inputs, cancels edits and clears the position")
 
 
-def check_movie(path, size=(1920, 1080)):
+def check_movie(path, size=(1920, 1080), *, stereo=False):
     result = subprocess.check_output(
         ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", path],
         timeout=15,
     )
-    (movie,) = json.loads(result)["streams"]
+    if stereo:
+        from check_capture import check_soundtrack
+
+        check_soundtrack(path)
+        movie, _ = json.loads(result)["streams"]
+    else:
+        (movie,) = json.loads(result)["streams"]
     assert movie["codec_name"] == "h264" and movie["pix_fmt"] == "yuv420p"
     assert (movie["width"], movie["height"]) == size
     assert movie["avg_frame_rate"] == "30/1" and movie["nb_read_frames"] == "30"
@@ -5227,6 +5371,7 @@ time.sleep(0.3)
         retake_controls(app, studio, options, root, until, real)
         preview_controls(app, studio, options, root, until, real)
         clip_review_controls(app, studio, options, root, until, real)
+        clip_sound_controls(app, studio, options, until)
         speed_controls(window, until)
         highlight_controls(window, until)
         sound_controls(window, studio, until)
@@ -5407,7 +5552,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--require-clip-playback",
         action="store_true",
-        help="require GTK to play and seek the recorded H.264 clip",
+        help="require GTK to play and seek H.264 clips with and without AAC stereo",
     )
     args = parser.parse_args()
     if bool(args.player) != bool(args.pack):
@@ -5428,6 +5573,11 @@ if __name__ == "__main__":
             "GTK_A11Y": "none",
             "GSK_RENDERER": "cairo",
             "GIO_USE_VFS": "local",
+            "GST_PLUGIN_FEATURE_RANK": "fakeaudiosink:512,pulsesink:0,alsasink:0,pipewiresink:0",
+            "PULSE_SERVER": f"unix:{root}/no-pulse",
+            "PIPEWIRE_REMOTE": "studio-no-audio",
+            "ALSA_CONFIG_PATH": str(root / "alsa.conf"),
         }
+        (root / "alsa.conf").write_text("pcm.!default { type null }\n")
         with patch.dict(os.environ, private, clear=True), keyboard_desktop(root, root) as env:
             exercise(root, env, args)

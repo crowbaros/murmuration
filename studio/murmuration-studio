@@ -25,6 +25,7 @@ from moments import offer_spectacles, spectacle_shortcut
 from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER, WEATHER
 from scene import (
     DISPLAYS,
+    FLIGHT_MIX,
     FLOCKS,
     FRONTS,
     LIGHT,
@@ -32,6 +33,7 @@ from scene import (
     ORIGINAL_MIX,
     PICTURE_SIZES,
     SEASONS,
+    SHORE_MIX,
     SPECTACLES,
     PictureSize,
     Scene,
@@ -81,9 +83,10 @@ STYLE = (
     + b"""
 .directions list.boxed-list > row, .capture-controls list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
 .clip-actions > button { padding-left: 9px; padding-right: 9px; }
-.capture-controls.short row > box.header { min-height: 38px; }
+.capture-controls.short row > box.header { min-height: 34px; }
 .capture-controls.clip row > box.header > box.title { margin: 2px 0; border-spacing: 1px; }
-.capture-controls.short row.spin spinbutton > button.image-button { margin: 4px 2px; }
+.capture-controls.clip.short row > box.header > box.title { margin: 0; border-spacing: 0; }
+.capture-controls.short row.spin spinbutton > button.image-button { margin: 2px; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
 .opening-title { font-weight: 700; font-size: 1.7em; letter-spacing: -0.5px; }
@@ -219,6 +222,7 @@ class Export:
     session: object | None = field(default=None, compare=False, repr=False)
     timecode: bool = field(default=False, compare=False)
     preview_frame: int | None = field(default=None, compare=False)
+    clip_mix: tuple[int, int, int] | None = field(default=None, repr=False)
 
     @property
     def time_label(self):
@@ -239,6 +243,7 @@ class Export:
             offset=at,
             timecode=round(at * 30) / 30 == at,
             preview_frame=index,
+            clip_mix=None,
         )
 
     @property
@@ -266,6 +271,7 @@ class HeldShot:
     forward: bool
     rewind: bool
     clip: bool
+    mix: bool
 
     @classmethod
     def reported(cls, key, process, offset, data):
@@ -274,7 +280,8 @@ class HeldShot:
         forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
         rewind = bool(re.search(rb"(?m)^shot-rewind\nshot-forward\nshot-ready\n", data))
         clip = bool(re.search(rb"(?m)^shot-clip\nshot-rewind\nshot-forward\nshot-ready\n", data))
-        return cls(key, process, offset, forward, rewind, clip)
+        mix = clip and bool(re.search(rb"(?m)^shot-mix\nshot-clip\n", data))
+        return cls(key, process, offset, forward, rewind, clip, mix)
 
     def request(self, capture):
         view = capture.request
@@ -288,12 +295,16 @@ class HeldShot:
                 return None
             move["advance_to"] = view.offset
         seconds = view.seconds if not capture.frame and view.kind == "clip" else None
+        levels = view.clip_mix if seconds else None
+        if levels is not None and not self.mix:
+            return None
         keep_clip = self.clip and capture.playback is not None
         line = view.scene.retake(
             capture.output,
             capture.dimensions,
             seconds,
             keep_clip=keep_clip,
+            clip_mix=levels,
             precise=self.clip,
             **move,
         )
@@ -702,36 +713,38 @@ class HighlightDialog(Adw.Dialog):
 
 
 class SoundDialog(Adw.AlertDialog):
-    def __init__(self, levels, enabled):
+    def __init__(self, levels, enabled, *, clip=False):
+        if clip:
+            hint = "Preview starts muted."
+        elif enabled:
+            hint = "Clips start silent. Choose Clip sound when recording."
+        else:
+            hint = "Turn on Sound in Studio to hear this mix."
         super().__init__(
-            heading="Sound mix",
-            body=(
-                "Saved clips stay silent."
-                if enabled
-                else "Turn on Sound in Studio to hear this mix."
-            ),
+            heading="Clip sound" if clip else "Sound mix",
+            body=hint,
+            content_width=378,
         )
         self.sliders = []
-        body = column(10)
-        for name, level in zip(("Water", "Wind", "Wings"), levels, strict=True):
-            row = column(0)
-            header = Gtk.Box(spacing=12)
-            value = Gtk.Label(xalign=1, css_classes=["numeric"])
+        body = column(6)
+        controls = Gtk.Grid(column_spacing=4, row_spacing=4)
+        body.append(controls)
+        for i, (name, level) in enumerate(zip(("Water", "Wind", "Wings"), levels, strict=True)):
+            value = Gtk.Label(xalign=1, width_chars=5, css_classes=["numeric"])
             scale = integer_scale(name)
+            scale.set_hexpand(True)
             scale.connect("value-changed", self.update_level, value)
             scale.set_value(level)
             self.update_level(scale, value)
-            header.append(Gtk.Label(label=name, xalign=0, hexpand=True))
-            header.append(value)
-            row.append(header)
-            row.append(scale)
-            body.append(row)
+            controls.attach(Gtk.Label(label=name, xalign=0), 0, i, 1, 1)
+            controls.attach(scale, 1, i, 1, 1)
+            controls.attach(value, 2, i, 1, 1)
             self.sliders.append(scale)
         presets = Gtk.Box(spacing=6, css_classes=["presets"])
         self.presets = {}
         for label, mix, tip in [
-            ("Shore", (100, 40, 30), "Bring the water forward"),
-            ("Flight", (30, 30, 100), "Listen for nearby wingbeats"),
+            ("Shore", SHORE_MIX, "Bring the water forward"),
+            ("Flight", FLIGHT_MIX, "Listen for nearby wingbeats"),
             ("Original", ORIGINAL_MIX, "Restore all three levels to 100%"),
         ]:
             button = Gtk.Button(label=label, hexpand=True, tooltip_text=tip)
@@ -741,10 +754,17 @@ class SoundDialog(Adw.AlertDialog):
         body.append(presets)
         self.set_extra_child(body)
         self.add_response("cancel", "Cancel")
-        self.add_response("apply", "Apply")
+        self.add_response("apply", "Use mix" if clip else "Apply")
         self.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
         self.set_close_response("cancel")
         self.set_default_response("apply")
+        if clip:
+            for scale in self.sliders:
+                scale.connect("value-changed", weak_callback(self.check_clip))
+            self.check_clip()
+
+    def check_clip(self, *_):
+        self.set_response_enabled("apply", any(self.levels()))
 
     @staticmethod
     def update_level(scale, label):
@@ -1834,6 +1854,8 @@ class Studio(Adw.ApplicationWindow):
         # Keep the time, length and placement together even when Time away appears.
         section.add(front)
         section.add(away)
+        if clip:
+            dialog.add_sound(section, scene.mix, SoundDialog)
         editor = dialog.weak_ref()
         session = photo.session if photo else object()
         cleanup = dialog.connect("closed", lambda *_: self.release_shot(session=session))
@@ -1856,6 +1878,7 @@ class Studio(Adw.ApplicationWindow):
                 PICTURE_SIZES[sizes.get_selected()],
                 session,
                 timecode=offset.get_text().count(":") == 2,
+                clip_mix=current.clip_mix if clip else None,
             )
 
         def guide_settings():
@@ -1989,7 +2012,11 @@ class Studio(Adw.ApplicationWindow):
                 args = settings.scene.opening()
             elif settings.kind == "clip":
                 args = settings.scene.clip(
-                    dest.output, settings.offset, settings.seconds, size=dest.dimensions
+                    dest.output,
+                    settings.offset,
+                    settings.seconds,
+                    size=dest.dimensions,
+                    clip_mix=settings.clip_mix,
                 )
             else:
                 args = settings.scene.still(dest.output, settings.offset, size=dest.dimensions)
@@ -2210,7 +2237,14 @@ class Studio(Adw.ApplicationWindow):
                     line
                     for line in lines
                     if line
-                    not in ("ready", "shot-ready", "shot-forward", "shot-rewind", "shot-clip")
+                    not in (
+                        "ready",
+                        "shot-ready",
+                        "shot-forward",
+                        "shot-rewind",
+                        "shot-clip",
+                        "shot-mix",
+                    )
                     and not line.startswith(
                         ("lead=", "recorded=", "frame=", "adapter=", "content=", "snapshot=")
                     )

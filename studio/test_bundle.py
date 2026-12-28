@@ -29,6 +29,7 @@ OPTIONS = [
     "--mark",
     "--at-mark",
     "--spectacle-times",
+    "--clip-mix",
 ]
 INFO = {
     "options": OPTIONS,
@@ -38,6 +39,7 @@ INFO = {
     "held_rewind": True,
     "held_snapshot": True,
     "held_clip": True,
+    "clip_mix": True,
     "pause_after_playback": True,
     "paused_step_fps": 30,
     "paused_back_frames": 30,
@@ -207,6 +209,9 @@ class ReviewFolder(unittest.TestCase):
             ({k: v for k, v in INFO.items() if k != "pause_after_playback"}, "after playback"),
             ({**INFO, "held_snapshot": 1}, "after F12"),
             ({**INFO, "held_clip": 1}, "clip preview"),
+            ({**INFO, "clip_mix": 1}, "clip sound"),
+            ({k: v for k, v in INFO.items() if k != "clip_mix"}, "clip sound"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--clip-mix"]}, "clip sound"),
             ({k: v for k, v in INFO.items() if k != "held_clip"}, "clip preview"),
             ({k: v for k, v in INFO.items() if k != "held_snapshot"}, "after F12"),
             ({k: v for k, v in INFO.items() if k != "held_advance"}, "later"),
