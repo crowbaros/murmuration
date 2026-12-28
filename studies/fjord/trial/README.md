@@ -311,6 +311,18 @@ Use `--stall-ms` to interrupt just the private player halfway through the wait. 
 
 The player can lose an exact time after skipping steering ticks. If it returns only the PNG, the check still compares the pixels with both mirrors, reports **PNG only** and exits with status 3. No scene or clip is inferred from the waiting time. Keep these capture visits separate from the [presentation measurements](#measure-playback-on-the-current-desktop).
 
+#### Compare every draw from launch
+
+For a replayable result, check [the raw clip and both ends of the second](compare_rewind.py) against a continuous recording. Give one or more complete visits with the same camera and spectacle schedule. This example draws the moving view once through the later pause, even if the two clips overlap.
+
+```sh
+python3 -BS compare_rewind.py "$PLAYER" "$PACK" "$RUN/short" "$RUN/interrupted" > "$RUN/comparison.csv"
+```
+
+The player draws at 30 fps from frame zero, including every picture before the mark. Only the requested comparisons are kept. Each visit contributes 30 RGBA frames sent to the encoder and one RGB screenshot at the pause. Frame numbers count from zero. The check returns a nonzero status for a mismatch. It needs no live windows. A late pause can require nearly 36,000 full-size draws.
+
+For the encoded film, use the [decoded comparison](#check-the-saved-mp4-against-a-longer-film) as a separate check. In a quiet shot two neighbouring pictures can be closer to each other than to a second encode of the same picture.
+
 ### Keep the films and Studio together
 
 The [review kit](selection_kit.py) puts any of the five programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. A copy with every programme needs about 7 GB of free space in addition to the recordings.
