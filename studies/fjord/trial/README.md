@@ -129,6 +129,8 @@ The [loading comparison](2026-12-27-replay/README.md) repeats the two idle openi
 
 ### Measure changes in light
 
+Compare [The Eclipse and The Passage](../native/evidence/flight/2026-12-28-softer/README.md) from shore and in flight. The films show ten seconds of each treatment. The measurements cover twenty seconds and include the scheduled opening by moonlight.
+
 Use [check_soft_light.py](check_soft_light.py) with Python 3.11+, NumPy and a player with [softer light](../native/README.md#soften-light-changes). Give it the player and pack paths. For the comparison, use an earlier player that reads the same pack. Write the tables to an empty review directory.
 
 ```sh
