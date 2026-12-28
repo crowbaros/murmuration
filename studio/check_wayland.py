@@ -1565,6 +1565,76 @@ def timer_controls(window, studio, until):
     print("Ctrl+I plays a silent idle preview and leaves the next Watch unchanged")
 
 
+def opening_controls(app, studio, real, root, until):
+    """An offset belongs only to the requested editor after a successful replay."""
+    from openings import SCENES
+    from scene import Framing, capture_time, command
+
+    def parse(*args):
+        return studio["parse_options"](list(args)).edit
+
+    assert parse("opening.json") is None
+    for kind, text in (("still", "0"), ("clip", "20:00"), ("still", "17:40:09")):
+        assert parse("opening.json", f"--{kind}-at", text) == (kind, text)
+    for invalid in (
+        ("--still-at", "1"),
+        ("opening.json", "--still-at", "20:00:01"),
+        ("opening.json", "--clip-at", "-2"),
+        ("opening.json", "--clip-at", "1", "--still-at", "2"),
+    ):
+        with patch("sys.stderr"):
+            try:
+                parse(*invalid)
+            except SystemExit as error:
+                assert error.code == 2
+            else:
+                raise AssertionError("Invalid editor request")
+    if not real.player:
+        return
+    window = studio["Studio"](app, SimpleNamespace(player=str(real.player), pack=real.pack))
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    source = replace(SCENES[-1].scene, fixed=True, framing=Framing(160, 60, 70), spectacles="None")
+    path = root / "Marked scene.json"
+    data = subprocess.check_output(command(real.player, real.pack, source.opening()), timeout=30)
+    path.write_bytes(data)
+    try:
+        with patch.object(window, "launch", wraps=window.launch) as launch:
+            for kind, text in (("still", "17:40:09"), ("clip", "0:00:01"), ("still", "0")):
+                edit = parse(str(path), f"--{kind}-at", text)
+                assert window.open_file(path, edit=edit)
+                until(lambda: not window.busy())
+                dialog = window.get_visible_dialog()
+                until(lambda dialog=dialog: dialog.get_width() > 0)
+                assert isinstance(dialog, studio["CaptureDialog"])
+                assert dialog.offset.get_text() == text and dialog.offset.seconds == capture_time(
+                    text
+                )
+                assert dialog.fixed and dialog.framing == source.framing
+                assert dialog.get_title() == (
+                    "Save a still" if kind == "still" else "Record a clip"
+                )
+                assert window.scene() == source and dialog.save.get_sensitive()
+                dialog.close()
+                until(lambda: not window.get_visible_dialog())
+            assert [c.args[0][0] for c in launch.call_args_list] == ["scene"] * 3
+        invalid = root / "Invalid opening.json"
+        invalid.write_bytes(b"{}")
+        assert window.open_file(invalid, edit=("clip", "4"))
+        until(lambda: not window.busy())
+        error = window.get_visible_dialog()
+        assert error.get_heading() == "Could not open scene"
+        error.force_close()
+        until(lambda: not window.get_visible_dialog())
+        assert window.open_file(path)
+        until(lambda: not window.busy())
+        assert not window.get_visible_dialog() and window.scene() == source
+        assert path.read_bytes() == data and not window.held
+        print("Opening at a timecode only opens the requested editor after a valid replay")
+    finally:
+        window.destroy()
+
+
 def comfort_controls(app, studio, options, root, until):
     """Restore before opening a scene and never save a scene as a preference."""
     import comfort
@@ -2908,6 +2978,7 @@ time.sleep(0.3)
         release_controls(window, until)
         timer_controls(window, studio, until)
         comfort_controls(app, studio, options, root, until)
+        opening_controls(app, studio, real, root, until)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
         snapshot_controls(app, studio, options, root, until, real)

@@ -28,6 +28,9 @@ The Fjord
 
 Run ./Studio under Wayland. To open a scene, drop it on the window
 or run ./Studio scenes/march-moon.json. Press Watch to start.
+Try ./Studio scenes/last-light.json --still-at 0:19:15 to open the
+still editor at the turn. Use --clip-at 0:15 for the clip editor.
+Choose Preview or Save As to render. Esc returns to the controls.
 Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
 Open the arrow beside Watch to choose whether mouse movement ends it.
 With Persistent weather this visit advances the same weather as Watch.

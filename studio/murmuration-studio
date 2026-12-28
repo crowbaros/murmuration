@@ -5,6 +5,7 @@ import argparse
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 
@@ -35,6 +36,7 @@ from scene import (
     calendar_text,
     calendar_time,
     capture_text,
+    capture_time,
     command,
     coordinates,
     flight_speed,
@@ -1434,13 +1436,13 @@ class Studio(Adw.ApplicationWindow):
         files = items.get_files()
         return len(files) == 1 and self.open_file(files[0].get_path())
 
-    def open_file(self, path):
+    def open_file(self, path, *, edit=None):
         if self.busy() or self.get_visible_dialog():
             return False
         if not path or Path(path).suffix.lower() != ".json":
             self.message("Choose a local file", "Use a filename ending in .json on a local disk.")
             return False
-        self.launch(["scene", "--replay", str(Path(path).absolute())])
+        self.launch(["scene", "--replay", str(Path(path).absolute())], edit=edit)
         return self.process is not None
 
     def open_scene(self):
@@ -1486,7 +1488,7 @@ class Studio(Adw.ApplicationWindow):
     def record(self):
         self.save("clip")
 
-    def save(self, kind="still"):
+    def save(self, kind="still", start_text=None):
         scene = self.scene()
         front = export_weather(scene)
         controls = column(0)
@@ -1497,6 +1499,11 @@ class Studio(Adw.ApplicationWindow):
         else:
             start = self.still_time(scene)
         offset = FlightTime(start, scene.rate)
+        if start_text is not None:
+            # Preserve frame stepping even when the mark is a whole second.
+            offset.set_text(start_text)
+            if clip:
+                seconds = 12
         rows = [sizes, front, offset]
         if clip:
             duration = Adw.SpinRow.new_with_range(1, 30, 1)
@@ -1661,7 +1668,7 @@ class Studio(Adw.ApplicationWindow):
             flags |= Gio.SubprocessFlags.STDIN_PIPE
         self.process = Gio.Subprocess.new(argv, flags)
 
-    def launch(self, args, capture=None, *, sky_input=None):
+    def launch(self, args, capture=None, *, sky_input=None, edit=None):
         if self.busy():
             if capture:
                 capture.folder.cleanup()
@@ -1724,7 +1731,8 @@ class Studio(Adw.ApplicationWindow):
         self.progress.present(self)
         job = kind, capture, picture
         if kind == "scene":
-            self.process.communicate_async(None, None, self.finished, job)
+            # Only this launch may open an editor, and only after validation.
+            self.process.communicate_async(None, None, partial(self.finished, edit=edit), job)
         else:
             self.diagnostics = b""
             self.sound_failed = False
@@ -1793,7 +1801,7 @@ class Studio(Adw.ApplicationWindow):
             self.process.force_exit()
             self.progress = None
 
-    def finished(self, process, result, job, *, held=False):
+    def finished(self, process, result, job, *, held=False, edit=None):
         kind, capture, picture = job
         self.process = None
         progress, self.progress = self.progress, None
@@ -1854,6 +1862,8 @@ class Studio(Adw.ApplicationWindow):
                 opening = Scene.from_opening(data)
                 if not capture:
                     self.apply_opening(opening)
+                    if edit is not None:
+                        self.save(*edit)
                     return
                 capture.output.write_bytes(data)
             if capture:
@@ -1878,12 +1888,34 @@ class Studio(Adw.ApplicationWindow):
                 capture.folder.cleanup()
 
 
-def main():
+def parse_options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", default="fjord", help="native player executable")
     parser.add_argument("--pack", type=Path, help="override Fjord.pack beside the player")
+    editor = parser.add_mutually_exclusive_group()
+    for kind in ("still", "clip"):
+        editor.add_argument(
+            f"--{kind}-at",
+            metavar="TIME",
+            help=f"open the {kind} editor at seconds, m:ss or m:ss:ff",
+        )
     parser.add_argument("scene", nargs="?", help="open a local scene without starting playback")
-    options = parser.parse_args()
+    options = parser.parse_args(argv)
+    options.edit = None
+    for kind, text in (("still", options.still_at), ("clip", options.clip_at)):
+        if text is not None:
+            if options.scene is None:
+                parser.error(f"--{kind}-at requires a local scene")
+            try:
+                capture_time(text)
+            except ValueError as error:
+                parser.error(str(error))
+            options.edit = kind, text.strip()
+    return options
+
+
+def main():
+    options = parse_options()
     app_id = "org.crowbaros.Murmuration.Studio"
     GLib.set_prgname(app_id)
     app = Adw.Application(application_id=app_id, flags=Gio.ApplicationFlags.NON_UNIQUE)
@@ -1893,7 +1925,9 @@ def main():
         window = Studio(application, options)
         window.present()
         if options.scene is not None:
-            window.open_file(Gio.File.new_for_commandline_arg(options.scene).get_path())
+            window.open_file(
+                Gio.File.new_for_commandline_arg(options.scene).get_path(), edit=options.edit
+            )
 
     app.connect("activate", activate)
     return app.run(None)

@@ -194,6 +194,15 @@ Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a smal
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Opening the file leaves playback stopped.
 
+To work from a frame in a recording, give the launcher the matching scene and the time since that scene began. In a [review copy](#make-a-local-review-copy), try the turn above the water in Last light.
+
+```sh
+./Studio scenes/last-light.json --still-at 0:19:15
+./Studio scenes/last-light.json --clip-at 0:15
+```
+
+The first command opens **Save a still** at 19.5 seconds. The second opens **Record a clip** for twelve seconds starting at 15 seconds. Both accept [the same times](#save-a-still-or-a-clip) as the editor, through 20:00. Use the original world time when working from a slowed or edited film. No picture is rendered until you ask. Close the dialog to return to the scene’s usual timing.
+
 Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
 ## Make a local review copy
