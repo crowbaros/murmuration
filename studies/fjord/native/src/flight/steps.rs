@@ -168,7 +168,8 @@ impl Flight {
                 self.play_marked(world)?;
                 return Ok(true);
             }
-            if self.pause_on_frame(world, self.time(self.elapsed()))? {
+            let elapsed = self.elapsed_at(Instant::now(), true);
+            if self.pause_on_frame(world, self.time(elapsed))? {
                 return Ok(true);
             }
         }

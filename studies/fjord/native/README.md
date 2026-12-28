@@ -525,7 +525,9 @@ After writing the PNG the player can write one line on standard error. The mark 
 snapshot={"mark":"0:09:02","fixed":false,"framing":null,"dim":false,"speed":100}
 ```
 
-With this option, press **Space** in motion to draw the first whole 30 fps world frame at or after the key. Give the frame time to appear before pressing **F12**. Tap `,` to return as far as the most recent start or one world second, whichever comes first. Press **Space** again to fly on. The launcher can check for `pause_after_playback` in `--studio-info`.
+During a brief interruption a replayable flock can fall behind by up to half a world second. The camera, light and flock catch up together across redraws. Longer gaps keep the usual limit of eight steering steps and can break the replay. Idle flight has no time marks and keeps its usual clock.
+
+With this option, press **Space** in motion to draw the next whole 30 fps frame on the flight clock. Give the frame time to appear before pressing **F12**. Tap `,` to return as far as the most recent start or one world second, whichever comes first. Press **Space** again to fly on. The launcher can check for `pause_after_playback` in `--studio-info`.
 
 A valid PNG can arrive on its own. A picture submitted in motion has no time report. Seeking, redirecting the flight, changing Gentle or Natural or skipping steering ticks ends time reporting for that visit. A temporary crop needs a fixed camera with no existing frame. **Home** clears it. The time must still fit a scene mark through 20:00, exactly on a whole frame or millisecond. A step from `0:00.001` lands between both. Three steps reach `0:00.101`, which can be saved again. The PNG contains no time or settings.
 

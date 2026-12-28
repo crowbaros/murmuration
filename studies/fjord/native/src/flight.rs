@@ -154,10 +154,19 @@ impl Flight {
     }
 
     pub fn elapsed(&self) -> f64 {
+        self.elapsed_at(Instant::now(), false)
+    }
+
+    fn elapsed_at(&self, now: Instant, pausing: bool) -> f64 {
         if self.paused {
-            0.
-        } else {
-            self.start.elapsed().as_secs_f64()
+            return 0.;
+        }
+        let elapsed = (now - self.start).as_secs_f64();
+        match &self.rewind {
+            Some(history) => {
+                history.playback(elapsed, self.shot.time, self.speed().rate(), pausing)
+            }
+            None => elapsed,
         }
     }
 

@@ -3,7 +3,7 @@
 //! many different times on the film.
 use crate::{
     live::{Bank, pause::Pose},
-    options::MAX_LEAD_SECONDS,
+    options::{MAX_LEAD_SECONDS, PAUSED_STEP_FPS},
 };
 use fjord::flock::{HZ, MAX_STEPS};
 use std::collections::VecDeque;
@@ -34,6 +34,7 @@ pub(super) struct Rewind {
     nearby: Option<Stop>,
     recent: VecDeque<(f64, Stop)>,
     recent_only: bool,
+    last_picture: Option<(f64, f64)>,
 }
 
 impl Rewind {
@@ -46,6 +47,34 @@ impl Rewind {
 
     pub(super) fn clear_recent(&mut self) {
         self.recent.clear();
+        self.last_picture = None;
+    }
+
+    /// Give a short interruption several redraws to catch up. Keep the
+    /// original clock running and advance the entire picture together.
+    pub(super) fn playback(&self, elapsed: f64, start: f64, rate: f64, pausing: bool) -> f64 {
+        let Some((last, air)) = self.last_picture else {
+            return elapsed;
+        };
+        // The bank normally advances one tick per 1/60 world second.
+        // Around The Stillness the air clock can run up to 1.28× as fast.
+        // Leave room for Space to round up to the next whole frame.
+        let step = 1. / f64::from(PAUSED_STEP_FPS);
+        let mut advance = f64::from(MAX_STEPS) / f64::from(HZ);
+        if air != last {
+            advance -= step;
+        }
+        if pausing {
+            advance -= step;
+        }
+        let gap = start + elapsed * rate - last;
+        if gap > advance && gap <= 0.5 {
+            ((last - start + advance) / rate).max(0.)
+        } else {
+            // Don't accumulate unbounded work after a suspension or hold
+            // back the normal clock once the target is in reach.
+            elapsed
+        }
     }
 
     pub(super) fn oldest_recent(&self) -> Option<f64> {
@@ -53,6 +82,7 @@ impl Rewind {
     }
 
     pub(super) fn follow(&mut self, bank: &Bank, picture: f64, air: f64) {
+        self.last_picture = Some((picture, air));
         self.remember(bank, air, air);
         // Eight samples per world second, with room on either side. Space
         // them on the picture clock even when the steering clock slows.
