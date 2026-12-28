@@ -17,6 +17,28 @@ def row(panel, time):
 
 
 class LatePictureTests(unittest.TestCase):
+    def test_wait_for_each_new_picture_even_when_both_mirrors_are_stale(self):
+        reads = iter(
+            [
+                (b"pause", b"pause"),
+                (b"pause", b"pause"),
+                (b"pause", b"step"),
+                (b"step", b"step"),
+                (b"step", b"pause"),
+                (b"step", b"step"),
+                (b"step", b"step"),
+            ]
+        )
+        mirror = Mock(side_effect=(side for pair in reads for side in pair))
+        self.assertEqual(app.mirror_pair(mirror, b"pause"), b"step")
+        self.assertEqual(mirror.call_args_list, [call(1), call(2)] * 7)
+
+    @patch("late_picture.monotonic", side_effect=[5, 5.1, 9])
+    def test_allow_an_unchanged_first_step_only_after_waiting(self, _):
+        mirror = Mock(return_value=b"pause")
+        self.assertEqual(app.mirror_pair(mirror, b"pause", may_be_still=True), b"pause")
+        self.assertEqual(mirror.call_args_list, [call(1), call(2)] * 3)
+
     def test_both_openings_start_in_motion_with_only_the_chosen_differences(self):
         moving = app.opening("moving")
         shore = app.opening("shore")

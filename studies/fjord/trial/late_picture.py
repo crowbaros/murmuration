@@ -108,13 +108,33 @@ def fly(flight, start, after, stall_ms):
     until(after)
 
 
+def mirror_pair(mirror, previous=None, *, may_be_still=False):
+    """Wait for two consecutive matching pairs, reading both screens afresh."""
+    last = None
+    start = monotonic()
+
+    def settled():
+        nonlocal last
+        left, right = mirror(1), mirror(2)
+        match = left if left == right else None
+        stable = match is not None and match == last
+        last = match
+        # Without an exact time the player ignores the first comma. Only F12
+        # can confirm that case, so keep the unchanged pixels for verification.
+        return stable and (
+            last != previous or (may_be_still and monotonic() - start >= 4)
+        )
+
+    wayland.wait(settled, "mirrors did not settle on the requested step")
+    return last
+
+
 def watch(player, pack, folder, scene, after, env, stall_ms):
     def call(*args):
         return subprocess.check_output(args, env=env, timeout=20)
 
-    def keys(names):
-        flags = [flag for name in names for flag in ("-k", name)]
-        call("wtype", "-s", "90", *flags, "-s", "350")
+    def key(name):
+        call("wtype", "-s", "90", "-k", name)
 
     def mirror(screen):
         rgb = call("grim", "-t", "ppm", "-o", f"HEADLESS-{screen}", "-")
@@ -122,11 +142,6 @@ def watch(player, pack, folder, scene, after, env, stall_ms):
         if not rgb.startswith(header) or len(rgb) != len(header) + STRIDE * 3 // 4:
             raise ValueError("Unexpected mirror dimensions")
         return rgb[len(header) :]
-
-    def keep(name):
-        picture = mirror(1)
-        wayland.wait(lambda: mirror(2) == picture, "mirror pixels disagree")
-        (folder / name).write_bytes(picture)
 
     if env.get("WLR_BACKENDS") != "headless":
         raise ValueError("The mirror check needs a private headless desktop")
@@ -170,11 +185,17 @@ def watch(player, pack, folder, scene, after, env, stall_ms):
                 fly(flight, start, after, stall_ms)
                 if keyboard.poll() is not None:
                     raise ValueError("Lost the private keyboard")
-                keys(["space"])
-                keep("paused.rgb")
-                keys(["comma"] * FPS)
-                keep("earlier.rgb")
-                keys(["F12"])
+                key("space")
+                current = mirror_pair(mirror)
+                (folder / "paused.rgb").write_bytes(current)
+                for step in range(FPS):
+                    key("comma")
+                    earlier = mirror_pair(mirror, current, may_be_still=step == 0)
+                    if earlier == current:
+                        break
+                    current = earlier
+                (folder / "earlier.rgb").write_bytes(current)
+                key("F12")
                 return hold(flight, report, scene, folder)
             finally:
                 wayland.stop(flight)
