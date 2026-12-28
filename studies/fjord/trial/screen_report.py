@@ -3,9 +3,12 @@
 import argparse
 import csv
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 from builds import sha
+from inlet import VIEWS
+from report import cadence
 from screen_compare import Mismatch, gap_option, gap_table, measure, read_visit
 from screen_visit import LENGTHS, OPENING
 
@@ -92,11 +95,71 @@ def screen_lines(index, rows):
     )
 
 
-def report(player, pack, visits, *, hitches=False, gap_ms=None):
+# Match the six half-minute windows in the fixed-camera trial. Keep the
+# same reference times when a camera misses a turn or spectacles are off.
+MOMENTS = (
+    ("Passage", "passage"),
+    ("Feather", "feather"),
+    ("Stillness", "stillness"),
+    ("Great Crow", "great"),
+    ("Last Bird", "departure"),
+    ("Inversion", "inversion"),
+)
+
+
+def clock(second):
+    return f"{second // 60:02}:{second % 60:02}"
+
+
+def section_rows(track, panel, mode):
+    seconds = panel["duration_s"]
+    if mode == "minutes":
+        minutes = [clock(t) for t in range(0, seconds, 60)]
+        groups = {start: [] for start in minutes}
+    else:
+        windows = {}
+        for title, key in MOMENTS:
+            centre = round(VIEWS[key])
+            if centre - 15 < seconds:
+                windows[f"{clock(centre)} {title}"] = centre
+        groups = {name: [] for name in (*windows, "Between")}
+
+    for (start, _), (end, world) in pairwise(track):
+        # Use the later visible picture, just as the hitch list does.
+        stamp = world - OPENING
+        if mode == "minutes":
+            bounded = max(0, min(int(stamp), seconds - 1))
+            group = minutes[bounded // 60]
+        else:
+            group = "Between"
+            for name, at in windows.items():
+                if at - 15 <= stamp < at + 15:
+                    group = name
+                    break
+        groups[group].append((stamp, (end - start) / 1e6))
+
+    for title, samples in groups.items():
+        if not samples:
+            yield [title, "—/0", "—", "—", "—", "—"]
+            continue
+        stats = cadence(samples, min(panel["hz"], panel["cap"]))
+        stamp, longest = max(samples, key=lambda item: item[1])
+        yield [
+            title,
+            f"{stats['over_125']}/{stats['intervals']}",
+            f"{stats['within_125_pct']:.4f}",
+            len(stats["hitches"]),
+            f"{longest:.2f}",
+            f"{stamp:.3f}",
+        ]
+
+
+def report(player, pack, visits, *, hitches=False, gap_ms=None, sections=None):
     pair = sha(player), sha(pack)
     seen = set()
     lengths = Counter()
     screens, gaps, costs, batteries, late = [], [], [], [], []
+    detail = []
     if not visits:
         raise Mismatch("Choose one or more screen visits.")
     for number, path in enumerate(visits, 1):
@@ -114,8 +177,20 @@ def report(player, pack, visits, *, hitches=False, gap_ms=None):
             raise Mismatch("Choose separate visits. A recording was supplied twice.")
         seen.add(identity)
         lengths[labels["length"]] += 1
-        log = []
-        panels, gap, cost, battery = measure(folder, meta, hitches=log, gap_ms=gap_ms)
+        log, tracks = [], []
+        panels, gap, cost, battery = measure(
+            folder,
+            meta,
+            hitches=log,
+            gap_ms=gap_ms,
+            timelines=tracks if sections else None,
+        )
+        if sections:
+            for screen, (track, panel) in enumerate(
+                zip(tracks, panels, strict=True), 1
+            ):
+                for row in section_rows(track, panel, sections):
+                    detail.append([number, screen, *row])
         screens.append(panels)
         gaps.extend(gap)
         costs.append(cost)
@@ -159,6 +234,32 @@ def report(player, pack, visits, *, hitches=False, gap_ms=None):
 
     for i, rows in enumerate(zip(*screens, strict=True), 1):
         lines.extend(screen_lines(i, rows))
+    if sections:
+        lines.append("\nSections · time from the measured opening on the world clock")
+        if sections == "minutes":
+            lines.append("Minute starts. The first and last include any overrun.")
+        else:
+            lines.append(
+                "Reference times ±15 s, even if a turn is absent. Between covers the rest."
+            )
+        lines.append(
+            "End (s) gives the end of the longest wait. Ties use the earliest."
+        )
+        lines.extend(
+            table(
+                [
+                    "Visit",
+                    "Screen",
+                    "Section",
+                    "Outside/all",
+                    "Within%",
+                    "Hitches",
+                    "Max (ms)",
+                    "End (s)",
+                ],
+                detail,
+            )
+        )
     if gaps:
         lines.append("\nWorld gap across screens (ms, weighted by time on display)")
         lines.extend(
@@ -254,6 +355,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--hitches", action="store_true", help="list each gap over two budgets"
     )
+    parser.add_argument(
+        "--sections",
+        choices=("minutes", "moments"),
+        help="group intervals by flight minute or around the six reference turns",
+    )
     gap_option(parser)
     args = parser.parse_args()
     try:
@@ -264,6 +370,7 @@ if __name__ == "__main__":
                 args.visits,
                 hitches=args.hitches,
                 gap_ms=args.gap_ms,
+                sections=args.sections,
             )
         )
     except Mismatch as problem:

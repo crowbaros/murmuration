@@ -172,21 +172,23 @@ def delays(track, budget, hitches):
     }
 
 
-def measure(folder, meta, *, hitches=None, gap_ms=None):
+def measure(folder, meta, *, hitches=None, gap_ms=None, timelines=None):
     # Recompute from submissions, presentation feedback and numerical samples.
-    gaps, movements, timelines, log = [], [], [], []
+    gaps, movements, tracks, log = [], [], [], []
     if gap_ms is not None and len(meta["modes"]) < 2:
         raise Mismatch("Choose at least two screens to measure a world gap.")
     screens = list(
-        panels(folder, meta, log, movements, gaps, gap_ms=gap_ms, timelines=timelines)
+        panels(folder, meta, log, movements, gaps, gap_ms=gap_ms, timelines=tracks)
     )
-    for row, motion, track in zip(screens, movements, timelines, strict=True):
+    for row, motion, track in zip(screens, movements, tracks, strict=True):
         verify_window(row, meta["seconds"])
         for key in ("world_s_per_s", "uneven_steps", "error_p99_ms"):
             row[key] = motion[key]
         budget = 1000 / min(row["hz"], row["cap"])
         hits = (hit for hit in log if hit["panel"] == row["panel"])
         row.update(delays(track, budget, hits))
+    if timelines is not None:
+        timelines.extend(tracks)
     if hitches is not None:
         hitches.extend(log)
     try:

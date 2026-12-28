@@ -70,6 +70,7 @@ class ScreenKit(unittest.TestCase):
         self.assertIn("physical", help_result.stdout)
         self.assertIn("virtual", help_result.stdout)
         self.assertIn("./Check report VISIT", help_result.stdout)
+        self.assertIn("--sections minutes|moments", help_result.stdout)
         self.assertEqual(help_result.stdout.count("--gap-ms MS"), 3)
         self.assertIn("./Check compare FIRST SECOND", help_result.stdout)
         self.assertIn("--motion NEW_FOLDER", help_result.stdout)
@@ -111,6 +112,10 @@ class ScreenKit(unittest.TestCase):
                     ["--replay", run_name, "--motion", "Review films"],
                 ),
                 (("compare", run_name, "A & B"), [run_name, "A & B"]),
+                (
+                    ("report", run_name, "--sections", "moments"),
+                    [run_name, "--sections", "moments"],
+                ),
                 (
                     ("report", "--hitches", run_name, "B & C", "--gap-ms", "8"),
                     ["--hitches", run_name, "B & C", "--gap-ms", "8"],

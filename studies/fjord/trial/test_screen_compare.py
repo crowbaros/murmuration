@@ -169,6 +169,85 @@ class Compare(unittest.TestCase):
             before, {f: sha(f) for f in self.root.rglob("*") if f.is_file()}
         )
 
+    def test_minutes_count_every_interval_on_each_screen_and_find_the_longest(self):
+        self.flight(self.a, length="five")
+        out = self.offline(
+            "screen_report", self.a, "--sections", "minutes", "--hitches"
+        )
+        # Four discarded pictures in minute one make one 1250 ms gap.
+        # Later minutes include the interval ending on the boundary.
+        self.assertRegex(
+            out,
+            r"(?m)^\s*1\s+1\s+00:00\s+235/235\s+0\.0000\s+235\s+1250\.00\s+18\.500$",
+        )
+        self.assertRegex(
+            out, r"(?m)^\s*1\s+2\s+00:00\s+239/239\s+0\.0000\s+239\s+250\.00\s+0\.250$"
+        )
+        self.assertRegex(
+            out, r"(?m)^\s*1\s+1\s+01:00\s+240/240\s+0\.0000\s+240\s+250\.00\s+60\.000$"
+        )
+        self.assertEqual(out.count("04:00"), 2)
+        self.assertNotIn("05:00", out)
+        self.assertIn("Step and Next", out)
+        self.assertNotIn("Sections", self.offline("screen_report", self.a))
+
+    def test_moments_compare_identical_windows_even_with_spectacles_off(self):
+        for natural in (False, True):
+            self.flight(self.a, length="five", natural=natural)
+            out = self.offline("screen_report", self.a, "--sections", "moments")
+            self.assertEqual(out.count("00:57 Passage"), 2)
+            self.assertEqual(out.count("04:03 Feather"), 2)
+            self.assertNotIn("Stillness", out)
+            self.assertEqual(out.count("120/120"), 4)
+            self.assertRegex(out, r"Between\s+955/955")
+            self.assertRegex(out, r"Between\s+959/959")
+        self.flight(self.b, length="twenty")
+        out = self.offline("screen_report", self.b, "--sections", "moments")
+        self.assertIn("07:37 Stillness", out)
+        self.assertIn("11:22 Great Crow", out)
+        self.assertIn("13:36 Last Bird", out)
+        self.assertIn("19:14 Inversion", out)
+        self.assertEqual(out.count("120/120"), 12)
+
+    def test_short_setup_has_real_budgets_and_no_invented_moments(self):
+        self.flight(self.b, offset=9)
+        out = self.offline(
+            "screen_report", self.b, self.a, "--sections", "moments", "--gap-ms", "50"
+        )
+        self.assertNotIn("Passage", out)
+        self.assertIn("Setup checks 2", out)
+        self.assertIn("Longest hold", out)
+        self.assertRegex(
+            out, r"(?m)^\s*1\s+1\s+Between\s+1/495\s+99\.7980\s+1\s+100\.00\s+1\.280$"
+        )
+        self.assertRegex(
+            out, r"(?m)^\s*2\s+2\s+Between\s+0/199\s+100\.0000\s+0\s+50\.00\s+0\.050$"
+        )
+
+    def test_sections_count_boundary_exposures_once_and_show_missing_intervals(self):
+        from screen_report import section_rows
+        from screen_visit import OPENING
+
+        # Two wait times exactly on the 1.25× and 2× boundaries at 25 Hz.
+        # A world clock jump skips Feather, so that row earns no score.
+        track = [
+            (0, OPENING - 0.2),
+            (50_000_000, OPENING - 0.1),
+            (130_000_000, OPENING + 42),
+            (210_000_001, OPENING + 72),
+            (260_000_001, OPENING + 300.1),
+        ]
+        panel = {"hz": 25, "cap": 60, "duration_s": 300}
+        turns = list(section_rows(track, panel, "moments"))
+        self.assertEqual(turns[0][1:4], ["1/1", "0.0000", 0])
+        self.assertEqual(turns[1][1:], ["—/0", "—", "—", "—", "—"])
+        self.assertEqual(turns[2][1:4], ["1/3", "66.6667", 1])
+        self.assertEqual(turns[2][-1], "72.000")
+        minutes = list(section_rows(track, panel, "minutes"))
+        self.assertEqual(
+            [row[1] for row in minutes], ["1/2", "1/1", "—/0", "—/0", "0/1"]
+        )
+
     def test_time_past_each_allowance_and_a_delayed_step_at_the_end(self):
         # An ordinary late 60 ms presentation and a final 90 ms stall.
         # Each picture advances the world only 20 ms. The last hitch

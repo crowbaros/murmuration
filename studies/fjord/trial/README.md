@@ -714,6 +714,19 @@ Add `--hitches` for each interval longer than two frame budgets. **End (s)** giv
 
 Look for a long gap with a small step, then a large step. In [one flight at 60 fps](2026-12-28-fixed/README.md#when-the-pictures-arrived), the wait was 158.30 ms. The next picture advanced by just 17.07 ms and the one after it jumped 158.36 ms. Only a viewing can establish whether the join and the birds look right.
 
+#### Find a rough stretch
+
+A visit can meet the target and still pause for a moment. Look for the longest waits in the same set of readings by minute and by turn.
+
+```sh
+./Check report "$RUN/long" --sections minutes
+./Check report "$RUN/long" --sections moments --hitches
+```
+
+Each screen gets its own rows. **Minutes** names the start of each minute on the world clock. **Moments** uses the [six reference turns](2026-12-28-fixed/README.md#around-the-six-scheduled-events) of Long evening, rounded to the nearest second. Each 30-second window includes the 15 seconds before the centre and the 15 seconds starting there. **Between** covers the rest of the flight. The windows stay put with spectacles off or a fixed camera, even though [The Last Bird](../native/evidence/flight/2026-12-28-guide/README.md) only visits the moving view. A ten-second setup ends before the first turn.
+
+**Outside/all** gives the number of late intervals and the total. The later picture determines where to count each interval. The first and last minutes include any overrun. A row with no intervals shows a dash. **Max** gives the longest interval in milliseconds. **End (s)** gives the first time a wait that long ended. For a hitch, use that time to find the step in the list. You can also [visit the same stretch](../../../studio/README.md#watch-from-a-picture) in Long evening. The screen check steers the birds through a warmup before that opening, so the flock can differ on replay.
+
 #### Time a split across screens
 
 Use `--gap-ms` on a visit, a series of visits or either comparison. For example, to study a gap of more than eight milliseconds on two or more screens, use

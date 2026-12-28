@@ -42,6 +42,7 @@ Input ends it early. Choose physical or virtual and a new output directory.
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
   ./Check visit virtual OUTPUT [--length check|five|twenty]
   ./Check report VISIT [VISIT ...] [--hitches] [--gap-ms MS]
+                 [--sections minutes|moments]
   ./Check compare FIRST SECOND [--gap-ms MS]
   ./Check compare --crossings FIRST SECOND [--gap-ms MS]
   ./Check crossing physical OUTPUT
@@ -129,6 +130,12 @@ the advance of the world at that picture and Next the advance at the
 following picture. A dash means the measurement ended. Omit --hitches
 for the shorter report. Inspect detail changes and motion by eye as well.
 Report and Compare read the original logs and leave them in place.
+
+Try --sections minutes to find a rough stretch. End (s) locates the
+longest wait in each row. Use --sections moments to see the 30 seconds
+around each Long evening reference turn and all the time between them.
+The times stay the same when you switch off spectacles or use the fixed
+camera. Each interval belongs to the later picture on the world clock.
 
 Compare two completed visits on the same system without opening a window.
 
