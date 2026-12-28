@@ -186,6 +186,8 @@ python3 -BS check_handoff.py "$RUN/Fjord" --water
 
 Omit `--scene` for every chapter in both cameras. The check pauses on the illustration, repeats the chapter and chooses **Open paused** in Studio. It compares the virtual screen with the uncompressed film input. After **Esc** and closing Studio, the paused film must still show the same decoded picture with repeat on. The two frame columns count from zero at 30 fps, first from the beginning of the film, then from the beginning of the flight.
 
+In the [28 December comparison](../native/evidence/pair/2026-12-28-harbour-void.md), each of the 24 pictures matched the film input on both builds, through Studio and directly on two mirrored outputs.
+
 ### Watch ten flights
 
 To try the [viewer](review_selections.py) without rendering, start with the [eight short lighting films](../native/evidence/flight/2026-12-28-softer/README.md). From this directory, use Python 3.11+, ffprobe and mpv with Lua support.
