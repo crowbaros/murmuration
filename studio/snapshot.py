@@ -753,8 +753,11 @@ class SnapshotDialog(ReviewDialog):
             if self.clip:
                 where = f"{title} at {time}" if request.preview_frame else f"From {time}"
                 self.caption += f"\n{where} · {request.seconds} s clip"
-            elif time:
-                self.caption += f" · {time}"
+            else:
+                if time:
+                    self.caption += f" · {time}"
+                if request.preview_frame is not None:
+                    self.caption += "\nFixed camera" if request.scene.fixed else "\nMoving camera"
         footer = Gtk.Box(spacing=8)
         # Reserve the caption's height even during a shorter confirmation.
         # The picture must stay under the viewer's eye at the same scale.

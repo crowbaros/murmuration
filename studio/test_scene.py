@@ -84,6 +84,37 @@ class SceneTest(unittest.TestCase):
                         self.assertEqual(capture_time(share.mark), offset)
                         self.assertEqual(scene.clip_mark(share.mark).frame(start), frame)
 
+    def test_the_other_camera_keeps_the_flight_and_leaves_fixed_framing_alone(self):
+        moving = Scene(
+            light="Custom",
+            custom_time=165900,
+            weather="Cycle",
+            weather_minute=150,
+            speed=37,
+            highlights=61,
+            soft_light=True,
+            exclude=frozenset({"passage"}),
+        )
+        fixed = replace(moving, fixed=True, framing=Framing(125, 60, 50))
+        self.assertEqual(moving.other_camera(), replace(fixed, framing=None))
+        self.assertEqual(fixed.other_camera(), moving)
+        self.assertEqual(fixed.framing, Framing(125, 60, 50))
+        for original in (moving, fixed):
+            other = original.other_camera()
+            self.assertIsNone(replace(original, gentle=True).other_camera())
+            self.assertEqual(other.shot_key(19.5), original.shot_key(19.5))
+            self.assertEqual(other.clip_frame_time(19.5, 17), original.clip_frame_time(19.5, 17))
+            self.assertIsNone(other.preview_scene(other.clip_frame_time(19.5, 17)))
+            saved = other.preview_scene(19.5, frames=True)
+            self.assertEqual(saved.mark, "0:19:15")
+            self.assertEqual("--locked" in saved.opening(), not original.fixed)
+            self.assertNotIn("--framing", saved.opening())
+            self.assertIsNone(replace(original, sampled_light=True).other_camera().preview_scene(2))
+            private = replace(original, light="Calendar", location=(43, -2)).other_camera()
+            self.assertIsNone(private.shot_key(19.5))
+            self.assertIsNone(private.preview_scene(19.5))
+            self.assertEqual(json.loads(private.sky_input()), [43, -2])
+
     def test_paused_clip_honours_gentle_private_light_and_the_end_of_the_approach(self):
         scene = Scene(light="Last light", weather="Clearing", gentle=True)
         self.assertEqual(scene.clip_frame_time(3, 15), 3.24)

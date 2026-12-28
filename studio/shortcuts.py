@@ -49,6 +49,7 @@ STUDIO = (
             ("Enter", "Save As with the film focused"),
             ("P", "Pause at the chosen moment"),
             ("Ctrl+P", "Render the paused frame as a still"),
+            ("Ctrl+Shift+P", "Render it from the other camera"),
             ("Comma (,)", "Previous frame while paused"),
             ("Period (.)", "Next frame while paused"),
         ),

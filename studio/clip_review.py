@@ -1,12 +1,14 @@
 """Play the completed silent recording and keep its original bytes for Save As."""
 
+from dataclasses import replace
+
 import gi
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from display_layout import dimensions
-from gi.repository import Adw, Gdk, Gtk
+from gi.repository import Adw, Gdk, Gio, Gtk
 from snapshot import ReviewDialog
 from widgets import weak_callback
 
@@ -69,7 +71,8 @@ class ClipDialog(ReviewDialog):
         self.heading = Adw.WindowTitle(title=self.get_title())
         self.header.set_title_widget(self.heading)
         self.actions = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
-        self.still = Gtk.Button(icon_name="camera-photo-symbolic")
+        self.other = request.scene.other_camera()
+        self.still = self.camera_button()
         self.still.connect("clicked", weak_callback(self.preview))
         self.actions.append(self.still)
         self.steps = Gtk.Box(css_classes=["linked"])
@@ -247,9 +250,39 @@ class ClipDialog(ReviewDialog):
             when = f"At\u00a0{at}"
         return f"{self.length}\u2003{when}\u2003{self.request.weather_label}"
 
-    def preview(self, *_):
-        if self.paused_frame and self.still.is_sensitive() and not self.window.busy():
-            self.window.render_frame(self.paused_frame, review=weak_callback(self.kept_frame))
+    def camera_button(self):
+        icon = "camera-photo-symbolic"
+        if not self.other:
+            return Gtk.Button(icon_name=icon)
+        camera = "fixed" if self.other.fixed else "moving"
+        label = f"Still from the {camera} camera"
+        menu = Gio.Menu()
+        menu.append(label, "frame.other")
+        button = Adw.SplitButton(
+            icon_name=icon,
+            menu_model=menu,
+            direction=Gtk.ArrowType.UP,
+            dropdown_tooltip=f"{label} (Ctrl+Shift+P)",
+        )
+        group = Gio.SimpleActionGroup()
+        action = Gio.SimpleAction.new("other", None)
+        action.connect("activate", weak_callback(self.preview_other))
+        group.add_action(action)
+        button.insert_action_group("frame", group)
+        return button
+
+    def preview_other(self, *_):
+        self.preview(other=True)
+
+    def preview(self, *_, other=False):
+        frame = self.paused_frame
+        if not frame or not self.still.is_sensitive() or self.window.busy():
+            return
+        if other:
+            if not self.other:
+                return
+            frame = replace(frame, scene=self.other)
+        self.window.render_frame(frame, review=weak_callback(self.kept_frame))
 
     def kept_frame(self, _path):
         self.window.picture_size = self.request.size
@@ -277,9 +310,14 @@ class ClipDialog(ReviewDialog):
         if not self.controls.is_sensitive():
             return False
         modifiers = state & Gtk.accelerator_get_default_mod_mask()
-        if modifiers == Gdk.ModifierType.CONTROL_MASK and Gdk.keyval_to_lower(key) == Gdk.KEY_p:
-            self.preview()
-            return True
+        control = Gdk.ModifierType.CONTROL_MASK
+        if Gdk.keyval_to_lower(key) == Gdk.KEY_p:
+            if modifiers == control:
+                self.preview()
+                return True
+            if modifiers == control | Gdk.ModifierType.SHIFT_MASK:
+                self.preview_other()
+                return True
         if modifiers:
             return False
         if Gdk.keyval_to_lower(key) == Gdk.KEY_p and self.cue.get_visible():

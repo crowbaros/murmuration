@@ -54,6 +54,9 @@ Render the paused frame with the camera button or Ctrl+P. Use
 a PNG and returns to the film. Save scene keeps the exact time
 when the opening and time can be shared. Still previews go up
 to 20:00 of flight.
+Use the arrow beside the camera or Ctrl+Shift+P for a still from
+the other camera. The film stays paused in the original view.
+Gentle keeps the camera fixed.
 With the film focused, press Enter for Save As. It keeps the same
 MP4 without rendering it again.
 Back discards this copy and returns to your settings.

@@ -647,6 +647,7 @@ def shortcut_controls(app, studio, options, until):
             "P",
             "Pause at the chosen moment",
             "Render the paused frame as a still",
+            "Render it from the other camera",
             "Comma (,)",
             "Previous frame while paused",
             "Period (.)",
@@ -2342,14 +2343,18 @@ def picture_time_controls(app, studio, options, real, root, until):
         assert movie.frame == 14
         stream = movie.media.get_input_stream()
 
-        def inspect(index):
+        def inspect(index, *, other=False):
             until(lambda: movie.paused_frame and movie.paused_frame.preview_frame == index)
             assert movie.still.is_sensitive()
-            shortcut("p")
+            if other:
+                keys("-M", "ctrl", "-M", "shift", "-k", "p", "-m", "shift", "-m", "ctrl")
+            else:
+                shortcut("p")
             until(lambda: isinstance(window.get_visible_dialog(), studio["SnapshotDialog"]), 60)
             frame = window.get_visible_dialog()
             until(frame.save.get_sensitive)
             assert window.held.process is visit and not frame.session and not frame.clip
+            assert ("Moving camera" if other else "Fixed camera") in frame.caption
             if index == 14:
                 assert frame.moment == expected
                 assert decode(os.pread(frame.picture.fileno(), 16 << 20, 0)) == decode(png)
@@ -2359,8 +2364,9 @@ def picture_time_controls(app, studio, options, real, root, until):
                 assert window.held.offset == at
                 assert frame.moment is None and frame.when is None
                 assert "From" in movie.caption and "0:08.95" in movie.caption
-                direct = root / "Between marks.png"
-                args = expected.still(direct, at, size="1920x1080")
+                direct = root / ("Moving.png" if other else "Between marks.png")
+                scene = replace(expected, fixed=False, framing=None) if other else expected
+                args = scene.still(direct, at, size="1920x1080")
                 subprocess.run(
                     command(real.player, real.pack, args),
                     capture_output=True,
@@ -2376,6 +2382,8 @@ def picture_time_controls(app, studio, options, real, root, until):
         until(lambda: movie.paused_frame and movie.paused_frame.preview_frame == 14)
         keys("-k", "period", "-k", "period")
         inspect(16)
+        inspect(16, other=True)
+        assert movie.paused_frame.scene == expected and window.held.process is visit
         keys("-k", "p")
         inspect(14)
         saved = root / "From F12.mp4"
@@ -3550,6 +3558,9 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         movie.following.emit("clicked")
         check(32)
         assert not movie.still.is_sensitive() and movie.paused_frame is None
+        with patch.object(window, "render_frame") as render:
+            movie.preview_other()
+            render.assert_not_called()
         movie.media.seek(392_000)
         check(12)
         with patch.object(window, "render_frame") as render:
@@ -3559,6 +3570,12 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
             assert view.preview_frame == 11 and view.offset == (3_598_890 + 11 * 37) / 3000
             assert view.time_label is None and not scene.preview_scene(view.offset)
             assert "From" in movie.note.get_text()
+            render.reset_mock()
+            assert movie.still.activate_action("frame.other", None)
+            render.assert_called_once()
+            alternate = render.call_args.args[0]
+            assert alternate == replace(view, scene=replace(scene, fixed=not scene.fixed))
+            assert alternate.time_label is None and movie.paused_frame == view
         for _ in range(4):
             movie.following.emit("clicked")
         check(16)
@@ -3827,6 +3844,35 @@ def clip_review_controls(app, studio, options, root, until, real):
                 until(lambda: window.get_visible_dialog() == movie and picture.picture.closed)
                 inspect(15)
                 assert not movie.picture.closed and window.held.process == launch
+                # Keep this recording and time while changing only the still's camera.
+                assert not movie.request.scene.fixed and movie.frame == 15
+                assert isinstance(movie.still, studio["Adw"].SplitButton)
+                assert "fixed camera" in movie.still.get_dropdown_tooltip()
+                movie.still.popup()
+                until(movie.still.get_popover().get_mapped)
+                choose = subprocess.Popen(["wtype", "-s", "170", "-k", "Return"])
+                until(
+                    lambda: (
+                        choose.poll() is not None and not movie.still.get_popover().get_mapped()
+                    ),
+                    5,
+                )
+                assert choose.returncode == 0
+                until(lambda: isinstance(window.get_visible_dialog(), studio["SnapshotDialog"]), 90)
+                other = window.get_visible_dialog()
+                until(other.save.get_sensitive)
+                assert other.moment == replace(picture.moment, fixed=True)
+                assert "Fixed camera" in other.caption and "Moving camera" in picture.caption
+                assert window.held.process == launch and window.held.offset == 104 / 30
+                with patch.object(window, "save_scene") as save:
+                    other.when.emit("clicked")
+                    save.assert_called_once_with(other.moment)
+                other.discard.emit("clicked")
+                until(lambda: window.get_visible_dialog() == movie and other.picture.closed)
+                inspect(15)
+                assert not movie.paused_frame.scene.fixed and not movie.picture.closed
+                other = None
+                print("The other camera kept the paused frame, film and flock")
                 movie.following.emit("clicked")
                 inspect(16)
                 movie.still.emit("clicked")
@@ -3901,6 +3947,7 @@ def clip_review_controls(app, studio, options, root, until, real):
 
             # Play without first preparing a PNG. The player must wait after
             # this direct encode too, then stop when the editor goes away.
+            window.pace.set_selected(1)
             window.save("clip", "0:03:15")
             editor = window.get_visible_dialog()
             fields_in(editor.controls, studio["Adw"])["Clip length (s)"].set_value(1)
@@ -3913,6 +3960,19 @@ def clip_review_controls(app, studio, options, root, until, real):
             closed = watch_lifetime(movie)
             until(lambda: movie.media.is_prepared() or movie.media.get_error())
             until(movie.discard.get_mapped)
+            assert movie.request.scene.gentle and movie.request.scene.fixed
+            assert isinstance(movie.still, Gtk.Button)
+            if real.require_clip_playback:
+                until(movie.media.is_seekable)
+                movie.seek(10)
+                until(lambda: movie.still.is_sensitive() and not movie.media.is_seeking())
+                with patch.object(window, "render_frame") as render:
+                    assert not movie.still.activate_action("frame.other", None)
+                    movie.preview_other()
+                    render.assert_not_called()
+                    movie.still.emit("clicked")
+                    render.assert_called_once()
+                    assert render.call_args.args[0].scene == movie.request.scene
             movie.discard.emit("clicked")
             until(lambda: window.get_visible_dialog() == editor and movie.picture.closed)
             movie = None
@@ -3920,7 +3980,8 @@ def clip_review_controls(app, studio, options, root, until, real):
             assert window.held.process == direct
             editor.force_close()
             until(lambda: not window.held and direct.get_identifier() is None)
-            print("Closing the editor released a direct clip preview and its flock")
+            window.pace.set_selected(0)
+            print("Gentle kept its fixed camera and released the flock on close")
         if real.require_clip_playback:
             check_numbered_frames(window, studio, root, until, watch_lifetime)
         assert not list(root.glob(".fjord-*"))

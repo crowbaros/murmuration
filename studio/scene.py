@@ -614,6 +614,12 @@ class Scene:
         front = "Clearing" if self.weather == "Persistent" else self.weather
         return replace(self, fixed=True, framing=None, weather=front, paused=False, audio=False)
 
+    def other_camera(self):
+        """An uncropped still from the other view of this flight."""
+        if self.gentle:
+            return None
+        return replace(self, fixed=not self.fixed, framing=None)
+
     def shot_key(self, offset):
         """Only a frozen, non-private opening can lend its flock to another view."""
         if (
