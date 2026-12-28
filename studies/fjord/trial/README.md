@@ -121,6 +121,8 @@ Compare [Eco and Balanced at 4K](2026-12-27-profiles/README.md) with the two set
 
 The [27 December playback record](2026-12-27-shore/README.md) compares two such twenty-minute visits on one virtual 4K screen. Rebuild the presentation, motion and power tables from the archived readings or compare the same thirty seconds around each of six scheduled events with spectacles on and off.
 
+With [the camera fixed at 1080p](2026-12-28-fixed/README.md), compare the same passages at 30 and 60 fps. Use the archived readings to separate the time waiting for a picture from the step the birds take between pictures.
+
 ### Compare the same pictures across builds
 
 The [loading comparison](2026-12-27-replay/README.md) repeats the two idle openings and both full flights with both cameras. Use [replay_pixels.py](replay_pixels.py) with Python 3.11+ to compare the raw RGBA output. The table records a pair of hashes and counts the changed pixels in each group of pictures, including differences on a repeat of the same player.

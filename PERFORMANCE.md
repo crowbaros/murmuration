@@ -38,6 +38,8 @@ In [two more twenty-minute visits](studies/fjord/trial/2026-12-27-shore/README.m
 
 The [four settings at 4K](studies/fjord/trial/2026-12-27-profiles/README.md) crossed 1,024 and 2,048 steering birds with 30 and 60 fps caps on the same active desktop. With logs in memory, Eco used 6.82 Wh above the graphics board baseline in twenty minutes and Balanced used 13.73 Wh. They presented 99.91% and 98.54% of intervals within their respective allowances. In a separate disk run, 99.96% of intervals fell within budget despite a 13.67-second stall. Compare individual hitches, time beyond the allowance and the log destination alongside the percentage. Power ceilings remain open.
 
+With the [camera fixed at 1080p60](studies/fjord/trial/2026-12-28-fixed/README.md), Balanced and Eco both met the 99% target in twenty-minute visits with spectacles scheduled and switched off. Across the four visits, 32 of 33 hitches fell outside the six half minutes around scheduled events. The longest wait was 186 ms. These were virtual SDR presentations on an active desktop with a discrete GPU. Power was unmeasured.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

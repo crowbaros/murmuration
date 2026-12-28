@@ -1,0 +1,5 @@
+visit,cpu_seconds,average_cores,peak_mib,decode_ms,prepare_ms,first_submit_ms,reported_tick,weather_steps
+balanced-natural,273.55,0.228,840.215,187.54,1784.87,2089.68969,75764,151591
+balanced-scheduled,255.37,0.2128,863.871,183.59,1791.3,2089.08363,75735,151592
+eco-natural,120.01,0.1,858.078,188.11,1814.66,2118.84344,75716,151592
+eco-scheduled,125.41,0.1045,853.266,192.36,1849.62,2153.69286,75658,151591
