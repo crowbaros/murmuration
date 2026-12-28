@@ -4,7 +4,7 @@ use crate::options::{MAX_LEAD_SECONDS, PAUSED_STEP_FPS};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Mark {
     clock: String,
@@ -14,7 +14,7 @@ pub struct Mark {
 
 /// Only the choices that can change while finding a frame. The launcher
 /// already has the opening. Never send a clock, checkpoint or panel name.
-#[derive(Serialize)]
+#[derive(PartialEq, Serialize)]
 pub struct SnapshotMark {
     pub mark: Mark,
     pub fixed: bool,

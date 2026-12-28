@@ -16,25 +16,51 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn run(mut options: Options, mut pack: Pack, world: World, mut start: Instant) -> Result<()> {
+/// The lifetime of a held flight excludes all windows and graphics resources.
+pub struct HeldShot {
+    pub options: Options,
+    pub content: String,
+    pub world: World,
+    pub flight: Flight,
+}
+
+pub fn run(mut options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
     let content = pack.hash.clone();
-    let mut held = None;
+    let Some(flight) = render(&mut options, pack, &world, start, None)? else {
+        return Ok(());
+    };
+    retake(HeldShot {
+        options,
+        content,
+        world,
+        flight,
+    })
+}
+
+pub fn retake(mut shot: HeldShot) -> Result<()> {
     loop {
-        held = render(&mut options, pack, &world, start, held)?;
-        if held.is_none() {
-            return Ok(());
-        }
         // Release the renderer, decoded pack and output file before waiting.
         eprintln!("shot-forward\nshot-ready");
-        if !crate::retake::next(&mut options, io::stdin().lock())? {
+        if !crate::retake::next(&mut shot.options, io::stdin().lock())? {
             return Ok(());
         }
-        start = Instant::now();
-        pack = Pack::open(&options.pack_path()?)?;
+        let start = Instant::now();
+        let pack = Pack::open(&shot.options.pack_path()?)?;
         ensure!(
-            pack.hash == content,
+            pack.hash == shot.content,
             "the held shot needs the original pack"
         );
+        let Some(next) = render(
+            &mut shot.options,
+            pack,
+            &shot.world,
+            start,
+            Some(shot.flight),
+        )?
+        else {
+            return Ok(());
+        };
+        shot.flight = next;
     }
 }
 

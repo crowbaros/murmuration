@@ -34,6 +34,18 @@ use winit::{
 };
 
 pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result<()> {
+    if let Some(shot) = watch(options, pack, world, start)? {
+        crate::batch::retake(shot)?;
+    }
+    Ok(())
+}
+
+fn watch(
+    options: Options,
+    pack: Pack,
+    world: World,
+    start: Instant,
+) -> Result<Option<crate::batch::HeldShot>> {
     ensure!(
         !options.snapshot || !io::stdout().is_terminal(),
         "redirect stdout to receive the PNG from F12"
@@ -67,7 +79,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     // graphics. Idle startup can still be withdrawn while graphics load.
     let mut season = if options.desktop_v1 { None } else { restore()? };
     if desktop::cancelled(&options) {
-        return Ok(());
+        return Ok(None);
     }
     let power = crate::power::Supply::start(options.follow_power, options.fps);
     let instance = w::Instance::default();
@@ -82,7 +94,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         )
     })?
     else {
-        return Ok(());
+        return Ok(None);
     };
     let prepared = before.elapsed();
     drop(pack);
@@ -95,7 +107,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         );
     }
     if desktop::cancelled(&options) {
-        return Ok(());
+        return Ok(None);
     }
     if options.desktop_v1 {
         season = restore()?;
@@ -172,14 +184,30 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         }
         crate::batch::png(io::stdout().lock(), size, &pixels)?;
         if let Some(mark) = mark {
-            let _ = writeln!(
+            let sent = writeln!(
                 io::stderr().lock(),
                 "snapshot={}",
                 serde_json::to_string(&mark)?
             );
+            // An unsubmitted step may already have moved this flock past
+            // the picture. In that case the launcher can replay the mark.
+            if sent.is_ok()
+                && app.options.hold_shot
+                && app.flight.snapshot_mark().as_ref() == Some(&mark)
+            {
+                let options =
+                    crate::retake::after_picture(app.options, app.flight.shot.moment, mark)?;
+                app.flight.detail = options.detail;
+                return Ok(Some(crate::batch::HeldShot {
+                    options,
+                    content: app.pack_hash,
+                    world: app.world,
+                    flight: app.flight,
+                }));
+            }
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 struct PanelWindow {

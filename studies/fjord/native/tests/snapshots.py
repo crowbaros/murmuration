@@ -106,7 +106,8 @@ def exercise(binary, pack, root, env):
             try:
                 if opening == calendar:
                     player.stdin.write(b"[62,-6]\n")
-                player.stdin.close()
+                if "--hold-shot" not in args:
+                    player.stdin.close()
 
                 def ready():
                     assert player.poll() is None, log.read_text()[-400:]
@@ -127,6 +128,7 @@ def exercise(binary, pack, root, env):
                 yield player, finish
             finally:
                 stop(player)
+                player.stdin.close()
 
     sway(f"output {left} mode 1024x576@60Hz scale 1 pos 0 0")
     sway(f"output {right} mode 1024x768@75Hz scale 1 pos 1024 0")
@@ -449,6 +451,72 @@ def exercise(binary, pack, root, env):
         assert decode(finish())
         assert selection(log.read_text().splitlines()) is None
     print("F12 carries the submitted paused time and fixed crop only while replayable")
+
+    after = (
+        "--flock",
+        "2048",
+        "--moment",
+        "383600",
+        "--natural",
+        "--weather",
+        "cycle",
+        "--weather-minute",
+        "240",
+        "--from-launch",
+        "--at",
+        str(271 / 30),
+    )
+    with watch(
+        *marked_visit,
+        "--hold-shot",
+        "--adaptive",
+        "--follow-power",
+        "--stop-after",
+        "30",
+        opening=after,
+        quiet=True,
+    ) as (player, finish):
+        wait(lambda: pixels(left) == moving, "wrong start for a held visit")
+        key("period")
+        wait(lambda: pixels(left) == next_frame, "step before holding missed the turn")
+        key("F12")
+        wait(lambda: "shot-ready\n" in log.read_text(), "no flock after dismissal")
+        assert player.poll() is None
+        wait(
+            lambda: b'"murmuration"' not in command("swaymsg", "-rt", "get_tree"),
+            "window still present during export",
+        )
+        assert selection(log.read_text().splitlines())["mark"] == "0:09:02"
+        for n, expected in enumerate((next_frame, later)):
+            path = root / f"export-{n}.png"
+            request = {"size": "1024x576", "locked": False, "output": str(path)}
+            if n:
+                request["advance_to"] = "0:09:14"
+            player.stdin.write(json.dumps(request).encode() + b"\n")
+            player.stdin.flush()
+            wait(
+                lambda n=n: log.read_text().count("shot-ready\n") == n + 2,
+                "missing export after F12",
+            )
+            assert decode(path.read_bytes()) == expected
+        player.stdin.close()
+        assert decode(finish(None)) == next_frame
+        lines = log.read_text().splitlines()
+        assert lines.count("ready") == 1 and lines.count("shot-forward") == 3
+        advances = [s for s in lines if s.startswith("lead=0 total=")]
+        # A fractional air-clock tick rounds up in the progress estimate.
+        # The second approach spans just twelve frames after the step.
+        assert len(advances) == 2 and advances[-1] in {
+            "lead=0 total=24",
+            "lead=0 total=25",
+        }, advances
+    with watch(*marked_visit, "--hold-shot", opening=after, quiet=True) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start before leaving the mark")
+        key("space")
+        wait(lambda: pixels(left) != moving, "flight did not resume before F12")
+        assert decode(finish())
+        assert "shot-ready" not in log.read_text()
+    print("F12 releases both windows and keeps the flock for two exports until EOF")
 
     with watch(
         "--mirror", "--snapshot", "--size", "1024x576", "--speed", "37", opening=late

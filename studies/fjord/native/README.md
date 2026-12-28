@@ -292,9 +292,9 @@ print(json.dumps({"size": "1920x1080", "locked": True, "framing": [160, 60, 70],
 PY
 ```
 
-`--hold-shot` requires a single-exposure still with `--from-launch` and a steering flock. It excludes idle, replay, bookmarks, panel crops, portrait regions and `--sky local`. Use a trusted private pipe. Each line is at most 8 KiB including the newline. Give `size`, `locked` and a new `output`. Optional `framing` uses the usual [fixed view](#frame-a-fixed-view). A PNG leaves the player waiting for another request. A `seconds` field from 1 through 30 records a silent 30 fps MP4 and ends the session.
+`--hold-shot` requires `--from-launch` and a steering flock. Use it with a single-exposure still or a [paused F12 picture](#return-the-time-with-a-picture). It excludes idle, replay, bookmarks, panel crops, portrait regions and `--sky local`. Use a trusted private pipe. Each line is at most 8 KiB including the newline. Give `size`, `locked` and a new `output`. Optional `framing` uses the usual [fixed view](#frame-a-fixed-view). A PNG leaves the player waiting for another request. A `seconds` field from 1 through 30 records a silent 30 fps MP4 and ends the session.
 
-After each PNG the player releases the renderer and pack. It prints `shot-forward` and `shot-ready` on separate lines on standard error. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file.
+For each held PNG the player releases the renderer and pack. It prints `shot-forward` and `shot-ready` on separate lines on standard error. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file.
 
 Omit `advance_to` to stay at the current time. A player that reports `shot-forward` also accepts a later [time mark](#share-a-time-in-the-flight) through `20:00`. Count from launch at 30 frames per world second, even for a slow clip. The player steers only the interval since the last picture. Start fresh for an earlier time, different weather or a player that reports only `shot-ready` and needs to move on.
 
@@ -494,6 +494,10 @@ snapshot={"mark":"0:09:02","fixed":false,"framing":null,"dim":false,"speed":100}
 
 A valid PNG can arrive on its own. Resuming, seeking, redirecting the flight or changing Gentle or Natural ends time reporting for that visit. A temporary crop needs a fixed camera with no existing frame. **Home** clears it. The time must still fit a scene mark through 20:00, exactly on a whole frame or millisecond. A step from `0:00.001` lands between both. Three steps reach `0:00.101`, which can be saved again. The PNG contains no time or settings.
 
+To reuse a long approach, pass the opening choices directly to `watch` with `--paused --from-launch --snapshot --snapshot-mark --ready --hold-shot` and a steering flock. Use a private pipe for standard input and an open picture file for standard output. Read standard error throughout. The player closes its windows, stops audio and finishes the PNG before it offers the flock. Only `shot-ready` means a [camera request](#keep-a-shot-for-another-camera) can be sent. Expect capture progress and diagnostics on standard error during exports.
+
+If an extra step moved the birds past the picture, the player returns the mark and exits. Start a fresh capture at the reported time. If there is no mark, keep the PNG alone. `--hold-shot` excludes `--replay`. A launcher opening a scene should first check the file with `scene --replay` and then supply the validated choices, as Studio does.
+
 ### Keep a moment
 
 Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is at most 14.4 world seconds in Gentle mode. **0** rejoins the current world clock.
@@ -688,7 +692,7 @@ For a [simulated power change](tests/power.py), run `python3 tests/power.py "$pl
 
 With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [screen checks](tests/screens.py). They compare pixels from private outputs before and after a seek, rotation and reconnection, then check mirror bars, the highlight limit and the clock while both screens play. They also remove the only selected view, bring it back and check that unselected screens stay black without repeated submissions. The measured panorama check compares a 20 mm gap with explicit pixel crops and tests the return to desktop geometry when one panel rotates.
 
-With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks a paused crop against a preset frame and restores both panels of a moving panorama. It checks the PNG chunks and verifies that Escape sends no image. It also matches a time report to the submitted picture during a fast step, checks a new fixed frame with dimming and slower flight, and verifies that resuming leaves only the PNG.
+With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks a paused crop against a preset frame and restores both panels of a moving panorama. It checks the PNG chunks and verifies that Escape sends no image. It also matches a time report to the submitted picture during a fast step, checks a new fixed frame with dimming and slower flight, and verifies that resuming leaves only the PNG. Two further exports check that the player closes both windows and keeps the paused flock through a request to move on twelve frames.
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, a water-only mix, mute, volume keys, pause, display sleep, resumption, a missing helper and idle silence without using speakers.
 

@@ -214,7 +214,7 @@ pub struct Options {
         long,
         requires = "from_launch",
         conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
-        help = "Keep a still's steering for new views or later frames on a private stdin pipe"
+        help = "Keep a still or marked F12 frame for new views or later frames on a private stdin pipe"
     )]
     pub hold_shot: bool,
     #[arg(long, default_value_t = 9801)]
@@ -473,6 +473,7 @@ impl Options {
             "max_lead_seconds": MAX_LEAD_SECONDS as u32,
             "watch_from_launch": true,
             "held_advance": true,
+            "held_snapshot": true,
             "paused_step_fps": PAUSED_STEP_FPS,
         })
     }
@@ -543,16 +544,17 @@ impl Options {
         }
         if self.hold_shot {
             ensure!(
-                self.task == Task::Still
+                (self.task == Task::Still || (self.task == Task::Watch && self.snapshot_mark))
                     && self.flock > 0
                     && self.exposures == 1
                     && self.sky != Some(crate::sky::Sky::Local),
-                "--hold-shot needs a single-exposure still with a flock and an unused stdin pipe"
+                "--hold-shot needs a single-exposure still or --snapshot-mark with a flock and an unused stdin pipe"
             );
         }
         if self.snapshot_mark {
             ensure!(
                 self.paused
+                    && !self.desktop_v1
                     && self.replay_time.is_none()
                     && (self.from_launch || self.at == 0.)
                     && self.sky != Some(crate::sky::Sky::Local)
@@ -836,7 +838,7 @@ mod tests {
     }
 
     #[test]
-    fn hold_shot_keeps_one_offline_flock_without_taking_over_a_private_pipe() {
+    fn hold_shot_keeps_one_replayable_flock_without_taking_over_a_private_pipe() {
         let accepts = |task, flags: &[&str]| {
             Options::try_parse_from(
                 [
@@ -853,6 +855,35 @@ mod tests {
             .is_ok_and(|opts| opts.check().is_ok())
         };
         assert!(accepts("still", &["--flock", "2048", "--sky", "fjord"]));
+        let paused = [
+            "--paused",
+            "--ready",
+            "--snapshot",
+            "--snapshot-mark",
+            "--moment",
+            "691",
+            "--weather",
+            "fair",
+            "--flock",
+            "2048",
+        ];
+        assert!(accepts("watch", &paused));
+        for flag in ["--paused", "--snapshot", "--snapshot-mark", "--ready"] {
+            let missing = paused
+                .into_iter()
+                .filter(|&s| s != flag)
+                .collect::<Vec<_>>();
+            assert!(!accepts("watch", &missing), "{flag}");
+        }
+        assert!(!accepts("watch", &paused[..8]));
+        for flags in [
+            &["--sky", "local"][..],
+            &["--idle"],
+            &["--desktop-v1"],
+            &["--panels", "320x180+0+0", "--span"],
+        ] {
+            assert!(!accepts("watch", &[&paused[..], flags].concat()));
+        }
         for task in ["watch", "record", "bench", "scene", "track", "inspect"] {
             assert!(!accepts(task, &["--flock", "2048"]));
         }

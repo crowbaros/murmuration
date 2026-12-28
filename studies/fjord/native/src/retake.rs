@@ -5,8 +5,42 @@ use crate::{
     options::{Options, Task, parse_size},
 };
 use anyhow::{Result, anyhow, ensure};
+use clap::Parser;
 use serde::Deserialize;
 use std::{io::BufRead, path::PathBuf};
+
+/// A new offline request keeps only the opening and capture choices.
+/// Panel names, display measurements, power and sound end with the visit.
+pub fn after_picture(
+    visit: Options,
+    moment: f64,
+    picture: crate::mark::SnapshotMark,
+) -> Result<Options> {
+    Ok(Options {
+        pack: visit.pack,
+        from_launch: true,
+        hold_shot: true,
+        moment: Some(moment),
+        at: picture.mark.seconds,
+        sky: visit.sky,
+        season: visit.season,
+        weather: visit.weather,
+        weather_minute: visit.weather_minute,
+        seed: visit.seed,
+        flock: visit.flock,
+        natural: visit.natural,
+        gentle: visit.gentle,
+        exclude: visit.exclude,
+        cue: visit.cue,
+        speed: picture.speed,
+        dim: picture.dim,
+        highlights: visit.highlights,
+        soft_light: visit.soft_light,
+        // The first pipe request supplies the camera, output and canvas.
+        stats: true,
+        ..Options::try_parse_from(["fjord", "still"])?
+    })
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,7 +105,6 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
 mod tests {
     use super::*;
     use crate::{flight::Flight, world::World};
-    use clap::Parser;
     use serde_json::{Value, json};
 
     fn opening() -> Options {
@@ -218,6 +251,92 @@ mod tests {
                         "{cue:?} {when} frame {frame}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_paused_visit_lends_its_flock_but_no_window_settings_to_the_clip() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for lighting in [
+            &["--cue", "still"][..],
+            &[
+                "--sky", "fjord", "--moment", "5376900", "--season", "calendar",
+            ],
+        ] {
+            let visit = Options::try_parse_from(
+                [
+                    "fjord",
+                    "watch",
+                    "--ready",
+                    "--paused",
+                    "--snapshot",
+                    "--snapshot-mark",
+                    "--hold-shot",
+                    "--from-launch",
+                    "--at",
+                    "8.1",
+                    "--flock",
+                    "16",
+                    "--seed",
+                    "7",
+                    "--weather",
+                    "cycle",
+                    "--weather-minute",
+                    "150",
+                    "--speed",
+                    "37",
+                    "--highlights",
+                    "61",
+                    "--soft-light",
+                    "--mirror",
+                    "--show-on",
+                    "right",
+                    "--stop-after",
+                    "60",
+                    "--adaptive",
+                    "--follow-power",
+                    "--audio",
+                    "--mix",
+                    "50,12,85",
+                ]
+                .into_iter()
+                .chain(lighting.iter().copied()),
+            )
+            .unwrap();
+            visit.check().unwrap();
+            let mut flight = Flight::new(&visit, &world, 8192).unwrap();
+            for key in ['c', 'd', '↓', '.'] {
+                flight.control(&world, key).unwrap();
+            }
+            let shot = flight.picture([1280, 720], 0.);
+            flight.scene(&world, &shot).unwrap();
+            let mark = flight.snapshot_mark().unwrap();
+            let mut options = after_picture(visit, shot.moment, mark).unwrap();
+            assert!(!options.snapshot && !options.ready && !options.snapshot_mark);
+            assert!(!options.adaptive && !options.follow_power && !options.paused);
+            assert!(!options.multi_output() && options.show_on.is_empty());
+            assert!(options.stop_after.is_none() && options.mix.is_none() && !options.audio);
+            assert_eq!(options.at, 244. / 30.);
+            assert_eq!(options.speed.rate(), 0.25);
+            assert!(options.dim && options.soft_light && !options.highlights.full());
+            let mut request = view();
+            request["size"] = json!("1280x720");
+            request["seconds"] = json!(1);
+            request["output"] = json!("/clip.mp4");
+            request["advance_to"] = json!("0:09:01");
+            assert!(next(&mut options, format!("{request}\n").as_bytes()).unwrap());
+            flight.reframe(&options, &world, 8192).unwrap();
+            let mut fresh = Flight::new(&options, &world, 8192).unwrap();
+            for frame in 0..30 {
+                let a = flight.capture(&options, frame, 0);
+                let b = fresh.capture(&options, frame, 0);
+                assert_eq!(a.time, b.time);
+                let live = flight.scene(&world, &a).unwrap();
+                let replay = fresh.scene(&world, &b).unwrap();
+                assert_eq!(live.common, replay.common);
+                assert_eq!(flight.steering_tick(), fresh.steering_tick());
+                assert!(flight.instances() == fresh.instances());
             }
         }
     }
