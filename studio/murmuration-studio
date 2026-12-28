@@ -20,7 +20,7 @@ from forecast import duration
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-from moments import offer_spectacles
+from moments import offer_spectacles, spectacle_shortcut
 from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER, WEATHER
 from scene import (
     DISPLAYS,
@@ -1033,6 +1033,7 @@ class Studio(Adw.ApplicationWindow):
         self.drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         self.drop.connect("drop", self.drop_scene)
         self.add_controller(self.drop)
+        spectacle_shortcut(self)
         self.add_action_key("explore", "<Control>e", self.explore)
         self.add_action_key("spectacles", "<Control>k", self.edit_spectacles)
         self.add_action_key("watch", "<Control>Return", self.watch)

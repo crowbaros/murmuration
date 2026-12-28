@@ -1834,6 +1834,7 @@ def spectacle_time_controls(app, studio, options, until, real):
         held = window.held
         assert action in fields(editor)
         keys("-M", "ctrl", "-k", "g", "-m", "ctrl")
+        until(lambda: window.get_visible_dialog() is not editor, 4)
         guide = window.get_visible_dialog()
         assert guide.get_title() == "Find a spectacle"
         until(lambda: guide.query is None and guide.picks and guide.picks[0][0].is_focus(), 6)
@@ -1861,6 +1862,24 @@ def spectacle_time_controls(app, studio, options, until, real):
         dialog.close()
         until(lambda: window.get_visible_dialog() is None, 4)
 
+    def quick_guide(key):
+        # Send both shortcuts on one press of Control. The new editor
+        # may not have allocated or focused its entry before G arrives.
+        until(lambda: window.get_focus() and window.get_focus().is_ancestor(window.get_content()))
+        process = subprocess.Popen(
+            ["wtype", "-s", "120", "-M", "ctrl", "-k", key, "-k", "g", "-m", "ctrl"]
+        )
+        until(lambda: process.poll() is not None, 5)
+        assert process.returncode == 0
+        until(lambda: hasattr(window.get_visible_dialog(), "picks"), 4)
+        guide = window.get_visible_dialog()
+        until(lambda: guide.query is None and guide.picks, 6)
+        guide.close()
+        until(lambda: window.get_visible_dialog() is not guide)
+        editor = window.get_visible_dialog()
+        assert guide.offset() is editor.offset
+        close(editor)
+
     try:
         resize(window, until, 320, 360)
         assert window.scene() == Scene()
@@ -1887,6 +1906,11 @@ def spectacle_time_controls(app, studio, options, until, real):
         window.apply_opening(evening.scene, evening)
         window.set_speed(37)
         source = window.scene()
+
+        for key in ("t", "s", "r"):
+            quick_guide(key)
+        print("Ctrl+G works before focus reaches a new time entry")
+
         window.watch_from("20:00:01")
         dialog = window.get_visible_dialog()
         assert not dialog.save.get_sensitive()

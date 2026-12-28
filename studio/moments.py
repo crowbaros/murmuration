@@ -5,7 +5,7 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 from gallery import Cover, scroll
-from gi.repository import Adw, Gdk, Gtk
+from gi.repository import Adw, Gtk
 from openings import FIGURES, SOFTER
 from scene import command
 from widgets import GuideDialog, weak_callback
@@ -126,18 +126,23 @@ def offer_spectacles(editor, section, player, pack, settings):
 
     row.connect("activated", open_guide)
     editor.find_spectacle = row
+    spectacle_shortcut(editor)
 
-    # An entry in a closing bottom sheet can still receive keys after
-    # a new editor appears. Only the visible editor owns the shortcut.
-    def shortcut(keys, key, code, state):
-        mods = state & Gtk.accelerator_get_default_mod_mask()
-        if mods == Gdk.ModifierType.CONTROL_MASK and Gdk.keyval_to_lower(key) == Gdk.KEY_g:
-            dialog = keys.get_widget().get_root().get_visible_dialog()
-            if active := getattr(dialog, "find_spectacle", None):
-                active.emit("activated")
-                return True
+
+def spectacle_shortcut(owner):
+    # Before a new sheet takes focus, Ctrl+G can arrive at the window
+    # or the closing editor. Once focused, the modal sheet owns the key.
+    def shortcut(widget, _):
+        dialog = widget.get_root().get_visible_dialog()
+        if row := getattr(dialog, "find_spectacle", None):
+            row.emit("activated")
+            return True
         return False
 
-    keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-    keys.connect("key-pressed", shortcut)
-    editor.add_controller(keys)
+    keys = Gtk.ShortcutController(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+    keys.add_shortcut(
+        Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("<Control>g"), Gtk.CallbackAction.new(shortcut)
+        )
+    )
+    owner.add_controller(keys)
