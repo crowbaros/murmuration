@@ -333,21 +333,62 @@ SHORE = tuple(
     )
 )
 PAIRS = MOVING + SHORE
-GALLERY = SCENES + SEASONAL + WEATHER + MOVING
+# The first three collections include both moving shots and composed
+# stills. Keep their original names, framing and opening files intact.
+ORIGINALS = SCENES + SEASONAL + WEATHER
+ALTERNATES = tuple(
+    replace(
+        item,
+        name=f"{item.name}-{'moving' if item.scene.fixed else 'shore'}",
+        title=f"{item.title} {'in flight' if item.scene.fixed else 'from shore'}",
+        subject=subject,
+        scene=item.scene.other_camera(),
+    )
+    for item, subject in zip(
+        ORIGINALS,
+        (
+            "The inlet reflects the gap in the peaks",
+            "Two flocks under the Moon",
+            "The flock rises above the spruce",
+            "The whole inlet below the pale Moon",
+            "Rain hides the far shore",
+            "An opening just above the water",
+            "A column rises beside the falls",
+            "The flock turns above the snowline",
+            "Two banks split above the mist",
+            "First light ripples across the inlet",
+            "A column bends against the sun",
+            "Thousands of birds over the headland",
+            "A pale reflection below the flock",
+            "Rain swallows the headland",
+            "Sunlight breaks through the mist",
+            "The flock clears the trees",
+            "The falls disappear into spray",
+            "The flock arches over the ridge",
+        ),
+        strict=True,
+    )
+)
+GALLERY = ORIGINALS + MOVING
+VIEWS = tuple(zip(GALLERY, ALTERNATES + SHORE, strict=True))
 
 
 def camera_view(item, fixed):
-    """Change the view of a paired illustration without moving the clock."""
-    for moving, shore in zip(MOVING, SHORE, strict=True):
-        if item in (moving, shore):
-            return shore if fixed else moving
+    """None restores the authored camera, including any original crop."""
+    for original, alternate in VIEWS:
+        if item in (original, alternate):
+            if fixed is None or fixed == original.scene.fixed:
+                return original
+            return alternate
     return item
 
 
 def illustration(scene):
     """Find the pictured moment in a validated scene, even after a rename."""
     direction = replace(scene, speed=100, soft_light=False, mark=None)
-    matches = [item for item in GALLERY + SHORE if replace(item.scene, mark=None) == direction]
+    matches = [
+        item for item in GALLERY + SHORE + ALTERNATES if replace(item.scene, mark=None) == direction
+    ]
     if not matches:
         return None
     if scene.mark is None or len(matches) == 1:
@@ -394,4 +435,4 @@ SOFTER = {
     if item.name != "low-sun"
 }
 
-ARTWORK = GALLERY + SHORE + FIGURES + tuple(SOFTER.values())
+ARTWORK = GALLERY + SHORE + FIGURES + tuple(SOFTER.values()) + ALTERNATES

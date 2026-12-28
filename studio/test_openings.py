@@ -52,9 +52,42 @@ class OpeningTest(unittest.TestCase):
                 self.assertIs(illustration(item.scene), item)
                 self.assertIs(illustration(replace(item.scene, speed=40, soft_light=True)), item)
                 self.assertIsNone(illustration(replace(item.scene, seed=999)))
-        for item in WEATHER + SEASONAL:
-            self.assertIs(camera_view(item, True), item)
-            self.assertIs(camera_view(item, False), item)
+
+    def test_each_of_the_thirty_openings_has_two_views_of_the_same_moment(self):
+        self.assertEqual(len(GALLERY), 30)
+        pictures = set()
+        for item in GALLERY:
+            with self.subTest(name=item.name):
+                shore, moving = camera_view(item, True), camera_view(item, False)
+                self.assertFalse(moving.scene.fixed)
+                self.assertTrue(shore.scene.fixed)
+                self.assertIsNone(moving.scene.framing)
+                self.assertEqual(shore.scene.other_camera(), moving.scene)
+                self.assertEqual(shore.second, moving.second)
+                self.assertNotEqual(shore.subject, moving.subject)
+                self.assertNotEqual(shore.picture.read_bytes(), moving.picture.read_bytes())
+                self.assertIs(camera_view(item, item.scene.fixed), item)
+                for view in moving, shore:
+                    self.assertIs(camera_view(view, True), shore)
+                    self.assertIs(camera_view(view, False), moving)
+                    self.assertIs(camera_view(view, None), item)
+                    self.assertIs(illustration(view.scene), view)
+                    self.assertIn(view, ARTWORK)
+                    pictures.add(view.picture)
+        self.assertEqual(len(pictures), 60)
+        self.assertIsNone(camera_view(None, True))
+        self.assertIs(camera_view(FIGURES[0], True), FIGURES[0])
+
+    def test_other_camera_recovers_the_original_crop_and_weather_minute(self):
+        cropped = [item for item in GALLERY if item.scene.framing]
+        self.assertEqual(
+            [item.name for item in cropped], ["june-morning", "runoff", "sunlit-point"]
+        )
+        for item in cropped:
+            wide = camera_view(item, False)
+            self.assertIsNone(wide.scene.framing)
+            self.assertEqual(wide.scene.weather_minute, item.scene.weather_minute)
+            self.assertIs(camera_view(wide, True), item)
 
     def test_shared_flight_uses_the_mark_to_recognise_the_picture(self):
         inlet, falls = WATER[0], RIDGE[3]

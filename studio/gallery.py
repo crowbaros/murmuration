@@ -9,6 +9,14 @@ from gi.repository import Adw, Gdk, Graphene, Gtk
 from openings import FIGURES, RIDGE, SCENES, SEASONAL, WATER, WEATHER, camera_view
 from widgets import weak_callback
 
+COLLECTIONS = {
+    "Flights": SCENES,
+    "Seasons": SEASONAL,
+    "Weather": WEATHER,
+    "Water": WATER,
+    "Ridge": RIDGE,
+}
+
 STYLE = b"""
 .scene-cover { border-radius: 10px; }
 .scene-choice { padding: 6px; min-width: 172px; border-radius: 14px; }
@@ -99,13 +107,20 @@ class SceneDialog(Adw.Dialog):
         view.add_top_bar(header)
         self.cards = {}
         self.current = current
-        self.shore = Gtk.ToggleButton(label="From shore", active=fixed or gentle)
-        self.moving = Gtk.ToggleButton(
-            label="Moving camera", group=self.shore, active=not self.shore.get_active()
-        )
+        initial = camera_view(current, None)
+        self.camera = True if fixed or gentle else None
+        if self.camera is None and current != initial:
+            self.camera = current.scene.fixed
+        self.original = Gtk.ToggleButton(label="Original")
+        self.original.set_tooltip_text("Use the original camera for each opening")
+        self.moving = Gtk.ToggleButton(label="Moving", group=self.original)
+        self.shore = Gtk.ToggleButton(label="Shore", group=self.original)
+        self.shore.set_tooltip_text("Keep the camera still on shore")
+        self.moving.set_tooltip_text("Move with the flight")
         self.cameras = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=["linked"], margin_bottom=8)
-        self.cameras.append(self.moving)
-        self.cameras.append(self.shore)
+        for button in (self.original, self.moving, self.shore):
+            self.cameras.append(button)
+            button.connect("toggled", weak_callback(self.camera_changed))
         self.cameras.set_sensitive(not gentle)
         self.cameras.set_tooltip_text(
             "Gentle keeps the fixed camera" if gentle else "Change camera (C)"
@@ -116,18 +131,13 @@ class SceneDialog(Adw.Dialog):
 
         def choose(_, child, openings):
             item = openings[child.get_index()]
-            select(camera_view(item, dialog().shore.get_active()))
+            # Gentle overrides the view without changing the camera on return to Standard.
+            mode = dialog().camera
+            select(item if gentle else camera_view(item, mode), mode is True)
             dialog().close()
 
         focus = 0
-        initial = camera_view(current, False)
-        for name, openings in (
-            ("Flights", SCENES),
-            ("Seasons", SEASONAL),
-            ("Weather", WEATHER),
-            ("Water", WATER),
-            ("Ridge", RIDGE),
-        ):
+        for name, openings in COLLECTIONS.items():
             index = openings.index(initial) if initial in openings else 0
             scenes = grid(index)
             scenes.connect("child-activated", choose, openings)
@@ -136,7 +146,6 @@ class SceneDialog(Adw.Dialog):
             if initial in openings:
                 self.pages.set_visible_child_name(name)
                 focus = index
-        self.shore.connect("toggled", weak_callback(self.camera_changed))
         self.sections = Gtk.DropDown.new_from_strings(list(self.cards))
         self.sections.update_property([Gtk.AccessibleProperty.LABEL], ["Opening collection"])
         self.page_changed()
@@ -179,19 +188,35 @@ class SceneDialog(Adw.Dialog):
     def page_changed(self, *_):
         name = self.pages.get_visible_child_name()
         self.sections.set_selected(list(self.cards).index(name))
-        self.cameras.set_visible(name in ("Water", "Ridge"))
+        # Water and Ridge were composed in flight throughout. Don't offer
+        # the same view twice or lose the mixed collection on returning.
+        self.original.set_visible(name not in ("Water", "Ridge"))
+        self.active_camera().set_active(True)
+        self.refresh()
 
-    def camera_changed(self, *_):
-        # Keep the same cards and scroll position under the pointer or keyboard.
-        for name, items in (("Water", WATER), ("Ridge", RIDGE)):
-            for button, item in zip(self.cards[name], items, strict=True):
-                self.illustrate(button, item)
+    def active_camera(self):
+        if self.camera is None and self.original.get_visible():
+            return self.original
+        return self.shore if self.camera else self.moving
+
+    def camera_changed(self, button):
+        if not button.get_active() or button is self.active_camera():
+            return
+        self.camera = None if button is self.original else button is self.shore
+        self.refresh()
+
+    def refresh(self):
+        # Keep the cards, focus and scroll position. Only decode visible changes.
+        items = COLLECTIONS[self.pages.get_visible_child_name()]
+        for button, item in zip(self.choices, items, strict=True):
+            self.illustrate(button, item)
 
     def navigate(self, _, key, code, state):
         modifiers = state & Gtk.accelerator_get_default_mod_mask()
-        if not modifiers and key == Gdk.KEY_c and self.cameras.get_visible():
+        if not modifiers and key == Gdk.KEY_c:
             if self.cameras.is_sensitive():
-                (self.moving if self.shore.get_active() else self.shore).set_active(True)
+                card = self.cursor if self.cursor in self.choices else self.choices[0]
+                (self.moving if card.opening.scene.fixed else self.shore).set_active(True)
             return True
         if modifiers != Gdk.ModifierType.CONTROL_MASK:
             return False
@@ -215,7 +240,10 @@ class SceneDialog(Adw.Dialog):
         return cards
 
     def illustrate(self, button, item):
-        opening = camera_view(item, self.shore.get_active())
+        opening = camera_view(item, self.camera)
+        if getattr(button, "opening", None) is opening:
+            return
+        button.opening = opening
         title = opening.title
         heading = Gtk.Box(spacing=4, css_classes=["heading"])
         heading.append(Gtk.Label(label=item.title, xalign=0, hexpand=True))

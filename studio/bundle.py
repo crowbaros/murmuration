@@ -96,7 +96,8 @@ Open the arrow beside Watch to choose whether mouse movement ends it.
 With Persistent weather this visit advances the same weather as Watch.
 Press Ctrl+E to explore thirty openings. Ctrl+Page Down and Ctrl+Page Up
 move between Flights, Seasons, Weather, Water and Ridge.
-In Water or Ridge, press C to see the same moment from the other camera.
+Press C to see the same moment from the other camera. Original restores
+the mix of moving and still views in Flights, Seasons and Weather.
 Select the picture, then press Ctrl+T to join the flight there.
 Try ./Studio scenes/crosswind.json for a wing just above the water.
 Use ./Studio scenes/divide.json to fly over the cloud or

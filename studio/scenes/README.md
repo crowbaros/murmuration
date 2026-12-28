@@ -43,6 +43,31 @@ Press **Ctrl+E** and choose **Weather**. The first three flights start in the sa
 
 Each visit uses **Cycle** with seed 9801, 2,048 steering birds, Standard motion at 100%, full light and no spectacles. The camera percentages are zoom, travel across and travel down. Last light begins at 383600 world seconds and Sunset at 386529.55. Wet ledge uses the fictional calendar sky. The time away advances the weather before the first picture. The last time column counts from that picture.
 
+## Both cameras
+
+Press **C** on any picture in **Explore The Fjord**. The camera changes while the birds, time and weather stay the same. Choose **Original** in Flights, Seasons or Weather to restore the mix of moving and still views above. **Shore** restores the close framing in June morning, Runoff and Sunlit point. [Water and Ridge](#water-and-ridge) start with moving views throughout.
+
+| Opening | Second view | Look for |
+| --- | --- | --- |
+| Last light | [Shore](last-light-shore.jpg) | The inlet reflects the gap in the peaks |
+| March Moon | [Shore](march-moon-shore.jpg) | Two flocks under the Moon |
+| Low sun | [Shore](low-sun-shore.jpg) | The flock rises above the spruce |
+| June morning | [Moving](june-morning-moving.jpg) | The whole inlet below the pale Moon |
+| Squall | [Shore](squall-shore.jpg) | Rain hides the far shore |
+| Long evening | [Shore](long-evening-shore.jpg) | An opening just above the water |
+| Winter narrows | [Shore](winter-narrows-shore.jpg) | A column rises beside the falls |
+| Above the snow | [Shore](above-the-snow-shore.jpg) | The flock turns above the snowline |
+| Spring thaw | [Shore](spring-thaw-shore.jpg) | Two banks split above the mist |
+| June dawn | [Shore](june-dawn-shore.jpg) | First light ripples across the inlet |
+| August crossing | [Shore](august-crossing-shore.jpg) | A column bends against the sun |
+| October turn | [Moving](october-turn-moving.jpg) | Thousands of birds over the headland |
+| Before rain | [Shore](before-rain-shore.jpg) | A pale reflection below the flock |
+| Cloudburst | [Shore](cloudburst-shore.jpg) | Rain swallows the headland |
+| After rain | [Shore](after-rain-shore.jpg) | Sunlight breaks through the mist |
+| Wet ledge | [Shore](wet-ledge-shore.jpg) | The flock clears the trees |
+| Runoff | [Moving](runoff-moving.jpg) | The falls disappear into spray |
+| Sunlit point | [Moving](sunlit-point-moving.jpg) | The flock arches over the ridge |
+
 ## Water and Ridge
 
 Press **Ctrl+E**. On **Water** or **Ridge**, press **C** to change the camera before choosing a picture. **Ctrl+T** offers the time in the last column. **Open paused** takes you to that picture. The last two digits count frames at 30 per world second.
@@ -95,7 +120,9 @@ Open **Limit…** beside **Dim light**. Pick a scene under the picture and switc
 
 *The Fjord — Six openings on the inlet*, *The Fjord — Seasons*, *The Fjord — Weather*, *The Fjord — Water and Ridge*, *The Fjord — Nine spectacles*, *The Fjord — Softer light* and [The Fjord title picture](../fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/README.md#credits), [scene and Moon notices](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits) and third-party terms apply. The staged player's `Fjord.json` includes the landscape and lunar source records.
 
-OpenAI GPT-6.3-astra in Codex directed the Water and Ridge pairs and rendered all 53 pictures from launch with the native Vulkan player at revision `e7af0033f231563e6ad1cb4b2518cceef88b3662`. These renders include the revised water reflections, high clouds and low turns. The [build record](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-28-ridge.json) identifies the player and pack. All 24 Water and Ridge scenes use the flight identifier `10287e6211b6c522e4fbeb53b8dab1a7e81bdf4e3017adf1e047b5454716bc16`. Earlier scenes can depend on an earlier flight. Use the scene files that came with the player.
+OpenAI GPT-6.3-astra in Codex directed the Water and Ridge pairs and rendered the first 53 pictures from launch with the native Vulkan player at revision `e7af0033f231563e6ad1cb4b2518cceef88b3662`. These renders include the revised water reflections, high clouds and low turns. The [build record](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-28-ridge.json) identifies the player and pack. All 24 Water and Ridge scenes use the flight identifier `10287e6211b6c522e4fbeb53b8dab1a7e81bdf4e3017adf1e047b5454716bc16`. Earlier scenes can depend on an earlier flight. Use the scene files that came with the player.
+
+OpenAI GPT-6.3-astra in Codex directed the other 18 views of Flights, Seasons and Weather with the [Vulkan player](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-28-shelf.json) at revision `d3854e82bc68b12dd231093864de2bdb50a2601f`. Ten pictures come from the uncompressed frames of Ten flights and After rain. The other eight are stills at the same times as their first views. The pictures use the existing Fjord art, seed, weather, flock and light. Switching to the moving view removes the crop in June morning, Runoff and Sunlit point.
 
 For the original choices, OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets with the native player at revision `acf35f973fcb7a105724493c35be84d798619555` for Flights and the nine spectacles. The Moon lights the corridor in Long evening. The directed Passage uses the low sun. Seasons uses revision `d5276f81147f3edb448dd118ec74c75bbf19dea7` and the same source landscape, with snow, vegetation and runoff set by the season.
 
@@ -103,6 +130,6 @@ Softer light uses the lighting adjustment at revision `de7d1f5c71843d146a2492d8b
 
 For Weather, OpenAI GPT-6.3-astra in Codex directed six new flights with the existing Fjord assets and the native weather cycle at revision `44392ace5f129e41d81bc63c3084b7fe4cee203d`. The seed and return times above set the clouds, rain and lingering water. No private checkpoint was used.
 
-ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all 53 review pictures.
+ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all 71 review pictures.
 
 The title picture is the fair-weather frame from the [native Vulkan comparison](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/weather/fronts.webp), cropped to its top-left 800 × 450 view and converted to JPEG with ImageMagick. SHA-256 `c2dd4bc6c530e991de5f7858abe687c4082cf3211138ff41a4c2eb1261402903`.

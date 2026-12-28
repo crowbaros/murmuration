@@ -22,7 +22,7 @@ from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 from moments import offer_spectacles, spectacle_shortcut
-from openings import FIGURES, LIGHT_SAMPLES, PAIRS, SOFTER, WEATHER, camera_view, illustration
+from openings import FIGURES, LIGHT_SAMPLES, SOFTER, WEATHER, camera_view, illustration
 from scene import (
     DISPLAYS,
     FLIGHT_MIX,
@@ -1276,7 +1276,7 @@ class Studio(Adw.ApplicationWindow):
         if self.gallery_origin:
             if not self.switching_pace:
                 self.keep_fixed = self.fixed.get_active()
-            if self.opening in PAIRS:
+            if self.opening:
                 self.illustrate(self.opening)
         view = self.framing if self.fixed.get_active() else None
         self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
@@ -1693,7 +1693,8 @@ class Studio(Adw.ApplicationWindow):
         if self.gallery_origin:
             # A custom minute has no illustration. Returning to a pictured
             # minute should recover it, with all local comfort choices intact.
-            visit = replace(self.gallery_origin.scene, weather_minute=self.away.selected)
+            original = camera_view(self.gallery_origin, None)
+            visit = replace(original.scene, weather_minute=self.away.selected)
             self.illustrate(next((item for item in WEATHER if item.scene == visit), None))
 
     def leave_opening(self, control=None, *_):
@@ -1710,18 +1711,18 @@ class Studio(Adw.ApplicationWindow):
         return self.opening.second if self.opening else scene.still_time()
 
     def explore(self):
-        def choose(opening):
-            # Browsing starts a centred clip. An imported mark starts a clip at that frame.
-            self.apply_opening(replace(opening.scene, mark=None), opening)
+        def choose(opening, keep_fixed):
+            # Browsing centres a clip. An imported mark starts a clip at that frame.
+            self.apply_opening(replace(opening.scene, mark=None), opening, camera=keep_fixed)
 
         SceneDialog(
             choose,
             self.opening,
-            fixed=self.fixed.get_active(),
+            fixed=self.keep_fixed if self.gallery_origin else self.fixed.get_active(),
             gentle=self.pace.get_selected() == 1,
         ).present(self)
 
-    def apply_opening(self, scene, opening=None):
+    def apply_opening(self, scene, opening=None, *, camera=None):
         # Leave sound, displays, quality and pause local. Keep stronger
         # comfort choices visible on the controls before the next Watch.
         # While browsing, a scene's own camera and spectacle direction
@@ -1732,10 +1733,9 @@ class Studio(Adw.ApplicationWindow):
             events, keep_fixed = self.standard_direction()
             keep_natural = events == "None"
         gentle = self.pace.get_selected() == 1 or scene.gentle
-        if not gentle and opening in PAIRS:
-            # The gallery starts on the current camera. Choosing its other
-            # view explicitly changes that preference for this visit.
-            keep_fixed = scene.fixed
+        if not gentle and camera is not None:
+            # A fixed composition in Original does not pin the next flight to shore.
+            keep_fixed = camera
         fixed = keep_fixed or scene.fixed
         dim = self.dim.get_active() or scene.dim
         spectacle = "None" if keep_natural else scene.spectacles
@@ -1757,7 +1757,12 @@ class Studio(Adw.ApplicationWindow):
             self.away.set_minute(scene.weather_minute)
         self.update_spectacles(spectacle)
         self.route.set_selected(list(ROUTES.values()).index(scene.route))
-        self.framing = scene.framing
+        if opening is None:
+            # Match the validated settings only. A renamed file still has
+            # its illustration and timing. A different seed gets neither.
+            opening = illustration(scene)
+        # Keep the original crop ready for a return from the moving camera.
+        self.framing = camera_view(opening, True).scene.framing if opening else scene.framing
         self.fixed.set_active(fixed)
         self.describe_camera()
         self.dim.set_active(dim)
@@ -1785,10 +1790,6 @@ class Studio(Adw.ApplicationWindow):
             scene.exclude,
             scene.speed,
         )
-        if opening is None:
-            # Match the validated settings only. A renamed file still has
-            # its illustration and timing. A different seed gets neither.
-            opening = illustration(scene)
         self.scene_mark = scene.mark
         self.gallery_origin = opening
         self.illustrate(opening)

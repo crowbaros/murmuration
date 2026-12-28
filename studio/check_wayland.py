@@ -780,7 +780,7 @@ def reflow_controls(app, studio, options, until):
 
 
 def illustrated_controls(app, studio, options, until):
-    from openings import SCENES
+    from openings import SCENES, camera_view
 
     window = studio["Studio"](app, options)
 
@@ -854,7 +854,8 @@ def illustrated_controls(app, studio, options, until):
         assert window.opening is None and window.still_time(window.scene()) == 0
         assert not window.poster_caption.get_visible()
         window.apply_opening(SCENES[1].scene)
-        assert window.opening == SCENES[1] and window.still_time(window.scene()) == 6.2
+        assert window.opening == camera_view(SCENES[1], True)
+        assert window.still_time(window.scene()) == 6.2
         assert window.scene().gentle and window.scene().highlights == 61
         assert window.scene().speed == 25
         print("Local scenes load without playback and keep comfort and sound choices")
@@ -989,7 +990,7 @@ def release_illustrations(window, until):
 
 
 def seasonal_controls(app, studio, options, until):
-    from openings import SCENES, SEASONAL
+    from openings import SCENES, SEASONAL, camera_view
 
     window = studio["Studio"](app, options)
     window.present()
@@ -1073,14 +1074,16 @@ def seasonal_controls(app, studio, options, until):
         window.set_speed(40)
         window.audio.set_active(True)
         window.apply_opening(SEASONAL[0].scene)
-        assert window.opening == SEASONAL[0] and window.scene().season == "Follow date"
+        assert window.opening == camera_view(SEASONAL[0], True)
+        assert window.scene().season == "Follow date"
         assert window.scene().speed == 40 and window.scene().highlights == 63
         assert window.scene().gentle and window.scene().fixed and window.scene().dim
         assert window.scene().audio and window.still_time(window.scene()) == SEASONAL[0].second
         dialog = browse("Seasons", 0)
         change_page(dialog, "Page_Up", "Flights", 0)
         close("Return")
-        assert window.opening == SCENES[0] and window.scene().season == "Original"
+        assert window.opening == camera_view(SCENES[0], True)
+        assert window.scene().season == "Original"
         assert window.scene().gentle and window.scene().fixed and window.scene().dim
         print("Flights and Seasons keep keyboard focus, capture timing and comfort settings")
     finally:
@@ -1088,7 +1091,7 @@ def seasonal_controls(app, studio, options, until):
 
 
 def paired_controls(app, studio, options, until):
-    from openings import RIDGE, WATER, camera_view
+    from openings import RIDGE, SCENES, WATER, camera_view
     from scene import LIGHT, ROUTES, SPECTACLES
 
     window = studio["Studio"](app, options)
@@ -1126,7 +1129,34 @@ def paired_controls(app, studio, options, until):
 
     try:
         dialog = browse("Flights", 0)
-        assert not dialog.cameras.get_visible()
+        assert dialog.cameras.get_visible() and dialog.original.get_active()
+        change(dialog, True, 0)
+        select(camera_view(SCENES[0], True))
+        assert window.scene() == camera_view(SCENES[0], True).scene
+        dialog = browse("Flights", 0)
+        assert dialog.shore.get_active()
+        change(dialog, False, 0)
+        select(SCENES[0])
+        assert not window.scene().fixed
+
+        # Start on a composed fixed view. C should open up the frame and
+        # keep this card selected, even though most cards start in flight.
+        window.apply_opening(SCENES[3].scene, SCENES[3])
+        dialog = browse("Flights", 3)
+        assert dialog.original.get_active()
+        change(dialog, False, 3)
+        select(camera_view(SCENES[3], False))
+        assert window.scene() == SCENES[3].scene.other_camera()
+        window.fixed.set_active(True)
+        assert window.scene() == SCENES[3].scene and window.opening == SCENES[3]
+        window.fixed.set_active(False)
+        dialog = browse("Flights", 3)
+        assert dialog.moving.get_active()
+        dialog.original.set_active(True)
+        assert dialog.choices[3].is_focus()
+        select(SCENES[3])
+        dialog = browse("Flights", 3)
+        assert dialog.original.get_active()
         keys("-M", "ctrl", "-k", "Page_Up", "-m", "ctrl")
         until(lambda: dialog.pages.get_visible_child_name() == "Ridge", 4)
         until(lambda: dialog.choices[0].is_focus() and dialog.cameras.get_mapped(), 4)
@@ -1233,7 +1263,7 @@ def paired_controls(app, studio, options, until):
 
 
 def weather_controls(app, studio, options, until, real):
-    from openings import WEATHER
+    from openings import WEATHER, camera_view
 
     window = studio["Studio"](
         app, SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
@@ -1251,6 +1281,7 @@ def weather_controls(app, studio, options, until, real):
         until(lambda: row.get_mapped() and row.get_width() > 0, 4)
         assert row.grab_focus()
         keys("-k", "Return")
+        until(lambda: window.get_visible_dialog() is not None, 4)
         dialog = window.get_visible_dialog()
         until(lambda: dialog.scale.is_focus() and dialog.query is None, 5)
         assert dialog.history.samples and window.process is None
@@ -1279,10 +1310,18 @@ def weather_controls(app, studio, options, until, real):
         until(lambda: gallery.pages.get_visible_child_name() == "Weather", 4)
         until(gallery.choices[0].is_focus, 4)
         assert len(gallery.choices) == len(WEATHER)
-        gallery.choices[2].activate()
-        until(lambda: window.get_visible_dialog() is None)
-        assert window.scene() == later.scene and window.away.get_subtitle() == "4 h"
         resize(window, until, 320, 360)
+        until(lambda: gallery.original.get_mapped() and gallery.shore.get_width(), 4)
+        assert gallery.cameras.get_width() <= gallery.get_width()
+        keys("-k", "c")
+        until(gallery.shore.get_active, 4)
+        assert gallery.choices[2].opening == camera_view(later, True)
+        assert gallery.choices[0].is_focus()
+        gallery.original.set_active(True)
+        assert gallery.choices[2].opening == later
+        gallery.choices[2].activate()
+        until(lambda: window.get_visible_dialog() is None and not gallery.get_mapped())
+        assert window.scene() == later.scene and window.away.get_subtitle() == "4 h"
         dialog = guide(window.away)
         assert list(dialog.picks) == ["Start", "Rain", "After rain"]
         assert dialog.condition.get_text() == "After rain"
@@ -1313,7 +1352,8 @@ def weather_controls(app, studio, options, until, real):
         assert dialog.condition.get_text() == "Heavy rain"
         keys("-k", "Return")
         until(lambda: not window.get_visible_dialog(), 4)
-        live = replace(rain.scene, fixed=True, speed=37)
+        rain, later = camera_view(rain, True), camera_view(later, True)
+        live = replace(rain.scene, speed=37)
         assert window.scene() == live and window.opening == rain
         assert window.still_time(live) == rain.second
         window.away.save(151)
@@ -2289,7 +2329,7 @@ def spectacle_time_controls(app, studio, options, until, real):
 
 
 def watch_from_controls(app, studio, options, until, real):
-    from openings import WEATHER
+    from openings import WEATHER, camera_view
 
     settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
     window = studio["Studio"](app, settings)
@@ -2334,6 +2374,8 @@ def watch_from_controls(app, studio, options, until, real):
         window.apply_opening(opening.scene, opening)
         window.set_speed(37)
         window.fixed.set_active(True)
+        opening = camera_view(opening, True)
+        assert window.opening is opening and opening.scene.fixed
         window.timer.activate(studio["GLib"].Variant.new_int32(5))
         source = window.scene()
         dialog = editor()
@@ -3057,7 +3099,7 @@ def place_clip_controls(app, studio, options, until):
 
 def marked_controls(app, studio, options, real, root, until):
     """Send the time and weather beside Open paused without starting a visit."""
-    from openings import WEATHER
+    from openings import WEATHER, camera_view
     from scene import Scene
 
     Gtk, GLib, Gio = studio["Gtk"], studio["GLib"], studio["Gio"]
@@ -3219,7 +3261,8 @@ def marked_controls(app, studio, options, real, root, until):
         dialog = window.get_visible_dialog()
         assert isinstance(dialog, studio["WatchFromDialog"])
         assert dialog.offset.get_text() == "0:09:01" and dialog.away.selected == 150
-        assert window.opening == WEATHER[1] and window.scene().fixed and window.scene().speed == 25
+        assert window.opening == camera_view(WEATHER[1], True)
+        assert window.scene().fixed and window.scene().speed == 25
         assert window.scene().audio and window.scene().display == "Mirror"
         check_buttons(dialog)
         close()
@@ -3253,7 +3296,7 @@ def marked_controls(app, studio, options, real, root, until):
 
 def opening_controls(app, studio, real, root, until):
     """An offset belongs only to the requested editor after a successful replay."""
-    from openings import PAIRS, SCENES
+    from openings import ALTERNATES, ORIGINALS, PAIRS, SCENES, camera_view
     from scene import Framing, capture_time, command
 
     def parse(*args):
@@ -3332,7 +3375,7 @@ def opening_controls(app, studio, real, root, until):
         assert path.read_bytes() == data and not window.held
         print("Opening at a timecode only opens the requested editor after a valid replay")
 
-        for item in PAIRS:
+        for item in ORIGINALS + ALTERNATES + PAIRS:
             # Reuse one filename. Only the direction and mark should tell
             # the two instants on the Divide or the inlet apart.
             window.spectacles.set_selected(0)
@@ -3343,16 +3386,24 @@ def opening_controls(app, studio, real, root, until):
             path.write_bytes(data)
             assert window.open_file(path)
             until(lambda: not window.busy())
-            dialog = window.get_visible_dialog()
-            assert isinstance(dialog, studio["WatchFromDialog"]), item.name
-            assert dialog.offset.get_text() == item.scene.mark
-            assert dialog.offset.seconds == item.second
-            assert dialog.visit() == replace(item.scene, mark=None)
             assert window.opening == item and not window.process
             assert window.poster.get_child().get_alternative_text() == item.subject
-            dialog.close()
-            until(lambda: not window.get_visible_dialog())
-        print("Water and Ridge restore all 24 times and views without starting playback")
+            assert window.still_time(window.scene()) == item.second
+            dialog = window.get_visible_dialog()
+            if item.scene.mark:
+                assert isinstance(dialog, studio["WatchFromDialog"]), item.name
+                assert dialog.offset.get_text() == item.scene.mark
+                assert dialog.offset.seconds == item.second
+                assert dialog.visit() == replace(item.scene, mark=None)
+                dialog.close()
+                until(lambda: not window.get_visible_dialog())
+            else:
+                assert dialog is None and window.scene() == item.scene, item.name
+                other = camera_view(item, not item.scene.fixed)
+                window.fixed.set_active(other.scene.fixed)
+                assert window.opening == other and window.scene() == other.scene, item.name
+                assert window.still_time(window.scene()) == item.second
+        print("All 60 views restore their picture and time without starting playback")
     finally:
         window.destroy()
 
@@ -4905,7 +4956,7 @@ def save_turn(app, studio, root, real, until):
 
 
 def matched(root, window, player, pack, until, picker, studio):
-    from openings import SEASONAL
+    from openings import SEASONAL, camera_view
 
     # All audio goes to a private byte sink, including on a misconfigured host.
     sink = root / "pw-cat"
@@ -5241,7 +5292,8 @@ def matched(root, window, player, pack, until, picker, studio):
         until(lambda: window.process is None)
         assert window.open_file(calendar_file)
         until(lambda: window.process is None)
-        assert window.opening == item and window.scene() == replace(item.scene, fixed=True)
+        assert window.opening == camera_view(item, True)
+        assert window.scene() == replace(item.scene, fixed=True)
         assert window.still_time(window.scene()) == item.second
     assert state.read_bytes() == saved
     print("A renamed seasonal scene restores its picture and timing with Fixed camera on")
@@ -5256,7 +5308,8 @@ def matched(root, window, player, pack, until, picker, studio):
         assert window.open_file(calendar_file)
         until(lambda: window.process is None)
         assert window.scene() == replace(item.scene, fixed=True)
-        assert window.opening == item and window.away.selected == item.scene.weather_minute
+        assert window.opening == camera_view(item, True)
+        assert window.away.selected == item.scene.weather_minute
     assert state.read_bytes() == saved
     print("The six weather visits reopen a renamed file without changing the live checkpoint")
 

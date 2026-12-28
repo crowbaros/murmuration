@@ -14,7 +14,7 @@ STUDIO = (
         (
             ("Ctrl+E", "Explore The Fjord"),
             ("Ctrl+PgDn", "Switch gallery tabs"),
-            ("C", "Change camera in Water or Ridge"),
+            ("C", "Change camera in the gallery"),
             ("Ctrl+K", "Filter spectacles"),
             ("Ctrl+F", "Frame a fixed view"),
             ("Ctrl+Enter", "Watch"),
