@@ -3,11 +3,11 @@ use crate::{
     bookmark,
     landscape::Season,
     mark::Mark,
-    options::{Options, Weather, time},
+    options::{MAX_LEAD_SECONDS, Options, PAUSED_STEP_FPS, Weather, time},
     season::WORLD,
     sky::Sky,
     speed::Speed,
-    world::{Schedule, Spectacle},
+    world::{Schedule, Spectacle, World},
 };
 use anyhow::{Context, Result, ensure};
 use fjord::highlights::Highlights;
@@ -185,6 +185,28 @@ impl Opening {
         })
     }
 
+    /// A guide describes a possible visit. It neither launches a flight
+    /// nor moves the start of the scene, even if the file has a mark.
+    pub fn spectacle_times(&self, world: &World) -> Result<serde_json::Value> {
+        let mut moments = Vec::new();
+        if !self.gentle && !self.natural {
+            let start = time(&self.moment_s)?;
+            for (name, frame) in world.spectacle_frames(
+                start,
+                self.locked,
+                &self.exclude,
+                MAX_LEAD_SECONDS,
+                PAUSED_STEP_FPS,
+            )? {
+                let mark = Mark::stepped(0., i64::from(frame)).context("invalid spectacle time")?;
+                if mark.check(start, self.calendar).is_ok() {
+                    moments.push(serde_json::json!({"name": name, "mark": mark}));
+                }
+            }
+        }
+        Ok(serde_json::json!({"fps": PAUSED_STEP_FPS, "moments": moments}))
+    }
+
     pub fn decode(bytes: &[u8], pack: &str) -> Result<Self> {
         let entry: Self = serde_json::from_slice(bytes).context("reading Studio scene")?;
         Spectacle::check(&entry.exclude)?;
@@ -265,9 +287,98 @@ impl Opening {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{flight::Flight, world::World};
+    use crate::flight::Flight;
     use clap::Parser;
     use serde_json::json;
+
+    fn guide(light: &str, extra: &[&str]) -> Result<serde_json::Value> {
+        let options = Options::try_parse_from(
+            [
+                "fjord",
+                "scene",
+                "--spectacle-times",
+                "--moment",
+                light,
+                "--weather",
+                "changing",
+            ]
+            .into_iter()
+            .chain(extra.iter().copied()),
+        )?;
+        options.check()?;
+        let mut world = World::from_tracks(&vec![0; 246348])?;
+        if let Some(sky) = options.sky {
+            world = world.with_observer(sky.observer(&[][..])?);
+        }
+        let opening = Opening::new(&options, "pack", &world.schedule()?)?;
+        let data = opening.spectacle_times(&world)?;
+        assert_eq!(data["fps"], PAUSED_STEP_FPS);
+        Ok(data["moments"].clone())
+    }
+
+    #[test]
+    fn long_evening_offers_only_the_figures_for_this_camera_and_filter() -> Result<()> {
+        let mut evening = json!([
+            {"name":"passage", "mark":"0:56:29"},
+            {"name":"plume", "mark":"4:03:14"},
+            {"name":"still", "mark":"7:36:27"},
+            {"name":"great", "mark":"11:22:12"},
+            {"name":"last", "mark":"13:36:10"},
+            {"name":"inversion", "mark":"19:14:14"},
+        ]);
+        assert_eq!(guide("165900", &[])?, evening);
+        assert_eq!(
+            guide("165900", &["--mark", "19:56", "--speed", "25"])?,
+            evening
+        );
+        evening.as_array_mut().unwrap().remove(4);
+        assert_eq!(guide("165900", &["--locked"])?, evening);
+        assert_eq!(guide("165900", &["--exclude", "last"])?, evening);
+        evening.as_array_mut().unwrap().remove(3);
+        evening.as_array_mut().unwrap().remove(0);
+        assert_eq!(
+            guide("165900", &["--locked", "--exclude", "passage,great"])?,
+            evening
+        );
+        for flag in ["--natural", "--gentle"] {
+            assert_eq!(guide("165900", &[flag])?, json!([]));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_guide_stays_inside_the_flight_and_the_calendar() -> Result<()> {
+        let eclipse = json!({"name":"eclipse", "mark":"0:13:17"});
+        assert_eq!(guide("170264", &[])?[0], eclipse);
+        assert_eq!(guide("170264", &["--locked"])?[0], eclipse);
+        for flags in [["--sky", "fjord"], ["--exclude", "eclipse"]] {
+            let events = guide("170264", &flags)?;
+            assert!(
+                events
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|r| r["name"] != "eclipse")
+            );
+            assert_eq!(events[0]["mark"], "4:29:25");
+        }
+        assert_eq!(guide("165956.97", &[])?[0]["mark"], "0:00:00");
+        assert_eq!(guide("165956.98", &[])?[0]["name"], "plume");
+        let at_end = guide("164756.98", &[])?;
+        assert_eq!(
+            at_end.as_array().unwrap().last().unwrap()["mark"],
+            "20:00:00"
+        );
+        assert_eq!(
+            guide("-820540800", &["--sky", "fjord"])?[0],
+            json!({"name":"plume", "mark":"1:25:19"})
+        );
+        assert_eq!(guide("2335219199", &["--sky", "fjord"])?, json!([]));
+        assert_eq!(guide("9999999999", &[])?, json!([]));
+        assert_eq!(guide("11000", &[])?[1]["name"], "leviathan");
+        assert_eq!(guide("38950", &[])?[0]["name"], "awakening");
+        Ok(())
+    }
 
     #[test]
     fn only_an_explicit_request_steers_to_the_mark() -> Result<()> {

@@ -451,6 +451,22 @@ The optional `speed` field stores the [flight speed limit](#slow-the-flight) as 
 
 The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening). Add local exclusions to a replay with `--exclude`. The player honours both lists. Use a Studio scene to save this choice. Study bookmarks cannot record it.
 
+### Find a spectacle
+
+Look up the turns in the first twenty world minutes of [an ordinary evening](#an-ordinary-evening). Use the same opening to watch or take a picture. Choose a new file for each scene.
+
+```sh
+./fjord scene --moment 165900 --weather changing --seed 9801 --flock 2048 > Evening.json
+./fjord scene --replay Evening.json --spectacle-times
+./fjord scene --replay Evening.json --spectacle-times --locked --exclude still
+./fjord scene --replay Evening.json --mark 0:56:29 > Passage.json
+./fjord watch --replay Passage.json --at-mark
+```
+
+The [guide](moments.js) returns JSON with `fps` set to 30 and a `moments` array of names and [time marks](#share-a-time-in-the-flight) in order. The first entry here is `{"name":"passage","mark":"0:56:29"}`. The player checks the scheduled turn at the closest frame. Weather, zoom and the shape of the screen can change what you see there.
+
+Use `scene --spectacle-times` with a chosen light and weather or a checked Studio scene, without a directed cue. A mark in the file leaves the start of the guide alone. The fixed view stays over the inlet during The Last Bird. A calendar sky omits The Eclipse. The guide honours exclusions and returns an empty list for Gentle or `--natural`. The query reads the pack without starting a flock, opening a window or touching a weather checkpoint.
+
 ### Share a time in the flight
 
 To send the turn with the opening, add a [time mark](src/mark.rs). Use new output files.

@@ -77,7 +77,11 @@ fn main() -> Result<()> {
     }
     if options.task == Task::Scene {
         let opening = opening::Opening::new(&options, &pack.hash, &world.schedule()?)?;
-        println!("{}", serde_json::to_string_pretty(&opening)?);
+        if options.spectacle_times {
+            println!("{}", opening.spectacle_times(&world)?);
+        } else {
+            println!("{}", serde_json::to_string_pretty(&opening)?);
+        }
         return Ok(());
     }
     if options.stats || options.task == Task::Bench {

@@ -183,6 +183,8 @@ A [Studio scene](studies/fjord/native/README.md#share-a-flight) records the worl
 
 The [flight director](studies/fjord/source/river/currents.mjs) applies individual spectacle exclusions to a copy of each scheduled event. Keep the shared schedule, timing and seeds unchanged. A skipped formation becomes ordinary flight, including its lighting and steering clock. The Last Bird can share an event with a formation, so its departure and empty inlet are a separate choice. Replay takes the union of local and saved exclusions.
 
+The [spectacle guide](studies/fjord/native/README.md#find-a-spectacle) reads the same director in a short-lived `scene` request. It samples the first twenty world minutes, checks each turn on the chosen camera at the nearest 30 fps frame and returns only names and offsets. The guide has no role in the flight digest, rendering or steering. Studio requests it on demand for repeatable light and weather. Applying a choice changes the open time field. Saving, launching and recording stay separate actions.
+
 The standalone player can [soften the light](studies/fjord/native/README.md#soften-light-changes) in The Eclipse and The Passage. Adjust the light on the water, mist and wings together in the shared scene before drawing the panels. Keep the flight, the Moon and the clock in place. Either the saved scene or the viewer can ask for this change. Only scenes that ask for it include the extra lighting code in their flight digest.
 
 The standalone player applies the [SDR highlight limit](studies/fjord/native/README.md#limit-highlights) to the final picture before surface conversion or encoding. A scene can lower the local limit. It cannot raise it. The desktop owns monitor settings and colour management.

@@ -233,6 +233,34 @@ impl World {
         })
     }
 
+    /// Read the moments of ordinary flight on the same clock as the scene.
+    /// The player can ask for a guide without steering or rendering a frame.
+    pub fn spectacle_frames(
+        &self,
+        moment: f64,
+        locked: bool,
+        exclude: &[Spectacle],
+        seconds: f64,
+        fps: u32,
+    ) -> Result<Vec<(Spectacle, u32)>> {
+        ensure!(
+            moment.abs() < 1e10 && (0.0..=1200.0).contains(&seconds) && fps > 0,
+            "invalid range for the flight guide"
+        );
+        let request = serde_json::json!({
+            "moment": moment, "seconds": seconds, "fps": fps,
+            "locked": locked, "exclude": exclude, "observer": self.observer,
+        });
+        self.context.with(|js| {
+            let choose: Function = js.eval(include_str!("../moments.js"))?;
+            let text: String = choose
+                .call((request.to_string(),))
+                .catch(&js)
+                .map_err(|error| anyhow!("reading the flight guide: {error}"))?;
+            Ok(serde_json::from_str(&text)?)
+        })
+    }
+
     pub fn scene(&self, shot: &Shot) -> Result<Scene> {
         self.scene_with_weather(shot, None)
     }
@@ -395,6 +423,51 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_ordinary_flight_draws_each_figure_at_the_guides_frame() -> Result<()> {
+        let world = World::from_tracks(&vec![0; 246348])?;
+        let mut found = std::collections::BTreeSet::new();
+        for start in [165900., 170264., 11000., 38950.] {
+            for locked in [false, true] {
+                let marks = world.spectacle_frames(start, locked, &[], 1200., 30)?;
+                for (name, frame) in marks {
+                    let request = Shot {
+                        locked,
+                        ..shot(None, start, f64::from(frame) / 30.)
+                    };
+                    let scene = world.scene(&request)?;
+                    let kind = match name {
+                        Spectacle::Great => 1,
+                        Spectacle::Plume => 2,
+                        Spectacle::Passage => 3,
+                        Spectacle::Still => 4,
+                        Spectacle::Eclipse => 5,
+                        Spectacle::Inversion => 6,
+                        Spectacle::Leviathan => 7,
+                        Spectacle::Awakening => 8,
+                        Spectacle::Last => {
+                            assert!(!locked && scene.vigil.is_some());
+                            assert_eq!(scene.common["uSilence"], 1);
+                            found.insert(name);
+                            continue;
+                        }
+                    };
+                    assert!(
+                        scene.flocks.iter().any(|band| {
+                            band["uWind"][1] == kind
+                                && band["uBand"][0].as_f64().unwrap().abs() < 0.01667
+                        }),
+                        "{name:?} at {}",
+                        request.time
+                    );
+                    found.insert(name);
+                }
+            }
+        }
+        assert_eq!(found.len(), 9);
+        Ok(())
     }
 
     #[test]

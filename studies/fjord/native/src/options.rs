@@ -179,6 +179,11 @@ pub struct Options {
     pub mark: Option<crate::mark::Mark>,
     #[arg(
         long,
+        help = "With scene, list the scheduled spectacles in the first 20 minutes as JSON"
+    )]
+    pub spectacle_times: bool,
+    #[arg(
+        long,
         requires = "replay",
         conflicts_with_all = ["at", "from_launch", "sample_at", "idle"],
         help = "Steer from launch to the saved time in still, record or watch (opens paused)"
@@ -653,6 +658,10 @@ impl Options {
                 ),
             "--replay requires watch, still, record or scene"
         );
+        ensure!(
+            !self.spectacle_times || (self.task == Task::Scene && self.cue.is_none()),
+            "--spectacle-times needs a scene without a directed cue"
+        );
         if self.task == Task::Scene {
             ensure!(
                 self.at == 0.
@@ -929,6 +938,7 @@ mod tests {
             "--ignore-pointer-motion",
             "--hold-shot",
             "--soft-light",
+            "--spectacle-times",
         ] {
             assert!(
                 info["options"]
@@ -1295,6 +1305,31 @@ mod tests {
         assert!(
             Options::cli()
                 .try_get_matches_from(["fjord", "--desktop-v1", "--from-launch"])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn spectacle_times_never_launch_a_window_or_request_a_private_sky() {
+        let check = |extra: &[&str]| {
+            Options::try_parse_from(["fjord"].into_iter().chain(extra.iter().copied()).chain([
+                "--spectacle-times",
+                "--weather",
+                "mist",
+                "--moment",
+                "165900",
+            ]))
+            .is_ok_and(|o| o.check().is_ok())
+        };
+        assert!(check(&["scene", "--sky", "fjord"]));
+        for task in ["watch", "record", "still", "track", "bench", "inspect"] {
+            assert!(!check(&[task]));
+        }
+        assert!(!check(&["scene", "--cue", "passage"]));
+        assert!(!check(&["scene", "--sky", "local"]));
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--spectacle-times"])
                 .is_err()
         );
     }
