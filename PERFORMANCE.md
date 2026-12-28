@@ -58,6 +58,8 @@ With the [camera fixed at 1080p60](studies/fjord/trial/2026-12-28-fixed/README.m
 
 Test curved and angled layouts with and without bezel compensation. Follow one bird across the boundary at a common timestamp. With calibrated panels its physical size, bearing and speed should be continuous. At different refresh rates allow for the measured presentation-time difference. Check for duplicated birds, missing strips, clipped wings and a jump in exposure. Photograph the joins as well as capturing each rendered view.
 
+The [slow-motion crossing films](studies/fjord/trial/2026-12-28-join/README.md) reconstruct both halves at their reported presentation times. The outward flight’s widest split lasted 0.242 ms of a 19.133 ms overlap. Compare the duration of the full crossing with the worst individual picture.
+
 During the shot, remove and reconnect an output, rotate one, change scale, switch from panorama to independent worlds, mirror and disable an output. Repeat while locking. No old desktop frame may appear. Test host policy with the renderer unavailable.
 
 ## Quality profiles

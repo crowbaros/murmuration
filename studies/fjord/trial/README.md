@@ -419,6 +419,19 @@ At each handoff, `interval_ms` measures how long the centre falls on both panels
 
 Add `--strips` with NumPy and Pillow to check both poses against whole-frame renders. For each direction the 384 × 216 PNG ending in `held` combines the two views as timed. Compare it with `left` and `right`, each drawn at one common instant. The join lies between columns 191 and 192, counting from zero. A still can exaggerate a brief error. Physical scanout and bezel alignment need a separate test.
 
+#### Watch a crossing in slow motion
+
+Use a completed two-panel visit with the same player and pack. Choose a new folder. The [replay](join_motion.py) needs NumPy, FFmpeg with libx264 and ffprobe. It opens no windows and leaves the measurement and any earlier crops alone.
+
+```sh
+python3 return_crossing.py "$PLAYER" "$PACK" "$RUN/outbound" --replay --motion "$RUN/films"
+mpv --pause --start=8 "$RUN/films/right.mp4"
+```
+
+In `right.mp4` the bird crosses to the right. In `left.mp4` it comes back. The centre view joins the pictures held at the two reported times. Each outside view shows the whole strip at the time of the nearer panel. The lower row enlarges the central 64 × 36 pixels sixfold. Step with **,** and **.** around eight seconds to see the widest split.
+
+The [two films](2026-12-28-join/README.md) slow one second to sixteen. The tables keep nanosecond offsets from the beginning of each excerpt. `centre` counts which views would contain the projected centre before occlusion. A missing or duplicated centre can span several pictures. The MP4 keeps every change on either display, rounding each boundary to the nearest microsecond after slowing the film. A screen can still skip a brief pose. Replay stops if a boundary would be lost, the crossing lies too close to the end of the sample or the flight cannot be reconstructed.
+
 #### Try the join on an existing desktop
 
 Use `--current physical` to watch on the **current Wayland desktop** with a trusted player and pack. The command opens a silent fullscreen panorama on all outputs for 30 seconds. A key or deliberate pointer movement ends it early. It sends no input and changes no display settings. Leave the desktop’s lock and sleep timers in place. Choose a new output directory inside a private folder.
@@ -548,7 +561,7 @@ cd "$RUN/Fjord checks"
 
 Move the folder as a unit. `./Check` verifies all the included files with GNU sha256sum and prints the available commands without opening any windows. Trust the source of the copy independently. The destination needs the player’s host libraries and driver, a Wayland compositor with presentation feedback, and Python 3.11 or newer. No Rust, GTK or build checkout is needed there.
 
-Use `./Check visit physical "$RUN/desk"` for a short visit or `./Check crossing physical "$RUN/pair"` to [check a join](#try-the-join-on-an-existing-desktop). Choose `virtual` instead inside a test compositor. Use a new directory outside the kit each time. The kit also supports `./Check replay "$RUN/pair"` after a crossing. Add `--strips` for the three views of each crossing when NumPy and Pillow are available.
+Use `./Check visit physical "$RUN/desk"` for a short visit or `./Check crossing physical "$RUN/pair"` to [check a join](#try-the-join-on-an-existing-desktop). Choose `virtual` instead inside a test compositor. Use a new directory outside the kit each time. The kit also supports `./Check replay "$RUN/pair"` after a crossing. Add `--strips` for the three views of each crossing when NumPy and Pillow are available. Use `./Check replay "$RUN/pair" --motion "$RUN/films"` to [see the crossings in motion](#watch-a-crossing-in-slow-motion).
 
 #### Compare two screen visits
 
