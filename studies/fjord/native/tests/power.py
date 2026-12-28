@@ -161,8 +161,17 @@ def exercise(player, pack, root, env):
         with open_writer(status) as fd:
             fd.write(b"Charging\n")
         wait(lambda: "target_ms=20.83333" in report(), "48 fps did not return")
-        key("space")
-        wait(lambda: "paused=true" in report(), "did not pause")
+        # Statistics arrive only every 60 frames. A refresh can already
+        # be waiting when we see the new rate. Hold that active read
+        # across the pause, then look for a *new* request while paused.
+        with ExitStack() as active:
+            wait(
+                lambda: connect(active, status, b"Charging\n"),
+                "no active read before pause",
+                timeout=12,
+            )
+            key("space")
+            wait(lambda: "paused=true" in report(), "did not pause")
         quiet("paused flight polled the battery")
         key("space")
         wait(lambda: "paused=false" in report(), "did not resume")
@@ -173,11 +182,17 @@ def exercise(player, pack, root, env):
                 "no read after pause",
             )
         wait(
-            lambda: report().count("target_ms=33.33333") >= 2,
+            lambda: "target_ms=33.33333" in report().split("paused=false", 1)[1],
             "missed unplug while paused",
         )
-        screen("off")
         try:
+            with ExitStack() as active:
+                wait(
+                    lambda: connect(active, status, b"Discharging\n"),
+                    "no active read before display sleep",
+                    timeout=12,
+                )
+                screen("off")
             quiet("blanked flight polled the battery")
         finally:
             screen("on")
