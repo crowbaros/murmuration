@@ -15,7 +15,16 @@ These short, silent films were rendered offline. Pick either camera. The files i
 | [The crossing](trial/2026-12-27-crossings/README.md) | [Shore](trial/2026-12-27-crossings/crossing-shore.mp4) | [Flight](trial/2026-12-27-crossings/crossing-moving.mp4) | Follow one gliding bird against the smaller silhouettes. |
 | [The Great Crow](native/evidence/flight/2026-12-19-return/README.md) | [Shore](native/evidence/flight/2026-12-19-return/great-shore.mp4) | [Flight](native/evidence/flight/2026-12-19-return/great.mp4) | When does the bill become legible? Look under the brow in the last second. |
 | [The Passage](native/evidence/flight/2026-12-27-evening/README.md) | [Shore](native/evidence/flight/2026-12-27-evening/evening-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-evening/evening-moving.mp4) | Look past the nearest wings to the light on the water. |
+| [The Last Bird](native/evidence/flight/2026-12-28-guide/README.md) | [Shore](native/evidence/flight/2026-12-28-guide/Shore.mp4) | [Flight](native/evidence/flight/2026-12-28-guide/Moving.mp4) | Look for one cyan feather on the downstroke. |
 | [The Eclipse](native/evidence/flight/2026-12-27-inlet/README.md) | [Shore](native/evidence/flight/2026-12-27-inlet/eclipse-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-inlet/eclipse-moving.mp4) | Can you see individual birds as the light returns? |
+
+## Follow the Witness
+
+The [moving camera](native/evidence/flight/2026-12-28-guide/Moving.mp4) starts close to the Witness. Watch the feet leave the rock. When the bird is gone, hold your gaze there. How long before you notice the birds in the distance?
+
+From the repository root with ffprobe and mpv with Lua support, run `python3 -BS studies/fjord/trial/review_selections.py --last`. Press **P** for the raised wings, then **C** for the same instant over the inlet. **R** starts the thirty seconds again. **Space** plays or pauses. Try **,** and **.** to follow one downstroke.
+
+In [Studio](../../studio/README.md#place-a-moment-in-a-clip), open the [scene at takeoff](native/evidence/flight/2026-12-28-guide/moments/evening-moving-last.json). Press **Ctrl+R** and choose **Place → Middle** for a twelve-second clip. For the other figures, try the [seventeen scenes](native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) from ordinary flight.
 
 ## Come back after a storm
 
@@ -51,7 +60,7 @@ For a direct comparison, the [four uncut recordings](trial/README.md#watch-twent
 
 ## Take a viewing home
 
-With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme or `./Review evening` for the uncut films. Press **?** to see the keys.
+With the full recordings, [keep the films and Studio in one folder](trial/README.md#keep-the-films-and-studio-together). Run `./Review` for the first programme, `./Review last` for the takeoff or `./Review evening` for the uncut films. Press **?** to see the keys.
 
 To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Use `,` and `.` to step through the turn. You can go back up to a second, including the frames just before the cut. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
 

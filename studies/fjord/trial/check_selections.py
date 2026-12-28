@@ -6,7 +6,7 @@ from pathlib import Path
 
 from check_viewer import launch, test_editor
 from long_visit import FPS
-from selections import HERE, RETURNS, SAMPLES, programme
+from selections import HERE, included_films, programme
 
 
 def originals(folder, films):
@@ -27,19 +27,23 @@ def originals(folder, films):
     return expected
 
 
-def compare(folder, light, weather=False):
+def compare(folder, light, weather=False, last=False):
     command = [sys.executable, "-BS", HERE / "review_selections.py"]
     if light:
         command.append("--light")
     if weather:
         command.append("--weather")
+    if last:
+        command.append("--last")
     if folder:
         folder = folder.absolute()
         command.append(folder)
         scenes = folder / "scenes"
     else:
-        scenes = RETURNS if weather else SAMPLES
-    _, selection = programme(light=light, weather=weather, excerpts=not folder)
+        scenes = included_films(last=last, weather=weather)
+    _, selection = programme(
+        light=light, weather=weather, last=last, excerpts=not folder
+    )
     films = list(selection)
     folder = folder or scenes
     expected = originals(folder, films)
@@ -64,7 +68,28 @@ def compare(folder, light, weather=False):
             expect(scenes / f"{cut.opening.name}.json", kind, mark)
             assert player.get("pause")
 
-        if light:
+        if last:
+            player.wait_binding("p", "picture")
+            for film, other in zip(films, reversed(films), strict=True):
+                check(film, 0, "Ctrl+r")
+                press("p")
+                check(film, 180, "Ctrl+r")
+                press("c")
+                check(other, 180, "Ctrl+t")
+                press("c")
+                check(film, 180, "Ctrl+t")
+                press(",")
+                check(film, 179, "ENTER")
+                press(".")
+                press(".")
+                check(film, 181, "Ctrl+s")
+                player.send("seek", 899 / FPS, "absolute+exact", restart=True)
+                press(".")
+                check(film, 899, "Ctrl+t")
+                press("c")
+                check(other, 899, "ENTER")
+                press("r")
+        elif light:
             # Visit all eight tracks, changing only one choice at a time.
             route = (
                 ("c", 1),
@@ -122,12 +147,12 @@ def compare(folder, light, weather=False):
                         check(film, (part + 1) * length - 1, "ENTER")
                         check(film, (part + 1) * length - 1, "Ctrl+t")
                     press("c")
-            last = length * len(shore.cuts) - 1
-            player.send("seek", last / FPS, "absolute+exact", restart=True)
+            end = length * len(shore.cuts) - 1
+            player.send("seek", end / FPS, "absolute+exact", restart=True)
             press(".")
             press("c")
-            check(moving, last, "ENTER")
-            check(moving, last, "Ctrl+t")
+            check(moving, end, "ENTER")
+            check(moving, end, "Ctrl+t")
 
         player.send("seek", 0, "absolute+exact", restart=True)
         player.send("keypress", "SPACE")
@@ -144,7 +169,8 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--light", action="store_true")
     group.add_argument("--weather", action="store_true")
+    group.add_argument("--last", action="store_true")
     args = parser.parse_args()
-    if not args.folder and not (args.light or args.weather):
-        parser.error("Choose a Ten flights folder or use --light or --weather")
-    compare(args.folder, args.light, args.weather)
+    if not args.folder and not (args.light or args.weather or args.last):
+        parser.error("Choose a Ten flights folder or use --light, --weather or --last")
+    compare(**vars(args))

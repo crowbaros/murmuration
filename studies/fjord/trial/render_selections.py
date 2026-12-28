@@ -74,6 +74,14 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+def pins(folder, files):
+    return "".join(
+        f"{digest(path)}  {path.relative_to(folder)}\n"
+        for path in sorted(files)
+        if path.is_file()
+    )
+
+
 def render(player, pack, folder, *, light=False, weather=False):
     folder = folder.absolute()
     folder.mkdir(mode=0o700)
@@ -104,12 +112,7 @@ Scene                              Start    Picture (minutes:seconds:frames)
             for cut in film.cuts:
                 credits += cut.times() + "\n"
         (folder / "Credits.txt").write_text(credits)
-        pins = [
-            f"{digest(path)}  {path.relative_to(folder)}\n"
-            for path in sorted(folder.rglob("*"))
-            if path.is_file()
-        ]
-        (folder / "SHA256SUMS").write_text("".join(pins))
+        (folder / "SHA256SUMS").write_text(pins(folder, folder.rglob("*")))
     except BaseException:
         shutil.rmtree(folder)
         raise

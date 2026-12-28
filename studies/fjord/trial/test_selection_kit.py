@@ -168,6 +168,56 @@ class SelectionKit(unittest.TestCase):
         (home / "evening/SHA256SUMS").write_text("")
         self.assertNotEqual(run("evening").returncode, 0)
 
+    def last_inputs(self):
+        inputs = []
+        for name in ("Moving", "Shore"):
+            take = self.root / name
+            take.mkdir()
+            inputs.append(take)
+            source = SAMPLES.parent / "2026-12-28-guide" / f"{name}.json"
+            shutil.copyfile(source, take / source.name)
+            (take / "original.mp4").write_text(name)
+            (take / "SHA256SUMS").write_text(kit.pins(take, take.iterdir()))
+            (take / "frames.csv").write_text("local comparison")
+        return inputs
+
+    def test_two_marks_travel_with_the_last_bird_without_the_working_files(self):
+        inputs = self.last_inputs()
+        with patch.object(kit, "check_scene") as scenes, patch.object(Film, "check"):
+            with self.assertRaisesRegex(ValueError, "regular"):
+                self.build(last=inputs[::-1])
+            self.assertFalse(self.output.exists())
+            self.build(last=inputs)
+        self.assertEqual(scenes.call_count, 2)
+        folder = self.output / "last"
+        for name in ("Moving", "Shore"):
+            self.assertEqual((folder / f"{name}.mp4").read_text(), name)
+            self.assertTrue((folder / "scenes" / f"{name}.json").is_file())
+        self.assertFalse(list(self.output.rglob("frames.csv")))
+        self.assertIn("13:36:10", (self.output / "Read me.txt").read_text())
+        (folder / "Shore.mp4").write_text("changed")
+        result = subprocess.run(
+            [self.output / "Review"],
+            check=False,
+            env={"PATH": os.defpath},
+            capture_output=True,
+            timeout=5,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Shore.mp4", result.stdout)
+
+    def test_swapping_only_the_films_is_detected_before_staging(self):
+        inputs = self.last_inputs()
+        for take, wrong in zip(inputs, reversed(inputs), strict=True):
+            (take / "original.mp4").write_text(wrong.name)
+        with (
+            patch.object(kit, "check_scene"),
+            patch.object(Film, "check"),
+            self.assertRaisesRegex(ValueError, "changed for Moving"),
+        ):
+            self.build(last=inputs)
+        self.assertFalse(self.output.exists())
+
     def test_evening_only_checks_the_viewer_and_the_film(self):
         with patch.object(kit, "check_scene"), patch.object(kit, "verify_file"):
             self.build(evening=self.evening)

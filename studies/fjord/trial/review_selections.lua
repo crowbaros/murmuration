@@ -112,8 +112,10 @@ mp.register_event('file-loaded', function()
     end
     local bind = mp.add_forced_key_binding
     local keys = 'Space plays  ·  C camera  ·  I scene time  ·  , . step  ·  Q quit'
-    if count == 1 then
+    if plan.light then
         keys = keys .. '\nE Eclipse  ·  P Passage  ·  L lighting  ·  A illustration'
+    elseif count == 1 then
+        keys = keys .. '\nP pause at takeoff  ·  R restart'
     else
         keys = keys .. '\nNumbers choose a chapter  ·  R restart  ·  P illustration'
         if plan.weather then keys = keys .. '\nW weather in chapters 1 to 3' end
@@ -128,13 +130,15 @@ mp.register_event('file-loaded', function()
     bind('r', 'restart', chapter(0))
     bind('.', 'forward', step(1), {repeatable = true})
     bind(',', 'back', step(-1), {repeatable = true})
-    if count == 1 then
+    if plan.light then
         bind('a', 'artwork', picture)
         bind('e', 'eclipse', switch('e'))
         bind('p', 'passage', switch('p'))
         bind('l', 'light', switch('l'))
     else
         bind('p', 'picture', picture)
+    end
+    if count > 1 then
         bind('PGUP', 'previous', chapter(-1))
         bind('PGDWN', 'next', chapter(1))
         for i = 1, count do

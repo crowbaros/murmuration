@@ -57,6 +57,42 @@ class SelectionsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match"):
                 shore.cuts[0].check_scene(RETURNS / f"{wrong}.json")
 
+    def test_the_last_bird_picks_a_frame_in_the_flight_from_either_camera(self):
+        with self.assertRaisesRegex(ValueError, "one comparison"):
+            programme(weather=True, last=True)
+        title, full = programme(last=True)
+        self.assertEqual(title, "The Last Bird")
+        _, clips = programme(last=True, excerpts=True)
+        folder = RETURNS.parent / "2026-12-28-guide"
+        for name, film, small in zip(("Moving", "Shore"), full, clips, strict=True):
+            self.assertEqual(film.name, name)
+            self.assertEqual(film.size, (1920, 1080))
+            self.assertEqual(film.seconds, 30)
+            self.assertEqual(small.size, (960, 540))
+            self.assertEqual(film.cuts, small.cuts)
+            (cut,) = film.cuts
+            self.assertEqual(cut.first, 24310)
+            self.assertEqual(cut.picture, 180)
+            self.assertEqual(cut.opening.scene.fixed, name == "Shore")
+            self.assertEqual(cut.opening.scene.mark, "13:30:10")
+            cut.check_scene(folder / f"{name}.json")
+            if shutil.which("ffprobe"):
+                small.check(folder / f"{name}.mp4")
+        with patch("os.execvpe") as start, patch.object(Film, "check"):
+            editor = Path(sys.executable)
+            review_selections.launch(last=True, studio=editor)
+            _, args, env = start.call_args.args
+            self.assertEqual(args[-1], str(folder / "Moving.mp4"))
+            plan = json.loads(env["MURMURATION_EDIT"])
+            self.assertEqual((plan["length"], plan["count"]), (900, 1))
+            self.assertFalse(plan["light"])
+            for name, other in [("Moving", "Shore"), ("Shore", "Moving")]:
+                view = plan["views"][name]
+                self.assertEqual(view["switches"], {"c": other})
+                (cut,) = view["cuts"]
+                self.assertEqual(cut["first"] + cut["picture"], 24490)
+                self.assertEqual(Path(cut["scene"]), folder / f"{name}.json")
+
     def test_weather_key_visits_only_matching_chapters(self):
         with self.assertRaisesRegex(ValueError, "one comparison"):
             programme(light=True, weather=True)

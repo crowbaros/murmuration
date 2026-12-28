@@ -8,7 +8,9 @@ A dark ribbon lifts off the far shore. It folds in on itself, turns silver at th
 
 Murmuration is a generative screensaver and standalone experience in development for Linux and Wayland. The first world is a northern fjord. It should be beautiful on a quiet evening when nothing impossible happens.
 
-**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs eight short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
+**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs nine short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
+
+[Watch the Witness leave the rock](studies/fjord/native/evidence/flight/2026-12-28-guide/Moving.mp4). Six seconds in, the wings open. [From shore](studies/fjord/native/evidence/flight/2026-12-28-guide/Shore.mp4), follow the same half minute across the Moon. Open [The Last Bird and eight other turns](studies/fjord/native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) in Studio to keep a particular wingbeat.
 
 Return to the same light [before, during and after a storm](studies/fjord/native/evidence/flight/2026-12-28-rain/README.md). [Follow the flock](studies/fjord/native/evidence/flight/2026-12-28-rain/Moving.mp4) as it changes shore or [hold the camera still](studies/fjord/native/evidence/flight/2026-12-28-rain/Shore.mp4). In Studio, choose **Ctrl+E → Weather → After rain**. Open [Time away](studio/README.md#return-after-rain) to find the break in the clouds. Press **Ctrl+T** to [join the flight](studio/README.md#watch-from-a-picture) at the illustrated moment. Choose **Save scene…** to [share the time](studio/README.md#share-an-opening) or **Open paused** to see it live. Tap `,` to go back one frame or `.` to go forward. Press **Space** to fly on. Pause again when a bird turns and tap `,` to go back through the last second. Press **F12** to bring the picture back to Studio. Open the [time beside the picture](studio/README.md#use-the-time-of-a-picture) to save that wingbeat or start a clip there.
 

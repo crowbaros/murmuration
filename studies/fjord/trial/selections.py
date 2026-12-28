@@ -9,6 +9,7 @@ from long_visit import FPS, SIZE, probe_file, verify_timeline
 HERE = Path(__file__).resolve().parent
 SAMPLES = HERE.parent / "native/evidence/flight/2026-12-28-softer"
 RETURNS = HERE.parent / "native/evidence/flight/2026-12-28-rain"
+DEPARTURE = HERE.parent / "native/evidence/flight/2026-12-28-guide"
 sys.path.insert(0, str(HERE.parents[2] / "studio"))
 from openings import FIGURES, GALLERY, WEATHER, Opening
 from render_openings import write_scene
@@ -130,15 +131,38 @@ def after_rain(*, excerpts=False):
             yield Film(camera.title(), tuple(cuts), 24)
 
 
-def programme(*, light=False, weather=False, excerpts=False):
-    if light and weather:
+def last_bird(*, excerpts=False):
+    """Thirty seconds from a mark in Long evening, including the quiet after takeoff."""
+    first = 24310
+    for camera in ("Moving", "Shore"):
+        locked = camera == "Shore"
+        title = "Across the inlet" if locked else "The Last Bird"
+        scene = replace(
+            EVENING, fixed=locked, mark=capture_text(first / FPS, frames=True)
+        )
+        opening = Opening(title, "Long evening", camera, 24490 / FPS, scene)
+        yield Film(camera, (Cut(opening, first),), 30, (960, 540) if excerpts else SIZE)
+
+
+def included_films(*, last, weather):
+    if last:
+        return DEPARTURE
+    return RETURNS if weather else SAMPLES
+
+
+def programme(*, light=False, weather=False, last=False, excerpts=False):
+    if sum((light, weather, last)) > 1:
         raise ValueError("Choose one comparison")
+    if last:
+        return "The Last Bird", last_bird(excerpts=excerpts)
     if weather:
         return "After rain", after_rain(excerpts=excerpts)
     if light:
         return "Light through the flock", lighting(excerpts=excerpts)
     if excerpts:
-        raise ValueError("Choose a Ten flights folder or use --light or --weather")
+        raise ValueError(
+            "Choose a Ten flights folder or use --light, --weather or --last"
+        )
     return "Ten flights", ten_flights()
 
 

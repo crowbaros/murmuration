@@ -6,8 +6,8 @@ import subprocess
 from pathlib import Path
 
 from long_visit import direction, verify_file
-from render_selections import digest
-from selections import HERE, programme
+from render_selections import pins
+from selections import HERE, last_bird, programme
 
 GUIDES = {
     "weather": """After rain · 2:24
@@ -31,6 +31,11 @@ Try S, C and G from the start for The Passage. G or Shift+G pauses
 at the next or previous spectacle time in all four films. Only the
 moving view with spectacles visits the rock at 13:36:10.
 Press Ctrl+T then Ctrl+G in Studio for this camera’s list.""",
+    "last": """The Last Bird · 0:30
+Press P for the raised wing at 13:36:10 or R to start again.
+Press C to see the same instant above the water. Only the moving
+camera visits the rock. Try Ctrl+R and Place → Middle for a
+twelve-second clip with the wingbeat six seconds in.""",
 }
 
 HELP = """The Fjord
@@ -83,6 +88,19 @@ OpenAI GPT-6.3-astra in Codex directed the original comparison.
 https://github.com/crowbaros/murmuration/tree/main/studies/fjord/native/evidence/flight/2026-12-27-evening
 """
 
+LAST = """The Fjord — The Last Bird, Murmuration contributors
+Original art under CC BY 4.0 where rights exist.
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/crowbaros/murmuration
+https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits
+
+Two silent offline Vulkan recordings from the same mark in Long
+evening. OpenAI GPT-6.3-astra in Codex selected the scene time and
+both cameras. Made with render_approach.py, FFmpeg and libx264.
+See ../Studio/player/Fjord.json for asset sources and credits.
+https://github.com/crowbaros/murmuration/tree/main/studies/fjord/native/evidence/flight/2026-12-28-guide
+"""
+
 START = r"""#!/bin/sh
 set -eu
 base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
@@ -100,19 +118,22 @@ tools="$base/Tools/studies/fjord/trial"
 studio="$base/Studio/Studio"
 case "$choice" in
   evening) exec sh "$tools/review_visit" "$base/evening" --studio "$studio" ;;
-  weather|light) set -- "--$choice" ;;
+  weather|light|last) set -- "--$choice" ;;
   ten) set -- ;;
 esac
 exec python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio"
 """
 
 
-def pins(folder, files):
-    return "".join(
-        f"{digest(path)}  {path.relative_to(folder)}\n"
-        for path in sorted(files)
-        if path.is_file()
-    )
+def compare_pins(source, expected, title):
+    ledger = source / "SHA256SUMS"
+    if (
+        ledger.is_symlink()
+        or not ledger.is_file()
+        or ledger.stat().st_size != len(expected)
+        or ledger.read_bytes() != expected.encode()
+    ):
+        raise ValueError(f"Recordings or credits changed for {title}")
 
 
 def copy(source, target, name):
@@ -145,6 +166,22 @@ def add_evening(source, folder, player):
     (folder / "SHA256SUMS").write_text(pins(folder, folder.iterdir()))
 
 
+def add_last(sources, folder, player):
+    (folder / "scenes").mkdir()
+    for film, source in zip(last_bird(), sources, strict=True):
+        (cut,) = film.cuts
+        scene = copy(source, folder, film.name + ".json")
+        movie = copy(source, folder, "original.mp4")
+        compare_pins(source, pins(folder, [scene, movie]), film.name)
+        cut.check_scene(scene)
+        check_scene(player, scene, cut.opening.scene.opening())
+        film.check(movie)
+        scene.rename(folder / "scenes" / scene.name)
+        movie.rename(folder / f"{film.name}.mp4")
+    (folder / "Credits.txt").write_text(LAST)
+    (folder / "SHA256SUMS").write_text(pins(folder, folder.rglob("*")))
+
+
 def add_selection(key, source, folder, player):
     title, films = programme(light=key == "light", weather=key == "weather")
     (folder / "scenes").mkdir()
@@ -162,14 +199,7 @@ def add_selection(key, source, folder, player):
             copy(source, folder, f"pictures/{name}.png")
         film.check(copy(source, folder, f"{film.name}.mp4"))
     expected = pins(folder, folder.rglob("*"))
-    ledger = source / "SHA256SUMS"
-    if (
-        ledger.is_symlink()
-        or not ledger.is_file()
-        or ledger.stat().st_size != len(expected)
-        or ledger.read_bytes() != expected.encode()
-    ):
-        raise ValueError(f"Recordings or credits changed for {title}")
+    compare_pins(source, expected, title)
     (folder / "SHA256SUMS").write_text(expected)
 
 
@@ -236,6 +266,8 @@ def build(record, player, pack, output, **sources):
             native = studio / "player/fjord"
             if key == "evening":
                 add_evening(sources[key], folder, native)
+            elif key == "last":
+                add_last(sources[key], folder, native)
             else:
                 add_selection(key, sources[key], folder, native)
             common.append(folder / "SHA256SUMS")
@@ -253,7 +285,10 @@ if __name__ == "__main__":
     parser.add_argument("pack", type=Path)
     parser.add_argument("output", type=Path, help="new folder in private storage")
     for name, guide in GUIDES.items():
-        parser.add_argument(f"--{name}", type=Path, help=guide.splitlines()[0])
+        options = {"nargs": 2, "metavar": ("MOVING", "SHORE")} if name == "last" else {}
+        parser.add_argument(
+            f"--{name}", type=Path, help=guide.splitlines()[0], **options
+        )
     try:
         build(**vars(parser.parse_args()))
     except (OSError, ValueError, subprocess.SubprocessError) as problem:

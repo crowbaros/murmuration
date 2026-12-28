@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from long_visit import FPS
-from selections import HERE, RETURNS, SAMPLES, programme
+from selections import HERE, included_films, programme
 
 
 def view(film, scenes, light):
@@ -43,10 +43,13 @@ def view(film, scenes, light):
     return {"cuts": cuts, "label": label, "switches": switches}
 
 
-def launch(folder=None, *, light=False, weather=False, studio=None):
+def launch(folder=None, *, light=False, weather=False, last=False, studio=None):
     excerpts = folder is None
-    title, selection = programme(light=light, weather=weather, excerpts=excerpts)
-    folder = (folder or (RETURNS if weather else SAMPLES)).absolute()
+    title, selection = programme(
+        light=light, weather=weather, last=last, excerpts=excerpts
+    )
+    included = included_films(last=last, weather=weather)
+    folder = (folder or included).absolute()
     scenes = None
     if studio:
         if not studio.is_file() or not os.access(studio, os.X_OK):
@@ -69,6 +72,7 @@ def launch(folder=None, *, light=False, weather=False, studio=None):
         "fps": FPS,
         "length": first.seconds * FPS,
         "count": len(first.cuts),
+        "light": light,
     }
     if studio:
         plan["studio"] = str(studio.absolute())
@@ -100,7 +104,7 @@ def launch(folder=None, *, light=False, weather=False, studio=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "folder", type=Path, nargs="?", help="Recordings made with render_selections.py"
+        "folder", type=Path, nargs="?", help="Full recordings for one programme"
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
@@ -113,9 +117,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Compare visits before, during and after rain. Omit the folder for excerpts.",
     )
+    group.add_argument(
+        "--last",
+        action="store_true",
+        help="Watch The Last Bird. Omit the folder to use the included films.",
+    )
     parser.add_argument("--studio", type=Path, help="Trusted Studio launcher")
     args = parser.parse_args()
     try:
-        launch(args.folder, light=args.light, weather=args.weather, studio=args.studio)
+        launch(**vars(args))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))

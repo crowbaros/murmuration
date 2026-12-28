@@ -11,6 +11,7 @@ from pathlib import Path
 
 from check_guide import EVENING, TAKES, Scene, capture_time, flight_frames
 from long_visit import FPS, SIZE, probe_file, verify_timeline
+from render_selections import pins
 from replay_pixels import differences, recording
 
 SECONDS = 30
@@ -159,6 +160,8 @@ def cut(native, folder, camera, *, continuous):
             folder, camera, saved, flight, marks, first, continuous=continuous
         )
         encode(saved, folder, camera)
+    # Bind the full film to its camera before anyone moves the two recordings.
+    (folder / "SHA256SUMS").write_text(pins(folder, (opening, folder / "original.mp4")))
     print(f"{camera} at {start} · {mismatch} of {COUNT} frames differed")
     return int(bool(mismatch))
 
