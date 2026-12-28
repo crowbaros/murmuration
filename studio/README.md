@@ -6,7 +6,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [snapshot.py](snapshot.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.py), [snapshot.py](snapshot.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio opens the [keyboard guide](#find-a-key). Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
@@ -47,6 +47,16 @@ For [The Eclipse](../studies/fjord/native/evidence/flight/2026-12-27-inlet/READM
 The illustration shows the original direction at the time printed below its title. Your own comfort choices still apply when you browse. For example, turning on **Fixed camera** keeps the camera still in every opening. Switching from June morning to Squall alone leaves the camera free to follow the bird. Sound, display, quality and Start paused stay as you set them.
 
 **Save still** and **Frame** start at the illustrated time. **Record clip** starts up to six seconds earlier in the default twelve-second clip, allowing for the speed you chose. Edit the timing before saving. The pictures are illustrations of the original settings. Changes to the camera, pace, light or spectacles can change the view.
+
+## Keep comfort settings
+
+Set the motion, camera, spectacles and light the way you like them. Open **Scene → Comfort defaults** or press **Ctrl+,**. Check the summary and choose **Save**. The next time you open Studio, these settings apply before you open a scene. Try **Fixed camera**, **50%** speed and [softer light changes](#limit-highlights).
+
+Studio remembers the motion and speed limits, fixed camera switch, spectacle filter, whether spectacles are off, Dim light, highlight limit and softer light choice. A directed spectacle starts as **Occasional** next time. Gentle keeps your Standard speed, camera and spectacle choices underneath its own limits. A [shared scene](#share-an-opening) can impose stricter limits for this window.
+
+Only **Save** in this dialog updates the defaults. Change the controls and save again to replace them. **Forget saved defaults** removes the file and leaves the current window alone. If Studio can’t read the file, choose **Review** in the warning before watching. You can forget a damaged file or save fresh defaults to replace it.
+
+The private file is `$XDG_CONFIG_HOME/murmuration/studio-comfort.json`, usually `~/.config/murmuration/studio-comfort.json`. It leaves out the scene, date, location, weather, camera framing, screens, sound and desktop settings. Sound still starts off. These defaults belong to Studio alone.
 
 ## Slow the flight
 

@@ -37,6 +37,8 @@ Season to Summer to see the same sunset on a greener shore.
 Press Ctrl+K to choose which of the nine spectacles can appear.
 For gentler changes in the sky, choose Limit beside Dim light and
 turn on Soften light changes. Try The Eclipse or The Passage.
+Use Scene → Comfort defaults to save motion, light and spectacle
+choices locally for future Studio windows. Sound still starts off.
 Esc returns from the flight.
 During Watch, F12 brings back a picture to save or discard. Press Space
 first to pause. Zoom with Page Up or Page Down, move with Shift and
@@ -98,6 +100,7 @@ def add_studio(output):
     studio.mkdir()
     for name in (
         "murmuration-studio",
+        "comfort.py",
         "scene.py",
         "snapshot.py",
         "shortcuts.py",

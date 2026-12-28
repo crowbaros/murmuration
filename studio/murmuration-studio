@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 
+import comfort
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -240,6 +241,81 @@ def percentage_scale(title, minimum=0):
     keys.connect("key-pressed", accept)
     scale.add_controller(keys)
     return scale
+
+
+class ComfortDialog(Adw.Dialog):
+    """Show what a new window would start with before writing anything."""
+
+    def __init__(self, choices, commit):
+        super().__init__(title="Comfort", content_width=390)
+        try:
+            saved = comfort.load()
+            can_forget = saved is not None
+            note = (
+                "New Studio windows already use these settings."
+                if saved == choices
+                else "Use these settings next time you open Studio."
+            )
+        except ValueError:
+            saved = None
+            can_forget = True
+            note = "Studio couldn’t read your defaults. Replace or forget them."
+        except OSError:
+            saved = None
+            can_forget = False
+            note = "Studio couldn’t read your defaults. Check your configuration folder."
+        dialog = self.weak_ref()
+        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        self.cancel = Gtk.Button(label="Close" if saved == choices else "Cancel")
+        self.cancel.connect("clicked", lambda *_: dialog().close())
+        header.pack_start(self.cancel)
+        self.save = Gtk.Button(
+            label="Save", css_classes=["suggested-action"], sensitive=saved != choices
+        )
+
+        def finish(_, value):
+            dialog().close()
+            commit(value)
+
+        self.save.connect("clicked", finish, choices)
+        header.pack_end(self.save)
+        body = column(12)
+        body.set_margin_top(8)
+        body.set_margin_bottom(16)
+        body.append(Gtk.Label(label=note, wrap=True, xalign=0))
+        pace = "Gentle" if choices.gentle else "Standard"
+        speed = flight_speed(choices.speed, choices.gentle)
+        camera = "Fixed camera" if choices.fixed or choices.gentle else "Moving camera"
+        events = "None" if choices.natural else "Occasional"
+        if choices.gentle:
+            events = "Off in Gentle"
+        if choices.exclude:
+            events += f" · {len(choices.exclude)} skipped"
+        light = ["Dim" if choices.dim else "Normal", f"Highlights up to {choices.highlights}%"]
+        if choices.soft_light:
+            light.append("Softer changes")
+        group(
+            body,
+            "",
+            Adw.ActionRow(title="Motion", subtitle=f"{pace} · {speed}% · {camera}"),
+            Adw.ActionRow(title="Spectacles", subtitle=events),
+            Adw.ActionRow(title="Light", subtitle=" · ".join(light)),
+        )
+        self.forget = Gtk.Button(label="Forget saved defaults", visible=can_forget)
+        self.forget.set_tooltip_text("Keep this window as it is and remove saved defaults")
+        self.forget.connect("clicked", finish, None)
+        body.append(self.forget)
+        view = Adw.ToolbarView()
+        view.add_top_bar(header)
+        view.set_content(
+            Gtk.ScrolledWindow(
+                child=inset(body),
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+                propagate_natural_height=True,
+            )
+        )
+        self.set_child(view)
+        self.set_focus(self.cancel if saved == choices else self.save)
 
 
 class SpeedDialog(Adw.AlertDialog):
@@ -570,6 +646,7 @@ class Studio(Adw.ApplicationWindow):
         files.append("Open scene…", "win.open")
         files.append("Save scene…", "win.share")
         help_menu = Gio.Menu()
+        help_menu.append("Comfort defaults…", "win.comfort")
         help_menu.append("Keyboard shortcuts", "win.keys")
         files.append_section(None, help_menu)
         header.pack_start(Gtk.MenuButton(label="Scene", menu_model=files))
@@ -799,11 +876,72 @@ class Studio(Adw.ApplicationWindow):
         self.add_action_key("frame", "<Control>f", self.frame)
         self.add_action_key("open", "<Control>o", self.open_scene)
         self.add_action_key("share", "<Control><Shift>s", self.save_scene)
+        self.add_action_key("comfort", "<Control>comma", self.edit_comfort)
         self.add_action_key("keys", "F1", self.shortcuts)
         self.add_action_key("close", "<Control>q", self.close)
         self.connect("close-request", self.on_close)
         self.connect("unrealize", weak_callback(self.release_shot))
+        self.restore_comfort()
         watch.grab_focus()
+
+    def restore_comfort(self):
+        self.comfort_error = None
+        try:
+            saved = comfort.load()
+        except (ValueError, OSError):
+            self.comfort_error = Adw.Toast(
+                custom_title=Gtk.Label(
+                    label="Couldn’t load comfort settings", wrap=True, max_width_chars=16
+                ),
+                button_label="Review",
+                action_name="win.comfort",
+                timeout=0,
+            )
+            self.overlay.add_toast(self.comfort_error)
+            return
+        if saved:
+            self.exclude = saved.exclude
+            self.update_spectacles("None" if saved.natural else "Occasional")
+            self.fixed.set_active(saved.fixed)
+            self.dim.set_active(saved.dim)
+            self.set_highlights(saved.highlights, soft_light=saved.soft_light)
+            self.set_speed(saved.speed)
+            # Gentle temporarily overrides the camera and spectacles.
+            self.pace.set_selected(int(saved.gentle))
+
+    def edit_comfort(self):
+        gentle = self.pace.get_selected() == 1
+        events, fixed = self.standard_direction()
+        choices = comfort.Comfort(
+            gentle=gentle,
+            speed=self.speed,
+            fixed=fixed,
+            natural=events == "None",
+            exclude=self.exclude,
+            dim=self.dim.get_active(),
+            highlights=self.highlights,
+            soft_light=self.soft_light,
+        )
+
+        def commit(defaults):
+            try:
+                if defaults:
+                    comfort.save(defaults)
+                    title = "Comfort defaults saved"
+                else:
+                    comfort.forget()
+                    title = "Comfort defaults removed"
+            except OSError:
+                self.message(
+                    "Could not change comfort defaults", "Check your Studio configuration folder."
+                )
+                return
+            if self.comfort_error:
+                self.comfort_error.dismiss()
+                self.comfort_error = None
+            self.overlay.add_toast(Adw.Toast(title=title))
+
+        ComfortDialog(choices, commit).present(self)
 
     def on_close(self, *_):
         dialog = self.get_visible_dialog()
@@ -1118,6 +1256,11 @@ class Studio(Adw.ApplicationWindow):
             )[self.quality.get_selected()]
         )
 
+    def standard_direction(self):
+        if self.pace.get_selected() == 1:
+            return self.previous
+        return choice(self.spectacles), self.fixed.get_active()
+
     def change_pace(self, *_):
         gentle = self.pace.get_selected() == 1
         if gentle:
@@ -1226,13 +1369,14 @@ class Studio(Adw.ApplicationWindow):
         if opening and self.opening:
             keep_fixed, keep_natural = self.keep_fixed, self.keep_natural
         else:
-            keep_fixed = self.fixed.get_active()
-            keep_natural = choice(self.spectacles) == "None"
+            events, keep_fixed = self.standard_direction()
+            keep_natural = events == "None"
         gentle = self.pace.get_selected() == 1 or scene.gentle
-        fixed = keep_fixed or scene.fixed or gentle
+        fixed = keep_fixed or scene.fixed
         dim = self.dim.get_active() or scene.dim
-        natural = gentle or keep_natural
-        spectacle = "None" if natural else scene.spectacles
+        spectacle = "None" if keep_natural else scene.spectacles
+        # Restore Standard first. Gentle can then override these controls
+        # for playback without changing the next Standard flight.
         self.pace.set_selected(0)
         self.exclude |= scene.exclude
         self.seed.set_value(scene.seed)
@@ -1257,7 +1401,7 @@ class Studio(Adw.ApplicationWindow):
         self.pace.set_selected(int(gentle))
         kept = (
             gentle,
-            fixed,
+            self.fixed.get_active(),
             dim,
             choice(self.spectacles),
             self.highlights,

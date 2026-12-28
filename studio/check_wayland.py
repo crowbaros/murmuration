@@ -592,7 +592,7 @@ def shortcut_controls(app, studio, options, until):
             assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
         assert "The Passage · skipped" in text and "The Stillness" in text
         assert guide.pages.get_visible_child_name() == "Studio"
-        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I"} <= set(
+        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I", "Ctrl+,"} <= set(
             labels(guide.pages.get_visible_child())
         )
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
@@ -835,6 +835,7 @@ def release_controls(window, until):
     original = window.scene()
     for action, children in (
         (window.edit_calendar, lambda d: (d.date, d.latitude, d.longitude)),
+        (window.edit_comfort, lambda d: (d.forget, d.save, d.cancel)),
         (
             window.edit_highlights,
             lambda d: (d.example, d.scale, d.soften, d.picture, d.picture.get_paintable()),
@@ -1562,6 +1563,151 @@ def timer_controls(window, studio, until):
     window.audio.set_active(False)
     assert window.scene() == original
     print("Ctrl+I plays a silent idle preview and leaves the next Watch unchanged")
+
+
+def comfort_controls(app, studio, options, root, until):
+    """Restore before opening a scene and never save a scene as a preference."""
+    import comfort
+    from openings import FIGURES, SCENES
+    from scene import Scene
+
+    path = comfort.location()
+    assert path.is_relative_to(root) and not path.exists()
+
+    def start():
+        window = studio["Studio"](app, options)
+        window.present()
+        until(lambda: window.is_active() and window.get_width() > 0)
+        return window
+
+    def choose(button, *, saved, changed=True):
+        window.lookup_action("comfort").activate(None)
+        settings = window.get_visible_dialog()
+        until(lambda: settings.get_width() > 0)
+        assert settings.forget.get_visible() == saved
+        assert settings.save.get_sensitive() == changed
+        getattr(settings, button).emit("clicked")
+        until(lambda: settings != window.get_visible_dialog())
+
+    window = start()
+    try:
+        window.apply_opening(SCENES[1].scene)
+        window.location = (63.1, -4.2)
+        window.audio.set_active(True)
+        window.quality.set_selected(2)
+        window.display_mode.set_selected(2)
+        window.show_on = ("test",)
+        window.paused.set_active(True)
+        window.set_speed(53)
+        window.dim.set_active(True)
+        window.set_highlights(68, soft_light=True)
+        window.exclude = frozenset({"eclipse", "great"})
+        window.update_spectacles("Occasional")
+        window.pace.set_selected(1)
+        before = window.scene()
+        choose("cancel", saved=False)
+        assert not path.exists() and window.scene() == before
+        choose("save", saved=False)
+        assert window.scene() == before
+        assert comfort.load() == comfort.Comfort(
+            speed=53, gentle=True, dim=True, highlights=68, soft_light=True, exclude=window.exclude
+        )
+        saved = path.read_bytes()
+        window.destroy()
+        window = start()
+        current = Scene(
+            speed=53,
+            gentle=True,
+            fixed=True,
+            spectacles="None",
+            exclude=before.exclude,
+            dim=True,
+            highlights=68,
+            soft_light=True,
+        )
+        assert window.scene() == current
+        choose("cancel", saved=True, changed=False)
+        # A gallery visit during Gentle must not turn its temporary
+        # restrictions into permanent Standard defaults.
+        window.apply_opening(SCENES[-1].scene, SCENES[-1])
+        assert window.scene().fixed and window.scene().spectacles == "None"
+        choose("cancel", saved=True, changed=False)
+        window.pace.set_selected(0)
+        assert not window.scene().fixed and window.scene().spectacles == "Occasional"
+        window.destroy()
+        window = start()
+        window.pace.set_selected(0)
+        assert window.scene() == replace(
+            current, fixed=False, gentle=False, spectacles="Occasional"
+        )
+        window.apply_opening(FIGURES[0].scene)
+        scene = window.scene()
+        assert scene.spectacles == "Occasional" and scene.exclude == before.exclude
+        assert scene.dim and scene.soft_light and scene.speed == 53 and scene.highlights == 68
+        window.apply_opening(replace(FIGURES[2].scene, speed=32, highlights=53))
+        assert window.scene().speed == 32 and window.scene().highlights == 53
+        assert path.read_bytes() == saved
+        with patch.object(comfort, "save", side_effect=OSError):
+            choose("save", saved=True)
+        error = window.get_visible_dialog()
+        assert error.get_heading() == "Could not change comfort defaults"
+        error.force_close()
+        until(lambda: not window.get_visible_dialog())
+        assert path.read_bytes() == saved
+        window.update_spectacles("None")
+        window.fixed.set_active(True)
+        choose("save", saved=True)
+        window.destroy()
+        window = start()
+        window.apply_opening(SCENES[-1].scene, SCENES[-1])
+        restored = window.scene()
+        assert restored.fixed and restored.spectacles == "None" and restored.speed == 32
+        assert restored.highlights == 53 and restored.dim and restored.soft_light
+        choose("forget", saved=True, changed=False)
+        assert not path.exists() and window.scene() == restored
+        window.destroy()
+        window = start()
+        assert window.scene() == Scene() and not path.exists()
+        window.destroy()
+        path.write_bytes(b"{")
+        window = start()
+        assert window.comfort_error and window.scene() == Scene()
+        resize(window, until, 320, 360)
+        warning = window.comfort_error
+        assert warning.get_action_name() == "win.comfort"
+        message = warning.get_custom_title()
+        until(lambda: message.get_mapped() and message.get_width() > 0)
+        assert not message.get_layout().is_ellipsized()
+        assert message.get_layout().get_pixel_size()[0] <= message.get_width()
+
+        def labels(widget):
+            if isinstance(widget, studio["Gtk"].Label) and widget.get_mapped():
+                yield widget
+            child = widget.get_first_child()
+            while child:
+                yield from labels(child)
+                child = child.get_next_sibling()
+
+        review = next(label for label in labels(window) if label.get_text() == "Review")
+        assert not review.get_layout().is_ellipsized()
+        button = review.get_ancestor(studio["Gtk"].Button)
+        assert button.activate()
+        until(lambda: window.get_visible_dialog() is not None)
+        window.get_visible_dialog().cancel.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None)
+        assert path.read_bytes() == b"{"
+        choose("forget", saved=True)
+        assert window.comfort_error is None and not path.exists()
+        window.destroy()
+        path.write_bytes(b"{")
+        window = start()
+        choose("save", saved=True)
+        assert window.comfort_error is None and comfort.load() == comfort.Comfort()
+        choose("forget", saved=True, changed=False)
+        assert not path.exists()
+        print("Comfort defaults survived restart and stricter scenes. Forget kept the current view")
+    finally:
+        window.destroy()
 
 
 def retake_controls(app, studio, options, root, until, real):
@@ -2761,6 +2907,7 @@ time.sleep(0.3)
         release_captures(window, until)
         release_controls(window, until)
         timer_controls(window, studio, until)
+        comfort_controls(app, studio, options, root, until)
         shortcut_controls(app, studio, options, until)
         screen_controls(app, studio, options, until, real)
         snapshot_controls(app, studio, options, root, until, real)
@@ -2961,6 +3108,7 @@ if __name__ == "__main__":
         root = Path(folder)
         private = {
             "HOME": folder,
+            "XDG_CONFIG_HOME": str(root / "preferences"),
             "XDG_STATE_HOME": str(root / "state"),
             "PATH": os.environ["PATH"],
             "LD_LIBRARY_PATH": os.environ.get("LD_LIBRARY_PATH", ""),

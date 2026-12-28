@@ -40,6 +40,7 @@ STUDIO = (
     (
         "Studio",
         (
+            ("Ctrl+,", "Comfort defaults"),
             ("F1", "Keyboard shortcuts"),
             ("Ctrl+Q", "Quit Studio"),
         ),
