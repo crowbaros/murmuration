@@ -28,6 +28,63 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_put_the_paused_picture_at_the_start_middle_or_end_of_a_clip(self):
+        picture = Scene().clip_mark("0:19:15")
+        self.assertEqual(
+            picture.starts(12), {"start": "0:19:15", "middle": "0:13:15", "end": "0:07:16"}
+        )
+        self.assertEqual(picture.frame(capture_time("0:07:16")), 359)
+        self.assertEqual(picture.frame(19.5), 0)
+        self.assertEqual(picture.frame(19.6), -3)
+        self.assertEqual(picture.frame(0), 585)
+        self.assertIsNone(picture.frame(19.499))
+        self.assertEqual(Scene().clip_mark("19.5").starts(1)["start"], "0:19.5")
+        self.assertEqual(Scene().clip_mark("0:00:05").starts(12)["end"], "0:00:00")
+
+    def test_placing_a_picture_preserves_the_exact_exposure_at_every_speed(self):
+        for text in ("0:00:00", "0:00.001", "0:09:02", "0:19.507", "13:36:10", "20:00:00"):
+            target = round(capture_time(text) * 3000)
+            for percent in range(25, 101):
+                mark = Scene(speed=percent).clip_mark(text)
+                for seconds in (1, 3, 12, 30):
+                    length = seconds * 30
+                    available = []
+                    for i in range(length):
+                        start = target - i * percent
+                        if start >= 0 and (start % 3 == 0 or start % 100 == 0):
+                            available.append(i)
+                    choices = mark.starts(seconds)
+                    lead = min(6, seconds / 2)
+                    start = capture_time(mark.approach(lead))
+                    self.assertEqual(mark.frame(start), max(i for i in available if i <= lead * 30))
+                    self.assertEqual(set(choices), {"start", "middle", "end"})
+                    for place, n in (("start", 0), ("middle", length // 2), ("end", length - 1)):
+                        start = capture_time(choices[place])
+                        actual = mark.frame(start)
+                        self.assertIn(actual, available)
+                        self.assertEqual(abs(n - actual), min(abs(n - i) for i in available))
+                        self.assertEqual(
+                            (round(start * 3000) + actual * percent) / 3000, capture_time(text)
+                        )
+
+    def test_include_approach_places_the_spectacle_on_a_video_frame(self):
+        mark = Scene(speed=37).clip_mark("0:56:29")
+        self.assertIsNone(mark.frame(capture_time("0:54:22")))
+        self.assertEqual(mark.approach(6), "0:54.759")
+        self.assertEqual(mark.approach(1.5), "0:56.424")
+        self.assertEqual(mark.frame(capture_time(mark.approach(6))), 179)
+        self.assertEqual(Scene().clip_mark("0:56:29").approach(6), "0:50:29")
+        self.assertEqual(Scene().clip_mark("0:00:05").approach(6), "0:00:00")
+
+    def test_placing_the_picture_uses_gentle_and_respects_the_opening(self):
+        point = Scene(gentle=True).clip_mark("0:19.5")
+        self.assertEqual(point.starts(12)["middle"], "0:16.62")
+        self.assertEqual(point.frame(16.62), 180)
+        early = Scene(speed=25, gentle=True).clip_mark("0:00:05")
+        self.assertEqual(early.starts(12)["end"], "0:00:00")
+        self.assertEqual(early.frame(0), 20)
+        self.assertEqual(Scene(speed=99).clip_mark("0:00:01").starts(1)["end"], "0:00:01")
+
     def test_the_guide_reads_one_chosen_opening_without_a_mark_or_private_state(self):
         scene = Scene(
             light="Custom",

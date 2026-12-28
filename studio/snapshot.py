@@ -61,8 +61,10 @@ def dimensions(picture):
 class FlightTime(Adw.EntryRow):
     """A world offset. Keep the original text while the user edits or previews."""
 
-    def __init__(self, seconds, rate):
-        title = "Time into flight" if rate == 1 else f"World time at {rate:.0%} speed"
+    def __init__(self, seconds, rate, *, clip=False):
+        title = "Clip start" if clip else "Time into flight"
+        if rate != 1:
+            title = f"{title if clip else 'World time'} · {rate:.0%}"
         super().__init__(title=title, activates_default=True)
         self.set_input_hints(Gtk.InputHints.NO_SPELLCHECK)
         self.set_text(capture_text(seconds))
@@ -153,6 +155,95 @@ class FlightTime(Adw.EntryRow):
         return hint
 
 
+class ClipPosition(Adw.ActionRow):
+    """Keep a selected moment in view while editing the first frame."""
+
+    def __init__(self, offset, duration):
+        super().__init__(use_markup=False, visible=False)
+        self.offset = offset
+        self.mark = None
+        self.position = None
+        self.menu = Gtk.MenuButton(
+            label="Place",
+            direction=Gtk.ArrowType.UP,
+            always_show_arrow=True,
+            valign=Gtk.Align.CENTER,
+        )
+        self.add_suffix(self.menu)
+        self.set_activatable_widget(self.menu)
+        place = Gio.SimpleAction.new("place", GLib.VariantType.new("s"))
+        place.connect("activate", weak_callback(self.choose))
+        group = Gio.SimpleActionGroup()
+        group.add_action(place)
+        self.insert_action_group("clip", group)
+        self.resize(duration)
+        duration.connect("notify::value", weak_callback(self.resize))
+        offset.connect("changed", weak_callback(self.edited))
+
+    def target(self, mark, position=None):
+        self.mark = mark
+        self.position = position
+        self.refresh()
+        text = self.starts["start"]
+        self.set_title(f"Moment at {text}")
+        self.menu.update_property([Gtk.AccessibleProperty.LABEL], [f"Place {text} in the clip"])
+        self.set_visible(bool(mark.ticks))
+
+    def resize(self, duration, *_):
+        self.seconds = int(duration.get_value())
+        self.frames = self.seconds * 30
+        self.lead = min(6, self.seconds / 2)
+        if self.mark:
+            self.refresh()
+
+    def refresh(self):
+        self.starts = self.mark.starts(self.seconds)
+        self.starts["approach"] = self.mark.approach(self.lead)
+        menu = Gio.Menu()
+        menu.append("At start", "clip.place::start")
+        middle, end = self.starts["middle"], self.starts["end"]
+        if middle not in (self.starts["start"], end):
+            n = self.mark.frame(capture_time(middle))
+            menu.append(f"Middle · frame {n + 1}", "clip.place::middle")
+        if end != self.starts["start"]:
+            n = self.mark.frame(capture_time(end))
+            label = "At end" if n + 1 == self.frames else f"Latest · frame {n + 1}"
+            menu.append(label, "clip.place::end")
+        self.menu.set_menu_model(menu)
+        self.menu.get_popover().set_halign(Gtk.Align.END)
+        if self.position:
+            self.apply(self.position)
+        self.describe()
+
+    def choose(self, _, position):
+        if self.mark and position.get_string() in self.starts:
+            self.apply(position.get_string())
+
+    def apply(self, position):
+        self.offset.set_text(self.starts[position])
+        self.offset.set_position(-1)
+        self.position = position
+
+    def edited(self, *_):
+        # Preserve a manual entry even when the clip length changes.
+        self.position = None
+        if self.mark:
+            self.describe()
+
+    def describe(self):
+        start = self.offset.seconds
+        if start is None:
+            self.set_subtitle("Choose a start time")
+            return
+        index = self.mark.frame(start)
+        if not self.mark.in_clip(start, self.frames):
+            self.set_subtitle("Outside this clip")
+        elif index is None:
+            self.set_subtitle("Between frames")
+        else:
+            self.set_subtitle(f"Frame {index + 1} of {self.frames}")
+
+
 class CaptureDialog(Adw.Dialog):
     """Keep both actions in reach while the picture settings scroll."""
 
@@ -205,6 +296,10 @@ class CaptureDialog(Adw.Dialog):
         offset.connect("changed", weak_callback(self.check_time))
         self.check_time(offset)
         self.set_child(toolbar)
+
+    def place_moment(self, section, duration):
+        self.placement = ClipPosition(self.offset, duration)
+        section.add(self.placement)
 
     def camera_menu(self, scene):
         menu = Gio.Menu()

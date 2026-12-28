@@ -440,6 +440,62 @@ def check_held_shot(player, pack, root):
     assert previous == existing.read_bytes()
 
 
+def check_clip_positions(player, pack, root):
+    """Keep a selected picture through a rewind, before the H.264 encode."""
+    size = "640x360"
+    stride = 640 * 360 * 4
+    source = Scene(light="Last light", weather="Changing")
+    for n, (scene, text, position) in enumerate(
+        [
+            (source, "0:19:15", "middle"),
+            (replace(source, fixed=True), "0:19:15", "end"),
+            (replace(source, speed=37), "0:19.507", "end"),
+            (replace(source, speed=37), "0:56:29", "approach"),
+            (replace(source, gentle=True), "0:09:02", "middle"),
+            (replace(source, speed=25), "0:00:05", "end"),
+        ]
+    ):
+        path = root / f"place-{n}"
+        path.mkdir()
+        png, movie, raw = path / "picture.png", path / "clip.mp4", path / "clip.rgba"
+        mark = scene.clip_mark(text)
+        start = capture_time(
+            mark.approach(0.5) if position == "approach" else mark.starts(1)[position]
+        )
+        index = mark.frame(start)
+        assert 0 < index < 30
+        picture = scene.still(png, capture_time(text), size=size)
+        result = subprocess.run(
+            command(player, pack, [*picture, "--hold-shot"]),
+            input=scene.retake(movie, size, 1, rewind_to=start),
+            env={**os.environ, **encoder_copy(raw)},
+            capture_output=True,
+            timeout=120,
+            check=True,
+        )
+        assert result.stderr.splitlines().count(b"shot-rewind") == 1
+        assert b"recorded=30 total=30" in result.stderr and movie.stat().st_size
+        actual = raw.read_bytes()
+        assert len(actual) == 30 * stride
+        assert actual[index * stride : (index + 1) * stride] == pixels(png)
+        # Steer independently from the opening, drawing every requested exposure.
+        times = [(round(start * 3000) + i * round(scene.rate * 100)) / 3000 for i in range(30)]
+        assert times[index] == capture_time(text)
+        if start:
+            times.insert(0, 0)
+        args = [
+            "record",
+            *scene.arguments(),
+            "--size",
+            size,
+            "--sample-at",
+            ",".join(map(str, times)),
+        ]
+        other = subprocess.check_output(command(player, pack, args), timeout=120)
+        assert len(other) == len(times) * stride and actual == other[-len(actual) :]
+        print(f"{text} at {scene.rate:.0%} matches frame {index + 1} of 30 and all clip exposures")
+
+
 def check_picture_sizes(player, pack, root):
     """Check every export canvas before compression and after encoding."""
 
@@ -972,6 +1028,7 @@ if __name__ == "__main__":
             check_speed(options.player, options.pack, Path(folder), fixed)
         check_picture_sizes(options.player, options.pack, Path(folder))
         check_held_shot(options.player, options.pack, Path(folder))
+        check_clip_positions(options.player, options.pack, Path(folder))
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_soft_light(options.player, options.pack, Path(folder))

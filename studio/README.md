@@ -34,7 +34,7 @@ Choose **Ctrl+E → Long evening** with **Spectacles → Occasional**. Press **C
 
 Use **↑** and **↓** to browse the list and **Enter** to choose. **Esc** keeps the time you were editing. The pictures are illustrations. The [player](../studies/fjord/native/README.md#find-a-spectacle) checks the first twenty world minutes of your opening without starting a flight. Your [filter](#choose-the-spectacles) applies. Try **The Great Crow** at `11:22:12` from either camera. Only the moving camera visits **The Last Bird** at `13:36:10`.
 
-**Ctrl+G** also works inside [Save still and Record clip](#save-a-still-or-a-clip). Switch cameras there and open the list again for the new view. Choose a row to set the exact frame. For a clip or **Watch from**, **Include approach** moves the listed starts up to six playback seconds earlier, rounded to a world frame. For clips shorter than twelve seconds, the lead is half the clip. It stops at the opening.
+**Ctrl+G** also works inside [Save still and Record clip](#save-a-still-or-a-clip). Switch cameras there and open the list again for the new view. Choose a row to set the exact frame. **Include approach** allows up to six seconds of playback before the chosen moment, or half the clip if it’s shorter than twelve seconds. **Watch from** rounds the lead to a whole world frame. For a clip, Studio finds the earliest [start that keeps the moment on a video frame](#place-a-moment-in-a-clip) within that limit. Neither can start before the opening.
 
 Choose a named light, a **Custom** time or a [calendar date](#choose-a-sky) at **The Fjord**. Calendar light leaves out The Eclipse. The list stays hidden for the current clock, private places, Gentle, **None**, directed spectacles and a filter that skips everything. If no turns fit the opening, you can still enter a time.
 
@@ -207,7 +207,7 @@ You can press **Space** to resume and pause again later. Each time you resume, t
 For a specific frame, choose **After rain**, press **Ctrl+T**, enter `0:09:01` and choose **Open paused**. Tap `.` once, let the bird move and press **F12**. The time beside **1:1** now reads `0:09:02`. Open the time menu to use that wingbeat.
 
 - **Save scene…** (**Ctrl+Shift+S**) keeps the opening, weather, camera, pace and [time mark](#share-an-opening) in a small JSON file.
-- **Record clip…** (**Ctrl+R**) starts the clip there. Use **Preview first frame** to check the shot.
+- **Record clip…** (**Ctrl+R**) starts the clip there. Use [**Place**](#place-a-moment-in-a-clip) to include the lead-up to the turn.
 - **Render still…** (**Ctrl+S**) lets you choose a different picture size or camera.
 
 These choices leave the original picture open. **Save As…** at the top keeps the exact PNG. A scene describes the whole flight, even if you took the picture from one panel of a panorama. Your main Studio controls stay as you left them.
@@ -245,6 +245,16 @@ This option appears when the picture has a repeatable opening. Choose a named li
 **Save As…** in the preview saves the full PNG you just saw or records a clip from the same first frame. Video compression can change fine detail. You can also go straight to **Save As…** without a preview.
 
 Choose a local file ending in `.png` or `.mp4`. Follow the progress of the flight and the recording, or choose **Cancel** to keep the previous file. Studio uses a hidden temporary folder beside the destination and replaces the chosen file only after success. A crash can leave a `.fjord-still-*`, `.fjord-clip-*` or `.fjord-scene-*` folder there. Export leaves persistent weather alone.
+
+### Place a moment in a clip
+
+Open **Record clip…** from a [paused picture](#use-the-time-of-a-picture), a [saved time](#share-an-opening) or a film in the [review viewer](../studies/fjord/trial/README.md#watch-ten-flights). You can also press **Ctrl+G** inside **Record clip** and [choose a spectacle](#find-a-spectacle). The **Moment at** row shows where that instant falls in the video. Counting starts at frame 1.
+
+Try **Long evening** with a moving camera, **Occasional** spectacles and full speed. Press **Ctrl+R**, then **Ctrl+G** and choose **The Last Bird**. Leave the length at 12 seconds. Choose **Place → Middle**. The clip now starts at `13:30:10`. Six seconds in, on frame 181 of 360, the Witness raises its wings at `13:36:10`. **Preview first frame** shows the bird at rest. A scene saved from this preview keeps the new start.
+
+For a shorter turn, take a paused picture at `0:19:15`. Set **Clip length** to 1 second and choose **Place → At end**. At full speed, the clip starts at `0:18:16` and ends on the picture you kept. Choose **At start** to return to the original time.
+
+The placement follows changes to clip length. Typing or stepping the start keeps your own time instead. If the moment falls between frames or outside the clip, use **Place** to bring it back. Near the opening or at slower speeds, only some positions can include the exact moment. **Latest** shows the last one available. Choose a new spectacle to follow that moment instead.
 
 ## Share an opening
 
@@ -297,6 +307,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 - **Playback.** Mirror the flight on a private Wayland desktop with one screen black and dismiss it from that screen. Compare an F12 picture with the focused panel at fractional scale. Check panoramic playback with a private sound sink, Escape and a weather checkpoint. In the idle preview F12 must return silently without a picture or a change to the next Watch.
 - **Picture menu.** Step back once after changing the weather, framing, light and speed. Save the scene, open it at its mark and compare the returned PNG with both export previews. Save the scene again from each preview. Check that the time and camera agree and that cancelling keeps the held flight. Save a one-second clip and the still, then inspect the original at 1:1. Start a moving visit and pause. Compare the returned picture with the first frame of a clip, with 2,048 steering birds and with Live flock off.
 - **Find a spectacle.** Try Long evening at 37% speed in a 320 × 360 window. Check the list from both cameras, choose an approach, cancel a second choice and try an empty or interrupted report. Keep the opening intact.
+- **Place a moment.** Try a three-second clip at 37% speed. The Passage lands on frame 45 at a start of `0:56.424`. Change the length, type a new start and place the moment again. Try right-to-left controls at 320 pixels.
 - **Watch from.** Change the time and front for one flight. Check the cursor and selection at 320 × 360. Cancel the approach to 20:00. Open After rain from shore at `0:09:01` and 37% speed. Compare the first picture and F12 with a full-size still.
 - **Weather.** Switch from Cloudburst to After rain in a clip preview. Check that the first player exits, the second records the new weather and Watch keeps its original minute. Compare all 30 frames with a separate replay. Reopen the six gallery visits while keeping a private checkpoint untouched.
 - **Stills.** Use **Ctrl+S** and type `0` and `19.5` for **Last light**. Compare each saved 1080p PNG with continuous flight from both cameras, with 2,048 steering birds and with Live flock off. Only the file chooser is replaced in this comparison. Check an Eclipse still against a direct render.
@@ -306,7 +317,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 python3 -B check_wayland.py --player "$PLAYER" --pack "$PACK"
 ```
 
-With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It also compares frame 243 of The Stillness as the flock comes to a stop. A held flight then opens at frame 244, steps back to 241 and returns to 243. Both cameras must match every sampled frame. The same check renders the turn at all six sizes and reads back a second of video from each one. It checks that the same wingbeats match at quarter and full speed with one and three exposures. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
+With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack "$PACK"` to compare the decoded stills at launch and 19.5 seconds with the raw frames of a continuous recording, with moving and fixed cameras. It also compares frame 243 of The Stillness as the flock comes to a stop. A held flight then opens at frame 244, steps back to 241 and returns to 243. Both cameras must match every sampled frame. The same check renders the turn at all six sizes and reads back a second of video from each one. It places a held picture later in a clip, then compares all 30 frames before encoding with a fresh approach at the same times. The cases include Gentle, a mark near launch and a 37% approach. It checks that the same wingbeats match at quarter and full speed with one and three exposures. It compares a framed view with the corresponding area of the full picture, checks an uneven two-panel split and follows the same birds into the frame. It also replays the turn from saved scenes, checks how the player handles failed encodes and existing files and verifies that synthetic private coordinates change the image without entering PNG or MP4 metadata or player diagnostics. This check needs Vulkan and runs without a display.
 
 Use `python3 -B check_capture.py --from-playback --player "$PLAYER" --pack "$PACK"` for a moving **Watch** and a resumed **Watch from**. Pause, step back one second and compare both mirrors, F12, the preview and all 30 frames entering FFmpeg with an independent recording from launch. This check needs private Sway, wtype and grim.
 

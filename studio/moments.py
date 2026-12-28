@@ -12,12 +12,13 @@ from widgets import GuideDialog, weak_callback
 
 
 class SpectacleTimes(GuideDialog):
-    def __init__(self, scene, lead, argv, offset):
+    def __init__(self, scene, lead, argv, editor):
         title = "Find a spectacle"
         super().__init__(title=title, content_width=414, width_request=288, height_request=240)
         self.scene = scene
         self.lead = lead
-        self.offset = offset.weak_ref()
+        self.offset = editor.offset.weak_ref()
+        self.placement = editor.placement.weak_ref() if hasattr(editor, "placement") else None
         self.picks = []
         self.selected = None
         self.connect("closed", weak_callback(self.apply_time))
@@ -75,7 +76,7 @@ class SpectacleTimes(GuideDialog):
             row.add_prefix(cover)
             time = Gtk.Label(css_classes=["numeric", "heading", "accent"])
             row.add_suffix(time)
-            row.connect("activated", weak_callback(self.choose), time)
+            row.connect("activated", weak_callback(self.choose), time, mark)
             rows.add(row)
             self.picks.append((row, time, mark))
         self.body.insert_child_after(rows, options if self.lead else None)
@@ -86,17 +87,27 @@ class SpectacleTimes(GuideDialog):
     def set_times(self, *_):
         earlier = self.lead and self.approach.get_active()
         for row, time, mark in self.picks:
-            start = self.scene.approach_time(mark, self.lead) if earlier else mark
+            start = mark
+            if earlier:
+                if self.placement:
+                    start = self.scene.clip_mark(mark).approach(self.lead)
+                else:
+                    start = self.scene.approach_time(mark, self.lead)
             time.set_text(start)
             row.update_property([Gtk.AccessibleProperty.LABEL], [f"{row.get_title()}, {start}"])
 
-    def choose(self, row, time):
-        self.selected = time.get_text()
+    def choose(self, row, time, mark):
+        earlier = self.lead and self.approach.get_active()
+        self.selected = time.get_text(), mark, earlier
         self.close()
 
     def apply_time(self, *_):
         if self.selected and (offset := self.offset()):
-            offset.set_text(self.selected)
+            start, mark, earlier = self.selected
+            if self.placement and (point := self.placement()):
+                point.target(self.scene.clip_mark(mark), "approach" if earlier else "start")
+            else:
+                offset.set_text(start)
             offset.grab_focus()
             offset.select_region(0, -1)
 
@@ -122,7 +133,7 @@ def offer_spectacles(editor, section, player, pack, settings):
         scene, lead = settings()
         if args := scene.spectacle_query():
             argv = command(str(player), pack, args)
-            SpectacleTimes(scene, lead, argv, current.offset).present(current)
+            SpectacleTimes(scene, lead, argv, current).present(current)
 
     row.connect("activated", open_guide)
     editor.find_spectacle = row

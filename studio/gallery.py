@@ -35,7 +35,11 @@ class Cover(Gtk.Widget):
     def do_measure(self, direction, extent):
         if direction == Gtk.Orientation.HORIZONTAL:
             return min(164, self.natural_width), self.natural_width, -1, -1
-        h = round((self.natural_width if extent < 0 else extent) * 9 / 16)
+        # A centred thumbnail keeps its width. A row can offer it more
+        # space while measuring a longer time label in another column.
+        if extent < 0 or self.get_halign() != Gtk.Align.FILL:
+            extent = self.natural_width
+        h = round(extent * 9 / 16)
         return h, h, -1, -1
 
     def do_snapshot(self, snapshot):

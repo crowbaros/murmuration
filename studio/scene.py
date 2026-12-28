@@ -137,6 +137,49 @@ def capture_text(value, *, frames=False):
     return f"{minutes}:{remainder / 1000:06.3f}".rstrip("0").rstrip(".")
 
 
+@dataclass(frozen=True)
+class ClipMark:
+    """Place one exposure in a 30 fps clip using the player's mark clock."""
+
+    ticks: int
+    speed: int
+    timecode: bool
+
+    def frame(self, start):
+        """Zero-based clip frame, or None when the mark falls between frames."""
+        index, remainder = divmod(self.ticks - round(start * 3000), self.speed)
+        return None if remainder else index
+
+    def in_clip(self, start, frames):
+        return 0 <= self.ticks - round(start * 3000) <= (frames - 1) * self.speed
+
+    def _positions(self, last):
+        # In 1/3000 s, one playback frame advances exactly the speed percentage.
+        # A shared start must land on a millisecond or a whole world frame.
+        for i in range(min(last, self.ticks // self.speed) + 1):
+            start = self.ticks - i * self.speed
+            if start % 3 == 0 or start % 100 == 0:
+                yield i
+
+    def _start(self, i):
+        start = self.ticks - i * self.speed
+        return capture_text(start / 3000, frames=self.timecode and start % 100 == 0)
+
+    def approach(self, seconds):
+        """Allow up to this much lead while keeping the exact picture."""
+        return self._start(max(self._positions(round(seconds * 30))))
+
+    def starts(self, seconds):
+        count = seconds * 30
+        possible = list(self._positions(count - 1))
+        middle = min(possible, key=lambda i: abs(i - count // 2))
+        return {
+            "start": self._start(0),
+            "middle": self._start(middle),
+            "end": self._start(possible[-1]),
+        }
+
+
 def world_time(text):
     try:
         moment = float(text)
@@ -538,6 +581,13 @@ class Scene:
 
     def still_time(self):
         return ILLUSTRATIONS.get(SPECTACLES[self.spectacles], 0)
+
+    def clip_mark(self, text):
+        return ClipMark(
+            round(capture_time(text) * 3000),
+            flight_speed(self.speed, self.gentle),
+            text.count(":") == 2,
+        )
 
     def clip_timing(self, illustration=None):
         """Return a start in world seconds and a duration in playback seconds."""

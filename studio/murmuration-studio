@@ -1741,7 +1741,7 @@ class Studio(Adw.ApplicationWindow):
             start, seconds = scene.clip_timing(self.opening.second if self.opening else None)
         else:
             start = self.still_time(scene)
-        offset = FlightTime(start, scene.rate)
+        offset = FlightTime(start, scene.rate, clip=clip)
         if start_text is not None:
             # Preserve frame stepping even when the mark is a whole second.
             offset.set_text(start_text)
@@ -1755,6 +1755,10 @@ class Studio(Adw.ApplicationWindow):
             rows.append(duration)
         section = group(controls, "", *rows)
         dialog = CaptureDialog(clip, controls, offset, sizes, scene)
+        if clip:
+            dialog.place_moment(section, duration)
+            if start_text and offset.seconds:
+                dialog.placement.target(scene.clip_mark(start_text))
         editor = dialog.weak_ref()
         session = photo.session if photo else object()
         cleanup = dialog.connect("closed", lambda *_: self.release_shot(session=session))
@@ -1781,7 +1785,7 @@ class Studio(Adw.ApplicationWindow):
 
         def guide_settings():
             request = settings()
-            return request.scene, min(6, request.seconds / 2)
+            return request.scene, editor().placement.lead if clip else 0
 
         offer_spectacles(dialog, section, self.options.player, self.options.pack, guide_settings)
 

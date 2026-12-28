@@ -55,6 +55,10 @@ In moments/ you can also try last-light.json above the water,
 still.json inside The Stillness and long-evening.json for a crossing
 at 17:40:09 with spectacles off. A late start can take several minutes.
 Ctrl+S and Ctrl+R use the saved time for a still or clip.
+In Record clip, use Place to put that moment in the middle or
+at the end. Change the length to see the new start. Latest shows
+the last available frame if the clip would begin before launch
+or the exact time falls between frames at your chosen speed.
 Ordinary Watch always starts at the opening.
 Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
 Open the arrow beside Watch to choose whether mouse movement ends it.

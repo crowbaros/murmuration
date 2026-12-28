@@ -1981,13 +1981,24 @@ def spectacle_time_controls(app, studio, options, until, real):
         guide = open_guide(clip, expected)
         assert guide.scene.fixed and guide.lead == 1.5
         guide.approach.set_active(True)
+        until(lambda: guide.picks[0][1].get_text() == "0:56.424")
+        for row, time, _ in guide.picks:
+            for label in visible_labels(row, studio["Gtk"]):
+                assert not label.get_layout().is_ellipsized(), label.get_text()
         guide.picks[0][0].emit("activated")
-        chosen(clip, "0:56:12")
+        chosen(clip, "0:56.424")
+        point = clip.placement
+        assert point.get_title() == "Moment at 0:56:29"
+        assert point.get_subtitle() == "Frame 45 of 90"
+        fields(clip)["Clip length (s)"].set_value(30)
+        assert clip.offset.get_text() == "0:54.759"
+        assert point.get_subtitle() == "Frame 180 of 900"
+        fields(clip)["Clip length (s)"].set_value(3)
         with patch.object(window, "pick") as pick:
             clip.save.emit("clicked")
             request = pick.call_args.args[1]
-            assert request.offset == capture_time("0:56:12") and request.seconds == 3
-            assert request.timecode and request.scene == replace(origin, fixed=True)
+            assert request.offset == capture_time("0:56.424") and request.seconds == 3
+            assert not request.timecode and request.scene == replace(origin, fixed=True)
         until(lambda: window.get_visible_dialog() is None)
         assert window.scene() == origin
 
@@ -2014,7 +2025,7 @@ def spectacle_time_controls(app, studio, options, until, real):
             for approach in (False, True, False):
                 guide = open_guide(clip, times)
                 guide.approach.set_active(approach)
-                mark = "0:54:22" if approach else "0:56:29"
+                mark = "0:54.759" if approach else "0:56:29"
                 keys("-k", "Return")
                 chosen(clip, mark)
                 clip.preview.emit("clicked")
@@ -2031,7 +2042,7 @@ def spectacle_time_controls(app, studio, options, until, real):
             close(clip)
             until(lambda: not window.held and held.get_identifier() is None)
             assert held.get_successful()
-            start, stop = map(capture_time, ("0:54:22", "0:56:29"))
+            start, stop = map(capture_time, ("0:54.759", "0:56:29"))
             args = [
                 "record",
                 *origin.arguments(),
@@ -2628,6 +2639,77 @@ def timer_controls(window, studio, until):
     window.audio.set_active(False)
     assert window.scene() == original
     print("Ctrl+I plays a silent idle preview and leaves the next Watch unchanged")
+
+
+def place_clip_controls(app, studio, options, until):
+    """Frame numbers in a clip count playback frames, including in a slow flight."""
+    from openings import SCENES
+    from scene import capture_time
+
+    Gtk, GLib = studio["Gtk"], studio["GLib"]
+    direction = Gtk.Widget.get_default_direction()
+    window = studio["Studio"](app, options)
+    try:
+        window.present()
+        until(lambda: window.is_active() and window.get_width() > 0)
+        window.apply_opening(SCENES[-1].scene, SCENES[-1])
+        resize(window, until, 320, 560)
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+        window.set_speed(48)
+        window.save("clip", "19:59.993")
+        dialog = window.get_visible_dialog()
+        point = dialog.placement
+        until(lambda: point.get_mapped() and point.get_width() and dialog.offset.get_width())
+        for widget in (point, dialog.offset):
+            for label in visible_labels(widget, Gtk):
+                assert not label.get_layout().is_ellipsized(), label.get_text()
+        assert point.get_subtitle() == "Frame 1 of 360"
+        assert point.activate_action("clip.place", GLib.Variant("s", "end"))
+        assert point.get_subtitle() == "Frame 360 of 360"
+        assert dialog.offset.get_text() == "19:54.249"
+        dialog.close()
+        until(lambda: not window.get_visible_dialog())
+        Gtk.Widget.set_default_direction(direction)
+        resize(window, until, 320, 360)
+        window.set_speed(100)
+        source = window.scene()
+        window.save("clip", "13:36:10")
+        dialog = window.get_visible_dialog()
+        point = dialog.placement
+        length = fields_in(dialog.controls, studio["Adw"])["Clip length (s)"]
+        until(lambda: point.menu.get_mapped() and point.menu.get_width())
+        point.menu.grab_focus()
+        keys = ["-k", "space", "-k", "Down", "-k", "Return"]
+        process = subprocess.Popen(["wtype", "-s", "150", "-d", "100", *keys])
+        until(lambda: process.poll() is not None, 5)
+        assert process.returncode == 0
+        until(lambda: point.get_subtitle() == "Frame 181 of 360", 4)
+        assert dialog.offset.get_text() == "13:30:10"
+        length.set_text("30")
+        length.update()
+        assert point.get_subtitle() == "Frame 451 of 900"
+        assert dialog.offset.get_text() == "13:21:10"
+        dialog.offset.set_text("13:36.333")
+        assert point.get_subtitle() == "Between frames"
+        dialog.offset.set_text("20:00:01")
+        assert not dialog.save.get_sensitive() and not dialog.preview.get_sensitive()
+        assert point.get_subtitle() == "Choose a start time"
+        dialog.offset.set_text("0:00")
+        assert point.get_subtitle() == "Outside this clip"
+        length.set_value(1)
+        assert dialog.offset.get_text() == "0:00"
+        assert point.activate_action("clip.place", GLib.Variant("s", "end"))
+        # Save also commits a typed duration before capturing the new offset.
+        length.set_text("2")
+        with patch.object(window, "pick") as pick:
+            dialog.save.emit("clicked")
+        request = pick.call_args.args[1]
+        assert request.seconds == 2 and request.offset == capture_time("13:34:11")
+        assert request.timecode and window.scene() == source and not window.busy()
+        print("The marked picture follows the clip length until a manual edit")
+    finally:
+        Gtk.Widget.set_default_direction(direction)
+        window.destroy()
 
 
 def marked_controls(app, studio, options, real, root, until):
@@ -4378,6 +4460,7 @@ time.sleep(0.3)
         watch_from_controls(app, studio, options, until, real)
         picture_time_controls(app, studio, options, real, root, until)
         picture_time_failures(app, studio, options, root, until)
+        place_clip_controls(app, studio, options, until)
         marked_controls(app, studio, options, real, root, until)
         comfort_controls(app, studio, options, root, until)
         opening_controls(app, studio, real, root, until)
