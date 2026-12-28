@@ -46,6 +46,9 @@ moment. Save As records the full clip from either picture preview.
 Choose Play clip (Ctrl+Shift+R) in Record a clip to see the whole
 recording first. Press P to pause at a placed moment if your player
 can seek. Press Space with the film focused to pause or resume.
+While paused, use comma or period to step through the recording.
+At the end, comma shows the final frame. The numbered bookmark
+takes you back to the moment you placed.
 Save As keeps that MP4 without rendering it again. Back discards
 this copy and returns to your settings.
 Choose Save scene to include the selected time in a small JSON file.

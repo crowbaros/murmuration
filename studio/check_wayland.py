@@ -638,6 +638,10 @@ def shortcut_controls(app, studio, options, until):
             "Clip preview",
             "P",
             "Pause at the chosen moment",
+            "Comma (,)",
+            "Previous frame while paused",
+            "Period (.)",
+            "Next frame while paused",
         } <= set(labels(guide.pages.get_visible_child()))
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
@@ -3426,6 +3430,7 @@ def clip_review_controls(app, studio, options, root, until, real):
         parent, cancellation, done = picker.save.call_args.args
         assert parent == window and not cancellation.is_cancelled()
         assert not dialog.get_can_close() and not dialog.save.get_sensitive()
+        assert not dialog.steps.is_sensitive() and not dialog.cue.is_sensitive()
         assert window.on_close() and not window.closing
         done(picker, None)
 
@@ -3534,7 +3539,7 @@ def clip_review_controls(app, studio, options, root, until, real):
             picker.reset_mock()
         else:
             assert previous.media.get_error() and previous.save.get_sensitive()
-            assert not previous.cue.get_visible()
+            assert not previous.cue.get_visible() and not previous.steps.get_visible()
         previous.discard.emit("clicked")
         until(lambda: window.get_visible_dialog() == editor and previous.picture.closed)
         assert editor.offset.get_text() == "0:03"
@@ -3549,6 +3554,7 @@ def clip_review_controls(app, studio, options, root, until, real):
         if movie.media.get_error():
             assert movie.views.get_visible_child_name() == "error"
             assert not movie.controls.get_visible() and not movie.cue.get_visible()
+            assert not movie.steps.get_visible()
             assert movie.save.get_sensitive()
             print("The recording is still available when GTK cannot play it")
         if real.require_clip_playback:
@@ -3561,13 +3567,54 @@ def clip_review_controls(app, studio, options, root, until, real):
             until(lambda: movie.media.get_playing() and movie.media.get_timestamp() > 0)
             if movie.media.is_seekable():
                 until(movie.cue.get_mapped)
-                assert movie.cue.get_label() == "Frame 16"
+                assert movie.cue.get_child().get_label() == "16"
+                assert movie.steps.get_mapped()
+                assert not movie.previous.is_sensitive() and not movie.following.is_sensitive()
                 jump = subprocess.Popen(["wtype", "-s", "120", "-k", "p"])
                 until(lambda: jump.poll() is not None and not movie.media.get_playing())
                 assert jump.returncode == 0
                 until(lambda: not movie.media.is_seeking())
                 assert 500_000 <= movie.media.get_timestamp() < 533_334
                 print("GTK played the MP4 and paused at the selected moment")
+
+                def inspect(n, *actions):
+                    keys = [flag for key in actions for flag in ("-k", key)]
+                    if keys:
+                        press = subprocess.Popen(["wtype", "-s", "80", *keys])
+                        until(lambda: press.poll() is not None)
+                        assert press.returncode == 0
+                    until(
+                        lambda: (
+                            not movie.media.get_playing()
+                            and not movie.media.is_seeking()
+                            and movie.media.get_timestamp() * 30 // 1_000_000 == n - 1
+                        ),
+                        5,
+                    )
+                    assert movie.heading.get_subtitle() == f"\u2066{n} / 30\u2069"
+                    assert movie.heading.get_tooltip_text() == f"Frame {n} of 30"
+
+                inspect(15, "comma")
+                assert movie.cue.get_child().get_label() == "16"
+                inspect(18, "period", "period", "period")
+                movie.previous.emit("clicked")
+                inspect(17)
+                movie.following.emit("clicked")
+                inspect(18)
+                inspect(16, "p")
+                inspect(1, *(["comma"] * 18))
+                assert not movie.previous.get_sensitive()
+                assert movie.following.get_sensitive()
+                inspect(2, "period")
+                movie.media.play()
+                until(movie.media.get_ended)
+                assert movie.heading.get_subtitle() == "End"
+                assert not movie.following.get_sensitive()
+                inspect(30, "comma")
+                inspect(29, "comma")
+                inspect(30, "period", "period")
+                inspect(16, "p")
+                print("GTK stepped both ways, stopped at the ends and returned to the mark")
         expected = os.pread(movie.picture.fileno(), os.fstat(movie.picture.fileno()).st_size, 0)
         assert expected and not os.fstat(movie.picture.fileno()).st_nlink
         with patch.object(window, "launch", side_effect=AssertionError("Encoded twice")):

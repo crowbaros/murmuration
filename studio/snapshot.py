@@ -593,6 +593,7 @@ class ReviewDialog(Adw.Dialog):
         self.save.connect("clicked", weak_callback(self.choose))
         header.pack_end(self.save)
         toolbar.add_top_bar(header)
+        self.header = header
         self.toolbar = toolbar
         self.set_child(toolbar)
         self.set_default_widget(self.save)

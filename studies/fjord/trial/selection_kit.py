@@ -37,7 +37,8 @@ Press C to see the same instant above the water. Only the moving
 camera visits the rock. Try Ctrl+R and Place → Middle for a
 twelve-second clip with the wingbeat six seconds in. Choose Play
 clip, then press P to pause at that moment if the decoder can seek.
-Save As keeps that recording.""",
+Use comma or period to step through the wingbeat. Press P to return
+to frame 181. Save As keeps that recording.""",
 }
 
 HELP = """The Fjord
