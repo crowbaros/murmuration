@@ -642,6 +642,8 @@ def shortcut_controls(app, studio, options, until):
             "Ctrl+Shift+P",
             "Ctrl+Shift+R",
             "Clip preview",
+            "Enter",
+            "Save As with the film focused",
             "P",
             "Pause at the chosen moment",
             "Render the paused frame as a still",
@@ -3503,6 +3505,21 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime):
         movie.previous.emit("clicked")
         check(60)
         assert not movie.still.is_sensitive()
+
+        # Seeking focuses the picture. Enter must still activate Save As.
+        for key in ("Return", "KP_Enter"):
+            movie.jump()
+            check(31)
+            assert movie.video.is_focus()
+            with patch("snapshot.save_dialog") as dialog:
+                press = subprocess.Popen(["wtype", "-s", "120", "-k", key])
+                until(lambda press=press: press.poll() is not None)
+                assert press.returncode == 0
+                until(lambda: dialog.return_value.save.called, 3)
+                dialog.assert_called_once_with("clip", ".mp4")
+                dialog.reset_mock()
+            movie.retry()
+            check(31)
     finally:
         movie.discard.emit("clicked")
         until(lambda: window.get_visible_dialog() is None and movie.picture.closed)

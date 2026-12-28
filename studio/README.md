@@ -258,7 +258,7 @@ While paused, choose the **camera** or press **Ctrl+P** to render that frame as 
 
 Studio uses the original camera, light, speed and picture size. A late frame may need a fresh flight from launch. You can render a still through **20:00** of flight, even when the video continues beyond it. If a frame falls between the times a [scene](#share-an-opening) can store, the still keeps the precise instant. The caption continues to show **From** with the clip start and **Save scene…** stays hidden. When you see **At**, the caption gives the frame’s world time. The usual privacy rules for the light and sky still apply.
 
-**Save As…** keeps exactly the MP4 you watched, even after a cancelled file chooser or a failed save. **Back** discards this copy and keeps your settings. Choosing **Play clip** again starts a new recording. Recording releases the held flock, so another late start can take time.
+With the film focused, press **Enter** for **Save As…**. You keep exactly the MP4 you watched, even after a cancelled file chooser or a failed save. **Back** discards this copy and keeps your settings. Choosing **Play clip** again starts a new recording. Recording releases the held flock, so another late start can take time.
 
 Playback in the dialog needs GTK media support with an H.264 decoder. If playback is unavailable, you can still save the MP4. Studio keeps the recording in private temporary storage until you save or go back.
 

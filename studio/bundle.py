@@ -54,7 +54,8 @@ Render the paused frame with the camera button or Ctrl+P. Use
 a PNG and returns to the film. Save scene keeps the exact time
 when the opening and time can be shared. Still previews go up
 to 20:00 of flight.
-Save As above the film keeps that MP4 without rendering it again.
+With the film focused, press Enter for Save As. It keeps the same
+MP4 without rendering it again.
 Back discards this copy and returns to your settings.
 Choose Save scene to include the selected time in a small JSON file.
 Opening that file lets you edit the time before you choose Open paused.

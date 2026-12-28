@@ -288,9 +288,13 @@ class ClipDialog(ReviewDialog):
         if key in (Gdk.KEY_comma, Gdk.KEY_period) and self.steps.get_visible():
             self.step(self.previous if key == Gdk.KEY_comma else self.following)
             return True
-        if key == Gdk.KEY_space and self.video.is_focus():
-            self.media.set_playing(not self.media.get_playing())
-            return True
+        if self.video.is_focus():
+            if key == Gdk.KEY_space:
+                self.media.set_playing(not self.media.get_playing())
+                return True
+            if key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+                self.video.activate_default()
+                return True
         return False
 
     def enable_review(self, enabled):
