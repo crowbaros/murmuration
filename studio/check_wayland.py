@@ -4572,10 +4572,16 @@ time.sleep(0.3)
                 return GLib.SOURCE_REMOVE
 
             timer = GLib.timeout_add(timeout * 1000, loop.quit)
-            GLib.timeout_add(10, poll)
-            loop.run()
+            check = GLib.timeout_add(10, poll)
+            try:
+                loop.run()
+            finally:
+                # If the deadline and the change arrive together, either
+                # callback can have removed itself before we leave the loop.
+                for handle in (timer, check):
+                    if source := loop.get_context().find_source_by_id(handle):
+                        source.destroy()
             assert test(), "GTK transition timed out"
-            GLib.source_remove(timer)
 
         until(lambda: window.is_active() and window.get_width() > 0)
         assert window.scene() == studio["Scene"]()
