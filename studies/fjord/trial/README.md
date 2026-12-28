@@ -177,6 +177,15 @@ python3 -BS check_selections.py "$RUN/Ridge" --ridge
 python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/Ridge" --ridge
 ```
 
+To follow **Ctrl+T** into [the packaged Studio](#keep-the-films-and-studio-together) and back, use a trusted kit with the matching player. The [handoff check](check_handoff.py) starts a private headless Sway session for each picture. It needs the Studio dependencies, FFmpeg, ffprobe, mpv with Lua, Sway, wtype and grim. No viewer or test keystrokes go to the current desktop.
+
+```bash
+python3 -BS check_handoff.py "$RUN/Fjord" --ridge --scene dark-water-shore
+python3 -BS check_handoff.py "$RUN/Fjord" --water
+```
+
+Omit `--scene` for every chapter in both cameras. The check pauses on the illustration, repeats the chapter and chooses **Open paused** in Studio. It compares the virtual screen with the uncompressed film input. After **Esc** and closing Studio, the paused film must still show the same decoded picture with repeat on. The two frame columns count from zero at 30 fps, first from the beginning of the film, then from the beginning of the flight.
+
 ### Watch ten flights
 
 To try the [viewer](review_selections.py) without rendering, start with the [eight short lighting films](../native/evidence/flight/2026-12-28-softer/README.md). From this directory, use Python 3.11+, ffprobe and mpv with Lua support.

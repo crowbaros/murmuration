@@ -109,14 +109,14 @@ class Player:
 
 
 @contextmanager
-def launch(folder, view=None, *, studio=None, viewer=None):
+def launch(folder, view=None, *, studio=None, viewer=None, wayland=None):
     mpv = shutil.which("mpv")
     if not mpv:
         raise RuntimeError("Install mpv with Lua support")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         # Put test flags before the viewer's end-of-options marker. Nothing
-        # goes to a display, a speaker, a listening socket or a user profile.
+        # from mpv goes to a screen, speaker, listening socket or user profile.
         shim = root / "mpv"
         shim.write_text(
             '#!/bin/sh\nexec "$PLAYER" --input-ipc-client=fd://"$CHANNEL" '
@@ -152,6 +152,19 @@ def launch(folder, view=None, *, studio=None, viewer=None):
                 "CHANNEL": str(child.fileno()),
                 "LC_ALL": "C.UTF-8",
             }
+            if wayland is not None:
+                # The film remains on null outputs. Allow the Studio launched
+                # from it to open a window on the test compositor only.
+                if not wayland.is_absolute() or not wayland.is_socket():
+                    raise ValueError("Expected a private Wayland socket")
+                env.update(
+                    WAYLAND_DISPLAY=str(wayland),
+                    GDK_BACKEND="wayland",
+                    GSK_RENDERER="cairo",
+                    GSETTINGS_BACKEND="memory",
+                    GTK_A11Y="none",
+                    DBUS_SESSION_BUS_ADDRESS=f"unix:path={root}/unused",
+                )
             with subprocess.Popen(
                 command,
                 env=env,

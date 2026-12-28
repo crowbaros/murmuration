@@ -16,11 +16,8 @@ from snapshots import decode
 from wayland import keyboard_desktop, stop, wait
 
 
-def compare(player, pack, folder, cut, root, env):
-    name = cut.opening.name
-    scene = folder / f"scenes/{name}.json"
-    cut.check_scene(scene)
-    reference = subprocess.run(
+def encoder_input(folder, name):
+    return subprocess.run(
         [
             "ffmpeg",
             "-v",
@@ -45,6 +42,24 @@ def compare(player, pack, folder, cut, root, env):
         timeout=15,
         check=True,
     ).stdout
+
+
+def pixels(command, panel):
+    width, height = SIZE
+    ppm = command("grim", "-t", "ppm", "-o", panel, "-")
+    header, shape, peak, rgb = ppm.split(b"\n", 3)
+    if (header, shape, peak) != (b"P6", f"{width} {height}".encode(), b"255"):
+        raise ValueError("Wrong output size or colour depth")
+    if len(rgb) != width * height * 3:
+        raise ValueError("Incomplete output picture")
+    return rgb
+
+
+def compare(player, pack, folder, cut, root, env):
+    name = cut.opening.name
+    scene = folder / f"scenes/{name}.json"
+    cut.check_scene(scene)
+    reference = encoder_input(folder, name)
     frame = cut.first + cut.picture
     log = root / "reports"
     width, height = SIZE
@@ -54,11 +69,7 @@ def compare(player, pack, folder, cut, root, env):
         return subprocess.check_output(args, env=env, cwd=root, timeout=12)
 
     def picture(panel):
-        ppm = command("grim", "-t", "ppm", "-o", panel, "-")
-        header, shape, peak, rgb = ppm.split(b"\n", 3)
-        if (header, shape, peak) != (b"P6", f"{width} {height}".encode(), b"255"):
-            raise ValueError("Wrong output size or colour depth")
-        return rgb
+        return pixels(command, panel)
 
     left, right = "HEADLESS-1", "HEADLESS-2"
     for panel, hz, x in ((left, 60, 0), (right, 120, width)):
