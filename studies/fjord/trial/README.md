@@ -297,6 +297,18 @@ Give `--refresh` one rate per panel in hertz, with up to three decimal places. B
 
 For visits spanning multiple outputs the report also writes `separation.csv`. Each row compares the earliest and latest world times on display, including pictures the player submitted separately. A panel holds its previous picture until its next presentation. The [comparison](separation.py) weights each gap by how long it lasted. `same_pct` gives the share of time when every panel showed the same instant. The shared columns in `live.csv` measure the arrival times of pictures submitted together.
 
+### Time a change of camera
+
+Use two release players with the same [Fjord pack](../native/README.md#build). Each must support [holding a shot](../native/README.md#keep-a-shot-for-another-camera). On Linux, set `BEFORE` to the earlier player and choose a new folder for the results.
+
+```sh
+python3 preview_times.py "$BEFORE" "$PLAYER" "$PACK" "$RUN/previews" --repeats 4
+```
+
+The [comparison](preview_times.py) alternates which player goes first. Each visit starts with the fixed viewfinder. It follows the flock, changes to a larger picture from shore and retraces both steps. All five pictures in a visit have the same time. The second visit uses Winter at 19.5 seconds. Retain the PNGs for inspection. The check stops if the same view changes between players, repeats or requests.
+
+In `previews.csv`, view 0 includes process launch and any approach. Views 1–4 start with the next camera request. Each ends when the player reports `shot-ready`. CPU time comes from the player’s Linux process counters. The two memory readings give the resident size at that instant and the reported high-water mark since launch, both in KiB. They exclude dedicated video memory.
+
 ### First picture
 
 With `grim` installed, run the [opening check](opening.py) separately from the performance trials. It samples only a private, initially black 1080p output. The first non-black picture must match the opening of Blue hour within 1.5 levels of mean absolute RGB error after reduction to 240 × 135. Check the same number of scene pipelines at launch and exit. Keep each first picture for inspection.
