@@ -8,6 +8,8 @@ A dark ribbon lifts off the far shore. It folds in on itself, turns silver at th
 
 Murmuration is a generative screensaver and standalone experience in development for Linux and Wayland. The first world is a northern fjord. It should be beautiful on a quiet evening when nothing impossible happens.
 
+**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs seven short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
+
 **Phase I · Visual review (accepted).** Explore the [eight concept frames and the panoramic study](art/README.md). These are AI-assisted studies for the art direction.
 
 **Phase II · Engine studies (complete).** Watch [the original Blender shot](studies/fjord/README.md) or let [the continuous flight](studies/fjord/FLIGHT.md) play from a self-contained WebGL 2 file. The [native player](studies/fjord/native/README.md), [Godot](studies/fjord/godot/README.md) and [Unreal Engine](studies/fjord/unreal/README.md) draw the same flight with Vulkan. Following visual review and the [Vulkan results](studies/fjord/trial/2026-12-15/README.md) and [follow-up studies](studies/fjord/trial/2026-12-16/README.md), Murmuration selected **native Rust with `wgpu`** for production and Blender with declarative packs for authoring; the Godot and Unreal hosts remain archived as Phase II evidence.

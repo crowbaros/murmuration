@@ -1,0 +1,33 @@
+# A first viewing of The Fjord
+
+Start [on the shore](native/evidence/flight/2026-12-27-last-light/shore.mp4). Watch the air inside the turn. Follow [the same flock](native/evidence/flight/2026-12-27-last-light/moving.mp4) from above the water. Where would you leave the camera for twenty minutes?
+
+## Try a few seconds
+
+These short, silent films were rendered offline. Pick either camera. The files in the table come from different studies. Open the study beside each title for the settings, full timings and credits.
+
+| Flight | From shore | Moving camera | What to watch |
+| --- | --- | --- | --- |
+| [The first fifteen seconds](native/evidence/flight/2026-12-27-arrival/README.md) | [Shore](native/evidence/flight/2026-12-27-arrival/ridge-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-arrival/ridge-moving.mp4) | Can you follow the fold above the snow? |
+| [June dawn](native/evidence/flight/2026-12-27-seasons/README.md) | [Shore](native/evidence/flight/2026-12-27-seasons/june-dawn-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-seasons/june-dawn-moving.mp4) | Look for the toes leaving the stone. |
+| [Through the trees](trial/2026-12-27-quiet/README.md) | [Shore](trial/2026-12-27-quiet/pines-shore.mp4) | [Flight](trial/2026-12-27-quiet/pines-moving.mp4) | The moving view loses the waterfall. Does the shore hold your attention longer? |
+| [The crossing](trial/2026-12-27-crossings/README.md) | [Shore](trial/2026-12-27-crossings/crossing-shore.mp4) | [Flight](trial/2026-12-27-crossings/crossing-moving.mp4) | Follow one gliding bird against the smaller silhouettes. |
+| [The Great Crow](native/evidence/flight/2026-12-19-return/README.md) | [Shore](native/evidence/flight/2026-12-19-return/great-shore.mp4) | [Flight](native/evidence/flight/2026-12-19-return/great.mp4) | When does the bill become legible? Look under the brow in the last second. |
+| [The Passage](native/evidence/flight/2026-12-27-evening/README.md) | [Shore](native/evidence/flight/2026-12-27-evening/evening-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-evening/evening-moving.mp4) | Look past the nearest wings to the light on the water. |
+| [The Eclipse](native/evidence/flight/2026-12-27-inlet/README.md) | [Shore](native/evidence/flight/2026-12-27-inlet/eclipse-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-inlet/eclipse-moving.mp4) | Can you see individual birds as the light returns? |
+
+## Stay for twenty minutes
+
+In [Studio](../../studio/README.md), press **Ctrl+E** and choose **Long evening**. Choose **Fixed camera** and set **Spectacles** to **None**. Open the arrow beside **Watch**, choose **Set a timer → 20 minutes**, then press **Watch**. Sound starts off. Try this first flight without seeking or changing the camera.
+
+Return to the same opening. Set **Spectacles** to **Occasional** and keep the camera fixed for a second viewing. At normal speed, look for The Passage near 00:57 and The Great Crow near 11:22. After The Last Bird leaves at about 13:36, give the water a few seconds. The Eclipse has [a different opening](../../studio/README.md#explore-the-fjord).
+
+Use [Gentle motion](../../studio/README.md#slow-the-flight), [lower highlights](../../studio/README.md#limit-highlights) or [skip particular figures](../../studio/README.md#choose-the-spectacles) as needed. These choices can change which events you see and when. **Esc** returns to Studio.
+
+For a direct comparison, the [four uncut recordings](trial/README.md#watch-twenty-minutes-from-either-camera) share a clock. Pause with **Space**, change cameras with **C** and switch spectacles with **S**. Try **R** for quiet stretches or **B** for crossings. Only a live visit can show how well your hardware keeps up.
+
+## Keep a moment
+
+Give the flight, camera, time and the detail that caught your eye. During Watch, pause and press **F12** to [keep the picture](../../studio/README.md#keep-a-picture-while-watching). For a repeatable [still or clip](../../studio/README.md#save-a-still-or-a-clip), try Long evening with spectacles off. Use **Ctrl+S** at `17:40.3`. In the dialog, press **Ctrl+F** and frame the bank above the waterfall at 160% zoom, 60% across and 70% down. Try **Ctrl+R** at `17:37.3` for eight seconds around the same turn.
+
+The [visual review](../../ROADMAP.md#iii--create) is still open. The [display trials](../../PERFORMANCE.md) describe the machines and virtual screens actually tested. A physical join, battery use, HDR and the return to a locked desktop each need their own checks.
