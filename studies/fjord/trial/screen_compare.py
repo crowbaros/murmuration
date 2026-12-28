@@ -98,10 +98,12 @@ def read_visit(root, pair):
 def measure(folder, meta):
     # Recompute from submissions, presentation feedback and numerical samples.
     # The two visits normally have the same folder name. No files need moving.
-    gaps, hitches = [], []
-    screens = list(panels(folder, meta, hitches, [], gaps))
-    for row in screens:
+    gaps, hitches, movements = [], [], []
+    screens = list(panels(folder, meta, hitches, movements, gaps))
+    for row, motion in zip(screens, movements, strict=True):
         verify_window(row, meta["seconds"])
+        for key in ("world_s_per_s", "uneven_steps", "error_p99_ms"):
+            row[key] = motion[key]
         budget = 1000 / min(row["hz"], row["cap"])
         row["allowance_ms"] = 1.25 * budget
         row["excess_ms"] = math.fsum(
@@ -172,6 +174,9 @@ def compare(player, pack, first, second):
                 ("Medium detail frames", "medium", 0),
                 ("Low detail frames", "low", 0),
                 ("Longest target (ms)", "target_max_ms", 2),
+                ("World s per second", "world_s_per_s", 5),
+                ("Uneven steps", "uneven_steps", 0),
+                ("World step error p99 (ms)", "error_p99_ms", 3),
             ],
         )
     table.lines.append("\nWhole visit")
@@ -180,7 +185,9 @@ def compare(player, pack, first, second):
             [g[0] for g in gaps],
             [
                 ("Same picture time (%)", "same_pct", 3),
-                ("World time gap p99 (ms)", "p99_ms", 2),
+                ("Mean world gap (ms)", "mean_ms", 3),
+                ("World time gap p99 (ms)", "p99_ms", 3),
+                ("Largest world gap (ms)", "maximum_ms", 3),
             ],
         )
     table.numbers(
@@ -210,6 +217,8 @@ def compare(player, pack, first, second):
     table.lines.append(
         "Beyond 2× sums only the part of each hitch past that threshold."
     )
+    table.lines.append("Uneven steps advance less than 0.5 or more than 1.5 frames.")
+    table.lines.append("Step error compares world and presentation intervals.")
     return "\n".join(table.lines)
 
 

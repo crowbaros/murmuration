@@ -3,10 +3,30 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from separation import from_trial, measure, separation, visible_gaps, world_window
+from separation import (
+    from_trial,
+    measure,
+    separation,
+    visible_gaps,
+    world_pacing,
+    world_window,
+)
 
 
 class PanelTime(unittest.TestCase):
+    def test_uneven_steps_at_fractional_rates_use_the_actual_frame_period(self):
+        for ns, expected in [
+            (8_341_675, 1),
+            (8_341_676, 0),
+            (25_025_025, 0),
+            (25_025_026, 1),
+        ]:
+            track = [(0, 165900.0), (ns, 165900.0 + ns / 1e9)]
+            self.assertEqual(world_pacing(track, 59.94)["uneven_steps"], expected)
+        for rate in (0, -10, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                world_pacing(track, rate)
+
     def test_split_submissions_and_a_discard_preserve_the_last_picture(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -10,6 +10,26 @@ from pathlib import Path
 from windows import measured_panels, presented_frames
 
 
+def world_pacing(track, hz):
+    """Measure world speed between visible frames and steps at the requested rate."""
+    if (
+        not math.isfinite(hz)
+        or hz <= 0
+        or len(track) < 2
+        or not all(math.isfinite(t) for _, t in track)
+        or any(a >= c or b >= d for (a, b), (c, d) in pairwise(track))
+    ):
+        raise ValueError("Expected increasing presentation and world times")
+    elapsed = (track[-1][0] - track[0][0]) / 1e9
+    # The player logs world seconds from a nanosecond clock. Subtracting
+    # two large times can push an exact half-frame boundary over the edge.
+    steps_ns = (round((b - a) * 1e9) for (_, a), (_, b) in pairwise(track))
+    return {
+        "world_s_per_s": (track[-1][1] - track[0][1]) / elapsed,
+        "uneven_steps": sum(not 0.5e9 <= step * hz <= 1.5e9 for step in steps_ns),
+    }
+
+
 def overlap(*tracks):
     if len(tracks) < 2:
         raise ValueError("Choose at least two panels")

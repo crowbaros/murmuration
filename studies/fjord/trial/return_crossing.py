@@ -13,7 +13,14 @@ from pathlib import Path
 from builds import sha
 from measure import wayland
 from report import rows
-from separation import handoff, overlap, presented_tracks, separation, world_window
+from separation import (
+    handoff,
+    overlap,
+    presented_tracks,
+    separation,
+    world_pacing,
+    world_window,
+)
 from windows import exercise, settings
 
 SIZE = (3840, 1080)
@@ -67,19 +74,9 @@ def origin(stamps):
 
 
 def motion(track):
-    if (
-        len(track) < 2
-        or not all(math.isfinite(t) for _, t in track)
-        or any(a >= c or b >= d for (a, b), (c, d) in pairwise(track))
-    ):
-        raise ValueError("Expected increasing presentation and world times")
-    elapsed = (track[-1][0] - track[0][0]) / 1e9
-    steps = [(b - a) * CAP for (_, a), (_, b) in pairwise(track)]
-    return {
-        "world_s_per_s": (track[-1][1] - track[0][1]) / elapsed,
-        "uneven_steps": sum(not 0.5 <= step <= 1.5 for step in steps),
-        "longest_step_ms": max(steps) * 1000 / CAP,
-    }
+    pace = world_pacing(track, CAP)
+    longest = max((b - a) * CAP for (_, a), (_, b) in pairwise(track))
+    return {**pace, "longest_step_ms": longest * 1000 / CAP}
 
 
 def sample_flags(start, times):

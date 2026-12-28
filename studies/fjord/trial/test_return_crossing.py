@@ -284,6 +284,12 @@ class SteeringJoin(unittest.TestCase):
         self.assertAlmostEqual(result["world_s_per_s"], 1)
         self.assertEqual(result["uneven_steps"], 2)
         self.assertAlmostEqual(result["longest_step_ms"], 33)
+        # At the actual starting world time, binary roundoff can turn
+        # exactly 1.5 frames into a false alarm.
+        edge = [(0, 383600.0), (25_000_000, 383600.025)]
+        self.assertEqual(motion(edge)["uneven_steps"], 0)
+        slower = [(0, 383600.0), (25_000_001, 383600.025000001)]
+        self.assertEqual(motion(slower)["uneven_steps"], 1)
         for bad in (
             track[:1],
             list(reversed(track)),

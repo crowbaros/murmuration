@@ -120,9 +120,15 @@ one of profile, camera, spectacles or power source, or compare repeats.
 The first folder is the left column. Compare reads the numerical logs
 again and leaves both folders alone. The allowance uses the lower of the
 profile cap and each screen's refresh rate. Beyond 2× sums the time past
-two frame budgets in every hitch. Power source and GPU class are
-your labels. Check battery sensor methods and desktop watts before drawing
-conclusions about energy use. Missing readings give no estimate.
+two frame budgets in every hitch. An uneven step advances the world
+by less than half a frame or more than one and a half. Compare world
+seconds per second with the error between individual world steps and
+presentation intervals. For several screens, each gap is weighted by
+the time the pictures stayed up together.
+
+Power source and GPU class are your labels. Check battery sensor methods
+and desktop watts before drawing conclusions about energy use. Missing
+readings give no estimate.
 
 To follow a bird across two adjacent 1920 × 1080 screens at scale one,
 align the top edges and use 60 Hz with 60 or 120 Hz in either order.

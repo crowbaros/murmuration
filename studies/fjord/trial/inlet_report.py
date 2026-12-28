@@ -13,8 +13,8 @@ from pathlib import Path
 
 from discharge import battery_row
 from report import cadence, distribution, live_sensors, rows
-from separation import separation, window_tracks
-from windows import measured_panels, presentation, presented_frames
+from separation import separation, window_tracks, world_pacing
+from windows import measured_panels, presentation
 
 QUANTILES = ("median", "p95", "p99", "maximum")
 TABLES = ("windows.csv", "feedback.csv", "process.csv")
@@ -163,19 +163,19 @@ def costs(folder, meta):
     return result
 
 
-def motion(window, feedback, hz):
+def motion(track, hz):
     """How far the inlet clock advances between two presented pictures."""
+    pace = world_pacing(track, hz)
     steps, errors = [], []
-    for a, b in pairwise(presented_frames(window, feedback)):
-        before, start, _, _ = a
-        after, end, _, _ = b
-        step = 1000 * (float(after["world_s"]) - float(before["world_s"]))
-        steps.append((int(after["frame"]), step))
+    for i, ((start, before), (end, after)) in enumerate(pairwise(track), 1):
+        step = 1000 * (after - before)
+        steps.append((i, step))
         errors.append(abs(step - (end - start) / 1e6))
     travel = cadence(steps, hz)
     error = distribution(errors)
     return {
         "intervals": travel["intervals"],
+        **pace,
         **{"step_" + k + "_ms": travel["interval_ms"][k] for k in QUANTILES},
         "within_125_pct": round(travel["within_125_pct"], 4),
         **{"error_" + k + "_ms": error[k] for k in QUANTILES},
@@ -193,12 +193,13 @@ def panels(folder, meta, hitches, movements, gaps):
         meta["seconds"],
         folder / "feedback.csv",
     )
+    tracks = window_tracks(measured, feedback)
     if len(modes) > 1:
         gaps.append(
             {
                 "visit": folder.name,
                 "panels": len(modes),
-                **separation(*window_tracks(measured, feedback)),
+                **separation(*tracks),
             }
         )
     for index, (mode, window) in enumerate(zip(modes, measured, strict=True)):
@@ -209,7 +210,7 @@ def panels(folder, meta, hitches, movements, gaps):
             {
                 "visit": folder.name,
                 "panel": index,
-                **motion(window, feedback, min(hz, cap)),
+                **motion(tracks[index], min(hz, cap)),
             }
         )
         for late in data["hitches"]:

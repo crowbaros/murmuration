@@ -302,6 +302,8 @@ class InletReport(unittest.TestCase):
         (motion,) = rows(output / "motion.csv")
         self.assertEqual((motion["visit"], motion["panel"]), ("eco", "0"))
         self.assertEqual(int(motion["intervals"]), 2)
+        self.assertAlmostEqual(float(motion["world_s_per_s"]), 1)
+        self.assertEqual(int(motion["uneven_steps"]), 1)
         self.assertEqual(float(motion["step_maximum_ms"]), 55)
         self.assertEqual(float(motion["step_median_ms"]), 50)
         self.assertEqual(float(motion["error_p99_ms"]), 15)
@@ -309,6 +311,20 @@ class InletReport(unittest.TestCase):
         (live,) = rows(output / "live.csv")
         self.assertEqual(float(live["within_125_pct"]), 50)
         self.assertFalse((output / "separation.csv").exists())
+
+    def test_world_speed_uses_presentations_at_both_ends(self):
+        # The last submission disappears. Only frames two and four survive.
+        # The bird advances 70 ms between pictures held 80 ms apart.
+        path = self.visit / "feedback.csv"
+        path.write_text(
+            path.read_text()
+            .replace("1070000000", "1080000000")
+            .replace("presented,1100000000,0,0", "discarded,,,")
+        )
+        report(self.root / "check", [self.visit])
+        (motion,) = rows(self.root / "check/motion.csv")
+        self.assertAlmostEqual(float(motion["world_s_per_s"]), 0.875)
+        self.assertEqual(int(motion["uneven_steps"]), 1)
 
     def test_panel_gap_counts_independent_pictures_until_the_next_presentation(self):
         # The left panel holds the previous picture through its discarded

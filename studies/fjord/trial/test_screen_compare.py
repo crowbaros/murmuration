@@ -144,6 +144,14 @@ class Compare(unittest.TestCase):
         self.assertRegex(output, r"Beyond 2× \(ms\).*33\.33\s+66\.67")
         self.assertRegex(output, r"Hitches\s+1\s+1")
         self.assertRegex(output, r"Discarded\s+4\s+4")
+        self.assertRegex(output, r"World s per second\s+1\.00000\s+1\.00000")
+        # Four discarded submissions cause one 100 ms jump on the first
+        # display. A 50 ms step on the 24 Hz panel is within its own budget.
+        self.assertRegex(output, r"Uneven steps\s+1\s+1")
+        self.assertRegex(output, r"Uneven steps\s+0\s+0")
+        self.assertRegex(output, r"World step error p99 \(ms\)\s+0\.000\s+0\.000")
+        self.assertIn("Mean world gap (ms)", output)
+        self.assertIn("Largest world gap (ms)", output)
         self.assertRegex(output, r"CPU.*0\.2500\s+0\.2500")
         self.assertIn("unavailable", output)
         self.assertEqual(output, self.invoke(self.a / "readings", self.b / "readings"))
