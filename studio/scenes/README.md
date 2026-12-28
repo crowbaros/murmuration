@@ -28,6 +28,21 @@ In **Explore The Fjord**, switch to **Seasons** with **Ctrl+Page Down**. Winter 
 | [August crossing](august-crossing.jpg) | 4 August, 20:35:50 | Summer | Clearing | 10 | The tips of the wing against the green bank |
 | [October turn](october-turn.jpg) | 29 October, 15:21:50 | Autumn | Fair | 11 | A thread of birds below the dark bank |
 
+## Weather
+
+Press **Ctrl+E** and choose **Weather**. The first three flights start in the same light. Open **Time away** and jump between **Start**, **Rain** and **After rain** to repeat the crossing. The other three pictures look closer at the ledge, the waterfall and the sheltered side of the inlet.
+
+| Opening | Time away | Light | Season | Camera | Picture in world seconds | Look for |
+| --- | ---: | --- | --- | --- | ---: | --- |
+| [Before rain](before-rain.jpg) | 0 min | Last light | Original | Moving | 9 | The dry crossing above the gap |
+| [Cloudburst](cloudburst.jpg) | 150 min | Last light | Original | Moving | 9 | Mist rising across the falls |
+| [After rain](after-rain.jpg) | 240 min | Last light | Original | Moving | 1 | Birds setting out in the other direction |
+| [Wet ledge](wet-ledge.jpg) | 180 min | 17 June 2026, 03:01:50 UTC | Spring | Moving | 6 | A cyan feather against dark stone |
+| [Runoff](runoff.jpg) | 225 min | Last light | Spring | Fixed, 200%, 95%, 87% | 12 | Spray above the lake |
+| [Sunlit point](sunlit-point.jpg) | 240 min | Sunset | Original | Fixed, 190%, 8%, 58% | 12 | The edge of the flock against the spruce |
+
+Each visit uses **Cycle** with seed 9801, 2,048 steering birds, Standard motion at 100%, full light and no spectacles. The camera percentages are zoom, travel across and travel down. Last light begins at 383600 world seconds and Sunset at 386529.55. Wet ledge uses the fictional calendar sky. The time away advances the weather before the first picture. The last time column counts from that picture.
+
 ## Nine spectacles
 
 Press **Ctrl+K** to choose which of these figures can appear. To call one up, select its name in **Spectacles**. For the view in its picture, use the light and weather below, 2,048 steering birds, seed 9801, a moving camera, Normal pace and full light. **Save still** and **Frame** open at the indicated time.
@@ -55,10 +70,14 @@ Open **Limit…** beside **Dim light**. Pick a scene under the picture and switc
 
 ## Artwork and sources
 
-*The Fjord — Six openings on the inlet*, *The Fjord — Seasons*, *The Fjord — Nine spectacles*, *The Fjord — Softer light* and [The Fjord title picture](../fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/README.md#credits), [scene and Moon notices](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits) and third-party terms apply. The staged player's `Fjord.json` includes the landscape and lunar source records.
+*The Fjord — Six openings on the inlet*, *The Fjord — Seasons*, *The Fjord — Weather*, *The Fjord — Nine spectacles*, *The Fjord — Softer light* and [The Fjord title picture](../fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/README.md#credits), [scene and Moon notices](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits) and third-party terms apply. The staged player's `Fjord.json` includes the landscape and lunar source records.
 
 OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets with the native player at revision `acf35f973fcb7a105724493c35be84d798619555` for Flights and the nine spectacles. The Moon lights the corridor in Long evening. The directed Passage uses the low sun. Seasons uses revision `d5276f81147f3edb448dd118ec74c75bbf19dea7` and the same source landscape, with snow, vegetation and runoff set by the season.
 
-Softer light uses the lighting adjustment at revision `de7d1f5c71843d146a2492d8b39b26a9c019e76a`. The Eclipse draws its shade from the long spiral. The Passage lets less sunlight through the gap. ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all 23 review pictures.
+Softer light uses the lighting adjustment at revision `de7d1f5c71843d146a2492d8b39b26a9c019e76a`. The Eclipse draws its shade from the long spiral. The Passage lets less sunlight through the gap.
+
+For Weather, OpenAI GPT-6.3-astra in Codex directed six new flights with the existing Fjord assets and the native weather cycle at revision `44392ace5f129e41d81bc63c3084b7fe4cee203d`. The seed and return times above set the clouds, rain and lingering water. No private checkpoint was used.
+
+ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all 29 review pictures.
 
 The title picture is the fair-weather frame from the [native Vulkan comparison](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/weather/fronts.webp), cropped to its top-left 800 × 450 view and converted to JPEG with ImageMagick. SHA-256 `c2dd4bc6c530e991de5f7858abe687c4082cf3211138ff41a4c2eb1261402903`.

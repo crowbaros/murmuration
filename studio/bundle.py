@@ -34,9 +34,11 @@ Choose Preview or Save As to render. Esc returns to the controls.
 Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
 Open the arrow beside Watch to choose whether mouse movement ends it.
 With Persistent weather this visit advances the same weather as Watch.
-Press Ctrl+E to explore twelve openings. Use Ctrl+Page Down to
-switch between Flights and Seasons. Try Winter narrows, then change
-Season to Summer to see the same sunset on a greener shore.
+Press Ctrl+E to explore eighteen openings. Use Ctrl+Page Down to
+switch between Flights, Seasons and Weather. Try After rain.
+Open Time away and choose Rain to see the same light in a storm.
+Cycle starts fresh on each visit. Only the seed and time away
+describe its weather in a shared scene.
 Press Ctrl+K to choose which of the nine spectacles can appear.
 For gentler changes in the sky, choose Limit beside Dim light and
 turn on Soften light changes. Try The Eclipse or The Passage.
@@ -105,6 +107,8 @@ def add_studio(output):
         "murmuration-studio",
         "comfort.py",
         "scene.py",
+        "forecast.py",
+        "weather.py",
         "snapshot.py",
         "shortcuts.py",
         "viewfinder.py",
@@ -156,6 +160,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player with held shot support")
     if "--soft-light" not in options:
         raise ValueError("Studio needs a Fjord player with softer spectacle light")
+    if not {"--weather-minute", "--forecast"} <= options:
+        raise ValueError("Studio needs a Fjord player with the weather cycle guide")
 
 
 def add_scenes(output):

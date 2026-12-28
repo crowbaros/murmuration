@@ -350,6 +350,35 @@ class SceneTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Scene().still("out.png", 0)
 
+    def test_a_cycle_keeps_the_minute_through_every_view_and_never_touches_state(self):
+        for minute in (0, 150, 240, 719, 720):
+            scene = Scene(light="Last light", weather="Cycle", weather_minute=minute)
+            for args in (
+                scene.watch("private"),
+                scene.idle_preview("private", wake_on_motion=False),
+                scene.opening(),
+                scene.viewfinder().still("preview.png", 0),
+                scene.still("photo.png", 1060.3),
+                scene.clip("flight.mp4", 0, 12),
+            ):
+                self.assertEqual(value(args, "--weather"), "cycle")
+                self.assertEqual(value(args, "--weather-minute"), str(minute))
+                self.assertNotIn("--state", args)
+                self.assertNotIn("private", args)
+            later = replace(scene, weather_minute=(minute + 1) % 721)
+            self.assertIsNotNone(scene.shot_key(24))
+            self.assertNotEqual(scene.shot_key(24), later.shot_key(24))
+            self.assertEqual(scene.shot_key(24), scene.viewfinder().shot_key(24))
+        for minute in (None, True, False, -1, 721, 1.0, "1"):
+            with self.assertRaises(ValueError):
+                Scene(weather="Cycle", weather_minute=minute).watch("state")
+        for name in ("Persistent", "Mist", "Changing"):
+            with self.assertRaises(ValueError):
+                Scene(weather=name, weather_minute=0).watch("state")
+        private = replace(scene, light="Calendar", location=(62, -6), custom_time=1300)
+        with self.assertRaises(ValueError):
+            private.opening()
+
     def test_changing_weather_replays_without_private_state(self):
         scene = Scene(light="Last light", weather="Changing")
         for args in (scene.opening(), scene.viewfinder().still("preview.png", 0)):
@@ -500,6 +529,17 @@ class SceneTest(unittest.TestCase):
             "natural": False,
             "dim": False,
         }
+        cycle = {**data, "weather": "cycle", "weather_minute": 0}
+        checked = Scene.from_opening(json.dumps(cycle))
+        self.assertEqual(value(checked.opening(), "--weather-minute"), "0")
+        for invalid in (
+            {**data, "weather": "cycle"},
+            {**data, "weather_minute": 0},
+            {**data, "weather_minute": None},
+            *({**cycle, "weather_minute": v} for v in (None, False, "1", 1.2, -1, 721)),
+        ):
+            with self.assertRaises(ValueError):
+                Scene.from_opening(json.dumps(invalid))
         scene = Scene.from_opening(json.dumps(data))
         self.assertEqual(
             scene,

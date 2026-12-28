@@ -30,7 +30,8 @@ SEASONS = {
     "Autumn": "autumn",
     "Follow date": "calendar",
 }
-FRONTS = ("Fair", "Mist", "Rain", "Clearing", "Changing")
+FRONTS = ("Fair", "Mist", "Rain", "Clearing", "Changing", "Cycle")
+MAX_AWAY = 12 * 60
 FLOCKS = (1024, 2048, 4096, 8192, 0)
 SPECTACLES = {
     "Occasional": None,
@@ -257,6 +258,7 @@ class Scene:
     location: tuple[float, float] | None = field(default=None, repr=False)
     season: str = "Original"
     weather: str = "Persistent"
+    weather_minute: int | None = None
     flock: int = 2048
     spectacles: str = "Occasional"
     exclude: frozenset[str] = frozenset()
@@ -352,10 +354,17 @@ class Scene:
             raise ValueError("Choose Calendar light to follow the date.")
         if season := SEASONS[self.season]:
             args.extend(["--season", season])
+        if self.weather == "Cycle":
+            if type(self.weather_minute) is not int or not 0 <= self.weather_minute <= MAX_AWAY:
+                raise ValueError("Choose 0 to 720 minutes away for the weather cycle.")
+        elif self.weather_minute is not None:
+            raise ValueError("Choose Cycle to set the time away.")
         if self.weather in FRONTS:
             args.extend(["--weather", self.weather.lower()])
+            if self.weather_minute is not None:
+                args.extend(["--weather-minute", str(self.weather_minute)])
         elif capture or self.weather != "Persistent":
-            raise ValueError("Choose Changing or a steady front for capture.")
+            raise ValueError("Choose Cycle, Changing or a steady front for capture.")
         return args
 
     def watch(self, state):
@@ -481,7 +490,7 @@ class Scene:
     def opening(self):
         """Export a chosen light. Never silently copy the computer's clock."""
         if self.weather not in FRONTS:
-            raise ValueError("Choose Changing or a steady front for the scene.")
+            raise ValueError("Choose Cycle, Changing or a steady front for the scene.")
         self.check_sharing()
         args = self.arguments()
         if "--moment" not in args and "--cue" not in args:
@@ -520,6 +529,8 @@ class Scene:
             front = item["weather"].capitalize()
             if front not in FRONTS or item["flock"] not in FLOCKS:
                 raise ValueError
+            if ("weather_minute" in item) != (front == "Cycle"):
+                raise ValueError
             excluded = item.get("exclude", [])
             if not isinstance(excluded, list) or len(excluded) != len(set(excluded)):
                 raise ValueError
@@ -533,6 +544,7 @@ class Scene:
                 custom_time=moment if light in ("Custom", "Calendar") else None,
                 season=season,
                 weather=front,
+                weather_minute=item.get("weather_minute"),
                 flock=item["flock"],
                 spectacles=spectacle,
                 exclude=frozenset(excluded),

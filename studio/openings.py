@@ -146,7 +146,60 @@ SEASONAL = (
         fixed=True,
     ),
 )
-GALLERY = SCENES + SEASONAL
+
+
+def visit(title, subject, name, second, minute, *, light="Last light", **settings):
+    return Opening(
+        title,
+        subject,
+        name,
+        second,
+        Scene(
+            light=light,
+            weather="Cycle",
+            weather_minute=minute,
+            spectacles="None",
+            **settings,
+        ),
+    )
+
+
+WEATHER = (
+    visit("Before rain", "A dry crossing at last light", "before-rain", 9, 0),
+    visit("Cloudburst", "Rain closes over the falls", "cloudburst", 9, 150),
+    visit("After rain", "The flock changes shore", "after-rain", 1, 240),
+    visit(
+        "Wet ledge",
+        "The Witness above the mist",
+        "wet-ledge",
+        6,
+        180,
+        light="Calendar",
+        custom_time=14439710,
+        season="Spring",
+    ),
+    visit(
+        "Runoff",
+        "Spray below the snowline",
+        "runoff",
+        12,
+        225,
+        season="Spring",
+        fixed=True,
+        framing=Framing(200, 95, 87),
+    ),
+    visit(
+        "Sunlit point",
+        "A bank over the spruce",
+        "sunlit-point",
+        12,
+        240,
+        light="Sunset",
+        fixed=True,
+        framing=Framing(190, 8, 58),
+    ),
+)
+GALLERY = SCENES + SEASONAL + WEATHER
 
 
 def spectacle(title, subject, light, weather):

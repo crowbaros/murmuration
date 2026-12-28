@@ -27,6 +27,28 @@ def colour(css):
     return value
 
 
+def integer_scale(title, minimum=0, maximum=100, page=10):
+    scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, minimum, maximum, 1)
+    scale.set_round_digits(0)
+    scale.set_increments(1, page)
+    scale.update_property([Gtk.AccessibleProperty.LABEL], [title])
+
+    def accept(controller, key, code, state):
+        if (
+            key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
+            and not state & Gtk.accelerator_get_default_mod_mask()
+        ):
+            controller.get_widget().activate_default()
+            return True
+        return False
+
+    keys = Gtk.EventControllerKey()
+    keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    keys.connect("key-pressed", accept)
+    scale.add_controller(keys)
+    return scale
+
+
 def size_row(size):
     choices = Gtk.StringList.new([item.label for item in PICTURE_SIZES])
     row = Adw.ComboRow(

@@ -14,7 +14,7 @@ gi.require_version("GioUnix", "2.0")
 gi.require_version("Graphene", "1.0")
 from display_layout import Box
 from display_layout import dimensions as pixel_label
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, Graphene, Gtk
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, GObject, Graphene, Gtk
 from scene import MAX_OFFSET, PICTURE_SIZES, capture_text, capture_time
 from widgets import weak_callback
 
@@ -129,7 +129,7 @@ class CaptureDialog(Adw.Dialog):
 
     def __init__(self, clip, controls, offset, sizes, scene):
         title = "Record a clip" if clip else "Save a still"
-        super().__init__(title=title, content_width=388)
+        super().__init__(title=title, content_width=388, width_request=320, height_request=240)
         self.controls = controls
         self.sizes = sizes
         self.framing = scene.framing
@@ -144,6 +144,11 @@ class CaptureDialog(Adw.Dialog):
         controls.set_margin_end(14)
         controls.set_margin_top(4)
         controls.set_margin_bottom(4)
+        if clip:
+            short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-height: 380sp"))
+            styles = GObject.Value(GObject.TYPE_STRV, [*controls.get_css_classes(), "short"])
+            short.add_setter(controls, "css-classes", styles)
+            self.add_breakpoint(short)
         toolbar.set_content(
             Gtk.ScrolledWindow(
                 child=controls,
@@ -383,7 +388,7 @@ class SnapshotDialog(Adw.Dialog):
         pixels = pixel_label(width, height)
         self.caption = f"{pixels} · PNG"
         if request:
-            self.caption = f"{pixels} · {request.scene.weather}"
+            self.caption = f"{pixels} · {request.weather_label}"
             if self.clip:
                 self.caption += f"\nFrom {capture_text(request.offset)} · {request.seconds} s clip"
             else:

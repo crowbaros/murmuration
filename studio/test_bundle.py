@@ -22,6 +22,8 @@ OPTIONS = [
     "--from-launch",
     "--hold-shot",
     "--soft-light",
+    "--weather-minute",
+    "--forecast",
 ]
 INFO = {"options": OPTIONS, "max_lead_seconds": 1200}
 
@@ -93,6 +95,8 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "options": [i for i in OPTIONS if i != "--hold-shot"]}, "held shot"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--soft-light"]}, "spectacle light"),
             ({**INFO, "options": " ".join(OPTIONS)}, "invalid"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--weather-minute"]}, "weather"),
+            ({**INFO, "options": [i for i in OPTIONS if i != "--forecast"]}, "weather"),
             ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
             (None, "invalid"),
         ):
@@ -130,6 +134,10 @@ class ReviewFolder(unittest.TestCase):
         self.assertIn("studio/widgets.py", paths)
         self.assertIn("studio/shortcuts.py", paths)
         self.assertIn("F12", (moved / "Read me.txt").read_text())
+        for filename in ("weather.py", "forecast.py"):
+            self.assertEqual(
+                (moved / "studio" / filename).read_bytes(), (bundle.HERE / filename).read_bytes()
+            )
         self.assertNotIn("studio/check_wayland.py", paths)
         for item in ARTWORK:
             self.assertIn(f"scenes/{item.name}.json", paths)

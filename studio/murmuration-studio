@@ -16,10 +16,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 from displays import ScreenDialog, connected
+from forecast import duration
 from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
-from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER
+from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER, WEATHER
 from scene import (
     DISPLAYS,
     FLOCKS,
@@ -46,7 +47,8 @@ from scene import (
 from shortcuts import ShortcutDialog
 from snapshot import CaptureDialog, FlightTime, SnapshotDialog, dimensions, save_dialog, start_watch
 from viewfinder import FrameDialog
-from widgets import size_row, weak_callback
+from weather import TimeAway
+from widgets import integer_scale, size_row, weak_callback
 
 PALETTE = b"""
 window.studio {
@@ -67,6 +69,9 @@ STYLE = (
     GALLERY_STYLE
     + b"""
 .directions list.boxed-list > row, .capture-controls list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
+.capture-controls.short row > box.header { min-height: 38px; }
+.capture-controls.short row > box.header > box.title { margin: 2px 0; border-spacing: 1px; }
+.capture-controls.short row.spin spinbutton > button.image-button { margin: 4px 2px; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
 .opening-title { font-weight: 700; font-size: 1.7em; letter-spacing: -0.5px; }
@@ -117,9 +122,11 @@ def combo(title, choices, selected=0):
     return Adw.ComboRow(title=title, model=Gtk.StringList.new(list(choices)), selected=selected)
 
 
-def export_weather(scene):
+def export_weather(scene, player):
     front = scene.weather if scene.weather in FRONTS else "Clearing"
-    return combo("Weather", FRONTS, FRONTS.index(front))
+    control = combo("Weather", FRONTS, FRONTS.index(front))
+    away = TimeAway(control, player, lambda seed=scene.seed: seed, scene.weather_minute)
+    return control, away
 
 
 def choice(row):
@@ -199,6 +206,12 @@ class Export:
     session: object | None = field(default=None, compare=False, repr=False)
 
     @property
+    def weather_label(self):
+        if self.scene.weather_minute is not None:
+            return f"{duration(self.scene.weather_minute)} away"
+        return self.scene.weather
+
+    @property
     def shot(self):
         if self.session is not None and (key := self.scene.shot_key(self.offset)):
             return self.session, key
@@ -232,28 +245,6 @@ class Destination:
     def dimensions(self):
         size = self.request.size
         return size.dimensions if self.target or self.review else size.preview
-
-
-def percentage_scale(title, minimum=0):
-    scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, minimum, 100, 1)
-    scale.set_round_digits(0)
-    scale.set_increments(1, 10)
-    scale.update_property([Gtk.AccessibleProperty.LABEL], [title])
-
-    def accept(controller, key, code, state):
-        if (
-            key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
-            and not state & Gtk.accelerator_get_default_mod_mask()
-        ):
-            controller.get_widget().activate_default()
-            return True
-        return False
-
-    keys = Gtk.EventControllerKey()
-    keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-    keys.connect("key-pressed", accept)
-    scale.add_controller(keys)
-    return scale
 
 
 class ComfortDialog(Adw.Dialog):
@@ -344,7 +335,7 @@ class SpeedDialog(Adw.AlertDialog):
         self.value = Gtk.Label(css_classes=["numeric", "heading"])
         header.append(self.value)
         body.append(header)
-        self.scale = percentage_scale("Speed limit", 25)
+        self.scale = integer_scale("Speed limit", 25)
         body.append(self.scale)
         presets = Gtk.Box(spacing=6, homogeneous=True, css_classes=["presets"])
         self.presets = {}
@@ -425,7 +416,7 @@ class HighlightDialog(Adw.Dialog):
         self.reset.connect("clicked", lambda *_: dialog().scale.set_value(100))
         header.append(self.reset)
         body.append(header)
-        self.scale = percentage_scale("Highlight limit", 1)
+        self.scale = integer_scale("Highlight limit", 1)
         hint = "The limit applies even with Dim light off."
         self.scale.set_tooltip_text(hint)
         self.scale.update_property([Gtk.AccessibleProperty.DESCRIPTION], [hint])
@@ -514,7 +505,7 @@ class SoundDialog(Adw.AlertDialog):
             row = column(0)
             header = Gtk.Box(spacing=12)
             value = Gtk.Label(xalign=1, css_classes=["numeric"])
-            scale = percentage_scale(name)
+            scale = integer_scale(name)
             scale.connect("value-changed", self.update_level, value)
             scale.set_value(level)
             self.update_level(scale, value)
@@ -681,6 +672,12 @@ class Studio(Adw.ApplicationWindow):
         self.seed = Adw.SpinRow.new_with_range(0, 2**32 - 1, 1)
         self.seed.set_title("Seed")
         self.seed.set_value(9801)
+        self.away = TimeAway(
+            self.weather,
+            self.options.player,
+            weak_callback(self.current_seed),
+            changed=weak_callback(self.change_minute),
+        )
         self.paused = Adw.SwitchRow(title="Start paused", subtitle="Press Space to begin")
         group(
             left,
@@ -690,6 +687,7 @@ class Studio(Adw.ApplicationWindow):
             self.calendar,
             self.season,
             self.weather,
+            self.away,
             self.seed,
         )
 
@@ -698,6 +696,7 @@ class Studio(Adw.ApplicationWindow):
         self.soft_light = False
         self.spectacles = combo("Spectacles", SPECTACLES)
         self.spectacles.connect("notify::use-subtitle", self.describe_spectacles)
+        self.gallery_origin = None
         self.illustrate(None)
         self.filter_button = Gtk.Button(
             label="Filter…",
@@ -1010,7 +1009,7 @@ class Studio(Adw.ApplicationWindow):
         dialog.present(self)
 
     def describe_camera(self, *_):
-        if self.opening:
+        if self.gallery_origin:
             self.keep_fixed = self.fixed.get_active()
         view = self.framing if self.fixed.get_active() else None
         self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
@@ -1043,7 +1042,7 @@ class Studio(Adw.ApplicationWindow):
         if f"{picture.get_width()}x{picture.get_height()}" != request.size.preview:
             raise ValueError("The preview has the wrong picture size.")
         time = capture_text(request.offset)
-        caption = f"{request.size.ratio} preview · {request.scene.weather} · {time}"
+        caption = f"{request.size.ratio} preview · {request.weather_label} · {time}"
         if isinstance(preview.editor, FrameDialog):
             preview.editor.replace_preview(picture, request.size, caption)
             return
@@ -1261,6 +1260,7 @@ class Studio(Adw.ApplicationWindow):
             {
                 "Persistent": "Continues between visits",
                 "Changing": "Follows the flight’s clock",
+                "Cycle": "Choose when to return",
             }.get(choice(self.weather), "Steady for this visit")
         )
         self.quality.set_subtitle(
@@ -1291,8 +1291,11 @@ class Studio(Adw.ApplicationWindow):
         self.camera.set_activatable(not gentle)
         self.describe_speed()
 
-    def scene(self):
+    def current_seed(self):
         self.seed.update()
+        return int(self.seed.get_value())
+
+    def scene(self):
         moment = self.moment if self.calendar.get_visible() else None
         if self.inlet.get_visible():
             moment = world_time(self.inlet.get_text())
@@ -1302,7 +1305,8 @@ class Studio(Adw.ApplicationWindow):
             location=self.location,
             season=choice(self.season),
             weather=choice(self.weather),
-            seed=int(self.seed.get_value()),
+            weather_minute=self.away.selected,
+            seed=self.current_seed(),
             flock=FLOCKS[self.flock.get_selected()],
             spectacles=choice(self.spectacles),
             exclude=self.exclude,
@@ -1363,7 +1367,15 @@ class Studio(Adw.ApplicationWindow):
             art.set_filename(str(Path(__file__).resolve().with_name("fjord.jpg")))
             art.set_alternative_text("A flock forms a great crow over the water at dusk")
 
+    def change_minute(self):
+        if self.gallery_origin:
+            # A custom minute has no illustration. Returning to a pictured
+            # minute should recover it, with all local comfort choices intact.
+            visit = replace(self.gallery_origin.scene, weather_minute=self.away.selected)
+            self.illustrate(next((item for item in WEATHER if item.scene == visit), None))
+
     def leave_opening(self, control=None, *_):
+        self.gallery_origin = None
         if self.opening or control is self.spectacles:
             self.illustrate(None)
 
@@ -1381,7 +1393,7 @@ class Studio(Adw.ApplicationWindow):
         # comfort choices visible on the controls before the next Watch.
         # While browsing, a scene's own camera and spectacle direction
         # belong to that picture. Carry forward only the user's choices.
-        if opening and self.opening:
+        if opening and self.gallery_origin:
             keep_fixed, keep_natural = self.keep_fixed, self.keep_natural
         else:
             events, keep_fixed = self.standard_direction()
@@ -1404,6 +1416,8 @@ class Studio(Adw.ApplicationWindow):
         if scene.light == "Custom":
             self.inlet.set_text(str(scene.custom_time))
         self.weather.set_selected(1 + FRONTS.index(scene.weather))
+        if scene.weather_minute is not None:
+            self.away.set_minute(scene.weather_minute)
         self.update_spectacles(spectacle)
         self.framing = scene.framing
         self.fixed.set_active(fixed)
@@ -1438,6 +1452,7 @@ class Studio(Adw.ApplicationWindow):
             # its illustration and timing. A different seed gets neither.
             direction = replace(scene, speed=100, soft_light=False)
             opening = next((item for item in GALLERY if item.scene == direction), None)
+        self.gallery_origin = opening
         self.illustrate(opening)
         if opening:
             self.keep_fixed, self.keep_natural = keep_fixed, keep_natural
@@ -1468,14 +1483,14 @@ class Studio(Adw.ApplicationWindow):
     def save_scene(self):
         scene = self.scene()
         scene.check_sharing()
-        front = export_weather(scene)
+        front, away = export_weather(scene, self.options.player)
         controls = column(0)
         dialog = Adw.AlertDialog(
             heading="Save a scene",
             body="Keep this opening as a small JSON file. Sound, displays and weather history stay private.",
             extra_child=controls,
         )
-        rows = [front]
+        rows = [front, away]
         light = None
         if scene.light == "Automatic" and not SPECTACLES[scene.spectacles]:
             # Never put the user's wall clock into a scene implicitly.
@@ -1491,7 +1506,10 @@ class Studio(Adw.ApplicationWindow):
         def share(_, response):
             if response == "save":
                 selected = replace(
-                    scene, weather=choice(front), light=choice(light) if light else scene.light
+                    scene,
+                    weather=choice(front),
+                    weather_minute=away.selected,
+                    light=choice(light) if light else scene.light,
                 )
                 self.pick(save_dialog("scene", ".json"), Export(selected, "scene"))
 
@@ -1503,7 +1521,7 @@ class Studio(Adw.ApplicationWindow):
 
     def save(self, kind="still", start_text=None):
         scene = self.scene()
-        front = export_weather(scene)
+        front, away = export_weather(scene, self.options.player)
         controls = column(0)
         clip = kind == "clip"
         sizes = size_row(self.picture_size)
@@ -1517,7 +1535,7 @@ class Studio(Adw.ApplicationWindow):
             offset.set_text(start_text)
             if clip:
                 seconds = 12
-        rows = [sizes, front, offset]
+        rows = [sizes, front, away, offset]
         if clip:
             duration = Adw.SpinRow.new_with_range(1, 30, 1)
             duration.set_title("Clip length (s)")
@@ -1537,6 +1555,7 @@ class Studio(Adw.ApplicationWindow):
                 replace(
                     scene,
                     weather=choice(front),
+                    weather_minute=away.selected,
                     fixed=current.fixed,
                     framing=current.framing if current.fixed else None,
                 ),

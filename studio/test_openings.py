@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from openings import ARTWORK, FIGURES, GALLERY, LIGHT_SAMPLES, SEASONAL, SOFTER
+from openings import ARTWORK, FIGURES, GALLERY, LIGHT_SAMPLES, SEASONAL, SOFTER, WEATHER
 from render_openings import render
 from scene import ILLUSTRATIONS, SEASONS, SPECTACLES, Scene
 
@@ -22,6 +22,16 @@ class OpeningTest(unittest.TestCase):
             self.assertEqual(scene.spectacles, "None")
             args = scene.opening()
             self.assertEqual(args[args.index("--season") + 1], SEASONS[scene.season])
+
+    def test_three_returns_hold_the_same_light_and_never_serialize_a_visit(self):
+        first = WEATHER[0].scene
+        self.assertEqual(first.light, "Last light")
+        for minute, opening in zip((0, 150, 240), WEATHER[:3], strict=True):
+            self.assertEqual(opening.scene, replace(first, weather_minute=minute))
+        for item in WEATHER:
+            self.assertEqual(item.scene.weather, "Cycle")
+            self.assertEqual(item.scene.spectacles, "None")
+            self.assertNotIn("--state", item.scene.watch("private"))
 
     def test_slow_clips_keep_the_illustrated_moment_in_the_picture(self):
         for speed in range(25, 101):

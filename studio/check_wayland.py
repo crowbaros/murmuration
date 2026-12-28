@@ -319,6 +319,11 @@ def inspect_scales(view, studio, until):
         subprocess.run(["swaymsg", "-q", action], check=True, timeout=4)
 
     sway("mark --add picture")
+    # A fresh test desktop can open on the fractional output. Start on
+    # the first panel so the first move really does change the scale.
+    if view.scale() != 1:
+        sway("[con_mark=picture] move container to output HEADLESS-1, focus")
+        until(lambda: view.scale() == 1, timeout=4)
     with patch.object(view, "area", observe):
         for output, scale in (("HEADLESS-2", 1.25), ("HEADLESS-1", 1)):
             sway(f"[con_mark=picture] move container to output {output}, focus")
@@ -1010,6 +1015,249 @@ def seasonal_controls(app, studio, options, until):
         print("Flights and Seasons keep keyboard focus, capture timing and comfort settings")
     finally:
         window.destroy()
+
+
+def weather_controls(app, studio, options, until, real):
+    from openings import WEATHER
+
+    window = studio["Studio"](
+        app, SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    )
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    first, rain, later = WEATHER[:3]
+
+    def keys(*actions):
+        player = subprocess.Popen(["wtype", "-s", "160", "-d", "55", *actions])
+        until(lambda: player.poll() is not None, 5)
+        assert player.returncode == 0
+
+    def guide(row):
+        until(lambda: row.get_mapped() and row.get_width() > 0, 4)
+        assert row.grab_focus()
+        keys("-k", "Return")
+        dialog = window.get_visible_dialog()
+        until(lambda: dialog.scale.is_focus() and dialog.query is None, 5)
+        assert dialog.history.samples and window.process is None
+        return dialog
+
+    def controls(widget):
+        if isinstance(widget, studio["Adw"].PreferencesRow):
+            yield widget.get_title(), widget
+        else:
+            child = widget.get_first_child()
+            while child:
+                yield from controls(child)
+                child = child.get_next_sibling()
+
+    def dismiss(dialog):
+        dialog.close()
+        until(lambda: window.get_visible_dialog() is not dialog, 4)
+
+    def cancelled():
+        with patch.dict(os.environ, FORECAST_FAULT="stall"):
+            window.away.emit("activated")
+        dialog = window.get_visible_dialog()
+        assert dialog.query is not None
+        refs = [w.weak_ref() for w in (dialog, dialog.history, dialog.scale)]
+        dismiss(dialog)
+        assert dialog.query is None
+        return refs
+
+    try:
+        assert not window.away.get_visible()
+        window.browse.emit("clicked")
+        gallery = window.get_visible_dialog()
+        until(gallery.choices[0].is_focus)
+        keys("-M", "ctrl", "-k", "Page_Up", "-m", "ctrl")
+        until(lambda: gallery.pages.get_visible_child_name() == "Weather", 4)
+        until(gallery.choices[0].is_focus, 4)
+        assert len(gallery.choices) == len(WEATHER)
+        gallery.choices[2].activate()
+        until(lambda: window.get_visible_dialog() is None)
+        assert window.scene() == later.scene and window.away.get_subtitle() == "4 h"
+        resize(window, until, 320, 360)
+        dialog = guide(window.away)
+        assert list(dialog.picks) == ["Start", "Rain", "After rain"]
+        assert dialog.condition.get_text() == "After rain"
+
+        def visible(widget):
+            valid, area = widget.compute_bounds(window)
+            return (
+                valid
+                and area.get_width() > 0
+                and area.get_height() > 0
+                and area.get_y() >= 0
+                and area.get_y() + area.get_height() <= window.get_height()
+            )
+
+        # On a small screen the sheet can still be sliding up when it gets focus.
+        rows = (dialog.history, dialog.scale, dialog.shortcuts, dialog.note)
+        until(lambda: all(visible(widget) for widget in rows), 4)
+        keys("-k", "End", "-k", "Left")
+        until(lambda: dialog.value.get_text() == "11 h 59 min")
+        keys("-k", "Escape")
+        until(lambda: not window.get_visible_dialog())
+        assert window.scene() == later.scene and window.opening == later
+
+        window.fixed.set_active(True)
+        window.set_speed(37)
+        dialog = guide(window.away)
+        dialog.picks["Rain"].emit("clicked")
+        assert dialog.condition.get_text() == "Heavy rain"
+        keys("-k", "Return")
+        until(lambda: not window.get_visible_dialog(), 4)
+        live = replace(rain.scene, fixed=True, speed=37)
+        assert window.scene() == live and window.opening == rain
+        assert window.still_time(live) == rain.second
+        window.away.save(151)
+        assert window.opening is None and window.still_time(window.scene()) == 0
+        window.away.save(240)
+        assert window.opening == later and window.still_time(window.scene()) == later.second
+        window.away.save(150)
+        assert window.opening == rain and window.scene() == live
+        # The fifth row must be visible above the pinned hint and actions
+        # even when the compact editor opens directly on a weather cycle.
+        window.record()
+        clip = window.get_visible_dialog()
+        fields = dict(controls(clip.controls))
+        until(lambda: clip.preview.get_mapped() and visible(clip.preview), 4)
+        bottom = fields["Clip length (s)"]
+        _, area = bottom.compute_bounds(clip)
+        _, hint = clip.hint.compute_bounds(clip)
+        assert area.get_height() > 0 and area.get_y() + area.get_height() <= hint.get_y(), (
+            "Time away pushed the clip length under the footer"
+        )
+        dismiss(clip)
+        # Share, save and record each get an independent time picker.
+        resize(window, until, 908, 714)
+        for kind in ("scene", "still", "clip"):
+            with patch.object(window, "pick") as pick:
+                if kind == "scene":
+                    window.save_scene()
+                else:
+                    window.save(kind)
+                editor = window.get_visible_dialog()
+                rows = dict(controls(editor))
+                away, front = rows["Time away"], rows["Weather"]
+                assert away.selected == 150
+                front.set_selected(0)
+                assert not away.get_visible() and away.selected is None
+                front.set_selected(studio["FRONTS"].index("Cycle"))
+                nested = guide(away)
+                nested.picks["Start"].emit("clicked")
+                nested.apply.emit("clicked")
+                until(lambda editor=editor: window.get_visible_dialog() is editor, 4)
+                assert away.selected == 0
+                if kind == "scene":
+                    editor.emit("response", "save")
+                    editor.force_close()
+                else:
+                    editor.save.emit("clicked")
+                until(lambda: window.get_visible_dialog() is None)
+                request = pick.call_args.args[1]
+                assert request.scene == replace(first.scene, fixed=True, speed=37)
+                assert window.scene() == live
+        if real.player:
+            window.record()
+            editor = window.get_visible_dialog()
+            rows = dict(controls(editor))
+            rows["Clip length (s)"].set_value(1)
+            editor.offset.set_text("0:01:00")
+            editor.preview.emit("clicked")
+            until(lambda: not window.process, 90)
+            before = window.get_visible_dialog()
+            until(before.save.get_sensitive)
+            assert "2 h 30 min away" in before.caption
+            previous = window.held.process
+            before.discard.emit("clicked")
+            until(lambda: window.get_visible_dialog() is editor)
+            nested = guide(rows["Time away"])
+            nested.picks["After rain"].emit("clicked")
+            nested.apply.emit("clicked")
+            until(lambda: window.get_visible_dialog() is editor)
+            editor.preview.emit("clicked")
+            until(lambda: not window.process, 90)
+            assert window.held.process != previous
+            until(lambda: previous.get_identifier() is None)
+            record_return(window, studio, until, real, replace(live, weather_minute=240))
+            assert window.scene() == live and window.opening == rain
+        window.seed.set_value(32)
+        dry = guide(window.away)
+        assert not dry.history.show_rain and "Cloud" in dry.rain.get_text()
+        assert "Rain" not in dry.picks and "Clearest" in dry.picks
+        dry.scale.set_value(720)
+        dry.history.pick_time(None, dry.history.point(1 / 3), 0)
+        assert dry.scale.get_value() == 240
+        keys("-k", "Page_Down")
+        until(lambda: dry.scale.get_value() == 210)
+        dismiss(dry)
+        assert window.scene().weather_minute == 150 and window.opening is None
+        window.away.save(240)
+        assert window.opening is None, "A different seed must not restore the picture"
+        if not real.player:
+            refs = cancelled()
+            until(lambda: all(ref() is None for ref in refs), 4)
+            for fault in ("wrong", "stall"):
+                with patch.dict(os.environ, FORECAST_FAULT=fault):
+                    window.away.emit("activated")
+                failed = window.get_visible_dialog()
+                until(lambda failed=failed: failed.query is None, 5)
+                assert not failed.history.get_visible() and failed.scale.get_sensitive()
+                assert "unavailable" in failed.note.get_text()
+                dismiss(failed)
+        window.weather.set_selected(0)
+        assert not window.away.get_visible() and window.scene().weather_minute is None
+        assert "--weather-minute" not in window.scene().watch("state")
+        print("Weather guide, keyboard, poster, capture, sharing and cancellation passed")
+    finally:
+        window.destroy()
+
+
+def record_return(window, studio, until, real, scene):
+    """Compare a retake after changing the minute with a fresh scene replay."""
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        preview = window.get_visible_dialog()
+        until(preview.save.get_sensitive)
+        assert "4 h away" in preview.caption
+        held = window.held.process
+        clip = root / "After rain.mp4"
+        picker = Mock()
+        picker.save_finish.return_value = studio["Gio"].File.new_for_path(str(clip))
+        with patch.object(studio["Gtk"], "FileDialog", return_value=picker):
+            preview.save.emit("clicked")
+        _, _, finish = picker.save.call_args.args
+        finish(picker, None)
+        assert window.process == held
+        until(lambda: window.process is None, 120)
+        assert not window.get_visible_dialog() and not window.held
+        check_movie(clip)
+        native = [real.player]
+        if real.pack:
+            native.extend(["--pack", real.pack])
+        visit = root / "Return.json"
+        visit.write_bytes(subprocess.check_output([*native, *scene.opening()], timeout=20))
+        replay = root / "Replay.mp4"
+        # fmt: off
+        subprocess.run(
+            [
+                *native, "record", "--replay", visit, "--from-launch", "--at", "1",
+                "--size", "1920x1080", "--fps", "30", "--frames", "30", "--mp4", replay,
+            ],
+            timeout=120, check=True,
+        )
+        report = subprocess.check_output(
+            [
+                "ffmpeg", "-v", "error", "-xerror", "-i", clip, "-i", replay,
+                "-filter_complex", "psnr=stats_file=-", "-f", "null", "-",
+            ],
+            timeout=30, text=True,
+        )
+        # fmt: on
+        readings = [dict(item.split(":") for item in row.split()) for row in report.splitlines()]
+        assert len(readings) == 30 and all(float(r["mse_y"]) < 1 for r in readings)
+        print("Changing the weather released the old shot. All 30 new frames matched replay")
 
 
 def spectacle_controls(app, studio, options, until):
@@ -1973,7 +2221,8 @@ def preview_controls(app, studio, options, root, until, real):
             assert offset.seconds == 1060.3
             offset.set_text("0:00")
             assert not offset.steps[-1].get_sensitive()
-            offset.grab_focus()
+            until(lambda offset=offset: offset.get_mapped() and offset.get_width() > 0, 4)
+            assert offset.grab_focus()
             for text, key, expected in (("7:40:17", "Down", "7:40:16"), ("0:01.4", "Up", "0:01.5")):
                 offset.select_region(0, -1)
                 keys = subprocess.Popen(["wtype", "-s", "150", "-d", "25", text, "-k", key])
@@ -2846,6 +3095,20 @@ def matched(root, window, player, pack, until, picker, studio):
     assert state.read_bytes() == saved
     print("A renamed seasonal scene restores its picture and timing with Fixed camera on")
 
+    from openings import WEATHER
+
+    for item in WEATHER:
+        choose(window, picker, studio["Export"](item.scene, "scene"))
+        until(lambda: window.process is None)
+        data = json.loads(calendar_file.read_bytes())
+        assert data["weather_minute"] == item.scene.weather_minute
+        assert window.open_file(calendar_file)
+        until(lambda: window.process is None)
+        assert window.scene() == replace(item.scene, fixed=True)
+        assert window.opening == item and window.away.selected == item.scene.weather_minute
+    assert state.read_bytes() == saved
+    print("The six weather visits reopen a renamed file without changing the live checkpoint")
+
 
 def exercise(root, env, real):
     # Import GTK only after switching to the private compositor.
@@ -2886,6 +3149,21 @@ from pathlib import Path
 import sys
 import time
 
+if sys.argv[1] == '--forecast':
+    assert len(sys.argv) == 3
+    seed = int(sys.argv[2])
+    fault = os.environ.get("FORECAST_FAULT")
+    if fault == "stall":
+        time.sleep(12)
+    dry = dict.fromkeys(("rain","wetness","cover","fog","wind","heading"), 0)
+    minutes = [dry] * 721
+    if seed == 32:
+        minutes = [dict(dry, cover=abs(350-m)*100) for m in range(721)]
+    else:
+        minutes[150] = dict(dry, rain=65000, wetness=59000)
+        minutes[240] = dict(dry, wetness=30284)
+    print(json.dumps(dict(seed=-1 if fault else seed, minutes=minutes)))
+    sys.exit(0)
 if sys.argv[1] == '--list-screens':
     assert len(sys.argv) == 2
     if os.environ.get("SCREEN_QUERY") == "stall":
@@ -3019,6 +3297,7 @@ time.sleep(0.3)
         reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
         seasonal_controls(app, studio, options, until)
+        weather_controls(app, studio, options, until, real)
         spectacle_controls(app, studio, options, until)
         window.present()
         # The dark screen can still have compositor focus when the other

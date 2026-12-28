@@ -6,7 +6,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Graphene, Gtk
-from openings import FIGURES, SCENES, SEASONAL
+from openings import FIGURES, SCENES, SEASONAL, WEATHER
 
 STYLE = b"""
 .scene-cover { border-radius: 10px; }
@@ -99,7 +99,7 @@ class SceneDialog(Adw.Dialog):
             dialog().close()
 
         focus = 0
-        for name, openings in (("Flights", SCENES), ("Seasons", SEASONAL)):
+        for name, openings in (("Flights", SCENES), ("Seasons", SEASONAL), ("Weather", WEATHER)):
             index = openings.index(current) if current in openings else 0
             scenes = grid(index)
             scenes.connect("child-activated", choose, openings)
@@ -124,8 +124,10 @@ class SceneDialog(Adw.Dialog):
             return False
         if key not in (Gdk.KEY_Page_Up, Gdk.KEY_Page_Down):
             return False
-        pages = self.pages.get_pages()
-        pages.select_item(1 if pages.is_selected(0) else 0, True)
+        names = tuple(self.cards)
+        page = names.index(self.pages.get_visible_child_name())
+        step = 1 if key == Gdk.KEY_Page_Down else -1
+        self.pages.set_visible_child_name(names[(page + step) % len(names)])
         return True
 
     @staticmethod
