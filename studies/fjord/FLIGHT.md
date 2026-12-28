@@ -183,7 +183,9 @@ python source/river/scope.py review/moving --view encounter --moment 691 --at 0 
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
 
-The crossing check follows individual birds through The Passage and The Eclipse in landscape, portrait and triple-wide views. It samples world positions 142 ms apart, checks the fastest and 95th-percentile speeds in each visible group and measures how the density changes inside the opening and across the Moon. The near birds in The Passage must arrive and depart outside the picture.
+The [crossing check](source/river/crossing_check.py) watches an ordinary bank from each of the six flight patterns pull up over the water. In both cameras it counts the birds projected into each pair of adjacent rows across a second, checks how many remain low and measures their vertical speed and acceleration. A dark line can form even when every bird stays above the water.
+
+It also follows individual birds through The Passage and The Eclipse in landscape, portrait and triple-wide views. It samples world positions 142 ms apart, checks the fastest and 95th-percentile speeds in each visible group and measures how the density changes inside the opening and across the Moon. The near birds in The Passage must arrive and depart outside the picture.
 
 The Divide check also [follows the high cloud](source/river/stratus_check.py) on the way up, from a fixed lookout and looking back at a distant bank. It takes sixteen pictures at 60 fps in each view. Look for short horizontal ripples and grain in the light below the rock. The check measures both, along with changes between frames, contrast and the drift of the larger shapes.
 

@@ -432,6 +432,19 @@ vec3 breach(float t, vec3 h) {
 
 #include "awakening.glsl"
 
+// The lower edge of a bank reaches the water in waves. Let the turn
+// run across and through the bank, with a little room between neighbours.
+float pullUp(float z, vec2 lane, float t, vec3 h) {
+    if (z >= 38.) return z;
+    float roll = sin(.271 * t + uShape.y + dot(lane, vec2(.057, .026)));
+    float clearance = 11. + 5. * roll + 2.5 * h.x + 3.5 * h.y;
+    // Ease into the turn 16 m above clearance. The correction begins
+    // cubically, so both velocity and acceleration match on entry. A
+    // deeper dive climbs away instead of piling up at a common height.
+    float drop = max(clearance + 16. - z, .0);
+    return z + 1.5 * drop * (1. - inversesqrt(1. + square(drop / 28.)));
+}
+
 vec3 course(float seconds, vec3 h) {
     int kind = int(uWind.y);
     float depth = uBand.y;
@@ -491,7 +504,7 @@ vec3 course(float seconds, vec3 h) {
     }
     p.z += eye.z + height * p.y / lens;
     p += vec3(.82, .91, .677) * sin(t * vec3(1.66, 1.91, 2.083) + h * turn * 2.5);
-    p.z = 5.98 + log(1. + exp(min((p.z - 5.98) / 3.4, 18.))) * 3.4 + max(p.z - 5.98 - 61.2, 0.);
+    p.z = pullUp(p.z, vec2(freeFlight.x, p.y - depth), t, h);
     if (kind == 6) return returnFlight(t, first, h, p);
     return p;
 }
