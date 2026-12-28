@@ -88,6 +88,17 @@ pub fn panel_period(cap: Duration, refresh_mhz: Option<u32>) -> Duration {
     }
 }
 
+// At a 60 fps cap a 59.94 Hz screen and a 119.88 Hz screen would
+// otherwise drift through a full request slot every 16.7 seconds.
+// Only align near-equal budgets. Never request a faster cadence.
+pub fn pair_periods(a: Duration, b: Duration) -> [Duration; 2] {
+    if a.abs_diff(b) <= a.min(b) / 500 {
+        [a.max(b); 2]
+    } else {
+        [a, b]
+    }
+}
+
 pub fn panel_deadline(epoch: Instant, now: Instant, period: Duration) -> Instant {
     let elapsed = now.duration_since(epoch);
     let phase = Duration::from_nanos((elapsed.as_nanos() % period.as_nanos()) as u64);
@@ -172,6 +183,38 @@ mod tests {
         for refresh in [None, Some(0), Some(144_000)] {
             assert_eq!(panel_period(cap, refresh), cap);
         }
+    }
+
+    #[test]
+    fn a_fractional_pair_keeps_one_deadline_across_a_twenty_minute_visit() {
+        let cap = Duration::from_secs_f64(1. / 60.);
+        let period = |hz| panel_period(cap, Some(hz));
+        let slow = period(59_940);
+        let fast = period(119_880);
+        let start = Instant::now();
+        for [left, right] in [[slow, fast], [fast, slow]] {
+            let [a, b] = pair_periods(left, right);
+            for second in [1, 8, 16, 24, 60, 1200] {
+                let now = start + Duration::from_secs(second);
+                assert_eq!(panel_deadline(start, now, a), panel_deadline(start, now, b));
+            }
+            assert_eq!([a, b], [slow; 2]);
+        }
+        assert_eq!(pair_periods(cap, cap), [cap; 2]);
+        let lower = period(50_000);
+        assert_eq!(pair_periods(lower, cap), [lower, cap]);
+        assert_eq!(pair_periods(cap, lower), [cap, lower]);
+    }
+
+    #[test]
+    fn pair_limit_is_two_parts_per_thousand_of_the_shorter_period() {
+        let fast = Duration::from_millis(20);
+        let edge = fast + Duration::from_micros(40);
+        let beyond = edge + Duration::from_nanos(1);
+        assert_eq!(pair_periods(fast, edge), [edge; 2]);
+        assert_eq!(pair_periods(edge, fast), [edge; 2]);
+        assert_eq!(pair_periods(fast, beyond), [fast, beyond]);
+        assert_eq!(pair_periods(beyond, fast), [beyond, fast]);
     }
 
     #[test]

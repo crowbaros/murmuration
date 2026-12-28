@@ -768,6 +768,12 @@ impl Player {
         for win in self.windows.iter_mut().filter(|win| win.visible()) {
             win.period = panel_period(self.period, win.refresh());
         }
+        if let [a, b] = &mut self.windows[..]
+            && a.visible()
+            && b.visible()
+        {
+            [a.period, b.period] = crate::timing::pair_periods(a.period, b.period);
+        }
         if let Some(adaptive) = &mut self.monitor
             && let Some(fastest) = self
                 .windows

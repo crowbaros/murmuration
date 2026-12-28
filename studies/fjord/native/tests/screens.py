@@ -8,6 +8,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from power import FRAME
 from wayland import keyboard_desktop, stop, wait
 
 
@@ -406,6 +407,55 @@ def exercise(binary, pack, root, env):
     assert result.returncode != 0 and b"None of the selected" in result.stderr
     assert b"NO-OUTPUT" not in result.stderr
     print("A missing selection leaves the previous desktop alone")
+
+    sway("output HEADLESS-3 disable")
+    check_periods(watch, sway)
+
+
+def check_periods(watch, sway):
+    """Request targets follow the connected views, including after a mode change."""
+    normal, slow, fast = "16.66667", "16.68335", "8.34168"
+    left = "output HEADLESS-1 mode 1024x576@59.94Hz pos 0 0 scale 1"
+    right = "output HEADLESS-2 mode 1024x576@119.88Hz pos 1024 0 scale 1"
+    sway(left)
+    sway(right)
+
+    def targets(log, *expected, change=None):
+        # Keep early callbacks during a transition out of the comparison.
+        start = len(log.read_text()) if change else 0
+        if change:
+            sway(change)
+
+        def settled():
+            latest = {}
+            for panel, at, _, target, _, tick in FRAME.findall(log.read_text()[start:]):
+                latest.setdefault(int(panel), []).append((target, float(at), int(tick)))
+            for i, period in enumerate(expected):
+                recent = latest.get(i, [])[-2:]
+                if [r[0] for r in recent] != [period, period]:
+                    return False
+                assert recent[1][1] > recent[0][1] and recent[1][2] > recent[0][2]
+            return True
+
+        wait(settled, f"expected frame periods {expected}", timeout=15)
+
+    with watch("fractional", "--span", "--fps", "60", paused=False) as log:
+        targets(log, slow, slow)
+        targets(log, normal, change="output HEADLESS-1 disable")
+        targets(log, slow, slow, change="output HEADLESS-1 enable")
+        targets(log, "20.00000", normal, change=left.replace("59.94", "50"))
+        targets(log, normal, normal, change=left.replace("59.94", "60"))
+        targets(log, slow, slow, change=left)
+    with watch(
+        "one-lit", "--span", "--show-on", "HEADLESS-2", "--fps", "60", paused=False
+    ) as log:
+        targets(log, normal)
+        assert "panel=1 " not in log.read_text()
+    with watch("two-rates", "--span", "--fps", "120", paused=False) as log:
+        targets(log, slow, fast)
+    with watch("fractional-mirror", "--mirror", "--fps", "60", paused=False) as log:
+        targets(log, slow, slow)
+    print("Fractional requests follow the cap, selection, mode and reconnection")
 
 
 if __name__ == "__main__":
