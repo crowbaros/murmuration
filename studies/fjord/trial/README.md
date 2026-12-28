@@ -321,6 +321,8 @@ Each row gives the scene, frame since launch at 30 fps, changed channel count, l
 
 ### Keep the last second of a live flight
 
+[Watch one second in four](2026-12-28-rewind/README.md). Follow the late crossing from either camera, then look for movement in the last minute of the evening. The study traces both pauses back through the pictures that came before them.
+
 Run the [mirror check](late_picture.py) with a standalone release player, matching pack and the Wayland tools above. Use a new folder for each visit. Allow 400 MB per flight for private readings and uncompressed pictures. Start with the shorter check to confirm both mirrors work.
 
 ```sh
