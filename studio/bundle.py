@@ -39,6 +39,9 @@ remembers up to 30 frames, including the second before a late start.
 Press Space to continue. This visit leaves your saved weather alone.
 In Watch from, the camera menu opens a still (Ctrl+S) or clip
 (Ctrl+R) with the time and weather you chose. Esc goes back.
+Choose Place, then Middle to include the approach. Ctrl+P shows
+the first frame. The eye beside Place (Ctrl+Shift+P) shows the
+moment. Save As records the full clip from either preview.
 Choose Save scene to include the selected time in a small JSON file.
 Opening that file lets you edit the time before you choose Open paused.
 Escape returns to the opening.

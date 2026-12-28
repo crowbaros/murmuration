@@ -615,9 +615,17 @@ def shortcut_controls(app, studio, options, until):
             assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
         assert "The Passage · skipped" in text and "The Stillness" in text
         assert guide.pages.get_visible_child_name() == "Studio"
-        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I", "Ctrl+,", "Ctrl+T", "Ctrl+G"} <= set(
-            labels(guide.pages.get_visible_child())
-        )
+        assert {
+            "1 / 0",
+            "Arrows",
+            "Shift + arrows",
+            "Ctrl+I",
+            "Ctrl+,",
+            "Ctrl+T",
+            "Ctrl+G",
+            "Ctrl+P",
+            "Ctrl+Shift+P",
+        } <= set(labels(guide.pages.get_visible_child()))
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
         keys("Right")
@@ -1988,7 +1996,7 @@ def spectacle_time_controls(app, studio, options, until, real):
         guide.picks[0][0].emit("activated")
         chosen(clip, "0:56.424")
         point = clip.placement
-        assert point.get_title() == "Moment at 0:56:29"
+        assert point.get_title() == "Moment 0:56:29"
         assert point.get_subtitle() == "Frame 45 of 90"
         fields(clip)["Clip length (s)"].set_value(30)
         assert clip.offset.get_text() == "0:54.759"
@@ -2351,13 +2359,22 @@ def picture_time_controls(app, studio, options, real, root, until):
             if real.player:
                 if kind == "clip":
                     fields_in(capture.controls, studio["Adw"])["Clip length (s)"].set_value(1)
-                capture.preview.emit("clicked")
-                if kind == "clip":
-                    assert window.process is visit, "Replaying the approach after F12"
+                    point = capture.placement
+                    assert point.activate_action("clip.place", GLib.Variant("s", "middle"))
+                    # At 25%, frame 15 is the closest shareable choice to the middle.
+                    assert point.get_subtitle() == "Frame 15 of 30"
+                    assert capture.offset.get_text() == "0:08.95"
+                    keys("-M", "ctrl", "-M", "shift", "-k", "p", "-m", "shift", "-m", "ctrl")
+                    assert window.process is visit or (window.held and window.held.process is visit)
+                else:
+                    shortcut("p")
                 until(lambda: not window.process, 60)
                 preview = window.get_visible_dialog()
                 until(preview.save.get_sensitive)
                 assert preview.moment == expected and preview.session is None
+                if kind == "clip":
+                    assert preview.get_title() == "Frame 15 of 30"
+                    assert "Frame 15 of 30 at 0:09:02" in preview.caption
                 assert preview.when.get_label() == "Save scene…" and preview.when.get_sensitive()
                 assert expected.mark in preview.caption and not preview.activate_action(
                     "moment.clip", None
@@ -2385,7 +2402,13 @@ def picture_time_controls(app, studio, options, real, root, until):
                 with patch.object(Gtk, "FileDialog", return_value=picker):
                     preview.save.emit("clicked")
                 _, _, complete = picker.save.call_args.args
-                complete(picker, None)
+                with patch.object(window, "export_to", wraps=window.export_to) as render:
+                    complete(picker, None)
+                if kind == "clip":
+                    clip = render.call_args.args[0]
+                    assert clip.offset == 8.95 and not clip.preview_frame
+                    assert clip.seconds == 1 and clip.scene == expected
+                    assert window.process is visit
                 until(lambda: not window.busy() and window.get_visible_dialog() is photo, 90)
                 assert photo.note.get_text() == f"Saved {kind}", (kind, photo.note.get_text())
                 if kind == "clip":
@@ -2649,6 +2672,15 @@ def place_clip_controls(app, studio, options, until):
     Gtk, GLib = studio["Gtk"], studio["GLib"]
     direction = Gtk.Widget.get_default_direction()
     window = studio["Studio"](app, options)
+
+    def preview_key(*, shifted=False):
+        modifiers = ["-M", "shift"] if shifted else []
+        release = ["-m", "shift"] if shifted else []
+        keys = ["-M", "ctrl", *modifiers, "-k", "p", *release, "-m", "ctrl"]
+        process = subprocess.Popen(["wtype", "-s", "150", "-d", "40", *keys])
+        until(lambda: process.poll() is not None, 5)
+        assert process.returncode == 0
+
     try:
         window.present()
         until(lambda: window.is_active() and window.get_width() > 0)
@@ -2664,8 +2696,18 @@ def place_clip_controls(app, studio, options, until):
             for label in visible_labels(widget, Gtk):
                 assert not label.get_layout().is_ellipsized(), label.get_text()
         assert point.get_subtitle() == "Frame 1 of 360"
+        assert not point.peek.get_sensitive()
+        for label in visible_labels(point, Gtk):
+            assert label.get_layout().get_line_count() == 1, label.get_text()
         assert point.activate_action("clip.place", GLib.Variant("s", "end"))
         assert point.get_subtitle() == "Frame 360 of 360"
+        assert dialog.offset.get_text() == "19:54.249"
+        assert point.peek.get_sensitive() and "360" in point.peek.get_tooltip_text()
+        with patch.object(window, "render_frame") as view:
+            point.peek.emit("clicked")
+        frame = view.call_args.args[0]
+        assert frame.offset == capture_time("19:59.993") and not frame.timecode
+        assert frame.preview_frame == 359
         assert dialog.offset.get_text() == "19:54.249"
         dialog.close()
         until(lambda: not window.get_visible_dialog())
@@ -2685,20 +2727,44 @@ def place_clip_controls(app, studio, options, until):
         assert process.returncode == 0
         until(lambda: point.get_subtitle() == "Frame 181 of 360", 4)
         assert dialog.offset.get_text() == "13:30:10"
+        assert point.peek.get_sensitive() and "181" in point.peek.get_tooltip_text()
+        with patch.object(window, "render_frame") as view:
+            assert dialog.offset.grab_focus()
+            preview_key(shifted=True)
+            moment = view.call_args.args[0]
+            assert moment.offset == capture_time("13:36:10") and moment.timecode
+            assert moment.preview_frame == 180 and moment.seconds == 12
+            preview_key()
+            start = view.call_args.args[0]
+            assert start == replace(moment, offset=capture_time("13:30:10"))
+            assert not start.preview_frame and start.session is moment.session
         length.set_text("30")
         length.update()
         assert point.get_subtitle() == "Frame 451 of 900"
         assert dialog.offset.get_text() == "13:21:10"
         dialog.offset.set_text("13:36.333")
         assert point.get_subtitle() == "Between frames"
+        assert not point.peek.get_sensitive()
+        with patch.object(window, "render_frame") as view:
+            preview_key(shifted=True)
+            view.assert_not_called()
         dialog.offset.set_text("20:00:01")
         assert not dialog.save.get_sensitive() and not dialog.preview.get_sensitive()
         assert point.get_subtitle() == "Choose a start time"
+        assert not point.peek.get_sensitive()
         dialog.offset.set_text("0:00")
         assert point.get_subtitle() == "Outside this clip"
+        assert not point.peek.get_sensitive()
         length.set_value(1)
         assert dialog.offset.get_text() == "0:00"
         assert point.activate_action("clip.place", GLib.Variant("s", "end"))
+        # Re-read the selection after committing a typed duration.
+        length.set_text("3")
+        with patch.object(window, "render_frame") as view:
+            point.peek.emit("clicked")
+        last = view.call_args.args[0]
+        assert last.offset == moment.offset and last.preview_frame == 89
+        assert last.seconds == 3 and last.timecode
         # Save also commits a typed duration before capturing the new offset.
         length.set_text("2")
         with patch.object(window, "pick") as pick:

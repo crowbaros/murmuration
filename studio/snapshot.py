@@ -1,4 +1,4 @@
-"""Review an interactive picture or the first frame of an export."""
+"""Review an interactive picture or an exact frame of an export."""
 
 import os
 from pathlib import Path
@@ -163,6 +163,13 @@ class ClipPosition(Adw.ActionRow):
         self.offset = offset
         self.mark = None
         self.position = None
+        self.peek = Gtk.Button(
+            icon_name="view-reveal-symbolic",
+            valign=Gtk.Align.CENTER,
+            css_classes=["flat"],
+            sensitive=False,
+        )
+        self.add_suffix(self.peek)
         self.menu = Gtk.MenuButton(
             label="Place",
             direction=Gtk.ArrowType.UP,
@@ -185,7 +192,7 @@ class ClipPosition(Adw.ActionRow):
         self.position = position
         self.refresh()
         text = self.starts["start"]
-        self.set_title(f"Moment at {text}")
+        self.set_title(f"Moment {text}")
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], [f"Place {text} in the clip"])
         self.set_visible(bool(mark.ticks))
 
@@ -230,12 +237,29 @@ class ClipPosition(Adw.ActionRow):
         if self.mark:
             self.describe()
 
+    @property
+    def frame_index(self):
+        if self.mark and self.offset.seconds is not None:
+            index = self.mark.frame(self.offset.seconds)
+            if index is not None and 0 <= index < self.frames:
+                return index
+        return None
+
     def describe(self):
+        index = self.frame_index
+        self.peek.set_sensitive(bool(index))
+        if index is None:
+            label = "Place the moment on a frame to preview it"
+        elif index == 0:
+            label = "Use Preview first frame (Ctrl+P)"
+        else:
+            label = f"Preview frame {index + 1} at {self.starts['start']} (Ctrl+Shift+P)"
+        self.peek.set_tooltip_text(label)
+        self.peek.update_property([Gtk.AccessibleProperty.LABEL], [label])
         start = self.offset.seconds
         if start is None:
             self.set_subtitle("Choose a start time")
             return
-        index = self.mark.frame(start)
         if not self.mark.in_clip(start, self.frames):
             self.set_subtitle("Outside this clip")
         elif index is None:
@@ -279,9 +303,11 @@ class CaptureDialog(Adw.Dialog):
         actions = Gtk.Box(
             spacing=10, margin_top=8, margin_bottom=10, margin_start=14, margin_end=14
         )
-        self.preview = Gtk.Button(
-            label="Preview first frame" if clip else "Preview still", hexpand=True
-        )
+        title = "Preview first frame" if clip else "Preview still"
+        self.preview = Gtk.Button(label=title, hexpand=True, tooltip_text=f"{title} (Ctrl+P)")
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", weak_callback(self.preview_key))
+        self.add_controller(keys)
         actions.append(self.preview)
         self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], hexpand=True)
         actions.append(self.save)
@@ -296,6 +322,25 @@ class CaptureDialog(Adw.Dialog):
         offset.connect("changed", weak_callback(self.check_time))
         self.check_time(offset)
         self.set_child(toolbar)
+
+    def preview_key(self, _, key, code, state):
+        if (
+            Gdk.keyval_to_lower(key) != Gdk.KEY_p
+            or self.get_root().get_visible_dialog() is not self
+        ):
+            return False
+        mods = state & Gtk.accelerator_get_default_mod_mask()
+        if mods == Gdk.ModifierType.CONTROL_MASK:
+            button = self.preview
+        elif mods == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK and hasattr(
+            self, "placement"
+        ):
+            button = self.placement.peek
+        else:
+            return False
+        if button.get_sensitive():
+            button.emit("clicked")
+        return True
 
     def place_moment(self, section, duration):
         self.placement = ClipPosition(self.offset, duration)
@@ -503,6 +548,8 @@ class SnapshotDialog(Adw.Dialog):
         title = "Save still"
         if request:
             title = "First frame" if request.kind == "clip" else "Still preview"
+            if request.preview_frame:
+                title = f"Frame {request.preview_frame + 1} of {request.seconds * 30}"
         super().__init__(
             title=title,
             content_width=680,
@@ -555,7 +602,8 @@ class SnapshotDialog(Adw.Dialog):
             self.caption = f"{pixels} · {request.weather_label}"
             time = capture_text(request.offset, frames=request.timecode)
             if self.clip:
-                self.caption += f"\nFrom {time} · {request.seconds} s clip"
+                where = f"{title} at {time}" if request.preview_frame else f"From {time}"
+                self.caption += f"\n{where} · {request.seconds} s clip"
             else:
                 self.caption += f" · {time}"
         footer = Gtk.Box(spacing=8)

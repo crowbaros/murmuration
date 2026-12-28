@@ -238,7 +238,7 @@ For a repeatable opening, choose a named light, enter a date or direct a spectac
 
 Keep the dialog open to try another camera, picture size or time. After a preview at `17:40:09`, choose **Back**, press **↓** in the time field and preview at `17:40:08`. Try `16:40:09` to go back a minute, then return to the turn. Studio [holds the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory at intervals during the approach. The birds can pick up from there in either direction. Changing the weather starts a fresh flight. Closing the dialog releases the flock. A private sky position always uses a fresh flight for each render.
 
-Choose **Preview still** or **Preview first frame** to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. The first viewfinder or preview holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
+Choose **Preview still** or **Preview first frame** (**Ctrl+P**) to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. The first viewfinder or preview holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
 
 To keep a camera angle and come back to the turn, choose **Save scene…** (**Ctrl+Shift+S**) beside **1:1**. The [scene](#share-an-opening) holds this preview’s weather, camera and time, including a fixed crop. Open the file to see **Watch from** at that mark. Choose the same picture size to match the composition. The size and clip length stay local. Saving a scene leaves the preview open.
 
@@ -250,9 +250,13 @@ Choose a local file ending in `.png` or `.mp4`. Follow the progress of the fligh
 
 ### Place a moment in a clip
 
-Open **Record clip…** from a [paused picture](#use-the-time-of-a-picture), a [saved time](#share-an-opening) or a film in the [review viewer](../studies/fjord/trial/README.md#watch-ten-flights). You can also press **Ctrl+G** inside **Record clip** and [choose a spectacle](#find-a-spectacle). The **Moment at** row shows where that instant falls in the video. Counting starts at frame 1.
+Open **Record clip…** from a [paused picture](#use-the-time-of-a-picture), a [saved time](#share-an-opening) or a film in the [review viewer](../studies/fjord/trial/README.md#watch-ten-flights). You can also press **Ctrl+G** inside **Record clip** and [choose a spectacle](#find-a-spectacle). The **Moment** row shows where that instant falls in the video. Counting starts at frame 1.
 
 Try **Long evening** with a moving camera, **Occasional** spectacles and full speed. Press **Ctrl+R**, then **Ctrl+G** and choose **The Last Bird**. Leave the length at 12 seconds. Choose **Place → Middle**. The clip now starts at `13:30:10`. Six seconds in, on frame 181 of 360, the Witness raises its wings at `13:36:10`. **Preview first frame** shows the bird at rest. A scene saved from this preview keeps the new start.
+
+Click the eye beside **Place** or press **Ctrl+Shift+P** to see the chosen wingbeat. Check the caption for **Frame 181 of 360**. **Save scene…** keeps the time you see, `13:36:10`. **Save As…** records all twelve seconds, including the approach. **Back** returns to the clip settings.
+
+The eye is available when the moment lands on an exact frame after the first. If you see **Between frames** or **Outside this clip**, choose a position from **Place**. For frame 1, use **Ctrl+P**.
 
 For a shorter turn, take a paused picture at `0:19:15`. Set **Clip length** to 1 second and choose **Place → At end**. At full speed, the clip starts at `0:18:16` and ends on the picture you kept. Choose **At start** to return to the original time.
 
@@ -311,7 +315,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 - **Playback.** Mirror the flight on a private Wayland desktop with one screen black and dismiss it from that screen. Compare an F12 picture with the focused panel at fractional scale. Check panoramic playback with a private sound sink, Escape and a weather checkpoint. In the idle preview F12 must return silently without a picture or a change to the next Watch.
 - **Picture menu.** Step back once after changing the weather, framing, light and speed. Save the scene, open it at its mark and compare the returned PNG with both export previews. Save the scene again from each preview. Check that the time and camera agree and that cancelling keeps the held flight. Save a one-second clip and the still, then inspect the original at 1:1. Start a moving visit and pause. Compare the returned picture with the first frame of a clip, with 2,048 steering birds and with Live flock off.
 - **Find a spectacle.** Try Long evening at 37% speed in a 320 × 360 window. Check the list from both cameras, choose an approach, cancel a second choice and try an empty or interrupted report. Keep the opening intact.
-- **Place a moment.** Try a three-second clip at 37% speed. The Passage lands on frame 45 at a start of `0:56.424`. Change the length, type a new start and place the moment again. Try right-to-left controls at 320 pixels.
+- **Place a moment.** Try a three-second clip at 37% speed. The Passage lands on frame 45 at a start of `0:56.424`. Change the length, type a new start and place the moment again. Try right-to-left controls at 320 pixels. Preview frame 15 of a one-second clip at 25% speed and check that a scene keeps that frame while the clip starts earlier.
 - **Watch from.** Change the time and front for one flight. Check the cursor and selection at 320 × 360. Cancel the approach to 20:00. Open After rain from shore at `0:09:01` and 37% speed. Compare the first picture and F12 with a full-size still.
 - **Weather.** Switch from Cloudburst to After rain in a clip preview. Check that the first player exits, the second records the new weather and Watch keeps its original minute. Compare all 30 frames with a separate replay. Reopen the six gallery visits while keeping a private checkpoint untouched.
 - **Stills.** Use **Ctrl+S** and type `0` and `19.5` for **Last light**. Compare each saved 1080p PNG with continuous flight from both cameras, with 2,048 steering birds and with Live flock off. Only the file chooser is replaced in this comparison. Check an Eclipse still against a direct render.

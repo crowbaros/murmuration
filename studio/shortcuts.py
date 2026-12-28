@@ -27,6 +27,8 @@ STUDIO = (
         (
             ("Ctrl+S", "Save still"),
             ("Ctrl+R", "Record clip"),
+            ("Ctrl+P", "Preview the still or first frame"),
+            ("Ctrl+Shift+P", "Preview the moment in a clip"),
             ("Ctrl+O", "Open scene"),
             ("Ctrl+Shift+S", "Save scene"),
         ),

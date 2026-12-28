@@ -215,6 +215,7 @@ class Export:
     size: PictureSize = PICTURE_SIZES[0]
     session: object | None = field(default=None, compare=False, repr=False)
     timecode: bool = field(default=False, compare=False)
+    preview_frame: int = field(default=0, compare=False)
 
     @property
     def weather_label(self):
@@ -1844,10 +1845,22 @@ class Studio(Adw.ApplicationWindow):
                 )
                 self.render_frame(view, editor())
 
-        def preview(*_):
+        def preview(button):
             request = prepare()
             if request is None:
                 return
+            view = request
+            if clip and button == editor().placement.peek:
+                # prepare() commits the duration and may have moved the first frame.
+                point = editor().placement
+                if not (index := point.frame_index):
+                    return
+                view = replace(
+                    request,
+                    offset=capture_time(point.starts["start"]),
+                    timecode=point.mark.timecode,
+                    preview_frame=index,
+                )
 
             def accepted(target):
                 if current := editor():
@@ -1861,7 +1874,8 @@ class Studio(Adw.ApplicationWindow):
                 finally:
                     self.release_shot(session=session)
 
-            self.render_frame(request, review=accepted)
+            # The preview and its scene follow the chosen frame. Save As keeps the whole clip.
+            self.render_frame(view, review=accepted)
 
         def save_as(*_):
             if offset.seconds is None:
@@ -1874,6 +1888,8 @@ class Studio(Adw.ApplicationWindow):
 
         dialog.frame.connect("activate", frame)
         dialog.preview.connect("clicked", preview)
+        if clip:
+            dialog.placement.peek.connect("clicked", preview)
         dialog.save.connect("clicked", save_as)
         dialog.present(self)
 
