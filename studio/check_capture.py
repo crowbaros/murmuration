@@ -1,16 +1,30 @@
 """Compare Studio's stills against the same uninterrupted native flight."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
-from scene import PICTURE_SIZES, Framing, Scene, capture_time, command, highlight_sample
+from scene import (
+    PICTURE_SIZES,
+    Framing,
+    Scene,
+    capture_text,
+    capture_time,
+    command,
+    highlight_sample,
+)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "studies/fjord/native/tests"))
+from wayland import keyboard_desktop, stop, wait
 
 
 def pixels(path):
@@ -76,7 +90,7 @@ def check(player, pack, root, fixed):
     print(f"{camera} camera scene reopens at launch or on the marked turn")
 
 
-def check_long_evening(player, pack, root):
+def check_long_evening(player, pack, root, *, direct=True, from_picture=False):
     """Compare two late exports to a flight steered from zero through 20:00."""
     from openings import SCENES
 
@@ -103,10 +117,17 @@ def check_long_evening(player, pack, root):
         assert len(reference) == len(times) * stride
         print(f"Steered through 20:00 with {scene.spectacles} at {scene.speed}%")
 
+        expected_clip = reference[3 * stride : -2 * stride]
+        if from_picture:
+            with TemporaryDirectory() as folder:
+                check_picture_clip(player, pack, scene, start, expected_clip, Path(folder))
+        if not direct:
+            continue
+
         # Stop before the encoder. A compressed film changes individual pixels.
         clip = scene.clip(root / "turn.mp4", start, 1, size=size)
         assert clip[-2] == "--mp4"
-        assert run(clip[:-2]).stdout == reference[3 * stride : -2 * stride], mark
+        assert run(clip[:-2]).stdout == expected_clip, mark
         saved = root / f"{scene.speed}.json"
         saved.write_bytes(run(replace(scene, mark=mark).opening()).stdout)
         assert Scene.from_opening(saved.read_bytes()).mark == mark
@@ -122,7 +143,7 @@ def check_long_evening(player, pack, root):
             "--frames",
             "30",
         ]
-        assert run(args).stdout == reference[3 * stride : -2 * stride], mark
+        assert run(args).stdout == expected_clip, mark
         print(f"All 30 clip frames from {mark} and its saved scene match the reference")
 
         when, expected = (
@@ -136,6 +157,117 @@ def check_long_evening(player, pack, root):
         assert progress[0][0] == b"0" and progress[-1][0] == progress[-1][1]
         assert pixels(picture) == expected, when
         print(f"Still at {when} matches the reference")
+
+
+def encoder_copy(raw):
+    """Keep the bytes entering the real encoder inside this test directory."""
+    encoder = raw.parent / "ffmpeg"
+    encoder.write_text('#!/bin/sh\ntee "$INPUT" | "$ENCODER" "$@"\n')
+    encoder.chmod(0o700)
+    ffmpeg = shutil.which("ffmpeg")
+    assert ffmpeg
+    return {
+        "PATH": str(raw.parent) + os.pathsep + os.environ["PATH"],
+        "INPUT": str(raw),
+        "ENCODER": ffmpeg,
+    }
+
+
+def check_picture_clip(player, pack, scene, start, expected, root):
+    """Follow one late picture from the two mirrors to a clip without restarting."""
+    size = "640x360"
+    first = expected[: 640 * 360 * 4]
+    mark = capture_text(start, frames=True)
+    photo, preview = root / "picture.png", root / "preview.png"
+    raw, clip = root / "clip.rgba", root / "clip.mp4"
+    log = root / "reports"
+    with keyboard_desktop(root, root) as env:
+        env.update(
+            HOME=str(root),
+            XDG_CONFIG_HOME=str(root / "preferences"),
+            XDG_STATE_HOME=str(root / "state"),
+            XDG_CACHE_HOME=str(root / "cache"),
+            DBUS_SESSION_BUS_ADDRESS=f"unix:path={root}/no-bus",
+            **encoder_copy(raw),
+        )
+
+        def call(*args):
+            return subprocess.check_output(args, env=env, timeout=15)
+
+        panels = ("HEADLESS-1", "HEADLESS-2")
+        for name, rate, x in zip(panels, (60, 120), (0, 640), strict=True):
+            call("swaymsg", "-q", f"output {name} mode {size}@{rate}Hz scale 1 pos {x} 0")
+        args = replace(scene, display="Mirror").watch(root / "state", offset=start)
+        args += ["--ready", "--snapshot", "--snapshot-mark", "--hold-shot", "--size", size]
+
+        def reported(line, count=1, timeout=60):
+            def ready():
+                assert flight.poll() is None, "player stopped before " + line
+                return log.read_text().splitlines().count(line) == count
+
+            wait(ready, "missing " + line, timeout)
+
+        with log.open("x") as reports, photo.open("xb") as output:
+            began = monotonic()
+            flight = subprocess.Popen(
+                command(player, pack, args),
+                env=env,
+                stdin=subprocess.PIPE,
+                stdout=output,
+                stderr=reports,
+            )
+            try:
+                reported("ready", timeout=600)
+                launch = monotonic() - began
+                rgb = b"P6\n640 360\n255\n" + bytes(
+                    value for i, value in enumerate(first) if i % 4 != 3
+                )
+                for name in panels:
+                    wait(
+                        lambda name=name: call("grim", "-t", "ppm", "-o", name, "-") == rgb,
+                        f"{name} differs from the first frame",
+                    )
+                call("swaymsg", "-q", f"focus output {panels[0]}")
+                call("wtype", "-s", "150", "-k", "F12")
+                reported("shot-ready")
+                wait(
+                    lambda: b'"murmuration"' not in call("swaymsg", "-rt", "get_tree"),
+                    "window still open after F12",
+                )
+                assert pixels(photo) == first
+                marks = [
+                    json.loads(s[9:])
+                    for s in log.read_text().splitlines()
+                    if s.startswith("snapshot=")
+                ]
+                assert marks == [
+                    {
+                        "mark": mark,
+                        "fixed": scene.fixed,
+                        "framing": None,
+                        "speed": scene.speed,
+                        "dim": False,
+                    }
+                ]
+                began = monotonic()
+                flight.stdin.write(scene.retake(preview, size))
+                flight.stdin.flush()
+                reported("shot-ready", 2)
+                render = monotonic() - began
+                assert preview.read_bytes() == photo.read_bytes()
+                began = monotonic()
+                flight.stdin.write(scene.retake(clip, size, 1))
+                flight.stdin.close()
+                assert flight.wait(timeout=120) == 0
+                record = monotonic() - began
+            finally:
+                stop(flight)
+    assert log.read_text().count("lead=0 total=") == 1
+    assert raw.read_bytes() == expected
+    print(f"{mark} launch {launch:.2f} s, preview {render:.2f} s, clip {record:.2f} s")
+    print(
+        f"Both mirrors, F12, preview and all 30 RGBA frames match {hashlib.sha256(expected).hexdigest()}"
+    )
 
 
 def check_held_shot(player, pack, root):
@@ -152,17 +284,7 @@ def check_held_shot(player, pack, root):
     )
     movie = output / "shore.mp4"
     raw = output / "encoder.rgba"
-    encoder = output / "ffmpeg"
-    encoder.write_text('#!/bin/sh\ntee "$INPUT" | "$ENCODER" "$@"\n')
-    encoder.chmod(0o700)
-    ffmpeg = shutil.which("ffmpeg")
-    assert ffmpeg
-    env = {
-        **os.environ,
-        "PATH": str(output) + os.pathsep + os.environ["PATH"],
-        "INPUT": str(raw),
-        "ENCODER": ffmpeg,
-    }
+    env = {**os.environ, **encoder_copy(raw)}
 
     def run(args, **kwargs):
         return subprocess.run(
@@ -673,10 +795,21 @@ if __name__ == "__main__":
         action="store_true",
         help="only compare late captures across twenty minutes",
     )
+    parser.add_argument(
+        "--from-picture",
+        action="store_true",
+        help="compare late F12 pictures and clips against uninterrupted flight on private Sway",
+    )
     options = parser.parse_args()
     with TemporaryDirectory() as folder:
-        if options.long_evening:
-            check_long_evening(options.player, options.pack, Path(folder))
+        if options.long_evening or options.from_picture:
+            check_long_evening(
+                options.player,
+                options.pack,
+                Path(folder),
+                direct=options.long_evening,
+                from_picture=options.from_picture,
+            )
             raise SystemExit(0)
         for fixed in (False, True):
             check(options.player, options.pack, Path(folder), fixed)

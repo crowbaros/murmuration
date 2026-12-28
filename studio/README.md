@@ -289,6 +289,12 @@ With FFmpeg on PATH, run `python3 -B check_capture.py --player "$PLAYER" --pack 
 
 For a longer check, run `python3 -B check_capture.py --long-evening --player "$PLAYER" --pack "$PACK"`. Two 640 × 360 flights steer through 20:00. The check compares stills at 17:40.3 and 20:00 and all 30 raw frames of two one-second clips, one at full speed and one at quarter speed starting at `7:40:16`. It skips the usual shorter checks.
 
+Use `--from-picture` to check those two late clips after F12. The test opens each flight paused on two private 640 × 360 Sway outputs at 60 and 120 Hz. It compares both mirrors, the returned PNG, a second preview and the 30 frames entering FFmpeg with the uninterrupted flight. It also verifies that both windows close before the first export and the player steers the approach only once. Use the Wayland tools above and `tee`. Add `--long-evening` to check the direct exports against the same references.
+
+```sh
+python3 -Bu check_capture.py --from-picture --player "$PLAYER" --pack "$PACK"
+```
+
 ## Artwork
 
 See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 29 illustrations. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use a player with `--soft-light` and `--weather-minute` for the complete set.
