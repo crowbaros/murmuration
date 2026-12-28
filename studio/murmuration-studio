@@ -22,7 +22,7 @@ from gallery import STYLE as GALLERY_STYLE
 from gallery import SceneDialog, SpectacleDialog
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 from moments import offer_spectacles, spectacle_shortcut
-from openings import FIGURES, GALLERY, LIGHT_SAMPLES, SOFTER, WEATHER
+from openings import FIGURES, LIGHT_SAMPLES, PAIRS, SOFTER, WEATHER, camera_view, illustration
 from scene import (
     DISPLAYS,
     FLIGHT_MIX,
@@ -32,6 +32,7 @@ from scene import (
     MULTI_OUTPUT,
     ORIGINAL_MIX,
     PICTURE_SIZES,
+    ROUTES,
     SEASONS,
     SHORE_MIX,
     SPECTACLES,
@@ -900,6 +901,8 @@ class Studio(Adw.ApplicationWindow):
         self.season = combo("Season", list(SEASONS)[:-1])
         self.season.connect("notify::use-subtitle", self.describe_season)
         self.weather = combo("Weather", ("Persistent", *FRONTS))
+        self.route = combo("Route", ROUTES)
+        self.route.set_tooltip_text("Choose an opening route or let the flock find its way")
         self.seed = Adw.SpinRow.new_with_range(0, 2**32 - 1, 1)
         self.seed.set_title("Seed")
         self.seed.set_value(9801)
@@ -919,6 +922,7 @@ class Studio(Adw.ApplicationWindow):
             self.season,
             self.weather,
             self.away,
+            self.route,
             self.seed,
         )
 
@@ -928,6 +932,7 @@ class Studio(Adw.ApplicationWindow):
         self.spectacles = combo("Spectacles", SPECTACLES)
         self.spectacles.connect("notify::use-subtitle", self.describe_spectacles)
         self.gallery_origin = None
+        self.switching_pace = False
         self.scene_mark = None
         self.illustrate(None)
         self.filter_button = Gtk.Button(
@@ -1012,9 +1017,11 @@ class Studio(Adw.ApplicationWindow):
         self.light.connect("notify::selected", self.change_light)
         for control in (self.season, self.weather, self.quality, self.spectacles):
             control.connect("notify::selected", self.describe)
-        on_choice(self.pace, self.change_pace, self.leave_opening)
+        on_choice(self.pace, self.change_pace)
+        on_choice(self.route, self.change_direction, self.leave_opening)
+        on_choice(self.spectacles, self.change_direction, self.leave_opening)
         self.describe()
-        for row in (self.light, self.season, self.weather, self.flock, self.spectacles):
+        for row in (self.light, self.season, self.weather, self.flock):
             on_choice(row, self.leave_opening)
         self.inlet.connect("changed", self.leave_opening)
         self.seed.connect("notify::value", self.leave_opening)
@@ -1092,6 +1099,7 @@ class Studio(Adw.ApplicationWindow):
         small.add_setter(title, "title", "Studio")
         small.add_setter(shortcuts, "visible", False)
         small.add_setter(self.season, "use-subtitle", True)
+        small.add_setter(self.route, "use-subtitle", True)
         small.add_setter(self.spectacles, "use-subtitle", True)
         small.add_setter(self.pace, "use-subtitle", True)
         small.add_setter(self.display_mode, "use-subtitle", True)
@@ -1266,7 +1274,10 @@ class Studio(Adw.ApplicationWindow):
 
     def describe_camera(self, *_):
         if self.gallery_origin:
-            self.keep_fixed = self.fixed.get_active()
+            if not self.switching_pace:
+                self.keep_fixed = self.fixed.get_active()
+            if self.opening in PAIRS:
+                self.illustrate(self.opening)
         view = self.framing if self.fixed.get_active() else None
         self.camera.set_subtitle(f"{view.zoom}% zoom" if view else "")
 
@@ -1445,7 +1456,26 @@ class Studio(Adw.ApplicationWindow):
                 model.remove(len(SEASONS) - 1)
         elif model.get_n_items() < len(SEASONS):
             model.append("Follow date")
+        if calendar:
+            self.route.set_selected(0)
         self.update_spectacles(choice(self.spectacles))
+        self.describe()
+
+    def change_direction(self, control):
+        # A directed spectacle supplies its own route. Free flight, Occasional
+        # and None do not compete with the other row for the player's cue.
+        if ROUTES[choice(self.route)]:
+            if SPECTACLES[choice(self.spectacles)]:
+                other = self.spectacles if control is self.route else self.route
+                other.set_selected(0)
+            elif (
+                control is self.route
+                and self.pace.get_selected() == 1
+                and SPECTACLES[self.previous[0]]
+            ):
+                # A new route also replaces a directed spectacle waiting
+                # underneath Gentle. Otherwise it would undo the choice.
+                self.previous = "Occasional", self.previous[1]
         self.describe()
 
     def update_spectacles(self, selected):
@@ -1499,6 +1529,7 @@ class Studio(Adw.ApplicationWindow):
         directed = SPECTACLES[choice(self.spectacles)]
         self.inlet.set_visible(choice(self.light) == "Custom")
         calendar = choice(self.light) == "Calendar"
+        self.route.set_visible(not calendar)
         self.calendar.set_visible(calendar)
         if calendar:
             date = calendar_text(self.moment) + " UTC" if self.moment is not None else "Now"
@@ -1506,8 +1537,13 @@ class Studio(Adw.ApplicationWindow):
             self.calendar.set_subtitle(f"{date} · {place}")
             self.light.set_subtitle("Daylight, Moon and stars")
         elif self.light.get_selected() == 0:
+            route = self.route.get_visible() and ROUTES[choice(self.route)]
             self.light.set_subtitle(
-                "Chosen for the spectacle" if directed else "Follow the inlet clock"
+                "Chosen for the spectacle"
+                if directed
+                else "Chosen for the route"
+                if route
+                else "Follow the inlet clock"
             )
         else:
             self.light.set_subtitle("Start at a set time")
@@ -1534,17 +1570,22 @@ class Studio(Adw.ApplicationWindow):
 
     def change_pace(self, *_):
         gentle = self.pace.get_selected() == 1
-        if gentle:
-            self.previous = choice(self.spectacles), self.fixed.get_active()
-            self.spectacles.set_selected(1)
-            self.fixed.set_active(True)
-        else:
-            self.update_spectacles(self.previous[0])
-            self.fixed.set_active(self.previous[1])
+        self.switching_pace = True
+        try:
+            if gentle:
+                self.previous = choice(self.spectacles), self.fixed.get_active()
+                self.spectacles.set_selected(1)
+                self.fixed.set_active(True)
+            else:
+                self.update_spectacles(self.previous[0])
+                self.fixed.set_active(self.previous[1])
+        finally:
+            self.switching_pace = False
         self.spectacles.set_sensitive(not gentle)
         self.lookup_action("spectacles").set_enabled(not gentle)
         self.fixed.set_sensitive(not gentle)
         self.camera.set_activatable(not gentle)
+        self.describe()
         self.describe_speed()
 
     def current_seed(self):
@@ -1565,6 +1606,7 @@ class Studio(Adw.ApplicationWindow):
             seed=self.current_seed(),
             flock=FLOCKS[self.flock.get_selected()],
             spectacles=choice(self.spectacles),
+            route=ROUTES[choice(self.route)] if self.route.get_visible() else None,
             exclude=self.exclude,
             gentle=self.pace.get_selected() == 1,
             speed=self.speed,
@@ -1625,6 +1667,8 @@ class Studio(Adw.ApplicationWindow):
         self.launch(args, sky_input=scene.sky_input(), photo_origin=origin)
 
     def illustrate(self, opening):
+        if opening:
+            opening = camera_view(opening, self.fixed.get_active())
         self.opening = opening
         art = self.poster.get_child()
         example = opening
@@ -1653,6 +1697,10 @@ class Studio(Adw.ApplicationWindow):
             self.illustrate(next((item for item in WEATHER if item.scene == visit), None))
 
     def leave_opening(self, control=None, *_):
+        # Gentle can change the spectacle row as well as the camera. Keep
+        # the pictured instant when these happen on an ordinary flight.
+        if self.switching_pace and self.gallery_origin:
+            return
         self.gallery_origin = None
         self.scene_mark = None
         if self.opening or control is self.spectacles:
@@ -1663,9 +1711,15 @@ class Studio(Adw.ApplicationWindow):
 
     def explore(self):
         def choose(opening):
-            self.apply_opening(opening.scene, opening)
+            # Browsing starts a centred clip. An imported mark starts a clip at that frame.
+            self.apply_opening(replace(opening.scene, mark=None), opening)
 
-        SceneDialog(choose, self.opening).present(self)
+        SceneDialog(
+            choose,
+            self.opening,
+            fixed=self.fixed.get_active(),
+            gentle=self.pace.get_selected() == 1,
+        ).present(self)
 
     def apply_opening(self, scene, opening=None):
         # Leave sound, displays, quality and pause local. Keep stronger
@@ -1678,6 +1732,10 @@ class Studio(Adw.ApplicationWindow):
             events, keep_fixed = self.standard_direction()
             keep_natural = events == "None"
         gentle = self.pace.get_selected() == 1 or scene.gentle
+        if not gentle and opening in PAIRS:
+            # The gallery starts on the current camera. Choosing its other
+            # view explicitly changes that preference for this visit.
+            keep_fixed = scene.fixed
         fixed = keep_fixed or scene.fixed
         dim = self.dim.get_active() or scene.dim
         spectacle = "None" if keep_natural else scene.spectacles
@@ -1698,6 +1756,7 @@ class Studio(Adw.ApplicationWindow):
         if scene.weather_minute is not None:
             self.away.set_minute(scene.weather_minute)
         self.update_spectacles(spectacle)
+        self.route.set_selected(list(ROUTES.values()).index(scene.route))
         self.framing = scene.framing
         self.fixed.set_active(fixed)
         self.describe_camera()
@@ -1729,8 +1788,7 @@ class Studio(Adw.ApplicationWindow):
         if opening is None:
             # Match the validated settings only. A renamed file still has
             # its illustration and timing. A different seed gets neither.
-            direction = replace(scene, speed=100, soft_light=False, mark=None)
-            opening = next((item for item in GALLERY if item.scene == direction), None)
+            opening = illustration(scene)
         self.scene_mark = scene.mark
         self.gallery_origin = opening
         self.illustrate(opening)

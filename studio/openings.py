@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from scene import ILLUSTRATIONS, SPECTACLES, Framing, Scene
+from scene import ILLUSTRATIONS, SPECTACLES, Framing, Scene, capture_text, capture_time
 
 
 @dataclass(frozen=True)
@@ -199,7 +199,161 @@ WEATHER = (
         framing=Framing(190, 8, 58),
     ),
 )
-GALLERY = SCENES + SEASONAL + WEATHER
+
+
+# A saved mark distinguishes two pictures taken along one flight.
+def paired(title, subject, name, second, scene):
+    return Opening(
+        title, subject, name, second, replace(scene, mark=capture_text(second, frames=True))
+    )
+
+
+WATER = (
+    paired(
+        "Glass inlet",
+        "A long reflection breaks into ripples",
+        "glass-inlet",
+        67,
+        Scene(light="Last light", weather="Changing", spectacles="None"),
+    ),
+    paired(
+        "Sunset",
+        "The last sun between the headlands",
+        "sunset",
+        1.5,
+        Scene(light="Custom", custom_time=1150, weather="Changing", spectacles="None"),
+    ),
+    paired(
+        "Moon path",
+        "A silver path across the water",
+        "moon-path",
+        35,
+        Scene(light="Moonlight", weather="Changing", spectacles="None"),
+    ),
+    paired(
+        "Cove",
+        "Amber water between the rocks",
+        "cove",
+        23,
+        Scene(light="Custom", custom_time=28940, weather="Changing", route="cove"),
+    ),
+    paired(
+        "Crosswind",
+        "A wing skims its own reflection",
+        "crosswind",
+        58.5,
+        Scene(light="Last light", weather="Changing", route="crosswind"),
+    ),
+    paired(
+        "Hanging River",
+        "The Witness banks above the falls",
+        "hanging-river",
+        116.8,
+        Scene(
+            light="Custom",
+            custom_time=1080,
+            weather="Changing",
+            spectacles="None",
+            route="falls",
+        ),
+    ),
+)
+
+RIDGE = (
+    paired(
+        "The Divide",
+        "Wind opens a hollow in the cloud",
+        "divide",
+        97,
+        Scene(light="Custom", custom_time=990, weather="Changing", route="divide"),
+    ),
+    paired(
+        "Over the valley",
+        "Two flocks turn above the pass",
+        "over-the-valley",
+        109,
+        Scene(light="Custom", custom_time=990, weather="Changing", route="divide"),
+    ),
+    paired(
+        "Dark water",
+        "A low arch below the Moon",
+        "dark-water",
+        12,
+        Scene(light="Custom", custom_time=10776, weather="Changing", spectacles="None"),
+    ),
+    paired(
+        "White ribbon",
+        "A turn across the waterfall",
+        "white-ribbon",
+        312,
+        Scene(light="Last light", weather="Changing", spectacles="None"),
+    ),
+    paired(
+        "Around the cape",
+        "The lowest birds turn back up",
+        "around-the-cape",
+        12,
+        Scene(light="Custom", custom_time=84584, weather="Changing", spectacles="None"),
+    ),
+    paired(
+        "Lifting away",
+        "A curl of birds rises out of the mist",
+        "lifting-away",
+        12,
+        Scene(light="Custom", custom_time=37992, weather="Changing", spectacles="None"),
+    ),
+)
+
+MOVING = WATER + RIDGE
+SHORE = tuple(
+    replace(
+        item,
+        name=f"{item.name}-shore",
+        title=f"{item.title} from shore",
+        subject=subject,
+        scene=item.scene.other_camera(),
+    )
+    for item, subject in zip(
+        MOVING,
+        (
+            "Last light reaches the foot of the cliff",
+            "A bank of birds crosses the open sky",
+            "Moonlight below the dark headland",
+            "A channel between two rocky shores",
+            "Two crows at different heights",
+            "The cyan feather beside the cascade",
+            "A bank sweeps over the snowy ridge",
+            "The flock crosses the sun above the mist",
+            "Moonlit ripples beneath a low turn",
+            "Two flocks between the cliff and the falls",
+            "A ribbon turns behind the trees",
+            "A loop of birds beside the waterfall",
+        ),
+        strict=True,
+    )
+)
+PAIRS = MOVING + SHORE
+GALLERY = SCENES + SEASONAL + WEATHER + MOVING
+
+
+def camera_view(item, fixed):
+    """Change the view of a paired illustration without moving the clock."""
+    for moving, shore in zip(MOVING, SHORE, strict=True):
+        if item in (moving, shore):
+            return shore if fixed else moving
+    return item
+
+
+def illustration(scene):
+    """Find the pictured moment in a validated scene, even after a rename."""
+    direction = replace(scene, speed=100, soft_light=False, mark=None)
+    matches = [item for item in GALLERY + SHORE if replace(item.scene, mark=None) == direction]
+    if not matches:
+        return None
+    if scene.mark is None or len(matches) == 1:
+        return matches[0]
+    second = capture_time(scene.mark)
+    return min(matches, key=lambda item: abs(item.second - second))
 
 
 def spectacle(title, subject, light, weather):
@@ -240,4 +394,4 @@ SOFTER = {
     if item.name != "low-sun"
 }
 
-ARTWORK = GALLERY + FIGURES + tuple(SOFTER.values())
+ARTWORK = GALLERY + SHORE + FIGURES + tuple(SOFTER.values())

@@ -48,9 +48,13 @@ For [two minutes from each camera](trial/README.md#watch-ten-flights), start on 
 
 [Fly over the cloud](trial/2026-12-28-ridge/Moving.mp4). Follow the hollow between the two peaks. Three seconds in, watch the lowest birds turn back up. [From shore](trial/2026-12-28-ridge/Shore.mp4), look for the white line of the waterfall at five seconds. The earlier flight is above, the revision below. [Keep flying from any of six moments](trial/2026-12-28-ridge/README.md#six-moments) with the matching player.
 
+In [Studio](../../studio/README.md#explore-the-fjord), press **Ctrl+E** and choose **Ridge**. Try **The Divide** at `1:37:00`, **Dark water** at `0:12:00` or **White ribbon** at `5:12:00`. Press **C** to switch cameras before choosing a picture. Press **Ctrl+T**, then **Open paused** to see it at full size.
+
 ## Watch the light on the water
 
 [Follow one bright ripple during the descent](trial/2026-12-28-water/Moving.mp4). The upper picture shows the earlier water and the lower one shows the revision. Play [the same six seconds from shore](trial/2026-12-28-water/Shore.mp4). How long can you follow a crest before the wind breaks it up? [Open the five scenes](trial/2026-12-28-water/README.md#five-flights) to try the turn in moonlight and the low pass over the rocks.
+
+For a closer look, open [Water](../../studio/scenes/README.md#water-and-ridge) in Studio. Compare the crests in **Glass inlet** with the reflections under the Moon in **Moon path**. In **Crosswind**, look at the reflection under the bird as the wing turns.
 
 Start with [The Eclipse from shore](native/evidence/flight/2026-12-28-softer/eclipse-soft-shore.mp4) in softer light. Try the [same ten seconds in the original light](native/evidence/flight/2026-12-28-softer/eclipse-original-shore.mp4). As the birds leave the Moon, does your eye follow the spiral or jump to the water? Compare [The Passage in daylight](native/evidence/flight/2026-12-28-softer/README.md) from both cameras. The films keep their recorded brightness and speed.
 

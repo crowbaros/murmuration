@@ -10,8 +10,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import bundle
-from openings import ARTWORK, SCENES
+from openings import ARTWORK, PAIRS, SCENES
 from render_openings import write_scene
+from scene import capture_text
 
 OPTIONS = [
     "--idle",
@@ -80,13 +81,27 @@ class ReviewFolder(unittest.TestCase):
         for item in ARTWORK:
             opening = self.out / "scenes" / f"{item.name}.json"
             self.assertEqual(json.loads(opening.read_text()), item.scene.opening())
-            self.assertIsNone(item.scene.mark)
+            if item in PAIRS:
+                self.assertEqual(item.scene.mark, capture_text(item.second, frames=True))
+            else:
+                self.assertIsNone(item.scene.mark)
             if item.name in expected:
                 scene = replace(item.scene, mark=expected[item.name])
                 if item.name == "long-evening":
                     scene = replace(scene, spectacles="None")
                 self.assertEqual(json.loads((folder / opening.name).read_text()), scene.opening())
         self.assertIn("./Studio moments/after-rain.json", (self.out / "Read me.txt").read_text())
+
+    def test_paired_openings_keep_their_marks_and_each_camera_in_the_review_folder(self):
+        self.assemble()
+        for item in PAIRS:
+            path = self.out / "scenes" / f"{item.name}.json"
+            arguments = json.loads(path.read_bytes())
+            self.assertEqual(arguments[arguments.index("--mark") + 1], item.scene.mark)
+            self.assertEqual("--locked" in arguments, item.scene.fixed)
+        text = (self.out / "Read me.txt").read_text()
+        for stem in ("crosswind", "divide", "white-ribbon-shore"):
+            self.assertIn(f"scenes/{stem}.json", text)
 
     def test_guide_uses_the_first_turn_in_the_selected_flights(self):
         self.assemble()

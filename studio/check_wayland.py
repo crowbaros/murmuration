@@ -1083,6 +1083,151 @@ def seasonal_controls(app, studio, options, until):
         window.destroy()
 
 
+def paired_controls(app, studio, options, until):
+    from openings import RIDGE, WATER, camera_view
+    from scene import LIGHT, ROUTES, SPECTACLES
+
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+
+    def keys(*actions):
+        proc = subprocess.Popen(["wtype", "-s", "165", "-d", "50", *actions])
+        until(lambda: proc.poll() is not None, 5)
+        assert proc.returncode == 0
+
+    def browse(tab, index):
+        window.browse.emit("clicked")
+        dialog = window.get_visible_dialog()
+        assert dialog.pages.get_visible_child_name() == tab
+        until(lambda: dialog.choices[index].is_focus() and dialog.choices[index].get_width(), 4)
+        return dialog
+
+    def change(dialog, fixed, index):
+        button = dialog.choices[index]
+        picture = button.get_child().get_first_child().texture.weak_ref()
+        keys("-k", "c")
+        until(lambda: dialog.shore.get_active() == fixed and not picture(), 4)
+        assert dialog.moving.get_active() != fixed
+        assert button.is_focus()
+
+    def select(item):
+        keys("-k", "Return")
+        until(lambda: not window.get_visible_dialog(), 4)
+        assert window.opening == item
+        assert window.poster_title.get_text() == item.title
+        assert window.poster.get_child().get_alternative_text() == item.subject
+        assert window.still_time(window.scene()) == item.second
+        assert not window.process and window.scene_mark is None
+
+    try:
+        dialog = browse("Flights", 0)
+        assert not dialog.cameras.get_visible()
+        keys("-M", "ctrl", "-k", "Page_Up", "-m", "ctrl")
+        until(lambda: dialog.pages.get_visible_child_name() == "Ridge", 4)
+        until(lambda: dialog.choices[0].is_focus() and dialog.cameras.get_mapped(), 4)
+        assert dialog.moving.get_active() and not dialog.shore.get_active()
+        change(dialog, True, 0)
+        change(dialog, False, 0)
+        keys("-k", "Right")
+        until(dialog.choices[1].is_focus, 4)
+        change(dialog, True, 1)
+        shore = camera_view(RIDGE[1], True)
+        select(shore)
+        assert window.scene() == replace(shore.scene, mark=None)
+        window.fixed.set_active(False)
+        assert window.opening == RIDGE[1] and window.scene().route == "divide"
+        assert window.poster_title.get_text() == RIDGE[1].title
+
+        dialog = browse("Ridge", 1)
+        # Cross the collection switcher breakpoint and then the sheet
+        # boundary, keeping the cursor on the same illustration.
+        clock = window.get_frame_clock()
+        for width, height in ((930, 710), (639, 700), (572, 600), (380, 600), (320, 360)):
+            resize(window, until, width, height)
+            frame = clock.get_frame_counter()
+            window.queue_draw()
+            until(
+                lambda frame=frame: (
+                    clock.get_frame_counter() > frame and dialog.choices[1].is_focus()
+                ),
+                4,
+            )
+        until(lambda: dialog.sections.get_mapped() and dialog.cameras.get_width(), 4)
+        assert dialog.sections.get_selected_item().get_string() == "Ridge"
+        assert dialog.cameras.get_width() <= window.get_width()
+        assert dialog.choices[1].is_focus()
+        dialog.sections.set_selected(list(dialog.cards).index("Water"))
+        until(
+            lambda: (
+                dialog.pages.get_visible_child_name() == "Water" and dialog.choices[0].is_focus()
+            ),
+            4,
+        )
+        keys("-k", "End")
+        until(dialog.choices[-1].is_focus, 4)
+        change(dialog, True, -1)
+        scroller = dialog.pages.get_visible_child()
+        assert scroller.get_hadjustment().get_upper() <= scroller.get_width()
+        scroll = scroller.get_vadjustment()
+        until(lambda: scroll.get_value() + scroll.get_page_size() >= scroll.get_upper() - 12, 4)
+        select(camera_view(WATER[-1], True))
+        assert window.scene().fixed and window.scene().route == "falls"
+
+        window.apply_opening(RIDGE[3].scene)
+        assert window.opening == camera_view(RIDGE[3], True)
+        assert window.scene_mark == "5:12:00"
+        window.fixed.set_active(False)
+        assert window.opening == RIDGE[3] and window.scene_mark == "5:12:00"
+        window.apply_opening(WATER[0].scene)
+        assert window.opening == WATER[0] and window.scene_mark == "1:07:00"
+        assert window.scene().spectacles == "None"
+        window.spectacles.set_selected(0)
+        window.apply_opening(WATER[4].scene)
+        assert window.opening == WATER[4] and window.scene().route == "crosswind"
+        window.pace.set_selected(1)
+        assert window.opening == camera_view(WATER[4], True)
+        assert window.scene_mark == "0:58:15" and window.scene().route == "crosswind"
+        assert window.scene().gentle and window.scene().spectacles == "None"
+        window.pace.set_selected(0)
+        assert window.opening == WATER[4] and window.scene_mark == "0:58:15"
+        assert window.scene().spectacles == "Occasional"
+        for width in (740, 520, 320):
+            resize(window, until, width, 560)
+            assert window.opening == WATER[4] and window.scene_mark == "0:58:15"
+        window.spectacles.set_selected(list(SPECTACLES).index("The Eclipse"))
+        assert window.scene().route is None and window.scene().cue == "eclipse"
+        assert window.opening is None and window.scene_mark is None
+        window.pace.set_selected(1)
+        window.route.set_selected(list(ROUTES.values()).index("cove"))
+        assert window.scene().gentle and window.scene().route == "cove"
+        window.pace.set_selected(0)
+        assert window.scene().spectacles == "Occasional" and window.scene().route == "cove"
+        window.spectacles.set_selected(1)
+        assert window.scene().route == "cove" and window.scene().spectacles == "None"
+        window.light.set_selected(list(LIGHT).index("Calendar"))
+        assert not window.route.get_visible() and window.scene().route is None
+        window.light.set_selected(0)
+        assert window.route.get_visible() and window.scene().route is None
+
+        window.pace.set_selected(1)
+        window.dim.set_active(True)
+        window.set_speed(40)
+        window.apply_opening(RIDGE[0].scene)
+        dialog = browse("Ridge", 0)
+        assert dialog.shore.get_active() and not dialog.cameras.is_sensitive()
+        keys("-k", "c")
+        assert dialog.shore.get_active() and not dialog.moving.get_active()
+        select(camera_view(RIDGE[0], True))
+        scene = window.scene()
+        assert scene.gentle and scene.fixed and scene.dim and scene.speed == 40
+        assert scene.route == "divide" and scene.spectacles == "None"
+        assert not scene.audio and window.process is None
+        print("Both cameras keep the flight, mark, focus, route and comfort choices")
+    finally:
+        window.destroy()
+
+
 def weather_controls(app, studio, options, until, real):
     from openings import WEATHER
 
@@ -1126,7 +1271,7 @@ def weather_controls(app, studio, options, until, real):
         window.browse.emit("clicked")
         gallery = window.get_visible_dialog()
         until(gallery.choices[0].is_focus)
-        keys("-M", "ctrl", "-k", "Page_Up", "-m", "ctrl")
+        keys("-M", "ctrl", "-k", "Page_Down", "-k", "Page_Down", "-m", "ctrl")
         until(lambda: gallery.pages.get_visible_child_name() == "Weather", 4)
         until(gallery.choices[0].is_focus, 4)
         assert len(gallery.choices) == len(WEATHER)
@@ -3104,7 +3249,7 @@ def marked_controls(app, studio, options, real, root, until):
 
 def opening_controls(app, studio, real, root, until):
     """An offset belongs only to the requested editor after a successful replay."""
-    from openings import SCENES
+    from openings import PAIRS, SCENES
     from scene import Framing, capture_time, command
 
     def parse(*args):
@@ -3182,6 +3327,28 @@ def opening_controls(app, studio, real, root, until):
         assert not window.get_visible_dialog() and window.scene() == source
         assert path.read_bytes() == data and not window.held
         print("Opening at a timecode only opens the requested editor after a valid replay")
+
+        for item in PAIRS:
+            # Reuse one filename. Only the direction and mark should tell
+            # the two instants on the Divide or the inlet apart.
+            window.spectacles.set_selected(0)
+            window.fixed.set_active(False)
+            data = subprocess.check_output(
+                command(real.player, real.pack, item.scene.opening()), timeout=30
+            )
+            path.write_bytes(data)
+            assert window.open_file(path)
+            until(lambda: not window.busy())
+            dialog = window.get_visible_dialog()
+            assert isinstance(dialog, studio["WatchFromDialog"]), item.name
+            assert dialog.offset.get_text() == item.scene.mark
+            assert dialog.offset.seconds == item.second
+            assert dialog.visit() == replace(item.scene, mark=None)
+            assert window.opening == item and not window.process
+            assert window.poster.get_child().get_alternative_text() == item.subject
+            dialog.close()
+            until(lambda: not window.get_visible_dialog())
+        print("Water and Ridge restore all 24 times and views without starting playback")
     finally:
         window.destroy()
 
@@ -5366,6 +5533,7 @@ time.sleep(0.3)
         reflow_controls(app, studio, options, until)
         illustrated_controls(app, studio, options, until)
         seasonal_controls(app, studio, options, until)
+        paired_controls(app, studio, options, until)
         weather_controls(app, studio, options, until, real)
         spectacle_controls(app, studio, options, until)
         window.present()

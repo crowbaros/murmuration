@@ -33,6 +33,24 @@ SEASONS = {
 FRONTS = ("Fair", "Mist", "Rain", "Clearing", "Changing", "Cycle")
 MAX_AWAY = 12 * 60
 FLOCKS = (1024, 2048, 4096, 8192, 0)
+# The player accepts one directed cue. Ordinary routes keep the user's
+# spectacle schedule and can also be flown with all spectacles off.
+ROUTES = {
+    "Free flight": None,
+    "Cove": "cove",
+    "Crosswind": "crosswind",
+    "Hanging River": "falls",
+    "The Narrows": "narrows",
+    "Treeline": "treeline",
+    "The Divide": "divide",
+    "The Gathering": "gathering",
+    "Meet the Witness": "witness",
+    "Fly alongside": "alongside",
+    "Landing": "landing",
+    "Perch": "roost",
+    "Lookout": "lookout",
+    "Profile": "profile",
+}
 SPECTACLES = {
     "Occasional": None,
     "None": None,
@@ -324,6 +342,7 @@ class Scene:
     weather_minute: int | None = None
     flock: int = 2048
     spectacles: str = "Occasional"
+    route: str | None = None
     exclude: frozenset[str] = frozenset()
     gentle: bool = False
     speed: int = 100
@@ -356,9 +375,18 @@ class Scene:
         return (time.time() - EPOCH) * (0.48 if self.gentle else 1)
 
     @property
+    def cue(self):
+        """One ordinary route or one directed spectacle can supply opening light."""
+        if self.route not in ROUTES.values():
+            raise ValueError("Choose a route through The Fjord.")
+        spectacle = SPECTACLES[self.spectacles]
+        if self.route and spectacle:
+            raise ValueError("Choose a route or a directed spectacle.")
+        return self.route or (None if self.gentle else spectacle)
+
+    @property
     def needs_opening_light(self):
-        """A directed spectacle supplies its own light unless Gentle suppresses it."""
-        return self.light == "Automatic" and (self.gentle or not SPECTACLES[self.spectacles])
+        return self.light == "Automatic" and not self.cue
 
     def freeze_light(self):
         """Hold a live sky while composing one view or reviewing an export."""
@@ -384,6 +412,7 @@ class Scene:
         """Ask only about ordinary, repeatable flight. Never sample a clock for the guide."""
         if (
             self.spectacles != "Occasional"
+            or self.route
             or self.gentle
             or self.exclude.issuperset(ILLUSTRATIONS)
             or not self.can_mark_picture
@@ -486,7 +515,7 @@ class Scene:
             raise ValueError("Choose a flight speed from 25 to 100%.")
         if self.speed < 100:
             args.extend(["--speed", str(self.speed)])
-        cue = SPECTACLES[self.spectacles]
+        cue = self.cue
         if self.exclude:
             if not self.exclude.issubset(ILLUSTRATIONS) or cue in self.exclude:
                 raise ValueError("Choose an included spectacle or Occasional.")
@@ -494,8 +523,7 @@ class Scene:
             args.extend(["--exclude", ",".join(names)])
         if self.gentle:
             args.append("--gentle")
-            cue = None
-        elif cue:
+        if cue:
             args.extend(["--cue", cue])
         if self.gentle or self.spectacles == "None":
             args.append("--natural")
@@ -520,7 +548,7 @@ class Scene:
         # Offline captures would otherwise start at the study's fixed blue hour.
         if self.light == "Calendar":
             if cue:
-                raise ValueError("Use Occasional or None for spectacles under a calendar sky.")
+                raise ValueError("Choose free flight with Occasional or None under a calendar sky.")
             moment = self.custom_time
             calendar_text(moment)
             args.extend(["--sky", "local" if self.sky_input() else "fjord"])
@@ -797,10 +825,14 @@ class Scene:
             excluded = item.get("exclude", [])
             if not isinstance(excluded, list) or len(excluded) != len(set(excluded)):
                 raise ValueError
+            cue = item["cue"]
+            route = cue if cue in ROUTES.values() else None
             if item["natural"] or item["gentle"]:
                 spectacle = "None"
+            elif route:
+                spectacle = "Occasional"
             else:
-                spectacle = next(name for name, cue in SPECTACLES.items() if cue == item["cue"])
+                spectacle = next(name for name, code in SPECTACLES.items() if code == cue)
             result = cls(
                 seed=item["seed"],
                 light=light,
@@ -811,6 +843,7 @@ class Scene:
                 mark=item.get("mark"),
                 flock=item["flock"],
                 spectacles=spectacle,
+                route=route,
                 exclude=frozenset(excluded),
                 fixed=item["locked"] or item["gentle"],
                 framing=Framing(*item["framing"]) if "framing" in item else None,

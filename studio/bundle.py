@@ -93,8 +93,14 @@ Ordinary Watch always starts at the opening.
 Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
 Open the arrow beside Watch to choose whether mouse movement ends it.
 With Persistent weather this visit advances the same weather as Watch.
-Press Ctrl+E to explore eighteen openings. Use Ctrl+Page Down to
-switch between Flights, Seasons and Weather. Try After rain.
+Press Ctrl+E to explore thirty openings. Ctrl+Page Down and Ctrl+Page Up
+move between Flights, Seasons, Weather, Water and Ridge.
+In Water or Ridge, press C to see the same moment from the other camera.
+Select the picture, then press Ctrl+T to join the flight there.
+Try ./Studio scenes/crosswind.json for a wing just above the water.
+Use ./Studio scenes/divide.json to fly over the cloud or
+./Studio scenes/white-ribbon-shore.json for a bank beside the waterfall.
+In Weather, try After rain.
 Open Time away and choose Rain to see the same light in a storm.
 Cycle starts fresh on each visit. Only the seed and time away
 describe its weather in a shared scene.

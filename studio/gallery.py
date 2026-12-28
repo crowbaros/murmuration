@@ -6,7 +6,8 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Graphene, Gtk
-from openings import FIGURES, SCENES, SEASONAL, WEATHER
+from openings import FIGURES, RIDGE, SCENES, SEASONAL, WATER, WEATHER, camera_view
+from widgets import weak_callback
 
 STYLE = b"""
 .scene-cover { border-radius: 10px; }
@@ -87,34 +88,69 @@ def scroll(child):
 
 
 class SceneDialog(Adw.Dialog):
-    def __init__(self, select, current):
-        super().__init__(title="Explore The Fjord", content_width=768)
+    def __init__(self, select, current, *, fixed=False, gentle=False):
+        super().__init__(
+            title="Explore The Fjord", content_width=768, width_request=288, height_request=240
+        )
         view = Adw.ToolbarView()
         self.pages = Gtk.Stack()
         tabs = Gtk.StackSwitcher(stack=self.pages, css_classes=["shortcut-tabs"])
-        view.add_top_bar(Adw.HeaderBar(title_widget=tabs))
+        header = Adw.HeaderBar(title_widget=tabs)
+        view.add_top_bar(header)
         self.cards = {}
+        self.current = current
+        self.shore = Gtk.ToggleButton(label="From shore", active=fixed or gentle)
+        self.moving = Gtk.ToggleButton(
+            label="Moving camera", group=self.shore, active=not self.shore.get_active()
+        )
+        self.cameras = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=["linked"], margin_bottom=8)
+        self.cameras.append(self.moving)
+        self.cameras.append(self.shore)
+        self.cameras.set_sensitive(not gentle)
+        self.cameras.set_tooltip_text(
+            "Gentle keeps the fixed camera" if gentle else "Change camera (C)"
+        )
         # Child signal handlers must not keep the dialog and all its
         # decoded pictures alive after the window releases it.
         dialog = self.weak_ref()
 
         def choose(_, child, openings):
-            select(openings[child.get_index()])
+            item = openings[child.get_index()]
+            select(camera_view(item, dialog().shore.get_active()))
             dialog().close()
 
         focus = 0
-        for name, openings in (("Flights", SCENES), ("Seasons", SEASONAL), ("Weather", WEATHER)):
-            index = openings.index(current) if current in openings else 0
+        initial = camera_view(current, False)
+        for name, openings in (
+            ("Flights", SCENES),
+            ("Seasons", SEASONAL),
+            ("Weather", WEATHER),
+            ("Water", WATER),
+            ("Ridge", RIDGE),
+        ):
+            index = openings.index(initial) if initial in openings else 0
             scenes = grid(index)
             scenes.connect("child-activated", choose, openings)
-            self.cards[name] = self.populate(scenes, openings, current)
+            self.cards[name] = self.populate(scenes, openings)
             self.pages.add_titled(scroll(scenes), name, name)
-            if current in openings:
+            if initial in openings:
                 self.pages.set_visible_child_name(name)
                 focus = index
+        self.shore.connect("toggled", weak_callback(self.camera_changed))
+        self.sections = Gtk.DropDown.new_from_strings(list(self.cards))
+        self.sections.update_property([Gtk.AccessibleProperty.LABEL], ["Opening collection"])
+        self.page_changed()
+        self.sections.connect("notify::selected", weak_callback(self.choose_section))
+        self.pages.connect("notify::visible-child-name", weak_callback(self.page_changed))
+        compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 575sp"))
+        compact.add_setter(header, "title-widget", self.sections)
+        self.add_breakpoint(compact)
         view.set_content(self.pages)
+        view.add_bottom_bar(self.cameras)
         self.set_child(view)
         self.set_focus(self.choices[focus])
+        self.cursor = self.choices[focus]
+        self.connect("notify::focus-widget", weak_callback(self.remember_card))
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", lambda *args: dialog().navigate(*args))
         self.add_controller(keys)
@@ -123,8 +159,41 @@ class SceneDialog(Adw.Dialog):
     def choices(self):
         return self.cards[self.pages.get_visible_child_name()]
 
+    def remember_card(self, *_):
+        if isinstance(widget := self.get_focus(), Gtk.FlowBoxChild):
+            self.cursor = widget
+        elif widget is None and self.get_mapped():
+            # Adwaita can drop focus while changing the title widget or
+            # moving the gallery into a bottom sheet. Let the new layout
+            # take focus first, then restore the cursor if it is still lost.
+            self.add_tick_callback(weak_callback(self.restore_card))
+
+    def restore_card(self, *_):
+        if self.get_focus() is None and self.cursor.get_mapped() and self.is_sensitive():
+            self.cursor.grab_focus()
+        return False
+
+    def choose_section(self, *_):
+        self.pages.set_visible_child_name(tuple(self.cards)[self.sections.get_selected()])
+
+    def page_changed(self, *_):
+        name = self.pages.get_visible_child_name()
+        self.sections.set_selected(list(self.cards).index(name))
+        self.cameras.set_visible(name in ("Water", "Ridge"))
+
+    def camera_changed(self, *_):
+        # Keep the same cards and scroll position under the pointer or keyboard.
+        for name, items in (("Water", WATER), ("Ridge", RIDGE)):
+            for button, item in zip(self.cards[name], items, strict=True):
+                self.illustrate(button, item)
+
     def navigate(self, _, key, code, state):
-        if state & Gtk.accelerator_get_default_mod_mask() != Gdk.ModifierType.CONTROL_MASK:
+        modifiers = state & Gtk.accelerator_get_default_mod_mask()
+        if not modifiers and key == Gdk.KEY_c and self.cameras.get_visible():
+            if self.cameras.is_sensitive():
+                (self.moving if self.shore.get_active() else self.shore).set_active(True)
+            return True
+        if modifiers != Gdk.ModifierType.CONTROL_MASK:
             return False
         if key not in (Gdk.KEY_Page_Up, Gdk.KEY_Page_Down):
             return False
@@ -134,41 +203,42 @@ class SceneDialog(Adw.Dialog):
         self.pages.set_visible_child_name(names[(page + step) % len(names)])
         return True
 
-    @staticmethod
-    def populate(scenes, openings, current):
+    def populate(self, scenes, openings):
         cards = []
         for opening in openings:
             button = Gtk.FlowBoxChild(
                 accessible_role=Gtk.AccessibleRole.BUTTON, css_classes=["scene-choice"]
             )
-            title = opening.title
-            heading = Gtk.Box(spacing=4, css_classes=["heading"])
-            heading.append(Gtk.Label(label=title, xalign=0, hexpand=True))
-            if opening == current:
-                title += ", current opening"
-                heading.append(
-                    Gtk.Image(icon_name="object-select-symbolic", css_classes=["accent"])
-                )
-            button.update_property(
-                [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
-                [title, opening.subject],
-            )
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            box.append(Cover(opening, width=176))
-            box.append(heading)
-            box.append(
-                Gtk.Label(
-                    label=opening.subject,
-                    xalign=0,
-                    wrap=True,
-                    max_width_chars=24,
-                    css_classes=["caption"],
-                )
-            )
-            button.set_child(box)
+            self.illustrate(button, opening)
             scenes.append(button)
             cards.append(button)
         return cards
+
+    def illustrate(self, button, item):
+        opening = camera_view(item, self.shore.get_active())
+        title = opening.title
+        heading = Gtk.Box(spacing=4, css_classes=["heading"])
+        heading.append(Gtk.Label(label=item.title, xalign=0, hexpand=True))
+        if opening == self.current:
+            title += ", current opening"
+            heading.append(Gtk.Image(icon_name="object-select-symbolic", css_classes=["accent"]))
+        button.update_property(
+            [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
+            [title, opening.subject],
+        )
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        box.append(Cover(opening, width=176))
+        box.append(heading)
+        box.append(
+            Gtk.Label(
+                label=opening.subject,
+                xalign=0,
+                wrap=True,
+                max_width_chars=24,
+                css_classes=["caption"],
+            )
+        )
+        button.set_child(box)
 
 
 class SpectacleDialog(Adw.Dialog):

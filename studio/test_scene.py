@@ -967,6 +967,104 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(value(directed, "--cue"), "eclipse")
         self.assertNotIn("--moment", directed)
 
+    def test_directed_routes_round_trip_separately_from_spectacles(self):
+        for cue in (
+            "cove",
+            "crosswind",
+            "narrows",
+            "falls",
+            "divide",
+            "treeline",
+            "gathering",
+            "witness",
+            "alongside",
+            "landing",
+            "roost",
+            "lookout",
+            "profile",
+        ):
+            for natural in (False, True):
+                with self.subTest(cue=cue, natural=natural):
+                    data = {
+                        "world": "murmuration.fjord",
+                        "version": 2,
+                        "seed": 9801,
+                        "weather": "changing",
+                        "flock": 2048,
+                        "moment_s": "383600",
+                        "cue": cue,
+                        "locked": False,
+                        "gentle": False,
+                        "natural": natural,
+                        "dim": False,
+                        "mark": "0:58:15",
+                        "exclude": ["great", "passage"],
+                    }
+                    scene = Scene.from_opening(json.dumps(data))
+                    self.assertEqual(scene.route, cue)
+                    self.assertEqual(scene.spectacles, "None" if natural else "Occasional")
+                    self.assertIsNone(scene.spectacle_query())
+                    self.assertEqual(value(scene.opening(), "--mark"), "0:58:15")
+                    shore = scene.other_camera()
+                    self.assertTrue(shore.fixed)
+                    self.assertEqual(shore.route, cue)
+                    for args in (
+                        scene.opening(),
+                        scene.watch("state"),
+                        shore.still("turn.png", 58.5),
+                        scene.clip("turn.mp4", 58.5, 1),
+                        scene.idle_preview("state", wake_on_motion=True),
+                    ):
+                        self.assertEqual(value(args, "--cue"), cue)
+                        self.assertEqual("--natural" in args, natural)
+                        self.assertEqual(value(args, "--exclude"), "great,passage")
+                        self.assertNotIn("--audio", args)
+
+    def test_gentle_keeps_the_location_of_a_directed_ordinary_flight(self):
+        scene = Scene.from_opening(
+            json.dumps(
+                {
+                    "version": 2,
+                    "world": "murmuration.fjord",
+                    "moment_s": "990",
+                    "seed": 9801,
+                    "weather": "changing",
+                    "flock": 2048,
+                    "cue": "divide",
+                    "locked": True,
+                    "natural": True,
+                    "gentle": True,
+                    "dim": False,
+                    "mark": "1:37:00",
+                }
+            )
+        )
+        self.assertEqual(scene.route, "divide")
+        self.assertIsNone(scene.other_camera())
+        self.assertIsNone(scene.spectacle_query())
+        for args in scene.opening(), scene.watch("private"), scene.still("frame.png", 97):
+            self.assertEqual(value(args, "--cue"), "divide")
+            self.assertTrue({"--natural", "--locked", "--gentle"} <= set(args))
+
+    def test_routes_respect_calendar_gentle_and_held_flights(self):
+        route = Scene(route="crosswind", weather="Changing")
+        self.assertFalse(route.needs_opening_light)
+        self.assertNotIn("--moment", route.opening())
+        self.assertIsNotNone(route.shot_key(5))
+        self.assertNotEqual(route.shot_key(5), replace(route, route="cove").shot_key(5))
+        quiet = replace(route, gentle=True, light="Last light")
+        self.assertEqual(value(quiet.opening(), "--cue"), "crosswind")
+        self.assertIn("--locked", quiet.opening())
+        self.assertIn("--natural", quiet.opening())
+        for invalid in (
+            replace(route, light="Calendar", custom_time=153),
+            replace(route, spectacles="The Eclipse"),
+            replace(route, route="gaze"),
+            replace(route, route="--audio"),
+        ):
+            with self.assertRaises(ValueError):
+                invalid.opening()
+
     def test_manual_time_is_finite_and_shared_by_all_commands(self):
         for invalid in ("nan", "-inf", "1e10", "-1e10", "", None):
             with self.assertRaises(ValueError):

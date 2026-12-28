@@ -9,7 +9,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.py), [snapshot.py](snapshot.py), [clip_review.py](clip_review.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [forecast.py](forecast.py), [weather.py](weather.py), [moments.py](moments.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio opens the [keyboard guide](#find-a-key). Sound starts off.
-- Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
+- Automatic light follows the inlet clock. A route or directed spectacle can supply its own light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
 - Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). [**Cycle**](#return-after-rain) lets you choose how long you’ve been away. **Changing** follows the inlet clock. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality [follows power changes](../studies/fjord/native/README.md#follow-power) during Watch and idle previews. Unplug a laptop and the cap drops from 60 to 30 fps when a system battery starts discharging. Plug it back in and the cap returns to 60 when discharge stops. Choose **Eco** to keep a 30 fps cap or **Balanced** for 60. Each setting adapts detail to the load and keeps the flock you chose. If flight is uneven, try a smaller flock. The [4K playback trials](../studies/fjord/trial/2026-12-27-profiles/README.md) compare both caps with 1,024 and 2,048 birds on a virtual display.
@@ -28,7 +28,7 @@ To [keep the turn](#share-an-opening), choose **Save scene…** here. Studio sav
 
 Choose any start through **20:00**. The [live flock](../studies/fjord/native/README.md#continue-from-a-picture) steers from the opening to that point. A late start can take several minutes. You can cancel while it flies. The [timer](#set-a-timer) starts with the first picture and runs while you’re paused.
 
-**Watch from** uses your screens, sound and comfort settings. If the scene has **Persistent** weather, this visit offers **Clearing**. Choose a different front or try [Cycle](#return-after-rain) to set the time away. The next **Watch** keeps its own weather and pause settings. Choose a named light, a date or a directed spectacle to come back to the same sky.
+**Watch from** uses your screens, sound and comfort settings. If the scene has **Persistent** weather, this visit offers **Clearing**. Choose a different front or try [Cycle](#return-after-rain) to set the time away. The next **Watch** keeps its own weather and pause settings. Choose a named light, a date, a route or a directed spectacle to come back to the same sky.
 
 ## Find a spectacle
 
@@ -38,7 +38,7 @@ Use **↑** and **↓** to browse the list and **Enter** to choose. **Esc** keep
 
 **Ctrl+G** also works inside [Save still and Record clip](#save-a-still-or-a-clip). Switch cameras there and open the list again for the new view. Choose a row to set the exact frame. **Include approach** allows up to six seconds of playback before the chosen moment, or half the clip if it’s shorter than twelve seconds. **Watch from** rounds the lead to a whole world frame. For a clip, Studio finds the earliest [start that keeps the moment on a video frame](#place-a-moment-in-a-clip) within that limit. Neither can start before the opening.
 
-Choose a named light, a **Custom** time or a [calendar date](#choose-a-sky) at **The Fjord**. Calendar light leaves out The Eclipse. The list stays hidden for the current clock, private places, Gentle, **None**, directed spectacles and a filter that skips everything. If no turns fit the opening, you can still enter a time.
+Choose a named light, a **Custom** time or a [calendar date](#choose-a-sky) at **The Fjord**. Calendar light leaves out The Eclipse. The list stays hidden for the current clock, private places, Gentle, **None**, a chosen route, directed spectacles and a filter that skips everything. If no turns fit the opening, you can still enter a time.
 
 ## Preview idle playback
 
@@ -62,9 +62,11 @@ The pictures on **Cues** show all nine spectacles. A skipped figure and its rela
 
 ## Explore The Fjord
 
-Press **Ctrl+E** or click the grid on the picture to [browse eighteen openings](scenes/README.md). Switch between **Flights**, **Seasons** and **Weather** with **Ctrl+Page Down** or **Ctrl+Page Up**. Use the arrows and **Enter** to choose a picture. **Esc** cancels. A check mark shows the current opening when you return. Press **Watch** to start at the beginning.
+Press **Ctrl+E** or click the grid on the picture to [browse thirty openings](scenes/README.md). Switch between **Flights**, **Seasons**, **Weather**, **Water** and **Ridge** with **Ctrl+Page Down** or **Ctrl+Page Up**. In a narrow window, the menu at the top lists the five collections. Use the arrows and **Enter** to choose a picture. **Esc** cancels. A check mark shows the current opening when you return. Press **Watch** to start at the beginning.
 
 On **Flights**, choose **Squall** to follow the Witness through rain or **June morning** for a fixed view from the trees. On **Seasons**, start with **Winter narrows**. Follow the crow between the cliffs, then try **August crossing** over the same water. **October turn** holds the camera still as the flock pours over the headland. On **Weather**, choose [After rain](#return-after-rain) for a turn in the other direction.
+
+On [Water and Ridge](scenes/README.md#water-and-ridge), press **C** or choose **From shore** to see the same instant with a still camera. Try **Water → Crosswind** for the wingtip above its reflection. In **Ridge**, choose **The Divide** for the high cloud or **Dark water** for the low turn. Press **Enter**, then **Ctrl+T** and choose **Open paused**. Change the camera with **C** during playback. Gentle keeps the view from shore.
 
 In **Long evening**, leave Spectacles on **Occasional** for The Passage about a minute in and The Great Crow after eleven minutes. Choose **None** to watch the same twenty minutes without the reveals. The flight keeps going. You can also [compare all four recorded views](../studies/fjord/trial/README.md#watch-twenty-minutes-from-either-camera) or visit [the quieter stretches](../studies/fjord/trial/2026-12-27-quiet/README.md).
 
@@ -93,6 +95,12 @@ Choose **Speed…** beside **Motion**. Watch [the Witness leave the ledge at 25%
 While watching, **↓** and **↑** step through 25%, 50%, 75% and your chosen limit, skipping any faster speeds. **Space** holds the picture while you change speed. These keys affect only this visit. Return to Studio and choose **100%** for full speed with Standard motion.
 
 Illustration times and capture starts are in world seconds. At half speed the Last light turn at 19.5 seconds arrives after 39 seconds on screen. Choose **Record clip** from the gallery to put the turn six seconds into the film. Sound keeps its pitch. The [native player](../studies/fjord/native/README.md#slow-the-flight) keeps the same frame cap.
+
+## Choose a route
+
+Under **Inlet → Route**, try **Hanging River** to follow the Witness up the waterfall or **The Divide** to cross the pass. Choose **Profile** for a close look at the bird. **Automatic** uses the route’s light. Choose another light or **Custom** to fly at a different time. **Calendar** uses free flight.
+
+A route can run with **Occasional** spectacles or **None**. Calling a particular spectacle replaces the route. Choosing a route in turn clears a directed spectacle. **Free flight** gives the camera back to the ordinary sequence. To find scheduled turns with **Ctrl+G**, use **Free flight**, **Occasional** and a [repeatable light](#find-a-spectacle).
 
 ## Choose the spectacles
 
@@ -218,7 +226,7 @@ In **Watch** and **Watch from**, Studio can [keep the flock](../studies/fjord/na
 
 Choose **Play clip** and then **Save As…** to keep a recording and return to the F12 picture. The same flight is still available for another view. Recording straight to a file or closing the F12 picture releases the flock. Different weather or a step that reached the player ahead of the picture can require another flight from launch.
 
-The time menu appears for a [replayable start](../studies/fjord/native/README.md#return-the-time-with-a-picture) through 20:00. Choose light and weather or a directed spectacle with chosen weather. Pause before taking the picture. For a zoom, use **C** to switch to a fixed, unframed view first. **Home** clears a temporary zoom. You can change cameras, dim the light, adjust speed and step in either direction while paused. The time must fall on a whole frame or millisecond.
+The time menu appears for a [replayable start](../studies/fjord/native/README.md#return-the-time-with-a-picture) through 20:00. Choose the weather and set a light, a route or a directed spectacle. Pause before taking the picture. For a zoom, use **C** to switch to a fixed, unframed view first. **Home** clears a temporary zoom. You can change cameras, dim the light, adjust speed and step in either direction while paused. The time must fall on a whole frame or millisecond.
 
 After an interruption the whole scene catches up by up to one world second. A longer wait acts like a pause for the rest of the gap. If you press **Space** during recovery, Studio uses the flight you see. The Watch timer keeps running. If the flock loses any steering steps, F12 keeps the picture alone.
 
@@ -246,7 +254,7 @@ Choose **Preview still** or **First frame** (**Ctrl+P**) to check the actual com
 
 To keep a camera angle and come back to the turn, choose **Save scene…** (**Ctrl+Shift+S**) beside **1:1**. The [scene](#share-an-opening) holds this preview’s weather, camera and time, including a fixed crop. Open the file to see **Watch from** at that mark. Choose the same picture size to match the composition. The size and clip length stay local. Saving a scene leaves the preview open.
 
-This option appears when the picture has a repeatable opening. Choose a named light, an explicit time or date, or a directed spectacle with its own light. With **Now**, a light taken from the computer’s clock or private coordinates, the preview keeps only the picture or clip.
+This option appears when the picture has a repeatable opening. Choose a named light, an explicit time or date, or a route or spectacle with its own light. With **Now**, a light taken from the computer’s clock or private coordinates, the preview keeps only the picture or clip.
 
 **Save As…** in a picture preview saves the full PNG you just saw or records the entire clip from the chosen start. Video compression can change fine detail. You can go straight to **Save As…** from the editor.
 
@@ -298,7 +306,7 @@ The placement follows changes to clip length. Typing or stepping the start keeps
 
 Try **Last light** in the gallery or [watch both films](../studies/fjord/native/evidence/flight/2026-12-27-last-light/README.md). Choose **Last light**, **Clearing**, **2,048 birds**, seed **9801** and **Spectacles → None**. At 19.5 seconds the flock curls through the bright gap above the water. Turn on **Fixed camera** to see the waterfall alongside it. **Custom** lets you enter a starting time in world seconds.
 
-Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick [Cycle](#return-after-rain), Changing or a steady front. Cycle includes the seed and the chosen number of minutes away. With Automatic light, choose a starting light for replay or let a directed spectacle choose it. The file contains the flight settings, including any season you chose, and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
+Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a small JSON file. Pick [Cycle](#return-after-rain), Changing or a steady front. Cycle includes the seed and the chosen number of minutes away. For replay, choose a starting light or let a route or directed spectacle supply it. The file contains the flight settings, including any season you chose, and the [native player's content identifiers](../studies/fjord/native/README.md#share-a-flight). It leaves out your weather history, sound, quality and display settings. Share the matching player and pack version with the person opening the file.
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Opening the file leaves playback stopped.
 
@@ -330,11 +338,13 @@ cd "$RUN/The Fjord"
 ./Studio scenes/march-moon.json
 ```
 
+Try `./Studio scenes/divide.json` to open the cloud crossing at `1:37:00`. Use `./Studio scenes/divide-shore.json` to watch from shore. All twelve [Water and Ridge](scenes/README.md#water-and-ridge) flights have both files. Opening a marked file offers **Watch from** immediately. For a clip that starts before the mark, use [Place → Middle](#place-a-moment-in-a-clip).
+
 Try `./Studio moments/after-rain.json` to open the clearing at `0:09:01`. The other marked files in `moments/` are `last-light.json` at `0:19:15`, `still.json` at `0:08:03` during The Stillness and `long-evening.json` at `17:40:09` with spectacles off. The unmarked originals are in `scenes/`.
 
 For [nine spectacles in ordinary flight](../studies/fjord/native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight), try `./Studio guide/moving/last-bird.json`. Choose **Open paused** at `13:36:10` and step through the takeoff. Try `./Studio guide/shore/eclipse.json` for a short approach from shore. The builder asks the included player for the times. There are nine files in `guide/moving` and eight in `guide/shore`. Only the moving camera visits the rock.
 
-The folder holds Studio, the checked native pair with notices, the eighteen openings, nine directed spectacles and two softer lighting choices as replayable scene files, their pictures and credits. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
+The folder holds Studio, the checked native pair with notices, 53 replayable scenes with their pictures and credits, four extra marked scenes and the seventeen guide files. The 53 scenes cover thirty openings, twelve views from shore, nine spectacles and two softer lighting examples. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
 Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.
 
@@ -376,7 +386,7 @@ python3 -Bu check_capture.py --from-picture --player "$PLAYER" --pack "$PACK"
 
 ## Artwork
 
-See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 29 illustrations. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use a player with `--soft-light` and `--weather-minute` for the complete set.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 53 illustrations. The [Ridge player](../studies/fjord/native/evidence/pair/2026-12-28-ridge.json) rendered the full set. The [Void build](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.json) reproduced all 53 scene descriptions. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use the matching build for these scenes. The flight identifier can change with the shaders.
 
 To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
 

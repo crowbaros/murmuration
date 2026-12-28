@@ -6,9 +6,22 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from openings import ARTWORK, FIGURES, GALLERY, LIGHT_SAMPLES, SEASONAL, SOFTER, WEATHER
+from openings import (
+    ARTWORK,
+    FIGURES,
+    GALLERY,
+    LIGHT_SAMPLES,
+    RIDGE,
+    SEASONAL,
+    SHORE,
+    SOFTER,
+    WATER,
+    WEATHER,
+    camera_view,
+    illustration,
+)
 from render_openings import render
-from scene import ILLUSTRATIONS, SEASONS, SPECTACLES, Scene
+from scene import ILLUSTRATIONS, SEASONS, SPECTACLES, Scene, capture_time
 
 
 class OpeningTest(unittest.TestCase):
@@ -22,6 +35,35 @@ class OpeningTest(unittest.TestCase):
             self.assertEqual(scene.spectacles, "None")
             args = scene.opening()
             self.assertEqual(args[args.index("--season") + 1], SEASONS[scene.season])
+
+    def test_water_and_ridge_pair_the_same_moment_in_both_cameras(self):
+        self.assertEqual(len(WATER), 6)
+        self.assertEqual(len(RIDGE), 6)
+        self.assertEqual(len(SHORE), 12)
+        for moving, shore in zip(WATER + RIDGE, SHORE, strict=True):
+            self.assertEqual(moving.scene.other_camera(), shore.scene)
+            self.assertEqual(moving.second, shore.second)
+            self.assertNotEqual(moving.subject, shore.subject)
+            self.assertNotEqual(moving.picture.read_bytes(), shore.picture.read_bytes())
+            for item in moving, shore:
+                self.assertEqual(capture_time(item.scene.mark), item.second)
+                self.assertIs(camera_view(item, True), shore)
+                self.assertIs(camera_view(item, False), moving)
+                self.assertIs(illustration(item.scene), item)
+                self.assertIs(illustration(replace(item.scene, speed=40, soft_light=True)), item)
+                self.assertIsNone(illustration(replace(item.scene, seed=999)))
+        for item in WEATHER + SEASONAL:
+            self.assertIs(camera_view(item, True), item)
+            self.assertIs(camera_view(item, False), item)
+
+    def test_shared_flight_uses_the_mark_to_recognise_the_picture(self):
+        inlet, falls = WATER[0], RIDGE[3]
+        self.assertEqual(replace(inlet.scene, mark=falls.scene.mark), falls.scene)
+        self.assertIs(illustration(replace(falls.scene, mark="5:12")), falls)
+        self.assertIs(illustration(replace(inlet.scene, mark=None)), inlet)
+        self.assertIs(illustration(replace(RIDGE[1].scene, mark="1:49")), RIDGE[1])
+        self.assertIs(illustration(replace(WEATHER[2].scene, mark="0:09:01")), WEATHER[2])
+        self.assertIsNone(illustration(replace(inlet.scene, fixed=True, seed=999)))
 
     def test_three_returns_hold_the_same_light_and_never_serialize_a_visit(self):
         first = WEATHER[0].scene
