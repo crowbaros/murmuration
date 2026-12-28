@@ -44,6 +44,8 @@ For offline [Studio previews](studies/fjord/trial/2026-12-28-previews/README.md)
 
 In [The Last Bird](studies/fjord/trial/2026-12-28-clips/README.md), keeping the flock when a clip finished reduced the median wait for the first still from 44.56 to 1.32 seconds across six offline comparisons. The player kept a median 223 MiB resident after the clip. The cost of recording the film itself was similar.
 
+In the [water study](studies/fjord/trial/2026-12-28-water/README.md), rapid changes in the moving inlet above 30 Hz fell by 71% at 1080p. A second of Crosswind showed a small increase. For a water change, check moving and fixed views before encoding and measure the cost at both 1080p and 4K. The [serial benchmark](studies/fjord/trial/2026-12-28-water/README.md#what-did-it-cost) measures individual completions. Use a live visit to judge pacing.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |

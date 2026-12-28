@@ -46,6 +46,8 @@ For [two minutes from each camera](trial/README.md#watch-ten-flights), start on 
 
 ## Watch the light on the water
 
+[Follow one bright ripple during the descent](trial/2026-12-28-water/Moving.mp4). The upper picture shows the earlier water and the lower one shows the revision. Play [the same six seconds from shore](trial/2026-12-28-water/Shore.mp4). How long can you follow a crest before the wind breaks it up? [Open the five scenes](trial/2026-12-28-water/README.md#five-flights) to try the turn in moonlight and the low pass over the rocks.
+
 Start with [The Eclipse from shore](native/evidence/flight/2026-12-28-softer/eclipse-soft-shore.mp4) in softer light. Try the [same ten seconds in the original light](native/evidence/flight/2026-12-28-softer/eclipse-original-shore.mp4). As the birds leave the Moon, does your eye follow the spiral or jump to the water? Compare [The Passage in daylight](native/evidence/flight/2026-12-28-softer/README.md) from both cameras. The films keep their recorded brightness and speed.
 
 From the repository root, run `python3 -BS studies/fjord/trial/review_selections.py --light` with ffprobe and mpv with Lua support. The eight clips are already here. Press **E** for The Eclipse, **P** for The Passage, **L** to change the light and **C** to change cameras. **A** finds the moment in the Studio illustration.
