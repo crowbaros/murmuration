@@ -239,6 +239,20 @@ Studio checks the scene and applies your local comfort choices. Preview or save 
 
 Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
 
+### Compare a live picture with a film
+
+Use the full [Ten flights](#watch-ten-flights), lighting or [weather](#compare-the-weather) folders. For each illustration the [comparison](check_marks.py) launches a [paused flight](../native/README.md#continue-from-a-picture) on two private 1920 × 1080 Sway outputs at 60 and 120 Hz. It checks the same RGB bytes on both and in F12. Then it compares this live picture with the uncompressed picture from the recorder.
+
+Use the [Wayland test tools](../native/README.md#watch), grim, wtype and FFmpeg. Run from this directory. To check just one picture, add `--scene 06-crossing-shore` to the Ten flights command. Late pictures steer the full approach before opening any windows.
+
+```sh
+python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/After rain" --weather
+python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/ten"
+python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/light" --light
+```
+
+Each row gives the scene, frame since launch at 30 fps, changed channel count, largest absolute difference out of 255 and SHA-256 of both row-major RGB pictures. A mismatch between the mirrors or F12 stops the check. Differences from the original PNG appear in the table and give a nonzero exit after the last row. Hardware and driver changes can affect the pixels. This checks the first paused picture. It cannot measure physical scanout or the cadence of a moving flock.
+
 ### Keep the films and Studio together
 
 The [review kit](selection_kit.py) puts any of the four programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. A copy with every programme needs about 7 GB of free space in addition to the recordings.

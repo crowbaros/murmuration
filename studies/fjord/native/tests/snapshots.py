@@ -134,6 +134,11 @@ def exercise(binary, pack, root, env):
                 "--natural",
                 "--moment",
                 "383600",
+                "--from-launch",
+                "--at",
+                "1200",
+                "--flock",
+                "16",
                 "--mirror",
                 "--size",
                 "1024x576",
@@ -160,6 +165,11 @@ def exercise(binary, pack, root, env):
             assert player.wait(timeout=8) == 0
             lines = player.stderr.read().splitlines()
             assert lines.count(b"ready") == 1
+            lead = [row for row in lines if row.startswith(b"lead=")]
+            assert 1 < len(lead) <= 101
+            assert lead[0] == b"lead=0 total=72000"
+            assert lead[-1] == b"lead=72000 total=72000"
+            assert lines.index(lead[-1]) < lines.index(b"ready")
             assert not any(
                 row.startswith((b"panel=", b"paused=", b"exit ")) for row in lines
             )
@@ -249,6 +259,68 @@ def exercise(binary, pack, root, env):
 
     check_light("eclipse", "fair", saved=False)
     check_light("passage", "clearing", saved=True)
+
+    # Rejoin a changing flock at frame 271 of After rain. The launch
+    # picture and camera changes use the very same birds as the stills.
+    rain = root / "After rain.json"
+    rain.write_bytes(
+        command(
+            binary,
+            "scene",
+            "--pack",
+            pack,
+            "--moment",
+            "383600",
+            "--natural",
+            "--flock",
+            "2048",
+            "--weather",
+            "cycle",
+            "--weather-minute",
+            "240",
+        )
+    )
+    late = ("--replay", rain, "--from-launch", "--at", str(271 / 30))
+    views = []
+    for camera in ((), ("--locked",)):
+        shot = root / f"rain-{len(views)}.png"
+        command(
+            binary,
+            "still",
+            "--pack",
+            pack,
+            *late,
+            *camera,
+            "--size",
+            "1024x576",
+            "--output",
+            shot,
+        )
+        views.append(decode(shot.read_bytes()))
+    moving, fixed = views
+    assert moving != fixed
+    with watch(
+        "--mirror", "--snapshot", "--size", "1024x576", opening=late, quiet=True
+    ) as (_, finish):
+        bars = bytes(1024 * 96 * 3)
+        for i, expected in enumerate((moving, fixed, moving)):
+            if i:
+                key("c")
+            wait(lambda rgb=expected: pixels(left) == rgb, "wrong paused wingbeat")
+            wait(
+                lambda rgb=expected: pixels(right) == bars + rgb + bars,
+                "wrong wingbeat on second mirror",
+            )
+        assert decode(finish()) == moving
+    with watch(
+        "--mirror", "--snapshot", "--size", "1024x576", opening=late, quiet=True
+    ) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start after rain")
+        key("space")
+        wait(lambda: pixels(left) != moving, "the paused visit did not resume")
+        assert finish("Escape") == b""
+    print("After rain matches both cameras and F12 at frame 271, then Space resumes")
+
     with watch(*mirror, "--framing", "150,100,40") as (_, finish):
         wait(lambda: any(pixels(left)), "missing preset frame")
         expected = pixels(left)

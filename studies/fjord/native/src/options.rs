@@ -183,7 +183,7 @@ pub struct Options {
     pub at: f64,
     #[arg(
         long,
-        help = "Advance the steering flock through --at (0–1200 world seconds) in still, record or track"
+        help = "Advance the flock through --at (0–1200 world seconds) in still, record, track or paused watch"
     )]
     pub from_launch: bool,
     #[arg(
@@ -447,6 +447,7 @@ impl Options {
         serde_json::json!({
             "options": options,
             "max_lead_seconds": MAX_LEAD_SECONDS as u32,
+            "watch_from_launch": true,
         })
     }
 
@@ -563,8 +564,13 @@ impl Options {
         );
         if self.from_launch {
             ensure!(
-                matches!(self.task, Task::Still | Task::Record | Task::Track),
-                "--from-launch requires still, record or track"
+                matches!(self.task, Task::Still | Task::Record | Task::Track)
+                    || (self.task == Task::Watch
+                        && self.paused
+                        && !self.idle
+                        && self.state.is_none()
+                        && self.replay_time.is_none()),
+                "--from-launch requires still, record, track or watch --paused without idle, state or a study bookmark"
             );
             ensure!(
                 (0.0..=MAX_LEAD_SECONDS).contains(&self.at),
@@ -1180,6 +1186,39 @@ mod tests {
                 .try_get_matches_from(["fjord", "--desktop-v1", "--from-launch"])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn watch_from_launch_is_a_paused_visit_without_a_live_checkpoint() {
+        let accepts = |args: &[&str]| {
+            Options::try_parse_from(
+                ["fjord", "watch", "--from-launch", "--paused"]
+                    .into_iter()
+                    .chain(args.iter().copied()),
+            )
+            .is_ok_and(|opts| opts.check().is_ok())
+        };
+        assert!(accepts(&[
+            "--at",
+            "1200",
+            "--flock",
+            "2048",
+            "--ready",
+            "--snapshot"
+        ]));
+        assert!(accepts(&[
+            "--replay",
+            "visit.json",
+            "--at",
+            "19.5",
+            "--mirror"
+        ]));
+        assert!(accepts(&["--at", "0", "--speed", "25", "--gentle"]));
+        assert!(!accepts(&["--idle"]));
+        assert!(!accepts(&["--state", "inlet"]));
+        assert!(!accepts(&["--at", "-0.5"]));
+        assert!(!accepts(&["--at", "1200.01"]));
+        assert_eq!(Options::studio_info()["watch_from_launch"], true);
     }
 
     #[test]

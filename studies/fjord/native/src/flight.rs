@@ -143,8 +143,22 @@ impl Flight {
                 ..flight.shot.clone()
             };
             let world = flight.cycle.as_ref().unwrap_or(world);
-            let air = world.scene_with_weather(&opening, flight.weather)?.air_time;
-            bank.start_at(air, options.stats);
+            let first = world.scene_with_weather(&opening, flight.weather)?;
+            if options.task == Task::Watch {
+                let end = world
+                    .scene_with_weather(&flight.shot, flight.weather)?
+                    .air_time;
+                fly_to_start(
+                    bank,
+                    world,
+                    flight.weather,
+                    first,
+                    end,
+                    options.ready || options.stats,
+                )?;
+            } else {
+                bank.start_at(first.air_time, options.stats);
+            }
         }
         Ok(flight)
     }
@@ -317,6 +331,43 @@ impl Flight {
         }
         true
     }
+}
+
+/// Steer up to a paused visit before creating its first window. A live bank
+/// deliberately drops work beyond MAX_STEPS after a stall. Feed it short
+/// intervals on the original air clock so no wind or steering tick is lost.
+/// Hiding this preparatory sample also avoids building any vertex streams.
+fn fly_to_start(
+    bank: &mut crate::live::Bank,
+    world: &World,
+    weather: Option<fjord::weather::WeatherSample>,
+    mut first: Scene,
+    end: f64,
+    report: bool,
+) -> Result<()> {
+    use fjord::flock::{HZ, MAX_STEPS};
+    let start = first.air_time;
+    let hz = f64::from(HZ);
+    let steps = ((end - start) * hz).ceil() as u32;
+    first.bank.fade = 1.;
+    // Keep the complete progress stream and ready line under one Linux pipe
+    // page, even when a launcher waits for a late picture without reading.
+    let mut previous = None;
+    for tick in (0..steps).step_by(MAX_STEPS as usize) {
+        let percent = 100 * u64::from(tick) / u64::from(steps);
+        if report && previous.replace(percent) != Some(percent) {
+            eprintln!("lead={tick} total={steps}");
+        }
+        first.air_time = start + f64::from(tick) / hz;
+        bank.append(&mut first, world, weather)?;
+    }
+    // Keep the fractional tick at the mark, including a held wingbeat.
+    first.air_time = end;
+    bank.append(&mut first, world, weather)?;
+    if report && steps > 0 {
+        eprintln!("lead={steps} total={steps}");
+    }
+    Ok(())
 }
 
 // Gentle has its own inlet clock. A speed limit only stretches elapsed
@@ -742,6 +793,79 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn watch_from_launch_opens_on_the_recorded_birds_then_resumes_live_limits() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for flags in [
+            &["--moment", "383600", "--natural", "--at", "19.5"][..],
+            &[
+                "--moment",
+                "165900",
+                "--locked",
+                "--at",
+                "9.033333333333333",
+            ],
+            &["--cue", "still", "--at", "9.6"],
+            &["--cue", "still", "--at", "18.4"],
+            &["--gentle", "--moment", "31232400.25", "--at", "8.125"],
+            &[
+                "--natural",
+                "--moment",
+                "9999999800.5",
+                "--at",
+                "17.0166666667",
+            ],
+        ] {
+            let mut options = Options::try_parse_from(
+                [
+                    "fjord",
+                    "record",
+                    "--flock",
+                    "16",
+                    "--weather",
+                    "cycle",
+                    "--weather-minute",
+                    "240",
+                    "--speed",
+                    "37",
+                    "--from-launch",
+                ]
+                .into_iter()
+                .chain(flags.iter().copied()),
+            )
+            .unwrap();
+            let mut reference = Flight::new(&options, &world, 8192).unwrap();
+            options.task = Task::Watch;
+            options.paused = true;
+            options.ready = true;
+            let mut visit = Flight::new(&options, &world, 8192).unwrap();
+            assert!(visit.paused);
+            assert_eq!(visit.elapsed(), 0.);
+            for step in [0, 0, 1, 2, 3, 4, 5] {
+                let elapsed = f64::from(step) / 30.;
+                let compare = |flight: &mut Flight| {
+                    let shot = flight.picture([1280, 720], elapsed);
+                    let scene = flight.scene(&world, &shot).unwrap();
+                    assert!(!flight.instances().is_empty());
+                    (flight.steering_tick(), scene.common, scene.flocks)
+                };
+                assert_eq!(compare(&mut reference), compare(&mut visit), "{flags:?}");
+                assert!(
+                    visit.instances() == reference.instances(),
+                    "{flags:?} at {elapsed}"
+                );
+            }
+            let previous = visit.steering_tick();
+            assert!(visit.handle(' '));
+            let shot = visit.picture([1280, 720], 60.);
+            visit.scene(&world, &shot).unwrap();
+            assert_eq!(
+                visit.steering_tick() - previous,
+                u64::from(fjord::flock::MAX_STEPS)
+            );
         }
     }
 

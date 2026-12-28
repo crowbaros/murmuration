@@ -254,6 +254,24 @@ To check close passes, run `cargo run --locked --release --example spacing -- "$
 
 Add `--poses` to either survey to [compare a whole flight](evidence/steering/2026-12-20/README.md#did-the-birds-move) after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
 
+### Continue from a picture
+
+Open [After rain](evidence/flight/2026-12-28-rain/README.md) nine seconds and one frame into flight. From this directory with the [built player](#build) in `PLAYER` and the pack in `PACK`, run
+
+```sh
+"$PLAYER" watch --pack "$PACK" \
+    --replay evidence/flight/2026-12-28-rain/after-rain-moving.json \
+    --paused --from-launch --at 9.033333333333333
+```
+
+Change cameras with **C**, then press **Space** to fly. Try `--mirror` on two screens. For the [late crossing](../trial/2026-12-27-crossings/README.md), use `--moment 165900 --weather changing --flock 2048 --natural` in place of `--replay` and its file, and `--at 1060.3`.
+
+With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. The first picture waits for Space. Each later picture has the usual live limit of eight steering ticks. The clock, weather, camera, flock and light are the same choices as for a still. Keep picture size, detail and sampling the same to compare pixels.
+
+`--from-launch` accepts up to 1,200 world seconds. In live playback it requires a paused, interactive flight without `--state` or a study bookmark. The option stays outside idle sessions. `--at` by itself keeps its original behaviour.
+
+The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, as well as a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
+
 ### Keep a shot for another camera
 
 In [Studio](../../../studio/README.md#save-a-still-or-a-clip), a late preview can lend the steered flock to another view of the same instant. To try the [pipe](src/retake.rs) directly, start in a fresh private directory with the checked player and pack together. The first command-line request writes the small viewfinder. The two JSON lines choose a moving still and an eight-second clip from shore. Use absolute paths for the two new files.
@@ -420,7 +438,7 @@ The optional `exclude` array lists the [spectacles to skip](#an-ordinary-evening
 
 ### Keep the picture on screen
 
-Launchers can add `--ready` to a standalone flight or idle preview. The player writes one line, `ready`, on standard error after submitting the first picture on any lit panel. The launcher can then hide its controls. This says nothing about physical scanout. For recurring frame reports use `--stats` instead. The desktop protocol has its own greeting and does not accept `--ready` or `--ignore-pointer-motion`.
+Launchers can add `--ready` to a standalone flight or idle preview. The player writes `ready` once on standard error after submitting the first picture on any lit panel. A [paused approach](#continue-from-a-picture) with `--from-launch` can first write up to 101 lines of `lead=N total=M` in steering ticks. The last progress line precedes drawing the picture. Wait for the separate `ready` line. The launcher can then hide its controls. This says nothing about physical scanout. For recurring frame reports use `--stats` instead. The desktop protocol has its own greeting and does not accept `--ready` or `--ignore-pointer-motion`.
 
 Start an interactive flight with `--snapshot`. Press **F12** to end the flight and send one clean SDR PNG to standard output. Press **Esc** to finish without sending an image. The normal [weather checkpoint](#persistent-weather-and-clock) still applies. The shortcut is off unless requested and unavailable in idle or desktop sessions.
 
