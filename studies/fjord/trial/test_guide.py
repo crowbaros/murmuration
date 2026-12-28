@@ -1,11 +1,16 @@
 """Exercise both reference recordings without a GPU or a saved flight."""
 
+import csv
+import hashlib
 import io
+import tempfile
 import unittest
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stderr
+from pathlib import Path
 from unittest.mock import patch
 
 import check_guide as guide
+import render_approach as approach
 
 
 class GuidePictures(unittest.TestCase):
@@ -38,3 +43,74 @@ class GuidePictures(unittest.TestCase):
             for length in [n - 4, n - 1, n + 1]:
                 with self.assertRaises(ValueError):
                     self.read([2], bytes(length), continuous=continuous)
+
+
+class MarkedExcerpt(unittest.TestCase):
+    def compare(self, saved, continuous):
+        # Compare frames 3 to 5. One guide stop inside, two outside the clip.
+        marks = {i: (str(i), f"0:00:0{i}") for i in (1, 4, 7)}
+        data = b"".join(
+            bytes([i]) * 4 for i in range(8) if continuous or i not in (2, 6)
+        )
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name)
+        with (
+            patch.object(
+                guide, "recording", return_value=nullcontext(io.BytesIO(data))
+            ),
+            patch.multiple(approach, COUNT=3, STRIDE=4),
+            redirect_stderr(io.StringIO()),
+        ):
+            mismatches = approach.compare(
+                path,
+                "Moving",
+                io.BytesIO(saved),
+                ["flight"],
+                marks,
+                3,
+                continuous=continuous,
+            )
+        return path, mismatches
+
+    def test_guide_stops_and_clip_frames_share_the_same_clock(self):
+        saved = bytes([3] * 4 + [4] * 4 + [5] * 4)
+        for continuous in (False, True):
+            path, mismatches = self.compare(saved, continuous)
+            self.assertEqual(mismatches, 0)
+            self.assertFalse(list(path.glob("*.rgba")))
+            with (path / "frames.csv").open() as handle:
+                rows = list(csv.DictReader(handle))
+            with (path / "guide.csv").open() as handle:
+                stops = list(csv.DictReader(handle))
+            self.assertEqual([r["flight_frame"] for r in rows], ["3", "4", "5"])
+            self.assertEqual([r["frame"] for r in stops], ["1", "4", "7"])
+            self.assertEqual(stops[1]["reference_sha256"], rows[1]["marked_sha256"])
+            for stop in stops:
+                raw = (path / "stops" / (stop["frame"] + ".rgba")).read_bytes()
+                self.assertEqual(raw, bytes([int(stop["frame"])]) * 4)
+                self.assertEqual(
+                    hashlib.sha256(raw).hexdigest(), stop["reference_sha256"]
+                )
+            for i, row in enumerate(rows):
+                self.assertEqual(row["frame"], str(i))
+                digest = hashlib.sha256(saved[4 * i : 4 * i + 4]).hexdigest()
+                self.assertEqual(row["flight_sha256"], digest)
+
+    def test_one_blue_level_is_a_difference_and_the_first_pair_survives(self):
+        saved = bytes([3] * 4 + [4, 4, 3, 4] + [5, 5, 5, 0])
+        path, mismatches = self.compare(saved, True)
+        self.assertEqual(mismatches, 2)
+        self.assertEqual((path / "flight-1.rgba").read_bytes(), bytes([4] * 4))
+        self.assertEqual((path / "marked-1.rgba").read_bytes(), saved[4:8])
+        self.assertEqual(len(list(path.glob("*.rgba"))), 2)
+        with (path / "frames.csv").open() as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual([r["changed_pixels"] for r in rows], ["0", "1", "1"])
+        self.assertEqual([r["peak_rgb"] for r in rows], ["0", "1", "0"])
+        self.assertEqual([r["changed_alpha"] for r in rows], ["0", "0", "1"])
+
+    def test_a_short_or_long_clip_does_not_pass(self):
+        for length in [8, 11, 13, 16]:
+            with self.assertRaises(ValueError):
+                self.compare(bytes(length), False)

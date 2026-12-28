@@ -40,8 +40,8 @@ COLUMNS = (
 )
 
 
-def reference(command, frames, stride, continuous):
-    """Steer from launch, retaining only the pictures selected by the guide."""
+def flight_frames(command, frames, stride, continuous, *, progress=None):
+    """Steer from launch. Stream the requested pictures in flight order."""
     wanted = set(frames)
     if continuous:
         numbers = range(max(wanted) + 1)
@@ -52,16 +52,20 @@ def reference(command, frames, stride, continuous):
         options = ["--sample-at", times]
 
     picture = bytearray(stride)
-    keep = {}
     with recording([*command, *options]) as flight:
-        for i in numbers:
+        for index, i in enumerate(numbers, 1):
             if flight.readinto(picture) != stride:
-                raise ValueError("Incomplete flight")
+                raise ValueError(f"Incomplete flight at frame {i}")
+            if progress and (index % 1800 == 0 or index == len(numbers)):
+                progress(index, len(numbers))
             if i in wanted:
-                keep[i] = bytes(picture)
+                yield i, bytes(picture)
         if flight.read(1):
             raise ValueError("Long flight")
-    return keep
+
+
+def reference(command, frames, stride, continuous):
+    return dict(flight_frames(command, frames, stride, continuous))
 
 
 def compare(player, pack, folder, take, camera, *, continuous):

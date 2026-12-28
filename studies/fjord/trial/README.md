@@ -255,6 +255,21 @@ The comparison follows Long evening from launch through The Inversion at `19:14:
 
 Each row compares a Studio still or the first frame of a recording from a marked scene with the corresponding picture in a recording from launch. By default the reference takes every steering step but draws only the opening and the selected pictures. Add `--continuous` to record every frame from launch through the last selected picture at 30 fps. The comparison reads raw video through a pipe and keeps just the selected frames in memory. Allow time to draw 34,635 frames per camera for Long evening. The last two columns identify the 1920 × 1080 raw RGBA frames by SHA-256. A mismatch gives a nonzero exit after the last row. These are offline checks. With `--keep`, open a JSON file in Studio and choose **Open paused** to try the same moment live.
 
+### Follow The Last Bird from a mark
+
+Choose **Long evening** with **Occasional** spectacles and the moving camera in Studio. In **Record clip**, set the duration to 30 seconds. Press **Ctrl+G**, select **Include approach** and choose **The Last Bird**. The start reads `13:30:10`. With the time still in place, switch to the fixed camera to follow the flock above the inlet through the same half minute.
+
+The [comparison](render_approach.py) reads that time from the guide, saves a marked scene and checks its first 900 pictures against a separate flight from launch. Use a new folder for each view. Allow at least 8 GB free per running comparison for the uncompressed clip. From here, with the same tools as above and FFmpeg with libx264, run
+
+```sh
+python3 -BS render_approach.py "$PLAYER" "$PACK" "$RUN/flight" Moving --continuous
+python3 -BS render_approach.py "$PLAYER" "$PACK" "$RUN/shore" Shore --continuous
+```
+
+For each camera, `guide.csv` gives the raw RGBA digest at every stop, including those outside the clip. The `stops` directory keeps the corresponding 1920 × 1080 RGBA bytes in row order. Compare these with the rows for that camera in `figures.csv`. In `frames.csv`, frame 0 is flight frame 24,310 and frame 180 is the instant of The Last Bird. The shore view has no stop at that instant. Omit `--continuous` to draw just the selected pictures and the opening.
+
+The recorder makes a 1080p film and a 960 × 540 viewing copy from the marked recording. It checks their timestamps and reports any differences between the **raw** pictures before compression. Even one changed channel gives a nonzero exit. Keep the first differing pair of `.rgba` files for inspection. The films are silent SDR. Keep the full-size films outside Git.
+
 ### Compare a live picture with a film
 
 In the [first full comparison](../native/evidence/pair/2026-12-28-flight-void.md#what-reached-the-screen), 39 of 40 live pictures matched the original PNG exactly. The two mirrors and F12 agreed on all 40.
