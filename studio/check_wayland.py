@@ -3400,6 +3400,95 @@ def retake_controls(app, studio, options, root, until, real):
         window.destroy()
 
 
+def check_numbered_frames(window, studio, root, until, watch_lifetime):
+    """Read the actual paused picture, independent of GTK's playback clock."""
+    Gdk, Gio = studio["Gdk"], studio["Gio"]
+    path = root / "Numbered frames.mp4"
+
+    def picture(n):
+        # Eight light or dark bars encode the one-based frame number.
+        row = b"".join(bytes([240 if n & (1 << i) else 16]) * 40 for i in range(8))
+        return row * 180
+
+    raw = "ffmpeg -v error -nostdin -n -f rawvideo -pix_fmt gray -s 320x180 -r 30 -i -"
+    encode = "-an -c:v libx264 -threads 2 -pix_fmt yuv420p"
+    subprocess.run(
+        [*raw.split(), *encode.split(), path],
+        input=b"".join(picture(n) for n in range(1, 61)),
+        check=True,
+        timeout=15,
+    )
+    request = studio["Export"](window.scene(), "clip", seconds=2, preview_frame=30)
+    stream = Gio.File.new_for_path(str(path)).read(None)
+    movie = studio["ClipDialog"](window, path.open("rb"), stream, request, None)
+    path.unlink()
+    released = watch_lifetime(movie)
+    movie.present(window)
+
+    def visible():
+        media = movie.media
+        if media.get_playing() or media.is_seeking():
+            return None
+        image = media.get_current_image()
+        if not isinstance(image, Gdk.Texture):
+            return None
+        assert (image.get_width(), image.get_height()) == (320, 180)
+        download = Gdk.TextureDownloader.new(image)
+        download.set_format(Gdk.MemoryFormat.R8G8B8A8)
+        data, stride = download.download_bytes()
+        pixels = data.get_data()
+        centres = [pixels[90 * stride + x * 4] for x in range(20, 320, 40)]
+        assert all(v < 60 or v > 190 for v in centres), centres
+        return sum((v > 127) << i for i, v in enumerate(centres))
+
+    def check(expected=None):
+        # The texture and the timestamp can arrive on different iterations.
+        def matches():
+            number = visible()
+            return (
+                number is not None
+                and (expected is None or number == expected)
+                and movie.heading.get_tooltip_text() == f"Frame {number} of 60"
+            )
+
+        try:
+            until(matches, 5)
+        except AssertionError as error:
+            wanted = f"frame {expected}" if expected is not None else "a matching number"
+            raise AssertionError(
+                f"Expected {wanted}, saw {visible()}, labelled {movie.heading.get_tooltip_text()}"
+            ) from error
+        return visible()
+
+    try:
+        until(lambda: movie.cue.get_mapped() and movie.media.is_seekable(), 5)
+        movie.jump()
+        check(31)
+        movie.media.seek(392_000)
+        check(12)
+        for _ in range(4):
+            movie.following.emit("clicked")
+        check(16)
+        movie.previous.emit("clicked")
+        check(15)
+        movie.media.play()
+        until(lambda: movie.media.get_timestamp() > 750_000, 5)
+        movie.media.pause()
+        paused = check()
+        movie.previous.emit("clicked")
+        check(paused - 1)
+        movie.media.play()
+        until(movie.media.get_ended, 5)
+        movie.previous.emit("clicked")
+        check(60)
+    finally:
+        movie.discard.emit("clicked")
+        until(lambda: window.get_visible_dialog() is None and movie.picture.closed)
+        movie = None
+        until(released, 5)
+    print("Frame numbers agree with the pictures after pause, scrub, step, bookmark and end")
+
+
 def clip_review_controls(app, studio, options, root, until, real):
     """Record once. Opening the chooser and retrying must never encode again."""
     Gtk, Gio = studio["Gtk"], studio["Gio"]
@@ -3641,6 +3730,8 @@ def clip_review_controls(app, studio, options, root, until, real):
         until(saved, 5)
         if real.player:
             check_movie(target)
+        if real.require_clip_playback:
+            check_numbered_frames(window, studio, root, until, watch_lifetime)
         assert not list(root.glob(".fjord-*"))
         assert window.scene() == initial
         print("The clip survives Back, save errors and replacement without another render")
