@@ -388,8 +388,8 @@ def inspect_picture(dialog, studio, until, *, keyboard=False):
     )
     w, h = view.size
     assert dialog.zoom.get_label() == "1:1" and view.centre is None
-    area = view.area()
-    if area.x > 1:
+    fitted = view.area()
+    if fitted.x > 1:
         view.begin(None, 0, 2)
         view.end()
         assert view.centre is None and dialog.zoom.get_sensitive()
@@ -400,6 +400,12 @@ def inspect_picture(dialog, studio, until, *, keyboard=False):
             dialog.inspect()
         until(lambda: dialog.save.get_sensitive() and dialog.note.has_css_class("error"))
         assert view.texture == dialog.fitted and dialog.zoom.get_sensitive()
+        # Make a layout change during the retry reproducible.
+        resize(dialog.window, until, 320, 480)
+        until(lambda: view.get_mapped() and view.area() != fitted)
+    # A new allocation or the error message can move the fitted picture.
+    # Pick the point in the same layout that receives the click.
+    area = view.area()
     x, y = area.x + area.width * 0.4, area.y + area.height * 0.6
     view.begin(None, x, y)
     view.end()
