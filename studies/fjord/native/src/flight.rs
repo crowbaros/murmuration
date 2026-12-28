@@ -213,8 +213,12 @@ impl Flight {
         self.frame([self.shot.width, self.shot.height], time)
     }
 
-    /// Recompose a held still without seeking, reanchoring or restarting the bank.
-    pub fn reframe(&mut self, options: &Options, limit: u32) -> Result<()> {
+    /// A later view uses the same origin, including during The Stillness.
+    pub fn reframe(&mut self, options: &Options, world: &World, limit: u32) -> Result<()> {
+        let next = self.shot.moment + options.at;
+        if next > self.shot.time {
+            self.steer_to(world, next, options.stats)?;
+        }
         [self.shot.width, self.shot.height] = options.layout()?.size;
         self.shot.limit = limit;
         self.shot.locked = options.locked;
@@ -280,9 +284,14 @@ impl Flight {
         let (origin, count) = self.steps.get_or_insert((self.shot.time, 0));
         *count += 1;
         let next = *origin + *count as f64 / f64::from(PAUSED_STEP_FPS);
+        // Multiple presses can arrive before a redraw. Steer each
+        // interval here, so a burst never looks like a dropped frame.
+        self.steer_to(world, next, false)?;
+        Ok(true)
+    }
+
+    fn steer_to(&mut self, world: &World, next: f64, report: bool) -> Result<()> {
         if let Some(bank) = &mut self.bank {
-            // Multiple presses can arrive before a redraw. Steer each
-            // interval here, so a burst never looks like a dropped frame.
             let world = self.cycle.as_ref().unwrap_or(world);
             let first = world.scene_with_weather(&self.shot, self.weather)?;
             let shot = Shot {
@@ -290,10 +299,10 @@ impl Flight {
                 ..self.shot.clone()
             };
             let end = world.scene_with_weather(&shot, self.weather)?.air_time;
-            steer_interval(bank, world, self.weather, first, end, false)?;
+            steer_interval(bank, world, self.weather, first, end, report)?;
         }
         self.shot.time = next;
-        Ok(true)
+        Ok(())
     }
 
     #[cfg(test)]

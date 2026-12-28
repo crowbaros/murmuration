@@ -207,7 +207,7 @@ pub struct Options {
         long,
         requires = "from_launch",
         conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
-        help = "Keep a still's steering in memory for new camera views on a private stdin pipe"
+        help = "Keep a still's steering for new views or later frames on a private stdin pipe"
     )]
     pub hold_shot: bool,
     #[arg(long, default_value_t = 9801)]
@@ -465,6 +465,7 @@ impl Options {
             "options": options,
             "max_lead_seconds": MAX_LEAD_SECONDS as u32,
             "watch_from_launch": true,
+            "held_advance": true,
             "paused_step_fps": PAUSED_STEP_FPS,
         })
     }

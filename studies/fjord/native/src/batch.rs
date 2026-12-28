@@ -25,7 +25,7 @@ pub fn run(mut options: Options, mut pack: Pack, world: World, mut start: Instan
             return Ok(());
         }
         // Release the renderer, decoded pack and output file before waiting.
-        eprintln!("shot-ready");
+        eprintln!("shot-forward\nshot-ready");
         if !crate::retake::next(&mut options, io::stdin().lock())? {
             return Ok(());
         }
@@ -71,7 +71,7 @@ fn render(
     let highlights = options.highlights.curve();
     let mut load = crate::quality::Load::default();
     let mut flight = if let Some(mut flight) = held {
-        flight.reframe(options, renderer.limit)?;
+        flight.reframe(options, world, renderer.limit)?;
         flight
     } else {
         Flight::new(options, world, renderer.limit)?

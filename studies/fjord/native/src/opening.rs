@@ -27,7 +27,7 @@ pub struct Opening {
     moment_s: String,
     #[serde(
         default,
-        deserialize_with = "read_mark",
+        deserialize_with = "Mark::read",
         skip_serializing_if = "Option::is_none"
     )]
     mark: Option<Mark>,
@@ -75,12 +75,6 @@ fn read_season<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Seas
 
 fn read_minute<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<u16>, D::Error> {
     u16::deserialize(input).map(Some)
-}
-
-fn read_mark<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Mark>, D::Error> {
-    Mark::parse(&String::deserialize(input)?)
-        .map(Some)
-        .map_err(serde::de::Error::custom)
 }
 
 fn flight(

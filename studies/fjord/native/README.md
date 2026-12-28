@@ -275,7 +275,7 @@ The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at t
 
 ### Keep a shot for another camera
 
-In [Studio](../../../studio/README.md#save-a-still-or-a-clip), a late preview can lend the steered flock to another view of the same instant. To try the [pipe](src/retake.rs) directly, start in a fresh private directory with the checked player and pack together. The first command-line request writes the small viewfinder. The two JSON lines choose a moving still and an eight-second clip from shore. Use absolute paths for the two new files.
+In [Studio](../../../studio/README.md#save-a-still-or-a-clip), a late preview can lend the steered flock to another view at the same instant or later in the flight. To try the [pipe](src/retake.rs) directly, start in a fresh private directory with the checked player and pack together. The first command-line request writes the small viewfinder. The two JSON lines choose a moving still and an eight-second clip from shore starting one frame later. Use absolute paths for the two new files.
 
 ```sh
 python3 -B - <<'PY' | ./fjord still --hold-shot --from-launch --at 1060.3 \
@@ -287,13 +287,16 @@ from pathlib import Path
 print(json.dumps({"size": "1920x1080", "locked": False,
                   "output": str(Path("Moving.png").absolute())}))
 print(json.dumps({"size": "1920x1080", "locked": True, "framing": [160, 60, 70],
-                  "output": str(Path("Shore.mp4").absolute()), "seconds": 8}))
+                  "output": str(Path("Shore.mp4").absolute()), "seconds": 8,
+                  "advance_to": "17:40:10"}))
 PY
 ```
 
 `--hold-shot` requires a single-exposure still with `--from-launch` and a steering flock. It excludes idle, replay, bookmarks, panel crops, portrait regions and `--sky local`. Use a trusted private pipe. Each line is at most 8 KiB including the newline. Give `size`, `locked` and a new `output`. Optional `framing` uses the usual [fixed view](#frame-a-fixed-view). A PNG leaves the player waiting for another request. A `seconds` field from 1 through 30 records a silent 30 fps MP4 and ends the session.
 
-After each PNG the player releases the renderer and pack and prints `shot-ready` on standard error. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file. Use a new launch to change the time or weather.
+After each PNG the player releases the renderer and pack. It prints `shot-forward` and `shot-ready` on separate lines on standard error. The next view reloads the pack and checks its digest against the first one. Closing the pipe ends the wait. The held flight stays in memory and never enters a checkpoint or scene file.
+
+Omit `advance_to` to stay at the current time. A player that reports `shot-forward` also accepts a later [time mark](#share-a-time-in-the-flight) through `20:00`. Count from launch at 30 frames per world second, even for a slow clip. The player steers only the interval since the last picture. Start fresh for an earlier time, different weather or a player that reports only `shot-ready` and needs to move on.
 
 ### The first fifteen seconds
 

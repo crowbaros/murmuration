@@ -2,7 +2,7 @@
 //! Keep the timecode notation so that even whole seconds can step by frame.
 use crate::options::{MAX_LEAD_SECONDS, PAUSED_STEP_FPS};
 use anyhow::{Context, Result, ensure};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(transparent)]
@@ -13,6 +13,13 @@ pub struct Mark {
 }
 
 impl Mark {
+    /// A missing field leaves the time alone. An explicit null is invalid.
+    pub fn read<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Self>, D::Error> {
+        Self::parse(&String::deserialize(input)?)
+            .map(Some)
+            .map_err(serde::de::Error::custom)
+    }
+
     pub fn parse(clock: &str) -> Result<Self> {
         const FORMAT: &str = "use m:ss, m:ss.sss or m:ss:ff for a scene mark";
         let number = |text: &str, width: std::ops::RangeInclusive<usize>| {

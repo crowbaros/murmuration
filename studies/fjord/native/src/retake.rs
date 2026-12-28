@@ -1,7 +1,7 @@
-//! One private, line-oriented pipe for new views of an already steered instant.
-//! An export may change the projection or start a clip, never change the world.
+//! One private pipe for views of the same flight, in order from launch.
 use crate::{
     framing::Framing,
+    mark::Mark,
     options::{Options, Task, parse_size},
 };
 use anyhow::{Result, anyhow, ensure};
@@ -16,6 +16,8 @@ struct View {
     framing: Option<Framing>,
     output: PathBuf,
     seconds: Option<u32>,
+    #[serde(default, deserialize_with = "Mark::read")]
+    advance_to: Option<Mark>,
 }
 
 pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
@@ -31,6 +33,16 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
     let view: View =
         serde_json::from_slice(&line).map_err(|_| anyhow!("invalid request for a held shot"))?;
     ensure!(view.output.is_absolute(), "choose an absolute local path");
+    if let Some(mark) = view.advance_to {
+        ensure!(
+            mark.seconds > options.at,
+            "choose a later time for this flight"
+        );
+        if let Some(moment) = options.moment {
+            mark.check(moment, options.sky.is_some())?;
+        }
+        options.at = mark.seconds;
+    }
     options.size = Some(parse_size(&view.size)?);
     options.locked = view.locked;
     options.framing = view.framing;
@@ -127,6 +139,90 @@ mod tests {
     }
 
     #[test]
+    fn only_later_world_times_can_extend_an_approach() {
+        let line = |when: Value| {
+            let mut request = view();
+            request["advance_to"] = when;
+            format!("{request}\n")
+        };
+        for when in [
+            json!("0:01.124"),
+            json!("0:01.125"),
+            json!("20:00:01"),
+            json!("0:01:30"),
+            json!("2"),
+            json!(2),
+            json!(null),
+        ] {
+            assert!(
+                next(&mut opening(), line(when.clone()).as_bytes()).is_err(),
+                "{when}"
+            );
+        }
+        let mut opts = opening();
+        for (when, at) in [
+            ("0:01.126", 1.126),
+            ("0:01:04", 34. / 30.),
+            ("17:40:09", 1060.3),
+            ("20:00", 1200.),
+        ] {
+            assert!(next(&mut opts, line(json!(when)).as_bytes()).unwrap());
+            assert_eq!(opts.at, at);
+        }
+        let mut end = opening();
+        end.sky = Some(crate::sky::Sky::Fjord);
+        end.moment = Some(crate::options::CALENDAR.end - 2.);
+        assert!(next(&mut end, line(json!("0:02")).as_bytes()).is_err());
+    }
+
+    #[test]
+    fn later_views_match_separate_approaches_through_a_hold_and_a_front() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for cue in [None, Some("still"), Some("narrows")] {
+            let mut options = opening();
+            options.cue = cue.map(String::from);
+            options.weather = Some(crate::options::Weather::Cycle);
+            options.weather_minute = Some(160);
+            options.moment = if cue.is_some() { None } else { Some(165900.) };
+            let mut held = Flight::new(&options, &world, 8192).unwrap();
+            let first = held.capture(&options, 0, 0);
+            held.scene(&world, &first).unwrap();
+            for (i, when) in ["0:08:03", "0:09.1", "0:09:04", "0:19.5", "1:00", "1:56:01"]
+                .iter()
+                .enumerate()
+            {
+                let mut request = view();
+                request["advance_to"] = json!(when);
+                if i % 2 == 1 {
+                    request["locked"] = json!(false);
+                    request.as_object_mut().unwrap().remove("framing");
+                }
+                if i == 5 {
+                    request["seconds"] = json!(1);
+                    request["output"] = json!("/clip.mp4");
+                }
+                assert!(next(&mut options, format!("{request}\n").as_bytes()).unwrap());
+                held.reframe(&options, &world, 8192).unwrap();
+                let mut fresh = Flight::new(&options, &world, 8192).unwrap();
+                for frame in 0..options.frame_count() {
+                    let a = held.capture(&options, frame, 0);
+                    let b = fresh.capture(&options, frame, 0);
+                    assert_eq!(a.time, b.time);
+                    let live = held.scene(&world, &a).unwrap();
+                    let replay = fresh.scene(&world, &b).unwrap();
+                    assert_eq!(live.air_time, replay.air_time);
+                    assert_eq!(live.common, replay.common);
+                    assert_eq!(held.steering_tick(), fresh.steering_tick());
+                    assert!(
+                        held.instances() == fresh.instances(),
+                        "{cue:?} {when} frame {frame}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_same_bank_survives_two_cameras_and_matches_a_fresh_clip() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         let mut options = opening();
@@ -145,7 +241,7 @@ mod tests {
         let mut pipe = requests.as_bytes();
         for i in 0..3 {
             assert!(next(&mut options, &mut pipe).unwrap());
-            held.reframe(&options, 8192).unwrap();
+            held.reframe(&options, &world, 8192).unwrap();
             assert_eq!(held.steering_tick(), tick);
             let mut fresh = Flight::new(&options, &world, 8192).unwrap();
             assert_eq!(options.hold_shot, i != 2);
