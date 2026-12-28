@@ -26,6 +26,12 @@ From the repository root with ffprobe and mpv with Lua support, run `python3 -BS
 
 In [Studio](../../studio/README.md#place-a-moment-in-a-clip), open the [scene at takeoff](native/evidence/flight/2026-12-28-guide/moments/evening-moving-last.json). Press **Ctrl+R** and choose **Place → Middle** for a twelve-second clip. For the other figures, try the [seventeen scenes](native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) from ordinary flight.
 
+## Listen for the nearest wings
+
+[The Passage in rain](native/evidence/sound/2026-12-28-passage/README.md) lasts eight seconds. Watch the gap in the flock as the mountains come into view. When you can see the water again, can you still pick out the wingbeats?
+
+Run `python3 -BS studies/fjord/trial/review_selections.py --passage` from the repository root. Press **M** for sound and **Space** to fly. Try **5** for wings alone, **R** to start again and **1** for the full mix. Press **P** at any time to hold the closest turn. **C** takes you to the fixed camera with [the same choice of sound](trial/README.md#listen-to-the-passage).
+
 ## Come back after a storm
 
 Play the 36 seconds of **After rain**. The hour stays the same. The weather changes at twelve seconds and again at twenty-four. First watch the mountains disappear into the cloud. When the sky opens again, look for the flock above the trees.

@@ -1,4 +1,4 @@
-"""Compare cameras, weather or lighting at the same frame."""
+"""Compare cameras, sound, weather or lighting at the same frame."""
 
 import argparse
 import json
@@ -43,12 +43,14 @@ def view(film, scenes, light):
     return {"cuts": cuts, "label": label, "switches": switches}
 
 
-def launch(folder=None, *, light=False, weather=False, last=False, studio=None):
+def launch(
+    folder=None, *, light=False, weather=False, last=False, passage=False, studio=None
+):
     excerpts = folder is None
     title, selection = programme(
-        light=light, weather=weather, last=last, excerpts=excerpts
+        light=light, weather=weather, last=last, passage=passage, excerpts=excerpts
     )
-    included = included_films(last=last, weather=weather)
+    included = included_films(last=last, weather=weather, passage=passage)
     folder = (folder or included).absolute()
     scenes = None
     if studio:
@@ -78,6 +80,8 @@ def launch(folder=None, *, light=False, weather=False, last=False, studio=None):
         plan["studio"] = str(studio.absolute())
     if weather:
         plan["weather"] = 3
+    if first.mixes:
+        plan["mixes"] = first.mixes
     command = [
         "mpv",
         "--no-config",
@@ -93,6 +97,10 @@ def launch(folder=None, *, light=False, weather=False, last=False, studio=None):
         f"--title=The Fjord · {title}",
         f"--script={HERE / 'review_selections.lua'}",
     ]
+    if first.mixes:
+        # Without a seekable packet cache mpv can reset time-pos to zero
+        # when enabling audio on the last picture, even with that picture held.
+        command.append("--demuxer-seekable-cache=yes")
     if light:
         command.append(f"--start={first.cuts[0].picture / FPS}")
     for film in films[1:]:
@@ -121,6 +129,11 @@ if __name__ == "__main__":
         "--last",
         action="store_true",
         help="Watch The Last Bird. Omit the folder to use the included films.",
+    )
+    group.add_argument(
+        "--passage",
+        action="store_true",
+        help="Compare water, wind and wings in The Passage. Press M for sound.",
     )
     parser.add_argument("--studio", type=Path, help="Trusted Studio launcher")
     args = parser.parse_args()

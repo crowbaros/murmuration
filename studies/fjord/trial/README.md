@@ -276,11 +276,33 @@ For each camera, `guide.csv` gives the raw RGBA digest at every stop, including 
 
 The recorder makes a 1080p film and a 960 × 540 viewing copy from the marked recording. It checks their timestamps and reports any differences between the **raw** pictures before compression. Even one changed channel gives a nonzero exit. Keep the first differing pair of `.rgba` files for inspection. The films are silent SDR. Keep the full-size films outside Git. Keep `SHA256SUMS` beside each `original.mp4` and its marked scene. The review kit uses the pair to catch a misplaced film.
 
+### Listen to The Passage
+
+Use mpv with Lua support and ffprobe. The [eight-second films](../native/evidence/sound/2026-12-28-passage/README.md) start paused and silent. From this directory, run
+
+```sh
+python3 -BS review_selections.py --passage
+```
+
+Press **M**, then **Space**. Try **1** for Flight, **2** for Shore or **3**, **4** and **5** for water, wind and wings alone. **M** turns sound off again. You can choose a track while silent. **C** keeps the mix and changes both the view and the listener. **R** restarts the eight seconds. **P** holds the wingbeat at `0:08:18`, 108 frames into the film. Use **I** to read the camera, time and chosen sound. A regular video player may start the MP4 with sound on.
+
+Add `--studio "$STUDIO"` for a trusted launcher. Press **Ctrl+R** to start a new clip at the picture. The [sound for a new recording](../../../studio/README.md#add-sound-to-one-clip) is a separate choice.
+
+Make the full 1080p comparison in a new folder outside Git with the [native player](../native/README.md#build), matching pack, Vulkan and FFmpeg with libx264 and AAC. The recorder draws the picture once for each camera, then copies only the sound from five separate Studio recordings. Each film contains one picture track and five stereo tracks. Allow room for six temporary recordings.
+
+```sh
+python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/Passage" --passage
+python3 -BS review_selections.py --passage "$RUN/Passage"
+python3 -BS check_selections.py --passage "$RUN/Passage"
+```
+
+Omit the folder from the last command to check the included copies. The [check](check_selections.py) uses software decoding and null outputs. It compares paused pictures, active tracks, playback and Studio requests, including a change of sound on the last frame. The [viewer](review_selections.py) verifies the times and order of the AAC packets before assigning keys.
+
 ### Compare a live picture with a film
 
 In the [first full comparison](../native/evidence/pair/2026-12-28-flight-void.md#what-reached-the-screen), 39 of 40 live pictures matched the original PNG exactly. The two mirrors and F12 agreed on all 40.
 
-Use the full [Ten flights](#watch-ten-flights), lighting or [weather](#compare-the-weather) folders. For each illustration the [comparison](check_marks.py) launches a [paused flight](../native/README.md#continue-from-a-picture) on two private 1920 × 1080 Sway outputs at 60 and 120 Hz. It checks the same RGB bytes on both and in F12. Then it compares this live picture with the uncompressed picture from the recorder.
+Use the full [Ten flights](#watch-ten-flights), lighting, [weather](#compare-the-weather) or [Passage](#listen-to-the-passage) folders. For each illustration the [comparison](check_marks.py) launches a [paused flight](../native/README.md#continue-from-a-picture) on two private 1920 × 1080 Sway outputs at 60 and 120 Hz. It checks the same RGB bytes on both and in F12. Then it compares this live picture with the uncompressed picture from the recorder.
 
 Use the [Wayland test tools](../native/README.md#watch), grim, wtype and FFmpeg. Run from this directory. To check just one picture, add `--scene 06-crossing-shore` to the Ten flights command. Late pictures steer the full approach before opening any windows.
 
@@ -288,6 +310,7 @@ Use the [Wayland test tools](../native/README.md#watch), grim, wtype and FFmpeg.
 python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/After rain" --weather
 python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/ten"
 python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/light" --light
+python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/Passage" --passage
 ```
 
 Each row gives the scene, frame since launch at 30 fps, changed channel count, largest absolute difference out of 255 and SHA-256 of both row-major RGB pictures. A mismatch between the mirrors or F12 stops the check. Differences from the original PNG appear in the table and give a nonzero exit after the last row. Hardware and driver changes can affect the pixels. This checks the first paused picture. It cannot measure physical scanout or the cadence of a moving flock.
@@ -325,7 +348,7 @@ For the encoded film, use the [decoded comparison](#check-the-saved-mp4-against-
 
 ### Keep the films and Studio together
 
-The [review kit](selection_kit.py) puts any of the five programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. A copy with every programme needs about 7 GB of free space in addition to the recordings.
+The [review kit](selection_kit.py) puts any of the six programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. A copy with every programme needs about 7 GB of free space in addition to the recordings.
 
 From this directory with Python 3.11+, ffprobe and the [staging tools](../native/README.md#stage-a-tested-pair), choose a fresh folder outside Git. Omit any programmes you do not have.
 
@@ -333,18 +356,20 @@ From this directory with Python 3.11+, ffprobe and the [staging tools](../native
 python3 -BS selection_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord" \
   --weather "$RUN/After rain" --ten "$RUN/ten" --light "$RUN/light" \
   --evening "$RUN/films" \
-  --last "$RUN/flight" "$RUN/shore"
+  --last "$RUN/flight" "$RUN/shore" --passage "$RUN/Passage"
 cd "$RUN/Fjord"
 ./Review
 ```
 
 For a small kit with just **The Last Bird** and Studio, use only `--last`. Give the [moving and fixed recording folders](#follow-the-last-bird-from-a-mark) in that order. Run `./Review last`, press **P**, then **Ctrl+R** to put the raised wings in a new clip. The kit leaves out the raw frames and comparison files.
 
+For just the sound comparison and Studio, supply only `--passage "$RUN/Passage"`. Start with `./Review passage`. Press **5**, **M** and **Space** for the wings, then **R** and **1** for the full Flight mix.
+
 Move the whole folder together. The kit opens the first included programme in the order above. Use `./Review --help` to see the choices, `./Review evening` for the four long films or `./Studio/Studio` to start with a live visit. Playback needs mpv with Lua support, ffprobe, Python and GNU `sha256sum`. Press **?** for the keys or **I** for minutes, seconds and frames at 30 fps. Try **P**, **W**, **W**, **C**, **Ctrl+T** in After rain. **Watch from** should open nine seconds into the clearing, with four hours of weather and the moving camera. Press **↑** for the next frame. Choose **Save scene…** to [share the time](../../../studio/README.md#share-an-opening) with the opening. Choose **Open paused**, then tap `.` to advance a frame or press **Space** to fly on. **Esc** returns to Studio. Close that window to go back to the paused film.
 
 To open the same wingbeat without the film, run `./Studio/Studio Studio/moments/after-rain.json`. The kit also includes marked scenes for Last light, The Stillness and the crossing at `17:40:09` in Long evening.
 
-The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For Ten flights, After rain and Light through the flock, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
+The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For Ten flights, After rain, Light through the flock and The Passage, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
 
 On each launch the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
 

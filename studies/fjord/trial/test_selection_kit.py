@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import call, patch
 
 import selection_kit as kit
-from selections import SAMPLES, Film, lighting
+from selections import PASSAGE, SAMPLES, Film, lighting, passage_sound
 
 
 def stage(record, player, pack, folder):
@@ -182,6 +182,54 @@ class SelectionKit(unittest.TestCase):
             (take / "SHA256SUMS").write_text(kit.pins(take, take.iterdir()))
             (take / "frames.csv").write_text("local comparison")
         return inputs
+
+    def test_passage_kit_names_the_tracks_and_checks_the_camera_pair(self):
+        for film in passage_sound():
+            stem = film.name
+            (self.source / f"{stem}.mp4").write_text(stem)
+            (self.source / f"pictures/{stem}.png").write_text(stem)
+            name = f"{stem}.json"
+            shutil.copyfile(PASSAGE / name, self.source / "scenes" / name)
+        files = [
+            p
+            for p in self.source.rglob("*")
+            if p.name in ("Fjord.json", "LICENSE", "Credits.txt")
+            or p.stem in ("Moving", "Shore")
+        ]
+        (self.source / "SHA256SUMS").write_text(kit.pins(self.source, files))
+        with (
+            patch.object(kit, "check_scene") as scenes,
+            patch.object(Film, "check") as check,
+        ):
+            self.build(passage=self.source)
+        self.assertEqual(scenes.call_count, 2)
+        self.assertEqual(check.call_count, 2)
+        guide = (self.output / "Read me.txt").read_text()
+        self.assertIn("./Review passage", guide)
+        self.assertIn("5 for wings", guide)
+        self.assertNotIn("./Review light", guide)
+        self.assertFalse(any(self.output.rglob("passage-soft-moving.mp4")))
+        stub = self.root / "python3"
+        stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        stub.chmod(0o700)
+        result = subprocess.check_output(
+            [self.output / "Review"],
+            text=True,
+            timeout=5,
+            env={"PATH": str(self.root) + os.pathsep + os.defpath},
+        )
+        self.assertEqual(
+            result.splitlines()[-4:-2], ["--passage", str(self.output / "passage")]
+        )
+        (self.source / "Shore.mp4").write_text("other")
+        self.output = self.root / "changed"
+        with (
+            patch.object(kit, "check_scene"),
+            patch.object(Film, "check"),
+            self.assertRaisesRegex(ValueError, "changed for The Passage"),
+        ):
+            self.build(passage=self.source)
+        self.assertFalse(self.output.exists())
 
     def test_two_marks_travel_with_the_last_bird_without_the_working_files(self):
         inputs = self.last_inputs()

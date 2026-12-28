@@ -10,6 +10,7 @@ end
 
 local fps, length, count = plan.fps, plan.length, plan.count
 local ids, views = {}, {}
+local mix = 1
 
 local function clamp(n)
     return math.max(0, math.min(count * length - 1, n))
@@ -35,11 +36,38 @@ local function seek(n, pause)
     mp.commandv('seek', clamp(n) / fps, 'absolute+exact')
 end
 
+local function sound_label()
+    local prefix = mp.get_property_number('aid') and '' or 'Silent  ·  M for '
+    return prefix .. plan.mixes[mix]
+end
+
+local function listen(choice)
+    return function()
+        local n, view = current()
+        if not n then return end
+        local playing = mp.get_property_number('aid')
+        if choice then mix = choice end
+        if not choice and playing then
+            mp.set_property('aid', 'no')
+            seek(n)
+        elseif not choice or playing then
+            mp.set_property_number('aid', view.audio[mix])
+            seek(n)
+        end
+        mp.osd_message(sound_label(), 1.2)
+    end
+end
+
 local function switch(key)
     return function()
         local n, view = current()
         if not n then return end
-        mp.set_property_number('vid', ids[view.switches[key]])
+        local next_id = ids[view.switches[key]]
+        local listening = plan.mixes and mp.get_property_number('aid')
+        mp.set_property_number('vid', next_id)
+        if listening then
+            mp.set_property_number('aid', views[next_id].audio[mix])
+        end
         -- Each external track can have different keyframes.
         seek(n)
     end
@@ -80,7 +108,9 @@ end
 local function identify()
     local n, view, _, cut = current()
     if cut then
-        mp.osd_message(cut.title .. '  ·  ' .. view.label .. '  ·  ' .. timecode(n, cut), 1.8)
+        local info = cut.title .. '  ·  ' .. view.label .. '  ·  ' .. timecode(n, cut)
+        if plan.mixes then info = info .. '\n' .. sound_label() end
+        mp.osd_message(info, 1.8)
     end
 end
 
@@ -94,26 +124,48 @@ local function edit(kind)
 end
 
 mp.register_event('file-loaded', function()
-    ids, views = {}, {}
+    ids, views, mix = {}, {}, 1
+    for _, view in pairs(plan.views) do view.audio = {} end
     for _, track in ipairs(mp.get_property_native('track-list')) do
         local _, file = utils.split_path(track['external-filename'] or mp.get_property('path'))
         local name = file:match('^(.+)%.mp4$')
         if track.type == 'video' and plan.views[name] and not ids[name] then
             ids[name] = track.id
             views[track.id] = plan.views[name]
+        elseif plan.mixes and track.type == 'audio' and plan.views[name] then
+            -- ff-index is local to each verified movie. mpv track IDs are global.
+            local index = track['ff-index']
+            if index then plan.views[name].audio[index] = track.id end
         end
     end
-    for name in pairs(plan.views) do
+    for name, view in pairs(plan.views) do
         if not ids[name] then
             mp.msg.error('Expected a video track for ' .. name)
             mp.commandv('quit', 1)
             return
+        end
+        for index, label in ipairs(plan.mixes or {}) do
+            if not view.audio[index] then
+                mp.msg.error('Missing ' .. label .. ' track for ' .. name)
+                mp.commandv('quit', 1)
+                return
+            end
         end
     end
     local bind = mp.add_forced_key_binding
     local keys = 'Space plays  ·  C camera  ·  I scene time  ·  , . step  ·  Q quit'
     if plan.light then
         keys = keys .. '\nE Eclipse  ·  P Passage  ·  L lighting  ·  A illustration'
+    elseif plan.mixes then
+        keys = keys .. '\nP pause at the wingbeat  ·  R restart  ·  M sound\n'
+        for i, name in ipairs(plan.mixes) do
+            keys = keys .. i .. ' ' .. name .. '   '
+            bind(tostring(i), 'mix' .. i, listen(i))
+        end
+        bind('m', 'sound', listen())
+        -- mpv's normal track list spans both files. Keep these keys paired too.
+        bind('SHARP', 'next-mix', function() listen(mix % #plan.mixes + 1)() end)
+        bind('_', 'next-camera', switch('c'))
     elseif count == 1 then
         keys = keys .. '\nP pause at takeoff  ·  R restart'
     else

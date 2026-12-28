@@ -10,10 +10,19 @@ HERE = Path(__file__).resolve().parent
 SAMPLES = HERE.parent / "native/evidence/flight/2026-12-28-softer"
 RETURNS = HERE.parent / "native/evidence/flight/2026-12-28-rain"
 DEPARTURE = HERE.parent / "native/evidence/flight/2026-12-28-guide"
+PASSAGE = HERE.parent / "native/evidence/sound/2026-12-28-passage"
 sys.path.insert(0, str(HERE.parents[2] / "studio"))
 from openings import FIGURES, GALLERY, WEATHER, Opening
 from render_openings import write_scene
-from scene import Framing, Scene, capture_text
+from scene import FLIGHT_MIX, SHORE_MIX, Framing, Scene, capture_text
+
+MIXES = {
+    "Flight": FLIGHT_MIX,
+    "Shore": SHORE_MIX,
+    "Water": (100, 0, 0),
+    "Wind": (0, 100, 0),
+    "Wings": (0, 0, 100),
+}
 
 
 @dataclass(frozen=True)
@@ -49,6 +58,7 @@ class Film:
     cuts: tuple[Cut, ...]
     seconds: int  # Duration of each cut.
     size: tuple[int, int] = SIZE
+    mixes: tuple[str, ...] = ()
 
     @property
     def chapters(self):
@@ -60,9 +70,44 @@ class Film:
         ]
 
     def check(self, path):
-        verify_timeline(
-            probe_file(path), len(self.cuts) * self.seconds, self.chapters, self.size
-        )
+        probe = probe_file(path)
+        seconds = len(self.cuts) * self.seconds
+        if self.mixes:
+            verify_mixes(probe, seconds, self.mixes)
+            probe = {**probe, "streams": probe["streams"][:1]}
+        verify_timeline(probe, seconds, self.chapters, self.size)
+
+
+def verify_mixes(probe, seconds, names):
+    """One aligned stereo track per key, following the picture track."""
+    streams = probe["streams"]
+    if len(streams) != len(names) + 1 or streams[0]["codec_type"] != "video":
+        raise ValueError("Expected the picture followed by every mix")
+    samples = seconds * 48000
+    # All eight seconds fit whole AAC frames. The first packet primes the decoder.
+    expected = [(n, 1024) for n in range(-1024, samples, 1024)]
+    for index, (stream, name) in enumerate(zip(streams[1:], names, strict=True), 1):
+        if (
+            stream["index"] != index
+            or stream["codec_type"] != "audio"
+            or stream["codec_name"] != "aac"
+            or stream.get("sample_rate") != "48000"
+            or stream.get("channel_layout") != "stereo"
+            or stream.get("channels") != 2
+            or stream.get("time_base") != "1/48000"
+            or stream.get("start_pts") != 0
+            or stream.get("duration_ts") != samples
+            or stream.get("tags", {}).get("handler_name") != name
+            or stream.get("disposition", {}).get("default") != (index == 1)
+        ):
+            raise ValueError(f"Expected stereo {name} on track {index}")
+        actual = [
+            (p.get("pts"), p.get("duration"))
+            for p in probe["packets"]
+            if p["stream_index"] == index
+        ]
+        if actual != expected:
+            raise ValueError(f"Unexpected audio timing for {name}")
 
 
 VIEWS = {item.name: item for item in GALLERY + FIGURES}
@@ -144,15 +189,39 @@ def last_bird(*, excerpts=False):
         yield Film(camera, (Cut(opening, first),), 30, (960, 540) if excerpts else SIZE)
 
 
-def included_films(*, last, weather):
+def passage_sound(*, excerpts=False):
+    """A near pass in the rain. Keep the wing cue on both cameras."""
+    for camera in ("Moving", "Shore"):
+        scene = Scene(
+            light="Blue hour",
+            weather="Rain",
+            spectacles="The Passage",
+            fixed=camera == "Shore",
+            mark="0:05:00",
+        )
+        opening = Opening("The Passage", "Wings in the rain", camera, 258 / FPS, scene)
+        yield Film(
+            camera,
+            (Cut(opening, 5 * FPS),),
+            8,
+            (768, 432) if excerpts else SIZE,
+            tuple(MIXES),
+        )
+
+
+def included_films(*, last, weather, passage=False):
+    if passage:
+        return PASSAGE
     if last:
         return DEPARTURE
     return RETURNS if weather else SAMPLES
 
 
-def programme(*, light=False, weather=False, last=False, excerpts=False):
-    if sum((light, weather, last)) > 1:
+def programme(*, light=False, weather=False, last=False, passage=False, excerpts=False):
+    if sum((light, weather, last, passage)) > 1:
         raise ValueError("Choose one comparison")
+    if passage:
+        return "The Passage", passage_sound(excerpts=excerpts)
     if last:
         return "The Last Bird", last_bird(excerpts=excerpts)
     if weather:
@@ -161,7 +230,7 @@ def programme(*, light=False, weather=False, last=False, excerpts=False):
         return "Light through the flock", lighting(excerpts=excerpts)
     if excerpts:
         raise ValueError(
-            "Choose a Ten flights folder or use --light, --weather or --last"
+            "Choose a Ten flights folder or use --light, --weather, --last or --passage"
         )
     return "Ten flights", ten_flights()
 

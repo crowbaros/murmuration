@@ -27,7 +27,75 @@ def originals(folder, films):
     return expected
 
 
-def compare(folder, light, weather=False, last=False):
+def sound_check(player, films, press, check):
+    """Stay on the same frame and hear the selected camera's mix only on request."""
+    moving, shore = films
+    mark = moving.cuts[0].picture
+    last = moving.seconds * FPS - 1
+
+    def mix(film, track):
+        selected = [t for t in player.get("track-list") if t["selected"]]
+        assert sorted(t["type"] for t in selected) == ["audio", "video"]
+        for stream in selected:
+            if stream["type"] == "audio":
+                assert stream["ff-index"] == track
+            name = stream.get("external-filename") or player.get("path")
+            assert Path(name).stem == film.name
+        assert player.get("current-ao") == "null"
+
+    player.wait_binding("m", "sound")
+    check(moving, 0, "Ctrl+t")
+    assert player.get("aid") is False
+    player.send("keypress", "5")
+    press("p")
+    check(moving, mark, "Ctrl+r")
+    assert player.get("aid") is False
+    press("m")
+    mix(moving, 5)
+    for track in range(1, 6):
+        press(str(track))
+        for film in films:
+            mix(film, track)
+            check(film, mark, "Ctrl+r")
+            press("c")
+    press(",")
+    check(moving, mark - 1, "ENTER")
+    press("c")
+    press(".")
+    press(".")
+    check(shore, mark + 1, "Ctrl+s")
+    player.send("seek", last / FPS, "absolute+exact", restart=True)
+    press("c")
+    check(moving, last, "Ctrl+t")
+    mix(moving, 5)
+    # mpv's native track cycling keys must stay inside the active camera.
+    press("SHARP")
+    mix(moving, 1)
+    check(moving, last, "Ctrl+r")
+    press("m")
+    assert player.get("aid") is False
+    press("m")
+    mix(moving, 1)
+    check(moving, last, "Ctrl+t")
+    press("_")
+    mix(shore, 1)
+    check(shore, last, "ENTER")
+    press("_")
+    press("r")
+    player.send("keypress", "SPACE")
+    press("2")
+    press("c")
+    mix(shore, 2)
+    assert not player.get("pause")
+    press("p")
+    check(shore, mark, "Ctrl+t")
+    press("m")
+    press("c")
+    assert player.get("aid") is False
+    check(moving, mark, "ENTER")
+
+
+def compare(folder, light, weather=False, last=False, passage=False):
     command = [sys.executable, "-BS", HERE / "review_selections.py"]
     if light:
         command.append("--light")
@@ -35,14 +103,16 @@ def compare(folder, light, weather=False, last=False):
         command.append("--weather")
     if last:
         command.append("--last")
+    if passage:
+        command.append("--passage")
     if folder:
         folder = folder.absolute()
         command.append(folder)
         scenes = folder / "scenes"
     else:
-        scenes = included_films(last=last, weather=weather)
+        scenes = included_films(last=last, weather=weather, passage=passage)
     _, selection = programme(
-        light=light, weather=weather, last=last, excerpts=not folder
+        light=light, weather=weather, last=last, passage=passage, excerpts=not folder
     )
     films = list(selection)
     folder = folder or scenes
@@ -68,7 +138,9 @@ def compare(folder, light, weather=False, last=False):
             expect(scenes / f"{cut.opening.name}.json", kind, mark)
             assert player.get("pause")
 
-        if last:
+        if passage:
+            sound_check(player, films, press, check)
+        elif last:
             player.wait_binding("p", "picture")
             for film, other in zip(films, reversed(films), strict=True):
                 check(film, 0, "Ctrl+r")
@@ -170,7 +242,10 @@ if __name__ == "__main__":
     group.add_argument("--light", action="store_true")
     group.add_argument("--weather", action="store_true")
     group.add_argument("--last", action="store_true")
+    group.add_argument("--passage", action="store_true")
     args = parser.parse_args()
-    if not args.folder and not (args.light or args.weather or args.last):
-        parser.error("Choose a Ten flights folder or use --light, --weather or --last")
+    if not args.folder and not (
+        args.light or args.weather or args.last or args.passage
+    ):
+        parser.error("Choose a Ten flights folder or one of the included programmes")
     compare(**vars(args))

@@ -137,9 +137,10 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--light", action="store_true")
     group.add_argument("--weather", action="store_true")
+    group.add_argument("--passage", action="store_true")
     parser.add_argument("--scene", action="append", help="One or more scene basenames")
     args = parser.parse_args()
-    _, films = programme(light=args.light, weather=args.weather)
+    _, films = programme(light=args.light, weather=args.weather, passage=args.passage)
     cuts = {cut.opening.name: cut for film in films for cut in film.cuts}
     if args.scene and set(args.scene) - cuts.keys():
         parser.error("Choose a scene in this programme without the .json extension")

@@ -373,6 +373,8 @@ For a short MP4 with the **Flight** mix, use a new file and a local FFmpeg with 
 
 `--clip-mix` sets water, wind and wings for this recording. Use three whole percentages from 0 to 100, with at least one above zero. Choose up to thirty seconds of video. The [track](src/audio/clip.rs) follows the centre of each exposure at the chosen speed and fades at both ends. The player generates stereo at 48 kHz from the same inlet and nearby birds as the picture. It needs no PipeWire connection.
 
+Hear [this recording from either camera](evidence/sound/2026-12-28-passage/README.md). The [review player](../trial/README.md#listen-to-the-passage) starts silent. Press **M** and **Space**, then try **5** for wings alone. The five review tracks come from separate exports of this scene.
+
 Recordings without this option stay silent. Idle, raw frames, PNGs and scene files cannot carry a mix. A clip with only wings can be quiet for a long time away from a close pass.
 
 ### Desktop idle session v1

@@ -254,7 +254,9 @@ This option appears when the picture has a repeatable opening. Choose a named li
 
 In **Record a clip**, turn on **Clip sound** to use the current [Studio mix](#mix-the-sound). Or press **Ctrl+M** to choose levels just for this recording. Try **Flight** for the closest wingbeats, then choose **Use mix**. With the three sliders at zero, raise a level or choose a preset first. A wings-only recording can be quiet until a bird comes near.
 
-Try **The Passage** with **Rain**. Start at `0:05`, set the length to eight seconds and choose **Play clip**. Press **M** to listen as the birds pass the camera. Choose **Back**, try **Shore** in **Mix…** and play it again. You can switch cameras while keeping the same flight.
+Try [The Passage with Rain](../studies/fjord/native/evidence/sound/2026-12-28-passage/README.md). Start at `0:05`, set the length to eight seconds and choose **Play clip**. Press **M** to listen as the birds pass the camera. Choose **Back**, try **Shore** in **Mix…** and play it again. You can switch cameras while keeping the same flight.
+
+To compare without recording, [open the two films](../studies/fjord/trial/README.md#listen-to-the-passage). Press **M** and **Space**. Try **5** for the wings alone, then **1** to hear them above the water and wind.
 
 The player [generates the sound](../studies/fjord/native/README.md#record-the-sound-of-the-fjord) from the water, weather and nearby birds at the chosen speed. It never records the microphone or computer audio. A stereo clip needs FFmpeg’s AAC encoder. This choice lasts until you close the clip editor. Watch, idle playback, stills and shared scenes keep their own settings.
 

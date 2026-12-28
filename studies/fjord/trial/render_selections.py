@@ -1,4 +1,4 @@
-"""Record Ten flights, After rain or the full lighting comparison in a fresh folder."""
+"""Record the short Fjord comparisons in a fresh folder."""
 
 import argparse
 import hashlib
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from long_visit import FPS, SIZE, copy_chapters
 from replay_pixels import recording
-from selections import HERE, programme
+from selections import HERE, MIXES, programme
 
 
 def record(native, cut, seconds, movie, folder):
@@ -50,9 +50,53 @@ def record(native, cut, seconds, movie, folder):
         raise ValueError(f"Missing picture for {name}")
 
 
+def combine_mixes(picture, takes, movie):
+    """Keep one picture and copy the camera's original AAC packets, in key order."""
+    if set(takes) != MIXES.keys():
+        raise ValueError("Supply every Passage mix exactly once")
+    inputs = []
+    tracks = []
+    for i, name in enumerate(MIXES):
+        inputs.extend(["-i", takes[name].absolute()])
+        tracks.extend(
+            ["-map", f"{i + 1}:a:0", f"-metadata:s:a:{i}", f"handler_name={name}"]
+        )
+    # fmt: off
+    subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-loglevel", "error", "-xerror", "-n",
+            "-i", picture.absolute(), *inputs, "-map", "0:v:0", *tracks,
+            "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
+            "-disposition:a", "0", "-disposition:a:0", "default",
+            "-movflags", "+faststart", movie.absolute(),
+        ],
+        check=True,
+    )
+    # fmt: on
+
+
+def record_passage(native, film, movie, folder):
+    (cut,) = film.cuts
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        root = Path(tmp)
+        picture = root / "picture.mp4"
+        record(native, cut, film.seconds, picture, folder)
+        takes = {}
+        for name, levels in MIXES.items():
+            path = root / f"{name}.mp4"
+            options = cut.opening.scene.clip(
+                path, cut.first / FPS, film.seconds, clip_mix=levels
+            )
+            subprocess.run([*native, *options], check=True)
+            takes[name] = path
+        combine_mixes(picture, takes, movie)
+
+
 def render_film(native, film, folder):
     movie = folder / f"{film.name}.mp4"
-    if not film.chapters:
+    if film.mixes:
+        record_passage(native, film, movie, folder)
+    elif not film.chapters:
         record(native, film.cuts[0], film.seconds, movie, folder)
     else:
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
@@ -82,7 +126,7 @@ def pins(folder, files):
     )
 
 
-def render(player, pack, folder, *, light=False, weather=False):
+def render(player, pack, folder, *, light=False, weather=False, passage=False):
     folder = folder.absolute()
     folder.mkdir(mode=0o700)
     try:
@@ -92,7 +136,13 @@ def render(player, pack, folder, *, light=False, weather=False):
         manifest = subprocess.check_output([*native, "inspect"], timeout=30)
         (folder / "Fjord.json").write_bytes(manifest)
         shutil.copyfile(HERE.parents[2] / "LICENSE", folder / "LICENSE")
-        title, films = programme(light=light, weather=weather)
+        title, films = programme(light=light, weather=weather, passage=passage)
+        media = "silent 1920 × 1080 video at 30 frames per second."
+        if passage:
+            media = (
+                "1920 × 1080 video at 30 frames per second.\n"
+                "Five stereo mixes of synthesized water, wind and wings. No music."
+            )
         credits = f"""The Fjord — {title}, Murmuration contributors
 Original art under CC BY 4.0 where rights exist.
 https://creativecommons.org/licenses/by/4.0/
@@ -100,7 +150,7 @@ https://github.com/crowbaros/murmuration
 https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits
 See Fjord.json for sources and notices. OpenAI GPT-6.3-astra in Codex
 directed the selections using existing Fjord assets. Offline Vulkan renders,
-FFmpeg with libx264, silent 1920 × 1080 video at 30 frames per second.
+FFmpeg with libx264, {media}
 
 Player SHA-256  {digest(player)}
 Pack SHA-256    {digest(pack)}
@@ -128,5 +178,15 @@ if __name__ == "__main__":
     group.add_argument(
         "--weather", action="store_true", help="Six visits in two cameras"
     )
+    group.add_argument(
+        "--passage", action="store_true", help="Five stereo mixes in both cameras"
+    )
     args = parser.parse_args()
-    render(args.player, args.pack, args.output, light=args.light, weather=args.weather)
+    render(
+        args.player,
+        args.pack,
+        args.output,
+        light=args.light,
+        weather=args.weather,
+        passage=args.passage,
+    )

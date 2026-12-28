@@ -44,6 +44,14 @@ Use comma or period to step through the wingbeat. Press P to return
 to frame 181. Press period, then Ctrl+P to draw frame 182 as a
 full-size still. After saving the PNG, press Enter with the film
 focused to save the same recording.""",
+    "passage": """The Passage · 0:08
+Press M for sound and Space to play. Try 1 for Flight or 2 for
+Shore. Press 3 for water, 4 for wind or 5 for wings alone. A
+number can also prepare a mix in silence before you press M.
+Press P to pause at the wingbeat at 0:08:18. Use C to see and
+hear that moment from the other camera. R goes back to the start.
+Studio receives the scene and time. Choose the sound for a new
+recording separately with Ctrl+M in Record clip.""",
 }
 
 HELP = """The Fjord
@@ -70,7 +78,8 @@ time without playing a film. See Studio/Read me.txt for details.
 """
 
 REQUIREMENTS = """
-These silent 1920 × 1080 films were rendered offline at 30 fps.
+These 1920 × 1080 films were rendered offline at 30 fps.
+Review starts with sound off.
 Playback needs Linux, mpv with Lua, ffprobe, Python 3.11+ and GNU
 sha256sum. Studio also needs Wayland, Vulkan and the GTK libraries
 listed in Studio/Read me.txt. The picture alone cannot measure live
@@ -126,7 +135,7 @@ tools="$base/Tools/studies/fjord/trial"
 studio="$base/Studio/Studio"
 case "$choice" in
   evening) exec sh "$tools/review_visit" "$base/evening" --studio "$studio" ;;
-  weather|light|last) set -- "--$choice" ;;
+  weather|light|last|passage) set -- "--$choice" ;;
   ten) set -- ;;
 esac
 exec python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio"
@@ -191,7 +200,9 @@ def add_last(sources, folder, player):
 
 
 def add_selection(key, source, folder, player):
-    title, films = programme(light=key == "light", weather=key == "weather")
+    title, films = programme(
+        light=key == "light", weather=key == "weather", passage=key == "passage"
+    )
     (folder / "scenes").mkdir()
     (folder / "pictures").mkdir()
     for name in ("Fjord.json", "LICENSE"):
