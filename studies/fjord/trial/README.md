@@ -188,6 +188,27 @@ These are offline renders at 1920 × 1080, 30 fps, limited-range BT.709. Each fo
 
 The [playback check](check_selections.py) uses the same arguments as the viewer, omitting `--studio`. For example, run `python3 -BS check_selections.py --light`. It decodes each film alone, checks switched pictures against those decodes and verifies the filenames and timecodes sent to a test launcher. It opens no windows.
 
+### Compare the weather
+
+From this directory, run the viewer with Python 3.11+, ffprobe and mpv with Lua. The [two short films](../native/evidence/flight/2026-12-28-rain/README.md) are included. Each has three twelve-second chapters. Press **Space** to play or pause. Press **W** to switch between the first three visits at the same time into each flight. Compare the direction of the flock against the same mountains. Press **C** to change cameras.
+
+```bash
+python3 -BS review_selections.py --weather
+python3 -BS check_selections.py --weather
+```
+
+For all six visits, use the matching [native player and pack](../native/README.md#return-after-rain), Vulkan and FFmpeg with libx264. Choose a fresh destination outside Git. Each visit lasts 24 seconds in the full films. Run the third command to check both films in mpv without opening a window.
+
+```bash
+python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/After rain" --weather
+python3 -BS review_selections.py "$RUN/After rain" --weather --studio "$STUDIO/Studio"
+python3 -BS check_selections.py "$RUN/After rain" --weather
+```
+
+Use **1** through **6** or **Page Up** and **Page Down** to choose a visit. **P** finds its [illustrated time](../../../studio/scenes/README.md#weather). **R** restarts the chapter. **I** shows the time in the original flight. Use **,** and **.** to step through a wingbeat. **W** leaves the three closer views alone. Try **4**, **P**, **C** for the Witness in Wet ledge, **5** from shore for the spray or **6** for the sunlit bank.
+
+With a trusted [Studio launcher](../../../studio/README.md#make-a-local-review-copy) supplied by `--studio`, **Enter** or **Ctrl+S** opens the still editor and **Ctrl+R** opens the clip editor at that frame. The weather minute stays with the scene. The editor time counts from the start of the selected visit. Studio keeps your [comfort settings](../../../studio/README.md#keep-comfort-settings). The recorded films keep their own camera, speed and light.
+
 ### Watch twenty minutes from either camera
 
 Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.

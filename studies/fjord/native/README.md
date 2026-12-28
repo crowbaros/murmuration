@@ -709,7 +709,7 @@ The [private Wayland check](tests/season.py) opens two views, advances the saved
 
 ### Return after rain
 
-Try the same last light three times. Leave the weather minute at zero to see the first crossing. At 150 minutes rain covers the falls. At 240 the sky has opened, water still runs off the rocks and the birds leave from the other side. A live visit with `--state` can make the same change of shore after rain. The player chooses the route once, before the birds lift.
+Try the same last light three times. Watch [the three visits](evidence/flight/2026-12-28-rain/README.md) in either camera or choose [Time away](../../../studio/README.md#return-after-rain) in Studio. Leave the weather minute at zero to see the first crossing. At 150 minutes rain covers the falls. At 240 the sky has opened, water still runs off the rocks and the birds leave from the other side. A live visit with `--state` can make the same change of shore after rain. The player chooses the route once, before the birds lift.
 
 ```sh
 ./fjord watch --moment 383600 --seed 9801 --flock 2048 --natural \

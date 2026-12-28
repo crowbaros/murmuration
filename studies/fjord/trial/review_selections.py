@@ -1,4 +1,4 @@
-"""Compare Ten flights or the two lighting treatments at the same frame."""
+"""Compare cameras, weather or lighting at the same frame."""
 
 import argparse
 import json
@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from long_visit import FPS
-from selections import HERE, SAMPLES, lighting, ten_flights
+from selections import HERE, RETURNS, SAMPLES, programme
 
 
 def view(film, scenes, light):
@@ -39,18 +39,17 @@ def view(film, scenes, light):
     return {"cuts": cuts, "label": label, "switches": switches}
 
 
-def launch(folder=None, *, light=False, studio=None):
-    if not folder and not light:
-        raise ValueError("Choose a Ten flights folder or use --light for the clips")
+def launch(folder=None, *, light=False, weather=False, studio=None):
     excerpts = folder is None
-    folder = (folder or SAMPLES).absolute()
+    title, selection = programme(light=light, weather=weather, excerpts=excerpts)
+    folder = (folder or (RETURNS if weather else SAMPLES)).absolute()
     scenes = None
     if studio:
         if not studio.is_file() or not os.access(studio, os.X_OK):
             raise ValueError("Choose an executable Studio launcher")
         scenes = folder if excerpts else folder / "scenes"
 
-    films = list(lighting(excerpts=excerpts) if light else ten_flights())
+    films = list(selection)
     first = films[0]
     views = {}
     for film in films:
@@ -69,7 +68,8 @@ def launch(folder=None, *, light=False, studio=None):
     }
     if studio:
         plan["studio"] = str(studio.absolute())
-    title = "Light through the flock" if light else "Ten flights"
+    if weather:
+        plan["weather"] = 3
     command = [
         "mpv",
         "--no-config",
@@ -98,14 +98,20 @@ if __name__ == "__main__":
     parser.add_argument(
         "folder", type=Path, nargs="?", help="Recordings made with render_selections.py"
     )
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
         "--light",
         action="store_true",
         help="Compare lighting. Omit the folder to use the included clips.",
     )
+    group.add_argument(
+        "--weather",
+        action="store_true",
+        help="Compare visits before, during and after rain. Omit the folder for excerpts.",
+    )
     parser.add_argument("--studio", type=Path, help="Trusted Studio launcher")
     args = parser.parse_args()
     try:
-        launch(args.folder, light=args.light, studio=args.studio)
+        launch(args.folder, light=args.light, weather=args.weather, studio=args.studio)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))

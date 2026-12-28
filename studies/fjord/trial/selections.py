@@ -8,8 +8,9 @@ from long_visit import FPS, SIZE, probe_file, verify_timeline
 
 HERE = Path(__file__).resolve().parent
 SAMPLES = HERE.parent / "native/evidence/flight/2026-12-28-softer"
+RETURNS = HERE.parent / "native/evidence/flight/2026-12-28-rain"
 sys.path.insert(0, str(HERE.parents[2] / "studio"))
-from openings import FIGURES, GALLERY, Opening
+from openings import FIGURES, GALLERY, WEATHER, Opening
 from render_openings import write_scene
 from scene import Framing, Scene, capture_text
 
@@ -107,6 +108,35 @@ def ten_flights():
             opening = replace(item, name=name, scene=scene)
             cuts.append(Cut(opening, round(item.second * FPS) - 6 * FPS))
         yield Film(camera.title(), tuple(cuts), 12)
+
+
+def after_rain(*, excerpts=False):
+    """Three matched skies at last light, then three closer views of the coast."""
+    for camera in ("shore", "moving"):
+        cuts = []
+        locked = camera == "shore"
+        for item in WEATHER[:3] if excerpts else WEATHER:
+            scene = replace(
+                item.scene, fixed=locked, framing=item.scene.framing if locked else None
+            )
+            opening = replace(item, name=f"{item.name}-{camera}", scene=scene)
+            cuts.append(Cut(opening, 0))
+        if excerpts:
+            yield Film(camera.title(), tuple(cuts), 12, (768, 432))
+        else:
+            yield Film(camera.title(), tuple(cuts), 24)
+
+
+def programme(*, light=False, weather=False, excerpts=False):
+    if light and weather:
+        raise ValueError("Choose one comparison")
+    if weather:
+        return "After rain", after_rain(excerpts=excerpts)
+    if light:
+        return "Light through the flock", lighting(excerpts=excerpts)
+    if excerpts:
+        raise ValueError("Choose a Ten flights folder or use --light or --weather")
+    return "Ten flights", ten_flights()
 
 
 def lighting(*, excerpts=False):

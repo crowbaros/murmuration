@@ -9,12 +9,21 @@ These short, silent films were rendered offline. Pick either camera. The files i
 | Flight | From shore | Moving camera | What to watch |
 | --- | --- | --- | --- |
 | [The first fifteen seconds](native/evidence/flight/2026-12-27-arrival/README.md) | [Shore](native/evidence/flight/2026-12-27-arrival/ridge-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-arrival/ridge-moving.mp4) | Can you follow the fold above the snow? |
+| [After rain](native/evidence/flight/2026-12-28-rain/README.md) | [Shore](native/evidence/flight/2026-12-28-rain/Shore.mp4) | [Flight](native/evidence/flight/2026-12-28-rain/Moving.mp4) | When the light comes back, which way are the birds flying? |
 | [June dawn](native/evidence/flight/2026-12-27-seasons/README.md) | [Shore](native/evidence/flight/2026-12-27-seasons/june-dawn-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-seasons/june-dawn-moving.mp4) | Look for the toes leaving the stone. |
 | [Through the trees](trial/2026-12-27-quiet/README.md) | [Shore](trial/2026-12-27-quiet/pines-shore.mp4) | [Flight](trial/2026-12-27-quiet/pines-moving.mp4) | The moving view loses the waterfall. Does the shore hold your attention longer? |
 | [The crossing](trial/2026-12-27-crossings/README.md) | [Shore](trial/2026-12-27-crossings/crossing-shore.mp4) | [Flight](trial/2026-12-27-crossings/crossing-moving.mp4) | Follow one gliding bird against the smaller silhouettes. |
 | [The Great Crow](native/evidence/flight/2026-12-19-return/README.md) | [Shore](native/evidence/flight/2026-12-19-return/great-shore.mp4) | [Flight](native/evidence/flight/2026-12-19-return/great.mp4) | When does the bill become legible? Look under the brow in the last second. |
 | [The Passage](native/evidence/flight/2026-12-27-evening/README.md) | [Shore](native/evidence/flight/2026-12-27-evening/evening-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-evening/evening-moving.mp4) | Look past the nearest wings to the light on the water. |
 | [The Eclipse](native/evidence/flight/2026-12-27-inlet/README.md) | [Shore](native/evidence/flight/2026-12-27-inlet/eclipse-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-inlet/eclipse-moving.mp4) | Can you see individual birds as the light returns? |
+
+## Come back after a storm
+
+Play the 36 seconds of **After rain**. The hour stays the same. The weather changes at twelve seconds and again at twenty-four. First watch the mountains disappear into the cloud. When the sky opens again, look for the flock above the trees.
+
+From the repository root, run `python3 -BS studies/fjord/trial/review_selections.py --weather` with ffprobe and mpv with Lua support. Press **P** to pause at the first illustration, then **W** to see the same second in each weather. **C** changes cameras. Try **3**, then **P** for the first turn in the clearing.
+
+In [Studio](../../studio/README.md#return-after-rain), choose **Ctrl+E → Weather → Wet ledge** for the Witness. In **Runoff**, watch the spring waterfall through the last cloud. [Record all six visits](trial/README.md#compare-the-weather) to try them from both cameras.
 
 ## Follow ten flights
 

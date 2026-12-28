@@ -1,4 +1,4 @@
-"""Record Ten flights or the full lighting comparison in a fresh folder."""
+"""Record Ten flights, After rain or the full lighting comparison in a fresh folder."""
 
 import argparse
 import hashlib
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from long_visit import FPS, SIZE, copy_chapters
 from replay_pixels import recording
-from selections import HERE, lighting, ten_flights
+from selections import HERE, programme
 
 
 def record(native, cut, seconds, movie, folder):
@@ -74,7 +74,7 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def render(player, pack, folder, *, light=False):
+def render(player, pack, folder, *, light=False, weather=False):
     folder = folder.absolute()
     folder.mkdir(mode=0o700)
     try:
@@ -84,7 +84,7 @@ def render(player, pack, folder, *, light=False):
         manifest = subprocess.check_output([*native, "inspect"], timeout=30)
         (folder / "Fjord.json").write_bytes(manifest)
         shutil.copyfile(HERE.parents[2] / "LICENSE", folder / "LICENSE")
-        title = "Light through the flock" if light else "Ten flights"
+        title, films = programme(light=light, weather=weather)
         credits = f"""The Fjord — {title}, Murmuration contributors
 Original art under CC BY 4.0 where rights exist.
 https://creativecommons.org/licenses/by/4.0/
@@ -99,7 +99,7 @@ Pack SHA-256    {digest(pack)}
 
 Scene                              Start    Picture (minutes:seconds:frames)
 """
-        for film in lighting() if light else ten_flights():
+        for film in films:
             render_film(native, film, folder)
             for cut in film.cuts:
                 credits += cut.times() + "\n"
@@ -120,6 +120,10 @@ if __name__ == "__main__":
     parser.add_argument("player", type=Path)
     parser.add_argument("pack", type=Path)
     parser.add_argument("output", type=Path, help="New folder outside Git")
-    parser.add_argument("--light", action="store_true", help="Eight 20-second films")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--light", action="store_true", help="Eight 20-second films")
+    group.add_argument(
+        "--weather", action="store_true", help="Six visits in two cameras"
+    )
     args = parser.parse_args()
-    render(args.player, args.pack, args.output, light=args.light)
+    render(args.player, args.pack, args.output, light=args.light, weather=args.weather)

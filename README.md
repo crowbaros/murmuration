@@ -8,7 +8,9 @@ A dark ribbon lifts off the far shore. It folds in on itself, turns silver at th
 
 Murmuration is a generative screensaver and standalone experience in development for Linux and Wayland. The first world is a northern fjord. It should be beautiful on a quiet evening when nothing impossible happens.
 
-**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs seven short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
+**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs eight short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
+
+Return to the same light [before, during and after a storm](studies/fjord/native/evidence/flight/2026-12-28-rain/README.md). [Follow the flock](studies/fjord/native/evidence/flight/2026-12-28-rain/Moving.mp4) as it changes shore or [hold the camera still](studies/fjord/native/evidence/flight/2026-12-28-rain/Shore.mp4). In Studio, choose **Ctrl+E → Weather → After rain**. Open [Time away](studio/README.md#return-after-rain) to find the break in the clouds.
 
 Watch the [spiral cover the Moon](studies/fjord/native/evidence/flight/2026-12-28-softer/eclipse-soft-shore.mp4) or the [flock part above the water](studies/fjord/native/evidence/flight/2026-12-28-softer/passage-soft-moving.mp4). [Compare the two lighting choices](studies/fjord/native/evidence/flight/2026-12-28-softer/README.md) in either camera. In Studio, press **Ctrl+,** to [keep your comfort settings](studio/README.md#keep-comfort-settings).
 
@@ -28,7 +30,7 @@ Watch the [first light](studies/fjord/native/evidence/flight/2026-12-27-light/RE
 
 Start [on the shore](studies/fjord/native/evidence/flight/2026-12-27-evening/open-shore.mp4). As the birds clear the Moon, watch [The Passage](studies/fjord/native/evidence/flight/2026-12-27-evening/evening-moving.mp4) from inside the flock. The [four-way comparison](studies/fjord/native/evidence/flight/2026-12-27-evening/README.md) pairs each camera with ordinary flight and shows how to record the full twenty minutes. At [17:40.3](studies/fjord/native/evidence/pair/2026-12-27-clock-void.md), use **Ctrl+F** in Save still to frame the same turn from shore.
 
-Press **Ctrl+E** in Studio to [explore twelve openings](studio/README.md#explore-the-fjord). Choose [Seasons](studies/fjord/native/evidence/flight/2026-12-27-seasons/README.md) to follow a crow [between the snowy cliffs](studies/fjord/native/evidence/flight/2026-12-27-seasons/winter-narrows-moving.mp4) or watch [the Witness take flight](studies/fjord/native/evidence/flight/2026-12-27-seasons/june-dawn-moving.mp4). Hold a [season](studio/README.md#choose-a-season) or let it change with the date.
+Press **Ctrl+E** in Studio to [explore eighteen openings](studio/README.md#explore-the-fjord). Choose [Seasons](studies/fjord/native/evidence/flight/2026-12-27-seasons/README.md) to follow a crow [between the snowy cliffs](studies/fjord/native/evidence/flight/2026-12-27-seasons/winter-narrows-moving.mp4) or watch [the Witness take flight](studies/fjord/native/evidence/flight/2026-12-27-seasons/june-dawn-moving.mp4). Hold a [season](studio/README.md#choose-a-season) or let it change with the date.
 
 In [March Moon](studies/fjord/native/evidence/flight/2026-12-27-calendar/moon-moving.mp4), the first birds reach the Moon six seconds into the flight. [Watch from shore](studies/fjord/native/evidence/flight/2026-12-27-calendar/moon-shore.mp4) or fly [through the spruce](studies/fjord/native/evidence/flight/2026-12-27-calendar/spruce-moving.mp4) in low sunlight. The [calendar sky](studio/README.md#choose-a-sky) follows the Sun and Moon offline. Choose a date, follow the clock or supply a private position.
 

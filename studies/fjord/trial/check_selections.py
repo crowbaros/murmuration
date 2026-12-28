@@ -6,7 +6,7 @@ from pathlib import Path
 
 from check_viewer import launch, test_editor
 from long_visit import FPS
-from selections import HERE, SAMPLES, lighting, ten_flights
+from selections import HERE, RETURNS, SAMPLES, programme
 
 
 def originals(folder, films):
@@ -27,18 +27,21 @@ def originals(folder, films):
     return expected
 
 
-def compare(folder, light):
+def compare(folder, light, weather=False):
     command = [sys.executable, "-BS", HERE / "review_selections.py"]
     if light:
         command.append("--light")
+    if weather:
+        command.append("--weather")
     if folder:
         folder = folder.absolute()
         command.append(folder)
         scenes = folder / "scenes"
     else:
-        scenes = SAMPLES
-    films = list(lighting(excerpts=not folder) if light else ten_flights())
-    folder = folder or SAMPLES
+        scenes = RETURNS if weather else SAMPLES
+    _, selection = programme(light=light, weather=weather, excerpts=not folder)
+    films = list(selection)
+    folder = folder or scenes
     expected = originals(folder, films)
     with (
         test_editor() as (studio, expect),
@@ -107,6 +110,17 @@ def compare(folder, light):
                 press("PGUP")
                 press(",")
                 check(shore, max(0, start - 1), "Ctrl+r")
+            if weather:
+                player.wait_binding("w", "weather")
+                for film in (shore, moving):
+                    # Carry the last wingbeat, not just the start of a chapter.
+                    player.send(
+                        "seek", (length - 1) / FPS, "absolute+exact", restart=True
+                    )
+                    for part in (1, 2, 0):
+                        press("w")
+                        check(film, (part + 1) * length - 1, "ENTER")
+                    press("c")
             last = length * len(shore.cuts) - 1
             player.send("seek", last / FPS, "absolute+exact", restart=True)
             press(".")
@@ -125,8 +139,10 @@ def compare(folder, light):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?")
-    parser.add_argument("--light", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--light", action="store_true")
+    group.add_argument("--weather", action="store_true")
     args = parser.parse_args()
-    if not args.folder and not args.light:
-        parser.error("Choose a Ten flights folder or use --light")
-    compare(args.folder, args.light)
+    if not args.folder and not (args.light or args.weather):
+        parser.error("Choose a Ten flights folder or use --light or --weather")
+    compare(args.folder, args.light, args.weather)

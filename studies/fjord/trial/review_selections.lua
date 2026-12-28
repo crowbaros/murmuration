@@ -63,6 +63,15 @@ local function jump(part)
     return function() seek(part * length) end
 end
 
+local function weather()
+    local n, _, part = current()
+    -- The first three chapters share the same light, lens and flight clock.
+    -- Match the exact frame within each visit, including when playing.
+    if n and part < plan.weather then
+        seek((part + 1) % plan.weather * length + n % length)
+    end
+end
+
 local function picture()
     local _, _, part, cut = current()
     if cut then seek(part * length + cut.picture, true) end
@@ -104,6 +113,7 @@ mp.register_event('file-loaded', function()
     local bind = mp.add_forced_key_binding
     bind('c', 'camera', switch('c'))
     bind('i', 'identify', identify)
+    if plan.weather then bind('w', 'weather', weather) end
     bind('r', 'restart', chapter(0))
     bind('.', 'forward', step(1), {repeatable = true})
     bind(',', 'back', step(-1), {repeatable = true})

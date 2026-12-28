@@ -12,10 +12,80 @@ from unittest.mock import patch
 import render_selections
 import review_selections
 from long_visit import FPS, probe_file, verify_timeline
-from selections import SAMPLES, Film, lighting, ten_flights
+from selections import (
+    RETURNS,
+    SAMPLES,
+    Film,
+    after_rain,
+    lighting,
+    programme,
+    ten_flights,
+)
 
 
 class SelectionsTest(unittest.TestCase):
+    def test_both_cameras_share_six_returns_and_the_three_short_visits(self):
+        shore, moving = after_rain()
+        self.assertEqual(shore.chapters, moving.chapters)
+        self.assertEqual(shore.chapters[-1], (120, 144, "Sunlit point"))
+        minutes = [0, 150, 240, 180, 225, 240]
+        marks = [9, 9, 1, 6, 12, 12]
+        for film, short in zip((shore, moving), after_rain(excerpts=True), strict=True):
+            self.assertEqual(film.name, short.name)
+            self.assertEqual(film.size, (1920, 1080))
+            self.assertEqual(short.size, (768, 432))
+            self.assertEqual(short.cuts, film.cuts[:3])
+            self.assertEqual(short.chapters[-1], (24, 36, "After rain"))
+            for cut, minute, mark in zip(film.cuts, minutes, marks, strict=True):
+                self.assertEqual(cut.first, 0)
+                self.assertEqual(cut.picture, FPS * mark)
+                scene = cut.opening.scene
+                self.assertEqual(scene.weather, "Cycle")
+                self.assertEqual(scene.weather_minute, minute)
+                self.assertEqual(scene.fixed, film is shore)
+                self.assertEqual(scene.spectacles, "None")
+                self.assertNotIn("--state", scene.opening())
+                if film is moving:
+                    self.assertIsNone(scene.framing)
+            for cut in short.cuts:
+                cut.check_scene(RETURNS / f"{cut.opening.name}.json")
+            if shutil.which("ffprobe"):
+                short.check(RETURNS / f"{short.name}.mp4")
+        self.assertEqual(shore.cuts[4].opening.scene.framing.zoom, 200)
+        self.assertEqual(shore.cuts[5].opening.scene.framing.zoom, 190)
+        for wrong in ("before-rain-moving", "cloudburst-shore"):
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                shore.cuts[0].check_scene(RETURNS / f"{wrong}.json")
+
+    def test_weather_key_visits_only_matching_chapters(self):
+        with self.assertRaisesRegex(ValueError, "one comparison"):
+            programme(light=True, weather=True)
+        with self.assertRaisesRegex(ValueError, "Ten flights"):
+            programme(excerpts=True)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(Film, "check"),
+            patch("os.execvpe") as start,
+        ):
+            root = Path(tmp) / "After rain #1"
+            root.mkdir()
+            for film in after_rain():
+                (root / f"{film.name}.mp4").touch()
+            for folder, count, length in ((None, 3, 360), (root, 6, 720)):
+                review_selections.launch(folder, weather=True)
+                _, args, env = start.call_args.args
+                plan = json.loads(env["MURMURATION_EDIT"])
+                self.assertEqual(args[-1], str((folder or RETURNS) / "Shore.mp4"))
+                self.assertEqual(plan["weather"], 3)
+                self.assertEqual(plan["count"], count)
+                self.assertEqual(plan["length"], length)
+                self.assertNotIn("studio", plan)
+                for name, view in plan["views"].items():
+                    other = plan["views"][view["switches"]["c"]]
+                    self.assertEqual(other["switches"], {"c": name})
+                    self.assertEqual(view["cuts"], other["cuts"])
+                    self.assertEqual(view["cuts"][2]["picture"], FPS)
+
     def test_every_cut_reaches_its_picture_six_seconds_in(self):
         shore, moving = ten_flights()
         self.assertEqual(shore.chapters, moving.chapters)
