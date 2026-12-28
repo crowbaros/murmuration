@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import select
 import shutil
 import socket
 import subprocess
@@ -79,7 +80,7 @@ class Player:
 
 
 @contextmanager
-def launch(folder, view=None):
+def launch(folder, view=None, *, studio=None):
     mpv = shutil.which("mpv")
     if not mpv:
         raise RuntimeError("Install mpv with Lua support")
@@ -95,6 +96,8 @@ def launch(folder, view=None):
         )
         shim.chmod(0o700)
         command = [HERE / "review_visit", folder]
+        if studio:
+            command.extend(["--studio", studio])
         if view is not None:
             command = [
                 shim,
@@ -136,6 +139,56 @@ def launch(folder, view=None):
                 finally:
                     if process.poll() is None:
                         process.kill()
+
+
+def editors(folder):
+    """Verify the exact three arguments without opening Studio or writing media."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        films = root / "Four views"
+        films.mkdir()
+        for name in VIEWS:
+            (films / f"{name}.mp4").symlink_to((folder / f"{name}.mp4").resolve())
+            (films / f"{name}.json").write_text("{}")
+        launcher = root / "Test Studio"
+        launcher.write_text('#!/bin/sh\nprintf "%s\\0" "$@" > "$0.pipe"\n')
+        launcher.chmod(0o700)
+        pipe = launcher.with_suffix(".pipe")
+        os.mkfifo(pipe)
+        # Keep the reader open between short-lived editor requests.
+        with (
+            pipe.open("r+b", buffering=0) as stream,
+            launch(films, studio=launcher) as player,
+        ):
+            for frame in (0, 1, 1710, 13816, 31809, 35999):
+                player.send("seek", frame / 30, "absolute+exact", restart=True)
+                seconds, sub = divmod(frame, 30)
+                mark = f"{seconds // 60}:{seconds % 60:02}:{sub:02}"
+                for key, index in (("c", 1), ("s", 3), ("c", 2), ("s", 0)):
+                    player.send("keypress", key, restart=True)
+                    scene = films / f"{VIEWS[index]}.json"
+                    for shortcut, task in (
+                        ("ENTER", "still"),
+                        ("Ctrl+s", "still"),
+                        ("Ctrl+r", "clip"),
+                    ):
+                        player.send("keypress", shortcut)
+                        want = b"\0".join(
+                            (
+                                os.fsencode(scene),
+                                f"--{task}-at".encode(),
+                                mark.encode(),
+                                b"",
+                            )
+                        )
+                        received = b""
+                        while len(received) < len(want):
+                            assert select.select([stream], [], [], 5)[0]
+                            received += stream.read(len(want) - len(received))
+                        assert received == want and player.get("pause")
+                        assert abs(player.get("time-pos") * 30 - frame) < 0.01
+            assert not select.select([stream], [], [], 0)[0]
+        print("All four scenes reached the still and clip editors at six timecodes")
 
 
 def compare(folder, frames):
@@ -192,3 +245,5 @@ if __name__ == "__main__":
     compare(
         args.films.resolve() if args.films else SAMPLES, LONG if args.films else SHORT
     )
+    if args.films:
+        editors(args.films.resolve())

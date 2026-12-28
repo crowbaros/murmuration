@@ -1,4 +1,6 @@
+import os
 import shutil
+import subprocess
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -10,6 +12,45 @@ from long_visit import chapters, direction, metadata, record, verify
 
 
 class LongVisitTest(unittest.TestCase):
+    def test_editing_requires_an_explicit_launcher_and_four_scenes(self):
+        viewer = Path(__file__).resolve().with_name("review_visit")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "mpv").write_text(
+                '#!/bin/sh\nprintf "%s" "$MURMURATION_REVIEW_STUDIO"\n'
+            )
+            (root / "mpv").chmod(0o700)
+            editor = root / "Local Studio"
+            editor.write_text("#!/bin/sh\nexit 1\n")
+            names = ["open-shore", "open-moving", "evening-shore", "evening-moving"]
+            for name in names:
+                (root / f"{name}.mp4").write_text("film")
+
+            def run(*args):
+                return subprocess.run(
+                    [viewer, ".", *args],
+                    check=False,
+                    cwd=root,
+                    env={
+                        "PATH": tmp + os.pathsep + os.defpath,
+                        "MURMURATION_REVIEW_STUDIO": "unexpected",
+                    },
+                    timeout=5,
+                    capture_output=True,
+                    text=True,
+                )
+
+            self.assertEqual(run().stdout, "")
+            self.assertEqual(run("--studio", editor.name).returncode, 2)
+            editor.chmod(0o700)
+            self.assertEqual(run("--studio", editor.name).returncode, 1)
+            for name in names:
+                (root / f"{name}.json").write_text("{}")
+            result = run("--studio", editor.name)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, str(editor.resolve()))
+            self.assertEqual(run("--studio").returncode, 2)
+
     def test_all_four_films_have_the_same_start_and_chapter_boundaries(self):
         expected = [(a, b) for a, b, _ in chapters("evening")]
         self.assertEqual(expected[0][0], 0)

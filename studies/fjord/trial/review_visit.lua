@@ -54,6 +54,26 @@ local function bind(key, name, stops, title)
     mp.add_forced_key_binding(key:upper(), 'previous-' .. name, function() visit(stops, title, -1) end)
 end
 
+local function editor(launcher, kind)
+    local folder = utils.split_path(mp.get_property('path'))
+    return function()
+        local now = mp.get_property_number('time-pos')
+        if not now then return end
+        local vid = mp.get_property_number('vid')
+        for index, track in pairs(views) do
+            if track == vid then
+                mp.set_property_bool('pause', true)
+                local frame = math.max(0, math.min(35999, math.floor(now * 30 + 0.5)))
+                local mark = string.format('%d:%02d:%02d', math.floor(frame / 1800),
+                    math.floor(frame / 30) % 60, frame % 30)
+                local scene = filenames[index]:gsub('%.mp4$', '.json')
+                mp.commandv('run', launcher, utils.join_path(folder, scene), '--' .. kind .. '-at', mark)
+                return
+            end
+        end
+    end
+end
+
 mp.register_event('file-loaded', function()
     for _, track in ipairs(mp.get_property_native('track-list')) do
         if track.type == 'video' then
@@ -71,10 +91,22 @@ mp.register_event('file-loaded', function()
         end
     end
     local keys = 'Space to play  ·  C camera  ·  S spectacles  ·  I view'
+    local studio = os.getenv('MURMURATION_REVIEW_STUDIO')
     if math.abs(mp.get_property_number('duration', 0) - 1200) < 1 / 60 then
         bind('r', 'passage', passages, 'Quiet passage')
         bind('b', 'crossing', crossings, 'Busy crossing')
         keys = keys .. '\nR quiet passages  ·  B busy crossings  ·  Shift to go back'
+        if studio then
+            mp.add_forced_key_binding('ENTER', 'edit', editor(studio, 'still'))
+            mp.add_forced_key_binding('Ctrl+s', 'still', editor(studio, 'still'))
+            mp.add_forced_key_binding('Ctrl+r', 'clip', editor(studio, 'clip'))
+            keys = keys .. '\nEnter for a still  ·  Ctrl+R for a clip in Studio'
+        end
+    elseif studio then
+        -- The excerpts start partway through the flight.
+        mp.msg.error('To edit in Studio, use the four uncut twenty-minute recordings.')
+        mp.commandv('quit', 1)
+        return
     end
     mp.osd_message(keys, 3)
 end)

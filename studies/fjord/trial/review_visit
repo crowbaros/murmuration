@@ -1,15 +1,31 @@
 #!/bin/sh
 # Compare the four uncut recordings at the same instant without re-encoding.
 set -eu
-if [ "$#" -ne 1 ]; then
-    echo 'Usage: review_visit FILM_DIRECTORY' >&2
+if [ "$#" -ne 1 ] && { [ "$#" -ne 3 ] || [ "$2" != --studio ]; }; then
+    echo 'Usage: review_visit FILM_DIRECTORY [--studio LAUNCHER]' >&2
     exit 2
 fi
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 films=$(CDPATH='' cd -- "$1" && pwd -P)
+# Opening the editor must be an explicit choice. Never discover executable
+# code in a folder of recordings or read a command from a scene.
+unset MURMURATION_REVIEW_STUDIO
+if [ "$#" -eq 3 ]; then
+    if [ ! -f "$3" ] || [ ! -x "$3" ]; then
+        echo 'Choose the executable Studio launcher.' >&2
+        exit 2
+    fi
+    folder=$(CDPATH='' cd -- "$(dirname -- "$3")" && pwd -P)
+    MURMURATION_REVIEW_STUDIO="$folder/$(basename -- "$3")"
+    export MURMURATION_REVIEW_STUDIO
+fi
 for name in open-shore open-moving evening-shore evening-moving; do
     if [ ! -s "$films/$name.mp4" ]; then
         echo "Missing $name.mp4. Record all four views with long_visit.py." >&2
+        exit 1
+    fi
+    if [ "$#" -eq 3 ] && { [ ! -f "$films/$name.json" ] || [ ! -s "$films/$name.json" ]; }; then
+        echo "Missing $name.json. Keep each recording with its scene." >&2
         exit 1
     fi
 done

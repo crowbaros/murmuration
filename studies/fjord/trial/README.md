@@ -151,6 +151,10 @@ Press **R** or **Shift+R** in the full recordings to move forward or back among 
 
 Press **B** or **Shift+B** to compare [five busy crossings](2026-12-27-crossings/README.md). From the opening, press **Shift+B** and **C** for a crow gliding in front of the bank at 17:40.3. The same flock occupies a much smaller patch of sky from shore.
 
+To bring an individual frame into [Studio](../../../studio/README.md#save-a-still-or-a-clip), keep the four uncut films with their matching JSON scenes. Supply a trusted Studio launcher explicitly, for example `./review_visit "$RUN/films" --studio "$STUDIO/Studio"` with `STUDIO` set to the bundle directory. Press **Enter** or **Ctrl+S** to open Save still, or **Ctrl+R** for a clip. The film pauses. The editor opens on that camera and that frame, counted from the launch at 30 fps. Step with **,** and **.** before opening for a precise mark.
+
+Studio checks the scene and applies your local comfort choices. Preview or save to draw a fresh picture from the scene. Neither the viewer nor Studio writes a capture on opening. The option needs the full twenty minutes because the excerpts begin partway into the flight.
+
 Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelve seconds around The Passage](../native/evidence/flight/2026-12-27-evening/README.md). These excerpts have camera and spectacle switches but no chapters or quiet stops. Run `python3 -BS check_viewer.py` to check both switches on the excerpts or `python3 -BS check_viewer.py "$RUN/films"` for the full recordings. The [check](check_viewer.py) uses software decoding with no display or audio output. It compares each switched picture with the picture decoded from that film alone.
 
 ### How much the flock moves between pictures
