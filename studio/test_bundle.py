@@ -25,7 +25,7 @@ OPTIONS = [
     "--weather-minute",
     "--forecast",
 ]
-INFO = {"options": OPTIONS, "max_lead_seconds": 1200}
+INFO = {"options": OPTIONS, "max_lead_seconds": 1200, "watch_from_launch": True}
 
 
 class ReviewFolder(unittest.TestCase):
@@ -97,6 +97,8 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "options": " ".join(OPTIONS)}, "invalid"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--weather-minute"]}, "weather"),
             ({**INFO, "options": [i for i in OPTIONS if i != "--forecast"]}, "weather"),
+            ({"options": OPTIONS, "max_lead_seconds": 1200}, "paused"),
+            ({**INFO, "watch_from_launch": 1}, "paused"),
             ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
             (None, "invalid"),
         ):

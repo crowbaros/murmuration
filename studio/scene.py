@@ -101,8 +101,14 @@ def highlight_sample(rgb, percent):
     return bytes(out)
 
 
+def flight_start(offset):
+    if not 0 <= offset <= MAX_OFFSET:
+        raise ValueError("Choose an offset from 0 to 1,200 seconds")
+    return ["--at", str(offset), "--from-launch"]
+
+
 def capture_time(text):
-    """Read world seconds, a clock or a 30 fps timecode from the export editor."""
+    """Read world seconds, a clock or a 30 fps timecode."""
     text = text.strip().replace(",", ".")
     if match := re.fullmatch(r"([0-9]{1,2}):([0-5][0-9]):([0-2][0-9])", text):
         minutes, seconds, frame = map(int, match.groups())
@@ -367,9 +373,13 @@ class Scene:
             raise ValueError("Choose Cycle, Changing or a steady front for capture.")
         return args
 
-    def watch(self, state):
+    def watch(self, state, *, offset=None):
         args = ["watch", *self.arguments()]
-        if self.weather == "Persistent":
+        if offset is not None:
+            if self.weather == "Persistent":
+                raise ValueError("Choose weather for this visit before setting a start time.")
+            args.extend(flight_start(offset))
+        elif self.weather == "Persistent":
             args.extend(["--state", str(state)])
         if display := DISPLAYS[self.display]:
             args.append(display)
@@ -388,7 +398,7 @@ class Scene:
                     args.append("--screen-mm=" + mark.value())
                 else:
                     args.extend(["--screen-mm", mark.value()])
-        if self.paused:
+        if self.paused or offset is not None:
             args.append("--paused")
         if self.audio:
             if len(self.mix) != 3 or any(type(n) is not int or not 0 <= n <= 100 for n in self.mix):
@@ -458,13 +468,9 @@ class Scene:
         return line if len(line) <= 4096 else None
 
     def capture(self, offset, size=PICTURE_SIZES[0].dimensions):
-        if not 0 <= offset <= MAX_OFFSET:
-            raise ValueError("Choose an offset from 0 to 1,200 seconds")
         return [
             *self.arguments(capture=True),
-            "--at",
-            str(offset),
-            "--from-launch",
+            *flight_start(offset),
             "--size",
             size,
             "--stats",

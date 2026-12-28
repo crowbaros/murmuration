@@ -247,6 +247,84 @@ class Destination:
         return size.dimensions if self.target or self.review else size.preview
 
 
+class WatchFromDialog(Adw.Dialog):
+    """Choose a paused starting frame for one visit."""
+
+    def __init__(self, scene, player, time, start):
+        super().__init__(
+            title="Watch from", content_width=388, width_request=320, height_request=240
+        )
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(
+            Adw.HeaderBar(
+                title_widget=Adw.WindowTitle(title="Watch from", subtitle="Press Space to play")
+            )
+        )
+        controls = column(8)
+        controls.add_css_class("capture-controls")
+        controls.set_margin_start(14)
+        controls.set_margin_end(14)
+        controls.set_margin_top(4)
+        controls.set_margin_bottom(4)
+        self.offset = FlightTime(0, scene.rate)
+        self.offset.set_text(time)
+        self.front, self.away = export_weather(scene, player)
+        if scene.weather == "Persistent":
+            self.front.set_subtitle("This visit only")
+            hint = "Choose weather for this visit without changing your saved weather"
+            self.front.set_tooltip_text(hint)
+            self.front.update_property([Gtk.AccessibleProperty.DESCRIPTION], [hint])
+        group(controls, "", self.offset, self.front, self.away)
+        toolbar.set_content(
+            Gtk.ScrolledWindow(
+                child=controls,
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+                propagate_natural_height=True,
+            )
+        )
+        footer = column(8)
+        footer.set_margin_top(6)
+        footer.set_margin_start(14)
+        footer.set_margin_end(14)
+        footer.set_margin_bottom(10)
+        self.hint = Gtk.Label(xalign=0, wrap=True, margin_start=6, margin_end=6)
+        footer.append(self.hint)
+        actions = Gtk.Box(spacing=10, homogeneous=True)
+        dialog = self.weak_ref()
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda *_: dialog().close())
+        actions.append(cancel)
+        self.begin = Gtk.Button(label="Open paused", css_classes=["suggested-action"])
+        actions.append(self.begin)
+        footer.append(actions)
+        toolbar.add_bottom_bar(footer)
+        self.set_child(toolbar)
+        self.set_default_widget(self.begin)
+        self.set_focus(self.offset)
+        self.offset.select_region(0, -1)
+        self.offset.connect("changed", weak_callback(self.check_time))
+        self.check_time(self.offset)
+
+        def launch(*_):
+            current = dialog()
+            offset = current.offset.seconds
+            if offset is None:
+                return
+            visit = replace(
+                scene, weather=choice(current.front), weather_minute=current.away.selected
+            )
+            current.close()
+            start(visit, offset)
+
+        self.begin.connect("clicked", launch)
+
+    def check_time(self, row):
+        self.hint.set_text(row.validate())
+        valid = row.seconds is not None
+        self.begin.set_sensitive(valid)
+        self.hint.set_css_classes(["caption", "dim-label" if valid else "error"])
+
+
 class ComfortDialog(Adw.Dialog):
     """Show what a new window would start with before writing anything."""
 
@@ -819,6 +897,7 @@ class Studio(Adw.ApplicationWindow):
             durations.append_item(item)
         menu = Gio.Menu()
         menu.append_submenu("Set a timer", durations)
+        menu.append("Watch from…", "win.watch-from")
         preview = Gio.Menu()
         preview.append("Play for 15 seconds", "win.idle")
         preview.append("Stop on mouse movement", "win.motion-wake")
@@ -835,7 +914,7 @@ class Studio(Adw.ApplicationWindow):
             child=play,
             menu_model=menu,
             direction=Gtk.ArrowType.UP,
-            dropdown_tooltip="Set a timer or preview idle playback",
+            dropdown_tooltip="Choose a start time, set a timer or preview idle playback",
             action_name="win.watch",
             css_classes=["suggested-action", "watch"],
             tooltip_text="Watch (Ctrl+Enter) · F12 returns with a still",
@@ -884,6 +963,7 @@ class Studio(Adw.ApplicationWindow):
         self.add_action_key("explore", "<Control>e", self.explore)
         self.add_action_key("spectacles", "<Control>k", self.edit_spectacles)
         self.add_action_key("watch", "<Control>Return", self.watch)
+        self.add_action_key("watch-from", "<Control>t", self.watch_from)
         self.add_action_key("idle", "<Control>i", lambda: self.watch(idle=True))
         self.add_action_key("save", "<Control>s", self.save)
         self.add_action_key("record", "<Control>r", self.record)
@@ -1326,9 +1406,24 @@ class Studio(Adw.ApplicationWindow):
             quality=choice(self.quality),
         )
 
-    def watch(self, *, idle=False):
-        state = Path(GLib.get_user_state_dir()) / "murmuration"
+    def watch_from(self, start_text=None):
         scene = self.scene()
+        mark = start_text if start_text is not None else capture_text(self.still_time(scene))
+        WatchFromDialog(scene, self.options.player, mark, weak_callback(self.open_paused)).present(
+            self
+        )
+
+    def open_paused(self, scene, offset):
+        try:
+            self.start_visit(scene, offset=offset)
+        except ValueError as error:
+            self.message("Check the scene", str(error))
+
+    def watch(self, *, idle=False):
+        self.start_visit(self.scene(), idle=idle)
+
+    def start_visit(self, scene, *, idle=False, offset=None):
+        state = Path(GLib.get_user_state_dir()) / "murmuration"
         if scene.display in MULTI_OUTPUT and self.show_on:
             screens = connected(self.get_display().get_monitors())
             if not any(s.connector in self.show_on for s in screens):
@@ -1342,7 +1437,7 @@ class Studio(Adw.ApplicationWindow):
                 state, wake_on_motion=self.motion_wake.get_state().get_boolean()
             )
         else:
-            args = scene.watch(state)
+            args = scene.watch(state, offset=offset)
             if minutes := self.timer.get_state().get_int32():
                 args.extend(["--stop-after", str(60 * minutes)])
         self.launch(args, sky_input=scene.sky_input())
@@ -1802,7 +1897,7 @@ class Studio(Adw.ApplicationWindow):
                 progress.force_close()
                 self.set_visible(False)
                 self.unrealize()
-            elif job[1]:
+            elif job[0] == "watch" or job[1]:
                 self.capture_progress(data)
         self.read_status(stream, job)
 
@@ -1895,7 +1990,10 @@ class Studio(Adw.ApplicationWindow):
                 if not capture:
                     self.apply_opening(opening)
                     if edit is not None:
-                        self.save(*edit)
+                        if edit[0] == "watch":
+                            self.watch_from(edit[1])
+                        else:
+                            self.save(*edit)
                     return
                 capture.output.write_bytes(data)
             if capture:
@@ -1925,16 +2023,18 @@ def parse_options(argv=None):
     parser.add_argument("--player", default="fjord", help="native player executable")
     parser.add_argument("--pack", type=Path, help="override Fjord.pack beside the player")
     editor = parser.add_mutually_exclusive_group()
-    for kind in ("still", "clip"):
+    editors = {"still": "Save still", "clip": "Record clip", "watch": "Watch from"}
+    for kind, title in editors.items():
         editor.add_argument(
             f"--{kind}-at",
             metavar="TIME",
-            help=f"open the {kind} editor at seconds, m:ss or m:ss:ff",
+            help=f"open {title} at seconds, m:ss or m:ss:ff",
         )
     parser.add_argument("scene", nargs="?", help="open a local scene without starting playback")
     options = parser.parse_args(argv)
     options.edit = None
-    for kind, text in (("still", options.still_at), ("clip", options.clip_at)):
+    for kind in editors:
+        text = getattr(options, f"{kind}_at")
         if text is not None:
             if options.scene is None:
                 parser.error(f"--{kind}-at requires a local scene")

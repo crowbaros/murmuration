@@ -28,6 +28,42 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_watch_from_a_mark_uses_the_flight_clock_and_keeps_local_controls(self):
+        scene = Scene(
+            light="Last light",
+            weather="Cycle",
+            weather_minute=240,
+            speed=37,
+            display="Mirror",
+            show_on=("panel",),
+            fixed=True,
+            framing=Framing(160, 60, 70),
+            dim=True,
+            highlights=61,
+            soft_light=True,
+            audio=True,
+            mix=(80, 35, 0),
+        )
+        base = scene.watch("private")
+        self.assertNotIn("--from-launch", base)
+        self.assertNotIn("--paused", base)
+        for paused in (False, True):
+            for mark in (0, 271 / 30, 1060.3, 1200):
+                args = replace(scene, paused=paused).watch("private", offset=mark)
+                self.assertEqual(args.count("--paused"), 1)
+                self.assertEqual(args.count("--from-launch"), 1)
+                self.assertEqual(float(value(args, "--at")), mark)
+                self.assertEqual(value(args, "--weather-minute"), "240")
+                self.assertNotIn("private", args)
+                self.assertCountEqual(args, base + ["--paused", "--from-launch", "--at", str(mark)])
+        for mark in (-0.1, float("nan"), float("inf"), 1200.01):
+            with self.assertRaisesRegex(ValueError, "offset"):
+                scene.watch("private", offset=mark)
+        with self.assertRaisesRegex(ValueError, "weather"):
+            Scene(weather="Persistent").watch("private", offset=10)
+        self.assertNotIn("--at", scene.idle_preview("private", wake_on_motion=True))
+        self.assertEqual(scene.watch("private"), base)
+
     def test_only_the_camera_and_shape_can_change_on_a_held_shot(self):
         source = Scene(light="Last light", weather="Changing", speed=25, audio=True, paused=True)
         fixed = replace(source, fixed=True, framing=Framing(160, 60, 70))

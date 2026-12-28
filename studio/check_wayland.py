@@ -597,7 +597,7 @@ def shortcut_controls(app, studio, options, until):
             assert any(shot.title in row for row in text), f"Missing {shot.title} in F1"
         assert "The Passage · skipped" in text and "The Stillness" in text
         assert guide.pages.get_visible_child_name() == "Studio"
-        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I", "Ctrl+,"} <= set(
+        assert {"1 / 0", "Arrows", "Shift + arrows", "Ctrl+I", "Ctrl+,", "Ctrl+T"} <= set(
             labels(guide.pages.get_visible_child())
         )
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
@@ -1753,7 +1753,7 @@ def time_entry_resize(app, studio, options, until):
     until(lambda: window.is_active() and window.get_width() > 0)
     try:
         resize(window, until, 908, 714)
-        for action in (window.save, window.record):
+        for action in (window.save, window.record, window.watch_from):
             action()
             dialog = window.get_visible_dialog()
             entry = dialog.offset
@@ -1769,8 +1769,149 @@ def time_entry_resize(app, studio, options, until):
                 assert (text.props.selection_bound, text.get_position()) == (anchor, cursor)
             dialog.close()
             until(lambda: window.get_visible_dialog() is None)
-        print("Both ends of a time selection survive a resize in still and clip editors")
+        print("Both ends of a time selection survive a resize in all three editors")
     finally:
+        window.destroy()
+
+
+def watch_from_controls(app, studio, options, until, real):
+    from openings import WEATHER
+
+    settings = SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    window = studio["Studio"](app, settings)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+
+    def keys(*actions):
+        proc = subprocess.Popen(["wtype", "-s", "160", "-d", "60", *actions])
+        until(lambda: proc.poll() is not None, 5)
+        assert proc.returncode == 0
+
+    def labels(widget):
+        if isinstance(widget, studio["Gtk"].Label) and widget.get_mapped():
+            yield widget
+        child = widget.get_first_child()
+        while child:
+            yield from labels(child)
+            child = child.get_next_sibling()
+
+    def editor():
+        keys("-M", "ctrl", "-k", "t", "-m", "ctrl")
+        dialog = window.get_visible_dialog()
+        assert isinstance(dialog, studio["WatchFromDialog"])
+        until(lambda: dialog.begin.get_width() > 0 and dialog.offset.get_delegate().is_focus(), 4)
+        assert dialog.offset.get_selection_bounds() == (0, len(dialog.offset.get_text()))
+        assert window.process is None
+        return dialog
+
+    try:
+        original = window.scene()
+        resize(window, until, 320, 360)
+        dialog = editor()
+        assert studio["choice"](dialog.front) == "Clearing" and not dialog.away.get_visible()
+        front = next(label for label in labels(dialog.front) if label.get_text() == "Clearing")
+        assert not front.get_layout().is_ellipsized(), "The weather name is clipped"
+        dialog.offset.set_text("20:00:01")
+        assert not dialog.begin.get_sensitive() and dialog.offset.has_css_class("error")
+        keys("-k", "Return", "-k", "Escape")
+        until(lambda: window.get_visible_dialog() is None)
+        assert window.scene() == original and not window.busy()
+        refs = [w.weak_ref() for w in (dialog, dialog.offset, dialog.away, dialog.front)]
+        del front, dialog
+        until(lambda: all(ref() is None for ref in refs), 4)
+
+        opening = WEATHER[2]
+        window.apply_opening(opening.scene, opening)
+        window.set_speed(37)
+        window.fixed.set_active(True)
+        window.timer.activate(studio["GLib"].Variant.new_int32(5))
+        source = window.scene()
+        dialog = editor()
+        assert dialog.offset.seconds == opening.second and dialog.away.selected == 240
+        dialog.offset.set_text("0:09:00")
+        keys("-k", "Up")
+        assert dialog.offset.get_text() == "0:09:01"
+        dialog.away.emit("activated")
+        guide = window.get_visible_dialog()
+        until(lambda: guide.query is None and guide.history.samples, 5)
+        guide.picks["Rain"].emit("clicked")
+        guide.apply.emit("clicked")
+        until(lambda: window.get_visible_dialog() is dialog)
+        assert dialog.away.selected == 150 and window.away.selected == 240
+        assert dialog.offset.grab_focus()
+        with patch.object(window, "launch") as launch:
+            keys("-k", "Return")
+            until(lambda: not window.get_visible_dialog())
+            expected = replace(source, weather_minute=150).watch("unused", offset=271 / 30)
+            launch.assert_called_once_with([*expected, "--stop-after", "300"], sky_input=None)
+        assert window.scene() == source and window.opening is opening
+        print("Ctrl+T changes one visit's time and weather while keeping the camera and timer")
+
+        state = Path(studio["GLib"].get_user_state_dir()) / "murmuration"
+        assert not state.exists()
+        resize(window, until, 908, 714)
+        window.display_mode.set_selected(3)
+        source = window.scene()
+        assert source.display == "Mirror" and not source.paused
+        window.watch_from("20:00")
+        keys("-k", "Return")
+
+        def advancing():
+            progress = window.progress
+            bar = progress and progress.get_extra_child()
+            return isinstance(bar, studio["Gtk"].ProgressBar) and 0 < bar.get_fraction() < 1
+
+        until(advancing, 30)
+        player = window.process
+        assert (
+            window.get_visible()
+            and "Flying to the start" in window.progress.get_extra_child().get_text()
+        )
+        keys("-k", "Escape")
+        until(lambda: window.process is None and not window.get_visible_dialog(), 5)
+        assert player.get_identifier() is None and window.cancelled
+        assert window.scene() == source and not state.exists() and not panorama()
+        print("Escape during steering cancels the player before either screen opens")
+
+        if real.player:
+            from scene import command
+            from snapshots import decode
+
+            with TemporaryDirectory() as folder:
+                still = Path(folder) / "Turn.png"
+                subprocess.run(
+                    command(real.player, real.pack, source.still(still, 271 / 30)),
+                    check=True,
+                    capture_output=True,
+                    timeout=90,
+                )
+                expected = decode(still.read_bytes())
+            window.watch_from("0:09:01")
+            keys("-k", "Return")
+            until(lambda: not window.get_visible() and panorama(), 40)
+            subprocess.run(["swaymsg", "-q", "focus output HEADLESS-1"], check=True, timeout=4)
+
+            def picture():
+                frame = subprocess.check_output(
+                    ["grim", "-t", "ppm", "-o", "HEADLESS-1", "-"], timeout=5
+                )
+                return frame.split(b"\n", 3)[-1]
+
+            until(lambda: any(picture()), 5)
+            assert picture() == expected
+            keys("-k", "F12")
+            until(lambda: window.process is None and window.get_visible_dialog(), 10)
+            review = window.get_visible_dialog()
+            until(review.save.get_sensitive, 5)
+            assert decode(os.pread(review.picture.fileno(), 16 << 20, 0)) == expected
+            review.discard.emit("clicked")
+            until(lambda: not window.get_visible_dialog(), 4)
+            assert window.scene() == source and window.opening is opening and not state.exists()
+            print("Open paused and F12 reproduce frame 271 from shore at 37% speed")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
         window.destroy()
 
 
@@ -1832,7 +1973,15 @@ def timer_controls(window, studio, until):
         timer.activate(choices[0])
     print("Watch timer applies only to playback and starts with no limit")
 
-    preview = button.get_menu_model().get_item_link(1, "section")
+    with patch.object(window, "launch") as start:
+        choose_item("Down")
+        until(lambda: isinstance(window.get_visible_dialog(), studio["WatchFromDialog"]), 4)
+        until(window.get_visible_dialog().get_mapped, 4)
+        keys = subprocess.Popen(["wtype", "-s", "160", "-k", "Escape"])
+        until(lambda: keys.poll() is not None and not window.get_visible_dialog(), 4)
+        assert keys.returncode == 0 and window.scene() == original
+        start.assert_not_called()
+    preview = button.get_menu_model().get_item_link(2, "section")
     assert [
         preview.get_item_attribute_value(i, "action", None).get_string()
         for i in range(preview.get_n_items())
@@ -1846,7 +1995,7 @@ def timer_controls(window, studio, until):
     with patch.object(window, "launch") as start:
         for wake in (True, False):
             start.reset_mock()
-            choose_item("Down")
+            choose_item("Down", "Down")
             start.assert_called_once()
             args = start.call_args.args[0]
             assert args == chosen.idle_preview(
@@ -1858,7 +2007,7 @@ def timer_controls(window, studio, until):
             args = start.call_args.args[0]
             assert "--idle" not in args and "--ignore-pointer-motion" not in args
             assert "--paused" in args and "--audio" in args and args[-1] == "3600"
-            choose_item("Down", "Down")
+            choose_item("Down", "Down", "Down")
             assert motion.get_state().get_boolean() != wake
     timer.activate(choices[0])
     keys = subprocess.Popen(["wtype", "-s", "160", "-M", "ctrl", "-k", "i", "-m", "ctrl"])
@@ -1881,10 +2030,13 @@ def opening_controls(app, studio, real, root, until):
         return studio["parse_options"](list(args)).edit
 
     assert parse("opening.json") is None
-    for kind, text in (("still", "0"), ("clip", "20:00"), ("still", "17:40:09")):
+    for kind, text in (("still", "0"), ("clip", "20:00"), ("watch", "17:40:09")):
         assert parse("opening.json", f"--{kind}-at", text) == (kind, text)
     for invalid in (
         ("--still-at", "1"),
+        ("--watch-at", "1"),
+        ("opening.json", "--watch-at", "0:09:30"),
+        ("opening.json", "--watch-at", "1", "--clip-at", "2"),
         ("opening.json", "--still-at", "20:00:01"),
         ("opening.json", "--clip-at", "-2"),
         ("opening.json", "--clip-at", "1", "--still-at", "2"),
@@ -1907,27 +2059,38 @@ def opening_controls(app, studio, real, root, until):
     path.write_bytes(data)
     try:
         with patch.object(window, "launch", wraps=window.launch) as launch:
-            for kind, text in (("still", "17:40:09"), ("clip", "0:00:01"), ("still", "0")):
+            requests = (
+                ("still", "17:40:09"),
+                ("clip", "0:00:01"),
+                ("still", "0"),
+                ("watch", "17:40:09"),
+            )
+            for kind, text in requests:
                 edit = parse(str(path), f"--{kind}-at", text)
                 assert window.open_file(path, edit=edit)
                 until(lambda: not window.busy())
                 dialog = window.get_visible_dialog()
                 until(lambda dialog=dialog: dialog.get_width() > 0)
-                assert isinstance(dialog, studio["CaptureDialog"])
                 assert dialog.offset.get_text() == text and dialog.offset.seconds == capture_time(
                     text
                 )
-                assert dialog.fixed and dialog.framing == source.framing
-                assert dialog.get_title() == (
-                    "Save a still" if kind == "still" else "Record a clip"
-                )
-                assert window.scene() == source and dialog.save.get_sensitive()
+                if kind == "watch":
+                    assert isinstance(dialog, studio["WatchFromDialog"])
+                    assert dialog.get_title() == "Watch from" and dialog.begin.get_sensitive()
+                else:
+                    assert isinstance(dialog, studio["CaptureDialog"])
+                    assert dialog.fixed and dialog.framing == source.framing
+                    assert dialog.get_title() == (
+                        "Save a still" if kind == "still" else "Record a clip"
+                    )
+                    assert dialog.save.get_sensitive()
+                assert window.scene() == source
                 dialog.close()
                 until(lambda: not window.get_visible_dialog())
-            assert [c.args[0][0] for c in launch.call_args_list] == ["scene"] * 3
+            assert [c.args[0][0] for c in launch.call_args_list] == ["scene"] * len(requests)
         invalid = root / "Invalid opening.json"
         invalid.write_bytes(b"{}")
-        assert window.open_file(invalid, edit=("clip", "4"))
+        assert window.open_file(invalid, edit=("watch", "4"))
         until(lambda: not window.busy())
         error = window.get_visible_dialog()
         assert error.get_heading() == "Could not open scene"
@@ -3279,6 +3442,11 @@ elif sys.argv[1] == 'watch' and os.getenv('RETURN_PICTURE'):
         sys.stdout.buffer.write(image)
         sys.exit(1)
     sys.stdout.buffer.write({'valid': image, 'truncated': image[:24], 'bad': b'broken'}[mode])
+elif '--paused' in sys.argv and '--from-launch' in sys.argv:
+    print("lead=0 total=72000\nlea", file=sys.stderr, end="", flush=True)
+    time.sleep(0.04)
+    print("d=720 total=72000", file=sys.stderr, flush=True)
+    time.sleep(12)
 elif '--paused' in sys.argv:
     print("initializing", file=sys.stderr, flush=True)
     time.sleep(4)
@@ -3315,6 +3483,7 @@ time.sleep(0.3)
         release_controls(window, until)
         timer_controls(window, studio, until)
         time_entry_resize(app, studio, options, until)
+        watch_from_controls(app, studio, options, until, real)
         comfort_controls(app, studio, options, root, until)
         opening_controls(app, studio, real, root, until)
         shortcut_controls(app, studio, options, until)

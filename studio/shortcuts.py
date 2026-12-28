@@ -17,6 +17,7 @@ STUDIO = (
             ("Ctrl+K", "Filter spectacles"),
             ("Ctrl+F", "Frame a fixed view"),
             ("Ctrl+Enter", "Watch"),
+            ("Ctrl+T", "Watch from a time"),
             ("Ctrl+I", "Preview idle playback"),
         ),
     ),
@@ -127,11 +128,11 @@ class Page(Gtk.Grid):
     def __init__(self):
         super().__init__(
             column_spacing=12,
-            row_spacing=7,
+            row_spacing=5,
             margin_start=18,
             margin_end=18,
-            margin_top=14,
-            margin_bottom=18,
+            margin_top=12,
+            margin_bottom=12,
             valign=Gtk.Align.START,
         )
         self.row = 0
@@ -186,6 +187,7 @@ class ShortcutDialog(Adw.Dialog):
         self.page("Studio").sections(STUDIO)
         self.page("Flight").sections(FLIGHT)
         cues = self.page("Cues")
+        cues.set_row_spacing(7)
         cues.heading("Spectacles")
         cues.note(
             "Call these up while watching. Gentle and None hide spectacles. Your filter still applies."
