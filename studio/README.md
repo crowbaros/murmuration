@@ -220,7 +220,7 @@ Choose **Play clip** and then **Save As…** to keep a recording and return to t
 
 The time menu appears for a [replayable start](../studies/fjord/native/README.md#return-the-time-with-a-picture) through 20:00. Choose light and weather or a directed spectacle with chosen weather. Pause before taking the picture. For a zoom, use **C** to switch to a fixed, unframed view first. **Home** clears a temporary zoom. You can change cameras, dim the light, adjust speed and step in either direction while paused. The time must fall on a whole frame or millisecond.
 
-After a short interruption, the whole scene can take a few pictures to catch up. If you pause during that time, Studio uses the flight you see. A longer interruption can cost the flock some steering steps. If that happens, F12 keeps the picture alone.
+After an interruption the whole scene catches up by up to one world second. A longer wait acts like a pause for the rest of the gap. If you press **Space** during recovery, Studio uses the flight you see. The Watch timer keeps running. If the flock loses any steering steps, F12 keeps the picture alone.
 
 You also get just the picture while the birds are playing, after a seek, after calling a different spectacle or after changing Gentle or Natural. The same applies to Persistent weather, the live clock and private sky positions.
 

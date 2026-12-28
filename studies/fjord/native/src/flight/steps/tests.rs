@@ -223,7 +223,7 @@ fn moving(flock: &str) -> Options {
 #[test]
 fn a_brief_stall_keeps_the_original_flight_and_the_last_second() {
     let world = World::from_tracks(&vec![0; 246348]).unwrap();
-    for pause_during_recovery in [false, true] {
+    for (gap, pause_during_recovery) in [(250, false), (250, true), (674, false), (750, true)] {
         let opts = moving("16");
         let mut visit = Flight::new(&opts, &world, 8192).unwrap();
         let at = |v: &Flight, ms, pausing| {
@@ -244,32 +244,42 @@ fn a_brief_stall_keeps_the_original_flight_and_the_last_second() {
         .unwrap();
         film.scene(&world, &film.shot.clone()).unwrap();
         let mut previous = visit.shot.time;
-        // No redraws for a quarter of a second. Leave the original clock
-        // running so we can check that the delay is actually recovered.
-        for ms in (0..=1300).step_by(20).chain((1550..=1790).step_by(20)) {
+        // Stop redraws, leaving the clock running so we can check the
+        // delay is recovered and the original poses survive a rewind.
+        let resume = 1300 + gap;
+        let end = 2190;
+        for ms in (0..=1300)
+            .step_by(20)
+            .chain((resume..end).step_by(20))
+            .chain([end])
+        {
             let picture = at(&visit, ms, false);
             let tick = visit.steering_tick();
             visit.scene(&world, &picture).unwrap();
             assert!(visit.steering_tick() - tick <= u64::from(MAX_STEPS));
             assert!(picture.time > previous || ms == 0);
             previous = picture.time;
-            if ms <= 1300 || ms == 1790 {
+            if ms <= 1300 || ms == end {
                 assert_eq!(picture.time, visit.shot.moment + ms as f64 / 1000.);
             }
-            if ms == 1550 && pause_during_recovery {
+            if ms == resume && pause_during_recovery {
                 break;
             }
         }
         let press = at(
             &visit,
-            if pause_during_recovery { 1551 } else { 1791 },
+            if pause_during_recovery {
+                resume + 1
+            } else {
+                end + 1
+            },
             true,
         );
         assert!(visit.pause_on_frame(&world, press.time).unwrap());
         let stop = visit.snapshot_mark().expect("a short stall lost the mark");
         assert!(visit.shot.time >= previous);
         if !pause_during_recovery {
-            assert_eq!(stop.mark.seconds, 1.8);
+            assert_eq!(stop.mark.seconds, 2.2);
         }
         for _ in 0..PAUSED_BACK_FRAMES {
             assert!(visit.control(&world, ',').unwrap());
@@ -287,6 +297,42 @@ fn a_brief_stall_keeps_the_original_flight_and_the_last_second() {
             assert!(visit.instances() == film.instances());
         }
         assert_eq!(visit.snapshot_mark().unwrap().mark, stop.mark);
+    }
+}
+
+#[test]
+fn a_late_callback_keeps_the_bank_even_across_a_long_absence() {
+    use std::time::Duration;
+
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    for (gap_ms, expected_ms) in [(674, 674), (750, 750), (300_000, 1000)] {
+        let mut visit = Flight::new(&moving("16"), &world, 8192).unwrap();
+        let resumed = visit.start + Duration::from_millis(gap_ms);
+        for frame in 0..=30 {
+            let now = resumed + Duration::from_millis(frame * 20);
+            let elapsed = visit.redraw_elapsed(now);
+            let picture = visit.picture([1280, 720], elapsed);
+            let tick = visit.steering_tick();
+            visit.scene(&world, &picture).unwrap();
+            assert!(visit.steering_tick() - tick <= u64::from(MAX_STEPS));
+            assert!(
+                visit.mark_origin.is_some(),
+                "lost the bank after {gap_ms} ms"
+            );
+            if frame == 30 {
+                assert_eq!(
+                    picture.time,
+                    visit.shot.moment + (expected_ms + 600) as f64 / 1000.
+                );
+                assert!(visit.pause_on_frame(&world, picture.time).unwrap());
+            }
+        }
+        let paused = visit.snapshot_mark().unwrap().mark;
+        for _ in 0..PAUSED_BACK_FRAMES {
+            assert!(visit.control(&world, ',').unwrap());
+        }
+        let earlier = visit.snapshot_mark().unwrap().mark;
+        assert_eq!(earlier, Mark::stepped(paused.seconds, -30).unwrap());
     }
 }
 
@@ -317,8 +363,9 @@ fn catching_up_on_the_fastest_air_leaves_room_for_the_pause() {
     let mut visit = Flight::new(&opts, &world, 8192).unwrap();
     assert!(visit.control(&world, ' ').unwrap());
     let first = visit.steering_tick();
-    let now = visit.start + std::time::Duration::from_millis(750);
-    let picture = visit.picture([1280, 720], visit.elapsed_at(now, false));
+    let now = visit.start + std::time::Duration::from_millis(4750);
+    let elapsed = visit.redraw_elapsed(now);
+    let picture = visit.picture([1280, 720], elapsed);
     visit.scene(&world, &picture).unwrap();
     let drawn = visit.steering_tick();
     assert!((7..=8).contains(&(drawn - first)));
@@ -336,16 +383,14 @@ fn only_a_recent_replayable_bank_limits_the_live_clock() {
         (16, false, 250),
         (0, true, 250),
         (16, true, 125),
-        (16, true, 501),
+        (16, false, 501),
+        (0, true, 300_000),
     ] {
         opts.flock = flock;
         opts.snapshot_mark = marked;
-        let visit = Flight::new(&opts, &world, 8192).unwrap();
+        let mut visit = Flight::new(&opts, &world, 8192).unwrap();
         let gap = std::time::Duration::from_millis(delay);
-        assert_eq!(
-            visit.elapsed_at(visit.start + gap, false),
-            gap.as_secs_f64()
-        );
+        assert_eq!(visit.redraw_elapsed(visit.start + gap), gap.as_secs_f64());
     }
 }
 

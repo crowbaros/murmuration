@@ -538,7 +538,7 @@ After writing the PNG the player can write one line on standard error. The mark 
 snapshot={"mark":"0:09:02","fixed":false,"framing":null,"dim":false,"speed":100}
 ```
 
-During a brief interruption a replayable flock can fall behind by up to half a world second. The camera, light and flock catch up together across redraws. Longer gaps keep the usual limit of eight steering steps and can break the replay. Idle flight has no time marks and keeps its usual clock.
+After an interruption the camera, light and replayable flock catch up together across redraws. The player recovers up to one world second, taking at most eight steering steps per redraw. A longer wait acts like a pause for the remaining time. This leaves the visit timer, persistent weather and idle flight on their usual clocks.
 
 With this option, press **Space** in motion to draw the next whole 30 fps frame on the flight clock. Give the frame time to appear before pressing **F12**. Tap `,` to return as far as the most recent start or one world second, whichever comes first. Press **Space** again to fly on. The launcher can check for `pause_after_playback` in `--studio-info`.
 

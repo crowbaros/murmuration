@@ -842,7 +842,7 @@ impl Player {
         if let Some(season) = &mut self.season {
             self.flight.weather = Some(season.sample());
         }
-        let elapsed = self.flight.elapsed();
+        let elapsed = self.flight.redraw_elapsed(Instant::now());
         let mut picture = self.flight.picture(wall.size, elapsed);
         picture.portrait_area = wall.portrait_area();
         let (plan, scene) =

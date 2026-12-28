@@ -6,9 +6,27 @@ use crate::{
     options::{MAX_LEAD_SECONDS, PAUSED_STEP_FPS},
 };
 use fjord::flock::{HZ, MAX_STEPS};
-use std::collections::VecDeque;
+use std::{
+    collections::VecDeque,
+    time::{Duration, Instant},
+};
 
 impl super::Flight {
+    /// A replayable visit can catch up one world second. A longer absence
+    /// acts like a pause for the excess. Move only the flight's anchor,
+    /// never a dismissal deadline or an idle or persistent weather clock.
+    pub fn redraw_elapsed(&mut self, now: Instant) -> f64 {
+        if !self.paused
+            && let Some((last, _)) = self.rewind.as_ref().and_then(|r| r.last_picture)
+        {
+            let limit = (last - self.shot.time + 1.) / self.speed().rate();
+            if (now - self.start).as_secs_f64() > limit {
+                self.start = now - Duration::from_secs_f64(limit.max(0.));
+            }
+        }
+        self.elapsed_at(now, false)
+    }
+
     // A movie advances the bank at each exposure without moving the
     // editor's time. Keep just the first pose, including interpolation
     // and roll, so the next camera starts on that same clock.
@@ -50,8 +68,8 @@ impl Rewind {
         self.last_picture = None;
     }
 
-    /// Give a short interruption several redraws to catch up. Keep the
-    /// original clock running and advance the entire picture together.
+    /// Advance the entire picture together. Space can reach us before the
+    /// next redraw, so use this same bound for both sampling paths.
     pub(super) fn playback(&self, elapsed: f64, start: f64, rate: f64, pausing: bool) -> f64 {
         let Some((last, air)) = self.last_picture else {
             return elapsed;
@@ -68,11 +86,9 @@ impl Rewind {
             advance -= step;
         }
         let gap = start + elapsed * rate - last;
-        if gap > advance && gap <= 0.5 {
+        if gap > advance {
             ((last - start + advance) / rate).max(0.)
         } else {
-            // Don't accumulate unbounded work after a suspension or hold
-            // back the normal clock once the target is in reach.
             elapsed
         }
     }
