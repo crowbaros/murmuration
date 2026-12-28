@@ -738,7 +738,7 @@ Try the same last light three times. Watch [the three visits](evidence/flight/20
 ./fjord still --replay Return.json --locked --from-launch --at 3 --output Return.png
 ```
 
-`cycle` starts a fresh weather history, advancing it by **0–720 whole minutes** before launch. Keep the light and flight time independent of the absence. The weather then follows the flight through speed changes, pauses and seeks. Choosing a different cue keeps the current weather. Each replay starts at the chosen minute. Other seeds have different histories and some stay dry.
+`cycle` starts a fresh weather history, advancing it by **0–720 whole minutes** before launch. Keep the light and flight time independent of the absence. The weather then follows the flight through speed changes, pauses and seeks. Choosing a different cue or camera keeps the current weather. Pause during The Stillness and press **N** to switch off spectacles. The rain and runoff stay at the same point in the storm. Each replay starts at the chosen minute. Other seeds have different histories and some stay dry.
 
 Only this weather choice uses `weather_minute` in a version 2 scene and includes the [cycle](src/cycle.rs) and [weather](src/weather.rs) code in its flight digest. It cannot be combined with `--state`. The saved scene contains no checkpoint or timestamp from a previous visit.
 

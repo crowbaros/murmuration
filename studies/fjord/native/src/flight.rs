@@ -270,7 +270,7 @@ impl Flight {
 
     pub fn control(&mut self, world: &World, key: char) -> Result<bool> {
         if key != '.' {
-            return Ok(self.handle(key));
+            return self.direct(key, epoch);
         }
         if !self.paused {
             return Ok(false);
@@ -296,8 +296,19 @@ impl Flight {
         Ok(true)
     }
 
+    #[cfg(test)]
     pub fn handle(&mut self, key: char) -> bool {
+        self.direct(key, epoch).unwrap()
+    }
+
+    fn direct(&mut self, key: char, clock: impl FnOnce() -> f64) -> Result<bool> {
+        let jump = key == '0' || self.schedule.cues.contains_key(&key);
+        let redirect = jump || matches!(key, 'n' | 'm' | 'c');
         let old_time = self.time(self.elapsed());
+        let before = (redirect && self.cycle.is_some()).then(|| Shot {
+            time: old_time,
+            ..self.shot.clone()
+        });
         match key {
             ' ' => {
                 self.anchor();
@@ -313,7 +324,7 @@ impl Flight {
                     .speed
                     .step(key == '↑', self.speed_limit, self.shot.reduced);
                 if changed == self.speed {
-                    return false;
+                    return Ok(false);
                 }
                 self.anchor();
                 self.speed = changed;
@@ -327,16 +338,16 @@ impl Flight {
             'd' => self.shot.dim = !self.shot.dim,
             '0' => {
                 self.shot.cue = None;
-                self.shot.time = automatic_clock(epoch(), self.shot.reduced && !self.calendar);
+                self.shot.time = automatic_clock(clock(), self.shot.reduced && !self.calendar);
                 self.start = Instant::now();
                 self.paused = false;
             }
             _ => {
                 let Some(cue) = self.schedule.cues.get(&key) else {
-                    return false;
+                    return Ok(false);
                 };
                 if crate::world::Spectacle::excluded(cue, &self.shot.exclude) {
-                    return false;
+                    return Ok(false);
                 }
                 self.shot.cue = Some(cue.clone());
                 self.shot.moment = *self.schedule.light.get(cue).unwrap_or(&691.);
@@ -345,10 +356,17 @@ impl Flight {
                 self.paused = false;
             }
         }
-        if (key == '0' || self.schedule.cues.contains_key(&key))
-            && let Some(world) = &mut self.cycle
-        {
-            world.shift_cycle(self.shot.time - old_time);
+        if let (Some(before), Some(world)) = (before, &mut self.cycle) {
+            // A change of direction can enter or leave The Stillness. Compare
+            // the two directions at the instant of the key, before the new
+            // shot starts moving. Only a deliberate seek moves the front.
+            let after = Shot {
+                time: if jump { self.shot.time } else { old_time },
+                ..self.shot.clone()
+            };
+            let previous = world.scene(&before)?.air_time;
+            let current = world.scene(&after)?.air_time;
+            world.shift_cycle(current - previous);
         }
         if !self.paused {
             self.crop = crate::crop::Crop::default();
@@ -356,13 +374,12 @@ impl Flight {
         if !self.paused || matches!(key, '[' | ']') {
             self.steps = None;
         }
-        if (matches!(key, '[' | ']' | '0' | 'n' | 'm' | 'c')
-            || self.schedule.cues.contains_key(&key))
+        if (redirect || matches!(key, '[' | ']'))
             && let Some(bank) = &mut self.bank
         {
             bank.reanchor();
         }
-        true
+        Ok(true)
     }
 }
 
@@ -1064,6 +1081,55 @@ mod tests {
     }
 
     #[test]
+    fn a_cycle_keeps_the_same_weather_when_the_air_clock_changes() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let options = Options::try_parse_from([
+            "fjord",
+            "watch",
+            "--weather",
+            "cycle",
+            "--weather-minute",
+            "160",
+            "--cue",
+            "still",
+            "--at",
+            "8.1",
+            "--paused",
+            "--flock",
+            "16",
+        ])
+        .unwrap();
+        let mut flight = Flight::new(&options, &world, 8192).unwrap();
+        let sample = |flight: &mut Flight| {
+            let request = flight.picture([1280, 720], 0.);
+            let scene = flight.scene(&world, &request).unwrap();
+            (
+                scene.air_time,
+                scene.common["uLight"][2].clone(),
+                scene.common["uCoast"][0].clone(),
+            )
+        };
+        let (held, rain, runoff) = sample(&mut flight);
+        assert_ne!(held, flight.shot.time);
+        for key in ['c', 'c', 'n', 'n', 'm', 'm', 'g'] {
+            assert!(flight.control(&world, key).unwrap());
+            let (air, new_rain, new_runoff) = sample(&mut flight);
+            assert_eq!(new_rain, rain, "rain after {key}, from {held} to {air}");
+            assert_eq!(new_runoff, runoff, "runoff after {key}");
+        }
+        let mut narrows = options;
+        narrows.cue = Some("narrows".into());
+        narrows.at = 116.;
+        let mut flight = Flight::new(&narrows, &world, 8192).unwrap();
+        let moving = sample(&mut flight);
+        assert!(flight.control(&world, 'c').unwrap());
+        // The camera can slow down here without retiming the air.
+        assert_eq!(sample(&mut flight), moving);
+        assert!(flight.control(&world, 'c').unwrap());
+        assert_eq!(sample(&mut flight), moving);
+    }
+
+    #[test]
     fn a_cycle_can_seek_without_restarting_when_the_light_changes() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
         let options = Options::try_parse_from([
@@ -1114,7 +1180,13 @@ mod tests {
         assert!(flight.handle(key));
         flight.paused = true;
         assert_eq!(light(&mut flight), later);
-        assert!(flight.handle('0'));
+        // Return to the inlet clock during a scheduled Stillness. Sampling
+        // the machine's actual time made this check depend on the programme.
+        assert!(flight.direct('0', || 166_355.).unwrap());
+        assert_ne!(
+            world.scene(&flight.shot).unwrap().air_time,
+            flight.shot.time
+        );
         assert_eq!(light(&mut flight), later);
     }
 
