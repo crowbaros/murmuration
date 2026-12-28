@@ -7,9 +7,20 @@ from pathlib import Path
 
 from long_visit import direction, verify_file
 from render_selections import pins
-from selections import HERE, last_bird, programme
+from selections import GALLERIES, HERE, last_bird, programme
 
 GUIDES = {
+    "ridge": """Above the water · 1:12
+Press C for the moving camera. In The Divide, watch the cloud
+under the peaks. Keep watching as the birds turn over the valley.
+Try 3 then P for the low arch in Dark water, or 4 then P to
+see the bank climb beside the waterfall in White ribbon.
+Press C to hold the same wingbeat from shore.""",
+    "water": """Light on the water · 1:12
+Watch the ripples in Glass inlet. Press C to follow the light
+during the descent. Try 3 for Moon path and 5 for Crosswind.
+Press P for the wing just above its reflection. In Hanging River,
+press C to find the cyan feather beside the waterfall.""",
     "weather": """After rain · 2:24
 Press P to pause nine seconds into the first chapter. W takes the
 same frame through storm and clearing. Try C to fly with the birds.
@@ -135,7 +146,7 @@ tools="$base/Tools/studies/fjord/trial"
 studio="$base/Studio/Studio"
 case "$choice" in
   evening) exec sh "$tools/review_visit" "$base/evening" --studio "$studio" ;;
-  weather|light|last|passage) set -- "--$choice" ;;
+  weather|light|last|passage|water|ridge) set -- "--$choice" ;;
   ten) set -- ;;
 esac
 exec python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio"
@@ -201,7 +212,10 @@ def add_last(sources, folder, player):
 
 def add_selection(key, source, folder, player):
     title, films = programme(
-        light=key == "light", weather=key == "weather", passage=key == "passage"
+        light=key == "light",
+        weather=key == "weather",
+        passage=key == "passage",
+        gallery=key if key in GALLERIES else None,
     )
     (folder / "scenes").mkdir()
     (folder / "pictures").mkdir()
@@ -245,11 +259,12 @@ def add_viewers(output, choices):
     notes = HELP
     for key in choices:
         notes += f"  ./Review {key}\n\n{GUIDES[key]}\n\n"
-    if any(key in choices for key in ("weather", "ten")):
+    if any(key in choices for key in ("weather", "ten", *GALLERIES)):
         notes += (
             "In the short chaptered films, P pauses at the illustration. Press\n"
             "a number to choose a chapter, Page Up or Page Down to move one\n"
-            "chapter and R to restart it.\n"
+            "chapter and R to restart it. L repeats the current chapter. Choose\n"
+            "another chapter to repeat that one. Press L again to play through.\n"
         )
     (output / "Read me.txt").write_text(notes + REQUIREMENTS)
     start = output / "Review"

@@ -183,6 +183,54 @@ class SelectionKit(unittest.TestCase):
             (take / "frames.csv").write_text("local comparison")
         return inputs
 
+    def test_ridge_kit_hands_the_illustrated_view_to_studio_after_a_move(self):
+        from selections import HERE, programme
+
+        source = self.root / "Six turns"
+        (source / "pictures").mkdir(parents=True)
+        (source / "scenes").mkdir()
+        for name in ("LICENSE", "Fjord.json", "Credits.txt"):
+            shutil.copyfile(self.source / name, source / name)
+        examples = HERE / "2026-12-28-ridge" / "scenes"
+        names = ("Ridge", "Glacier", "Dusk", "Waterfall", "Cape", "Turn")
+        for film in programme(gallery="ridge")[1]:
+            (source / f"{film.name}.mp4").write_text(film.name)
+            for name, cut in zip(names, film.cuts, strict=True):
+                (source / f"pictures/{cut.opening.name}.png").write_text(name)
+                shutil.copyfile(
+                    examples / f"{name}-{film.name}.json",
+                    source / f"scenes/{cut.opening.name}.json",
+                )
+        (source / "SHA256SUMS").write_text(kit.pins(source, source.rglob("*")))
+        with patch.object(kit, "check_scene") as scenes, patch.object(Film, "check"):
+            self.build(ridge=source)
+        self.assertEqual(scenes.call_count, 12)
+        home = self.output.rename(self.root / "Above the water #1")
+        stub = self.root / "python3"
+        stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        stub.chmod(0o700)
+        result = subprocess.check_output(
+            [home / "Review"],
+            cwd=self.root,
+            text=True,
+            timeout=5,
+            env={"PATH": str(self.root) + os.pathsep + os.defpath},
+        )
+        self.assertEqual(
+            result.splitlines()[-4:],
+            ["--ridge", str(home / "ridge"), "--studio", str(home / "Studio/Studio")],
+        )
+        self.assertIn("White ribbon", (home / "Read me.txt").read_text())
+        self.assertFalse((home / "water").exists())
+        (source / "scenes/divide.json").write_bytes(
+            (source / "scenes/over-the-valley.json").read_bytes()
+        )
+        with patch.object(kit, "check_scene"), patch.object(Film, "check"):
+            self.output = self.root / "Wrong mark"
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                self.build(ridge=source)
+            self.assertFalse(self.output.exists())
+
     def test_passage_kit_names_the_tracks_and_checks_the_camera_pair(self):
         for film in passage_sound():
             stem = film.name

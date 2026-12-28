@@ -24,6 +24,45 @@ from selections import (
 
 
 class SelectionsTest(unittest.TestCase):
+    def test_gallery_movies_keep_the_studio_marks_and_both_cameras(self):
+        from openings import RIDGE, WATER, camera_view
+        from scene import capture_time
+
+        for key, items, anchors in (
+            ("water", WATER, [2010, 45, 1050, 690, 1755, 3504]),
+            ("ridge", RIDGE, [2910, 3270, 360, 9360, 360, 360]),
+        ):
+            with self.subTest(key=key):
+                _, films = programme(gallery=key)
+                shore, moving = films
+                self.assertEqual((shore.name, moving.name), ("Shore", "Moving"))
+                self.assertEqual(shore.chapters, moving.chapters)
+                self.assertEqual(len(shore.chapters), 6)
+                for film in (shore, moving):
+                    self.assertEqual((film.seconds, film.size), (12, (1920, 1080)))
+                    for item, cut, frame in zip(items, film.cuts, anchors, strict=True):
+                        opening = camera_view(item, film is shore)
+                        self.assertEqual(cut.opening.name, opening.name)
+                        self.assertEqual(cut.opening.scene, opening.scene)
+                        self.assertEqual(capture_time(opening.scene.mark) * FPS, frame)
+                        self.assertEqual(cut.first + cut.picture, frame)
+                        self.assertEqual(cut.picture, min(frame, 180))
+                        self.assertEqual(
+                            opening.scene.clip_timing(opening.second),
+                            (cut.first / FPS, film.seconds),
+                        )
+                        self.assertIsNone(opening.scene.location)
+                # The two pictures above the pass share one continuous approach.
+                if key == "ridge":
+                    first, second, *_ = shore.cuts
+                    self.assertEqual(first.first + 12 * FPS, second.first)
+                with self.assertRaisesRegex(ValueError, "folder"):
+                    review_selections.launch(gallery=key)
+                with self.assertRaisesRegex(ValueError, "one comparison"):
+                    programme(gallery=key, light=True)
+        with self.assertRaisesRegex(ValueError, "collection"):
+            programme(gallery="other")
+
     def test_both_cameras_share_six_returns_and_the_three_short_visits(self):
         shore, moving = after_rain()
         self.assertEqual(shore.chapters, moving.chapters)

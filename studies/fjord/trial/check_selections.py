@@ -2,11 +2,12 @@
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from check_viewer import launch, test_editor
 from long_visit import FPS
-from selections import HERE, included_films, programme
+from selections import HERE, gallery_options, included_films, programme
 
 
 def originals(folder, films):
@@ -95,7 +96,76 @@ def sound_check(player, films, press, check):
     check(moving, mark, "ENTER")
 
 
-def compare(folder, light, weather=False, last=False, passage=False):
+def repeat_check(player, films, press, check):
+    """Loop one chapter through a camera switch, then let the film continue."""
+    shore, moving = films
+    frames = shore.seconds * FPS
+    final = len(shore.cuts) - 1
+    player.wait_binding("l", "repeat-shot")
+
+    def limits(part):
+        values = (
+            ("no", "no")
+            if part is None
+            else (
+                part * shore.seconds,
+                (part + 1) * shore.seconds,
+            )
+        )
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if tuple(player.get(f"ab-loop-{key}") for key in "ab") == values:
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"Wrong loop boundaries for chapter {part}")
+
+    def play_across_end(part):
+        # Exercise the actual mpv loop at a cut and at the end of the file.
+        player.send("keypress", "SPACE", restart=True)
+        player.send("set_property", "pause", True)
+        position = round(player.get("time-pos") * FPS)
+        assert part * frames <= position < part * frames + FPS, (part, position)
+
+    press("1")
+    player.send("keypress", "l")
+    limits(0)
+    check(shore, 0, "Ctrl+t")
+    press(",")
+    check(shore, frames - 1, "Ctrl+r")
+    play_across_end(0)
+    press("r")
+    press(",")
+    press(".")
+    check(shore, 0, "ENTER")
+    press("PGUP")
+    limits(final)
+    press("c")
+    check(moving, final * frames, "ENTER")
+    limits(final)
+    press(",")
+    check(moving, (final + 1) * frames - 1, "Ctrl+t")
+    play_across_end(final)
+    press("2")
+    limits(1)
+    press("p")
+    check(moving, frames + moving.cuts[1].picture, "Ctrl+t")
+    if player.bound("w", "weather"):
+        # The illustration falls at a different time in After rain.
+        press("r")
+        press(",")
+        for part in (2, 0, 1):
+            press("w")
+            limits(part)
+            check(moving, (part + 1) * frames - 1, "Ctrl+t")
+    player.send("keypress", "l")
+    limits(None)
+    press("r")
+    press(",")
+    check(moving, frames - 1, "Ctrl+r")
+    press("c")
+
+
+def compare(folder, light, weather=False, last=False, passage=False, gallery=None):
     command = [sys.executable, "-BS", HERE / "review_selections.py"]
     if light:
         command.append("--light")
@@ -105,6 +175,8 @@ def compare(folder, light, weather=False, last=False, passage=False):
         command.append("--last")
     if passage:
         command.append("--passage")
+    if gallery:
+        command.append(f"--{gallery}")
     if folder:
         folder = folder.absolute()
         command.append(folder)
@@ -112,7 +184,12 @@ def compare(folder, light, weather=False, last=False, passage=False):
     else:
         scenes = included_films(last=last, weather=weather, passage=passage)
     _, selection = programme(
-        light=light, weather=weather, last=last, passage=passage, excerpts=not folder
+        light=light,
+        weather=weather,
+        last=last,
+        passage=passage,
+        gallery=gallery,
+        excerpts=not folder,
     )
     films = list(selection)
     folder = folder or scenes
@@ -225,6 +302,8 @@ def compare(folder, light, weather=False, last=False, passage=False):
             press("c")
             check(moving, end, "ENTER")
             check(moving, end, "Ctrl+t")
+            press("c")
+            repeat_check(player, films, press, check)
 
         player.send("seek", 0, "absolute+exact", restart=True)
         player.send("keypress", "SPACE")
@@ -239,6 +318,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?")
     group = parser.add_mutually_exclusive_group()
+    gallery_options(group)
     group.add_argument("--light", action="store_true")
     group.add_argument("--weather", action="store_true")
     group.add_argument("--last", action="store_true")
@@ -247,5 +327,5 @@ if __name__ == "__main__":
     if not args.folder and not (
         args.light or args.weather or args.last or args.passage
     ):
-        parser.error("Choose a Ten flights folder or one of the included programmes")
+        parser.error("Choose a recording folder or one of the included programmes")
     compare(**vars(args))

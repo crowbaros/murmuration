@@ -9,7 +9,7 @@ from pathlib import Path
 
 from long_visit import FPS, SIZE, copy_chapters
 from replay_pixels import recording
-from selections import HERE, MIXES, programme
+from selections import HERE, MIXES, gallery_options, programme
 
 
 def record(native, cut, seconds, movie, folder):
@@ -126,7 +126,9 @@ def pins(folder, files):
     )
 
 
-def render(player, pack, folder, *, light=False, weather=False, passage=False):
+def render(
+    player, pack, folder, *, light=False, weather=False, passage=False, gallery=None
+):
     folder = folder.absolute()
     folder.mkdir(mode=0o700)
     try:
@@ -136,7 +138,9 @@ def render(player, pack, folder, *, light=False, weather=False, passage=False):
         manifest = subprocess.check_output([*native, "inspect"], timeout=30)
         (folder / "Fjord.json").write_bytes(manifest)
         shutil.copyfile(HERE.parents[2] / "LICENSE", folder / "LICENSE")
-        title, films = programme(light=light, weather=weather, passage=passage)
+        title, films = programme(
+            light=light, weather=weather, passage=passage, gallery=gallery
+        )
         media = "silent 1920 × 1080 video at 30 frames per second."
         if passage:
             media = (
@@ -174,6 +178,7 @@ if __name__ == "__main__":
     parser.add_argument("pack", type=Path)
     parser.add_argument("output", type=Path, help="New folder outside Git")
     group = parser.add_mutually_exclusive_group()
+    gallery_options(group)
     group.add_argument("--light", action="store_true", help="Eight 20-second films")
     group.add_argument(
         "--weather", action="store_true", help="Six visits in two cameras"
@@ -189,4 +194,5 @@ if __name__ == "__main__":
         light=args.light,
         weather=args.weather,
         passage=args.passage,
+        gallery=args.gallery,
     )

@@ -50,6 +50,8 @@ For [two minutes from each camera](trial/README.md#watch-ten-flights), start on 
 
 In [Studio](../../studio/README.md#explore-the-fjord), press **Ctrl+E** and choose **Ridge**. Try **The Divide** at `1:37:00`, **Dark water** at `0:12:00` or **White ribbon** at `5:12:00`. Press **C** to switch cameras before choosing a picture. Press **Ctrl+T**, then **Open paused** to see it at full size. See [what reached the screen](native/evidence/pair/2026-12-28-ridge-void.md#what-reached-the-screen) in both player builds.
 
+For the whole frame, [make two films for each collection](trial/README.md#watch-water-and-ridge). In the [review kit](trial/README.md#keep-the-films-and-studio-together), run `./Review ridge`. Press **3**, **P**, then **C** to see both sides of the low turn. Press **L** and **Space** to repeat the shot. **Ctrl+T** carries the original scene, time and view into Studio.
+
 ## Watch the light on the water
 
 [Follow one bright ripple during the descent](trial/2026-12-28-water/Moving.mp4). The upper picture shows the earlier water and the lower one shows the revision. Play [the same six seconds from shore](trial/2026-12-28-water/Shore.mp4). How long can you follow a crest before the wind breaks it up? [Open the five scenes](trial/2026-12-28-water/README.md#five-flights) to try the turn in moonlight and the low pass over the rocks.

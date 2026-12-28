@@ -12,7 +12,7 @@ RETURNS = HERE.parent / "native/evidence/flight/2026-12-28-rain"
 DEPARTURE = HERE.parent / "native/evidence/flight/2026-12-28-guide"
 PASSAGE = HERE.parent / "native/evidence/sound/2026-12-28-passage"
 sys.path.insert(0, str(HERE.parents[2] / "studio"))
-from openings import FIGURES, GALLERY, WEATHER, Opening
+from openings import FIGURES, GALLERY, RIDGE, WATER, WEATHER, Opening, camera_view
 from render_openings import write_scene
 from scene import FLIGHT_MIX, SHORE_MIX, Framing, Scene, capture_text
 
@@ -159,6 +159,38 @@ def ten_flights():
         yield Film(camera.title(), tuple(cuts), 12)
 
 
+GALLERIES = {
+    "ridge": ("Above the water", RIDGE),
+    "water": ("Light on the water", WATER),
+}
+
+
+def gallery_options(group):
+    for key, (title, _) in GALLERIES.items():
+        group.add_argument(
+            f"--{key}",
+            dest="gallery",
+            action="store_const",
+            const=key,
+            help=f"{title} · six illustrated flights from Studio",
+        )
+
+
+def gallery_flights(openings):
+    """Match Studio's twelve-second clip for each illustration, including early turns."""
+    for camera in ("Shore", "Moving"):
+        cuts = []
+        for item in openings:
+            view = camera_view(item, camera == "Shore")
+            start, seconds = view.scene.clip_timing(view.second)
+            if seconds != 12:
+                raise ValueError("Expected twelve seconds per illustration")
+            # Both films carry the same chapter titles, but each scene has
+            # its own illustrated mark, file name and camera.
+            cuts.append(Cut(replace(view, title=item.title), round(start * FPS)))
+        yield Film(camera, tuple(cuts), 12)
+
+
 def after_rain(*, excerpts=False):
     """Three matched skies at last light, then three closer views of the coast."""
     for camera in ("shore", "moving"):
@@ -217,9 +249,24 @@ def included_films(*, last, weather, passage=False):
     return RETURNS if weather else SAMPLES
 
 
-def programme(*, light=False, weather=False, last=False, passage=False, excerpts=False):
-    if sum((light, weather, last, passage)) > 1:
+def programme(
+    *,
+    light=False,
+    weather=False,
+    last=False,
+    passage=False,
+    gallery=None,
+    excerpts=False,
+):
+    if sum((light, weather, last, passage, gallery is not None)) > 1:
         raise ValueError("Choose one comparison")
+    if gallery is not None:
+        if gallery not in GALLERIES:
+            raise ValueError("Unknown Studio collection")
+        title, items = GALLERIES[gallery]
+        if excerpts:
+            raise ValueError(f"Choose a recording folder for {title}")
+        return title, gallery_flights(items)
     if passage:
         return "The Passage", passage_sound(excerpts=excerpts)
     if last:

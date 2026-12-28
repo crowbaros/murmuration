@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from long_visit import FPS, SIZE
-from selections import HERE, programme
+from selections import HERE, gallery_options, programme
 
 sys.path.insert(0, str(HERE.parent / "native/tests"))
 from snapshots import decode
@@ -135,12 +135,18 @@ def main():
     parser.add_argument("pack", type=Path)
     parser.add_argument("folder", type=Path, help="Full render_selections.py output")
     group = parser.add_mutually_exclusive_group()
+    gallery_options(group)
     group.add_argument("--light", action="store_true")
     group.add_argument("--weather", action="store_true")
     group.add_argument("--passage", action="store_true")
     parser.add_argument("--scene", action="append", help="One or more scene basenames")
     args = parser.parse_args()
-    _, films = programme(light=args.light, weather=args.weather, passage=args.passage)
+    _, films = programme(
+        light=args.light,
+        weather=args.weather,
+        passage=args.passage,
+        gallery=args.gallery,
+    )
     cuts = {cut.opening.name: cut for film in films for cut in film.cuts}
     if args.scene and set(args.scene) - cuts.keys():
         parser.error("Choose a scene in this programme without the .json extension")

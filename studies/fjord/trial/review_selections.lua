@@ -11,6 +11,7 @@ end
 local fps, length, count = plan.fps, plan.length, plan.count
 local ids, views = {}, {}
 local mix = 1
+local repeating
 
 local function clamp(n)
     return math.max(0, math.min(count * length - 1, n))
@@ -31,9 +32,37 @@ local function timecode(n, cut)
         math.floor(frame / fps) % 60, frame % fps)
 end
 
+local function repeat_part(part)
+    -- End the old interval first. Otherwise a jump backwards can leave
+    -- both points active with the new start and the previous end.
+    mp.set_property('ab-loop-b', 'no')
+    if part then
+        mp.set_property_number('ab-loop-a', part * length / fps)
+        mp.set_property_number('ab-loop-b', (part + 1) * length / fps)
+    else
+        mp.set_property('ab-loop-a', 'no')
+    end
+    repeating = part
+end
+
+local function toggle_repeat()
+    local _, _, part, cut = current()
+    if not cut then return end
+    if repeating then
+        repeat_part(nil)
+        mp.osd_message('Play through', 1.2)
+    else
+        repeat_part(part)
+        mp.osd_message('Repeat  ·  ' .. cut.title, 1.2)
+    end
+end
+
 local function seek(n, pause)
     if pause then mp.set_property_bool('pause', true) end
-    mp.commandv('seek', clamp(n) / fps, 'absolute+exact')
+    n = clamp(n)
+    local part = math.floor(n / length)
+    if repeating and part ~= repeating then repeat_part(part) end
+    mp.commandv('seek', n / fps, 'absolute+exact')
 end
 
 local function sound_label()
@@ -76,7 +105,12 @@ end
 local function step(delta)
     return function()
         local n = current()
-        if n then seek(n + delta, true) end
+        if not n then return end
+        if repeating then
+            seek(repeating * length + (n + delta) % length, true)
+        else
+            seek(n + delta, true)
+        end
     end
 end
 
@@ -110,6 +144,7 @@ local function identify()
     if cut then
         local info = cut.title .. '  ·  ' .. view.label .. '  ·  ' .. timecode(n, cut)
         if plan.mixes then info = info .. '\n' .. sound_label() end
+        if repeating then info = info .. '  ·  Repeat' end
         mp.osd_message(info, 1.8)
     end
 end
@@ -124,7 +159,7 @@ local function edit(kind)
 end
 
 mp.register_event('file-loaded', function()
-    ids, views, mix = {}, {}, 1
+    ids, views, mix, repeating = {}, {}, 1, nil
     for _, view in pairs(plan.views) do view.audio = {} end
     for _, track in ipairs(mp.get_property_native('track-list')) do
         local _, file = utils.split_path(track['external-filename'] or mp.get_property('path'))
@@ -169,7 +204,7 @@ mp.register_event('file-loaded', function()
     elseif count == 1 then
         keys = keys .. '\nP pause at takeoff  ·  R restart'
     else
-        keys = keys .. '\nNumbers choose a chapter  ·  R restart  ·  P illustration'
+        keys = keys .. '\nNumbers choose a chapter  ·  R restart  ·  P illustration  ·  L repeat'
         if plan.weather then keys = keys .. '\nW weather in chapters 1 to 3' end
     end
     if plan.studio then
@@ -191,6 +226,7 @@ mp.register_event('file-loaded', function()
         bind('p', 'picture', picture)
     end
     if count > 1 then
+        bind('l', 'repeat-shot', toggle_repeat)
         bind('PGUP', 'previous', chapter(-1))
         bind('PGDWN', 'next', chapter(1))
         for i = 1, count do

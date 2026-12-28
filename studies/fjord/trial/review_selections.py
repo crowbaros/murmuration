@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from long_visit import FPS
-from selections import HERE, included_films, programme
+from selections import HERE, gallery_options, included_films, programme
 
 
 def view(film, scenes, light):
@@ -44,11 +44,23 @@ def view(film, scenes, light):
 
 
 def launch(
-    folder=None, *, light=False, weather=False, last=False, passage=False, studio=None
+    folder=None,
+    *,
+    light=False,
+    weather=False,
+    last=False,
+    passage=False,
+    gallery=None,
+    studio=None,
 ):
     excerpts = folder is None
     title, selection = programme(
-        light=light, weather=weather, last=last, passage=passage, excerpts=excerpts
+        light=light,
+        weather=weather,
+        last=last,
+        passage=passage,
+        gallery=gallery,
+        excerpts=excerpts,
     )
     included = included_films(last=last, weather=weather, passage=passage)
     folder = (folder or included).absolute()
@@ -115,6 +127,7 @@ if __name__ == "__main__":
         "folder", type=Path, nargs="?", help="Full recordings for one programme"
     )
     group = parser.add_mutually_exclusive_group()
+    gallery_options(group)
     group.add_argument(
         "--light",
         action="store_true",

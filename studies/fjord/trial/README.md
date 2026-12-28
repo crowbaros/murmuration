@@ -150,6 +150,33 @@ The first table covers twenty seconds at 960 × 540 and 30 fps for each camera, 
 
 The last two commands report even a single changed pixel and exit with status 1 after writing the complete table if any pictures differ. Player 2 is a repeat of the first run. With `--moonlight`, player 3 enables softer light in the scheduled Passage. With `--compare`, player 3 uses the earlier build with the original lighting on all eight flights.
 
+### Watch Water and Ridge
+
+Follow the light on the inlet or climb above the cloud. Each of the [two Studio collections](../../../studio/scenes/README.md#water-and-ridge) has six twelve-second shots. The two cameras share the same clocks, flock and weather. The first two Ridge chapters cover one flight over the pass, from 91 to 115 seconds after launch.
+
+Use the [native player and pack](../native/README.md#build), Python 3.11+, FFmpeg with libx264, ffprobe and mpv with Lua. From this directory, make either pair of silent 1920 × 1080 films at 30 fps in a fresh folder outside Git. The shorter [water](2026-12-28-water/README.md) and [cloud comparisons](2026-12-28-ridge/README.md) show the earlier and revised details together. These longer films show the whole picture from the player you choose.
+
+```bash
+python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/Ridge" --ridge
+python3 -BS review_selections.py "$RUN/Ridge" --ridge
+python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/Water" --water
+python3 -BS review_selections.py "$RUN/Water" --water
+```
+
+The first picture is from shore. Press **Space** to play, **C** to fly with the birds, **1–6** to choose a shot or **P** to pause on the illustration. Press **L** to repeat the shot. Change chapters to repeat another. Press **L** again to play through. With repeat on, **,** and **.** step through the ends of the shot and back around. This also works in Ten flights and After rain.
+
+- **Ridge** opens on The Divide. Watch the cloud below the peaks. Choose **3** for Dark water and **4** for White ribbon. Follow the lowest birds through the turn.
+- **Water** starts over Glass inlet. Try **2** for Sunset, **3** for Moon path or **5** for the reflection under the wing in Crosswind. The Sunset illustration comes 1.5 seconds after launch. All other illustrations are six seconds into their chapter.
+
+Add `--studio "$STUDIO/Studio"` to either viewer command for a trusted [Studio launcher](../../../studio/README.md). Press **Ctrl+T** to open the current flight and time. Choose **Open paused**. **Space** keeps flying past the cut. For a still or a new clip, press **Enter** or **Ctrl+R** in the film. The viewer passes the original scene and camera, including the distinct marks for The Divide and Over the valley.
+
+Use [the viewer check](check_selections.py) to compare decoded pictures and Studio requests. The [live check](check_marks.py) compares both virtual mirrors and an F12 picture with the uncompressed frame that went to the encoder. Replace `Ridge` and `--ridge` with `Water` and `--water` for the other pair.
+
+```bash
+python3 -BS check_selections.py "$RUN/Ridge" --ridge
+python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/Ridge" --ridge
+```
+
 ### Watch ten flights
 
 To try the [viewer](review_selections.py) without rendering, start with the [eight short lighting films](../native/evidence/flight/2026-12-28-softer/README.md). From this directory, use Python 3.11+, ffprobe and mpv with Lua support.
@@ -354,12 +381,13 @@ For the encoded film, use the [decoded comparison](#check-the-saved-mp4-against-
 
 ### Keep the films and Studio together
 
-The [review kit](selection_kit.py) puts any of the six programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. A copy with every programme needs about 7 GB of free space in addition to the recordings.
+The [review kit](selection_kit.py) puts any of the eight programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. Allow about 8 GB of free space for a copy with every programme in addition to the recordings.
 
 From this directory with Python 3.11+, ffprobe and the [staging tools](../native/README.md#stage-a-tested-pair), choose a fresh folder outside Git. Omit any programmes you do not have.
 
 ```bash
 python3 -BS selection_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord" \
+  --ridge "$RUN/Ridge" --water "$RUN/Water" \
   --weather "$RUN/After rain" --ten "$RUN/ten" --light "$RUN/light" \
   --evening "$RUN/films" \
   --last "$RUN/flight" "$RUN/shore" --passage "$RUN/Passage"
@@ -375,7 +403,7 @@ Move the whole folder together. The kit opens the first included programme in th
 
 To open the same wingbeat without the film, run `./Studio/Studio Studio/moments/after-rain.json`. The kit also includes marked scenes for Last light, The Stillness and the crossing at `17:40:09` in Long evening.
 
-The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For Ten flights, After rain, Light through the flock and The Passage, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
+The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For Water, Ridge, Ten flights, After rain, Light through the flock and The Passage, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
 
 On each launch the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
 
