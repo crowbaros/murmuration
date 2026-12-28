@@ -71,6 +71,7 @@ class ScreenKit(unittest.TestCase):
         self.assertIn("virtual", help_result.stdout)
         self.assertIn("./Check compare FIRST SECOND", help_result.stdout)
         self.assertIn("--motion NEW_FOLDER", help_result.stdout)
+        self.assertIn("compare --crossings FIRST SECOND", help_result.stdout)
         self.assertTrue((home / "trial/join_motion.py").is_file())
         for cmd in [
             ("visit", "virtual"),
@@ -107,6 +108,10 @@ class ScreenKit(unittest.TestCase):
                     ["--replay", run_name, "--motion", "Review films"],
                 ),
                 (("compare", run_name, "A & B"), [run_name, "A & B"]),
+                (
+                    ("compare", "--crossings", run_name, "B & C"),
+                    ["--crossings", run_name, "B & C"],
+                ),
             ]:
                 result = run(*command)
                 self.assertEqual(result.returncode, 0, result.stderr)

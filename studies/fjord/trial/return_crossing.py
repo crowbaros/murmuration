@@ -338,6 +338,7 @@ def analyse(args, trial, *, motion_folder=None):
     )
     survey = subprocess.check_output(
         [args.binary, "track", "--pack", args.pack, *sample_flags(start, times)],
+        stderr=subprocess.PIPE,
         timeout=120,
     )
     points = projections(map(json.loads, survey.splitlines()), times)

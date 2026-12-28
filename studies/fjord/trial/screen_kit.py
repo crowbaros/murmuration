@@ -41,12 +41,13 @@ Input ends it early. Choose physical or virtual and a new output directory.
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
   ./Check visit virtual OUTPUT [--length check|five|twenty]
   ./Check compare FIRST SECOND
+  ./Check compare --crossings FIRST SECOND
   ./Check crossing physical OUTPUT
   ./Check crossing virtual OUTPUT
   ./Check replay OUTPUT [--strips | --motion NEW_FOLDER]
 
-Compare reads two visits. Replay reads a crossing. Both run offline
-without opening windows. See Read me.txt.
+Compare reads two visits or two crossings. Replay reads one crossing.
+Both run offline without opening windows. See Read me.txt.
 END
 }
 case "${1:-}" in
@@ -125,6 +126,7 @@ conclusions about energy use. Missing readings give no estimate.
 
 To follow a bird across two adjacent 1920 × 1080 screens at scale one,
 align the top edges and use 60 Hz with 60 or 120 Hz in either order.
+The check also accepts 59.94 and 119.88 Hz.
 
   ./Check crossing physical "$RUN/join"
   ./Check replay "$RUN/join" --strips
@@ -136,6 +138,18 @@ After the live checks, replay the same folder to write crossing.json.
 Optional --strips needs NumPy and Pillow and redraws the held views from
 the reported times. No part of the check photographs the desktop. Check
 the actual join separately. Presentation times cannot establish scanout.
+
+For a repeat, run another crossing in a new folder with the same player
+and pack. To compare two runs, including a change in refresh rates, use
+
+  ./Check compare --crossings "$RUN/join" "$RUN/second"
+
+This reads the original timing logs and uses the player to follow bird
+1026 offline. No separate replay is needed. Read each column from left
+screen to right screen, then compare the outward and return crossings.
+Split is the time both screens held the centre or neither did. A skipped
+steering step can prevent reconstruction. The timings remain available.
+Keep the hardware, driver and desktop load the same.
 
 To see a second around each crossing at 1/16 speed, use
 

@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import math
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,6 +24,22 @@ from screen_visit import (
 
 class Mismatch(ValueError):
     """A comparison the operator can correct, without naming local files."""
+
+
+class Columns:
+    def __init__(self, title):
+        self.lines = [title]
+        self.line("", "First", "Second")
+
+    def line(self, label, x, y):
+        self.lines.append(f"{label:<30} {x:>16} {y:>16}")
+
+    def numbers(self, data, fields):
+        for label, key, digits in fields:
+            self.line(
+                label,
+                *(f"{r[key]:.{digits}f}" if key in r else "unavailable" for r in data),
+            )
 
 
 def read_visit(root, pair):
@@ -122,37 +139,23 @@ def compare(player, pack, first, second):
         measure(a, left), measure(b, right), strict=True
     )
     title = changes[0] if changes else "Repeat"
-    lines = [
-        (
-            f"{title} · {setup['display']} · {setup['gpu']} GPU · "
-            f"{left['seconds']} s after {left['warmup']} s warmup"
-        ),
-    ]
-
-    def line(label, x, y):
-        lines.append(f"{label:<30} {x:>16} {y:>16}")
-
-    def numbers(data, fields):
-        for label, key, digits in fields:
-            line(
-                label,
-                *(f"{r[key]:.{digits}f}" if key in r else "unavailable" for r in data),
-            )
-
-    line("", "First", "Second")
+    table = Columns(
+        f"{title} · {setup['display']} · {setup['gpu']} GPU · "
+        f"{left['seconds']} s after {left['warmup']} s warmup"
+    )
     for key in original:
-        line(key, original[key], other[key])
-    numbers(
+        table.line(key, original[key], other[key])
+    table.numbers(
         [s[0] for s in screens],
         [("Steering birds", "steering", 0), ("Cap (fps)", "cap", 0)],
     )
     for i, rows in enumerate(zip(*screens, strict=True), 1):
         s = rows[0]
-        lines.append(
+        table.lines.append(
             f"\nScreen {i} · {s['width']} × {s['height']} · "
             f"{s['hz']:g} Hz · scale {s['scale']:g}"
         )
-        numbers(
+        table.numbers(
             rows,
             [
                 ("Presented (fps)", "fps", 3),
@@ -171,25 +174,25 @@ def compare(player, pack, first, second):
                 ("Longest target (ms)", "target_max_ms", 2),
             ],
         )
-    lines.append("\nWhole visit")
+    table.lines.append("\nWhole visit")
     if gaps[0]:
-        numbers(
+        table.numbers(
             [g[0] for g in gaps],
             [
                 ("Same picture time (%)", "same_pct", 3),
                 ("World time gap p99 (ms)", "p99_ms", 2),
             ],
         )
-    numbers(
+    table.numbers(
         costs,
         [("CPU (mean cores)", "average_cores", 4), ("Peak RSS (MiB)", "peak_mib", 2)],
     )
     methods = {r["methods"] for r in batteries if r}
     if len(methods) > 1:
-        lines.append("Battery estimates omitted because sensor methods differ.")
+        table.lines.append("Battery estimates omitted because sensor methods differ.")
     elif methods:
-        lines.append(f"\nSystem battery · {methods.pop()}")
-        numbers(
+        table.lines.append(f"\nSystem battery · {methods.pop()}")
+        table.numbers(
             batteries,
             [
                 ("Desktop (W)", "baseline_w", 4),
@@ -200,19 +203,145 @@ def compare(player, pack, first, second):
             ],
         )
     else:
-        lines.append("System battery readings unavailable.")
-    lines.append("\nAllowance is 1.25× the requested interval. Hitches exceed 2×.")
-    lines.append("Beyond 2× sums only the part of each hitch past that threshold.")
-    return "\n".join(lines)
+        table.lines.append("System battery readings unavailable.")
+    table.lines.append(
+        "\nAllowance is 1.25× the requested interval. Hitches exceed 2×."
+    )
+    table.lines.append(
+        "Beyond 2× sums only the part of each hitch past that threshold."
+    )
+    return "\n".join(table.lines)
+
+
+def read_crossing(folder, pair):
+    from return_crossing import CAP, SECONDS, WARMUP, checked_modes
+    from windows import review
+
+    trial = json.loads((folder / "summary.json").read_bytes())
+    if (trial["binary"], trial["pack"]) != pair:
+        raise Mismatch("Both crossings must use this player and pack.")
+    modes = checked_modes(trial)
+    if len(modes) != 2:
+        raise Mismatch("Choose two visits with a pair of screens.")
+    if "current" in trial:
+        if trial["current"] not in ("physical", "virtual") or "extra" in trial:
+            raise Mismatch("Unexpected desktop or playback settings.")
+    elif trial["extra"] != ["--adaptive"]:
+        raise Mismatch("Use the adaptive crossing flight.")
+    # Read the raw presentation timestamps again. JSON turns the integer
+    # feedback flags into string keys in the original report.
+    panels = review(
+        folder / "windows.csv", modes, CAP, WARMUP, SECONDS, folder / "feedback.csv"
+    )
+    if json.loads(json.dumps(panels, allow_nan=False)) != trial["panels"]:
+        raise Mismatch("The crossing summary and presentation logs disagree.")
+    return trial
+
+
+def compare_crossings(player, pack, first, second):
+    from return_crossing import BIRD, CAP, SECONDS, WARMUP, analyse
+
+    player, pack = player.resolve(), pack.resolve()
+    pair = sha(player), sha(pack)
+    if any(
+        (first / name).samefile(second / name)
+        for name in ("windows.csv", "feedback.csv")
+    ):
+        raise Mismatch("Choose two separate crossings.")
+    trials = [read_crossing(folder, pair) for folder in (first, second)]
+    display = trials[0].get("current")
+    if trials[1].get("current") != display:
+        raise Mismatch("Use the same kind of desktop for both crossings.")
+    # Only the supplied player can run. Ignore any earlier crossing.json
+    # and reconstruct the centre directly from the two measured flights.
+    results = [
+        analyse(SimpleNamespace(binary=player, pack=pack, output=folder), trial)
+        for folder, trial in zip((first, second), trials, strict=True)
+    ]
+    if pair != (sha(player), sha(pack)):
+        raise Mismatch("The player or pack changed during replay.")
+    table = Columns(
+        f"Bird {BIRD} · {display or 'private virtual'} · {CAP} fps cap · "
+        f"{SECONDS} s after {WARMUP} s warmup"
+    )
+    table.numbers(
+        [r["separation"] for r in results],
+        [
+            ("Same picture time (%)", "same_pct", 3),
+            ("Mean world gap (ms)", "mean_ms", 3),
+            ("World gap p99 (ms)", "p99_ms", 3),
+            ("Largest world gap (ms)", "maximum_ms", 3),
+        ],
+    )
+    for i, side in enumerate(("Left", "Right")):
+        table.lines.append(f"\n{side} panel")
+        readings = []
+        for trial, result in zip(trials, results, strict=True):
+            p = trial["panels"][i]["presentation"]
+            readings.append(
+                {
+                    **p,
+                    **p["interval_ms"],
+                    **result["motion"][i],
+                    "hz": trial["refresh"][i],
+                    "allowance_ms": 1.25 * p["budget_ms"],
+                    "hitches": len(p["hitches"]),
+                }
+            )
+        table.numbers(
+            readings,
+            [
+                ("Refresh (Hz)", "hz", 3),
+                ("Presented (fps)", "average_fps", 3),
+                ("Allowance (ms)", "allowance_ms", 3),
+                ("Within allowance (%)", "within_125_pct", 3),
+                ("Outside allowance", "over_125", 0),
+                ("Median (ms)", "median", 3),
+                ("p95 (ms)", "p95", 3),
+                ("p99 (ms)", "p99", 3),
+                ("Longest (ms)", "maximum", 3),
+                ("Hitches", "hitches", 0),
+                ("Discarded", "discarded", 0),
+                ("World s per second", "world_s_per_s", 5),
+                ("Uneven steps", "uneven_steps", 0),
+            ],
+        )
+    for name, label in [("right", "Out to the right"), ("left", "Back to the left")]:
+        table.lines.append(f"\n{label}")
+        rows = [r.get("crossings", {}).get(name, {}) for r in results]
+        table.line("Centre", *(r.get("centre", "unavailable") for r in rows))
+        table.numbers(
+            rows,
+            [
+                ("Split (ms)", "interval_ms", 3),
+                ("Widest split (px)", "gap_px", 3),
+                ("World gap there (ms)", "world_gap_ms", 3),
+                ("Step across join (px)", "step_px", 3),
+            ],
+        )
+    for title, result in zip(("First", "Second"), results, strict=True):
+        if "unreplayable" in result:
+            table.lines.append(
+                f"\n{title} projection unavailable. {result['unreplayable']}."
+            )
+    table.lines.append("\nAllowance is 1.25× the frame budget. Hitches exceed 2×.")
+    table.lines.append("Centres are reconstructed. Check physical scanout separately.")
+    return "\n".join(table.lines)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("player", "pack", "first", "second"):
         parser.add_argument(name, type=Path)
+    parser.add_argument(
+        "--crossings",
+        action="store_true",
+        help="compare two crossings and survey bird 1026 with the supplied player",
+    )
     args = parser.parse_args()
     try:
-        print(compare(args.player, args.pack, args.first, args.second))
+        report = compare_crossings if args.crossings else compare
+        print(report(args.player, args.pack, args.first, args.second))
     except Mismatch as problem:
         raise SystemExit(str(problem)) from None
     except (
@@ -223,6 +352,7 @@ if __name__ == "__main__":
         IndexError,
         OverflowError,
         csv.Error,
+        subprocess.SubprocessError,
     ):
         raise SystemExit(
             "Check the visit folders for incomplete or inconsistent readings."

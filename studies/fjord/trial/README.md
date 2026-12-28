@@ -624,6 +624,18 @@ Move the folder as a unit. `./Check` verifies all the included files with GNU sh
 
 Use `./Check visit physical "$RUN/desk"` for a short visit or `./Check crossing physical "$RUN/pair"` to [check a join](#try-the-join-on-an-existing-desktop). Choose `virtual` instead inside a test compositor. Use a new directory outside the kit each time. The kit also supports `./Check replay "$RUN/pair"` after a crossing. Add `--strips` for the three views of each crossing when NumPy and Pillow are available. Use `./Check replay "$RUN/pair" --motion "$RUN/films"` to [see the crossings in motion](#watch-a-crossing-in-slow-motion).
 
+#### Compare two crossings
+
+Run the same crossing twice, or change the refresh rate or the order of the two screens between flights. Keep the player, pack, hardware, driver and desktop load the same. In the portable folder use
+
+```sh
+./Check compare --crossings "$RUN/pair" "$RUN/second"
+```
+
+From this source directory use `python3 -BS screen_compare.py "$PLAYER" "$PACK" --crossings "$RUN/pair" "$RUN/second"`. Supply two separate measurements of the same kind. The command keeps physical, existing virtual and private test desktops separate. It reads the original timing logs, checks them against each summary and uses the supplied player and Vulkan to reconstruct bird 1026 offline. There is no need to run **Replay** first. It leaves both directories alone.
+
+Read each column down the page. The first rows compare the world times on display, weighted by the time each pair of pictures stayed up. Each panel has its own presentation intervals. An uneven step moves the world by less than half or more than one and a half frames at 60 fps. **Split** is how long both screens showed the centre or neither did. **Widest split** measures the greatest distance between the two projected centres during that interval. **Step across join** measures the movement from the last centre on the departing screen to the first on the receiving screen. If the live flock skipped steering ticks or dropped detail, keep the timing figures and leave that flight’s projection unavailable. Check the join by eye to judge the effect on real screens.
+
 #### Compare two screen visits
 
 Compare the visit folders in the order you ran them. The [comparison](screen_compare.py) works offline. It checks the actual player and pack against both visits, reads the original logs and prints one column per visit. It leaves the folders alone. In a review copy run
