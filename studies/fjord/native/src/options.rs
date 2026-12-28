@@ -7,6 +7,7 @@ use std::{
 };
 
 const MAX_LEAD_SECONDS: f64 = 20. * 60.;
+pub const PAUSED_STEP_FPS: u32 = 30;
 
 /// A shareable weather choice. Changing samples the original time-varying
 /// inlet at each instant, including intervening steering ticks.
@@ -448,6 +449,7 @@ impl Options {
             "options": options,
             "max_lead_seconds": MAX_LEAD_SECONDS as u32,
             "watch_from_launch": true,
+            "paused_step_fps": PAUSED_STEP_FPS,
         })
     }
 
@@ -1219,6 +1221,7 @@ mod tests {
         assert!(!accepts(&["--at", "-0.5"]));
         assert!(!accepts(&["--at", "1200.01"]));
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
+        assert_eq!(Options::studio_info()["paused_step_fps"], 30);
     }
 
     #[test]

@@ -321,10 +321,51 @@ def exercise(binary, pack, root, env):
         assert finish("Escape") == b""
     print("After rain matches both cameras and F12 at frame 271, then Space resumes")
 
+    # An explicit step is one 30 fps world frame even at a slower playback
+    # speed. Several key presses may reach the player before the next draw.
+    def after_rain(frame):
+        path = root / f"after-{frame}.png"
+        command(
+            binary,
+            "still",
+            "--pack",
+            pack,
+            "--replay",
+            rain,
+            "--from-launch",
+            "--at",
+            str(frame / 30),
+            "--size",
+            "1024x576",
+            "--output",
+            path,
+        )
+        return decode(path.read_bytes())
+
+    next_frame, later = after_rain(272), after_rain(284)
+    assert len({moving, next_frame, later}) == 3
+    with watch(
+        "--mirror", "--snapshot", "--size", "1024x576", "--speed", "37", opening=late
+    ) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start at 37%")
+        key("period")
+        wait(lambda: pixels(left) == next_frame, "one step missed frame 272")
+        sway(f"focus output {right}")
+        command("wtype", "-s", "100", *(["-k", "period"] * 12))
+        wait(lambda: pixels(right) == bars + later + bars, "missed a step on the right")
+        wait(lambda: pixels(left) == later, "missed a step on the left")
+        assert decode(finish()) == later
+        print(
+            "A single step and twelve quick steps keep both mirrors and F12 on the same bird"
+        )
+
     with watch(*mirror, "--framing", "150,100,40") as (_, finish):
         wait(lambda: any(pixels(left)), "missing preset frame")
         expected = pixels(left)
-        assert decode(finish()) == expected
+        key("period")
+        wait(lambda: pixels(left) != expected, "preset frame did not advance")
+        advanced = pixels(left)
+        assert decode(finish()) == advanced
     with watch(*mirror) as (_, finish):
         wait(lambda: any(pixels(left)), "missing fixed mirror")
         original = pixels(left)
@@ -342,8 +383,11 @@ def exercise(binary, pack, root, env):
         wait(lambda: pixels(left) == expected, "different pose from preset framing")
         bars = bytes(1024 * 96 * 3)
         wait(lambda: pixels(right) == bars + expected + bars, "stale mirror crop")
-        assert decode(finish()) == expected
-        print("Paused zoom and pan match a fixed view rendered at launch")
+        key("period")
+        wait(lambda: pixels(left) == advanced, "single step lost the paused crop")
+        wait(lambda: pixels(right) == bars + advanced + bars, "stale cropped step")
+        assert decode(finish()) == advanced
+        print("Paused zoom and pan keep matching a fixed view after a step")
     with watch("--snapshot", "--span", "--fps", "30", paused=False) as (_, finish):
         sway(f"focus output {right}")
         log = root / "player.log"

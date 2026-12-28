@@ -604,7 +604,9 @@ def shortcut_controls(app, studio, options, until):
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
         keys("Right")
         until(lambda: guide.pages.get_visible_child_name() == "Flight", timeout=4)
-        assert {"F12", "Home", "F2"} <= set(labels(guide.pages.get_visible_child()))
+        assert {"Period (.)", "Next frame while paused", "F12", "Home", "F2"} <= set(
+            labels(guide.pages.get_visible_child())
+        )
         keys("Right")
         until(lambda: guide.pages.get_visible_child_name() == "Cues", timeout=4)
         scroller = guide.pages.get_visible_child()

@@ -25,7 +25,12 @@ OPTIONS = [
     "--weather-minute",
     "--forecast",
 ]
-INFO = {"options": OPTIONS, "max_lead_seconds": 1200, "watch_from_launch": True}
+INFO = {
+    "options": OPTIONS,
+    "max_lead_seconds": 1200,
+    "watch_from_launch": True,
+    "paused_step_fps": 30,
+}
 
 
 class ReviewFolder(unittest.TestCase):
@@ -99,6 +104,8 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "options": [i for i in OPTIONS if i != "--forecast"]}, "weather"),
             ({"options": OPTIONS, "max_lead_seconds": 1200}, "paused"),
             ({**INFO, "watch_from_launch": 1}, "paused"),
+            ({**INFO, "paused_step_fps": 60}, "steps"),
+            ({k: v for k, v in INFO.items() if k != "paused_step_fps"}, "steps"),
             ({**INFO, "max_lead_seconds": "1200"}, "invalid"),
             (None, "invalid"),
         ):

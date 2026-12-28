@@ -1,6 +1,6 @@
 use crate::{
     frame::{Plan, View},
-    options::{Options, Task, Weather, epoch},
+    options::{Options, PAUSED_STEP_FPS, Task, Weather, epoch},
     speed::Speed,
     world::{Scene, Schedule, Shot, World},
 };
@@ -21,6 +21,7 @@ pub struct Flight {
     pub crop: crate::crop::Crop,
     bank: Option<crate::live::Bank>,
     arrival: Option<crate::world::Arrival>,
+    steps: Option<(f64, u64)>,
     start: Instant,
     pub paused: bool,
     pub weather: Option<fjord::weather::WeatherSample>,
@@ -108,6 +109,7 @@ impl Flight {
         };
         let mut flight = Self {
             arrival,
+            steps: None,
             detail: options.detail,
             shot,
             schedule,
@@ -148,7 +150,7 @@ impl Flight {
                 let end = world
                     .scene_with_weather(&flight.shot, flight.weather)?
                     .air_time;
-                fly_to_start(
+                steer_interval(
                     bank,
                     world,
                     flight.weather,
@@ -266,6 +268,34 @@ impl Flight {
         self.start = Instant::now();
     }
 
+    pub fn control(&mut self, world: &World, key: char) -> Result<bool> {
+        if key != '.' {
+            return Ok(self.handle(key));
+        }
+        if !self.paused {
+            return Ok(false);
+        }
+        // Count from one origin. Adding a rounded fraction at each press
+        // drifts at large calendar times. A frame is always 1/30 world s.
+        let (origin, count) = self.steps.get_or_insert((self.shot.time, 0));
+        *count += 1;
+        let next = *origin + *count as f64 / f64::from(PAUSED_STEP_FPS);
+        if let Some(bank) = &mut self.bank {
+            // Multiple presses can arrive before a redraw. Steer each
+            // interval here, so a burst never looks like a dropped frame.
+            let world = self.cycle.as_ref().unwrap_or(world);
+            let first = world.scene_with_weather(&self.shot, self.weather)?;
+            let shot = Shot {
+                time: next,
+                ..self.shot.clone()
+            };
+            let end = world.scene_with_weather(&shot, self.weather)?.air_time;
+            steer_interval(bank, world, self.weather, first, end, false)?;
+        }
+        self.shot.time = next;
+        Ok(true)
+    }
+
     pub fn handle(&mut self, key: char) -> bool {
         let old_time = self.time(self.elapsed());
         match key {
@@ -323,6 +353,9 @@ impl Flight {
         if !self.paused {
             self.crop = crate::crop::Crop::default();
         }
+        if !self.paused || matches!(key, '[' | ']') {
+            self.steps = None;
+        }
         if (matches!(key, '[' | ']' | '0' | 'n' | 'm' | 'c')
             || self.schedule.cues.contains_key(&key))
             && let Some(bank) = &mut self.bank
@@ -333,11 +366,11 @@ impl Flight {
     }
 }
 
-/// Steer up to a paused visit before creating its first window. A live bank
+/// Steer to a paused picture without rendering the approach. A live bank
 /// deliberately drops work beyond MAX_STEPS after a stall. Feed it short
 /// intervals on the original air clock so no wind or steering tick is lost.
 /// Hiding this preparatory sample also avoids building any vertex streams.
-fn fly_to_start(
+fn steer_interval(
     bank: &mut crate::live::Bank,
     world: &World,
     weather: Option<fjord::weather::WeatherSample>,
@@ -793,6 +826,78 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn paused_steps_follow_world_frames_through_a_hold_and_batched_input() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for flags in [
+            &[
+                "--natural",
+                "--moment",
+                "383600",
+                "--at",
+                "9.033333333333333",
+            ][..],
+            &["--cue", "still", "--at", "8.1"],
+            &["--cue", "still", "--at", "16.9"],
+            &["--natural", "--moment", "9999999800.5", "--at", "0.5"],
+            &["--gentle", "--moment", "31", "--at", "0"],
+        ] {
+            let mut options = Options::try_parse_from(
+                [
+                    "fjord",
+                    "watch",
+                    "--paused",
+                    "--speed",
+                    "37",
+                    "--flock",
+                    "16",
+                    "--weather",
+                    "cycle",
+                    "--weather-minute",
+                    "240",
+                    "--from-launch",
+                ]
+                .into_iter()
+                .chain(flags.iter().copied()),
+            )
+            .unwrap();
+            options.check().unwrap();
+            let mut visit = Flight::new(&options, &world, 8192).unwrap();
+            options.task = Task::Record;
+            let mut film = Flight::new(&options, &world, 8192).unwrap();
+            let start = film.shot.time;
+            let mut sampled = 0;
+            // Some sets of keys span more ticks than a running visit would
+            // catch up after a stall. Every deliberate step must be kept.
+            for frame in [0, 1, 3, 19, 41] {
+                for _ in sampled..frame {
+                    assert!(visit.control(&world, '.').unwrap());
+                }
+                sampled = frame;
+                let now = start + f64::from(frame) / 30.;
+                assert!(visit.paused && visit.elapsed() == 0.);
+                assert_eq!(visit.shot.time, now);
+                let actual = visit
+                    .scene(&world, &visit.picture([1280, 720], 0.))
+                    .unwrap();
+                let expected = film.scene(&world, &film.frame([1280, 720], now)).unwrap();
+                assert_eq!(actual.common, expected.common, "{flags:?}, frame {frame}");
+                assert_eq!(visit.steering_tick(), film.steering_tick());
+                assert!(
+                    visit.instances() == film.instances(),
+                    "{flags:?}, frame {frame}"
+                );
+            }
+            assert!(visit.control(&world, ']').unwrap());
+            let seek = visit.shot.time;
+            assert!(visit.control(&world, '.').unwrap());
+            assert_eq!(visit.shot.time, seek + 1. / 30.);
+            assert!(visit.control(&world, ' ').unwrap());
+            assert!(!visit.control(&world, '.').unwrap());
+            assert!(!visit.paused);
         }
     }
 

@@ -1078,9 +1078,12 @@ impl ApplicationHandler for Player {
                     peer.window
                         .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
                     peer.window.set_cursor_visible(!fullscreen);
-                } else if let Some(k) = key
-                    && self.flight.handle(k)
-                {
+                } else if let Some(k) = key {
+                    match self.flight.control(&self.world, k) {
+                        Ok(false) => return,
+                        Err(error) => return self.stop(events, error),
+                        Ok(true) => {}
+                    }
                     self.held = None;
                     if let Some(season) = &mut self.season
                         && let Err(error) = season.controls(self.flight.paused, self.flight.speed())

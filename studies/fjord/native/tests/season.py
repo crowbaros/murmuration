@@ -67,12 +67,17 @@ def exercise(binary, pack, root, env):
     # the same clock and the 63% launch limit stays in force.
     _, slowed = run(
         "--moment", "31", "--paused", "--speed", "63",
-        keys=("Down", "Right", "Down", "Right", "Up", "Up", "Up", "Right", "m", "Right"),
+        keys=(
+            "Down", "Right", "Down", "Right", "Up", "Up", "Up", "Right", "m", "Right",
+            "period", "period", "period",
+        ),
     )
     positions = re.findall(r"paused=true cue=clock time=([0-9.]+)", log.read_text())
-    assert list(map(float, positions)) == [31, 46, 46, 53.5, 53.5, 53.5, 72.4, 72.4, 86.8]
+    assert list(map(float, positions)) == [
+        31, 46, 46, 53.5, 53.5, 53.5, 72.4, 72.4, 86.8, 86.8333, 86.8667, 86.9,
+    ]
     assert slowed["clock"]["simulation_steps"] == resumed["clock"]["simulation_steps"]
-    print("live speed, Gentle and seek keep a paused weather clock still")
+    print("live speed, Gentle, seek and single steps keep a paused checkpoint still")
 
 
 if __name__ == "__main__":

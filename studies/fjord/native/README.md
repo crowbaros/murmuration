@@ -114,6 +114,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | --- | --- |
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |
 | F2, −, + | Mute, lower or raise the volume with [sound enabled](#listen-from-shore) |
+| `.` | Advance one frame while paused (1/30 of a world second) |
 | ←, → | Move back or forward thirty seconds of playback, including while paused |
 | ↓, ↑ | Slow down or speed up within the [flight speed limit](#slow-the-flight) |
 | H | Keep the last picture sent to this window when `--bookmarks` is enabled |
@@ -264,13 +265,13 @@ Open [After rain](evidence/flight/2026-12-28-rain/README.md) nine seconds and on
     --paused --from-launch --at 9.033333333333333
 ```
 
-Change cameras with **C**, then press **Space** to fly. Try `--mirror` on two screens. For the [late crossing](../trial/2026-12-27-crossings/README.md), use `--moment 165900 --weather changing --flock 2048 --natural` in place of `--replay` and its file, and `--at 1060.3`.
+Change cameras with **C**. Tap `.` to advance from frame 271 to 272, then press **Space** to fly. Try `--mirror` on two screens. For the [late crossing](../trial/2026-12-27-crossings/README.md), use `--moment 165900 --weather changing --flock 2048 --natural` in place of `--replay` and its file, and `--at 1060.3`.
 
-With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. The first picture waits for Space. Each later picture has the usual live limit of eight steering ticks. The clock, weather, camera, flock and light are the same choices as for a still. Keep picture size, detail and sampling the same to compare pixels.
+With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. While paused, each press of `.` advances the picture by 1/30 of a world second at any playback speed. Even if several presses arrive before a redraw, the flock makes each turn in sequence. Once you resume, live playback has the usual limit of eight steering ticks per frame. The clock, weather, camera, flock and light are the same choices as for a still. Keep picture size, detail and sampling the same to compare pixels.
 
 `--from-launch` accepts up to 1,200 world seconds. In live playback it requires a paused, interactive flight without `--state` or a study bookmark. The option stays outside idle sessions. `--at` by itself keeps its original behaviour.
 
-The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, as well as a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
+The [private Wayland check](tests/snapshots.py) covers F12 and both cameras at the mark above, single and repeated steps at 37% speed, a zoomed step and a twenty-minute approach with 16 steering birds and a 4 KiB status pipe.
 
 ### Keep a shot for another camera
 
@@ -453,7 +454,7 @@ In Bash, use a new filename and keep only a nonempty result. The shell opens the
 
 The picture comes from the player's own last submitted render target. It can be a frame ahead of the compositor. Pause with **Space** first for a precise choice. Capture keeps the camera, adaptive detail, flock and [highlight limit](#limit-highlights) in that picture, even late in a visit. No second flight is simulated. Driver colour management and the desktop stay out of the PNG.
 
-While paused, press **Page Up** or **Page Down** to zoom in or out. Each step changes the magnification by 25 percentage points, up to twice the current view. Hold **Shift** and press an arrow to move across the picture. **Home** restores the frame you paused on. **Space** resumes with the original framing. These controls need `--snapshot` and are off with `--bookmarks`. A study bookmark has no field for the temporary crop.
+While paused, press **Page Up** or **Page Down** to zoom in or out. Each step changes the magnification by 25 percentage points, up to twice the current view. Hold **Shift** and press an arrow to move across the picture. Tap `.` to follow the next wingbeat at the same magnification. **Home** clears the crop at the current instant. **Space** resumes with the original framing. These controls need `--snapshot` and are off with `--bookmarks`. A study bookmark has no field for the temporary crop.
 
 In a [panorama](#compose), F12 saves the focused panel at its native pixel size. In Mirror it saves the latest shared film at its own resolution without the fitting bars. A black output cannot take a picture. If the picture exceeds the device’s readback limit the player reports an error.
 
@@ -713,7 +714,7 @@ Start with the same pack, seed and state directory on each visit.
 
 With `--state`, one [clock](src/weather.rs) advances the weather on every panel. A seed sets the initial conditions and the fronts that follow. Clouds, rain, fog, wind, lingering runoff and breaks in the weather feed the scene. By default the artist’s inlet clock sets the light and the event schedule, including which flocks appear and how large they are. A fair sky can accompany a bank chosen for a squall. Calendar time picks the ordinary starting point. Directed shots keep their chosen light. The [calendar sky](#the-calendar-sky) is optional. Weather uses no location or network service.
 
-**Space** holds the weather. **M** slows it to 48%. Seeking or changing the shot leaves the persistent front in place.
+**Space** holds the weather. **M** slows it to 48%. Stepping through frames, seeking or changing the shot leaves the persistent front in place.
 
 For a [replayable flight](#share-a-flight), use `--weather changing`. This follows the [original inlet clock](../source/river/weather.mjs), just as omitting both weather options does. Seeking moves the weather with the picture. The wind changes as the flock turns. Earlier rainfall feeds the falls for almost ten minutes. For a steady front choose `--weather fair`, `mist`, `rain` or `clearing`. None of these five choices reads or writes a checkpoint. To save or replay a study bookmark, omit both weather options.
 

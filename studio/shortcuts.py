@@ -52,6 +52,7 @@ FLIGHT = (
         "While watching",
         (
             ("Space", "Pause or resume"),
+            ("Period (.)", "Next frame while paused"),
             ("← / →", "Seek 30 seconds"),
             ("↓ / ↑", "Slow down or speed up"),
             ("F", "Fullscreen in one window"),

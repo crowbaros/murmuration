@@ -16,7 +16,7 @@ For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.p
 
 ## Watch from a picture
 
-Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow beside **Watch** and choose **Watch from…**. The time starts at the illustration. Choose **Open paused** to find the birds at the turn. Press **C** to see the same wingbeat from shore. **Space** lets the birds fly on. **F12** returns with a [picture](#keep-a-picture-while-watching). **Esc** returns empty-handed.
+Press **Ctrl+E**, choose **Last light**, then press **Ctrl+T** or open the arrow beside **Watch** and choose **Watch from…**. The time starts at the illustration. Choose **Open paused** to find the birds at the turn. Press **C** to see the same wingbeat from shore. Tap `.` to advance one frame. **Space** lets the birds fly on. **F12** returns with a [picture](#keep-a-picture-while-watching). **Esc** returns empty-handed.
 
 For a later turn, choose **Long evening** with **Spectacles → None**. Press **Ctrl+T** and enter `17:40:09`. The last two digits count frames from 00 to 29 in each world second. **↑** and **↓** change the time by one frame. You can also enter seconds or minutes and seconds, just as for a [still or clip](#save-a-still-or-a-clip). Slowing the flight changes how fast it plays after you press Space.
 
@@ -180,7 +180,7 @@ Click a bird to inspect the original detail there, or press **1** to start in th
 
 For a precise choice, pause with **Space** first. The [player](../studies/fjord/native/README.md#keep-the-picture-on-screen) returns the last picture it submitted, which can be ahead of the screen. You can do this any time, including after a change of camera or a long visit with Persistent weather. The flight saves its usual weather checkpoint.
 
-To frame a detail, press **Space**. Use **Page Up** to zoom in, **Page Down** to pull back and **Shift** with the arrow keys to move around. Try following the leading bird in a turn. The closest view doubles its size. **Home** restores the view you paused on. **F12** keeps the new picture. Resuming with **Space** leaves the original camera in place.
+To frame a detail, press **Space**. Use **Page Up** to zoom in, **Page Down** to pull back and **Shift** with the arrow keys to move around. The closest view doubles the bird’s size. Tap `.` to follow the leader through a turn one frame at a time. Each press advances 1/30 of a world second at any speed, keeping your zoom and position. **Home** clears the zoom without changing the time. **F12** keeps the new picture. Resuming with **Space** leaves the original camera in place.
 
 In **Panorama**, focus the screen you want to keep. **Mirror** saves the latest shared picture without black bars. An unchecked screen ignores F12. The PNG keeps the detail and highlight limit you saw. It contains only the artwork. Studio holds the preview in a private temporary file until you save or discard it.
 
@@ -232,7 +232,7 @@ Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle
 
 Build the player and Studio together for the [weather guide](#return-after-rain). The earlier [standalone build](../studies/fjord/native/evidence/pair/2026-12-28-light.json) supports holding a flock and softening changes in light. See the [comparison with the Void build](../studies/fjord/native/evidence/pair/2026-12-28-light-void.md) for the gallery, playback and camera checks. The [earlier capture study](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) gives the launch and timing for the turn at 17:40.3.
 
-Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute` and paused starts with `--from-launch`. It then asks the player to replay each included scene.
+Use [bundle.py](bundle.py) on a Linux build host with Python 3.11+ and the [native staging tools](../studies/fjord/native/README.md#stage-a-tested-pair). Choose a new, private directory outside Git. Set `RECORD` to the trusted build record for this player and pack. Use a record from a source you trust independently of the two files. The bundler checks the [player’s options](../studies/fjord/native/README.md#stage-a-tested-pair) for [idle preview](#preview-idle-playback), power changes, captures through 20:00, `--hold-shot`, `--soft-light`, `--forecast`, `--weather-minute`, paused starts with `--from-launch` and single steps at 30 frames per world second. It then asks the player to replay each included scene.
 
 ```sh
 python3 -B bundle.py "$RECORD" "$PLAYER" "$PACK" "$RUN/The Fjord"
