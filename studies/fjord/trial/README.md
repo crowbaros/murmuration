@@ -20,6 +20,8 @@ The [Waterfall trials](2026-12-21-waterfall/README.md) follow the flock through 
 
 [Water in motion](2026-12-28-water/README.md) compares the same flight and fixed camera before and after the ripple change. [Sample the reflected light](2026-12-28-water/README.md#repeat) at 240 instants per second and check the results against the two full-camera studies.
 
+[Above the water](2026-12-28-ridge/README.md) compares the high cloud against a denser calculation and follows eight low banks through a turn in both cameras. [Open a marked frame](2026-12-28-ridge/README.md#six-moments) in the native player or [repeat the measurements](2026-12-28-ridge/README.md#repeat).
+
 ## Check the calendar sky
 
 Run `python3 check_calendar.py` here with Node.js and PyEphem 4.2.1 (the Python package `ephem`). The [comparison](check_calendar.py) runs the same [JavaScript](../source/river/calendar.mjs) used by the native player. It generates 2,500 dates and sites with a fixed seed and checks another 48 cases including polar observers, leap day and solar transits. It disables refraction, reconstructs the visible fraction of the Moon from two topocentric directions and integrates the area of overlap of the discs independently. It reports median and maximum errors. No location service, sky catalogue or astronomy library is required for playback.

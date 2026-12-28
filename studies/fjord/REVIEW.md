@@ -44,6 +44,10 @@ In [Studio](../../studio/README.md#return-after-rain), choose **Ctrl+E → Weath
 
 For [two minutes from each camera](trial/README.md#watch-ten-flights), start on shore at dawn. After The Great Crow, look for a bank of birds over the inlet. Press **6**, then **P** to pause there. Press **C** to see the same turn in flight. Use **I** for the scene time or **,** and **.** to step through a wingbeat. These longer recordings are made locally.
 
+## Above the water
+
+[Fly over the cloud](trial/2026-12-28-ridge/Moving.mp4). Follow the hollow between the two peaks. Three seconds in, watch the lowest birds turn back up. [From shore](trial/2026-12-28-ridge/Shore.mp4), look for the white line of the waterfall at five seconds. The earlier flight is above, the revision below. [Keep flying from any of six moments](trial/2026-12-28-ridge/README.md#six-moments) with the matching player.
+
 ## Watch the light on the water
 
 [Follow one bright ripple during the descent](trial/2026-12-28-water/Moving.mp4). The upper picture shows the earlier water and the lower one shows the revision. Play [the same six seconds from shore](trial/2026-12-28-water/Shore.mp4). How long can you follow a crest before the wind breaks it up? [Open the five scenes](trial/2026-12-28-water/README.md#five-flights) to try the turn in moonlight and the low pass over the rocks.

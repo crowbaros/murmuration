@@ -10,6 +10,8 @@ Murmuration is a generative screensaver and standalone experience in development
 
 **[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs nine short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
 
+[Cross the high cloud](studies/fjord/trial/2026-12-28-ridge/Moving.mp4) and watch a low bank of birds lift out of the mist. [From shore](studies/fjord/trial/2026-12-28-ridge/Shore.mp4), look for a turn travelling through the flock in front of the waterfall. The lower picture shows the revision. [Open six moments](studies/fjord/trial/2026-12-28-ridge/README.md#six-moments) in either camera.
+
 [Follow the light on the water](studies/fjord/trial/2026-12-28-water/Moving.mp4) as the camera descends or [watch from shore](studies/fjord/trial/2026-12-28-water/Shore.mp4). The earlier water is above, the new ripples below. [Return to five moments](studies/fjord/trial/2026-12-28-water/README.md#five-flights) in the native player.
 
 [Watch the Witness leave the rock](studies/fjord/native/evidence/flight/2026-12-28-guide/Moving.mp4). Six seconds in, the wings open. [From shore](studies/fjord/native/evidence/flight/2026-12-28-guide/Shore.mp4), follow the same half minute across the Moon. Open [The Last Bird and eight other turns](studies/fjord/native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) in Studio to keep a particular wingbeat.
