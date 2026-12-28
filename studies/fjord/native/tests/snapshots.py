@@ -1,6 +1,7 @@
 """Compare F12 with the last picture on each private Wayland surface."""
 
 import argparse
+import json
 import subprocess
 import tempfile
 from contextlib import contextmanager
@@ -40,6 +41,15 @@ def decode(png):
 
 def exercise(binary, pack, root, env):
     left, right = "HEADLESS-1", "HEADLESS-2"
+
+    def selection(lines):
+        marks = [
+            json.loads(s.removeprefix("snapshot="))
+            for s in lines
+            if s.startswith("snapshot=")
+        ]
+        assert len(marks) <= 1
+        return marks[0] if marks else None
 
     def command(*args):
         return subprocess.check_output(args, env=env, timeout=8)
@@ -108,7 +118,8 @@ def exercise(binary, pack, root, env):
                 sway('[app_id="murmuration"] focus')
 
                 def finish(name="F12"):
-                    key(name)
+                    if name:
+                        key(name)
                     assert player.wait(timeout=10) == 0
                     image.seek(0)
                     return image.read()
@@ -130,8 +141,11 @@ def exercise(binary, pack, root, env):
                 pack,
                 "--ready",
                 "--snapshot",
+                "--snapshot-mark",
                 "--paused",
                 "--natural",
+                "--weather",
+                "changing",
                 "--moment",
                 "383600",
                 "--from-launch",
@@ -165,6 +179,8 @@ def exercise(binary, pack, root, env):
             assert player.wait(timeout=8) == 0
             lines = player.stderr.read().splitlines()
             assert lines.count(b"ready") == 1
+            mark = selection([s.decode() for s in lines])
+            assert mark["mark"] == "20:00:00"
             lead = [row for row in lines if row.startswith(b"lead=")]
             assert 1 < len(lead) <= 101
             assert lead[0] == b"lead=0 total=72000"
@@ -312,6 +328,7 @@ def exercise(binary, pack, root, env):
                 "wrong wingbeat on second mirror",
             )
         assert decode(finish()) == moving
+        assert selection((root / "player.log").read_text().splitlines()) is None
     marked = root / "Turn.json"
     marked.write_bytes(
         command(binary, "scene", "--pack", pack, "--replay", rain, "--mark", "0:09:01")
@@ -357,6 +374,82 @@ def exercise(binary, pack, root, env):
 
     next_frame, later = after_rain(272), after_rain(284)
     assert len({moving, next_frame, later}) == 3
+    marked_visit = (
+        "--mirror",
+        "--snapshot",
+        "--snapshot-mark",
+        "--size",
+        "1024x576",
+        "--speed",
+        "37",
+    )
+    log = root / "player.log"
+    with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start for a marked picture")
+        sway(f"focus output {right}")
+        wait(lambda: pixels(right) == bars + moving + bars, "missing second mirror")
+        # The key can arrive before or after the next submission. Report
+        # the time of the image we returned, never the last key we handled.
+        command("wtype", "-s", "150", "-k", "period", "-k", "F12")
+        png = decode(finish(None))
+        mark = selection(log.read_text().splitlines())
+        assert mark["mark"] in ("0:09:01", "0:09:02")
+        assert png == (moving if mark["mark"] == "0:09:01" else next_frame)
+        assert not mark["fixed"] and mark["speed"] == 37
+
+    path = root / "new-frame.png"
+    command(
+        binary,
+        "still",
+        "--pack",
+        pack,
+        "--flock",
+        "2048",
+        "--moment",
+        "383600",
+        "--natural",
+        "--weather",
+        "cycle",
+        "--weather-minute",
+        "240",
+        "--locked",
+        "--framing",
+        "125,60,50",
+        "--dim",
+        "--speed",
+        "25",
+        "--from-launch",
+        "--at",
+        str(272 / 30),
+        "--size",
+        "1024x576",
+        "--output",
+        path,
+    )
+    framed = decode(path.read_bytes())
+    with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start before zoom")
+        for name in ("c", "Page_Up", "d", "Down", "period"):
+            key(name)
+        key("Right", shift=True)
+        wait(lambda: pixels(left) == framed, "wrong crop or time")
+        assert decode(finish()) == framed
+        assert selection(log.read_text().splitlines()) == {
+            "mark": "0:09:02",
+            "fixed": True,
+            "framing": [125, 60, 50],
+            "dim": True,
+            "speed": 25,
+        }
+    with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start before resuming")
+        key("space")
+        wait(lambda: pixels(left) != moving, "flight did not resume")
+        key("space")
+        assert decode(finish())
+        assert selection(log.read_text().splitlines()) is None
+    print("F12 carries the submitted paused time and fixed crop only while replayable")
+
     with watch(
         "--mirror", "--snapshot", "--size", "1024x576", "--speed", "37", opening=late
     ) as (_, finish):

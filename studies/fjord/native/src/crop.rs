@@ -20,6 +20,10 @@ impl Default for Crop {
 }
 
 impl Crop {
+    pub fn framing(self) -> Option<crate::framing::Framing> {
+        crate::framing::Framing::try_from([self.zoom as u8, self.left as u8, self.top as u8]).ok()
+    }
+
     // A pan at the edge is still a pan. Don't let it fall through to a
     // seek or a change of playback speed.
     pub fn adjust(mut self, key: &Key, shift: bool) -> Option<Self> {

@@ -1,5 +1,6 @@
 use crate::{
     frame::{Plan, View},
+    mark::{Mark, SnapshotMark},
     options::{Options, PAUSED_STEP_FPS, Task, Weather, epoch},
     speed::Speed,
     world::{Scene, Schedule, Shot, World},
@@ -22,6 +23,7 @@ pub struct Flight {
     bank: Option<crate::live::Bank>,
     arrival: Option<crate::world::Arrival>,
     steps: Option<(f64, u64)>,
+    mark_origin: Option<f64>,
     start: Instant,
     pub paused: bool,
     pub weather: Option<fjord::weather::WeatherSample>,
@@ -110,6 +112,7 @@ impl Flight {
         let mut flight = Self {
             arrival,
             steps: None,
+            mark_origin: options.snapshot_mark.then_some(options.at),
             detail: options.detail,
             shot,
             schedule,
@@ -202,6 +205,32 @@ impl Flight {
         picture
     }
 
+    fn stepped_mark(&self) -> Option<Mark> {
+        Mark::stepped(self.mark_origin?, self.steps.map_or(0, |(_, count)| count))
+    }
+
+    pub fn snapshot_mark(&self) -> Option<SnapshotMark> {
+        let mark = self.stepped_mark()?;
+        mark.check(self.shot.moment, self.calendar).ok()?;
+        let fixed = self.shot.locked || self.shot.reduced;
+        let framing = if self.crop == crate::crop::Crop::default() {
+            self.framing.filter(|_| fixed)
+        } else if fixed && self.framing.is_none() {
+            Some(self.crop.framing()?)
+        } else {
+            // A moving crop or a second zoom inside an existing frame
+            // cannot be reproduced by a single fixed camera.
+            return None;
+        };
+        Some(SnapshotMark {
+            mark,
+            fixed,
+            framing,
+            dim: self.shot.dim,
+            speed: self.speed,
+        })
+    }
+
     pub fn capture(&self, options: &Options, frame: u32, tap: u32) -> Shot {
         // A live trace already includes the pace of the flight. Apply speed
         // only to elapsed recording time, never twice to a world offset.
@@ -284,6 +313,11 @@ impl Flight {
         let (origin, count) = self.steps.get_or_insert((self.shot.time, 0));
         *count += 1;
         let next = *origin + *count as f64 / f64::from(PAUSED_STEP_FPS);
+        // At a large calendar time, adding one frame to an already
+        // rounded instant can differ from replaying a mark from launch.
+        let next = self
+            .stepped_mark()
+            .map_or(next, |m| self.shot.moment + m.seconds);
         // Multiple presses can arrive before a redraw. Steer each
         // interval here, so a burst never looks like a dropped frame.
         self.steer_to(world, next, false)?;
@@ -364,6 +398,11 @@ impl Flight {
                 self.start = Instant::now();
                 self.paused = false;
             }
+        }
+        // A resumed flight can drop steering work. Seeks and redirection
+        // also change its history. A later pause cannot undo those changes.
+        if !matches!(key, 'c' | 'd' | '↑' | '↓') {
+            self.mark_origin = None;
         }
         if let (Some(before), Some(world)) = (before, &mut self.cycle) {
             // A change of direction can enter or leave The Stillness. Compare
@@ -853,6 +892,124 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn replaying_a_snapshot_mark_recovers_the_submitted_pose() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        for flags in [
+            &[
+                "--natural",
+                "--moment",
+                "383600",
+                "--at",
+                "9.033333333333333",
+            ][..],
+            &["--cue", "still", "--at", "8.1"],
+            &["--cue", "narrows", "--at", "116"],
+            &["--natural", "--moment", "9999999800.5", "--at", "0.5"],
+            &["--gentle", "--moment", "31", "--at", "0"],
+        ] {
+            let mut options = Options::try_parse_from(
+                [
+                    "fjord",
+                    "watch",
+                    "--paused",
+                    "--speed",
+                    "37",
+                    "--flock",
+                    "16",
+                    "--weather",
+                    "cycle",
+                    "--weather-minute",
+                    "240",
+                    "--from-launch",
+                    "--ready",
+                    "--snapshot",
+                    "--snapshot-mark",
+                ]
+                .into_iter()
+                .chain(flags.iter().copied()),
+            )
+            .unwrap();
+            options.check().unwrap();
+            let mut visit = Flight::new(&options, &world, 8192).unwrap();
+            options.task = Task::Still;
+            options.size = Some([1280, 720]);
+            options.snapshot_mark = false;
+            options.snapshot = false;
+            options.ready = false;
+            options.paused = false;
+            let start = options.at;
+            let mut frames = 0;
+            for keys in ["", ".", "cd↓", "..", "c", ".............", "d↑."] {
+                for key in keys.chars() {
+                    assert!(visit.control(&world, key).unwrap());
+                    frames += u32::from(key == '.');
+                }
+                let mark = visit.snapshot_mark().unwrap();
+                assert!((mark.mark.seconds - start - f64::from(frames) / 30.).abs() < 1e-10);
+                options.at = mark.mark.seconds;
+                options.locked = mark.fixed;
+                options.dim = mark.dim;
+                options.speed = mark.speed;
+                let mut fresh = Flight::new(&options, &world, 8192).unwrap();
+                let a = visit.picture([1280, 720], 0.);
+                let b = fresh.capture(&options, 0, 0);
+                assert_eq!(a.time, b.time, "{flags:?}, {keys}");
+                let shown = visit.scene(&world, &a).unwrap();
+                let replay = fresh.scene(&world, &b).unwrap();
+                assert!(shown.common == replay.common, "{flags:?}, {keys}");
+                assert!(visit.instances() == fresh.instances(), "{flags:?}, {keys}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_picture_loses_its_mark_when_the_flight_cannot_be_replayed() {
+        use winit::keyboard::{Key, NamedKey};
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let opts = Options::try_parse_from([
+            "fjord",
+            "watch",
+            "--moment",
+            "691",
+            "--weather",
+            "fair",
+            "--paused",
+            "--ready",
+            "--snapshot",
+            "--snapshot-mark",
+        ])
+        .unwrap();
+        for key in [' ', '0', 'n', 'm', 'g', '[', ']'] {
+            let mut visit = Flight::new(&opts, &world, 8192).unwrap();
+            assert!(visit.snapshot_mark().is_some());
+            assert!(visit.control(&world, key).unwrap());
+            if !visit.paused {
+                assert!(visit.control(&world, ' ').unwrap());
+            }
+            assert!(visit.control(&world, '.').unwrap());
+            assert!(visit.snapshot_mark().is_none(), "{key}");
+        }
+        let mut visit = Flight::new(&opts, &world, 8192).unwrap();
+        visit.crop = visit
+            .crop
+            .adjust(&Key::Named(NamedKey::PageUp), false)
+            .unwrap();
+        assert!(visit.snapshot_mark().is_none());
+        visit.control(&world, 'c').unwrap();
+        let marked = serde_json::to_value(visit.snapshot_mark()).unwrap();
+        assert_eq!(
+            marked,
+            serde_json::json!({
+                "mark":"0:00:00", "fixed":true, "dim":false, "speed":100, "framing":[125,50,50]
+            })
+        );
+        visit.framing = Some(crate::framing::Framing::try_from([150, 20, 80]).unwrap());
+        assert!(visit.snapshot_mark().is_none());
+        visit.crop = Default::default();
+        assert_eq!(visit.snapshot_mark().unwrap().framing, visit.framing);
     }
 
     #[test]

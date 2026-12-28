@@ -12,6 +12,17 @@ pub struct Mark {
     pub seconds: f64,
 }
 
+/// Only the choices that can change while finding a frame. The launcher
+/// already has the opening. Never send a clock, checkpoint or panel name.
+#[derive(Serialize)]
+pub struct SnapshotMark {
+    pub mark: Mark,
+    pub fixed: bool,
+    pub framing: Option<crate::framing::Framing>,
+    pub dim: bool,
+    pub speed: crate::speed::Speed,
+}
+
 impl Mark {
     /// A missing field leaves the time alone. An explicit null is invalid.
     pub fn read<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Self>, D::Error> {
@@ -63,11 +74,59 @@ impl Mark {
         );
         Ok(())
     }
+
+    /// A millisecond and a frame share a grid of 3,000 divisions per
+    /// second. A step from a millisecond may land between both notations.
+    /// Never round the bird into a neighbouring picture.
+    pub fn stepped(start: f64, count: u64) -> Option<Self> {
+        let base = (start * 3000.).round() as u32;
+        if f64::from(base) / 3000. != start {
+            return None;
+        }
+        let units = base.checked_add(u32::try_from(count).ok()?.checked_mul(100)?)?;
+        if f64::from(units) / 3000. > MAX_LEAD_SECONDS {
+            return None;
+        }
+        let minutes = units / 180_000;
+        let seconds = units / 3000 % 60;
+        let clock = if units.is_multiple_of(100) {
+            format!(
+                "{minutes}:{seconds:02}:{:02}",
+                units / 100 % PAUSED_STEP_FPS
+            )
+        } else if units.is_multiple_of(3) {
+            format!("{minutes}:{seconds:02}.{:03}", units / 3 % 1000)
+        } else {
+            return None;
+        };
+        Some(Self {
+            clock,
+            seconds: f64::from(units) / 3000.,
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stepping_never_rounds_an_unrepresentable_mark() {
+        for frame in 0_u32..=36_000 {
+            let start = f64::from(frame) / 30.;
+            let end = Mark::stepped(start, 36_000 - u64::from(frame)).unwrap();
+            assert_eq!(end.clock, "20:00:00");
+            let now = Mark::stepped(start, 0).unwrap();
+            assert_eq!(Mark::parse(&now.clock).unwrap().seconds, start);
+        }
+        assert_eq!(Mark::stepped(0.001, 0).unwrap().clock, "0:00.001");
+        assert!(Mark::stepped(0.001, 1).is_none());
+        assert!(Mark::stepped(0.001, 2).is_none());
+        assert_eq!(Mark::stepped(0.001, 3).unwrap().clock, "0:00.101");
+        assert!(Mark::stepped(0.0001, 0).is_none());
+        assert!(Mark::stepped(1200., 1).is_none());
+        assert!(Mark::stepped(0., u64::MAX).is_none());
+    }
 
     #[test]
     fn a_mark_keeps_each_world_frame_and_millisecond() {

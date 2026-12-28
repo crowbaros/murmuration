@@ -124,6 +124,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
         dark: vec![],
         wall: None,
         held: None,
+        mirror_snapshot: None,
         snapshot: None,
         active: false,
         error: None,
@@ -161,7 +162,7 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
     saved?;
     feedback?;
     timings?;
-    if let Some(texture) = app.snapshot {
+    if let Some(Snapshot { texture, mark }) = app.snapshot {
         // Read only on request, after the windows and audio have closed.
         // The surface shader normally applies the SDR curve on the way out.
         let size = [texture.width(), texture.height()];
@@ -170,6 +171,13 @@ pub fn run(options: Options, pack: Pack, world: World, start: Instant) -> Result
             curve.apply(&mut pixels);
         }
         crate::batch::png(io::stdout().lock(), size, &pixels)?;
+        if let Some(mark) = mark {
+            let _ = writeln!(
+                io::stderr().lock(),
+                "snapshot={}",
+                serde_json::to_string(&mark)?
+            );
+        }
     }
     Ok(())
 }
@@ -194,7 +202,7 @@ struct PanelWindow {
     next: Instant,
     last: Option<Instant>,
     picture: Option<(Shot, Detail)>,
-    submitted: Option<w::Texture>,
+    submitted: Option<Snapshot>,
     frames: u64,
 }
 
@@ -404,6 +412,11 @@ struct HeldFrame {
     detail: Detail,
 }
 
+struct Snapshot {
+    texture: w::Texture,
+    mark: Option<crate::mark::SnapshotMark>,
+}
+
 fn output<'a>(gpu: &'a Renderer, held: Option<&'a HeldFrame>, id: usize) -> &'a w::TextureView {
     held.and_then(|held| held.pixels[id].as_ref())
         .unwrap_or_else(|| &gpu.output(id).view)
@@ -428,7 +441,8 @@ struct Player {
     dark: Vec<PanelWindow>,
     wall: Option<Wall>,
     held: Option<HeldFrame>,
-    snapshot: Option<w::Texture>,
+    mirror_snapshot: Option<Snapshot>,
+    snapshot: Option<Snapshot>,
     active: bool,
     error: Option<anyhow::Error>,
     start: Instant,
@@ -688,14 +702,22 @@ impl Player {
                 peer.picture = Some((picture.clone(), detail));
             }
             if self.options.snapshot {
-                // Only a handle. A panorama keeps the focused panel's crop.
-                // Mirrors use the latest shared film, without the black bars.
+                // Keep the time with the submitted pixels. A later key can
+                // arrive before either panel has had its next redraw.
                 let id = if self.options.mirror { 0 } else { view.id };
-                peer.submitted = Some(
-                    output(&self.renderer, self.held.as_ref(), id)
+                let photo = Snapshot {
+                    texture: output(&self.renderer, self.held.as_ref(), id)
                         .texture()
                         .clone(),
-                );
+                    mark: self.flight.snapshot_mark(),
+                };
+                if self.options.mirror {
+                    // Both mirrors use the latest shared texture even if
+                    // only one output was ready for this submission.
+                    self.mirror_snapshot = Some(photo);
+                } else {
+                    peer.submitted = Some(photo);
+                }
             }
             peer.last = Some(now);
         }
@@ -955,6 +977,7 @@ impl ApplicationHandler for Player {
         }
         self.active = false;
         self.held = None;
+        self.mirror_snapshot = None;
         if let Some(audio) = &self.audio {
             audio.silence();
         }
@@ -1020,9 +1043,14 @@ impl ApplicationHandler for Player {
                 if event.logical_key == Key::Named(NamedKey::F12)
                     && !dark
                     && peer.visible()
-                    && let Some(texture) = peer.submitted.take()
+                    && peer.frames > 0
+                    && let Some(photo) = if self.options.mirror {
+                        self.mirror_snapshot.take()
+                    } else {
+                        peer.submitted.take()
+                    }
                 {
-                    self.snapshot = Some(texture);
+                    self.snapshot = Some(photo);
                     events.exit();
                     return;
                 }

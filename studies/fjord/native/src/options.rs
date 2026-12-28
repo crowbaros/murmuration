@@ -146,6 +146,13 @@ pub struct Options {
     pub snapshot: bool,
     #[arg(
         long,
+        requires_all = ["snapshot", "ready"],
+        conflicts_with_all = ["state", "bookmarks"],
+        help = "Return a replayable paused time and camera on stderr after an F12 picture"
+    )]
+    pub snapshot_mark: bool,
+    #[arg(
+        long,
         conflicts_with = "stats",
         help = "Print ready once on standard error after the first standalone picture"
     )]
@@ -541,6 +548,18 @@ impl Options {
                     && self.exposures == 1
                     && self.sky != Some(crate::sky::Sky::Local),
                 "--hold-shot needs a single-exposure still with a flock and an unused stdin pipe"
+            );
+        }
+        if self.snapshot_mark {
+            ensure!(
+                self.paused
+                    && self.replay_time.is_none()
+                    && (self.from_launch || self.at == 0.)
+                    && self.sky != Some(crate::sky::Sky::Local)
+                    && self.weather.is_some()
+                    && (self.moment.is_some() || self.allowed_cue().is_some())
+                    && crate::mark::Mark::stepped(self.at, 0).is_some(),
+                "--snapshot-mark needs a paused opening with chosen light, weather and a frame or millisecond from launch"
             );
         }
         if let Some(sky) = self.sky {
@@ -1363,6 +1382,86 @@ mod tests {
         assert!(
             Options::cli()
                 .try_get_matches_from(["fjord", "watch", "--desktop-v1", "--ready"])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_snapshot_mark_needs_an_explicit_replayable_opening() {
+        let accepts = |args: &[&str]| {
+            Options::try_parse_from(
+                [
+                    "fjord",
+                    "watch",
+                    "--snapshot-mark",
+                    "--ready",
+                    "--snapshot",
+                    "--paused",
+                ]
+                .into_iter()
+                .chain(args.iter().copied()),
+            )
+            .is_ok_and(|o| o.check().is_ok())
+        };
+        assert!(accepts(&["--moment", "0", "--weather", "clearing"]));
+        assert!(accepts(&[
+            "--cue",
+            "still",
+            "--weather",
+            "fair",
+            "--from-launch",
+            "--at",
+            "9.1"
+        ]));
+        assert!(accepts(&[
+            "--sky",
+            "fjord",
+            "--moment",
+            "36",
+            "--weather",
+            "changing"
+        ]));
+        for args in [
+            &["--weather", "rain"][..],
+            &["--moment", "36"],
+            &["--moment", "36", "--weather", "mist", "--at", "5"],
+            &["--moment", "36", "--weather", "mist", "--sky", "local"],
+            &[
+                "--moment",
+                "36",
+                "--weather",
+                "mist",
+                "--bookmarks",
+                "shots",
+            ],
+            &["--moment", "36", "--state", "weather"],
+            &["--sky", "fjord", "--weather", "changing"],
+            &["--moment", "36", "--weather", "fair", "--idle"],
+        ] {
+            assert!(!accepts(args), "{args:?}");
+        }
+        let args = [
+            "fjord",
+            "watch",
+            "--ready",
+            "--snapshot",
+            "--snapshot-mark",
+            "--paused",
+            "--weather",
+            "rain",
+            "--moment",
+            "0",
+        ];
+        for flag in ["--ready", "--snapshot", "--paused"] {
+            assert!(
+                !Options::try_parse_from(args.into_iter().filter(|arg| *arg != flag))
+                    .is_ok_and(|o| o.check().is_ok()),
+                "{flag}"
+            );
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(args.into_iter().chain(["--desktop-v1"]))
                 .is_err()
         );
     }

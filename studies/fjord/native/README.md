@@ -475,6 +475,25 @@ While paused, press **Page Up** or **Page Down** to zoom in or out. Each step ch
 
 In a [panorama](#compose), F12 saves the focused panel at its native pixel size. In Mirror it saves the latest shared film at its own resolution without the fitting bars. A black output cannot take a picture. If the picture exceeds the device’s readback limit the player reports an error.
 
+### Return the time with a picture
+
+A launcher that knows the opening can request `--ready --snapshot --snapshot-mark`. Start paused with chosen weather and light or a directed cue. Start at zero or use `--from-launch` with a [time mark](#share-a-time-in-the-flight) expressed in seconds. A Studio scene with `--at-mark` also works. The option excludes saved weather, private sky positions, study bookmarks, idle playback and desktop visits.
+
+For example, in the [portable Studio folder](../../../studio/README.md#make-a-local-review-copy) open After rain. Tap `.` once, wait for the wings to move and press **F12**. Use a new output file.
+
+```sh
+./player/fjord watch --replay moments/after-rain.json --at-mark \
+    --ready --snapshot --snapshot-mark > Step.png
+```
+
+After writing the PNG the player can write one line on standard error. The mark and camera belong to the submitted texture, even when the next key arrived before the next redraw. The five fields below are the whole report. A fixed frame replaces `null` with `[zoom,left,top]` in percent.
+
+```text
+snapshot={"mark":"0:09:02","fixed":false,"framing":null,"dim":false,"speed":100}
+```
+
+A valid PNG can arrive on its own. Resuming, seeking, redirecting the flight or changing Gentle or Natural ends time reporting for that visit. A temporary crop needs a fixed camera with no existing frame. **Home** clears it. The time must still fit a scene mark through 20:00, exactly on a whole frame or millisecond. A step from `0:00.001` lands between both. Three steps reach `0:00.101`, which can be saved again. The PNG contains no time or settings.
+
 ### Keep a moment
 
 Watch with `--bookmarks DIRECTORY`. If a wing catches the light, press **H**. The flight keeps going. To see the approach immediately, press **←**. The arrows move by thirty seconds of playback at the current speed, which is at most 14.4 world seconds in Gentle mode. **0** rejoins the current world clock.
@@ -669,7 +688,7 @@ For a [simulated power change](tests/power.py), run `python3 tests/power.py "$pl
 
 With grim installed, use `python3 tests/screens.py "$player" "$pack"` for the [screen checks](tests/screens.py). They compare pixels from private outputs before and after a seek, rotation and reconnection, then check mirror bars, the highlight limit and the clock while both screens play. They also remove the only selected view, bring it back and check that unselected screens stay black without repeated submissions. The measured panorama check compares a 20 mm gap with explicit pixel crops and tests the return to desktop geometry when one panel rotates.
 
-With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks a paused crop against a preset frame and restores both panels of a moving panorama. It checks the PNG chunks and verifies that Escape sends no image.
+With grim and FFmpeg installed, run `python3 tests/snapshots.py "$player" "$pack"` for the [F12 check](tests/snapshots.py). It compares PNG pixels with the private surfaces after a seek, checks a paused crop against a preset frame and restores both panels of a moving panorama. It checks the PNG chunks and verifies that Escape sends no image. It also matches a time report to the submitted picture during a fast step, checks a new fixed frame with dimming and slower flight, and verifies that resuming leaves only the PNG.
 
 The [audio check](tests/audio.py) substitutes a temporary PCM sink for `pw-cat`. It verifies a single stereo listener, weather response, a water-only mix, mute, volume keys, pause, display sleep, resumption, a missing helper and idle silence without using speakers.
 
