@@ -31,7 +31,9 @@ impl Detail {
             Self::Low => {
                 scene.cloud_step = 2;
                 scale(&mut scene.common["uMirrorPixels"], 1, 2);
-                scale(&mut scene.common["uBuffer"], 4, 5);
+                let buffer = &mut scene.common["uBuffer"];
+                scene.unscaled_buffer = Some([0, 1].map(|i| buffer[i].as_u64().unwrap() as u32));
+                scale(buffer, 4, 5);
             }
         }
     }
@@ -272,6 +274,40 @@ mod tests {
             load.observe(&mut detail, 10., 10.);
         }
         assert_eq!(detail, Detail::Medium);
+    }
+
+    #[test]
+    fn lowering_detail_never_enlarges_the_high_cloud() {
+        use crate::frame::Plan;
+        let cloud = |detail: Detail, [w, h]: [u32; 2]| {
+            let mut scene: Scene = serde_json::from_value(json!({
+                "common": {
+                    "uPixels": [w, h], "uFilm": [0, 0, w, h], "uBuffer": [w, h],
+                    "uMirrorPixels": [w, h], "uSummit": [0, 0, 0, 1]
+                },
+                "cast": [], "flocks": [], "framed": false
+            }))
+            .unwrap();
+            detail.apply(&mut scene);
+            let plan = Plan::new(&scene, &[], 4, 16384).unwrap();
+            let size = |name| plan.passes.iter().find(|p| p.name == name).unwrap().size;
+            assert_eq!(size("uPeaks"), plan.buffer);
+            assert_eq!(size("uFlock"), plan.buffer);
+            size("uShelf")
+        };
+
+        for (film, full, low) in [
+            ([1920, 1200], [960, 600], [960, 600]),
+            ([3840, 2160], [1280, 720], [1280, 720]),
+            ([11520, 2160], [3840, 720], [3840, 720]),
+            ([1920, 1080], [1920, 1080], [1536, 864]),
+            ([2560, 1440], [1280, 720], [1024, 576]),
+            ([2049, 1152], [1025, 576], [1025, 576]),
+        ] {
+            assert_eq!(cloud(Detail::Full, film), full);
+            assert_eq!(cloud(Detail::Medium, film), full);
+            assert_eq!(cloud(Detail::Low, film), low, "{film:?}");
+        }
     }
 
     #[test]

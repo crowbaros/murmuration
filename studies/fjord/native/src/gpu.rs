@@ -451,6 +451,7 @@ mod tests {
                     air_time: 0.,
                     bank: Default::default(),
                     cloud_step: 0,
+                    unscaled_buffer: None,
                     framed: false,
                     common: json!({
                         "uPixels": [1920, 1080], "uFilm": [0, 0, 1920, 1080],

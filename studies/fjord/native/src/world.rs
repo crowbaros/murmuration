@@ -88,6 +88,8 @@ pub struct Scene {
     pub bank: BankCue,
     #[serde(skip)]
     pub cloud_step: u32,
+    #[serde(skip)]
+    pub unscaled_buffer: Option<[u32; 2]>,
     pub framed: bool,
     pub common: Value,
     pub flocks: Vec<Value>,

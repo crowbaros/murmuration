@@ -576,6 +576,8 @@ The saved time belongs to the last picture submitted to the focused window. The 
 
 `--detail full` is the default. Medium increases the cloud sampling stride by one pixel and scales the reflection dimensions to 75%. Low increases the stride by two, halves the reflection dimensions and scales the distant buffer to 80% per axis. The population, near geometry, output dimensions and foreground samples stay the same.
 
+The bank of cloud below the peaks has a separate resolution. At Low, neither dimension can exceed its value at Full detail. At 3840 × 2160 this keeps 1280 × 720 cloud samples as the terrain drops to 3072 × 1728. All panels use the same cloud.
+
 With `--adaptive`, two consecutive seconds of frame budgets above 93% load lower detail by one step. Eight below 57% raise it again. Live playback compares CPU preparation with GPU scene time when timestamps are available and uses the longer time. Recently active windows share the budget. The benchmark measures serial work through GPU completion and keeps its requested rate. The detail column records each frame’s setting.
 
 If low detail still exceeds that threshold, live playback doubles the shortest frame interval, down to 30 fps. A slower requested rate or panel keeps its own limit. To step back up, the work must fit within 76% of the *faster* budget for eight consecutive seconds. The player restores cadence before detail. A change to the fastest available rate resets the interval limit. The world clock keeps running throughout. These thresholds are experimental. They do not set a power policy.

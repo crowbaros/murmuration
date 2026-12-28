@@ -354,7 +354,7 @@ impl Plan {
         let buffer = pair(&scene.common["uBuffer"]);
         let sky = frame.whole(frame.get("uWorld"), buffer);
         let mut passes = vec![];
-        mountains(&frame, &sky, buffer, &mut passes);
+        mountains(&frame, &sky, buffer, scene.unscaled_buffer, &mut passes);
         let paths = flocks(scene, &sky, buffer, samples, &mut passes)?;
         let cast = reflections(scene, &mut frame, limit, &mut passes);
         // A fixed view can start on an odd pixel. Place all panels on the
@@ -392,7 +392,29 @@ impl Plan {
     }
 }
 
-fn mountains(frame: &Block, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass>) {
+fn high_cloud(buffer: [u32; 2], unscaled: Option<[u32; 2]>) -> [u32; 2] {
+    let extent = |size: [u32; 2]| {
+        let stride = ((size[1] + 384) / 768).max(1);
+        size.map(|v| v.div_ceil(stride))
+    };
+    let size = extent(buffer);
+    // A smaller terrain buffer can cross a stride boundary. At 4K this
+    // would turn 720 rows of cloud into 864 just as the load rises.
+    if let Some(full) = unscaled {
+        let limit = extent(full);
+        [0, 1].map(|i| size[i].min(limit[i]))
+    } else {
+        size
+    }
+}
+
+fn mountains(
+    frame: &Block,
+    sky: &Block,
+    buffer: [u32; 2],
+    unscaled: Option<[u32; 2]>,
+    passes: &mut Vec<Pass>,
+) {
     let [x, y, z, falls] = frame.get("uFalls");
     let summit = frame.get::<4>("uSummit")[3] > 0.;
     if summit || falls > 0. {
@@ -407,8 +429,7 @@ fn mountains(frame: &Block, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass
         } else {
             peaks.add("divide", "divide", Mode::Solid, sky.clone());
             passes.push(peaks);
-            let stride = ((buffer[1] + 384) / 768).max(1);
-            let extent = buffer.map(|v| v.div_ceil(stride));
+            let extent = high_cloud(buffer, unscaled);
             let mut valley = Pass::new("uShelf", extent, false, 1, false);
             let mut cloud = sky.clone();
             cloud.set("uPixels", &extent.map(|v| v as f32));
