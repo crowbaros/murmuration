@@ -65,9 +65,7 @@ def render_film(native, film, folder):
             # Only generated basenames ever reach the concat parser.
             listing = root / "cuts.txt"
             listing.write_text("".join(parts))
-            copy_chapters(
-                ["-f", "concat", "-safe", "1", "-i", listing], movie, film.chapters
-            )
+            copy_chapters(listing, movie, film.chapters, concat=True)
     film.check(movie)
 
 

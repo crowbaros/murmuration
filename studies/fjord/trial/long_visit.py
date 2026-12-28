@@ -115,12 +115,15 @@ def verify_timeline(probe, seconds, entries, size):
 
 
 def add_chapters(raw, film, name):
-    copy_chapters(["-i", raw], film, chapters(name))
+    copy_chapters(raw, film, chapters(name))
     verify_file(film, name)
 
 
-def copy_chapters(source, film, entries):
+def copy_chapters(source, film, entries, *, concat=False):
     """Copy either a single take or a concat input, without a second encode."""
+    # The concat demuxer resolves relative paths as URLs, losing the part of
+    # a parent directory after a '#' or '?'. Give it just the local list.
+    source = Path(source).absolute()
     subprocess.run(
         [
             "ffmpeg",
@@ -129,7 +132,9 @@ def copy_chapters(source, film, entries):
             "error",
             "-n",
             "-xerror",
-            *source,
+            *(["-f", "concat", "-safe", "1"] if concat else []),
+            "-i",
+            f"./{source.name}",
             "-f",
             "ffmetadata",
             "-i",
@@ -145,8 +150,9 @@ def copy_chapters(source, film, entries):
             "1",
             "-movflags",
             "+faststart",
-            film,
+            Path(film).absolute(),
         ],
+        cwd=source.parent,
         input=chapter_metadata(entries).encode(),
         check=True,
     )
@@ -169,7 +175,7 @@ def probe_file(film):
             "packet=stream_index,pts,duration:stream:chapter:chapter_tags",
             "-of",
             "json",
-            film.absolute(),
+            Path(film).absolute(),
         ]
     )
     return json.loads(probe)

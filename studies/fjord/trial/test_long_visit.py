@@ -169,7 +169,7 @@ class LongVisitTest(unittest.TestCase):
             Path(__file__).resolve().parents[1]
             / "native/evidence/flight/2026-12-28-softer"
         )
-        with TemporaryDirectory(prefix="Two takes ") as tmp:
+        with TemporaryDirectory(prefix="Two takes #1 ") as tmp:
             root = Path(tmp)
             for light in ("original", "soft"):
                 (root / f"{light}.mp4").symlink_to(films / f"eclipse-{light}-shore.mp4")
@@ -177,9 +177,7 @@ class LongVisitTest(unittest.TestCase):
             source.write_text("file original.mp4\nfile soft.mp4\n")
             joined = root / "together.mp4"
             entries = [(0, 10, "Original"), (10, 20, "Softer")]
-            long_visit.copy_chapters(
-                ["-f", "concat", "-safe", "1", "-i", source], joined, entries
-            )
+            long_visit.copy_chapters(source, joined, entries, concat=True)
             probe = long_visit.probe_file(joined)
             long_visit.verify_timeline(probe, 20, entries, (768, 432))
             with self.assertRaisesRegex(ValueError, "Chapter"):
