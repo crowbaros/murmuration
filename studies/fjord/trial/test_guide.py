@@ -110,6 +110,31 @@ class MarkedExcerpt(unittest.TestCase):
         self.assertEqual([r["peak_rgb"] for r in rows], ["0", "1", "0"])
         self.assertEqual([r["changed_alpha"] for r in rows], ["0", "0", "1"])
 
+    def test_save_coordinates_in_every_differing_frame(self):
+        saved = bytes([3, 4, 3, 8] + [4] * 4 + [5, 5, 0, 5])
+        path, mismatches = self.compare(saved, False)
+        self.assertEqual(mismatches, 2)
+        with (path / "pixels.csv").open() as handle:
+            rows = list(csv.reader(handle))
+        self.assertEqual(
+            rows[1:],
+            [
+                ["Moving", "0", "3", "0", "0", "G", "3", "4"],
+                ["Moving", "0", "3", "0", "0", "A", "3", "8"],
+                ["Moving", "2", "5", "0", "0", "B", "5", "0"],
+            ],
+        )
+
+    def test_sample_limit_counts_pixels_without_splitting_channels(self):
+        old = bytes(203 * 4)
+        new = bytes(137 * 4) + bytes([1, 0, 0, 2]) * 66
+        with patch.object(approach, "SIZE", (10, 21)):
+            rows = list(approach.samples(old, new))
+        self.assertEqual(len(rows), 2 * 64)
+        self.assertEqual(rows[0], (7, 13, "R", 0, 1))
+        self.assertEqual(rows[-1], (0, 20, "A", 0, 2))
+        self.assertEqual(approach.differences(old, new), (66, 1, 66))
+
     def test_a_short_or_long_clip_does_not_pass(self):
         for length in [8, 11, 13, 16]:
             with self.assertRaises(ValueError):

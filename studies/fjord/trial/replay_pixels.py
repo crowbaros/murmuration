@@ -79,22 +79,31 @@ def recording(command):
                 child.kill()
 
 
-def differences(left, right):
-    """Count affected pixels once, even if more than one channel changed."""
-    pixels = peak = alpha = 0
+def changed_pixels(left, right):
+    """Yield the pixel offset and both RGBA values in scan order."""
+    if len(left) != len(right) or len(left) % 4:
+        raise ValueError("Expected two complete RGBA pictures of equal size")
     # A change can cover a few pixels in an entire film. Skip equal spans
     # in bulk and unpack just the affected parts, on RGBA boundaries.
     for start in range(0, len(left), 4096):
         a, b = left[start : start + 4096], right[start : start + 4096]
         if a == b:
             continue
-        for p, q in zip(
+        pairs = zip(
             struct.iter_unpack("4B", a), struct.iter_unpack("4B", b), strict=True
-        ):
+        )
+        for offset, (p, q) in enumerate(pairs, start // 4):
             if p != q:
-                pixels += 1
-                peak = max(peak, *(abs(p[i] - q[i]) for i in range(3)))
-                alpha += p[3] != q[3]
+                yield offset, p, q
+
+
+def differences(left, right):
+    """Count affected pixels once, even if more than one channel changed."""
+    pixels = peak = alpha = 0
+    for _, p, q in changed_pixels(left, right):
+        pixels += 1
+        peak = max(peak, *(abs(p[i] - q[i]) for i in range(3)))
+        alpha += p[3] != q[3]
     return pixels, peak, alpha
 
 

@@ -7,12 +7,13 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import replace
+from itertools import islice
 from pathlib import Path
 
 from check_guide import EVENING, TAKES, Scene, capture_time, flight_frames
 from long_visit import FPS, SIZE, probe_file, verify_timeline
 from render_selections import pins
-from replay_pixels import differences, recording
+from replay_pixels import changed_pixels, differences, recording
 
 SECONDS = 30
 COUNT = SECONDS * FPS
@@ -48,6 +49,15 @@ def encode(frames, folder, camera):
         verify_timeline(probe_file(movie), SECONDS, [], shape)
 
 
+def samples(original, picture):
+    """Limit the trace even for a completely different shot. Count the full frame separately."""
+    for index, left, right in islice(changed_pixels(original, picture), 64):
+        y, x = divmod(index, SIZE[0])
+        for channel, a, b in zip("RGBA", left, right, strict=True):
+            if a != b:
+                yield x, y, channel, a, b
+
+
 def compare(folder, camera, saved, flight, marks, first, *, continuous):
     """Compare the 30-second excerpt before encoding. Also log every guide stop."""
     wanted = set(range(first, first + COUNT)) | set(marks)
@@ -61,7 +71,15 @@ def compare(folder, camera, saved, flight, marks, first, *, continuous):
     stills.mkdir()
     mismatch = 0
     saved.seek(0)
-    with table.open("x") as handle, (folder / "guide.csv").open("x") as log:
+    with (
+        table.open("x") as handle,
+        (folder / "guide.csv").open("x") as log,
+        (folder / "pixels.csv").open("x") as trace,
+    ):
+        pixels = csv.writer(trace, lineterminator="\n")
+        pixels.writerow(
+            ["camera", "frame", "flight_frame", "x", "y", "channel", "flight", "marked"]
+        )
         stops = csv.writer(log, lineterminator="\n")
         stops.writerow(["camera", "name", "mark", "frame", "reference_sha256"])
         output = csv.writer(handle, lineterminator="\n")
@@ -93,6 +111,8 @@ def compare(folder, camera, saved, flight, marks, first, *, continuous):
             delta = (0, 0, 0)
             if original != picture:
                 delta = differences(original, picture)
+                for sample in samples(original, picture):
+                    pixels.writerow([camera, i, number, *sample])
                 # Retain the first differing pair for a full-resolution inspection.
                 if not mismatch:
                     (folder / f"flight-{i}.rgba").write_bytes(original)

@@ -12,6 +12,22 @@ import replay_pixels as replay
 
 
 class ReplayPictureTests(unittest.TestCase):
+    def test_changed_pixel_offsets_and_rgba_cross_a_block_boundary(self):
+        before = bytes(4100)
+        after = bytes(4092) + bytes((0, 3, 0, 0, 6, 0, 1, 255))
+        self.assertEqual(
+            list(replay.changed_pixels(before, after)),
+            [
+                (1023, (0, 0, 0, 0), (0, 3, 0, 0)),
+                (1024, (0, 0, 0, 0), (6, 0, 1, 255)),
+            ],
+        )
+        for invalid in (before[:-4], before[:-1], before + bytes(4)):
+            with self.assertRaises(ValueError):
+                replay.differences(before, invalid)
+        with self.assertRaises(ValueError):
+            replay.differences(b"abc", b"abc")
+
     def test_sparse_comparison_keeps_both_sides_of_a_block_boundary(self):
         raw = bytes(4100)
         diff = raw[:4092] + bytes((0, 1, 2, 0, 0, 0, 17, 8))
