@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 import subprocess
 import tempfile
 from itertools import pairwise
@@ -269,7 +270,7 @@ def capture(args, build):
     return trial
 
 
-def analyse(args, trial):
+def analyse(args, trial, *, motion_folder=None):
     folder = args.output
     modes = [p["mode"] for p in trial["panels"]]
     current = trial.get("current")
@@ -338,7 +339,27 @@ def analyse(args, trial):
             for name, pair in windows.items()
         },
     )
+    if motion_folder:
+        from join_motion import record
+
+        def redraw(times):
+            return exposures(args, start, times, motion_folder)
+
+        result["films"] = record(
+            motion_folder, windows, points, result["crossings"], SIZE, redraw
+        )
     return result
+
+
+def exposures(args, start, requested, folder):
+    """Compare synchronised panels with the full canvas before mixing times."""
+    from crossing import joined_frames
+
+    times = sorted({start, *requested})
+    whole = [args.binary, "record", "--pack", args.pack, *sample_flags(start, times)]
+    tiled = [*whole, "--panels", "1920x1080+0+0,1920x1080+1920+0"]
+    frames = joined_frames(whole, tiled, SIZE, len(times), folder, "return")
+    return zip(times, frames, strict=True)
 
 
 def render_joins(args, result):
@@ -346,18 +367,13 @@ def render_joins(args, result):
     import numpy as np
     from PIL import Image
 
-    from crossing import joined_frames
-
     pairs = result["crossings"]
     start = result["start_s"]
-    times = sorted({start} | {t for pair in pairs.values() for t in pair["world_s"]})
-    whole = [args.binary, "record", "--pack", args.pack, *sample_flags(start, times)]
-    tiled = [*whole, "--panels", "1920x1080+0+0,1920x1080+1920+0"]
-    exposures = joined_frames(whole, tiled, SIZE, len(times), args.output, "return")
+    times = {t for pair in pairs.values() for t in pair["world_s"]}
     middle = SIZE[0] // 2
     strips = {}
     checks = {}
-    for t, (delta, frame) in zip(times, exposures, strict=True):
+    for t, (delta, frame) in exposures(args, start, times, args.output):
         checks[t] = delta
         strips[t] = frame[:, middle - 192 : middle + 192, :3].copy()
     for direction, pair in pairs.items():
@@ -374,6 +390,30 @@ def render_joins(args, result):
         pair["edge_difference"] = edges
         pair["synchronous_checks"] = [checks[a], checks[b]]
         pair["crop_top"] = top
+
+
+def replay_motion(args, trial):
+    """Leave the measurement and any earlier stills untouched."""
+    folder = args.motion.absolute()
+    if folder.exists() or folder.is_symlink():
+        raise FileExistsError
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise ValueError("Motion replay needs FFmpeg with libx264 and ffprobe")
+    with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+        scratch = Path(tmp)
+        result = analyse(args, trial, motion_folder=scratch)
+        if "films" not in result:
+            raise ValueError(result.get("unreplayable", "Use a two-panel crossing"))
+        for key in ("binary", "pack"):
+            if sha(getattr(args, key)) != trial[key]:
+                raise ValueError("The player or pack changed during replay")
+            result[key] = trial[key]
+        data = json.dumps(result, indent=2, allow_nan=False)
+        (scratch / "crossing.json").write_text(data + "\n")
+        folder.mkdir(mode=0o700)
+        for path in scratch.iterdir():
+            path.rename(folder / path.name)
+        print(data)
 
 
 def main():
@@ -396,6 +436,12 @@ def main():
         action="store_true",
         help="Redraw the joins after timing (NumPy and Pillow)",
     )
+    parser.add_argument(
+        "--motion",
+        type=Path,
+        metavar="NEW_FOLDER",
+        help="Replay both crossings at 1/16 speed (NumPy, FFmpeg and ffprobe)",
+    )
     parser.set_defaults(seconds=SECONDS, warmup=WARMUP, feedback=True, sensors=False)
     args = parser.parse_args()
     if args.current and (args.refresh or args.replay):
@@ -409,6 +455,8 @@ def main():
         parser.error("Use 60, 60 60, 60 120 or 120 60 Hz")
     if args.strips and args.measure_only:
         parser.error("Use --strips during replay or after a full measurement")
+    if args.motion and (not args.replay or args.strips):
+        parser.error("Use --motion with --replay, separately from --strips")
 
     def build():
         return {"binary": sha(args.binary), "pack": sha(args.pack)}
@@ -418,6 +466,8 @@ def main():
         trial = json.loads((args.output / "summary.json").read_bytes())
         if any(trial[k] != v for k, v in initial.items()):
             raise ValueError("Use the same player and pack as the measurement")
+        if args.motion:
+            return replay_motion(args, trial)
     else:
         trial = capture(args, initial)
     result = None if args.measure_only else analyse(args, trial)
@@ -447,4 +497,4 @@ if __name__ == "__main__":
             "Check the player, pack and access to the output directory."
         ) from None
     except ImportError:
-        raise SystemExit("Redrawing the join requires NumPy and Pillow.") from None
+        raise SystemExit("Redrawing needs NumPy. Stills also need Pillow.") from None

@@ -14,6 +14,7 @@ MODULES = (
     "screen_compare",
     "discharge",
     "return_crossing",
+    "join_motion",
     "inlet",
     "inlet_report",
     "windows",
@@ -42,7 +43,7 @@ Input ends it early. Choose physical or virtual and a new output directory.
   ./Check compare FIRST SECOND
   ./Check crossing physical OUTPUT
   ./Check crossing virtual OUTPUT
-  ./Check replay OUTPUT [--strips]
+  ./Check replay OUTPUT [--strips | --motion NEW_FOLDER]
 
 Compare reads two visits. Replay reads a crossing. Both run offline
 without opening windows. See Read me.txt.
@@ -135,6 +136,18 @@ After the live checks, replay the same folder to write crossing.json.
 Optional --strips needs NumPy and Pillow and redraws the held views from
 the reported times. No part of the check photographs the desktop. Check
 the actual join separately. Presentation times cannot establish scanout.
+
+To see a second around each crossing at 1/16 speed, use
+
+  ./Check replay "$RUN/join" --motion "$RUN/films"
+
+Choose a new folder. This reads the original measurements without changing
+them. Install NumPy, FFmpeg with libx264 and ffprobe for this option. In
+right.mp4 and left.mp4, watch the middle view. Each half shows the moment
+reported for its own panel. The views on either side show one moment across
+both halves. The lower row magnifies the centre six times. Pause at eight
+seconds to inspect the crossing. Some changes are too brief to see on a
+normal screen even in slow motion. The CSV tables give the exact durations.
 
 For instructions and measurement limits, see
 https://github.com/crowbaros/murmuration/tree/main/studies/fjord/trial
