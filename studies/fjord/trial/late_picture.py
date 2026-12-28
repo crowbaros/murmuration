@@ -5,12 +5,13 @@ import csv
 import hashlib
 import json
 import math
+import signal
 import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from time import monotonic
+from time import monotonic, sleep
 
 from builds import sha
 from long_visit import FPS, SIZE, probe_file, verify_timeline
@@ -87,7 +88,27 @@ def hold(flight, report, scene, folder):
     return moment
 
 
-def watch(player, pack, folder, scene, after, env):
+def fly(flight, start, after, stall_ms):
+    """Interrupt only the player we launched, keeping the compositor running."""
+
+    def until(seconds):
+        try:
+            flight.wait(timeout=max(0, start + seconds - monotonic()))
+        except subprocess.TimeoutExpired:
+            return
+        raise ValueError("The live flight ended before the pause")
+
+    if stall_ms:
+        until(after / 2)
+        try:
+            flight.send_signal(signal.SIGSTOP)
+            sleep(stall_ms / 1000)
+        finally:
+            flight.send_signal(signal.SIGCONT)
+    until(after)
+
+
+def watch(player, pack, folder, scene, after, env, stall_ms):
     def call(*args):
         return subprocess.check_output(args, env=env, timeout=20)
 
@@ -146,11 +167,7 @@ def watch(player, pack, folder, scene, after, env):
                 start = monotonic()
                 call("swaymsg", "-q", "focus output HEADLESS-1")
                 print(f"Flying for {after:g} s before pausing", flush=True)
-                try:
-                    flight.wait(timeout=max(0, start + after - monotonic()))
-                    raise ValueError("The live flight ended before the pause")
-                except subprocess.TimeoutExpired:
-                    pass
+                fly(flight, start, after, stall_ms)
                 if keyboard.poll() is not None:
                     raise ValueError("Lost the private keyboard")
                 keys(["space"])
@@ -173,9 +190,10 @@ def rgb(frame):
     return value
 
 
-def check_times(rows, after, mark):
+def check_times(rows, after, mark, stall_ms=0):
     """Check both submitted times against the pause and the earlier mark."""
     times = [[], []]
+    gaps = [[], []]
     for row in rows:
         panel = int(row["panel"])
         if panel not in (0, 1) or (int(row["width"]), int(row["height"])) != SIZE:
@@ -183,10 +201,24 @@ def check_times(rows, after, mark):
         stamp = float(row["world_s"]) - OPENING
         if not math.isfinite(stamp):
             raise ValueError("Expected a finite flight time")
-        times[panel].append(stamp)
-    for side in times:
+        side = times[panel]
+        if (
+            stall_ms
+            and side
+            and stamp > side[-1]
+            and side[-1] < after / 2 + 0.25
+            and stamp > after / 2 - 0.25
+        ):
+            gaps[panel].append((float(row["interval_ms"]), (stamp - side[-1]) * 1000))
+        side.append(stamp)
+    for side, intervals in zip(times, gaps, strict=True):
         if not side or abs(max(side) - after) > 1:
             raise ValueError("Missing the requested live pause")
+        if stall_ms:
+            gap, advance = max(intervals, default=(0, 0))
+            if not math.isfinite(gap) or gap < stall_ms - 1:
+                raise ValueError("Missing the requested interruption on a mirror")
+            print(f"Submission gap {gap:.2f} ms, world advanced {advance:.2f} ms")
         if mark is not None:
             at = capture_time(mark)
             if abs(side[-1] - at) > 1e-8 or abs(max(side) - at - 1) > 1e-8:
@@ -194,12 +226,14 @@ def check_times(rows, after, mark):
     print(f"Submitted {len(times[0])} and {len(times[1])} pictures", flush=True)
 
 
-def verify(player, pack, folder, scene, after, moment):
+def verify(player, pack, folder, scene, after, moment, stall_ms=0):
     photo = pixels(folder / "F12.png")
     if len(photo) != STRIDE or rgb(photo) != (folder / "earlier.rgb").read_bytes():
         raise ValueError("F12 differs from the two mirrors")
     with (folder / "windows.csv").open() as file:
-        check_times(csv.DictReader(file), after, moment.mark if moment else None)
+        check_times(
+            csv.DictReader(file), after, moment.mark if moment else None, stall_ms
+        )
     if moment is None:
         print("PNG only. Both mirrors match. No replayable time was returned.")
         return
@@ -267,14 +301,18 @@ def verify(player, pack, folder, scene, after, moment):
     )
 
 
-def trial(player, pack, output, view, after=None):
+def trial(player, pack, output, view, after=None, stall_ms=0):
     if after is None:
         after = PAUSE[view]
     if not 2 <= after <= 1197:
         raise ValueError("Choose a pause between 2 and 1197 seconds")
+    if not 0 <= stall_ms <= 1000:
+        raise ValueError("Choose a stall between 0 and 1000 milliseconds")
     output = output.resolve()
     scene = opening(view)
     build = {"player": sha(player), "pack": sha(pack), "view": view, "pause_s": after}
+    if stall_ms:
+        build["stall_ms"] = stall_ms
     output.mkdir(mode=0o700)
     (output / "flight.json").write_text(json.dumps(build, indent=2) + "\n")
     with TemporaryDirectory() as directory:
@@ -291,8 +329,8 @@ def trial(player, pack, output, view, after=None):
                 DBUS_SESSION_BUS_ADDRESS=f"unix:path={tmp}/no-bus",
                 **copy,
             )
-            moment = watch(player, pack, output, scene, after, env)
-    verify(player, pack, output, scene, after, moment)
+            moment = watch(player, pack, output, scene, after, env, stall_ms)
+    verify(player, pack, output, scene, after, moment, stall_ms)
     return moment is not None
 
 
@@ -302,5 +340,11 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("--view", choices=PAUSE, required=True)
     parser.add_argument("--after", type=float, help="seconds in motion before pausing")
+    parser.add_argument(
+        "--stall-ms",
+        type=int,
+        default=0,
+        help="stop the private player halfway to the pause",
+    )
     if not trial(**vars(parser.parse_args())):
         raise SystemExit(3)

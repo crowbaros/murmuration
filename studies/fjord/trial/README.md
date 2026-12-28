@@ -298,6 +298,7 @@ Run the [mirror check](late_picture.py) with a standalone release player, matchi
 
 ```sh
 python3 -BS late_picture.py "$PLAYER" "$PACK" "$RUN/short" --view moving --after 4
+python3 -BS late_picture.py "$PLAYER" "$PACK" "$RUN/interrupted" --view moving --after 4 --stall-ms 250
 python3 -BS late_picture.py "$PLAYER" "$PACK" "$RUN/open" --view moving
 python3 -BS late_picture.py "$PLAYER" "$PACK" "$RUN/shore" --view shore
 ```
@@ -305,6 +306,8 @@ python3 -BS late_picture.py "$PLAYER" "$PACK" "$RUN/shore" --view shore
 Watch from the opening, without a seek or a paused start. The moving camera has spectacles off. The fixed view from shore has them scheduled. Both use Long evening with Changing weather, 2,048 steering birds, Balanced and two private 1080p mirrors at 60 and 120 Hz. After the first submission the check waits 1,061.1 or 1,196 seconds respectively before asking the player to pause. `--after` accepts 2 to 1,197 seconds. Allow extra time for the independent approaches.
 
 The check reads both mirrors, sends thirty **,** presses, reads both again and presses **F12**. The [time report](../native/README.md#return-the-time-with-a-picture) must be one world second before the pause actually submitted on both displays. Use the returned flock for both cameras and a one-second recording. Compare the PNG, all thirty frames into FFmpeg, the pause one second later, the opposite camera and the reopened scene against separate approaches from launch.
+
+Use `--stall-ms` to interrupt just the private player halfway through the wait. The compositor continues. The check looks for the gap in submissions on each mirror and reports how far the world advanced across it. Try 250 ms, then 750 ms in a fresh directory. This deliberately stops and resumes a child process. It cannot establish the cause of a hitch on a busy desktop.
 
 The player can lose an exact time after skipping steering ticks. If it returns only the PNG, the check still compares the pixels with both mirrors, reports **PNG only** and exits with status 3. No scene or clip is inferred from the waiting time. Keep these capture visits separate from the [presentation measurements](#measure-playback-on-the-current-desktop).
 

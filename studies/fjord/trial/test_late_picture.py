@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import late_picture as app
 
@@ -94,6 +94,44 @@ class LatePictureTests(unittest.TestCase):
         for v in (1.99, float("nan"), 1197.01):
             with self.assertRaisesRegex(ValueError, "pause"):
                 app.trial(None, None, None, "moving", v)
+        for ms in (-1, 1001):
+            with self.assertRaisesRegex(ValueError, "stall"):
+                app.trial(None, None, None, "moving", 4, ms)
+
+    @patch("late_picture.monotonic", return_value=7)
+    @patch("late_picture.sleep")
+    def test_interruption_releases_only_the_test_player_even_on_failure(self, sleep, _):
+        player = Mock()
+        player.wait.side_effect = app.subprocess.TimeoutExpired("flight", 1)
+        app.fly(player, 7, 4, 0)
+        player.send_signal.assert_not_called()
+        sleep.assert_not_called()
+        player.reset_mock()
+        app.fly(player, 7, 4, 250)
+        self.assertEqual(player.wait.call_args_list, [call(timeout=2), call(timeout=4)])
+        sleep.assert_called_once_with(0.25)
+        signals = [call(app.signal.SIGSTOP), call(app.signal.SIGCONT)]
+        self.assertEqual(player.send_signal.call_args_list, signals)
+        player.reset_mock()
+        sleep.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            app.fly(player, 7, 4, 250)
+        self.assertEqual(player.send_signal.call_args_list, signals)
+
+    @patch("builtins.print")
+    def test_both_mirrors_must_have_a_gap_during_the_interruption(self, _):
+        rows = [
+            dict(row(i, at), interval_ms=str(ms))
+            for i in (0, 1)
+            for at, ms in ((0, 0), (2, 16), (2.066, 256), (4, 18), (3, 480))
+        ]
+        app.check_times(rows, 4, "0:03:00", 250)
+        for index in (2, 7):
+            for gap in ("16", "nan", "inf"):
+                damaged = list(rows)
+                damaged[index] = dict(rows[index], interval_ms=gap)
+                with self.assertRaisesRegex(ValueError, "interruption"):
+                    app.check_times(damaged, 4, "0:03:00", 250)
 
     @patch("builtins.print")
     def test_the_whole_second_and_the_opposite_camera_must_match(self, _):
