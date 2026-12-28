@@ -6,7 +6,7 @@ Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.1
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.py), [snapshot.py](snapshot.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [forecast.py](forecast.py), [weather.py](weather.py), [moments.py](moments.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.py), [snapshot.py](snapshot.py), [clip_review.py](clip_review.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [forecast.py](forecast.py), [weather.py](weather.py), [moments.py](moments.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio opens the [keyboard guide](#find-a-key). Sound starts off.
 - Automatic light follows the inlet clock or the directed spectacle’s light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
@@ -214,7 +214,7 @@ For a specific frame, choose **After rain**, press **Ctrl+T**, enter `0:09:01` a
 
 These choices leave the original picture open. **Save As…** at the top keeps the exact PNG. A scene describes the whole flight, even if you took the picture from one panel of a panorama. Your main Studio controls stay as you left them.
 
-In **Watch** and **Watch from**, Studio can [keep the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory after F12. Try **Record clip…** and **Preview first frame**. If the birds are still at the submitted instant, they can [continue from there](../studies/fjord/native/evidence/pair/2026-12-28-frames-void.md#one-approach). You can cancel the file chooser or save a scene without losing the flock. Closing the picture or finishing an export releases it. You can try earlier and later frames in the same flight. Different weather or a step that reached the player ahead of the picture can require another flight from launch.
+In **Watch** and **Watch from**, Studio can [keep the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory after F12. Try **Record clip…** and **First frame**. If the birds are still at the submitted instant, they can [continue from there](../studies/fjord/native/evidence/pair/2026-12-28-frames-void.md#one-approach). You can cancel the file chooser or save a scene without losing the flock. Closing the picture or finishing an export releases it. You can try earlier and later frames in the same flight. Different weather or a step that reached the player ahead of the picture can require another flight from launch.
 
 The time menu appears for a [replayable start](../studies/fjord/native/README.md#return-the-time-with-a-picture) through 20:00. Choose light and weather or a directed spectacle with chosen weather. Pause before taking the picture. For a zoom, use **C** to switch to a fixed, unframed view first. **Home** clears a temporary zoom. You can change cameras, dim the light, adjust speed and step in either direction while paused. The time must fall on a whole frame or millisecond.
 
@@ -238,13 +238,23 @@ For a repeatable opening, choose a named light, enter a date or direct a spectac
 
 Keep the dialog open to try another camera, picture size or time. After a preview at `17:40:09`, choose **Back**, press **↓** in the time field and preview at `17:40:08`. Try `16:40:09` to go back a minute, then return to the turn. Studio [holds the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory at intervals during the approach. The birds can pick up from there in either direction. Changing the weather starts a fresh flight. Closing the dialog releases the flock. A private sky position always uses a fresh flight for each render.
 
-Choose **Preview still** or **Preview first frame** (**Ctrl+P**) to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. The first viewfinder or preview holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
+Choose **Preview still** or **First frame** (**Ctrl+P**) to check the actual composition. Click a detail or press **1** to [inspect the original pixels](#keep-a-picture-while-watching). **Back** returns to your settings. The first viewfinder or preview holds the opening light for this dialog, even when you use the clock. Close the dialog to start over with the current light.
 
 To keep a camera angle and come back to the turn, choose **Save scene…** (**Ctrl+Shift+S**) beside **1:1**. The [scene](#share-an-opening) holds this preview’s weather, camera and time, including a fixed crop. Open the file to see **Watch from** at that mark. Choose the same picture size to match the composition. The size and clip length stay local. Saving a scene leaves the preview open.
 
 This option appears when the picture has a repeatable opening. Choose a named light, an explicit time or date, or a directed spectacle with its own light. With **Now**, a light taken from the computer’s clock or private coordinates, the preview keeps only the picture or clip.
 
-**Save As…** in the preview saves the full PNG you just saw or records a clip from the same first frame. Video compression can change fine detail. You can also go straight to **Save As…** without a preview.
+**Save As…** in a picture preview saves the full PNG you just saw or records the entire clip from the chosen start. Video compression can change fine detail. You can go straight to **Save As…** from the editor.
+
+### Play a clip before saving
+
+Choose **Play clip** (**Ctrl+Shift+R**) in **Record a clip**. Studio renders the full silent MP4 at the size you chose. The film plays once. Use the playback controls to revisit a turn. With the picture focused, press **Space** to pause or resume.
+
+Try [placing the raised wing in the middle](#place-a-moment-in-a-clip) to see the approach and departure together. When the decoder supports seeking, **Frame 181** or **P** pauses at the chosen moment. Use the eye in the editor to inspect the original picture before compression.
+
+**Save As…** keeps exactly the MP4 you watched, even after a cancelled file chooser or a failed save. **Back** discards this copy and keeps your settings. Choosing **Play clip** again starts a new recording. Recording releases the held flock, so another late start can take time.
+
+Playback in the dialog needs GTK media support with an H.264 decoder. If playback is unavailable, you can still save the MP4. Studio keeps the recording in private temporary storage until you save or go back.
 
 Choose a local file ending in `.png` or `.mp4`. Follow the progress of the flight and the recording, or choose **Cancel** to keep the previous file. Studio uses a hidden temporary folder beside the destination and replaces the chosen file only after success. A crash can leave a `.fjord-still-*`, `.fjord-clip-*` or `.fjord-scene-*` folder there. Export leaves persistent weather alone.
 
@@ -252,7 +262,7 @@ Choose a local file ending in `.png` or `.mp4`. Follow the progress of the fligh
 
 Open **Record clip…** from a [paused picture](#use-the-time-of-a-picture), a [saved time](#share-an-opening) or a film in the [review viewer](../studies/fjord/trial/README.md#watch-ten-flights). You can also press **Ctrl+G** inside **Record clip** and [choose a spectacle](#find-a-spectacle). The **Moment** row shows where that instant falls in the video. Counting starts at frame 1.
 
-Try **Long evening** with a moving camera, **Occasional** spectacles and full speed. Press **Ctrl+R**, then **Ctrl+G** and choose **The Last Bird**. Leave the length at 12 seconds. Choose **Place → Middle**. The clip now starts at `13:30:10`. Six seconds in, on frame 181 of 360, the Witness raises its wings at `13:36:10`. **Preview first frame** shows the bird at rest. A scene saved from this preview keeps the new start.
+Try **Long evening** with a moving camera, **Occasional** spectacles and full speed. Press **Ctrl+R**, then **Ctrl+G** and choose **The Last Bird**. Leave the length at 12 seconds. Choose **Place → Middle**. The clip now starts at `13:30:10`. Six seconds in, on frame 181 of 360, the Witness raises its wings at `13:36:10`. **First frame** shows the bird at rest. A scene saved from this preview keeps the new start.
 
 Click the eye beside **Place** or press **Ctrl+Shift+P** to see the chosen wingbeat. Check the caption for **Frame 181 of 360**. **Save scene…** keeps the time you see, `13:36:10`. **Save As…** records all twelve seconds, including the approach. **Back** returns to the clip settings.
 
@@ -319,6 +329,7 @@ To include the native Vulkan player, set `PLAYER` and `PACK` as above and run th
 - **Watch from.** Change the time and front for one flight. Check the cursor and selection at 320 × 360. Cancel the approach to 20:00. Open After rain from shore at `0:09:01` and 37% speed. Compare the first picture and F12 with a full-size still.
 - **Weather.** Switch from Cloudburst to After rain in a clip preview. Check that the first player exits, the second records the new weather and Watch keeps its original minute. Compare all 30 frames with a separate replay. Reopen the six gallery visits while keeping a private checkpoint untouched.
 - **Stills.** Use **Ctrl+S** and type `0` and `19.5` for **Last light**. Compare each saved 1080p PNG with continuous flight from both cameras, with 2,048 steering birds and with Live flock off. Only the file chooser is replaced in this comparison. Check an Eclipse still against a direct render.
+- **Play clip.** Record one second from a held flight. Resize during playback, cancel a save and go Back. Check that the decoder releases its last picture. Play a new recording, pause at the chosen moment, try a cancelled save, an invalid extension and a directory, then replace an existing file. Compare all bytes with the private MP4. The substitute player also tests large text at 320 pixels, an unreadable stream, a cancelled recording and a failed encoder. Closing the dialog must release both handles. Add `--require-clip-playback` with a real player to require decoding and seeking through GTK.
 - **Preview and export.** Frame a clip at `7:40:16`, change its shape and switch cameras. Check that cancelling a second framing keeps the first and leaves Watch alone. Use one player through a change of shape, earlier and later frames, full preview and still export. Go back to launch and forward again. Check that cancelling the file chooser releases it. Cancel a preview on the way to 20:00. Check a portrait preview, stop a blocked encoder and decode a one-second clip. Reopen a scene and check that incompatible files leave the controls unchanged.
 
 ```sh

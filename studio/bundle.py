@@ -31,7 +31,8 @@ Run ./Studio under Wayland. To open a scene, drop it on the window
 or run ./Studio scenes/march-moon.json. Press Watch to start.
 Try ./Studio scenes/last-light.json --still-at 0:19:15 to open the
 still editor at the turn. Use --clip-at 0:15 for the clip editor.
-Choose Preview or Save As to render. Esc returns to the controls.
+Choose First frame in Record a clip or Preview still in Save a still.
+Esc returns to the controls.
 Use --watch-at 0:19:15 or press Ctrl+T to choose where to join
 a flight. Select Open paused and wait for the birds to reach the turn.
 Tap comma to go back one frame or period to go forward. The player
@@ -41,7 +42,12 @@ In Watch from, the camera menu opens a still (Ctrl+S) or clip
 (Ctrl+R) with the time and weather you chose. Esc goes back.
 Choose Place, then Middle to include the approach. Ctrl+P shows
 the first frame. The eye beside Place (Ctrl+Shift+P) shows the
-moment. Save As records the full clip from either preview.
+moment. Save As records the full clip from either picture preview.
+Choose Play clip (Ctrl+Shift+R) in Record a clip to see the whole
+recording first. Press P to pause at a placed moment if your player
+can seek. Press Space with the film focused to pause or resume.
+Save As keeps that MP4 without rendering it again. Back discards
+this copy and returns to your settings.
 Choose Save scene to include the selected time in a small JSON file.
 Opening that file lets you edit the time before you choose Open paused.
 Escape returns to the opening.
@@ -95,13 +101,14 @@ portrait, a wider view or a 4K still or clip.
 Inside Save still (Ctrl+S) or Record clip (Ctrl+R), use the camera
 menu to switch views. Ctrl+F here frames the selected time for this
 export. Watch keeps its own camera.
-Choose Preview still or Preview first frame to check a picture before
+Choose Preview still or First frame to check a picture before
 saving. Back keeps your settings and the same opening light.
 In the preview, choose Save scene (Ctrl+Shift+S) to keep the time,
 weather and camera in a small file. Choose a light, a date or a
 spectacle first. The current clock and private locations stay here.
-After a late preview, go Back and try an earlier frame. Studio keeps
-poses from the approach in memory until you close the editor.
+After a late picture preview, go Back and try an earlier frame.
+Studio keeps poses from the approach in memory until you finish
+recording or close the editor.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
@@ -127,7 +134,9 @@ and Flight. Press F1 in Studio to see all the shortcuts.
 Requires Linux, a Vulkan driver, Wayland, Python 3.10+, PyGObject,
 GTK 4.16+, libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection
 bindings and GNU sha256sum. Sound uses PipeWire and pw-cat. Silent
-MP4 capture uses FFmpeg with libx264. These come from the host.
+MP4 capture uses FFmpeg with libx264. Playing a clip in Studio
+uses GTK media support with an H.264 decoder. You can still save
+the clip without a decoder. These dependencies come from the host.
 
 Each launch checks the included files for accidental changes. Keep
 personal captures and new scenes outside this folder. The checksums
@@ -158,6 +167,7 @@ def add_studio(output):
         "weather.py",
         "moments.py",
         "snapshot.py",
+        "clip_review.py",
         "shortcuts.py",
         "viewfinder.py",
         "widgets.py",

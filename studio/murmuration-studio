@@ -15,6 +15,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
+from clip_review import ClipDialog
 from displays import ScreenDialog, connected
 from forecast import duration
 from gallery import STYLE as GALLERY_STYLE
@@ -49,6 +50,7 @@ from shortcuts import ShortcutDialog
 from snapshot import (
     CaptureDialog,
     FlightTime,
+    ReviewDialog,
     SnapshotDialog,
     dimensions,
     moment_menu,
@@ -78,8 +80,9 @@ STYLE = (
     GALLERY_STYLE
     + b"""
 .directions list.boxed-list > row, .capture-controls list.boxed-list > row { padding-top: 0; padding-bottom: 0; }
+.clip-actions > button { padding-left: 9px; padding-right: 9px; }
 .capture-controls.short row > box.header { min-height: 38px; }
-.capture-controls.short row > box.header > box.title { margin: 2px 0; border-spacing: 1px; }
+.capture-controls.clip row > box.header > box.title { margin: 2px 0; border-spacing: 1px; }
 .capture-controls.short row.spin spinbutton > button.image-button { margin: 4px 2px; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
@@ -215,7 +218,7 @@ class Export:
     size: PictureSize = PICTURE_SIZES[0]
     session: object | None = field(default=None, compare=False, repr=False)
     timecode: bool = field(default=False, compare=False)
-    preview_frame: int = field(default=0, compare=False)
+    preview_frame: int | None = field(default=None, compare=False)
 
     @property
     def weather_label(self):
@@ -261,7 +264,7 @@ class HeldShot:
             if not self.forward:
                 return None
             move["advance_to"] = view.offset
-        seconds = view.seconds if capture.target and view.kind == "clip" else None
+        seconds = view.seconds if not capture.frame and view.kind == "clip" else None
         return view.scene.retake(capture.output, capture.dimensions, seconds, **move)
 
 
@@ -271,17 +274,22 @@ class Destination:
     target: Path | None
     editor: FrameDialog | CaptureDialog | None = None
     review: Callable[[Path], None] | None = None
+    playback: Callable[[Path], None] | None = None
+
+    @property
+    def frame(self):
+        return self.target is None and self.playback is None
 
     def __post_init__(self):
         folder = self.target.parent if self.target else GLib.get_user_runtime_dir()
         self.folder = TemporaryDirectory(prefix=f".fjord-{self.request.kind}-", dir=folder)
-        suffix = self.request.suffix if self.target else ".png"
+        suffix = ".png" if self.frame else self.request.suffix
         self.output = Path(self.folder.name) / ("Fjord" + suffix)
 
     @property
     def dimensions(self):
         size = self.request.size
-        return size.dimensions if self.target or self.review else size.preview
+        return size.preview if self.frame and self.review is None else size.dimensions
 
 
 class WatchFromDialog(Adw.Dialog):
@@ -1139,7 +1147,7 @@ class Studio(Adw.ApplicationWindow):
     def on_close(self, *_):
         dialog = self.get_visible_dialog()
         if self.process is not None or (
-            isinstance(dialog, SnapshotDialog) and not dialog.get_can_close()
+            isinstance(dialog, ReviewDialog) and not dialog.get_can_close()
         ):
             return True
         self.closing = True
@@ -1849,6 +1857,7 @@ class Studio(Adw.ApplicationWindow):
             request = prepare()
             if request is None:
                 return
+            play = button == editor().play
             view = request
             if clip and button == editor().placement.peek:
                 # prepare() commits the duration and may have moved the first frame.
@@ -1867,15 +1876,19 @@ class Studio(Adw.ApplicationWindow):
                     current.disconnect(cleanup)
                     current.force_close()
                 try:
-                    if clip:
+                    if clip and not play:
                         self.export_to(request, target)
                     else:
                         self.picture_size = request.size
                 finally:
                     self.release_shot(session=session)
 
-            # The preview and its scene follow the chosen frame. Save As keeps the whole clip.
-            self.render_frame(view, review=accepted)
+            if play:
+                movie = replace(request, preview_frame=editor().placement.frame_index)
+                self.export_to(movie, None, playback=accepted)
+            else:
+                # The preview follows the chosen frame. Save As keeps the whole clip.
+                self.render_frame(view, review=accepted)
 
         def save_as(*_):
             if offset.seconds is None:
@@ -1890,6 +1903,7 @@ class Studio(Adw.ApplicationWindow):
         dialog.preview.connect("clicked", preview)
         if clip:
             dialog.placement.peek.connect("clicked", preview)
+            dialog.play.connect("clicked", preview)
         dialog.save.connect("clicked", save_as)
         dialog.present(self)
 
@@ -1932,9 +1946,9 @@ class Studio(Adw.ApplicationWindow):
             return
         self.export_to(settings, Path(path))
 
-    def export_to(self, settings, target):
+    def export_to(self, settings, target, *, playback=None):
         try:
-            dest = Destination(settings, target)
+            dest = Destination(settings, target, playback=playback)
         except OSError as error:
             self.message(f"Could not save {settings.kind}", str(error))
             return
@@ -1966,13 +1980,13 @@ class Studio(Adw.ApplicationWindow):
             # The previous ready line acknowledges a drained pipe. Only
             # one request can be in flight. A final save closes the pipe.
             pipe.write_all(line, None)
-            if capture.target:
+            if not capture.frame:
                 pipe.close(None)
             return
         self.release_shot()
         # An active session can revisit zero. A new one has no approach
         # to save at launch.
-        if key and capture.target is None and capture.request.offset > 0:
+        if key and capture.frame and capture.request.offset > 0:
             argv = [*argv, "--hold-shot"]
             flags |= Gio.SubprocessFlags.STDIN_PIPE
         self.process = Gio.Subprocess.new(argv, flags)
@@ -2029,7 +2043,7 @@ class Studio(Adw.ApplicationWindow):
             )
             return
         self.cancelled = False
-        kind = "preview" if capture and capture.target is None else args[0]
+        kind = "preview" if capture and capture.frame else args[0]
         self.progress = Adw.AlertDialog(
             heading={
                 "scene": "Saving scene…" if capture else "Opening scene…",
@@ -2214,6 +2228,14 @@ class Studio(Adw.ApplicationWindow):
             if capture:
                 if capture.output.stat().st_size == 0:
                     raise ValueError("The player returned an empty file.")
+                if capture.playback:
+                    # Save As and the decoder need independent seek positions.
+                    picture = capture.output.open("rb")
+                    stream = Gio.File.new_for_path(str(capture.output)).read(None)
+                    dialog = ClipDialog(self, picture, stream, capture.request, capture.playback)
+                    dialog.present(self)
+                    picture = None
+                    return
                 capture.output.replace(capture.target)
                 if capture.request.kind in ("still", "clip"):
                     self.picture_size = capture.request.size

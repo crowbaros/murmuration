@@ -257,7 +257,7 @@ Each row compares a Studio still or the first frame of a recording from a marked
 
 ### Follow The Last Bird from a mark
 
-Play the [two included films](../native/evidence/flight/2026-12-28-guide/README.md) with `python3 -BS review_selections.py --last`. Use mpv with Lua support and ffprobe. Press **P** to pause at `13:36:10`, **C** to change cameras or **R** to restart. With `--studio "$STUDIO"` pointing to a trusted launcher, press **Ctrl+R** and choose [Place → Middle](../../../studio/README.md#place-a-moment-in-a-clip) for twelve seconds around the takeoff. **Ctrl+T** starts a live visit at the chosen picture after you select **Open paused**.
+Play the [two included films](../native/evidence/flight/2026-12-28-guide/README.md) with `python3 -BS review_selections.py --last`. Use mpv with Lua support and ffprobe. Press **P** to pause at `13:36:10`, **C** to change cameras or **R** to restart. With `--studio "$STUDIO"` pointing to a trusted launcher, press **Ctrl+R** and choose [Place → Middle](../../../studio/README.md#place-a-moment-in-a-clip) for twelve seconds around the takeoff. Choose [Play clip](../../../studio/README.md#play-a-clip-before-saving), press **P** to revisit the turn and use **Save As…** to keep the new recording. **Ctrl+T** starts a live visit at the chosen picture after you select **Open paused**.
 
 Run `python3 -BS check_selections.py --last` to compare both cameras with a separate player and check which scene and frame reach Studio. For the 1080p version, give either command the `last` folder of a [review kit](#keep-the-films-and-studio-together) after `--last`.
 

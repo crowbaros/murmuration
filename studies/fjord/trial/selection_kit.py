@@ -35,7 +35,9 @@ Press Ctrl+T then Ctrl+G in Studio for this camera’s list.""",
 Press P for the raised wing at 13:36:10 or R to start again.
 Press C to see the same instant above the water. Only the moving
 camera visits the rock. Try Ctrl+R and Place → Middle for a
-twelve-second clip with the wingbeat six seconds in.""",
+twelve-second clip with the wingbeat six seconds in. Choose Play
+clip, then press P to pause at that moment if the decoder can seek.
+Save As keeps that recording.""",
 }
 
 HELP = """The Fjord

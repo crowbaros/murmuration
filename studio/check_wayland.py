@@ -634,6 +634,10 @@ def shortcut_controls(app, studio, options, until):
             "Ctrl+G",
             "Ctrl+P",
             "Ctrl+Shift+P",
+            "Ctrl+Shift+R",
+            "Clip preview",
+            "P",
+            "Pause at the chosen moment",
         } <= set(labels(guide.pages.get_visible_child()))
         minimum, *_ = guide.tabs.measure(studio["Gtk"].Orientation.HORIZONTAL, -1)
         assert minimum <= 320, "F1 tabs extend past the right edge on narrow windows"
@@ -2728,6 +2732,11 @@ def place_clip_controls(app, studio, options, until):
         frame = view.call_args.args[0]
         assert frame.offset == capture_time("19:59.993") and not frame.timecode
         assert frame.preview_frame == 359
+        with patch.object(window, "export_to") as play:
+            dialog.play.emit("clicked")
+            recording, path = play.call_args.args
+            assert path is None and recording.preview_frame == frame.preview_frame
+            assert recording.offset == capture_time("19:54.249")
         assert dialog.offset.get_text() == "19:54.249"
         dialog.close()
         until(lambda: not window.get_visible_dialog())
@@ -2765,6 +2774,9 @@ def place_clip_controls(app, studio, options, until):
         dialog.offset.set_text("13:36.333")
         assert point.get_subtitle() == "Between frames"
         assert not point.peek.get_sensitive()
+        with patch.object(window, "export_to") as play:
+            dialog.play.emit("clicked")
+            assert play.call_args.args[0].preview_frame is None
         with patch.object(window, "render_frame") as view:
             preview_key(shifted=True)
             view.assert_not_called()
@@ -3384,6 +3396,214 @@ def retake_controls(app, studio, options, root, until, real):
         window.destroy()
 
 
+def clip_review_controls(app, studio, options, root, until, real):
+    """Record once. Opening the chooser and retrying must never encode again."""
+    Gtk, Gio = studio["Gtk"], studio["Gio"]
+    window = studio["Studio"](
+        app, SimpleNamespace(player=str(real.player or options.player), pack=real.pack)
+    )
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    window.light.set_selected(list(studio["LIGHT"]).index("Last light"))
+    initial = window.scene()
+    picker = Mock()
+
+    def cancelled(*_):
+        # Storing an exception on the mock can retain the dialog through
+        # its traceback until a later garbage collection.
+        raise studio["GLib"].Error.new_literal(
+            Gtk.dialog_error_quark(), "Cancelled", Gtk.DialogError.DISMISSED
+        )
+
+    def choose_path(dialog, path):
+        picker.save_finish.side_effect = None
+        if path is None:
+            picker.save_finish.side_effect = cancelled
+        else:
+            picker.save_finish.return_value = Gio.File.new_for_path(str(path))
+        with patch.object(Gtk, "FileDialog", return_value=picker):
+            dialog.save.emit("clicked")
+        parent, cancellation, done = picker.save.call_args.args
+        assert parent == window and not cancellation.is_cancelled()
+        assert not dialog.get_can_close() and not dialog.save.get_sensitive()
+        assert window.on_close() and not window.closing
+        done(picker, None)
+
+    try:
+        resize(window, until, 320, 360)
+        window.save("clip", "0:03:15")
+        editor = window.get_visible_dialog()
+        fields = fields_in(editor.controls, studio["Adw"])
+        fields["Clip length (s)"].set_value(1)
+        editor.offset.set_text("21:00")
+        assert not editor.play.get_sensitive()
+        editor.offset.set_text("0:03")
+        assert editor.play.get_sensitive()
+        until(lambda: editor.play.get_mapped() and editor.play.get_width() > 0)
+
+        def actions_fit():
+            for button in (editor.preview, editor.play, editor.save):
+                ok, bounds = button.compute_bounds(editor)
+                assert ok and bounds.get_x() >= 0 and bounds.get_x() + bounds.get_width() <= 320
+
+        actions_fit()
+        if not real.player:
+            settings = Gtk.Settings.get_default()
+            original = settings.props.gtk_font_name
+            try:
+                settings.props.gtk_font_name = "Sans 14"
+                resize(window, until, 840, 680)
+                resize(window, until, 320, 360)
+                until(lambda: editor.play.get_mapped() and editor.play.get_width() > 0)
+                actions_fit()
+            finally:
+                settings.props.gtk_font_name = original
+        held = None
+        if real.player:
+            editor.placement.peek.emit("clicked")
+            until(lambda: isinstance(window.get_visible_dialog(), studio["SnapshotDialog"]), 90)
+            frame = window.get_visible_dialog()
+            until(lambda: frame.save.get_sensitive())
+            assert frame.get_title() == "Frame 16 of 30"
+            held = window.held.process
+            frame.discard.emit("clicked")
+            until(lambda: window.get_visible_dialog() == editor)
+
+        def watch_lifetime(movie):
+            refs = [obj.weak_ref() for obj in (movie, movie.media, movie.video, movie.controls)]
+            stream = movie.media.get_input_stream()
+
+            def frame(media):
+                # The last texture can keep an entire decoder alive after
+                # both the stream and the dialog have gone away.
+                image = media.get_current_image()
+                if isinstance(image, studio["Gdk"].Texture):
+                    refs.append(image.weak_ref())
+
+            movie.media.connect("invalidate-contents", frame)
+            frame(movie.media)
+
+            def released():
+                return stream.is_closed() and all(ref() is None for ref in refs)
+
+            return released
+
+        def review(*, shortcut=False):
+            with patch.dict(os.environ, CLIP_RESULT="review"):
+                if shortcut:
+                    chord = ["-M", "ctrl", "-M", "shift", "-k", "r", "-m", "shift", "-m", "ctrl"]
+                    keys = subprocess.Popen(["wtype", "-s", "150", *chord])
+                    until(lambda: keys.poll() is not None and window.process is not None)
+                    assert keys.returncode == 0
+                else:
+                    editor.play.emit("clicked")
+            assert window.progress.get_heading() == "Recording clip…"
+            if held is not None:
+                assert window.process == held and window.held is None
+            until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
+            movie = window.get_visible_dialog()
+            assert not window.busy()
+            until(lambda: movie.media.is_prepared() or movie.media.get_error())
+            return movie
+
+        if not real.player:
+            with patch.dict(os.environ, CLIP_RESULT="cancel"):
+                editor.play.emit("clicked")
+                window.progress.close()
+                until(lambda: not window.process and window.get_visible_dialog() == editor)
+            for mode, title in (("fail", "Could not record clip"), ("empty", "Could not finish")):
+                with patch.dict(os.environ, CLIP_RESULT=mode):
+                    editor.play.emit("clicked")
+                    until(lambda: not window.process)
+                error = window.get_visible_dialog()
+                assert error.get_heading() == title
+                error.force_close()
+                until(lambda: window.get_visible_dialog() == editor)
+            assert not list(root.glob(".fjord-clip-*"))
+
+        previous = review()
+        held = None
+        discarded = watch_lifetime(previous)
+        if real.player and not previous.media.get_error():
+            until(lambda: previous.media.get_timestamp() > 0)
+            resize(window, until, 840, 680)
+            resize(window, until, 320, 360)
+            # The chooser may finish while Adwaita is still changing sheets.
+            choose_path(previous, None)
+            assert previous.save.get_sensitive()
+            picker.reset_mock()
+        else:
+            assert previous.media.get_error() and previous.save.get_sensitive()
+            assert not previous.cue.get_visible()
+        previous.discard.emit("clicked")
+        until(lambda: window.get_visible_dialog() == editor and previous.picture.closed)
+        assert editor.offset.get_text() == "0:03"
+        previous = None
+        until(discarded, 5)
+        print("Back released the stream, playback controls and decoded pictures")
+
+        movie = review(shortcut=True)
+        saved = watch_lifetime(movie)
+        assert movie.get_mapped()
+        assert movie.media.get_muted()
+        if movie.media.get_error():
+            assert movie.views.get_visible_child_name() == "error"
+            assert not movie.controls.get_visible() and not movie.cue.get_visible()
+            assert movie.save.get_sensitive()
+            print("The recording is still available when GTK cannot play it")
+        if real.require_clip_playback:
+            assert not movie.media.get_error(), "GTK could not decode the H.264 clip"
+            until(movie.media.is_seekable, 5)
+        if real.player and not movie.media.get_error():
+            until(lambda: movie.media.get_duration() == 1_000_000, 5)
+            until(movie.media.get_ended)
+            movie.media.play()
+            until(lambda: movie.media.get_playing() and movie.media.get_timestamp() > 0)
+            if movie.media.is_seekable():
+                until(movie.cue.get_mapped)
+                assert movie.cue.get_label() == "Frame 16"
+                jump = subprocess.Popen(["wtype", "-s", "120", "-k", "p"])
+                until(lambda: jump.poll() is not None and not movie.media.get_playing())
+                assert jump.returncode == 0
+                until(lambda: not movie.media.is_seeking())
+                assert 500_000 <= movie.media.get_timestamp() < 533_334
+                print("GTK played the MP4 and paused at the selected moment")
+        expected = os.pread(movie.picture.fileno(), os.fstat(movie.picture.fileno()).st_size, 0)
+        assert expected and not os.fstat(movie.picture.fileno()).st_nlink
+        with patch.object(window, "launch", side_effect=AssertionError("Encoded twice")):
+            choose_path(movie, None)
+            assert movie.save.get_sensitive() and not movie.picture.closed
+            wrong = root / "Keep.png"
+            wrong.write_bytes(b"original")
+            choose_path(movie, wrong)
+            assert movie.save.get_sensitive() and wrong.read_bytes() == b"original"
+            directory = root / "Keep.mp4"
+            directory.mkdir()
+            choose_path(movie, directory)
+            until(movie.save.get_sensitive)
+            assert directory.is_dir() and not movie.picture.closed
+            target = root / "Kept clip.MP4"
+            target.write_bytes(b"previous")
+            choose_path(movie, target)
+            until(lambda: window.get_visible_dialog() is None and movie.picture.closed)
+            assert target.read_bytes() == expected
+        # Drop the chooser's last bound callback and let the media backend
+        # release its Wayland resources before the compositor exits.
+        picker.reset_mock()
+        movie = None
+        until(saved, 5)
+        if real.player:
+            check_movie(target)
+        assert not list(root.glob(".fjord-*"))
+        assert window.scene() == initial
+        print("The clip survives Back, save errors and replacement without another render")
+    finally:
+        if window.process:
+            window.process.force_exit()
+            window.process.wait()
+        window.destroy()
+
+
 def preview_controls(app, studio, options, root, until, real):
     """Review an actual export without touching the live scene."""
     from display_layout import dimensions
@@ -3454,7 +3674,7 @@ def preview_controls(app, studio, options, root, until, real):
             if clip:
                 fields["Clip length (s)"].set_value(1)
             button = settings.preview
-            assert button.get_label() == ("Preview first frame" if clip else "Preview still")
+            assert button.get_label() == ("First frame" if clip else "Preview still")
 
             def preview_visible(button=button, settings=settings):
                 ok, bounds = button.compute_bounds(settings)
@@ -4616,6 +4836,7 @@ time.sleep(0.3)
         frame_export(app, studio, options, until)
         retake_controls(app, studio, options, root, until, real)
         preview_controls(app, studio, options, root, until, real)
+        clip_review_controls(app, studio, options, root, until, real)
         speed_controls(window, until)
         highlight_controls(window, until)
         sound_controls(window, studio, until)
@@ -4793,9 +5014,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", type=Path)
     parser.add_argument("--pack", type=Path)
+    parser.add_argument(
+        "--require-clip-playback",
+        action="store_true",
+        help="require GTK to play and seek the recorded H.264 clip",
+    )
     args = parser.parse_args()
     if bool(args.player) != bool(args.pack):
         parser.error("Supply a matched --player and --pack together")
+    if args.require_clip_playback and not args.player:
+        parser.error("Supply a matched --player and --pack to check clip playback")
     with TemporaryDirectory() as folder:
         root = Path(folder)
         private = {

@@ -29,6 +29,7 @@ STUDIO = (
             ("Ctrl+R", "Record clip"),
             ("Ctrl+P", "Preview the still or first frame"),
             ("Ctrl+Shift+P", "Preview the moment in a clip"),
+            ("Ctrl+Shift+R", "Play a clip before saving"),
             ("Ctrl+O", "Open scene"),
             ("Ctrl+Shift+S", "Save scene"),
         ),
@@ -39,6 +40,13 @@ STUDIO = (
             ("1 / 0", "Inspect detail or fit"),
             ("Arrows", "Move around the picture"),
             ("Shift + arrows", "Take larger steps"),
+        ),
+    ),
+    (
+        "Clip preview",
+        (
+            ("Space", "Pause or resume with the film focused"),
+            ("P", "Pause at the chosen moment"),
         ),
     ),
     (

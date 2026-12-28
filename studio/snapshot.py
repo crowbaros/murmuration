@@ -260,7 +260,7 @@ class ClipPosition(Adw.ActionRow):
         if index is None:
             label = "Place the moment on a frame to preview it"
         elif index == 0:
-            label = "Use Preview first frame (Ctrl+P)"
+            label = "Use First frame (Ctrl+P)"
         else:
             label = f"Preview frame {index + 1} at {self.starts['start']} (Ctrl+Shift+P)"
         self.peek.set_tooltip_text(label)
@@ -278,7 +278,7 @@ class ClipPosition(Adw.ActionRow):
 
 
 class CaptureDialog(Adw.Dialog):
-    """Keep both actions in reach while the picture settings scroll."""
+    """Keep the actions in reach while the picture settings scroll."""
 
     def __init__(self, clip, controls, offset, sizes, scene):
         title = "Record a clip" if clip else "Save a still"
@@ -298,6 +298,7 @@ class CaptureDialog(Adw.Dialog):
         controls.set_margin_top(4)
         controls.set_margin_bottom(4)
         if clip:
+            controls.add_css_class("clip")
             short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-height: 380sp"))
             styles = GObject.Value(GObject.TYPE_STRV, [*controls.get_css_classes(), "short"])
             short.add_setter(controls, "css-classes", styles)
@@ -310,16 +311,37 @@ class CaptureDialog(Adw.Dialog):
             )
         )
         actions = Gtk.Box(
-            spacing=10, margin_top=8, margin_bottom=10, margin_start=14, margin_end=14
+            spacing=6 if clip else 10,
+            margin_top=8,
+            margin_bottom=10,
+            margin_start=14,
+            margin_end=14,
         )
         title = "Preview first frame" if clip else "Preview still"
-        self.preview = Gtk.Button(label=title, hexpand=True, tooltip_text=f"{title} (Ctrl+P)")
+        self.preview = Gtk.Button(
+            label="First frame" if clip else title, hexpand=True, tooltip_text=f"{title} (Ctrl+P)"
+        )
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", weak_callback(self.preview_key))
         self.add_controller(keys)
         actions.append(self.preview)
+        self.play = None
+        if clip:
+            actions.add_css_class("clip-actions")
+            self.play = Gtk.Button(
+                label="Play clip",
+                hexpand=True,
+                tooltip_text="Record and play before saving (Ctrl+Shift+R)",
+            )
+            actions.append(self.play)
         self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], hexpand=True)
         actions.append(self.save)
+        if clip:
+            # Keep the labels readable with large text on a narrow sheet.
+            for button in (self.preview, self.play, self.save):
+                label = button.get_child()
+                label.set_wrap(True)
+                label.set_justify(Gtk.Justification.CENTER)
         footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.hint = Gtk.Label(xalign=0, wrap=True, margin_top=6, margin_start=20, margin_end=20)
         footer.append(self.hint)
@@ -333,18 +355,14 @@ class CaptureDialog(Adw.Dialog):
         self.set_child(toolbar)
 
     def preview_key(self, _, key, code, state):
-        if (
-            Gdk.keyval_to_lower(key) != Gdk.KEY_p
-            or self.get_root().get_visible_dialog() is not self
-        ):
+        key = Gdk.keyval_to_lower(key)
+        if key not in (Gdk.KEY_p, Gdk.KEY_r) or self.get_root().get_visible_dialog() is not self:
             return False
         mods = state & Gtk.accelerator_get_default_mod_mask()
-        if mods == Gdk.ModifierType.CONTROL_MASK:
+        if key == Gdk.KEY_p and mods == Gdk.ModifierType.CONTROL_MASK:
             button = self.preview
-        elif mods == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK and hasattr(
-            self, "placement"
-        ):
-            button = self.placement.peek
+        elif self.play and mods == Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK:
+            button = self.placement.peek if key == Gdk.KEY_p else self.play
         else:
             return False
         if button.get_sensitive():
@@ -411,6 +429,8 @@ class CaptureDialog(Adw.Dialog):
         valid = row.seconds is not None
         self.frame.set_enabled(valid)
         self.preview.set_sensitive(valid)
+        if self.play:
+            self.play.set_sensitive(valid)
         self.save.set_sensitive(valid)
         self.hint.set_text(hint)
         self.hint.set_css_classes(["caption", "dim-label" if valid else "error"])
@@ -551,7 +571,125 @@ def moment_menu(owner, callback, kinds):
     return menu, shortcuts
 
 
-class SnapshotDialog(Adw.Dialog):
+class ReviewDialog(Adw.Dialog):
+    """A private render stays readable across cancelled or failed saves."""
+
+    def __init__(self, window, picture, accepted, *, back, clip, render_clip=False, **kwargs):
+        super().__init__(width_request=320, height_request=240, **kwargs)
+        self.clip = clip
+        self.render_clip = render_clip
+        self.accepted = accepted
+        self.window = window
+        self.picture = picture
+        self.cancel = Gio.Cancellable()
+        self.connect("closed", type(self).release)
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        self.discard = Gtk.Button(label="Back" if back else "Discard")
+        dialog = self.weak_ref()
+        self.discard.connect("clicked", lambda *_: dialog().close())
+        header.pack_start(self.discard)
+        self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], sensitive=False)
+        self.save.connect("clicked", weak_callback(self.choose))
+        header.pack_end(self.save)
+        toolbar.add_top_bar(header)
+        self.toolbar = toolbar
+        self.set_child(toolbar)
+        self.set_default_widget(self.save)
+
+    def release(self, *_):
+        self.cancel.cancel()
+        self.picture.close()
+
+    def reader(self):
+        self.picture.seek(0)
+        return GioUnix.InputStream.new(os.dup(self.picture.fileno()), True)
+
+    def choose(self, *_):
+        if not self.save.get_sensitive():
+            return
+        self.save.set_sensitive(False)
+        self.discard.set_sensitive(False)
+        self.enable_review(False)
+        picker = save_dialog("clip", ".mp4") if self.clip else save_dialog("still", ".png")
+        picker.save(self.window, self.cancel, self.chosen)
+
+    def retry(self, message=None):
+        self.discard.set_sensitive(True)
+        self.enable_review(True)
+        self.save.set_sensitive(True)
+        self.show_note(message, error=bool(message))
+        self.save.grab_focus()
+
+    def chosen(self, picker, result):
+        if self.cancel.is_cancelled():
+            return
+        try:
+            path = picker.save_finish(result).get_path()
+        except GLib.Error as error:
+            dismissed = error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED)
+            self.retry(None if dismissed else "Could not choose a file. Try again.")
+            return
+        suffix = ".mp4" if self.clip else ".png"
+        if not path or Path(path).suffix.lower() != suffix:
+            self.retry(f"Choose a local filename ending in {suffix}.")
+            return
+        # A still preview of a clip needs a render. A finished movie can
+        # follow the same atomic copy path as a photograph.
+        if self.render_clip:
+            self.complete(Path(path))
+            return
+        # Stage beside the destination so a short or failed write never
+        # replaces an existing file. The original stays open for retry.
+        target = Path(path)
+        folder = None
+        try:
+            kind = "clip" if self.clip else "still"
+            folder = TemporaryDirectory(prefix=f".fjord-{kind}-", dir=target.parent)
+            staged = Path(folder.name) / ("Fjord" + suffix)
+            output = Gio.File.new_for_path(str(staged)).create(Gio.FileCreateFlags.PRIVATE, None)
+            self.show_note("Saving…")
+            output.splice_async(
+                self.reader(),
+                Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET,
+                GLib.PRIORITY_DEFAULT,
+                self.cancel,
+                self.copied,
+                (folder, staged, target),
+            )
+        except (GLib.Error, OSError):
+            if folder:
+                folder.cleanup()
+            self.retry("Could not start saving. Choose another location.")
+
+    def copied(self, output, result, files):
+        folder, staged, target = files
+        try:
+            written = output.splice_finish(result)
+            if self.cancel.is_cancelled():
+                return
+            if written != os.fstat(self.picture.fileno()).st_size:
+                raise OSError("Incomplete file")
+            staged.replace(target)
+        except (GLib.Error, OSError):
+            if not self.cancel.is_cancelled():
+                name = "clip" if self.clip else "picture"
+                self.retry(f"Could not save the {name}. Choose another location.")
+            return
+        finally:
+            folder.cleanup()
+        self.complete(target)
+        kind = "clip" if self.clip else "still"
+        self.window.saved(target, kind if self.accepted else None)
+
+    def complete(self, target):
+        self.set_can_close(True)
+        self.close()
+        if self.accepted:
+            self.accepted(target)
+
+
+class SnapshotDialog(ReviewDialog):
     def __init__(self, window, picture, size, request=None, accepted=None, *, moment=None):
         width, height = size
         title = "Save still"
@@ -559,15 +697,18 @@ class SnapshotDialog(Adw.Dialog):
             title = "First frame" if request.kind == "clip" else "Still preview"
             if request.preview_frame:
                 title = f"Frame {request.preview_frame + 1} of {request.seconds * 30}"
+        clip = bool(request and request.kind == "clip")
         super().__init__(
+            window,
+            picture,
+            accepted,
+            back=bool(request),
+            clip=clip,
+            render_clip=clip,
             title=title,
             content_width=680,
             content_height=474,
-            width_request=320,
-            height_request=240,
         )
-        self.clip = bool(request and request.kind == "clip")
-        self.accepted = accepted
         self.moment = (
             request.scene.preview_scene(request.offset, frames=request.timecode)
             if request
@@ -576,20 +717,7 @@ class SnapshotDialog(Adw.Dialog):
         # Only an F12 picture owns a flight. Closing an export preview
         # leaves the editor's flight available for the next choice.
         self.session = object() if moment else None
-        self.window = window
-        self.picture = picture
-        self.cancel = Gio.Cancellable()
-        self.connect("closed", SnapshotDialog.release)
-        toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
-        self.discard = Gtk.Button(label="Back" if request else "Discard")
         dialog = self.weak_ref()
-        self.discard.connect("clicked", lambda *_: dialog().close())
-        header.pack_start(self.discard)
-        self.save = Gtk.Button(label="Save As…", css_classes=["suggested-action"], sensitive=False)
-        self.save.connect("clicked", weak_callback(self.choose))
-        header.pack_end(self.save)
-        toolbar.add_top_bar(header)
         body = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=10,
@@ -644,9 +772,7 @@ class SnapshotDialog(Adw.Dialog):
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", weak_callback(self.key))
         self.add_controller(keys)
-        toolbar.set_content(body)
-        self.set_child(toolbar)
-        self.set_default_widget(self.save)
+        self.toolbar.set_content(body)
         GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
             self.reader(), min(width, 1296), min(height, 768), True, self.cancel, self.ready
         )
@@ -705,10 +831,6 @@ class SnapshotDialog(Adw.Dialog):
         if self.note.get_text() == notice:
             self.show_note()
         return GLib.SOURCE_REMOVE
-
-    def reader(self):
-        self.picture.seek(0)
-        return GioUnix.InputStream.new(os.dup(self.picture.fileno()), True)
 
     def ready(self, stream, result, centre=None):
         try:
@@ -797,92 +919,13 @@ class SnapshotDialog(Adw.Dialog):
         return False
 
     def release(self, *_):
-        self.cancel.cancel()
+        super().release()
         if self.session:
             self.window.release_shot(session=self.session)
-        self.picture.close()
         self.fitted = self.original = self.preview.texture = None
 
-    def choose(self, *_):
-        if not self.save.get_sensitive():
-            return
-        self.save.set_sensitive(False)
-        self.discard.set_sensitive(False)
-        self.zoom.set_sensitive(False)
+    def enable_review(self, enabled):
+        self.set_can_close(enabled)
+        self.zoom.set_sensitive(enabled)
         if self.when:
-            self.when.set_sensitive(False)
-        self.set_can_close(False)
-        picker = save_dialog("clip", ".mp4") if self.clip else save_dialog("still", ".png")
-        picker.save(self.window, self.cancel, self.chosen)
-
-    def retry(self, message=None):
-        self.set_can_close(True)
-        self.discard.set_sensitive(True)
-        self.zoom.set_sensitive(True)
-        if self.when:
-            self.when.set_sensitive(True)
-        self.save.set_sensitive(True)
-        self.show_note(message, error=bool(message))
-        self.save.grab_focus()
-
-    def chosen(self, picker, result):
-        if self.cancel.is_cancelled():
-            return
-        try:
-            path = picker.save_finish(result).get_path()
-        except GLib.Error as error:
-            dismissed = error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED)
-            self.retry(None if dismissed else "Could not choose a file. Try again.")
-            return
-        suffix = ".mp4" if self.clip else ".png"
-        if not path or Path(path).suffix.lower() != suffix:
-            self.retry(f"Choose a local filename ending in {suffix}.")
-            return
-        if self.clip:
-            self.complete(Path(path))
-            return
-        # Stage beside the destination so a short or failed write never
-        # replaces an existing picture. The original stays open for retry.
-        target = Path(path)
-        folder = None
-        try:
-            folder = TemporaryDirectory(prefix=".fjord-still-", dir=target.parent)
-            staged = Path(folder.name) / "Fjord.png"
-            output = Gio.File.new_for_path(str(staged)).create(Gio.FileCreateFlags.PRIVATE, None)
-            self.show_note("Saving…")
-            output.splice_async(
-                self.reader(),
-                Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET,
-                GLib.PRIORITY_DEFAULT,
-                self.cancel,
-                self.copied,
-                (folder, staged, target),
-            )
-        except (GLib.Error, OSError):
-            if folder:
-                folder.cleanup()
-            self.retry("Could not start saving. Choose another location.")
-
-    def copied(self, output, result, files):
-        folder, staged, target = files
-        try:
-            written = output.splice_finish(result)
-            if self.cancel.is_cancelled():
-                return
-            if written != os.fstat(self.picture.fileno()).st_size:
-                raise OSError("Incomplete picture")
-            staged.replace(target)
-        except (GLib.Error, OSError):
-            if not self.cancel.is_cancelled():
-                self.retry("Could not save the picture. Choose another location.")
-            return
-        finally:
-            folder.cleanup()
-        self.complete(target)
-        self.window.saved(target, "still" if self.accepted else None)
-
-    def complete(self, target):
-        self.set_can_close(True)
-        self.close()
-        if self.accepted:
-            self.accepted(target)
+            self.when.set_sensitive(enabled)
