@@ -84,7 +84,7 @@ sha256sum "$ARCHIVE"
 
 The [Void prerelease](https://github.com/crowbaros/murmuration/releases/tag/fjord-void-2026.12.21) contains the player, pack and credits for this build. [CrowbarOS Base](https://github.com/crowbaros/crowbaros/blob/main/base/config.json) pins both the archive digest and the digest of the nine unpacked files. Keep the build record with the matching source revision. Editable sources and review recordings stay separate.
 
-The later [SDR highlight check](evidence/pair/2026-12-27-highlights-void.md) repeats packaging and compares 448 pictures from the unpacked Void player with a standalone build. That review archive remains local. The [weather build](evidence/pair/2026-12-28-rain-void.md) compares three simulated absences and all 29 Studio illustrations on both players.
+The later [SDR highlight check](evidence/pair/2026-12-27-highlights-void.md) repeats packaging and compares 448 pictures from the unpacked Void player with a standalone build. That review archive remains local. The [weather build](evidence/pair/2026-12-28-rain-void.md) compares three simulated absences and all 29 Studio illustrations on both players. The [marked flight build](evidence/pair/2026-12-28-flight-void.md) checks the live picture against 40 frames from three film programmes.
 
 ### Waterfall review builds
 
