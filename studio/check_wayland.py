@@ -1677,9 +1677,7 @@ def frame_export(app, studio, options, until):
             assert dialog.sizes.get_selected() == 1 and dialog.fixed and dialog.framing == chosen
             assert dialog.offset.get_text() == "7:40:16"
             assert window.scene() == original and window.picture_size == sizes[0]
-            # Move to the camera before GTK reparents the selected time field
-            # into the narrow sheet. It can otherwise restart cursor blinking.
-            dialog.camera.grab_focus()
+            dialog.offset.grab_focus()
             resize(window, until, 320, 360)
             until(lambda: 0 < dialog.get_width() <= 320)
             heading = dialog.heading
@@ -1745,6 +1743,34 @@ def frame_export(app, studio, options, until):
         if window.process:
             window.process.force_exit()
             window.process.wait()
+        window.destroy()
+
+
+def time_entry_resize(app, studio, options, until):
+    """Changing between a floating dialog and a sheet must not replace a selection."""
+    window = studio["Studio"](app, options)
+    window.present()
+    until(lambda: window.is_active() and window.get_width() > 0)
+    try:
+        resize(window, until, 908, 714)
+        for action in (window.save, window.record):
+            action()
+            dialog = window.get_visible_dialog()
+            entry = dialog.offset
+            text = entry.get_delegate()
+            until(lambda row=text: row.get_mapped() and row.get_width() > 0, 4)
+            assert entry.grab_focus()
+            entry.set_text("17:40:09")
+            for width, height, anchor, cursor in ((320, 360, 5, 5), (908, 714, 5, 3)):
+                entry.select_region(anchor, cursor)
+                resize(window, until, width, height)
+                until(lambda row=text: row.get_mapped() and row.get_width() > 0, 4)
+                assert text.is_focus() and entry.get_text() == "17:40:09"
+                assert (text.props.selection_bound, text.get_position()) == (anchor, cursor)
+            dialog.close()
+            until(lambda: window.get_visible_dialog() is None)
+        print("Both ends of a time selection survive a resize in still and clip editors")
+    finally:
         window.destroy()
 
 
@@ -3288,6 +3314,7 @@ time.sleep(0.3)
         release_captures(window, until)
         release_controls(window, until)
         timer_controls(window, studio, until)
+        time_entry_resize(app, studio, options, until)
         comfort_controls(app, studio, options, root, until)
         opening_controls(app, studio, real, root, until)
         shortcut_controls(app, studio, options, until)

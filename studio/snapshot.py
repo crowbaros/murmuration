@@ -81,7 +81,30 @@ class FlightTime(Adw.EntryRow):
         keys = Gtk.EventControllerKey()
         keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", weak_callback(self.key))
-        self.get_delegate().add_controller(keys)
+        text = self.get_delegate()
+        text.add_controller(keys)
+        # Adwaita moves a focused entry between a dialog and a bottom
+        # sheet during resize. GTK may collapse a selection, then select
+        # everything as focus returns, replacing the next digit we type.
+        self.selection = None
+        text.connect("unmap", weak_callback(self.remember))
+        text.connect("notify::cursor-position", weak_callback(self.restore))
+        text.connect("notify::selection-bound", weak_callback(self.restore))
+
+    def remember(self, text):
+        self.selection = None
+        if text.is_focus():
+            self.selection = text.get_text(), text.props.selection_bound, text.get_position()
+
+    def restore(self, text, *_):
+        if text.get_mapped() or not self.selection or not text.is_focus():
+            return
+        value, anchor, cursor = self.selection
+        if value == text.get_text() and (anchor, cursor) != (
+            text.props.selection_bound,
+            text.get_position(),
+        ):
+            text.select_region(anchor, cursor)
 
     def key(self, _, key, code, state):
         if state & Gtk.accelerator_get_default_mod_mask():
