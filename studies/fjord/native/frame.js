@@ -25,7 +25,7 @@ function sample(request) {
     options.portrait = [x / width, y / height, w / width, h / height]
   }
   if (cue) options.cue = screening(cue, moment, seed)
-  const frame = score(time, width, height, options)
+  const frame = exposure(time, width, height, options)
   const { common, flocks, trees, framed } = frame
   const cast = flight(tracks, frame)
   const vigil = discover(time, frame, options)

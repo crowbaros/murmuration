@@ -100,6 +100,10 @@ At each steering tick the player samples the [inlet wind](studies/fjord/source/r
 
 A band of rising air travels across the inlet. Each bird meets the lift and the weaker downdraft behind it at its own position and height. The [water](studies/fjord/source/river/lake.glsl) samples the same front in inlet metres. Ripples break the reflection in exposed stretches while the lee of the headland stays calmer. The front fades between gusts and as the wind changes direction.
 
+A ripple can cross a whole row of pixels as the camera moves. Project the width and height of one pixel onto the water, along with the distance the same ray sweeps in 50 ms of world time. The [flight planner](studies/fjord/source/river/currents.mjs) samples the lens and the height above the tide at both ends on the full panorama. Fixed and Gentle views have no camera sweep. A seek, a single still and adjacent panels therefore need no previous picture.
+
+The [surface](studies/fjord/source/river/lake.glsl) combines crossing waves with smaller wind ripples. Filter each wave along its own direction and choose the texture resolution in water metres. Average the short slopes before taking seven reflected rays around their mean. Rain rings and the wake of a wing use the same projected footprint. The [height at a rock](studies/fjord/source/river/common.glsl) stays independent of the camera.
+
 The [spruce on the cape](studies/fjord/source/river/common.glsl) bend as the front reaches each tree. The fixed bases and flexible heights of 28 exposed crowns come from the Blender headland plate. Recheck those points if the planting changes. The coast, the reflection and the mask that hides birds behind the trees all sample the same bend. Gentle motion halves it.
 
 The [mist](studies/fjord/source/river/mist.glsl) rises up the valley walls over several minutes. Near and far layers thin at different heights.

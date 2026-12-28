@@ -1,5 +1,5 @@
 import { optics } from './director.mjs'
-import { score } from './currents.mjs'
+import { exposure } from './currents.mjs'
 import { transport, cues } from './transport.mjs'
 import { flight } from './flight.mjs'
 import { unpackField } from './unpack.mjs'
@@ -710,7 +710,7 @@ function artist(gl, data, limit) {
   }
   function paint(t, width, height) {
     options.limit = limit
-    const shot = score(t, width, height, options)
+    const shot = exposure(t, width, height, options)
     const keys = paths(shot.flocks)
     const common = shot.common
     const vigil = discover(t, shot, options)

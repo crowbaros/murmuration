@@ -659,7 +659,7 @@ function moonGuide(sky) {
   }
 }
 
-function score(t, width, height, options = {}) {
+function plan(t, width, height, options, cameraOnly) {
   const wall = options.wall || [0, 0, width, height, width, height]
   const [left, top, w, h, span, rise] = wall
   const aspect = span / rise
@@ -724,7 +724,10 @@ function score(t, width, height, options = {}) {
     sky.x = Math.max(0.175 * ease(2.52, 3.08, aspect) * (1 - ease(4.2, 4.92, aspect)), sky.x)
   }
   const guide = calendar ? moonGuide(sky) : sky
-  let flocks = strays(air)
+  // Only the inspection lens takes its framing from a particular flock.
+  // The second ray of a water pixel usually needs no birds or lighting.
+  const skipBirds = cameraOnly && !observe
+  let flocks = skipBirds ? [] : strays(air)
   const passes = []
   let eclipse = 0,
     umbra = 0,
@@ -732,7 +735,7 @@ function score(t, width, height, options = {}) {
   let gate = null,
     breach = [0, 0, 0, 0],
     shaft = [0, 0, 0, 0]
-  for (const event of events) {
+  for (const event of skipBirds ? [] : events) {
     const { motif, at, visitor, seed } = event
     if (motif === 'passage' && Math.abs(t - at) < 16) {
       gate = { seed, time: t - at, locked: !!options.locked }
@@ -792,6 +795,7 @@ function score(t, width, height, options = {}) {
       const q = t - view.at
       const hold = view.last.silence
       if (q > -54 && q < 91) finale = view
+      if (skipBirds) continue
       silence = Math.max(silence, hill(q, -32, -14, hold + 6, hold + 32))
       flocks =
         silence >= 1
@@ -852,10 +856,12 @@ function score(t, width, height, options = {}) {
     events,
     groups
   )
+  const shallows = shoals(cove, air)
+  const inlet = reachAt(strait, travel, sky)
   let world = wide
   const shore = portraitLens?.fixed && options.portrait ? world : null
   let framed = false
-  if (hold) {
+  if (hold && !skipBirds) {
     hold.frame =
       shore ?? compose(stoppage.at, span, rise, { ...options, aspect }, guide, [stoppage]).world
     hold.lane = stillLane(options.portrait, aspect)
@@ -905,6 +911,8 @@ function score(t, width, height, options = {}) {
     if (kind === 1 || kind === 2 || kind === 7)
       band.number = Math.round(band.number * Math.pow(scale, 0.51))
   }
+  const lens = { ...inlet, uWorld: world, uTravel: travel, uShallows: shallows }
+  if (cameraOnly) return lens
   const view = [
     world[0] + world[2] * ((left + 0.5 * w) / span - 0.5),
     world[1] + world[3] * ((top + 0.5 * h) / rise - 0.5),
@@ -943,8 +951,6 @@ function score(t, width, height, options = {}) {
       ? hill(t - diveTime(strait), -1.91, 1.41, 2.38, 5.56) *
         mix(0.0021, 0.0046, ease(0.57, 1.71, aspect))
       : 0
-  const shallows = shoals(cove, air)
-  const inlet = reachAt(strait, travel, sky)
   const within = inlet.uStrait[3] !== 0
   const skim = within
     ? [world[0], 0.978, world[2] + 0.2, 0.571]
@@ -963,15 +969,13 @@ function score(t, width, height, options = {}) {
     }
   }
   const common = {
-    ...inlet,
+    ...lens,
     ...brush(pursuit),
     uFalls: river ? riverEye(river, river.time, aspect) : [0, 0, 0, 0],
     uWaterFocus: focusWater(pursuit, travel),
     ...thermalAt(upland, t, sky),
     uSkim: skim,
     uMirrorPixels: mirror.map((v, i) => Math.ceil(v * buffer[i])),
-    uTravel: travel,
-    uShallows: shallows,
     uFocus: [
       Math.max(quiet * 0.0054, focus, portrait, bank, slip, depth, spray) * world[3],
       bank > 0 ? 1 : 0,
@@ -984,7 +988,6 @@ function score(t, width, height, options = {}) {
     uFilm: film,
     uView: view,
     uPixels: [width, height],
-    uWorld: world,
     uBuffer: buffer,
     uGrain: film.slice(0, 2).map(Math.round),
     ...illumination(air, reduced, options.dim, sky, eclipse, umbra, calendar),
@@ -1012,4 +1015,33 @@ function score(t, width, height, options = {}) {
   }
 }
 
-export { horizonTime, procession, screening, score, motifs, names }
+function score(t, width, height, options = {}) {
+  return plan(t, width, height, options, false)
+}
+
+// Estimate how far the ray moves across the inlet in 1/20 of a world
+// second. A shared shot must give the same answer after a seek, on every
+// tile of a panorama and at any display cadence.
+function exposure(t, width, height, options = {}) {
+  const frame = score(t, width, height, options)
+  const c = frame.common
+  const [x, y, w, h] = c.uWorld
+  c.uWaveView = [0, 0, 0, 0]
+  c.uWaveTravel = [0, 0, 0, 0]
+  if (!options.locked && !options.reduced && y + h / 2 > 0.786) {
+    const end = plan(t + 1 / 20, width, height, options, true)
+    const [u, v, a, b] = end.uWorld
+    const level = (f) => Math.max(0.31, 5.3 + f.uTravel[2]) - f.uShallows[0] * f.uShallows[3]
+    const local = (f) => mix(f.uShallows[0], 1, f.uReachMist[1])
+    c.uWaveView = [u - x, v - y, a / w - 1, b / h - 1]
+    c.uWaveTravel = [
+      end.uTravel[0] - c.uTravel[0],
+      end.uTravel[1] - c.uTravel[1],
+      level(end) - level(c),
+      local(end) - local(c),
+    ]
+  }
+  return frame
+}
+
+export { horizonTime, procession, screening, score, exposure, motifs, names }

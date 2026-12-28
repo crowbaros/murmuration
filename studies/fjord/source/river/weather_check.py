@@ -1,6 +1,8 @@
 import cv2 as cv
 import moderngl as gl
 import numpy as np
+
+import water_check
 from scope import DRAFTS, Scope, shader
 
 
@@ -493,6 +495,7 @@ def main():
         lower_river(camera)
         rainfall(camera)
         ripples(camera)
+        water_check.reference(camera)
         wind_on_water(camera)
         wind_over_spruce(camera)
         boundaries(camera)
