@@ -228,14 +228,29 @@ class HeldShot:
     process: Gio.Subprocess
     offset: float
     forward: bool
+    rewind: bool
+
+    @classmethod
+    def reported(cls, key, process, offset, data):
+        # Older players can still reframe the current picture, and some
+        # can advance. Only send a rewind after a complete acknowledgement.
+        forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
+        rewind = bool(re.search(rb"(?m)^shot-rewind\nshot-forward\nshot-ready\n", data))
+        return cls(key, process, offset, forward, rewind)
 
     def request(self, capture):
         view = capture.request
-        if view.offset < self.offset or (view.offset > self.offset and not self.forward):
-            return None
+        move = {}
+        if view.offset < self.offset:
+            if not self.rewind:
+                return None
+            move["rewind_to"] = view.offset
+        if view.offset > self.offset:
+            if not self.forward:
+                return None
+            move["advance_to"] = view.offset
         seconds = view.seconds if capture.target and view.kind == "clip" else None
-        later = view.offset if view.offset > self.offset else None
-        return view.scene.retake(capture.output, capture.dimensions, seconds, advance_to=later)
+        return view.scene.retake(capture.output, capture.dimensions, seconds, **move)
 
 
 @dataclass
@@ -1880,7 +1895,9 @@ class Studio(Adw.ApplicationWindow):
                 pipe.close(None)
             return
         self.release_shot()
-        if key and capture.target is None:
+        # An active session can revisit zero. A new one has no approach
+        # to save at launch.
+        if key and capture.target is None and capture.request.offset > 0:
             argv = [*argv, "--hold-shot"]
             flags |= Gio.SubprocessFlags.STDIN_PIPE
         self.process = Gio.Subprocess.new(argv, flags)
@@ -1980,9 +1997,7 @@ class Studio(Adw.ApplicationWindow):
                 self.finished(self.process, None, job, held=True)
                 return
             if job[0] == "preview" and (key := job[1].request.shot):
-                # Older players can still reframe this instant.
-                forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", data))
-                self.held = HeldShot(key, self.process, job[1].request.offset, forward)
+                self.held = HeldShot.reported(key, self.process, job[1].request.offset, data)
                 self.finished(self.process, None, job, held=True)
                 return
         if job[0] == "watch" and b"Environmental audio unavailable." in data:
@@ -2060,7 +2075,7 @@ class Studio(Adw.ApplicationWindow):
                 reason = "\n".join(
                     line
                     for line in lines
-                    if line not in ("ready", "shot-ready", "shot-forward")
+                    if line not in ("ready", "shot-ready", "shot-forward", "shot-rewind")
                     and not line.startswith(
                         ("lead=", "recorded=", "frame=", "adapter=", "content=", "snapshot=")
                     )
@@ -2082,8 +2097,9 @@ class Studio(Adw.ApplicationWindow):
                 if waiting and moment:
                     offset = capture_time(moment.mark)
                     if key := moment.shot_key(offset):
-                        forward = bool(re.search(rb"(?m)^shot-forward\nshot-ready\n", diagnostics))
-                        self.held = HeldShot((dialog.session, key), process, offset, forward)
+                        self.held = HeldShot.reported(
+                            (dialog.session, key), process, offset, diagnostics
+                        )
                         waiting = False
                 dialog.present(self)
                 picture = None  # The dialog now owns the file through any save retries.

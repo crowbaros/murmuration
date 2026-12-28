@@ -180,7 +180,7 @@ class SceneTest(unittest.TestCase):
             {"soft_light": True},
         ):
             self.assertNotEqual(key, replace(source, **update).shot_key(1060.3))
-        self.assertIsNone(source.shot_key(0))
+        self.assertEqual(key, source.shot_key(0))
         self.assertIsNone(source.shot_key(-1))
         self.assertIsNone(source.shot_key(1200.01))
         self.assertIsNone(replace(source, flock=0).shot_key(1))
@@ -197,6 +197,17 @@ class SceneTest(unittest.TestCase):
             self.assertEqual(set(view), {"advance_to", "locked", "size", "output"})
         for when in (0.000125, -2, 1201, float("nan")):
             self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=when))
+
+    def test_earlier_requests_keep_the_frame_or_millisecond_and_only_one_direction(self):
+        scene = Scene(light="Last light", weather="Clearing", speed=37)
+        for when in (0, 0.001, 242 / 30, 31808 / 30, 1199.999):
+            data = scene.retake("Frame.png", "640x360", rewind_to=when)
+            self.assertEqual(capture_time(json.loads(data)["rewind_to"]), when)
+            self.assertNotIn("advance_to", json.loads(data))
+        for when in (-1, 0.000125, float("nan"), 1200, 1201):
+            self.assertIsNone(scene.retake("Frame.png", "640x360", rewind_to=when))
+        self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=0))
+        self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=3, rewind_to=1))
 
     def test_retake_pipe_only_carries_the_projection_and_new_output(self):
         scene = Scene(weather="Fair", light="Sunset", gentle=True, framing=Framing(160, 60, 70))

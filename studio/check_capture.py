@@ -90,7 +90,9 @@ def check(player, pack, root, fixed):
     print(f"{camera} camera scene reopens at launch or on the marked turn")
 
 
-def check_long_evening(player, pack, root, *, direct=True, from_picture=False, step_back=False):
+def check_long_evening(
+    player, pack, root, *, direct=True, from_picture=False, step_back=False, rewind=False
+):
     """Compare two late exports to a flight steered from zero through 20:00."""
     from openings import SCENES
 
@@ -110,18 +112,38 @@ def check_long_evening(player, pack, root, *, direct=True, from_picture=False, s
         (replace(evening, fixed=True, speed=25), "7:40:16"),
     ):
         start = capture_time(mark)
-        times = [0, 60, 120, *(start + i / 30 * scene.rate for i in range(30)), 1199, 1200]
+        frame = round(start * 30)
+        earlier = [(frame - 1800) / 30, (frame - 1) / 30] if rewind else []
+        times = [
+            0,
+            60,
+            120,
+            *earlier,
+            *(start + i / 30 * scene.rate for i in range(30)),
+            1199,
+            1200,
+        ]
         samples = ",".join(map(str, times))
         args = ["record", *scene.arguments(), "--size", size, "--sample-at", samples]
         reference = run(args).stdout
         assert len(reference) == len(times) * stride
         print(f"Steered through 20:00 with {scene.spectacles} at {scene.speed}%")
 
-        expected_clip = reference[3 * stride : -2 * stride]
+        expected_clip = reference[-32 * stride : -2 * stride]
         if from_picture:
             with TemporaryDirectory() as folder:
                 check_picture_clip(
-                    player, pack, scene, start, expected_clip, Path(folder), step_back=step_back
+                    player,
+                    pack,
+                    scene,
+                    start,
+                    expected_clip,
+                    Path(folder),
+                    step_back=step_back,
+                    earlier=[
+                        (at, reference[i * stride : (i + 1) * stride])
+                        for i, at in enumerate(earlier, 3)
+                    ],
                 )
         if not direct:
             continue
@@ -149,9 +171,7 @@ def check_long_evening(player, pack, root, *, direct=True, from_picture=False, s
         print(f"All 30 clip frames from {mark} and its saved scene match the reference")
 
         when, expected = (
-            ("20:00", reference[-stride:])
-            if scene.fixed
-            else (mark, reference[3 * stride : 4 * stride])
+            ("20:00", reference[-stride:]) if scene.fixed else (mark, expected_clip[:stride])
         )
         picture = root / f"{scene.speed}.png"
         still = run(scene.still(picture, capture_time(when), size=size))
@@ -175,7 +195,7 @@ def encoder_copy(raw):
     }
 
 
-def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=False):
+def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=False, earlier=()):
     """Follow one late picture from the two mirrors to a clip without restarting."""
     size = "640x360"
     first = expected[: 640 * 360 * 4]
@@ -261,14 +281,34 @@ def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=
                 reported("shot-ready", 2)
                 render = monotonic() - began
                 assert preview.read_bytes() == photo.read_bytes()
+                for number, (at, original) in enumerate(reversed(earlier), start=3):
+                    reported("shot-rewind", number - 1)
+                    prior = root / f"earlier-{number}.png"
+                    began = monotonic()
+                    flight.stdin.write(scene.retake(prior, size, rewind_to=at))
+                    flight.stdin.flush()
+                    reported("shot-ready", number)
+                    earlier_time = monotonic() - began
+                    assert pixels(prior) == original
+                    print(
+                        f"Earlier preview at {capture_text(at, frames=True)} in {earlier_time:.2f} s"
+                    )
                 began = monotonic()
-                flight.stdin.write(scene.retake(clip, size, 1))
+                back = start if earlier else None
+                flight.stdin.write(scene.retake(clip, size, 1, advance_to=back))
                 flight.stdin.close()
                 assert flight.wait(timeout=120) == 0
                 record = monotonic() - began
             finally:
                 stop(flight)
-    assert log.read_text().count("lead=0 total=") == 1
+    work = [int(v) for v in re.findall(r"(?m)^lead=0 total=(\d+)$", log.read_text())]
+    if earlier:
+        # The first rewind uses the local sample. Even after going back
+        # a minute the original approach can supply a later pose again.
+        assert len(work) == 4 and work[1] < 180 and max(work[2:]) <= 3610, work
+        print("Steering ticks for launch, both earlier pictures and return", work)
+    else:
+        assert len(work) == 1, work
     assert raw.read_bytes() == expected
     print(f"{mark} launch {launch:.2f} s, preview {render:.2f} s, clip {record:.2f} s")
     print(
@@ -828,7 +868,14 @@ if __name__ == "__main__":
         action="store_true",
         help="with --from-picture, open one second later and step back all 30 frames",
     )
+    parser.add_argument(
+        "--rewind",
+        action="store_true",
+        help="with --from-picture, preview a frame and a minute earlier before recording",
+    )
     options = parser.parse_args()
+    if options.rewind and not options.from_picture:
+        parser.error("--rewind needs --from-picture")
     if options.step_back and not options.from_picture:
         parser.error("--step-back needs --from-picture")
     with TemporaryDirectory() as folder:
@@ -840,6 +887,7 @@ if __name__ == "__main__":
                 direct=options.long_evening,
                 from_picture=options.from_picture,
                 step_back=options.step_back,
+                rewind=options.rewind,
             )
             raise SystemExit(0)
         for fixed in (False, True):

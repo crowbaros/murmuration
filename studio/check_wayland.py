@@ -2725,17 +2725,30 @@ def retake_controls(app, studio, options, root, until, real):
         frame(draft, previous)
         draft.offset.set_text("0:02.3")
         frame(draft, previous)
-        draft.offset.set_text("0:02:02")
-        current = frame(draft)
-        assert current != previous
-        released(previous)
+        for when in ("0:02:02", "0:00", "0:02.3"):
+            draft.offset.set_text(when)
+            frame(draft, previous)
         done, request = choose(draft)
         window.picking.cancel()
         done(picker, None, request)
-        released(current)
+        released(previous)
         assert not window.held and not window.busy()
 
         if not real.player:
+            # A player without rewind must receive no new argument.
+            draft = start()
+            with patch.dict(os.environ, FORWARD_ONLY="yes"):
+                forward = frame(draft)
+            draft.offset.set_text("0:02.3")
+            frame(draft, forward)
+            draft.offset.set_text("0:02:02")
+            replacement = frame(draft)
+            assert replacement != forward
+            released(forward)
+            draft.close()
+            until(lambda: not window.get_visible_dialog() and window.held is None)
+            released(replacement)
+
             # Older players can reframe a picture but reject a new time.
             draft = start()
             with patch.dict(os.environ, CAMERA_ONLY="yes"):
@@ -2761,7 +2774,7 @@ def retake_controls(app, studio, options, root, until, real):
         until(lambda: not window.get_visible_dialog() and window.held is None)
         released(process)
         assert window.scene() == original and not list(root.glob(".fjord-*"))
-        print("One flight through resize, later frames and save. Going back or closing releases it")
+        print("One flight through resize, earlier and later frames, launch and save")
     finally:
         if window.process:
             window.process.force_exit()
@@ -3805,6 +3818,8 @@ if sys.argv[1] == 'still':
             assert not target.exists()
             target.write_bytes(reference.read_bytes())
             if not os.getenv("CAMERA_ONLY"):
+                if not os.getenv("FORWARD_ONLY"):
+                    print("shot-rewind", file=sys.stderr, flush=True)
                 print("shot-forward", file=sys.stderr, flush=True)
             print("shot-", end="", file=sys.stderr, flush=True)
             time.sleep(0.04)
@@ -3813,7 +3828,15 @@ if sys.argv[1] == 'still':
             if not line:
                 sys.exit(0)
             view = json.loads(line)
-            assert set(view) <= {"size","locked","framing","output","advance_to"}
+            assert set(view) <= {"size","locked","framing","output","advance_to","rewind_to"}
+            if "rewind_to" in view:
+                assert not os.getenv("CAMERA_ONLY") and not os.getenv("FORWARD_ONLY")
+                assert "advance_to" not in view
+                label = view["rewind_to"]
+                assert label in ("0:02:02", "0:00")
+                new_at = 62 / 30 if label == "0:02:02" else 0
+                assert new_at < at
+                at = new_at
             if "advance_to" in view:
                 assert not os.getenv("CAMERA_ONLY")
                 label = view["advance_to"]

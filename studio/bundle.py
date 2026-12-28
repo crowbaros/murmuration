@@ -79,6 +79,8 @@ menu to switch views. Ctrl+F here frames the selected time for this
 export alone. Watch and shared scenes keep their own camera.
 Choose Preview still or Preview first frame to check a picture before
 saving. Back keeps your settings and the same opening light.
+After a late preview, go Back and try an earlier frame. Studio keeps
+poses from the approach in memory until you close the editor.
 Click a detail or press 1 in any picture preview. Drag or use the
 arrows to move. Press 0 to fit. Saving keeps the full picture.
 Try Long evening and look up at the Moon about a minute in.
@@ -194,6 +196,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that supports scene time marks")
     if info.get("held_advance") is not True:
         raise ValueError("Studio needs a Fjord player that can advance to later previews")
+    if info.get("held_rewind") is not True:
+        raise ValueError("Studio needs a Fjord player that can return to earlier previews")
     if info.get("held_snapshot") is not True:
         raise ValueError("Studio needs a Fjord player that can keep the flock after F12")
 
