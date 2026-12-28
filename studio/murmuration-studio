@@ -978,7 +978,10 @@ class Studio(Adw.ApplicationWindow):
             dropdown_tooltip="Choose a start time, set a timer or preview idle playback",
             action_name="win.watch",
             css_classes=["suggested-action", "watch"],
-            tooltip_text="Watch (Ctrl+Enter) · F12 returns with a still",
+            tooltip_text=(
+                "Watch (Ctrl+Enter) · F12 keeps a still. "
+                "Pause first to keep the scene time when available."
+            ),
         )
         watch.get_popover().set_halign(Gtk.Align.END)
 
@@ -1516,8 +1519,7 @@ class Studio(Adw.ApplicationWindow):
             args = scene.watch(state, offset=offset)
             if minutes := self.timer.get_state().get_int32():
                 args.extend(["--stop-after", str(60 * minutes)])
-        start_paused = not idle and (scene.paused or offset is not None)
-        origin = scene if start_paused and scene.can_mark_picture else None
+        origin = scene if not idle and scene.can_mark_picture else None
         self.launch(args, sky_input=scene.sky_input(), photo_origin=origin)
 
     def illustrate(self, opening):
@@ -1931,8 +1933,8 @@ class Studio(Adw.ApplicationWindow):
                 )
                 if photo_origin is not None:
                     argv.append("--snapshot-mark")
-                    flags |= Gio.SubprocessFlags.STDIN_PIPE
-                    if photo_origin.flock and "--from-launch" in args:
+                    if photo_origin.flock:
+                        flags |= Gio.SubprocessFlags.STDIN_PIPE
                         argv.append("--hold-shot")
                 self.process = start_watch(argv, flags, picture)
             else:

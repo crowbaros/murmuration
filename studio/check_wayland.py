@@ -628,6 +628,7 @@ def shortcut_controls(app, studio, options, until):
             "Period (.)",
             "Next frame while paused",
             "F12",
+            "Keep a still or a paused moment",
             "Home",
             "F2",
         } <= set(labels(guide.pages.get_visible_child()))
@@ -2133,6 +2134,55 @@ def picture_time_controls(app, studio, options, real, root, until):
         photo = None
         until(lambda: all(ref() is None for ref in refs), 4)
         print("F12 keeps the new frame, framing and weather for a scene, still and clip")
+
+        # Start in motion. Only visits with a live bank need to keep a
+        # process waiting for more camera requests after F12.
+        def from_playback(count):
+            window.flock.set_selected(studio["FLOCKS"].index(count))
+            scene = window.scene()
+            assert scene == replace(original, flock=count)
+            with patch.dict(os.environ, RETURN_PICTURE="in-flight"):
+                window.watch()
+            launch = window.process
+            if real.player:
+                until(lambda: not window.get_visible() and panorama(), 40)
+                subprocess.run(["swaymsg", "-q", "focus output HEADLESS-1"], check=True, timeout=4)
+                keys("-s", "850", "-k", "space", "-s", "250", "-k", "comma")
+                keys("-k", "period", "-s", "250", "-k", "F12")
+            until(lambda: not window.process and window.get_visible_dialog(), 15)
+            picture = window.get_visible_dialog()
+            assert isinstance(picture, studio["SnapshotDialog"]) and picture.moment is not None
+            until(picture.when.get_sensitive)
+            assert picture.moment == replace(scene, mark=picture.moment.mark)
+            assert picture.moment.mark != "0:00:00" and not panorama()
+            if count:
+                assert window.held and window.held.process is launch
+            else:
+                assert not window.held and launch.get_identifier() is None
+            shortcut("r")
+            dialog = window.get_visible_dialog()
+            assert dialog.offset.get_text() == picture.moment.mark
+            if real.player:
+                dialog.preview.emit("clicked")
+                assert window.process and (window.process is launch) == bool(count)
+                until(lambda: not window.process, 60)
+                frame = window.get_visible_dialog()
+                until(frame.save.get_sensitive)
+                assert os.pread(frame.picture.fileno(), 16 << 20, 0) == os.pread(
+                    picture.picture.fileno(), 16 << 20, 0
+                )
+                frame.discard.emit("clicked")
+                until(lambda: window.get_visible_dialog() is dialog)
+            dialog.close()
+            until(lambda: window.get_visible_dialog() is picture)
+            picture.discard.emit("clicked")
+            until(lambda: picture.picture.closed and not window.get_visible_dialog())
+            until(lambda: launch.get_identifier() is None)
+            assert launch.get_successful() and not window.held and window.scene() == scene
+
+        from_playback(original.flock)
+        from_playback(0)
+        print("Watch, pause and F12 keep a clip time with and without a live flock")
     finally:
         if window.process:
             window.process.force_exit()
@@ -3954,18 +4004,25 @@ elif sys.argv[1] == 'watch' and os.getenv('RETURN_PICTURE'):
     if mode == 'crash':
         sys.stdout.buffer.write(image)
         sys.exit(1)
-    if mode in ('marked', 'missing-mark', 'bad-mark', 'bad-header', 'no-hold', 'bad-retake'):
-        assert '--snapshot-mark' in sys.argv and '--from-launch' in sys.argv
-        assert '--hold-shot' in sys.argv
-        assert sys.argv[sys.argv.index('--weather-minute') + 1] == "150"
+    if mode in ('marked', 'missing-mark', 'bad-mark', 'bad-header', 'no-hold', 'bad-retake', 'in-flight'):
+        flock = int(sys.argv[sys.argv.index('--flock') + 1])
+        assert '--snapshot-mark' in sys.argv and ('--hold-shot' in sys.argv) == bool(flock)
+        if mode == 'in-flight':
+            assert '--from-launch' not in sys.argv and '--paused' not in sys.argv
+            assert sys.argv[sys.argv.index('--weather-minute') + 1] == "240"
+        else:
+            assert '--from-launch' in sys.argv and '--paused' in sys.argv
+            assert sys.argv[sys.argv.index('--weather-minute') + 1] == "150"
         sys.stdout.buffer.write(b'bad' if mode == 'bad-header' else image)
         sys.stdout.buffer.flush()
         if mode != 'missing-mark':
             print('snap', file=sys.stderr, end="", flush=True)
             time.sleep(0.04)
             stamp = {"mark":"0:09:02","fixed":True,"framing":[125,60,50],"speed":25,"dim":True}
+            if mode == 'in-flight':
+                stamp = {"mark":"0:00:08","fixed":False,"framing":None,"speed":37,"dim":False}
             print('shot=' + ('?' if mode == 'bad-mark' else json.dumps(stamp)), file=sys.stderr)
-        if mode == 'no-hold':
+        if mode == 'no-hold' or not flock:
             sys.exit(0)
         print("shot-forward\nshot-re", end="", file=sys.stderr, flush=True)
         time.sleep(0.04)

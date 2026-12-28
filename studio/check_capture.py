@@ -196,10 +196,11 @@ def encoder_copy(raw):
 
 
 def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=False, earlier=()):
-    """Follow one late picture from the two mirrors to a clip without restarting."""
+    """Follow a picture from the two mirrors to a clip without restarting."""
     size = "640x360"
-    first = expected[: 640 * 360 * 4]
-    mark = capture_text(start, frames=True)
+    stride = 640 * 360 * 4
+    # A live pause picks a frame we can only identify after F12.
+    playing = expected is None
     photo, preview = root / "picture.png", root / "preview.png"
     raw, clip = root / "clip.rgba", root / "clip.mp4"
     log = root / "reports"
@@ -219,7 +220,7 @@ def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=
         panels = ("HEADLESS-1", "HEADLESS-2")
         for name, rate, x in zip(panels, (60, 120), (0, 640), strict=True):
             call("swaymsg", "-q", f"output {name} mode {size}@{rate}Hz scale 1 pos {x} 0")
-        opening = (round(start * 30) + 30) / 30 if step_back else start
+        opening = (round(start * 30) + 30) / 30 if step_back and not playing else start
         args = replace(scene, display="Mirror").watch(root / "state", offset=opening)
         args += ["--ready", "--snapshot", "--snapshot-mark", "--hold-shot", "--size", size]
 
@@ -242,12 +243,20 @@ def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=
             try:
                 reported("ready", timeout=600)
                 launch = monotonic() - began
+                call("swaymsg", "-q", f"focus output {panels[0]}")
+                if playing:
+                    if opening is not None:
+                        call("wtype", "-s", "150", "-k", "space")
+                    # Let more than one world second pass before pausing.
+                    call("wtype", "-s", str(round(1450 / scene.rate)), "-k", "space", "-s", "300")
                 if step_back:
-                    call("swaymsg", "-q", f"focus output {panels[0]}")
-                    call("wtype", "-s", "150", *(["-k", "comma"] * 30))
-                rgb = b"P6\n640 360\n255\n" + bytes(
-                    value for i, value in enumerate(first) if i % 4 != 3
-                )
+                    call("wtype", "-s", "150", *(["-k", "comma"] * 30), "-s", "450")
+                header = b"P6\n640 360\n255\n"
+                if playing:
+                    rgb = call("grim", "-t", "ppm", "-o", panels[0], "-")
+                else:
+                    first = expected[:stride]
+                    rgb = header + bytes(value for i, value in enumerate(first) if i % 4 != 3)
                 for name in panels:
                     wait(
                         lambda name=name: call("grim", "-t", "ppm", "-o", name, "-") == rgb,
@@ -260,7 +269,16 @@ def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=
                     lambda: b'"murmuration"' not in call("swaymsg", "-rt", "get_tree"),
                     "window still open after F12",
                 )
-                assert pixels(photo) == first
+                if playing:
+                    moment = scene.picture_scene(log.read_bytes())
+                    assert moment and moment == replace(scene, mark=moment.mark)
+                    start = capture_time(moment.mark)
+                    assert start > (opening or 0)
+                    first = pixels(photo)
+                    assert rgb == header + bytes(v for i, v in enumerate(first) if i % 4 != 3)
+                else:
+                    assert pixels(photo) == first
+                mark = capture_text(start, frames=True)
                 marks = [
                     json.loads(s[9:])
                     for s in log.read_text().splitlines()
@@ -302,7 +320,24 @@ def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=
             finally:
                 stop(flight)
     work = [int(v) for v in re.findall(r"(?m)^lead=0 total=(\d+)$", log.read_text())]
-    if earlier:
+    if playing:
+        # Rebuild the chosen second from launch without going through
+        # either the window player or the held flock.
+        times = [0, *(start + i / 30 * scene.rate for i in range(30))]
+        args = [
+            "record",
+            *scene.arguments(),
+            "--size",
+            size,
+            "--sample-at",
+            ",".join(map(str, times)),
+        ]
+        film = subprocess.check_output(command(player, pack, args), timeout=120)
+        assert len(film) == 31 * stride
+        expected = film[stride:]
+        assert first == expected[:stride]
+        assert len(work) == int(opening is not None), work
+    elif earlier:
         # The first rewind uses the local sample. Even after going back
         # a minute the original approach can supply a later pose again.
         assert len(work) == 4 and work[1] < 180 and max(work[2:]) <= 3610, work
@@ -314,6 +349,19 @@ def check_picture_clip(player, pack, scene, start, expected, root, *, step_back=
     print(
         f"Both mirrors, F12, preview and all 30 RGBA frames match {hashlib.sha256(expected).hexdigest()}"
     )
+
+
+def check_playback(player, pack):
+    """Verify an ordinary Watch and a resumed visit through both camera choices."""
+    from openings import WEATHER
+
+    after = next(item.scene for item in WEATHER if item.name == "after-rain")
+    for scene, start in (
+        (replace(after, speed=37), None),
+        (Scene(spectacles="The Stillness", weather="Fair", fixed=True, speed=50), 7.5),
+    ):
+        with TemporaryDirectory() as directory:
+            check_picture_clip(player, pack, scene, start, None, Path(directory), step_back=True)
 
 
 def check_held_shot(player, pack, root):
@@ -884,6 +932,11 @@ if __name__ == "__main__":
         help="compare late F12 pictures and clips against uninterrupted flight on private Sway",
     )
     parser.add_argument(
+        "--from-playback",
+        action="store_true",
+        help="pause during flight, rewind a second and compare both clips on private Sway",
+    )
+    parser.add_argument(
         "--step-back",
         action="store_true",
         help="with --from-picture, open one second later and step back all 30 frames",
@@ -898,6 +951,10 @@ if __name__ == "__main__":
         parser.error("--rewind needs --from-picture")
     if options.step_back and not options.from_picture:
         parser.error("--step-back needs --from-picture")
+    if options.from_playback:
+        check_playback(options.player, options.pack)
+        if not (options.long_evening or options.from_picture):
+            raise SystemExit(0)
     with TemporaryDirectory() as folder:
         if options.long_evening or options.from_picture:
             check_long_evening(

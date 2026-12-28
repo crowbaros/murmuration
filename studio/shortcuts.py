@@ -63,7 +63,7 @@ FLIGHT = (
     (
         "Keep a picture",
         (
-            ("F12", "Return with a still"),
+            ("F12", "Keep a still or a paused moment"),
             ("PgUp / PgDn", "Zoom while paused"),
             ("Shift + arrows", "Move the zoomed view"),
             ("Home", "Reset the paused view"),

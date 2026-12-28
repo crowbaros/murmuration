@@ -36,6 +36,7 @@ INFO = {
     "held_advance": True,
     "held_rewind": True,
     "held_snapshot": True,
+    "pause_after_playback": True,
     "paused_step_fps": 30,
     "paused_back_frames": 30,
 }
@@ -137,6 +138,8 @@ class ReviewFolder(unittest.TestCase):
             ({**INFO, "held_advance": 1}, "later"),
             ({**INFO, "held_rewind": 1}, "earlier"),
             ({k: v for k, v in INFO.items() if k != "held_rewind"}, "earlier"),
+            ({**INFO, "pause_after_playback": 1}, "after playback"),
+            ({k: v for k, v in INFO.items() if k != "pause_after_playback"}, "after playback"),
             ({**INFO, "held_snapshot": 1}, "after F12"),
             ({k: v for k, v in INFO.items() if k != "held_snapshot"}, "after F12"),
             ({k: v for k, v in INFO.items() if k != "held_advance"}, "later"),

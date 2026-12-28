@@ -59,6 +59,8 @@ From the film, **Enter** opens the still editor and **Ctrl+R** opens the clip ed
 
 ## Keep a moment
 
-Give the flight, camera, time and the detail that caught your eye. During Watch, pause and press **F12** to [keep the picture](../../studio/README.md#keep-a-picture-while-watching). For a repeatable [still or clip](../../studio/README.md#save-a-still-or-a-clip), try Long evening with spectacles off. Use **Ctrl+S** at `17:40.3`. In the dialog, press **Ctrl+F** and frame the bank above the waterfall at 160% zoom, 60% across and 70% down. Choose **Preview still**, then **Save scene…** to [send someone back to that view](../../studio/README.md#share-an-opening). Try **Ctrl+R** at `17:37.3` for eight seconds around the same turn.
+Give the flight, camera, time and the detail that caught your eye. In **After rain**, choose **Watch**. When a bird turns, press **Space**. Tap `,` to find where the turn began, up to a second back. Press **F12** to [keep the picture](../../studio/README.md#keep-a-picture-while-watching). If a [time](../../studio/README.md#use-the-time-of-a-picture) appears beside **1:1**, choose **Record clip…** there to see the turn again.
+
+For a repeatable [still or clip](../../studio/README.md#save-a-still-or-a-clip), try Long evening with spectacles off. Use **Ctrl+S** at `17:40.3`. In the dialog, press **Ctrl+F** and frame the bank above the waterfall at 160% zoom, 60% across and 70% down. Choose **Preview still**, then **Save scene…** to [send someone back to that view](../../studio/README.md#share-an-opening). Try **Ctrl+R** at `17:37.3` for eight seconds around the same turn.
 
 The [visual review](../../ROADMAP.md#iii--create) is still open. The [display trials](../../PERFORMANCE.md) describe the machines and virtual screens actually tested. A physical join, battery use, HDR and the return to a locked desktop each need their own checks.

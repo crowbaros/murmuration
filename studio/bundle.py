@@ -45,7 +45,12 @@ Tap period once, then press F12. Open the 0:09:02 menu beside 1:1
 to save a scene, record a clip or render a still at that moment.
 Save As above the picture keeps the original PNG. After a long
 approach, keep the picture open to let your next export use
-the same flock. Once you resume with Space, F12 returns a PNG alone.
+the same flock.
+On your next flight, press Watch with a chosen light and weather.
+Press Space when a bird turns. Tap comma to go back through the
+last second. Press Space to fly on or F12 to keep a picture.
+The time menu needs a replayable paused frame. During motion,
+after a seek or if steering skipped a step, F12 keeps the PNG alone.
 In moments/ you can also try last-light.json above the water,
 still.json inside The Stillness and long-evening.json for a crossing
 at 17:40:09 with spectacles off. A late start can take several minutes.
@@ -203,6 +208,8 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can return to earlier previews")
     if info.get("held_snapshot") is not True:
         raise ValueError("Studio needs a Fjord player that can keep the flock after F12")
+    if info.get("pause_after_playback") is not True:
+        raise ValueError("Studio needs a Fjord player that can pause after playback")
 
 
 def add_scenes(output):
