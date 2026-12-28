@@ -16,9 +16,15 @@ These short, silent films were rendered offline. Pick either camera. The files i
 | [The Passage](native/evidence/flight/2026-12-27-evening/README.md) | [Shore](native/evidence/flight/2026-12-27-evening/evening-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-evening/evening-moving.mp4) | Look past the nearest wings to the light on the water. |
 | [The Eclipse](native/evidence/flight/2026-12-27-inlet/README.md) | [Shore](native/evidence/flight/2026-12-27-inlet/eclipse-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-inlet/eclipse-moving.mp4) | Can you see individual birds as the light returns? |
 
+## Follow ten flights
+
+For [two minutes from each camera](trial/README.md#watch-ten-flights), start on shore at dawn. After The Great Crow, look for a bank of birds over the inlet. Press **6**, then **P** to pause there. Press **C** to see the same turn in flight. Use **I** for the scene time or **,** and **.** to step through a wingbeat. These longer recordings are made locally.
+
 ## Watch the light on the water
 
 Start with [The Eclipse from shore](native/evidence/flight/2026-12-28-softer/eclipse-soft-shore.mp4) in softer light. Try the [same ten seconds in the original light](native/evidence/flight/2026-12-28-softer/eclipse-original-shore.mp4). As the birds leave the Moon, does your eye follow the spiral or jump to the water? Compare [The Passage in daylight](native/evidence/flight/2026-12-28-softer/README.md) from both cameras. The films keep their recorded brightness and speed.
+
+From the repository root, run `python3 -BS studies/fjord/trial/review_selections.py --light` with ffprobe and mpv with Lua support. The eight clips are already here. Press **E** for The Eclipse, **P** for The Passage, **L** to change the light and **C** to change cameras. **A** finds the moment in the Studio illustration.
 
 In Studio, choose **Limit…** beside **Dim light**. Turn on **Soften light changes** and choose **Apply**. To [remember your comfort choices](../../studio/README.md#keep-comfort-settings), press **Ctrl+,** and choose **Save**.
 

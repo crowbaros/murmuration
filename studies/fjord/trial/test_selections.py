@@ -1,0 +1,161 @@
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import render_selections
+import review_selections
+from long_visit import FPS, probe_file, verify_timeline
+from selections import SAMPLES, Film, lighting, ten_flights
+
+
+class SelectionsTest(unittest.TestCase):
+    def test_every_cut_reaches_its_picture_six_seconds_in(self):
+        shore, moving = ten_flights()
+        self.assertEqual(shore.chapters, moving.chapters)
+        self.assertEqual(len(shore.chapters), 10)
+        self.assertEqual(shore.chapters[-1], (108, 120, "The Last Bird"))
+        starts = [0, 300, 600, 405, 108, 31629, 10620, 1530, 270, 24300]
+        names = set()
+        for film in (shore, moving):
+            self.assertEqual([cut.first for cut in film.cuts], starts)
+            for cut in film.cuts:
+                names.add(cut.opening.name)
+                self.assertEqual(cut.picture, 6 * FPS)
+                self.assertEqual(cut.opening.scene.fixed, film is shore)
+                self.assertEqual(cut.opening.scene.rate, 1)
+                self.assertIsNone(cut.opening.scene.location)
+                self.assertNotIn("--state", cut.opening.scene.opening())
+        self.assertEqual(len(names), 20)
+        self.assertIsNone(moving.cuts[5].opening.scene.framing)
+        close = shore.cuts[5]
+        self.assertIn("17:40:09", close.times())
+        self.assertEqual(close.opening.scene.framing.zoom, 160)
+        self.assertEqual(close.opening.scene.spectacles, "None")
+
+    def test_short_films_have_the_same_scenes_and_artwork_as_full_flights(self):
+        full = list(lighting())
+        self.assertEqual(len(full), 8)
+        for film, excerpt in zip(full, lighting(excerpts=True), strict=True):
+            self.assertEqual(film.name, excerpt.name)
+            self.assertEqual(film.cuts[0].opening, excerpt.cuts[0].opening)
+            cut = excerpt.cuts[0]
+            self.assertEqual(cut.first, 150)
+            self.assertEqual(
+                cut.picture, 162 if film.name.startswith("passage") else 228
+            )
+            cut.check_scene(SAMPLES / f"{film.name}.json")
+            if shutil.which("ffprobe"):
+                excerpt.check(SAMPLES / f"{film.name}.mp4")
+            wrong = full[0] if film != full[0] else full[1]
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                cut.check_scene(SAMPLES / f"{wrong.name}.json")
+
+    def test_only_an_explicit_local_launcher_can_enable_the_editor(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, MURMURATION_EDIT='{"studio":"unexpected"}'),
+            patch.object(Film, "check"),
+            patch("os.execvpe") as start,
+        ):
+            directory = Path(tmp) / "The owner's films"
+            directory.mkdir()
+            editor = directory / "Studio launcher"
+            editor.write_text("#!/bin/sh\nexit 1\n")
+            with self.assertRaisesRegex(ValueError, "executable"):
+                review_selections.launch(light=True, studio=editor)
+            editor.chmod(0o700)
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                review_selections.launch(directory)
+            for film in ten_flights():
+                (directory / f"{film.name}.mp4").touch()
+            with self.assertRaisesRegex(ValueError, "scene"):
+                review_selections.launch(directory, studio=editor)
+            start.assert_not_called()
+            review_selections.launch(directory)
+            _, args, env = start.call_args.args
+            self.assertIn("--no-load-scripts", args)
+            self.assertEqual(args[-2:], ["--", str(directory / "Shore.mp4")])
+            plan = json.loads(env["MURMURATION_EDIT"])
+            self.assertNotIn("studio", plan)
+            self.assertNotIn("scene", plan["views"]["Shore"]["cuts"][0])
+            review_selections.launch(light=True, studio=editor)
+            _, args, env = start.call_args.args
+            self.assertIn("--start=5.4", args)
+            plan = json.loads(env["MURMURATION_EDIT"])
+            self.assertEqual(plan["studio"], str(editor))
+            for name, view in plan["views"].items():
+                choices = view["switches"]
+                for key in ("c", "l"):
+                    other = plan["views"][choices[key]]
+                    self.assertEqual(other["switches"][key], name)
+                self.assertEqual(
+                    Path(view["cuts"][0]["scene"]), SAMPLES / f"{name}.json"
+                )
+
+    def test_never_replace_an_earlier_review_or_publish_a_failed_recording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "review"
+            player = Path(tmp) / "missing"
+            with self.assertRaises(FileNotFoundError):
+                render_selections.render(player, player, folder)
+            self.assertFalse(folder.exists())
+            folder.mkdir()
+            original = folder / "Shore.mp4"
+            original.write_bytes(b"earlier")
+            with self.assertRaises(FileExistsError):
+                render_selections.render(player, player, folder)
+            self.assertEqual(original.read_bytes(), b"earlier")
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs FFmpeg"
+    )
+    def test_picture_is_an_uncompressed_square_pixel_frame_from_the_encoder_input(self):
+        cut = next(ten_flights()).cuts[0]
+        size = (96, 54)
+        source = [
+            sys.executable,
+            "-BS",
+            "-c",
+            (
+                "import sys\nfor i in range(360):\n"
+                "    sys.stdout.buffer.write(bytes((i%256,i//256,56,255))*(96*54))"
+            ),
+        ]
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("selections.write_scene", return_value="direction.json"),
+            patch.object(render_selections, "SIZE", size),
+        ):
+            folder = Path(tmp)
+            (folder / "pictures").mkdir()
+            movie = folder / "cut.mp4"
+            render_selections.record(source, cut, 12, movie, folder)
+            verify_timeline(probe_file(movie), 12, [], size)
+            image = folder / "pictures" / f"{cut.opening.name}.png"
+            rgb = subprocess.check_output(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-i",
+                    image,
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "rgb24",
+                    "-",
+                ]
+            )
+            self.assertEqual(rgb, bytes((180, 0, 56)) * (96 * 54))
+            png = image.read_bytes()
+            if b"pHYs" in png:
+                x, y = struct.unpack_from(">II", png, png.index(b"pHYs") + 4)
+                self.assertEqual(x, y)
+                self.assertGreater(x, 0)

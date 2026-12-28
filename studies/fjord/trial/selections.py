@@ -1,0 +1,126 @@
+"""An edit list shared by the recorder, the player and the Studio handoff."""
+
+import sys
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from long_visit import FPS, SIZE, probe_file, verify_timeline
+
+HERE = Path(__file__).resolve().parent
+SAMPLES = HERE.parent / "native/evidence/flight/2026-12-28-softer"
+sys.path.insert(0, str(HERE.parents[2] / "studio"))
+from openings import FIGURES, GALLERY, Opening
+from render_openings import write_scene
+from scene import Framing, Scene, capture_text
+
+
+@dataclass(frozen=True)
+class Cut:
+    opening: Opening
+    first: int  # Frame since launch at the first picture of this cut.
+
+    @property
+    def picture(self):
+        return round(self.opening.second * FPS) - self.first
+
+    def write_scene(self, native, folder):
+        return write_scene(native, self.opening, folder)
+
+    def check_scene(self, path):
+        # Studio performs the authoritative content and version checks. Catch
+        # swapped views here, before the first switch or trip to the editor.
+        if not path.is_file() or path.stat().st_size > 8192:
+            raise ValueError(f"Expected a Studio scene for {self.opening.name}")
+        if Scene.from_opening(path.read_bytes()) != self.opening.scene:
+            raise ValueError(f"Scene does not match {self.opening.name}")
+
+    def times(self):
+        start = capture_text(self.first / FPS, frames=True)
+        mark = capture_text(self.opening.second, frames=True)
+        return f"{self.opening.name:<30} {start:>8}   {mark:>8}"
+
+
+@dataclass(frozen=True)
+class Film:
+    name: str
+    cuts: tuple[Cut, ...]
+    seconds: int  # Duration of each cut.
+    size: tuple[int, int] = SIZE
+
+    @property
+    def chapters(self):
+        if len(self.cuts) == 1:
+            return []
+        return [
+            (i * self.seconds, (i + 1) * self.seconds, cut.opening.title)
+            for i, cut in enumerate(self.cuts)
+        ]
+
+    def check(self, path):
+        verify_timeline(
+            probe_file(path), len(self.cuts) * self.seconds, self.chapters, self.size
+        )
+
+
+VIEWS = {item.name: item for item in GALLERY + FIGURES}
+EVENING = VIEWS["long-evening"].scene
+ORDINARY = replace(EVENING, spectacles="None")
+SHOTS = (
+    replace(VIEWS["june-dawn"], name="dawn"),
+    replace(VIEWS["winter-narrows"], name="narrows"),
+    replace(VIEWS["spring-thaw"], name="thaw"),
+    replace(VIEWS["last-light"], name="turn"),
+    VIEWS["great"],
+    Opening("The crossing", "Above the waterfall", "crossing", 1060.3, ORDINARY),
+    Opening("Beyond the trees", "Watch the snow", "pines", 360, ORDINARY),
+    Opening(
+        "The Passage",
+        "The light on the water",
+        "passage",
+        57,
+        replace(EVENING, soft_light=True),
+    ),
+    Opening(
+        "The Eclipse",
+        "A spiral above the water",
+        "eclipse",
+        15,
+        replace(EVENING, custom_time=170264, soft_light=True),
+    ),
+    Opening("The Last Bird", "The Witness leaves", "rock", 816, EVENING),
+)
+
+
+def ten_flights():
+    """Give every illustration six seconds of lead-in and six to fly away."""
+    for camera in ("shore", "moving"):
+        cuts = []
+        for number, item in enumerate(SHOTS, 1):
+            locked = camera == "shore"
+            close = locked and item.name == "crossing"
+            scene = replace(
+                item.scene,
+                fixed=locked,
+                framing=Framing(160, 60, 70) if close else None,
+            )
+            name = f"{number:02}-{item.name}-{camera}"
+            opening = replace(item, name=name, scene=scene)
+            cuts.append(Cut(opening, round(item.second * FPS) - 6 * FPS))
+        yield Film(camera.title(), tuple(cuts), 12)
+
+
+def lighting(*, excerpts=False):
+    """The short clips start five seconds into the directed flights."""
+    for cue in ("passage", "eclipse"):
+        item = VIEWS[cue]
+        for light in ("soft", "original"):
+            for camera in ("moving", "shore"):
+                name = f"{cue}-{light}-{camera}"
+                scene = replace(
+                    item.scene, fixed=camera == "shore", soft_light=light == "soft"
+                )
+                opening = replace(item, name=name, scene=scene)
+                if excerpts:
+                    yield Film(name, (Cut(opening, 5 * FPS),), 10, (768, 432))
+                else:
+                    yield Film(name, (Cut(opening, 0),), 20)

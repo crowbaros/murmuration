@@ -9,6 +9,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -71,6 +72,19 @@ class Player:
     def get(self, name):
         return self.send("get_property", name)
 
+    def wait_binding(self, key, action):
+        # The first restart can arrive before Lua's file-loaded handler
+        # has finished registering keys for the available tracks.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if any(
+                b["key"] == key and action in b["cmd"]
+                for b in self.get("input-bindings")
+            ):
+                return
+            time.sleep(0.02)
+        raise RuntimeError(f"The viewer did not bind {key} to {action}")
+
     def picture(self, frame):
         assert self.get("pause")
         assert abs(self.get("time-pos") * 30 - frame) < 0.01
@@ -80,7 +94,7 @@ class Player:
 
 
 @contextmanager
-def launch(folder, view=None, *, studio=None):
+def launch(folder, view=None, *, studio=None, viewer=None):
     mpv = shutil.which("mpv")
     if not mpv:
         raise RuntimeError("Install mpv with Lua support")
@@ -95,7 +109,7 @@ def launch(folder, view=None, *, studio=None):
             '--screenshot-png-compression=0 "$@"\n'
         )
         shim.chmod(0o700)
-        command = [HERE / "review_visit", folder]
+        command = list(viewer) if viewer else [HERE / "review_visit", folder]
         if studio:
             command.extend(["--studio", studio])
         if view is not None:
@@ -141,8 +155,33 @@ def launch(folder, view=None, *, studio=None):
                         process.kill()
 
 
+@contextmanager
+def test_editor():
+    """Collect the editor arguments without opening Studio or writing media."""
+    with tempfile.TemporaryDirectory() as tmp:
+        launcher = Path(tmp) / "Test Studio"
+        launcher.write_text('#!/bin/sh\nprintf "%s\\0" "$@" > "$0.pipe"\n')
+        launcher.chmod(0o700)
+        pipe = launcher.with_suffix(".pipe")
+        os.mkfifo(pipe)
+        with pipe.open("r+b", buffering=0) as stream:
+
+            def expect(scene, task, mark):
+                want = b"\0".join(
+                    (os.fsencode(scene), f"--{task}-at".encode(), mark.encode(), b"")
+                )
+                received = b""
+                while len(received) < len(want):
+                    assert select.select([stream], [], [], 5)[0]
+                    received += stream.read(len(want) - len(received))
+                assert received == want
+
+            yield launcher, expect
+            assert not select.select([stream], [], [], 0)[0]
+
+
 def editors(folder):
-    """Verify the exact three arguments without opening Studio or writing media."""
+    """Verify all shortcuts at the beginning, middle and end of each take."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         films = root / "Four views"
@@ -150,16 +189,11 @@ def editors(folder):
         for name in VIEWS:
             (films / f"{name}.mp4").symlink_to((folder / f"{name}.mp4").resolve())
             (films / f"{name}.json").write_text("{}")
-        launcher = root / "Test Studio"
-        launcher.write_text('#!/bin/sh\nprintf "%s\\0" "$@" > "$0.pipe"\n')
-        launcher.chmod(0o700)
-        pipe = launcher.with_suffix(".pipe")
-        os.mkfifo(pipe)
-        # Keep the reader open between short-lived editor requests.
         with (
-            pipe.open("r+b", buffering=0) as stream,
+            test_editor() as (launcher, expect),
             launch(films, studio=launcher) as player,
         ):
+            player.wait_binding("ENTER", "edit")
             for frame in (0, 1, 1710, 13816, 31809, 35999):
                 player.send("seek", frame / 30, "absolute+exact", restart=True)
                 seconds, sub = divmod(frame, 30)
@@ -173,21 +207,9 @@ def editors(folder):
                         ("Ctrl+r", "clip"),
                     ):
                         player.send("keypress", shortcut)
-                        want = b"\0".join(
-                            (
-                                os.fsencode(scene),
-                                f"--{task}-at".encode(),
-                                mark.encode(),
-                                b"",
-                            )
-                        )
-                        received = b""
-                        while len(received) < len(want):
-                            assert select.select([stream], [], [], 5)[0]
-                            received += stream.read(len(want) - len(received))
-                        assert received == want and player.get("pause")
+                        expect(scene, task, mark)
+                        assert player.get("pause")
                         assert abs(player.get("time-pos") * 30 - frame) < 0.01
-            assert not select.select([stream], [], [], 0)[0]
         print("All four scenes reached the still and clip editors at six timecodes")
 
 

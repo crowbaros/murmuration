@@ -183,6 +183,8 @@ A single export dialog can [hold the flight](studies/fjord/native/README.md#keep
 
 For a [clip](studies/fjord/native/src/movie.rs), the player pipes its own RGBA frames to a local FFmpeg process at a fixed rate. It waits for the encoder to finish the silent MP4. Studio follows progress on standard error and replaces the destination only after a successful export. Cancel stops the player and its encoder. Playback, PNG capture and scene sharing work without FFmpeg.
 
+The [offline film viewer](studies/fjord/trial/README.md#watch-ten-flights) maps each cut to a scene and a first frame since launch. The recorder and viewer use the same edit list. Only a launcher explicitly supplied by the viewer’s operator can receive an edit request. Pass it the scene path, capture mode and 30 fps timecode. Studio validates the scene and applies local comfort settings as usual. The films and scenes supply no executable code.
+
 ## Artist contributions
 
 Design a versioned, declarative pack for environments, species, formations, weather, music and exhibition sequences. Each pack needs an identifier, version, required capabilities, dependencies, licence and attribution records, file sizes and digests. Validate compatibility, path containment, decoded sizes and memory bounds before activation. Reject executable extensions, external references, path escapes and unbounded expansions. Keep the last usable scene when validation fails.

@@ -146,6 +146,48 @@ The first table covers twenty seconds at 960 × 540 and 30 fps for each camera, 
 
 The last two commands report even a single changed pixel and exit with status 1 after writing the complete table if any pictures differ. Player 2 is a repeat of the first run. With `--moonlight`, player 3 enables softer light in the scheduled Passage. With `--compare`, player 3 uses the earlier build with the original lighting on all eight flights.
 
+### Watch ten flights
+
+To try the [viewer](review_selections.py) without rendering, start with the [eight short lighting films](../native/evidence/flight/2026-12-28-softer/README.md). From this directory, use Python 3.11+, ffprobe and mpv with Lua support.
+
+```bash
+python3 -BS review_selections.py --light
+```
+
+The picture opens paused on The Passage. Press **C** to watch from shore. **L** changes the light, **E** and **P** switch between The Eclipse and The Passage, and **A** pauses on the moment illustrated in Studio. Press **Space** to play, **R** to return to the start, **I** to see the view and time, **F** for fullscreen or **Q** to quit. Pause before switching to compare the same frame. The light and speed of the films stay as recorded.
+
+For a longer look, the [edit](selections.py) pairs two silent two-minute films. Each starts at dawn and makes ten stops in the fjord. Every shot lasts twelve seconds. The [recorder](render_selections.py) also makes the eight full-length lighting comparisons, twenty seconds each. Both use a [native player and pack](../native/README.md#build), Vulkan and FFmpeg with libx264. Choose a directory outside Git with at least 2 GB free and use a fresh name for each set.
+
+```bash
+python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/ten"
+python3 -BS review_selections.py "$RUN/ten"
+python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/light" --light
+python3 -BS review_selections.py "$RUN/light" --light
+```
+
+**Ten flights** starts on shore. Press **C** for the moving camera. Use **1** through **9** and **0** to choose a flight or **Page Up** and **Page Down** to move between chapters. **P** pauses in the middle of a shot. **R** restarts it. The two cameras share a clock. The choice of camera can affect nearby passes.
+
+| Key | Flight | Time of the picture in the original flight |
+| --- | --- | --- |
+| 1 | June dawn | 0:06:00 |
+| 2 | Winter narrows | 0:16:00 |
+| 3 | Spring thaw | 0:26:00 |
+| 4 | Last light | 0:19:15 |
+| 5 | The Great Crow | 0:09:18 |
+| 6 | The crossing | 17:40:09 |
+| 7 | Beyond the trees | 6:00:00 |
+| 8 | The Passage | 0:57:00 |
+| 9 | The Eclipse | 0:15:00 |
+| 0 | The Last Bird | 13:36:00 |
+
+The crossing and Beyond the trees use Long evening with spectacles off. The fixed view of the crossing looks closer, at 160% zoom, 60% across and 70% down. The Passage and The Eclipse in the edit use the ordinary schedule with softer light. The lighting comparisons use directed flights.
+
+Add `--studio "$STUDIO/Studio"` with the path to a trusted [Studio launcher](../../../studio/README.md) to any viewer command above. Press **Enter** or **Ctrl+S** for a still, **Ctrl+R** for a clip. For example, try **6**, **P**, **Enter** in Ten flights. The time is minutes, seconds and frames at 30 fps, counted from the launch of the scene. A clip continues that flight past the next cut. **,** and **.** step one frame each way. The [controls](review_selections.lua) also restore the first five seconds omitted from the short lighting films when reporting a time or opening Studio. Studio checks the scene and honours your comfort settings before a preview or save.
+
+These are offline renders at 1920 × 1080, 30 fps, limited-range BT.709. Each folder contains the films, the settings in `scenes` and a PNG for each mark in `pictures`. The PNG comes from the frame sent to the encoder. H.264 changes some colours. The recorder joins chapters without encoding again, checks all picture timestamps and writes credits, source notices and checksums. Run `sha256sum --check SHA256SUMS` inside the folder to check your copy.
+
+The [playback check](check_selections.py) uses the same arguments as the viewer, omitting `--studio`. For example, run `python3 -BS check_selections.py --light`. It decodes each film alone, checks switched pictures against those decodes and verifies the filenames and timecodes sent to a test launcher. It opens no windows.
+
 ### Watch twenty minutes from either camera
 
 Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.
