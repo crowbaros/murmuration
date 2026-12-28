@@ -370,6 +370,8 @@ In `previews.csv`, view 0 includes process launch and any approach. Views 1–4 
 
 ### Time a still from a finished clip
 
+In [three pairs per camera](2026-12-28-clips/README.md), keeping the flock after recording reduced the median wait for the first still from 44.56 to 1.32 seconds. The player waited with a median 223 MiB resident.
+
 Use a release player that advertises `held_clip` in `--studio-info`. On Linux with FFmpeg, libx264 and ffprobe, allow space for twelve 1080p films and 36 PNGs. These are offline captures. The renderer needs Vulkan and runs without a desktop.
 
 ```sh

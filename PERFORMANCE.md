@@ -42,6 +42,8 @@ With the [camera fixed at 1080p60](studies/fjord/trial/2026-12-28-fixed/README.m
 
 For offline [Studio previews](studies/fjord/trial/2026-12-28-previews/README.md), changing cameras on a held flight took a median 0.96 s across 32 requests, down from 4.22 s. Peak process memory rose from 940 to 973 MiB. Count time through `shot-ready`, including renderer teardown, and report launch separately.
 
+In [The Last Bird](studies/fjord/trial/2026-12-28-clips/README.md), keeping the flock when a clip finished reduced the median wait for the first still from 44.56 to 1.32 seconds across six offline comparisons. The player kept a median 223 MiB resident after the clip. The cost of recording the film itself was similar.
+
 ## Views to exercise
 
 | Layout | Output pixels | What to inspect |
