@@ -46,7 +46,7 @@ def read_visit(root, pair):
     folder = root / "readings" if (root / "readings").is_dir() else root
     meta = json.loads((folder / "visit.json").read_text())
     if (meta["binary"], meta["pack"]) != pair:
-        raise Mismatch("Both visits must use this player and pack.")
+        raise Mismatch("Each visit must use this player and pack.")
     labels = meta["declared"]
     flight = meta["flight"]
     choices = {
@@ -95,10 +95,11 @@ def read_visit(root, pair):
     return folder, meta, settings
 
 
-def measure(folder, meta):
+def measure(folder, meta, *, hitches=None):
     # Recompute from submissions, presentation feedback and numerical samples.
-    # The two visits normally have the same folder name. No files need moving.
-    gaps, hitches, movements = [], [], []
+    if hitches is None:
+        hitches = []
+    gaps, movements = [], []
     screens = list(panels(folder, meta, hitches, movements, gaps))
     for row, motion in zip(screens, movements, strict=True):
         verify_window(row, meta["seconds"])

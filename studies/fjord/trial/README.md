@@ -660,6 +660,20 @@ From this source directory use `python3 -BS screen_compare.py "$PLAYER" "$PACK" 
 
 Read each column down the page. The first rows compare the world times on display, weighted by the time each pair of pictures stayed up. Each panel has its own presentation intervals. An uneven step moves the world by less than half or more than one and a half frames at 60 fps. **Split** is how long both screens showed the centre or neither did. **Widest split** measures the greatest distance between the two projected centres during that interval. **Step across join** measures the movement from the last centre on the departing screen to the first on the receiving screen. If the live flock skipped steering ticks or dropped detail, keep the timing figures and leave that flight’s projection unavailable. Check the join by eye to judge the effect on real screens.
 
+#### Review repeated visits
+
+To see three five-minute visits and a twenty-minute visit together, run
+
+```sh
+./Check report "$RUN/a" "$RUN/b" "$RUN/c" "$RUN/long" --hitches
+```
+
+The [report](screen_report.py) accepts any number of completed visits, including individual `readings` directories. From source, use `python3 -BS screen_report.py "$PLAYER" "$PACK"` followed by the same list. It reads the original logs, leaves them alone and numbers visits in the order supplied. Use one player, pack, display type, set of screen modes, GPU class, power source, profile, camera and spectacle setting. Keep the driver, brightness and desktop load steady. A copied set of timing logs cannot count as another visit.
+
+Read across each screen’s row for the fraction of intervals outside the allowance. The [99% trial target](../../../PERFORMANCE.md#repeatable-run) uses exact counts for each screen and visit. A setup check lasts ten seconds and earns no score. A sustained visit counts toward the total only when every screen reaches the target. Check **Hitches**, **Discards**, the Medium and Low frame counts and the longest reported target alongside it. **World s/s**, **Uneven** and **p99 error** use the [same definitions as Compare](#compare-two-screen-visits).
+
+Add `--hitches` for each interval longer than two frame budgets. **End (s)** gives the time of the new picture on the world clock, in seconds from the measured opening. Compare the same part of the flight across runs. A high score can still hide a visible pause. Only a viewing can establish whether the join and the birds look right.
+
 #### Compare two screen visits
 
 Compare the visit folders in the order you ran them. The [comparison](screen_compare.py) works offline. It checks the actual player and pack against both visits, reads the original logs and prints one column per visit. It leaves the folders alone. In a review copy run

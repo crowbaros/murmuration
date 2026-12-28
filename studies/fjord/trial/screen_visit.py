@@ -22,6 +22,7 @@ from report import rows
 # Keep measuring for a few seconds after the window to allow compositor
 # feedback for the last measured pictures to arrive and flush on normal exit.
 TAIL = 3
+OPENING = 165900
 LENGTHS = {"check": (5, 10), "five": (60, 300), "twenty": (60, 1200)}
 PROFILES = {"eco": (1024, 30), "balanced": (2048, 60)}
 DISPLAYS = ["physical", "virtual"]
@@ -61,7 +62,7 @@ def direction(args):
         "--fps",
         str(cap),
         "--moment",
-        str(165900 - warmup),
+        str(OPENING - warmup),
         "--seed",
         "9801",
         "--stop-after",
@@ -185,8 +186,8 @@ def readings(target):
 
 def verify_window(row, seconds):
     if (
-        abs(float(row["start_s"]) - 165900) > 0.5
-        or abs(float(row["end_s"]) - (165900 + seconds)) > 0.5
+        abs(float(row["start_s"]) - OPENING) > 0.5
+        or abs(float(row["end_s"]) - (OPENING + seconds)) > 0.5
     ):
         raise ValueError("The measured flight missed its opening or closing time")
 

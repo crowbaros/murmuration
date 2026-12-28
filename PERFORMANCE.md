@@ -96,3 +96,5 @@ Offer lower caps and high refresh including 120 Hz and above. Frame budgets are 
 4. Report median, p95 and p99 presentation intervals per panel, missed deadlines, CPU and GPU time, peak memory, power and any quality changes. Averages alone hide stutters. Separate an uncapped performance run from the actual capped viewing run.
 5. As an initial trial threshold, aim for 99% of intervals within 1.25 times the selected budget after warmup. Report severe hitches individually. Compare a locked-off capture and a moving sequence for shimmer, clipping, popping, seam errors and silhouette loss. Reject a smooth result that loses the flock.
 6. Publish the measured trade-offs and select supported quality levels only after review. Retain the reference captures and raw timing records with their build identifiers.
+
+Use the portable [visit report](studies/fjord/trial/README.md#review-repeated-visits) to check each screen and each repeat against the original cap or refresh rate, whichever is lower. Count intervals between presented pictures. Leave ten-second setup checks out of the tally and check hitches separately with `--hitches`.

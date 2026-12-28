@@ -12,6 +12,7 @@ NATIVE = HERE.parent / "native"
 MODULES = (
     "screen_visit",
     "screen_compare",
+    "screen_report",
     "discharge",
     "return_crossing",
     "join_motion",
@@ -40,21 +41,24 @@ Input ends it early. Choose physical or virtual and a new output directory.
 
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
   ./Check visit virtual OUTPUT [--length check|five|twenty]
+  ./Check report VISIT [VISIT ...] [--hitches]
   ./Check compare FIRST SECOND
   ./Check compare --crossings FIRST SECOND
   ./Check crossing physical OUTPUT
   ./Check crossing virtual OUTPUT
   ./Check replay OUTPUT [--strips | --motion NEW_FOLDER]
 
-Compare reads two visits or two crossings. Replay reads one crossing.
-Both run offline without opening windows. See Read me.txt.
+Report reads one or more visits with the same settings. Compare reads two
+visits or two crossings. Replay reads one crossing. All three run offline
+without opening windows. See Read me.txt.
 END
 }
 case "${1:-}" in
   ""|-h|--help) usage; exit 0 ;;
-  compare)
+  compare|report)
+    action=$1
     shift
-    exec python3 -BS "$base/trial/screen_compare.py" "$base/player/fjord" \\
+    exec python3 -BS "$base/trial/screen_$action.py" "$base/player/fjord" \\
       "$base/player/Fjord.pack" "$@" ;;
   replay)
     shift
@@ -110,6 +114,18 @@ only visits with the same conditions. See tables/resources.csv for CPU
 and memory if the process samples arrived on time. The readings/ folder
 contains numerical logs, file digests and the selected settings. Keep
 partial runs separate. Review the files before sharing anything.
+
+Review a series of visits with the same profile, camera, spectacles,
+power source, screens and GPU. For example, after three five-minute
+visits and a twenty-minute visit, run
+
+  ./Check report "$RUN/a" "$RUN/b" "$RUN/c" "$RUN/long" --hitches
+
+Numbering follows the order above. Each screen gets its own 99% timing
+check at each visit. Setup checks are listed separately. Hitches end at
+the world time shown in seconds from the measured opening. Omit --hitches
+for the shorter report. Inspect detail changes and motion by eye as well.
+Report and Compare read the original logs and leave them in place.
 
 Compare two completed visits on the same system without opening a window.
 

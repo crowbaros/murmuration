@@ -69,6 +69,7 @@ class ScreenKit(unittest.TestCase):
         self.assertEqual(help_result.returncode, 0)
         self.assertIn("physical", help_result.stdout)
         self.assertIn("virtual", help_result.stdout)
+        self.assertIn("./Check report VISIT", help_result.stdout)
         self.assertIn("./Check compare FIRST SECOND", help_result.stdout)
         self.assertIn("--motion NEW_FOLDER", help_result.stdout)
         self.assertIn("compare --crossings FIRST SECOND", help_result.stdout)
@@ -78,6 +79,7 @@ class ScreenKit(unittest.TestCase):
             ("crossing", "physical"),
             ("replay",),
             ("compare",),
+            ("report",),
         ]:
             result = run(*cmd, "--help")
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -109,6 +111,10 @@ class ScreenKit(unittest.TestCase):
                 ),
                 (("compare", run_name, "A & B"), [run_name, "A & B"]),
                 (
+                    ("report", "--hitches", run_name, "B & C"),
+                    ["--hitches", run_name, "B & C"],
+                ),
+                (
                     ("compare", "--crossings", run_name, "B & C"),
                     ["--crossings", run_name, "B & C"],
                 ),
@@ -117,6 +123,10 @@ class ScreenKit(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 call = result.stdout.splitlines()
                 self.assertEqual(call[0], str(self.root))
+                if command[0] == "report":
+                    self.assertEqual(
+                        call[1:3], ["-BS", str(home / "trial/screen_report.py")]
+                    )
                 self.assertEqual(
                     call[-len(flags) - 2 :],
                     [

@@ -1,7 +1,8 @@
-"""Replay two synthetic visits without starting a player or using Wayland."""
+"""Replay synthetic visits without starting a player or using Wayland."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,7 @@ from types import SimpleNamespace
 
 from builds import sha
 from discharge import estimate
-from screen_visit import direction
+from screen_visit import LENGTHS, direction
 
 
 class Compare(unittest.TestCase):
@@ -27,19 +28,29 @@ class Compare(unittest.TestCase):
         self.flight(self.a)
         self.flight(self.b, profile="balanced")
 
-    def flight(self, dest, profile="eco", power="unknown", locked=True, natural=False):
+    def flight(
+        self,
+        dest,
+        profile="eco",
+        power="unknown",
+        locked=True,
+        natural=False,
+        length="check",
+        offset=0,
+    ):
+        warmup, seconds = LENGTHS[length]
         folder = dest / "readings"
         folder.mkdir(parents=True, exist_ok=True)
         flags = direction(
             SimpleNamespace(
-                length="check", profile=profile, natural=natural, locked=locked
+                length=length, profile=profile, natural=natural, locked=locked
             )
         )
         meta = {
             "binary": sha(self.player),
             "pack": sha(self.pack),
-            "warmup": 5,
-            "seconds": 10,
+            "warmup": warmup,
+            "seconds": seconds,
             "flight": flags,
             "modes": [
                 {
@@ -56,51 +67,58 @@ class Compare(unittest.TestCase):
                 "gpu": "integrated",
                 "power": power,
                 "profile": profile,
-                "length": "check",
+                "length": length,
             },
         }
         if power == "battery":
-            idle = [(n, 8) for n in range(5)]
-            active = [(n, 20 if n < 5 else 11) for n in range(15)]
+            idle = [(n, 8) for n in range(warmup)]
+            active = [(n, 20 if n < warmup else 11) for n in range(warmup + seconds)]
             meta["discharge"] = {
                 "methods": ["power"],
                 "baseline_readings": idle,
                 "visit_readings": active,
-                **estimate(idle, active, 5, 10),
+                **estimate(idle, active, warmup, seconds),
             }
         (folder / "visit.json").write_text(json.dumps(meta))
         stamps = [
             "panel,frame,submission,world_s,elapsed_ms,interval_ms,width,height,paths,detail"
         ]
         callbacks = ["panel,frame,submission,status,relative_ns,refresh_ns,flags"]
-        for panel, hz in enumerate((50, 20)):
-            for n in range(16 * hz + 1):
+        # A slow test mode keeps the long fixtures small.
+        for panel, hz in enumerate((50, 20) if length == "check" else (4, 4)):
+            for n in range((warmup + seconds + 1) * hz + 1):
                 dt = 1000 // hz
                 key = f"{panel},{n + 1},{n * dt + 1}"
                 stamps.append(
-                    f"{key},{165895 + n / hz},{n * dt},{dt},1920,1080,42,Full"
+                    f"{key},{165900 - warmup + n / hz},{n * dt},{dt},1920,1080,42,Full"
                 )
                 if panel == 0 and 310 <= n < 314:
                     callbacks.append(f"{key},discarded,,,")
                 else:
-                    callbacks.append(f"{key},presented,{n * dt * 1000000},0,0")
+                    callbacks.append(f"{key},presented,{n * dt * 1000000 + offset},0,0")
         (folder / "windows.csv").write_text("\n".join(stamps) + "\n")
         (folder / "feedback.csv").write_text("\n".join(callbacks) + "\n")
         (folder / "process.csv").write_text(
             "second,elapsed_s,cpu_s,peak_kib\n"
-            + "".join(f"{i},{i + 0.1},{i / 4},2048\n" for i in range(16))
+            + "".join(
+                f"{i},{i + 0.1},{i / 4},2048\n" for i in range(warmup + seconds + 1)
+            )
         )
 
     def invoke(self, first=None, second=None, success=True):
+        return self.offline(
+            "screen_compare", first or self.a, second or self.b, success=success
+        )
+
+    def offline(self, tool, *visits, success=True):
         result = subprocess.run(
             [
                 sys.executable,
                 "-BS",
-                Path(__file__).with_name("screen_compare.py"),
+                Path(__file__).with_name(f"{tool}.py"),
                 self.player,
                 self.pack,
-                first or self.a,
-                second or self.b,
+                *visits,
             ],
             check=False,
             cwd=self.root,
@@ -128,6 +146,106 @@ class Compare(unittest.TestCase):
             item = item[part]
         item[key[-1]] = value
         path.write_text(json.dumps(meta))
+
+    def test_report_recomputes_in_supplied_order_without_naming_or_editing(self):
+        self.flight(self.b, offset=8)
+        (self.b / "tables").mkdir()
+        (self.b / "tables/live.csv").write_text("private information\n")
+        (self.b / "readings/process.csv").unlink()
+        before = {f: sha(f) for f in self.root.rglob("*") if f.is_file()}
+        out = self.offline("screen_report", self.b, self.a / "readings", "--hitches")
+        self.assertIn("Setup checks 2", out)
+        self.assertIn("Screen 2", out)
+        self.assertIn("41.67 ms", out)
+        self.assertIn("52.08 ms", out)
+        self.assertRegex(out, r"1/495\s+check")
+        self.assertIn("World gap", out)
+        self.assertRegex(out, r"(?m)^\s*1\s+unavailable\s+unavailable$")
+        self.assertRegex(out, r"(?m)^\s*2\s+0\.2500\s+2\.00$")
+        self.assertRegex(out, r"(?m)^\s*2\s+1\s+315\s+1\.280\s+100\.000$")
+        self.assertEqual(
+            before, {f: sha(f) for f in self.root.rglob("*") if f.is_file()}
+        )
+
+    def test_setup_checks_never_count_as_sustained_visits(self):
+        self.flight(self.b, length="five")
+        third = self.root / "long"
+        self.flight(third, length="twenty")
+        out = self.offline("screen_report", self.a, self.b, third)
+        self.assertIn("Setup checks 1", out)
+        self.assertIn("Five minutes 1 (plan 3)", out)
+        self.assertIn("Twenty minutes 1 (plan 1)", out)
+        self.assertIn("1195/1195", out)
+        self.assertRegex(out, r"4795/4795\s+no")
+        self.assertIn("Every screen reached 99% in 0 of 2 sustained visits", out)
+        self.assertIn("Setup checks 1", self.offline("screen_report", self.a))
+
+    def test_one_panel_can_reach_the_target_and_still_hitch(self):
+        self.flight(self.b, length="five")
+        path = self.b / "readings"
+        mode = {"width": 1920, "height": 1080, "refresh": 4000}
+        self.change(["modes"], [{"current_mode": mode, "scale": 1}])
+        self.change(["targets_ms"], [[250]])
+        for filename in ("windows.csv", "feedback.csv"):
+            source = path / filename
+            source.write_text(source.read_text().split("\n1,1,")[0] + "\n")
+        out = self.offline("screen_report", self.b, "--hitches")
+        self.assertIn("Every screen reached 99% in 1 of 1 sustained visit.", out)
+        self.assertRegex(out, r"1/1195\s+yes")
+        self.assertRegex(out, r"315\s+18\.500\s+1250\.000")
+        self.assertNotIn("World gap", out)
+        self.assertNotIn("Screen 2", out)
+
+    def test_target_counts_intervals_before_rounding(self):
+        from screen_report import at_target
+
+        self.assertTrue(at_target({"presented": 101, "over_125": 1}))
+        self.assertFalse(at_target({"presented": 100, "over_125": 1}))
+        # At four decimal places these round to the same percentage.
+        self.assertFalse(at_target({"presented": 50000, "over_125": 500}))
+        self.assertTrue(at_target({"presented": 50001, "over_125": 500}))
+
+    def test_report_rejects_reused_data_mismatched_settings_and_partial_visits(self):
+        copy = self.root / "copy"
+        shutil.copytree(self.a, copy)
+        for second in (self.a, self.a / "readings", copy):
+            error = self.offline("screen_report", self.a, second, success=False)
+            self.assertIn("separate visits", error)
+        for options in (
+            {"profile": "balanced"},
+            {"locked": False},
+            {"natural": True},
+            {"power": "ac"},
+        ):
+            self.flight(self.b, offset=8, **options)
+            self.offline("screen_report", self.a, self.b, success=False)
+        for key, value in [
+            (["binary"], "a" * 64),
+            (["pack"], "b" * 64),
+            (["declared", "display"], "physical"),
+            (["declared", "gpu"], "other"),
+            (["modes", 1, "current_mode", "refresh"], 23976),
+        ]:
+            self.flight(self.b, offset=8)
+            self.change(key, value)
+            self.offline("screen_report", self.a, self.b, success=False)
+        self.flight(self.b, offset=8)
+        (self.b / "readings/feedback.csv").write_text("private\n")
+        self.offline("screen_report", self.a, self.b, success=False)
+
+    def test_report_keeps_battery_methods_separate(self):
+        self.flight(self.a, power="battery")
+        self.flight(self.b, power="battery", offset=8)
+        out = self.offline("screen_report", self.a, self.b)
+        self.assertRegex(out, r"8\.0000\s+11\.0000\s+3\.0000\s+0\.03056\s+0\.00833")
+        self.change(["discharge", "methods"], ["current × voltage"])
+        out = self.offline("screen_report", self.a, self.b)
+        self.assertIn("methods differ", out)
+        self.assertNotIn("0.00833", out)
+        self.change(["discharge"], {"unavailable": "private"})
+        out = self.offline("screen_report", self.a, self.b)
+        self.assertIn("0.00833", out)
+        self.assertRegex(out, r"2\s+unavailable\s+unavailable\s+unavailable")
 
     def test_recompute_only_from_raw_files_and_keep_each_budget(self):
         (self.b / "tables").mkdir()
