@@ -92,6 +92,7 @@ class FlightTime(Adw.EntryRow):
         text.connect("unmap", weak_callback(self.remember))
         text.connect("notify::cursor-position", weak_callback(self.restore))
         text.connect("notify::selection-bound", weak_callback(self.restore))
+        text.connect_after("map", weak_callback(self.restore))
 
     def finish(self, dialog):
         # During a resize we give GTK its selection back. On dismissal
@@ -105,9 +106,17 @@ class FlightTime(Adw.EntryRow):
             self.selection = text.get_text(), text.props.selection_bound, text.get_position()
 
     def restore(self, text, *_):
-        if text.get_mapped() or not self.selection or not text.is_focus():
+        saved = self.selection
+        if text.get_mapped():
+            self.selection = None
+        if not saved or not text.is_focus():
             return
-        value, anchor, cursor = self.selection
+        value, anchor, cursor = saved
+        # A blinking caret must stay collapsed through the resize. A range
+        # can only return on map. Reclaiming the primary selection while
+        # GTK detaches it can leave the clipboard pointing at a dead entry.
+        if anchor != cursor and not text.get_mapped():
+            return
         if value == text.get_text() and (anchor, cursor) != (
             text.props.selection_bound,
             text.get_position(),

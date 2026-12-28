@@ -1784,6 +1784,16 @@ def time_entry_resize(app, studio, options, until):
             dialog = window.get_visible_dialog()
             entry = dialog.offset
             text = entry.get_delegate()
+            # When GTK hands off the primary selection, the departing text
+            # widget must not claim it back with a soon-to-be-freed buffer.
+            retained = []
+            primary = text.get_primary_clipboard()
+
+            def released(row, retained=retained, primary=primary):
+                if row.has_focus() and row.get_selection_bounds() and primary.get_content():
+                    retained.append(True)
+
+            text.connect_after("unrealize", released)
             until(lambda row=text: row.get_mapped() and row.get_width() > 0, 4)
             assert entry.grab_focus()
             entry.set_text("17:40:09")
@@ -1793,6 +1803,7 @@ def time_entry_resize(app, studio, options, until):
                 until(lambda row=text: row.get_mapped() and row.get_width() > 0, 4)
                 assert text.is_focus() and entry.get_text() == "17:40:09"
                 assert (text.props.selection_bound, text.get_position()) == (anchor, cursor)
+                assert not retained, "Unrealized time entry reclaimed the primary selection"
             dialog.close()
             until(lambda: window.get_visible_dialog() is None)
             assert not entry.get_selection_bounds(), "Closed editor kept a live text selection"
