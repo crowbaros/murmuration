@@ -144,23 +144,24 @@ fn check_history(playing: bool) {
         };
         let launch = film.shot.time;
         sample(&mut film, launch);
-        let reference: Vec<_> = (first..=end + 3)
+        let reference: Vec<_> = (first * 2..=(end + 3) * 2)
             .map(|frame| {
-                let time = film.shot.moment + f64::from(frame) / 30.;
+                let time = film.shot.moment + f64::from(frame) / 60.;
                 sample(&mut film, time)
             })
             .collect();
-        let check = |v: &mut Flight, frame: u32| {
-            let time = f64::from(frame) / 30.;
+        let check_half = |v: &mut Flight, frame: u32| {
+            let time = f64::from(frame) / 60.;
             assert!(v.paused && v.elapsed() == 0.);
             assert_eq!(v.snapshot_mark().unwrap().mark.seconds, time);
             assert_eq!(v.shot.time, v.shot.moment + time);
             let pose = sample(v, v.shot.time);
             assert!(
-                pose == reference[(frame - first) as usize],
+                pose == reference[(frame - first * 2) as usize],
                 "{flags:?}, {frame}"
             );
         };
+        let check = |v: &mut Flight, frame| check_half(v, frame * 2);
         if playing {
             if visit.paused {
                 assert!(visit.control(&world, ' ').unwrap());
@@ -184,6 +185,20 @@ fn check_history(playing: bool) {
         }
         check(&mut visit, end);
         assert!(!visit.control(&world, '⏭').unwrap());
+        for frame in (first * 2..end * 2).rev() {
+            assert!(visit.control(&world, '<').unwrap());
+            check_half(&mut visit, frame);
+        }
+        assert!(!visit.control(&world, '<').unwrap());
+        for frame in first * 2 + 1..=end * 2 {
+            assert!(visit.control(&world, '>').unwrap());
+            check_half(&mut visit, frame);
+        }
+        // A whole step from an intermediate picture stays between frames.
+        for (key, n) in [('<', 1), (',', 3), ('.', 1), ('>', 0)] {
+            assert!(visit.control(&world, key).unwrap());
+            check_half(&mut visit, end * 2 - n);
+        }
         assert!(visit.control(&world, '⏮').unwrap());
         check(&mut visit, first);
         assert!(!visit.control(&world, '⏮').unwrap());
@@ -214,6 +229,90 @@ fn check_history(playing: bool) {
         check(&mut visit, (end + 3).saturating_sub(30));
         assert!(visit.control(&world, '⏭').unwrap());
         check(&mut visit, end + 3);
+    }
+}
+
+#[test]
+fn half_steps_keep_a_short_approach_and_do_not_step_before_launch() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    for count in ["0", "16"] {
+        let mut opts = moving(count);
+        opts.at = 151. / 3000.;
+        opts.paused = true;
+        opts.from_launch = true;
+        opts.check().unwrap();
+        let mut flight = Flight::new(&opts, &world, 8192).unwrap();
+        for (key, ticks) in [(',', 51), ('<', 1), ('>', 51), ('.', 151), ('⏮', 1)] {
+            assert!(flight.control(&world, key).unwrap());
+            assert_eq!(
+                flight.snapshot_mark().unwrap().mark.seconds,
+                f64::from(ticks) / 3000.
+            );
+        }
+        for key in ['<', ',', '⏮'] {
+            assert!(!flight.control(&world, key).unwrap());
+        }
+        assert!(flight.control(&world, '⏭').unwrap());
+        for i in 0..47 {
+            for key in ['>', '.', '<', '>'] {
+                assert!(flight.control(&world, key).unwrap());
+            }
+            let ticks = 151 + (i + 1) * 150;
+            assert_eq!(
+                flight.snapshot_mark().unwrap().mark.seconds,
+                f64::from(ticks) / 3000.
+            );
+        }
+        assert!(flight.control(&world, '⏮').unwrap());
+        assert_eq!(
+            flight.snapshot_mark().unwrap().mark.seconds,
+            (151. + 47. * 150. - 3000.) / 3000.
+        );
+        assert!(!flight.control(&world, '<').unwrap());
+        assert!(flight.control(&world, ' ').unwrap());
+        assert!(!flight.control(&world, '>').unwrap());
+        assert!(!flight.control(&world, '<').unwrap());
+    }
+}
+
+#[test]
+fn alternating_step_sizes_keep_the_last_second_with_at_most_sixteen_poses() {
+    let world = World::from_tracks(&vec![0; 246348]).unwrap();
+    let mut opts = moving("16");
+    opts.paused = true;
+    opts.at = 9. + 1. / 60.;
+    opts.from_launch = true;
+    opts.check().unwrap();
+    let mut flight = Flight::new(&opts, &world, 8192).unwrap();
+    let mut newest = 541;
+    for n in 0..160 {
+        let half = n % 5 < 3;
+        let key = if half { '>' } else { '.' };
+        newest += if half { 1 } else { 2 };
+        assert!(flight.control(&world, key).unwrap());
+        assert_eq!(
+            flight.snapshot_mark().unwrap().mark.seconds,
+            f64::from(newest) / 60.
+        );
+        let steps = flight.steps.as_ref().unwrap();
+        assert!(steps.poses.len() <= 16);
+        assert!(steps.poses[0].0 <= steps.oldest);
+        if n % 11 == 0 {
+            assert!(flight.control(&world, '⏮').unwrap());
+            assert_eq!(
+                flight.snapshot_mark().unwrap().mark.seconds,
+                f64::from(newest - 60) / 60.
+            );
+            assert!(!flight.control(&world, '<').unwrap());
+            assert!(flight.control(&world, '⏭').unwrap());
+        }
+    }
+    for n in (newest - 60..newest).rev() {
+        assert!(flight.control(&world, '<').unwrap());
+        assert_eq!(
+            flight.snapshot_mark().unwrap().mark.seconds,
+            f64::from(n) / 60.
+        );
     }
 }
 

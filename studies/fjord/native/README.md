@@ -115,6 +115,7 @@ Use `./fjord --moment 91280 --at 812 --paused` to open on the Witness in the moo
 | Space, F, Esc | Pause, toggle fullscreen on one window, leave |
 | F2, −, + | Mute, lower or raise the volume with [sound enabled](#listen-from-shore) |
 | `,`, `.` | Previous or next frame while paused (1/30 of a world second) |
+| `<`, `>` | Previous or next half frame while paused (1/60 of a world second) |
 | Backspace, End | First or last available frame in the [paused second](#continue-from-a-picture) |
 | ←, → | Move back or forward thirty seconds of playback, including while paused |
 | ↓, ↑ | Slow down or speed up within the [flight speed limit](#slow-the-flight) |
@@ -271,6 +272,8 @@ Open [After rain](evidence/flight/2026-12-28-rain/README.md) nine seconds and on
 Change cameras with **C**. Tap `,` for frame 270 and `.` to return to 271, then press **Space** to fly. Try `--mirror` on two screens. For the [late crossing](../trial/2026-12-27-crossings/README.md), use `--moment 165900 --weather changing --flock 2048 --natural` in place of `--replay` and its file, and `--at 1060.3`.
 
 With `watch --paused --from-launch`, the player steers from the opening to the chosen time before showing a window. The approach can take several minutes. A terminal interrupt or Cancel in Studio can stop it. While paused, each press of `.` advances the picture by 1/30 of a world second at any playback speed. Tap `,` to go back over the last 30 frames. With `--from-launch` these include the second before the selected picture, up to the start of the flight. Even if several presses arrive before a redraw, the flock makes each turn in sequence.
+
+For the pictures between frames, use `<` and `>` (**Shift** with comma and period on a US keyboard). Each step takes 1/60 of a world second. In After rain, tap `<` once at frame 271. The [time on an F12 picture](#return-the-time-with-a-picture) is now `0:09:00.50`. Tap `>` to return. A whole step from a half frame keeps the half.
 
 Press **Backspace** to see the earliest available frame and **End** to return to the latest. In After rain above, the first jump takes you from frame 271 to 241. Step to 242 and try the other camera. **End** returns to 271 in that camera. Going forward past 271 moves the one-second window with you.
 

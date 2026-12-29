@@ -92,12 +92,18 @@ impl Mark {
     /// Prefer the original frame or millisecond notation whenever it
     /// represents the exact instant. Count from launch to avoid drift.
     pub fn stepped(start: f64, count: i64) -> Option<Self> {
+        Self::half_steps(start, count.checked_mul(2)?)
+    }
+
+    pub fn half_steps(start: f64, count: i64) -> Option<Self> {
         let hz = f64::from(TICKS);
         let base = (start * hz).round() as u32;
         if f64::from(base) / hz != start {
             return None;
         }
-        let delta = i32::try_from(count).ok()?.checked_mul(SUBFRAMES as i32)?;
+        let delta = i32::try_from(count)
+            .ok()?
+            .checked_mul((SUBFRAMES / 2) as i32)?;
         let units = base.checked_add_signed(delta)?;
         if f64::from(units) / hz > MAX_LEAD_SECONDS {
             return None;

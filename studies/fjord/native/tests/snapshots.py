@@ -419,6 +419,26 @@ def exercise(binary, pack, root, env):
         assert decode(finish()) == first and marked_frame() == 241
     print("Changing cameras keeps both ends of a paused second and its F12 time")
 
+    previous, between = after_rain(270), after_rain(270.5)
+    assert between not in (moving, previous)
+    with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
+        wait(lambda: pixels(left) == moving, "wrong start for a half step")
+        for action, expected in [
+            ("comma", between),
+            ("period", moving),
+            ("comma", between),
+        ]:
+            key(action, shift=True)
+            wait(lambda rgb=expected: pixels(left) == rgb, f"missed Shift+{action}")
+            wait(
+                lambda rgb=expected: pixels(right) == bars + rgb + bars,
+                "second mirror missed a half frame",
+            )
+        assert decode(finish()) == between
+        report = selection(log.read_text().splitlines())
+        assert report["mark"] == "0:09:00.50" and report["speed"] == 37
+    print("Half steps match a fresh still in both mirrors, F12 and its time")
+
     with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
         wait(lambda: pixels(left) == moving, "wrong start for a marked picture")
         sway(f"focus output {right}")
@@ -585,7 +605,6 @@ def exercise(binary, pack, root, env):
             "lead=0 total=24",
             "lead=0 total=25",
         }, advances
-    previous = after_rain(270)
     assert previous != moving
     with watch(*marked_visit, "--hold-shot", opening=after, quiet=True) as (
         player,

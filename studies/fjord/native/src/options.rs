@@ -493,6 +493,7 @@ impl Options {
             "clip_mix": true,
             "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
+            "paused_half_steps": true,
             "mark_subframes": crate::mark::SUBFRAMES,
             "paused_back_frames": PAUSED_BACK_FRAMES,
             "paused_history_keys": true,
@@ -1494,6 +1495,7 @@ mod tests {
         assert!(!accepts(&["--at", "1200.01"]));
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
         assert_eq!(Options::studio_info()["paused_step_fps"], 30);
+        assert_eq!(Options::studio_info()["paused_half_steps"], true);
         assert_eq!(Options::studio_info()["mark_subframes"], 100);
         assert_eq!(Options::studio_info()["paused_back_frames"], 30);
         assert_eq!(Options::studio_info()["paused_history_keys"], true);

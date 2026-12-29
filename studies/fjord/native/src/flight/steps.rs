@@ -11,11 +11,18 @@ use anyhow::{Result, ensure};
 use fjord::flock::{HZ, MAX_STEPS};
 use std::{collections::VecDeque, time::Instant};
 
+// Keep a full second at either step size. Four sixtieths between
+// poses leave less than a steering batch to recover a nearby picture.
+const HALF_FPS: u32 = 2 * PAUSED_STEP_FPS;
+const HISTORY: i64 = 2 * PAUSED_BACK_FRAMES as i64;
+const STRIDE: i64 = 4;
+
 pub(super) struct Steps {
     origin: f64,
     count: i64,
-    past: VecDeque<Option<Pose>>,
-    future: VecDeque<Option<Pose>>,
+    oldest: i64,
+    newest: i64,
+    poses: VecDeque<(i64, Pose)>,
 }
 
 impl Steps {
@@ -23,44 +30,54 @@ impl Steps {
         Self {
             origin,
             count: 0,
-            past: VecDeque::new(),
-            future: VecDeque::new(),
+            oldest: 0,
+            newest: 0,
+            poses: VecDeque::new(),
         }
     }
 
-    // The two queues share one 30-frame window. Their backs are next
-    // to the current picture. A jump moves the intervening poses without
-    // drawing or steering them again. Only a new frame can evict a pose.
-    fn step(&mut self, back: bool, jump: bool, bank: Option<&Bank>) -> Option<Pose> {
-        let (from, to) = if back {
-            (&mut self.past, &mut self.future)
-        } else {
-            (&mut self.future, &mut self.past)
+    fn step(&mut self, key: char, bank: Option<&Bank>) -> bool {
+        let next = match key {
+            ',' => self.count - 2,
+            '.' => self.count + 2,
+            '<' => self.count - 1,
+            '>' => self.count + 1,
+            '⏮' => self.oldest,
+            '⏭' => self.newest,
+            _ => return false,
         };
-        let distance = if jump { from.len() } else { 1 };
-        if to.len() == PAUSED_BACK_FRAMES as usize {
-            to.pop_front();
+        if next < self.oldest || next == self.count {
+            return false;
         }
-        to.push_back(bank.map(Bank::pose));
-        for _ in 1..distance {
-            to.push_back(from.pop_back().unwrap());
+        if next > self.newest {
+            self.newest = next;
+            self.oldest = self.oldest.max(next - HISTORY);
+            // Keep one anchor at or before the oldest available step.
+            // A mixture of full and half steps can skip any fixed grid.
+            while self.poses.get(1).is_some_and(|(n, _)| *n <= self.oldest) {
+                self.poses.pop_front();
+            }
+            if let Some(bank) = bank
+                && self
+                    .poses
+                    .back()
+                    .is_none_or(|(n, _)| self.count - n >= STRIDE)
+            {
+                self.poses.push_back((self.count, bank.pose()));
+            }
         }
-        self.count += if back {
-            -(distance as i64)
-        } else {
-            distance as i64
-        };
-        from.pop_back().flatten()
+        self.count = next;
+        true
     }
 
     // Count from one origin. Adding a rounded fraction at each press
     // drifts at large calendar times. Use the exact launch offset whenever
     // the picture can be shared, just as when replaying a marked scene.
     fn time(&self, moment: f64, mark: Option<f64>, count: i64) -> f64 {
-        if let Some(at) = mark.and_then(|at| Mark::stepped(at, count)) {
+        if let Some(at) = mark.and_then(|at| Mark::half_steps(at, count)) {
             moment + at.seconds
         } else {
-            self.origin + count as f64 / f64::from(PAUSED_STEP_FPS)
+            self.origin + count as f64 / f64::from(HALF_FPS)
         }
     }
 }
@@ -77,7 +94,7 @@ impl Flight {
     }
 
     pub(super) fn stepped_mark(&self) -> Option<Mark> {
-        Mark::stepped(
+        Mark::half_steps(
             self.mark_origin?,
             self.steps.as_ref().map_or(0, |s| s.count),
         )
@@ -90,19 +107,23 @@ impl Flight {
         if options.task == Task::Watch {
             // Keep the last second during the original approach. A short
             // approach stops at launch, including a fractional first frame.
-            for n in (1..=PAUSED_BACK_FRAMES).rev() {
-                if f64::from(n) / f64::from(PAUSED_STEP_FPS) > options.at {
-                    continue;
+            for n in 1..=HISTORY {
+                if n as f64 / f64::from(HALF_FPS) > options.at {
+                    break;
                 }
-                if self.bank.is_none() {
-                    steps.past.push_back(None);
-                    continue;
+                steps.oldest = -n;
+            }
+            if self.bank.is_some() {
+                for index in (steps.oldest..0).step_by(STRIDE as usize) {
+                    let prior = Shot {
+                        time: steps.time(self.shot.moment, self.mark_origin, index),
+                        ..self.shot.clone()
+                    };
+                    earlier.push((
+                        index,
+                        world.scene_with_weather(&prior, self.weather)?.air_time,
+                    ));
                 }
-                let prior = Shot {
-                    time: steps.time(self.shot.moment, self.mark_origin, -i64::from(n)),
-                    ..self.shot.clone()
-                };
-                earlier.push(world.scene_with_weather(&prior, self.weather)?.air_time);
             }
         }
         if let Some(bank) = &mut self.bank {
@@ -119,7 +140,7 @@ impl Flight {
                 return Ok(());
             }
             let end = world.scene_with_weather(&self.shot, self.weather)?.air_time;
-            steps.past = steer_interval(
+            steps.poses = steer_interval(
                 bank,
                 world,
                 self.weather,
@@ -132,7 +153,7 @@ impl Flight {
                 },
             )?;
         }
-        if !steps.past.is_empty() {
+        if steps.oldest < 0 {
             self.steps = Some(steps);
         }
         Ok(())
@@ -188,13 +209,13 @@ impl Flight {
             }
         }
         let mut steps = Steps::new(self.shot.time);
-        for n in 1..=PAUSED_BACK_FRAMES {
-            if steps.time(self.shot.moment, self.mark_origin, -i64::from(n)) < first {
+        for n in 1..=HISTORY {
+            if steps.time(self.shot.moment, self.mark_origin, -n) < first {
                 break;
             }
             // Recover just the requested pose from the last second of
             // playback. A simple pause never has to steer that second twice.
-            steps.past.push_back(None);
+            steps.oldest = -n;
         }
         self.steps = Some(steps);
         Ok(true)
@@ -211,28 +232,28 @@ impl Flight {
                 return Ok(true);
             }
         }
-        if !matches!(key, ',' | '.' | '⏮' | '⏭') {
+        if !matches!(key, ',' | '.' | '<' | '>' | '⏮' | '⏭') {
             return self.direct(key, epoch);
         }
         if !self.paused {
             return Ok(false);
         }
         let steps = self.steps.get_or_insert_with(|| Steps::new(self.shot.time));
-        let back = matches!(key, ',' | '⏮');
-        if back && steps.past.is_empty() || key == '⏭' && steps.future.is_empty() {
+        let previous = steps.count;
+        if !steps.step(key, self.bank.as_ref()) {
             return Ok(false);
         }
-        let saved = steps.step(back, matches!(key, '⏮' | '⏭'), self.bank.as_ref());
         let next = steps.time(self.shot.moment, self.mark_origin, steps.count);
-        if let Some(pose) = saved {
-            self.bank
-                .as_mut()
-                .expect("pose belongs to this bank")
-                .restore(pose);
-            self.shot.time = next;
-        } else {
-            // Recover an unvisited playback frame from the recent bank,
-            // or steer the new step even if the next key is already here.
+        // Return to the nearest earlier sampled pose. Between samples,
+        // advance the original simulation, including holds in The Stillness.
+        if let Some(bank) = &mut self.bank
+            && let Some((at, pose)) = steps.poses.iter().rev().find(|(n, _)| *n <= steps.count)
+            && (steps.count < previous || *at > previous)
+        {
+            bank.restore(pose.clone());
+            self.shot.time = steps.time(self.shot.moment, self.mark_origin, *at);
+        }
+        if self.shot.time != next {
             self.steer_to(world, next, false)?;
         }
         Ok(true)
@@ -277,7 +298,7 @@ impl Flight {
 
 struct Approach<'a> {
     report: bool,
-    earlier: &'a [f64],
+    earlier: &'a [(i64, f64)],
     rewind: Option<&'a mut Rewind>,
 }
 
@@ -291,7 +312,7 @@ fn steer_interval(
     mut first: Scene,
     end: f64,
     approach: Approach<'_>,
-) -> Result<VecDeque<Option<Pose>>> {
+) -> Result<VecDeque<(i64, Pose)>> {
     let Approach {
         report,
         earlier,
@@ -323,12 +344,12 @@ fn steer_interval(
         };
         // Insert samples between the usual steering ticks. Several frames
         // can share one air time while the flock is held still.
-        while let Some(&at) = earlier.get(past.len())
+        while let Some(&(index, at)) = earlier.get(past.len())
             && (at <= time || tick == steps)
         {
             first.air_time = at;
             bank.expose(&mut first, world, weather, true)?;
-            past.push_back(Some(bank.pose()));
+            past.push_back((index, bank.pose()));
         }
         first.air_time = time;
         bank.expose(&mut first, world, weather, true)?;
