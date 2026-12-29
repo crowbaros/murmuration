@@ -39,16 +39,47 @@ def cuts():
 PASSAGE = "54322239e940d8877fbe687aef87d9e788ea006e"
 
 
+def studio_launcher(path):
+    # The bundled launcher looks for its files beside the invoked path.
+    # Preserve the chosen name for independent wrappers.
+    target = path.resolve(strict=True)
+    if (target.parent / "player/edition.json").is_file():
+        return target
+    return path.absolute()
+
+
+def flight(path):
+    scene = json.loads(path.read_bytes())
+    if not isinstance(scene, dict) or not all(
+        isinstance(scene.get(k), str) and scene[k] for k in ("pack", "flight")
+    ):
+        raise ValueError(f"Check the Studio scene {path.name}")
+    return scene["pack"], scene["flight"]
+
+
 def scenes_for(studio):
     folder = HERE / "scenes"
     edition = studio.parent / "player/edition.json"
-    if edition.is_file():
-        pair = json.loads(edition.read_bytes())
-        if not isinstance(pair, dict):
-            raise ValueError("Check the Studio player edition")
-        if pair.get("revision") == PASSAGE:
-            return folder / "passage"
-    return folder
+    if not edition.is_file():
+        return folder
+    pair = json.loads(edition.read_bytes())
+    if not isinstance(pair, dict) or not pair.get("revision"):
+        raise ValueError("Check the Studio player edition")
+
+    # The same flight can be built at a later revision. The sixth visit
+    # uses the seasonal renderer, which has its own flight identifier.
+    openings = studio.parent / "scenes"
+    probes = (("divide", "Ridge"), ("spring-thaw", "Return"))
+    if not any((openings / f"{name}.json").exists() for name, _ in probes):
+        return folder / "passage" if pair.get("revision") == PASSAGE else folder
+    offered = [flight(openings / f"{name}.json") for name, _ in probes]
+    for choice in (folder, folder / "passage"):
+        recorded = [flight(choice / f"{shot}-Moving.json") for _, shot in probes]
+        if recorded == offered and all(
+            pack == pair.get("Fjord.pack") for pack, _ in offered
+        ):
+            return choice
+    raise ValueError("Choose a Studio kit matching the inlet films or omit --studio")
 
 
 def check_files(scenes):
@@ -83,8 +114,9 @@ def main():
         if args.studio:
             if not args.studio.is_file() or not os.access(args.studio, os.X_OK):
                 parser.error("Choose an executable Studio launcher")
-            scenes = scenes_for(args.studio)
-            plan.update(studio=str(args.studio.absolute()), scenes=str(scenes))
+            studio = studio_launcher(args.studio)
+            scenes = scenes_for(studio)
+            plan.update(studio=str(studio), scenes=str(scenes))
         check_files(scenes)
     except (OSError, ValueError) as error:
         parser.error(str(error))

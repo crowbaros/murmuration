@@ -27,7 +27,9 @@ The links give minutes and seconds from launch in [Studio](../../../../studio/RE
 
 ### Which player opens these pictures?
 
-The links above use the original [Low sun player](../../native/evidence/pair/2026-12-29-low-light.json). With the [Passage player](../../native/evidence/pair/2026-12-29-passage.json) or its [Void build](../../native/evidence/pair/2026-12-29-passage-void.json), point `--studio` at the bundled Studio launcher as usual. The viewer reads the revision in the adjacent `player/edition.json` and uses the matching [Passage scenes](scenes/passage/). Launchers without that record still get the original scenes.
+The links above use the original [Low sun player](../../native/evidence/pair/2026-12-29-low-light.json). With the [Passage player](../../native/evidence/pair/2026-12-29-passage.json) or its [Void build](../../native/evidence/pair/2026-12-29-passage-void.json), point `--studio` at the bundled Studio launcher as usual. The viewer follows a link to a bundled launcher. It checks the pack and flight identifiers in **The Divide** and **Spring thaw** to select the original scenes or the [Passage scenes](scenes/passage/). Spring thaw covers the seasonal sky in the last shot. This also works for a local rebuild with the same two flights. If neither set matches, omit `--studio` to watch the films on their own.
+
+For a launcher with a player record but neither illustrated opening, the viewer still recognizes the Passage revision in `player/edition.json`. Independent launchers without a record get the original scenes.
 
 The [twelve takes](tables/replay.csv) from the new Linux player matched the originals in all **7,920 uncompressed frames**. This includes the first five seconds of Sunset in each camera, before the film cuts in. Both new builds returned the same scene files. Only their flight identifier changed. That comparison applies to these six visits. For a turn that *did* change, see [The Passage](../2026-12-29-passage/README.md).
 
@@ -69,7 +71,7 @@ For example, run both versions of Dark water into separate files with the follow
 python3 paired.py Dusk Moving --raw "$RUN/earlier.rgba" "$RUN/revised.rgba"
 ```
 
-From this directory, run the checks below. The first two need only Python and GNU coreutils. For exact decoding, use FFmpeg 9.1 with the same BT.709 conversion. The [viewer check](check_watch.py) uses mpv with null video and audio outputs. It compared 84 directly decoded pictures with the two cameras in the viewer, checked all six repeat intervals and checked 336 requests per edition against a stand-in Studio launcher. The [route tests](test_watch.py) also check both Void builds and a damaged scene.
+From this directory, run the checks below. The first two need only Python and GNU coreutils. For exact decoding, use FFmpeg 9.1 with the same BT.709 conversion. The [viewer check](check_watch.py) uses mpv with null video and audio outputs. It compared 84 directly decoded pictures with the two cameras in the viewer, checked all six repeat intervals and checked 336 requests per edition against a stand-in Studio launcher. The [route tests](test_watch.py) also cover both Void builds, local rebuilds, linked launchers, a damaged scene and mismatched flights and packs.
 
 ```sh
 sha256sum --check --strict --quiet SHA256SUMS

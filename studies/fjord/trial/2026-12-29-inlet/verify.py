@@ -101,6 +101,8 @@ def replays():
         player = build("2026-12-29-passage" + suffix)
         assert player["revision"] == PASSAGE
         assert player["Fjord.pack"] == build(REVISED)["Fjord.pack"]
+    # Studio's Divide and Spring thaw identify all twelve scenes.
+    variants = {}
     for cut, replay in zip(cuts_from_film, takes, strict=True):
         shot, camera = cut["shot"], cut["camera"]
         assert (replay["shot"], replay["camera"]) == (shot, camera)
@@ -118,6 +120,9 @@ def replays():
         digest(new["flight"])
         assert new["flight"] != original["flight"]
         assert new == dict(original, flight=new["flight"])
+        pair = original["flight"], new["flight"]
+        assert variants.setdefault(shot == "Return", pair) == pair
+    assert len(set(variants.values())) == 2
     print("Twelve matching replays and their complete source takes")
 
 

@@ -1,5 +1,6 @@
 """Check the 60 fps pictures with mpv and the 30 fps Studio arguments without a window."""
 
+import json
 import sys
 import time
 from contextlib import contextmanager
@@ -59,7 +60,18 @@ def editor(passage):
             player = launcher.parent / "player"
             player.mkdir()
             edition = HERE.parents[1] / "native/evidence/pair/2026-12-29-passage.json"
-            (player / "edition.json").write_bytes(edition.read_bytes())
+            record = json.loads(edition.read_bytes())
+            record["revision"] = "b" * 40
+            (player / "edition.json").write_text(json.dumps(record))
+            openings = launcher.parent / "scenes"
+            openings.mkdir()
+            for name, shot in (("divide", "Ridge"), ("spring-thaw", "Return")):
+                scene = HERE / f"scenes/passage/{shot}-Moving.json"
+                (openings / f"{name}.json").write_bytes(scene.read_bytes())
+            alias = launcher.parent / "Links" / "Studio #2"
+            alias.parent.mkdir()
+            alias.symlink_to(launcher)
+            launcher = alias
         yield launcher, expect
 
 
