@@ -113,6 +113,20 @@ pub fn playback_pipelines(samples: u32) -> Vec<Pipeline> {
     variants
 }
 
+/// Compile both foreground sample counts before adaptive playback starts.
+/// A tier change is a particularly bad time to compile a pipeline.
+pub fn adaptive_pipelines(samples: u32) -> Vec<Pipeline> {
+    let mut variants = playback_pipelines(samples);
+    if samples != 1 {
+        for pipeline in playback_pipelines(1) {
+            if !variants.contains(&pipeline) {
+                variants.push(pipeline);
+            }
+        }
+    }
+    variants
+}
+
 #[derive(Serialize)]
 pub struct Draw {
     pub shader: &'static str,

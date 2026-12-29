@@ -128,7 +128,7 @@ fn render(
             };
             let picture = flight.capture(options, 0, 0);
             let (plan, _) = flight.views(world, &picture, &views, options.samples())?;
-            let keys = plan.preview_pipelines(options.samples());
+            let keys = plan.preview_pipelines(flight.detail.samples(options.samples()));
             first = Some(plan);
             Ok(keys)
         },
@@ -168,7 +168,7 @@ fn render(
             info.name,
             info.backend,
             ms(start.elapsed()),
-            options.samples(),
+            flight.detail.samples(options.samples()),
             layout.size[0],
             layout.size[1],
             layout.panels.len(),

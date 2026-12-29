@@ -10,7 +10,7 @@ use crate::{
     outputs::Outputs,
     pack::Pack,
     pipeline::PreviewCache,
-    presentation::{Feedback, Frame, Timing, Timings},
+    presentation::{Diagnostic, Diagnostics, Feedback, Frame, Timing, Timings},
     quality::{Detail, Monitor},
     timing::{ms, panel_deadline, panel_period, single_deadline},
     wall::{Panel, Wall},
@@ -18,6 +18,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use std::{
+    collections::HashMap,
     io::{self, IsTerminal, Write},
     sync::Arc,
     time::{Duration, Instant},
@@ -93,7 +94,13 @@ fn watch(
             options.season.is_some(),
             check,
             options.hold_shot.then_some(&mut shaders),
-            |_| Ok(playback_pipelines(options.samples())),
+            |_| {
+                Ok(if options.adaptive {
+                    crate::frame::adaptive_pipelines(options.samples())
+                } else {
+                    playback_pipelines(options.detail.samples(options.samples()))
+                })
+            },
         )
     })?
     else {
@@ -119,6 +126,11 @@ fn watch(
     let flight = Flight::visit(&options, &world, renderer.limit, air)?;
     let period = Duration::from_secs_f64(1. / options.fps as f64);
     let timings = options.timings.as_deref().map(Timings::new).transpose()?;
+    let diagnostics = options
+        .diagnostics
+        .as_deref()
+        .map(Diagnostics::new)
+        .transpose()?;
     let mut app = Player {
         audio: Audio::new(&options, period),
         entrance: (options.idle && !options.paused)
@@ -126,8 +138,11 @@ fn watch(
         pack_hash,
         outputs,
         feedback,
-        monitor: options.adaptive.then(|| Monitor::new(&renderer)),
+        monitor: (options.adaptive || options.diagnostics.is_some())
+            .then(|| Monitor::new(&renderer)),
         timings,
+        diagnostics,
+        pending_diagnostics: HashMap::new(),
         instance,
         options,
         world,
@@ -148,6 +163,7 @@ fn watch(
         scan: start,
         ends: None,
         frames: 0,
+        last_draw: None,
     };
     if app.options.desktop_v1 {
         desktop::wake_on_stop(events.create_proxy())?;
@@ -163,6 +179,7 @@ fn watch(
         .transpose();
     let feedback = app.feedback.as_mut().map(Feedback::flush).transpose();
     let timings = app.timings.as_mut().map(Timings::flush).transpose();
+    let diagnostics = app.finish_diagnostics();
     if app.options.stats {
         eprintln!(
             "exit submissions={} elapsed_ms={:.2} pipelines={}",
@@ -177,6 +194,7 @@ fn watch(
     saved?;
     feedback?;
     timings?;
+    diagnostics?;
     if let Some(Snapshot { texture, mark }) = app.snapshot {
         // Read only on request, after the windows and audio have closed.
         // The surface shader normally applies the SDR curve on the way out.
@@ -229,6 +247,8 @@ struct PanelWindow {
     occluded: bool,
     pending: bool,
     ready: bool,
+    requested: Option<Instant>,
+    redraw_wait: Option<Duration>,
     cursor: Option<PhysicalPosition<f64>>,
     shift: bool,
     period: Duration,
@@ -296,6 +316,8 @@ impl PanelWindow {
             occluded: false,
             pending: false,
             ready: false,
+            requested: None,
+            redraw_wait: None,
             cursor: None,
             shift: false,
             period: player.period,
@@ -341,6 +363,7 @@ impl PanelWindow {
     fn request(&mut self) {
         if self.visible() && !self.pending {
             self.pending = true;
+            self.requested = Some(Instant::now());
             self.window.request_redraw();
         }
     }
@@ -484,7 +507,45 @@ struct Player {
     ends: Option<Instant>,
     frames: u64,
     timings: Option<Timings>,
+    diagnostics: Option<Diagnostics>,
+    pending_diagnostics: HashMap<u64, Diagnostic>,
     monitor: Option<Monitor>,
+    last_draw: Option<Instant>,
+}
+
+impl Player {
+    fn record_gpu_samples(&mut self, samples: Vec<crate::quality::GpuSample>) -> Result<()> {
+        for sample in samples {
+            if let Some(mut row) = self.pending_diagnostics.remove(&sample.submission) {
+                row.gpu_ms = sample.gpu_ms;
+                if let Some(log) = &mut self.diagnostics {
+                    log.record(row)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn finish_diagnostics(&mut self) -> Result<()> {
+        if self.diagnostics.is_some()
+            && let Some(mut monitor) = self.monitor.take()
+        {
+            let samples = monitor.finish(
+                &self.renderer,
+                &mut self.flight.detail,
+                self.options.adaptive,
+            )?;
+            self.record_gpu_samples(samples)?;
+            self.monitor = Some(monitor);
+        }
+        if let Some(log) = &mut self.diagnostics {
+            for (_, row) in self.pending_diagnostics.drain() {
+                log.record(row)?;
+            }
+            log.flush()?;
+        }
+        Ok(())
+    }
 }
 
 impl Player {
@@ -758,13 +819,14 @@ impl Player {
     }
 
     fn draw(&mut self) -> Result<Option<Scene>> {
+        let begin = Instant::now();
+        let redraw = self.last_draw.map_or(Duration::ZERO, |previous| {
+            begin.saturating_duration_since(previous)
+        });
+        self.last_draw = Some(begin);
         self.layout()?;
-        let Some(wall) = &self.wall else {
-            return Ok(None);
-        };
         let mut images = Vec::new();
         let mut views = Vec::new();
-        let begin = Instant::now();
         for win in self.windows.iter_mut().filter(|win| win.visible()) {
             win.period = panel_period(self.period, win.refresh());
         }
@@ -774,7 +836,8 @@ impl Player {
         {
             [a.period, b.period] = crate::timing::pair_periods(a.period, b.period);
         }
-        if let Some(adaptive) = &mut self.monitor
+        if self.options.adaptive
+            && let Some(adaptive) = &mut self.monitor
             && let Some(fastest) = self
                 .windows
                 .iter()
@@ -787,24 +850,37 @@ impl Player {
                 win.period = win.period.max(limit);
             }
         }
-        let single = self.windows.len() == 1;
-        for (i, win) in self.windows.iter_mut().enumerate() {
-            if !std::mem::take(&mut win.ready) || !win.visible() {
-                continue;
-            }
-            win.next = if single {
-                single_deadline(win.next, begin, win.period)
-            } else {
-                panel_deadline(self.start, begin, win.period)
+        let acquire_begin = Instant::now();
+        let (wall_size, portrait_area, redraw_wait) = {
+            let Some(wall) = &self.wall else {
+                return Ok(None);
             };
-            if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
-                images.push((wall.views[i], image));
-                views.push(wall.views[i]);
+            let single = self.windows.len() == 1;
+            for (i, win) in self.windows.iter_mut().enumerate() {
+                if !std::mem::take(&mut win.ready) || !win.visible() {
+                    continue;
+                }
+                win.next = if single {
+                    single_deadline(win.next, begin, win.period)
+                } else {
+                    panel_deadline(self.start, begin, win.period)
+                };
+                if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
+                    images.push((wall.views[i], image));
+                    views.push(wall.views[i]);
+                }
             }
-        }
-        if views.is_empty() {
-            return Ok(None);
-        }
+            if views.is_empty() {
+                return Ok(None);
+            }
+            let redraw_wait = self
+                .windows
+                .iter_mut()
+                .filter_map(|win| win.redraw_wait.take())
+                .max()
+                .unwrap_or_default();
+            (wall.size, wall.portrait_area(), redraw_wait)
+        };
         let mirror = self.options.mirror;
         let source = |view: &View| if mirror { 0 } else { view.id };
         if let Some(held) = &self.held {
@@ -812,25 +888,56 @@ impl Player {
             // missing views of this pose, even after a surface is replaced.
             views.retain(|view| held.pixels[source(view)].is_none());
             if views.is_empty() {
+                let acquire = acquire_begin.elapsed();
+                let blit_begin = Instant::now();
                 let gpu = &self.renderer;
                 let mut cmd = gpu.device.create_command_encoder(&Default::default());
                 for (view, image) in &images {
                     let pixels = held.pixels[source(view)].as_ref().unwrap();
                     self.windows[view.id].copy(&gpu.device, &mut cmd, pixels, image, *view, mirror);
                 }
+                let blit = blit_begin.elapsed();
+                let submit_begin = Instant::now();
                 gpu.queue.submit([cmd.finish()]);
+                let submit = submit_begin.elapsed();
                 self.frames += 1;
                 images.sort_by_key(|(view, _)| self.windows[view.id].period);
                 // Count the presentation, but no new paths, ticks or load sample.
-                self.present(images, &held.picture.clone(), held.detail, 0)?;
+                let picture = held.picture.clone();
+                let detail = held.detail;
+                let present_begin = Instant::now();
+                self.present(images, &picture, detail, 0)?;
+                if let Some(log) = &mut self.diagnostics {
+                    log.record(Diagnostic {
+                        submission: self.frames,
+                        world_s: picture.time,
+                        elapsed: self.start.elapsed(),
+                        callback: redraw,
+                        redraw_wait,
+                        acquire,
+                        blit,
+                        submit,
+                        present: present_begin.elapsed(),
+                        detail: format!("{detail:?}"),
+                        ..Default::default()
+                    })?;
+                }
                 return Ok(None);
             }
         }
-        let timer = if let Some(adaptive) = &mut self.monitor {
-            adaptive.begin(&self.renderer, &mut self.flight.detail)?
+        let acquire = acquire_begin.elapsed();
+        let poll_begin = Instant::now();
+        let (timer, completed) = if let Some(adaptive) = &mut self.monitor {
+            adaptive.begin(
+                &self.renderer,
+                &mut self.flight.detail,
+                self.options.adaptive,
+            )?
         } else {
-            None
+            (None, Vec::new())
         };
+        let poll = poll_begin.elapsed();
+        self.record_gpu_samples(completed)?;
         let cpu = Instant::now();
         if self.options.mirror {
             // One world sample and one full-size render, even when only a slower
@@ -845,17 +952,18 @@ impl Player {
         let elapsed = self.flight.redraw_elapsed(Instant::now());
         let detail = self.flight.picture_detail(self.options.detail);
         let live_detail = std::mem::replace(&mut self.flight.detail, detail);
-        let mut picture = self.flight.picture(wall.size, elapsed);
-        picture.portrait_area = wall.portrait_area();
-        let (plan, scene) =
+        let mut picture = self.flight.picture(wall_size, elapsed);
+        picture.portrait_area = portrait_area;
+        let (plan, scene, scene_time, plan_time) =
             self.flight
-                .views(&self.world, &picture, &views, self.options.samples())?;
+                .views_timed(&self.world, &picture, &views, self.options.samples())?;
         self.flight.detail = live_detail;
         if !plan.portrait {
             picture.portrait_area = None;
         }
         let gpu = &mut self.renderer;
         let mut cmd = gpu.device.create_command_encoder(&Default::default());
+        let encode_begin = Instant::now();
         gpu.encode(
             &plan,
             self.flight.instances(),
@@ -865,6 +973,8 @@ impl Player {
         if let Some(query) = &timer {
             query.capture(&mut cmd);
         }
+        let encode = encode_begin.elapsed();
+        let blit_begin = Instant::now();
         if self.options.multi_output()
             && self.flight.paused
             && let Some(wall) = &self.wall
@@ -895,11 +1005,16 @@ impl Player {
             let pixels = output(gpu, self.held.as_ref(), id);
             self.windows[view.id].copy(&gpu.device, &mut cmd, pixels, image, *view, mirror);
         }
+        let blit = blit_begin.elapsed();
         if desktop::cancelled(&self.options) {
             return Ok(None);
         }
+        let submit_begin = Instant::now();
         gpu.queue.submit([cmd.finish()]);
+        let submit = submit_begin.elapsed();
         let cpu_ms = ms(cpu.elapsed());
+        let submission = self.frames + 1;
+        let timer_available = timer.is_some();
         if let Some(adaptive) = &mut self.monitor {
             let load = self
                 .windows
@@ -913,14 +1028,45 @@ impl Player {
                 .sum::<f64>();
             adaptive.submitted(
                 timer,
+                submission,
                 &mut self.flight.detail,
                 cpu_ms,
                 images.len() as f64 / load,
+                self.options.adaptive,
             );
         }
-        self.frames += 1;
+        self.frames = submission;
         images.sort_by_key(|(view, _)| self.windows[view.id].period);
+        let present_begin = Instant::now();
         self.present(images, &picture, detail, plan.paths)?;
+        let present = present_begin.elapsed();
+        if self.diagnostics.is_some() {
+            let row = Diagnostic {
+                submission,
+                world_s: picture.time,
+                elapsed: Instant::now() - self.start,
+                callback: redraw,
+                redraw_wait,
+                acquire,
+                poll,
+                scene: scene_time,
+                plan: plan_time,
+                encode,
+                blit,
+                submit,
+                present,
+                gpu_ms: None,
+                paths: plan.paths,
+                draws: plan.draws,
+                views: views.len(),
+                detail: format!("{detail:?}"),
+            };
+            if timer_available {
+                self.pending_diagnostics.insert(submission, row);
+            } else if let Some(log) = &mut self.diagnostics {
+                log.record(row)?;
+            }
+        }
         Ok(Some(scene))
     }
 
@@ -1062,6 +1208,7 @@ impl ApplicationHandler for Player {
             }
             WindowEvent::RedrawRequested => {
                 peer.pending = false;
+                peer.redraw_wait = peer.requested.take().map(|at| at.elapsed());
                 if dark {
                     if let Err(error) =
                         peer.black(&self.renderer, &self.instance, self.options.stats)

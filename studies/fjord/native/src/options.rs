@@ -220,7 +220,7 @@ pub struct Options {
     #[arg(
         long,
         conflicts_with_all = ["replay", "bookmarks", "idle", "panels", "portrait_area"],
-        help = "Keep a still, 30 fps MP4 preview (up to 30 s) or marked F12 frame for new views on a private stdin pipe"
+        help = "Keep a still, 30 or 60 fps MP4 preview (up to 30 s) or marked F12 frame for new views on a private stdin pipe"
     )]
     pub hold_shot: bool,
     #[arg(long, default_value_t = 9801)]
@@ -308,13 +308,10 @@ pub struct Options {
         long,
         value_enum,
         default_value = "full",
-        help = "Cloud, reflection and distant flock detail"
+        help = "Cloud, reflection and distant flock detail (Low also uses one foreground sample)"
     )]
     pub detail: crate::quality::Detail,
-    #[arg(
-        long,
-        help = "Adjust distant detail and live frame rate under sustained load"
-    )]
+    #[arg(long, help = "Adjust detail and live frame rate under sustained load")]
     pub adaptive: bool,
     #[arg(
         long,
@@ -401,6 +398,12 @@ pub struct Options {
         help = "Log per-window queue presentation calls in CSV"
     )]
     pub timings: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Log CPU phases and asynchronous GPU time to a new CSV during watch"
+    )]
+    pub diagnostics: Option<PathBuf>,
     #[arg(
         long,
         value_name = "FILE",
@@ -702,6 +705,15 @@ impl Options {
             self.feedback.is_none() || self.feedback != self.timings,
             "use separate files for frame submissions and compositor feedback"
         );
+        if let Some(trace) = &self.diagnostics {
+            ensure!(self.task == Task::Watch, "--diagnostics requires watch");
+            ensure!(
+                [&self.timings, &self.feedback, &self.replay, &self.pack]
+                    .into_iter()
+                    .all(|path| path.as_ref() != Some(trace)),
+                "use a separate new file for --diagnostics"
+            );
+        }
         ensure!(
             self.task == Task::Watch
                 || (!self.fullscreen
@@ -1552,6 +1564,12 @@ mod tests {
         ] {
             assert!(Options::try_parse_from(["fjord", arg[0], arg[1]]).is_err());
         }
+        let diagnostics =
+            Options::try_parse_from(["fjord", "bench", "--diagnostics", "trace.csv"]).unwrap();
+        assert!(diagnostics.check().is_err());
+        let diagnostics =
+            Options::try_parse_from(["fjord", "watch", "--diagnostics", "trace.csv"]).unwrap();
+        assert!(diagnostics.check().is_ok());
         let args = Options::try_parse_from([
             "fjord",
             "still",
@@ -1860,6 +1878,29 @@ mod tests {
         };
         assert!(parse("queue.csv").is_err());
         assert!(parse("feedback.csv").is_ok());
+    }
+
+    #[test]
+    fn diagnostics_have_their_own_output_file() {
+        for args in [
+            vec!["--timings", "trace.csv"],
+            vec!["--timings", "times.csv", "--feedback", "trace.csv"],
+            vec!["--replay", "trace.csv"],
+            vec!["--pack", "trace.csv"],
+        ] {
+            let options = Options::try_parse_from(
+                ["fjord", "watch", "--diagnostics", "trace.csv"]
+                    .into_iter()
+                    .chain(args),
+            )
+            .unwrap();
+            assert!(options.check().is_err());
+        }
+        assert!(
+            Options::cli()
+                .try_get_matches_from(["fjord", "--desktop-v1", "--diagnostics", "trace.csv"])
+                .is_err()
+        );
     }
 
     #[test]

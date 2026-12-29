@@ -65,6 +65,28 @@ class Geometry(unittest.TestCase):
                     outputs = re.findall(r"layout\(location=(\d+)\) out vec4 ", shader)
                     self.assertEqual(outputs, ["0"])
 
+    def test_coast_keeps_the_cloud_veil_without_mountain_lighting_after_the_exit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            compiler.prepare(root)
+            shader = (root / "coast.frag").read_text()
+            branch = shader.index("if (uThermal.z <= .0001)")
+            clouds = shader.index("vec4 clouds =", branch - 500)
+            lighting = shader.index("float distance =", branch)
+            self.assertLess(clouds, branch)
+            self.assertLess(branch, lighting)
+            self.assertIn("coastView * (1. - clouds.a) + clouds.rgb", shader[branch:lighting])
+
+    def test_stratus_clears_only_the_nearly_invisible_mountain_tail(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            compiler.prepare(root)
+            shader = (root / "stratus.frag").read_text()
+            branch = shader.index("if (uThermal.z <= .0001 && uSummit.w <= .05)")
+            sampling = shader.index("vec2 uv = gl_FragCoord.xy / uPixels")
+            self.assertLess(branch, sampling)
+            self.assertIn("result = vec4(0.);", shader[branch:sampling])
+
 
 if __name__ == "__main__":
     unittest.main()

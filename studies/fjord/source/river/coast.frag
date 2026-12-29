@@ -157,6 +157,9 @@ vec3 highCountry(vec2 p, vec3 coastView) {
     vec4 clouds = .25 * (textureLod(uShelf, uv + px, .0) + textureLod(uShelf, uv - px, .0) +
                          textureLod(uShelf, uv + px * vec2(1., -1.), .0) +
                          textureLod(uShelf, uv + px * vec2(-1., 1.), .0));
+    // Once the camera has left the ridge, retain the cloud veil but avoid
+    // evaluating the mountain lighting that has no visible contribution.
+    if (uThermal.z <= .0001) return coastView * (1. - clouds.a) + clouds.rgb;
     float distance = valleyDepth(land.a);
     float h = uSummit.z + distance * (horizon - p.y) / lens;
     float height = smoothstep(uMountain.x - 173., uMountain.x + 497., h);

@@ -9,7 +9,7 @@ use crate::{
     world::{Scene, Schedule, Shot, World},
 };
 use anyhow::Result;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub struct Flight {
     pub shot: Shot,
@@ -335,10 +335,24 @@ impl Flight {
         views: &[View],
         samples: u32,
     ) -> Result<(Plan, Scene)> {
-        let mut scene = self.scene(world, request)?;
-        self.detail.apply(&mut scene);
-        let plan = Plan::new(&scene, views, samples, self.shot.limit)?;
+        let (plan, scene, _, _) = self.views_timed(world, request, views, samples)?;
         Ok((plan, scene))
+    }
+
+    pub fn views_timed(
+        &mut self,
+        world: &World,
+        request: &Shot,
+        views: &[View],
+        samples: u32,
+    ) -> Result<(Plan, Scene, Duration, Duration)> {
+        let started = Instant::now();
+        let mut scene = self.scene(world, request)?;
+        let scene_time = started.elapsed();
+        self.detail.apply(&mut scene);
+        let planned = Instant::now();
+        let plan = Plan::new(&scene, views, self.detail.samples(samples), self.shot.limit)?;
+        Ok((plan, scene, scene_time, planned.elapsed()))
     }
 
     fn anchor(&mut self) {

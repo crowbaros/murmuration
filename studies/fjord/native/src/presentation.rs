@@ -77,6 +77,86 @@ impl<W: Write> Timings<W> {
     }
 }
 
+/// Per-submission diagnostics for a live playback trace. The GPU sample may
+/// arrive after the submission because timestamp queries are mapped
+/// asynchronously.
+#[derive(Default)]
+pub struct Diagnostic {
+    pub submission: u64,
+    pub world_s: f64,
+    pub elapsed: Duration,
+    pub callback: Duration,
+    pub redraw_wait: Duration,
+    pub acquire: Duration,
+    pub poll: Duration,
+    pub scene: Duration,
+    pub plan: Duration,
+    pub encode: Duration,
+    pub blit: Duration,
+    pub submit: Duration,
+    pub present: Duration,
+    pub gpu_ms: Option<f64>,
+    pub paths: usize,
+    pub draws: usize,
+    pub views: usize,
+    pub detail: String,
+}
+
+pub struct Diagnostics<W: Write = File>(BufWriter<W>);
+
+impl Diagnostics {
+    pub fn new(path: &Path) -> Result<Self> {
+        Self::with_writer(File::create_new(path).context("creating a new diagnostics CSV")?)
+    }
+}
+
+impl<W: Write> Diagnostics<W> {
+    fn with_writer(writer: W) -> Result<Self> {
+        let mut file = BufWriter::new(writer);
+        writeln!(
+            file,
+            "submission,world_s,elapsed_ms,callback_ms,redraw_wait_ms,acquire_ms,poll_ms,scene_ms,plan_ms,encode_ms,blit_ms,submit_ms,present_ms,gpu_ms,paths,draws,views,detail"
+        )?;
+        Ok(Self(file))
+    }
+
+    pub fn record(&mut self, sample: Diagnostic) -> Result<()> {
+        let gpu = sample
+            .gpu_ms
+            .map_or_else(|| "nan".to_owned(), |value| format!("{value:.5}"));
+        writeln!(
+            self.0,
+            "{},{},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{},{},{},{},{}",
+            sample.submission,
+            sample.world_s,
+            sample.elapsed.as_secs_f64() * 1000.,
+            sample.callback.as_secs_f64() * 1000.,
+            sample.redraw_wait.as_secs_f64() * 1000.,
+            sample.acquire.as_secs_f64() * 1000.,
+            sample.poll.as_secs_f64() * 1000.,
+            sample.scene.as_secs_f64() * 1000.,
+            sample.plan.as_secs_f64() * 1000.,
+            sample.encode.as_secs_f64() * 1000.,
+            sample.blit.as_secs_f64() * 1000.,
+            sample.submit.as_secs_f64() * 1000.,
+            sample.present.as_secs_f64() * 1000.,
+            gpu,
+            sample.paths,
+            sample.draws,
+            sample.views,
+            sample.detail
+        )?;
+        if sample.submission.is_multiple_of(60) {
+            self.flush()?;
+        }
+        Ok(())
+    }
+
+    pub fn flush(&mut self) -> Result<()> {
+        Ok(self.0.flush()?)
+    }
+}
+
 struct Stamp {
     time: i128,
     refresh: u32,
@@ -258,5 +338,63 @@ mod tests {
             .map(|line| line.split(',').nth(3).unwrap().parse().unwrap())
             .collect();
         assert_eq!(times, instants);
+    }
+
+    #[test]
+    fn diagnostics_keep_cpu_phases_and_allow_a_deferred_gpu_sample() {
+        let mut bytes = Vec::new();
+        {
+            let mut log = Diagnostics::with_writer(&mut bytes).unwrap();
+            log.record(Diagnostic {
+                submission: 4,
+                world_s: 12.5,
+                elapsed: Duration::from_millis(20),
+                callback: Duration::from_micros(10),
+                redraw_wait: Duration::from_micros(11),
+                acquire: Duration::from_micros(20),
+                poll: Duration::from_micros(21),
+                scene: Duration::from_micros(100),
+                plan: Duration::from_micros(200),
+                encode: Duration::from_micros(300),
+                blit: Duration::from_micros(30),
+                submit: Duration::from_micros(40),
+                present: Duration::from_micros(50),
+                gpu_ms: None,
+                paths: 11,
+                draws: 12,
+                views: 1,
+                detail: "Full".into(),
+            })
+            .unwrap();
+            log.record(Diagnostic {
+                submission: 5,
+                world_s: 12.6,
+                elapsed: Duration::from_millis(36),
+                callback: Duration::from_micros(11),
+                redraw_wait: Duration::from_micros(12),
+                acquire: Duration::from_micros(21),
+                poll: Duration::from_micros(22),
+                scene: Duration::from_micros(110),
+                plan: Duration::from_micros(210),
+                encode: Duration::from_micros(310),
+                blit: Duration::from_micros(31),
+                submit: Duration::from_micros(50),
+                present: Duration::from_micros(51),
+                gpu_ms: Some(8.25),
+                paths: 13,
+                draws: 14,
+                views: 2,
+                detail: "Medium".into(),
+            })
+            .unwrap();
+        }
+        let text = std::str::from_utf8(&bytes).unwrap();
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(
+            lines[0],
+            "submission,world_s,elapsed_ms,callback_ms,redraw_wait_ms,acquire_ms,poll_ms,scene_ms,plan_ms,encode_ms,blit_ms,submit_ms,present_ms,gpu_ms,paths,draws,views,detail"
+        );
+        assert!(lines[1].contains(",nan,11,12,1,Full"));
+        assert!(lines[2].contains(",8.25000,13,14,2,Medium"));
     }
 }

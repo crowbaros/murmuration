@@ -439,6 +439,15 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
+    fn adaptive_playback_prepares_low_detail_before_the_first_drop() {
+        let prepared = crate::frame::adaptive_pipelines(4);
+        let expected: HashSet<_> = [4, 1].into_iter().flat_map(playback_pipelines).collect();
+        assert_eq!(prepared.len(), expected.len());
+        assert_eq!(prepared.into_iter().collect::<HashSet<_>>(), expected);
+        assert_eq!(crate::frame::adaptive_pipelines(1), playback_pipelines(1));
+    }
+
+    #[test]
     fn playback_covers_reflections_and_every_foreground_pass() {
         let views = [
             View::native(0, [0, 0, 817, 1080]),

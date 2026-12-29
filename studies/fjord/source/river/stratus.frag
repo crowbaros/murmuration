@@ -56,6 +56,13 @@ float coastalDepth(vec2 p) {
 }
 
 void main() {
+    // The last five percent of the mountain fade is below the visible ridge
+    // transition. Clear the tail before the volumetric work, while keeping
+    // the full cloud pass through the part of the exit people can see.
+    if (uThermal.z <= .0001 && uSummit.w <= .05) {
+        result = vec4(0.);
+        return;
+    }
     vec2 uv = gl_FragCoord.xy / uPixels;
     vec2 screen = uWorld.xy + (uv - .5) * uWorld.zw * vec2(1., -1.);
     float depth = valleyDepth(textureLod(uPeaks, uv, 0.).a);

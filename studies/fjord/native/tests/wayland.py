@@ -198,6 +198,22 @@ def idle_sessions(binary, pack, dest, env, sway, visible, press):
     )
 
 
+def check_diagnostics(path, frames):
+    """A deferred result belongs to exactly one submission, even during a pause."""
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    by_id = {row["submission"]: row for row in rows}
+    assert len(by_id) == len(rows)
+    assert by_id.keys() == {frame["submission"] for frame in frames}
+    for frame in frames:
+        row = by_id[frame["submission"]]
+        assert row["world_s"] == frame["world_s"]
+        assert row["detail"] == frame["detail"]
+        assert row["gpu_ms"] == "nan" or float(row["gpu_ms"]) >= 0
+        if row["views"] == "0":
+            assert row["paths"] == row["draws"] == "0" and row["gpu_ms"] == "nan"
+
+
 def exercise(binary, pack, dest, env, desktop_only=False):
     def command(*args):
         return subprocess.check_output(args, env=env, text=True, timeout=5)
@@ -251,9 +267,12 @@ def exercise(binary, pack, dest, env, desktop_only=False):
 
     path = dest / "held.log"
     held = dest / "held.csv"
+    held_trace = dest / "held-phases.csv"
     with path.open("w") as log:
         player = subprocess.Popen(
-            [*common, "--span", "--paused", "--timings", held], env=env, stderr=log
+            [*common, "--span", "--paused", "--timings", held, "--diagnostics", held_trace],
+            env=env,
+            stderr=log,
         )
         try:
             wait(
@@ -279,6 +298,7 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             stop(player)
     with held.open() as stamps:
         pictures = list(csv.DictReader(stamps))
+    check_diagnostics(held_trace, pictures)
     assert len({row["world_s"] for row in pictures}) == 1
     for panel in ("0", "1"):
         order = [int(r["frame"]) for r in pictures if r["panel"] == panel]
@@ -288,10 +308,14 @@ def exercise(binary, pack, dest, env, desktop_only=False):
     print("paused picture follows output position without advancing", flush=True)
 
     path = dest / "span.log"
+    trace = dest / "span-phases.csv"
     with path.open("w") as log:
         launched = time.monotonic()
         player = subprocess.Popen(
-            [*common, "--span", "--adaptive", "--fps", "120", "--timings", times],
+            [
+                *common, "--span", "--adaptive", "--fps", "120",
+                "--timings", times, "--diagnostics", trace,
+            ],
             env=env,
             stderr=log,
         )
@@ -375,6 +399,7 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             )
             with times.open() as stamps:
                 rows = list(csv.DictReader(stamps))
+            check_diagnostics(trace, rows)
             primary = [int(row["frame"]) for row in rows if row["panel"] == "0"]
             assert primary == list(range(1, len(primary) + 1)), (
                 "recreated the surviving window during hotplug",
