@@ -1,27 +1,52 @@
 # Murmuration Studio
 
-Choose a flight, watch it from either camera or save a still or clip. Start with [a picture](#watch-from-a-picture), [explore the openings](#explore-the-fjord) or [find a spectacle](#find-a-spectacle).
+## Run the standalone archive
+
+The [Linux archive](#build-a-standalone-archive) includes Studio, the native player, its matching Fjord pack and all [36 illustrated openings](#explore-the-fjord). You can move the folder and play offline without a checkout, a compiler or a separate player installation.
+
+Choose a build for your CPU and C library. Check the release’s minimum glibc version for a GNU/Linux build. You need a **Wayland** session, a **Vulkan** driver with [the player’s graphics support](../studies/fjord/native/README.md#build), **Python 3.10+**, PyGObject, **GTK 4.16+**, **libadwaita 1.6+**, the GioUnix and GdkPixbuf 2.0 introspection bindings, PNG and JPEG loaders, GNU coreutils, `awk` and `sed`. Some GdkPixbuf builds use Glycin and need `bwrap` on PATH to open a picture.
+
+Live sound uses PipeWire and `pw-cat`. Recording an MP4 uses FFmpeg with libx264 and optionally AAC for stereo. To play the clip inside Studio, install GTK media support with an H.264 decoder and an AAC decoder for sound. Watch, stills and scene sharing work without these extras.
+
+Put the archive and its `.sha256` file in a fresh directory. Use the actual filename in place of the example below. Compare the archive digest with a trusted release record before extracting. A checksum downloaded alongside an archive can detect damage but cannot establish who supplied it.
+
+```sh
+archive=murmuration-studio-1.0.0-x86_64-unknown-linux-gnu.tar.xz
+sha256sum --check --strict "$archive.sha256" &&
+  tar -xf "$archive" &&
+  cd "${archive%.tar.xz}" &&
+  ./check &&
+  ./murmuration-studio
+```
+
+Use tar with xz support. `./check` works offline without a display. It exits silently on success. Every launch repeats the file and execute permission checks. If a check fails, extract a verified copy into an empty directory. Keep your own scenes and exports separately.
+
+Press **Ctrl+Enter** to watch and **Esc** to return. Try `./murmuration-studio moments/after-rain.json` for [Watch from](#watch-from-a-picture). See `Read me.txt` for the offline guide. The version is in `VERSION`. The build record, native checksums, MIT licence, library notices and art manifest are in `player/`. The picture credits are in `studio/scenes/README.md`.
+
+For an optional applications menu entry, put the folder in its permanent location first. If your graphical session includes `~/.local/bin` on PATH, run these commands from the unpacked folder. They create two links and leave existing entries alone.
+
+```sh
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$HOME/.local/bin" "$apps" &&
+  ln -sT "$PWD/murmuration-studio" "$HOME/.local/bin/murmuration-studio" &&
+  ln -sT "$PWD/org.crowbaros.Murmuration.Studio.desktop" "$apps/org.crowbaros.Murmuration.Studio.desktop"
+```
+
+Remove those links before moving or deleting the folder. Studio installs no desktop services and leaves idle and lock settings to the desktop.
 
 ## Run from source
 
-On Linux with Wayland and a Vulkan driver, [build the player and install the pack](../studies/fjord/native/README.md#build) from the same checkout. Install Python 3.10+, PyGObject, GTK 4.16+, libadwaita 1.6+ and the GioUnix and GdkPixbuf 2.0 introspection bindings. From the `studio` directory, run
+In this directory, `./murmuration-studio` looks for [the native player](../studies/fjord/native/README.md) as `fjord` on PATH and uses the matching pack beside it. Use the player and [offline pack](../studies/fjord/native/README.md#offline-fjord-packs) built from this revision. Set `PLAYER` and `PACK` to their respective paths to choose them explicitly.
 
 ```sh
-PLAYER="$PWD/../studies/fjord/native/target/release/fjord"
-PACK="$PWD/../studies/fjord/native/target/release/Fjord.pack"
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-If the matching `fjord` is on PATH and its [offline pack](../studies/fjord/native/README.md#offline-fjord-packs) is beside it, just run `./murmuration-studio`. Studio runs offline and installs no desktop services.
+## First flight
 
-Live sound uses PipeWire and `pw-cat`. To record MP4, install FFmpeg with libx264 and, for stereo, AAC. To [play a clip before saving](#play-a-clip-before-saving), GTK needs H.264 decoding and AAC for sound. You can save a recording without a decoder.
-
-## Your first flight
-
-- **Ctrl+E** opens the gallery. Choose a picture and press **Ctrl+Enter** to watch. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. Sound starts off.
-- **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). In Studio, **F1** opens the [keyboard guide](#find-a-key) and **Ctrl+Q** quits.
+- **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio opens the [keyboard guide](#find-a-key). Sound starts off.
 - Automatic light follows the inlet clock. A route or directed spectacle can supply its own light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
-- Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. For a dense westbound turn, try 8,192 with seed 1, **Custom** light at 383741 world seconds, **Clearing** weather and spectacles set to **None**. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
+- Live flock adds 1,024, 2,048, 4,096 or 8,192 [steering birds](../studies/fjord/native/README.md#a-steering-flock) to the authored flights. Studio starts at 2,048. Try 8,192 with seed 1, Clearing weather and spectacles set to None for a dense westbound turn. The bank starts fresh on each visit. Choose **Off** to keep only the authored flights.
 - **Persistent** weather continues between visits using [private checkpoints](../studies/fjord/native/README.md#persistent-weather-and-clock) in `$XDG_STATE_HOME/murmuration` (normally `~/.local/state/murmuration`). [**Cycle**](#return-after-rain) lets you choose how long you’ve been away. **Changing** follows the inlet clock. **Fair**, **Mist**, **Rain** and **Clearing** each hold a steady front. Only Persistent uses your saved weather.
 - Automatic quality [follows power changes](../studies/fjord/native/README.md#follow-power) during Watch and idle previews. Unplug a laptop and the cap drops from 60 to 30 fps when a system battery starts discharging. Plug it back in and the cap returns to 60 when discharge stops. Choose **Eco** to keep a 30 fps cap or **Balanced** for 60. Each setting adapts detail to the load and keeps the flock you chose. If flight is uneven, try a smaller flock. The [4K playback trials](../studies/fjord/trial/2026-12-27-profiles/README.md) compare both caps with 1,024 and 2,048 birds on a virtual display.
 
@@ -107,7 +132,7 @@ The private file is `$XDG_CONFIG_HOME/murmuration/studio-comfort.json`, usually 
 
 Choose **Speed…** beside **Motion**. Watch [the Witness leave the ledge at 25%](../studies/fjord/native/evidence/flight/2026-12-27-speed/README.md) or try **50%** with **Last light**. Watch individual birds on the leading edge of the turn. Use the arrow keys on the slider for a change of one percentage point. **Enter** applies the choice. **Esc** leaves it unchanged.
 
-**Standard** keeps the camera and spectacles you chose. **Gentle** fixes the camera, thins the authored flock and omits spectacles. It keeps the number of steering birds you chose and uses the lower of your speed setting and 48%. The Motion row shows the speed you’ll see. Earlier versions called these choices **Pace → Normal** and **Pace → Gentle**.
+**Standard** keeps the camera and spectacles you chose. **Gentle** also fixes the camera, thins the flock and omits spectacles. It uses the lower of your setting and 48%. The Motion row shows the speed you’ll see. Earlier versions called these choices **Pace → Normal** and **Pace → Gentle**.
 
 While watching, **↓** and **↑** step through 25%, 50%, 75% and your chosen limit, skipping any faster speeds. **Space** holds the picture while you change speed. These keys affect only this visit. Return to Studio and choose **100%** for full speed with Standard motion.
 
@@ -137,9 +162,7 @@ Choose **Light → Calendar**, then **Date and place**. Leave the date blank or 
 
 **The Fjord** places the observer at a fictional inlet at 62° N, 6° W. **Private** accepts decimal degrees for another sky. North and east are positive. Studio sends the pair directly to the player, without an online lookup. Leaving Calendar clears the position. The place sets the sky and the hemisphere for **Follow date**. Weather and geography stay in The Fjord. A clear sky can show a faint Moon even by day. Read [how the sky is calculated](../studies/fjord/native/README.md#how-the-sky-is-calculated) for the limits.
 
-Gentle starts at the same date and slows the passage of time. **Space** pauses. The calendar schedule omits The Eclipse. To call it under its own light, choose **Standard** motion and **Occasional** spectacles, allow The Eclipse in the [filter](#choose-the-spectacles) and press **E** in the player. Press **0** to return to the current sky.
-
-A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
+Gentle starts at the same date and slows the passage of time. **Space** pauses. In the player, press **E** for the flock Eclipse under its directed light. Press **0** to return to the current sky. A shared calendar opening requires **The Fjord** and a date you type or choose explicitly. A private sky can be recorded without embedding coordinates in the file.
 
 ## Choose a season
 
@@ -239,6 +262,8 @@ For a specific frame, choose **After rain**, press **Ctrl+T**, enter `0:09:01` a
 - **Record clip…** (**Ctrl+R**) starts the clip there. Use [**Place**](#place-a-moment-in-a-clip) to include the lead-up to the turn.
 - **Render still…** (**Ctrl+S**) lets you choose a different picture size or camera.
 
+On [GTK 4.16 with libadwaita 1.6](evidence/2026-12-29-archive.md#runtime-compatibility), use the time menu if a shortcut leaves the picture unchanged.
+
 These choices leave the original picture open. **Save As…** at the top keeps the exact PNG. A scene describes the whole flight, even if you took the picture from one panel of a panorama. Your main Studio controls stay as you left them.
 
 In **Watch** and **Watch from**, Studio can [keep the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory after F12. Try **Record clip…** and **First frame**. If the birds are still at the submitted instant, they can [continue from there](../studies/fjord/native/evidence/pair/2026-12-28-frames-void.md#one-approach). You can try earlier and later frames, cancel the file chooser or save a scene without losing the flock.
@@ -337,8 +362,6 @@ Choose **Scene → Save scene** (**Ctrl+Shift+S**) to keep the opening as a smal
 
 Choose **Scene → Open scene** (**Ctrl+O**), drop one local JSON file onto Studio or start `murmuration-studio "March Moon.json"` to check the file and load the controls. When the settings match a gallery scene, its picture and timing return even if you renamed the file. Opening the file leaves playback stopped.
 
-A scene from the [study archive](../studies/fjord/ARCHIVE.md) can require an older player even when the pack matches. Changes to the flight or shaders can change its identifier. To revisit a gallery view with this build, choose the opening again, enter the study time in **Watch from** and save a new scene.
-
 To share a particular wingbeat, choose **After rain**, press **Ctrl+T** and enter `0:09:01`. Choose **Save scene…** or press **Ctrl+Shift+S** inside **Watch from**. The [time mark](../studies/fjord/native/README.md#share-a-time-in-the-flight) travels with the weather and time away in this dialog. With Automatic light, Studio asks for a light if the flight would use your clock. A calendar scene needs a chosen date and **The Fjord** as its place. Private coordinates stay local.
 
 A marked file opens **Watch from** at the saved time. Try **Open paused**, **Ctrl+S** for a still or **Ctrl+R** for a clip. If you change the time or weather here, the editor uses your new choices. **Esc** returns to the main window. **Ctrl+T** brings the original mark back until you change the opening or time away. Ordinary **Watch** and the idle preview start at launch. To save just the opening, choose **Scene → Save scene** in the main window.
@@ -357,9 +380,32 @@ The first command opens **Save a still** at 19.5 seconds. The second opens **Rec
 
 Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
 
-## Make a local review copy
+## Build a standalone archive
 
-For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.py), [snapshot.py](snapshot.py), [clip_review.py](clip_review.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [forecast.py](forecast.py), [weather.py](weather.py), [moments.py](moments.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH.
+From this directory, use Python 3.11+ with lzma support and the [native staging prerequisites](../studies/fjord/native/README.md#stage-a-tested-pair), including the matching Rust toolchain, its documentation and the offline Cargo cache. Set `RECORD` to an independently trusted native build record, `PLAYER` and `PACK` to the tested files, and `RUN` to a private working directory outside Git. Choose the release version. Both output directories below must be new.
+
+```sh
+version=1.0.0
+python3 -B bundle.py --release "$version" "$RECORD" "$PLAYER" "$PACK" "$RUN/first" &&
+  python3 -B bundle.py --release "$version" "$RECORD" "$PLAYER" "$PACK" "$RUN/second" &&
+  cmp "$RUN/first/"*.tar.xz "$RUN/second/"*.tar.xz &&
+  (cd "$RUN/first" && sha256sum --check --strict *.tar.xz.sha256)
+```
+
+[The builder](bundle.py) runs the same pair, capability, illustration and scene replay checks as a [review copy](#make-a-local-review-copy). It packages the checked files under one versioned directory with `murmuration-studio`, `check`, the [desktop entry](org.crowbaros.Murmuration.Studio.desktop) and an offline guide. It names the archive for the version and the staged player’s Rust target. Ustar entries are sorted with fixed modes, zero timestamps and numeric owner and group zero. Compression uses xz preset 6. For byte comparisons, keep the source, version, build record, player, pack, notices, Python and liblzma versions the same.
+
+Before distribution, [check asset and dependency rights](../ASSETS.md). Review the record and binary for private build paths. Record the Studio revision, target, minimum C library version and archive SHA-256 with the release. Keep the archive and sidecar outside Git. Flatpak, distribution packages and CrowbarOS Base installation decisions belong to the **2. Foundation & Polish** milestone.
+
+### Check an unpacked archive
+
+Run `python3 -B -m unittest test_bundle` here for headless tests with a substitute player. They cover the release layout, reproducibility, relocation, a linked launcher, damaged files, an incompatible pair and failed builds. To repeat the [private Wayland check](evidence/2026-12-29-archive.md), [verify and extract the archive](#run-the-standalone-archive) somewhere without the source tree. Use a disposable desktop with fresh user data.
+
+1. Launch with no scene. Press **Ctrl+E** to browse the pictures, **Esc** to return and **Ctrl+Enter** to watch. Pause with **Space**, press **F12** and save the PNG.
+2. Open `moments/after-rain.json` in Studio. Press **Ctrl+Shift+S** in **Watch from** to save a copy. Reopen it and choose **Open paused** at `0:09:01`.
+3. Tap **.**, then **F12**. Use the `0:09:02` menu beside **1:1** to save this scene, render a still and record a clip. Choose **Preview still** or **First frame**, then **Save As…** in each preview. Decode the saved MP4 with FFmpeg and check the picture size, rate and duration.
+4. Run `./check` again. For a second check on the saved time, use `./player/fjord still --replay "$SCENE" --at-mark --size 1920x1080 --output "$PNG"` with the new scene and a fresh destination. Compare with the Studio still at the same size.
+
+## Make a local review copy
 
 Build the player and Studio together for the [weather](#return-after-rain) and [spectacle](#find-a-spectacle) guides. The earlier [standalone build](../studies/fjord/native/evidence/pair/2026-12-28-light.json) supports holding a flock and softening changes in light. See the [comparison with the Void build](../studies/fjord/native/evidence/pair/2026-12-28-light-void.md) for the gallery, playback and camera checks. The [earlier capture study](../studies/fjord/native/evidence/pair/2026-12-27-clock-void.md) gives the launch and timing for the turn at 17:40.3.
 
@@ -421,9 +467,7 @@ python3 -Bu check_capture.py --from-picture --player "$PLAYER" --pack "$PACK"
 
 ## Artwork
 
-See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 83 illustrations. The [Passage player](../studies/fjord/native/evidence/pair/2026-12-29-passage.json) rendered the [current set](scenes/SHA256SUMS). Four pictures changed since the [Low sun build](../studies/fjord/native/evidence/pair/2026-12-29-low-light.json).
-
-The [Shelf player](../studies/fjord/native/evidence/pair/2026-12-28-shelf.json) introduced both views of Quiet and the second camera for Flights, Seasons and Weather. The [Ridge player](../studies/fjord/native/evidence/pair/2026-12-28-ridge.json) rendered the earlier set. The corresponding [Void build](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.json) reproduced those 53 scene descriptions. Both builds [matched the paired pictures](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.md#what-reached-the-screen) when opened in that edition of Studio. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year.
+See [pictures and credits](scenes/README.md#artwork-and-sources) for the title and 83 illustrations. The [latest player](../studies/fjord/native/evidence/pair/2026-12-28-shelf.json) supplied both views of Quiet and the second camera for Flights, Seasons and Weather. The [Ridge player](../studies/fjord/native/evidence/pair/2026-12-28-ridge.json) rendered the earlier set. The corresponding [Void build](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.json) reproduced those 53 scene descriptions. Both builds [matched the paired pictures](../studies/fjord/native/evidence/pair/2026-12-28-ridge-void.md#what-reached-the-screen) when opened in that edition of Studio. The [first build](../studies/fjord/native/evidence/pair/2026-12-27-spectacles.json) supplied Flights and the spectacles. The [seasonal build](../studies/fjord/native/evidence/pair/2026-12-27-seasons.json) added six openings through the year. Use the matching build for these scenes. The flight identifier can change with the shaders.
 
 To make new pictures and matching JSON scenes, use [render_openings.py](render_openings.py) with ImageMagick 7, a matching native pair and a new folder outside Git. The script checks each scene by replaying it. Keep the full-size PNGs outside Git. Review the new pictures and their checksums together. Different drivers can produce slightly different pixels.
 
