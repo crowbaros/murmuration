@@ -168,7 +168,9 @@ The last two commands report even a single changed pixel and exit with status 1 
 
 Follow the light on the inlet or climb above the cloud. Each of the [two Studio collections](../../../studio/scenes/README.md#water-and-ridge) has six twelve-second shots. The two cameras share the same clocks, flock and weather. The first two Ridge chapters cover one flight over the pass, from 91 to 115 seconds after launch.
 
-**Before dawn** follows six moments in [Quiet](../../../studio/scenes/README.md#quiet) from Long evening with spectacles off. Each cut starts six seconds before its mark. The first five marks are the midpoints of the quiet passages on **R** in the [uncut films](#watch-twenty-minutes-from-either-camera). The sixth falls at `19:40:00`.
+[Before dawn](2026-12-29-dawn/README.md) follows six moments in [Quiet](../../../studio/scenes/README.md#quiet) from Long evening with spectacles off. In the full films each cut starts six seconds before its mark. The first five marks are the midpoints of the quiet passages on **R** in the [uncut films](#watch-twenty-minutes-from-either-camera). The sixth falls at `19:40:00`.
+
+For the included six-second excerpts, run `python3 -BS review_selections.py --quiet` here with ffprobe and mpv with Lua support. Each illustration comes three seconds into its chapter. **C** switches cameras at the same frame. Try **6** and **P** for the flocks in the first light.
 
 Use the [native player and pack](../native/README.md#build), Python 3.11+, FFmpeg with libx264, ffprobe and mpv with Lua. From this directory, make any pair of silent 1920 × 1080 films at 30 fps in a fresh folder outside Git. The shorter [water](2026-12-28-water/README.md) and [cloud comparisons](2026-12-28-ridge/README.md) show the earlier and revised details together. These longer films show the whole picture from the player you choose.
 
@@ -184,7 +186,7 @@ python3 -BS review_selections.py "$RUN/Quiet" --quiet
 The first picture is from shore. Press **Space** to play, **C** to fly with the birds, **1–6** to choose a shot or **P** to pause on the illustration. Press **L** to repeat the shot. Change chapters to repeat another. Press **L** again to play through. With repeat on, **,** and **.** step through the ends of the shot and back around. This also works in Ten flights and After rain.
 
 - **Ridge** opens on The Divide. Watch the cloud below the peaks. Choose **3** for Dark water and **4** for White ribbon. Follow the lowest birds through the turn.
-- **Water** starts over Glass inlet. Try **2** for Sunset, **3** for Moon path or **5** for the reflection under the wing in Crosswind. The Sunset illustration comes 1.5 seconds after launch. All other illustrations are six seconds into their chapter.
+- **Water** starts over Glass inlet. Try **2** for Sunset, **3** for Moon path or **5** for the reflection under the wing in Crosswind. The Sunset illustration comes 1.5 seconds after launch. All other illustrations in the full films are six seconds into their chapter.
 - **Quiet** opens under the Moon. Press **2** for Treetops, then **P**. Look for the birds just beyond the last spruce on the left before pressing **C** to see the stars through the spruce. Choose **6** for Daybreak.
 
 Add `--studio "$STUDIO/Studio"` to any of these viewer commands for a trusted [Studio launcher](../../../studio/README.md). Press **Ctrl+T** to open the current flight and time. Choose **Open paused**. **Space** keeps flying past the cut. For a still or a new clip, press **Enter** or **Ctrl+R** in the film. The viewer passes the original scene and camera, including the distinct marks for The Divide and Over the valley.

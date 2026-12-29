@@ -12,6 +12,7 @@ These short, silent films were rendered offline. Pick either camera. The files i
 | [After rain](native/evidence/flight/2026-12-28-rain/README.md) | [Shore](native/evidence/flight/2026-12-28-rain/Shore.mp4) | [Flight](native/evidence/flight/2026-12-28-rain/Moving.mp4) | When the light comes back, which way are the birds flying? |
 | [June dawn](native/evidence/flight/2026-12-27-seasons/README.md) | [Shore](native/evidence/flight/2026-12-27-seasons/june-dawn-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-seasons/june-dawn-moving.mp4) | Look for the toes leaving the stone. |
 | [Through the trees](trial/2026-12-27-quiet/README.md) | [Shore](trial/2026-12-27-quiet/pines-shore.mp4) | [Flight](trial/2026-12-27-quiet/pines-moving.mp4) | The moving view loses the waterfall. Does the shore hold your attention longer? |
+| [Before dawn](trial/2026-12-29-dawn/README.md) | [Shore](trial/2026-12-29-dawn/Shore.mp4) | [Flight](trial/2026-12-29-dawn/Moving.mp4) | At fifteen seconds, where did the flock above the trees go? |
 | [The crossing](trial/2026-12-27-crossings/README.md) | [Shore](trial/2026-12-27-crossings/crossing-shore.mp4) | [Flight](trial/2026-12-27-crossings/crossing-moving.mp4) | Follow one gliding bird against the smaller silhouettes. |
 | [The Great Crow](native/evidence/flight/2026-12-19-return/README.md) | [Shore](native/evidence/flight/2026-12-19-return/great-shore.mp4) | [Flight](native/evidence/flight/2026-12-19-return/great.mp4) | When does the bill become legible? Look under the brow in the last second. |
 | [The Passage](native/evidence/flight/2026-12-27-evening/README.md) | [Shore](native/evidence/flight/2026-12-27-evening/evening-shore.mp4) | [Flight](native/evidence/flight/2026-12-27-evening/evening-moving.mp4) | Look past the nearest wings to the light on the water. |
@@ -70,7 +71,9 @@ In [Studio](../../studio/README.md), press **Ctrl+E** and choose **Long evening*
 
 Return to the same opening. Set **Spectacles** to **Occasional** and keep the camera fixed for a second viewing. At normal speed, look for The Passage near 00:57 and The Great Crow near 11:22. At 13:36, stay with the inlet. Only the moving camera visits the rock for The Last Bird. The Eclipse has [a different opening](../../studio/README.md#explore-the-fjord).
 
-To return to the ordinary flight, press **Ctrl+E** and choose **[Quiet](../../studio/scenes/README.md#quiet)**. Highlight **Treetops** and press **C** to compare the two views. Press **Enter**, then **Ctrl+T** and **Open paused**. It can take a few minutes for the player to retrace the flight. Where were the birds while the camera looked up through the spruce?
+From the repository root with ffprobe and mpv with Lua support, run `python3 -BS studies/fjord/trial/review_selections.py --quiet` for the [six short visits](trial/2026-12-29-dawn/README.md). Press **3**, **P** and **C** to compare Snowline, or try **6** for Daybreak.
+
+To return to the ordinary flight in Studio, press **Ctrl+E** and choose **[Quiet](../../studio/scenes/README.md#quiet)**. Highlight **Treetops** and press **C** to compare the two views. Press **Enter**, then **Ctrl+T** and **Open paused**. It can take a few minutes for the player to retrace the flight. Where were the birds while the camera looked up through the spruce?
 
 For a closer look at the spectacles, return to **Long evening** with **Occasional** selected. Press **Ctrl+T** and [find a spectacle](../../studio/README.md#find-a-spectacle) with **Ctrl+G**. Try **Include approach → The Passage**. Choose **Open paused** and press **Space**. With the moving camera, try The Last Bird and watch how long the inlet stays empty.
 

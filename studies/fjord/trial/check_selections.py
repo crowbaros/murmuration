@@ -182,7 +182,9 @@ def compare(folder, light, weather=False, last=False, passage=False, gallery=Non
         command.append(folder)
         scenes = folder / "scenes"
     else:
-        scenes = included_films(last=last, weather=weather, passage=passage)
+        scenes = included_films(
+            last=last, weather=weather, passage=passage, gallery=gallery
+        )
     _, selection = programme(
         light=light,
         weather=weather,
@@ -324,8 +326,7 @@ if __name__ == "__main__":
     group.add_argument("--last", action="store_true")
     group.add_argument("--passage", action="store_true")
     args = parser.parse_args()
-    if not args.folder and not (
-        args.light or args.weather or args.last or args.passage
-    ):
-        parser.error("Choose a recording folder or one of the included programmes")
-    compare(**vars(args))
+    try:
+        compare(**vars(args))
+    except ValueError as error:
+        parser.error(str(error))

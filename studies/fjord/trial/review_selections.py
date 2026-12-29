@@ -62,7 +62,9 @@ def launch(
         gallery=gallery,
         excerpts=excerpts,
     )
-    included = included_films(last=last, weather=weather, passage=passage)
+    included = included_films(
+        last=last, weather=weather, passage=passage, gallery=gallery
+    )
     folder = (folder or included).absolute()
     scenes = None
     if studio:

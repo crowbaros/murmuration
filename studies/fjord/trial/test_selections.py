@@ -57,12 +57,41 @@ class SelectionsTest(unittest.TestCase):
                 if key == "ridge":
                     first, second, *_ = shore.cuts
                     self.assertEqual(first.first + 12 * FPS, second.first)
-                with self.assertRaisesRegex(ValueError, "folder"):
-                    review_selections.launch(gallery=key)
+                if key != "quiet":
+                    with self.assertRaisesRegex(ValueError, "folder"):
+                        review_selections.launch(gallery=key)
                 with self.assertRaisesRegex(ValueError, "one comparison"):
                     programme(gallery=key, light=True)
         with self.assertRaisesRegex(ValueError, "collection"):
             programme(gallery="other")
+
+    def test_included_quiet_chapters_keep_the_original_flight_frame(self):
+        title, clips = programme(gallery="quiet", excerpts=True)
+        self.assertEqual(title, "Before dawn")
+        _, full = programme(gallery="quiet")
+        folder = Path(__file__).parent / "2026-12-29-dawn"
+        for film, clip in zip(full, clips, strict=True):
+            self.assertEqual(clip.name, film.name)
+            self.assertEqual((clip.seconds, clip.size), (6, (960, 540)))
+            self.assertEqual(len(clip.chapters), 6)
+            for source, cut in zip(film.cuts, clip.cuts, strict=True):
+                self.assertEqual(cut.opening, source.opening)
+                self.assertEqual(cut.picture, 90)
+                self.assertEqual(cut.first, source.first + 90)
+                cut.check_scene(folder / f"{cut.opening.name}.json")
+            if shutil.which("ffprobe"):
+                clip.check(folder / f"{clip.name}.mp4")
+        with patch.object(Film, "check"), patch("os.execvpe") as start:
+            review_selections.launch(gallery="quiet", studio=Path(sys.executable))
+        _, command, env = start.call_args.args
+        self.assertEqual(Path(command[-1]), folder / "Shore.mp4")
+        self.assertIn(f"--external-file={folder / 'Moving.mp4'}", command)
+        plan = json.loads(env["MURMURATION_EDIT"])
+        self.assertEqual((plan["length"], plan["count"]), (180, 6))
+        for view in plan["views"].values():
+            daybreak = view["cuts"][-1]
+            self.assertEqual(daybreak["first"] + daybreak["picture"], 35400)
+            self.assertEqual(Path(daybreak["scene"]).parent, folder)
 
     def test_both_cameras_share_six_returns_and_the_three_short_visits(self):
         shore, moving = after_rain()

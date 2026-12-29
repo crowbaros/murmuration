@@ -7,6 +7,7 @@ from pathlib import Path
 from long_visit import FPS, SIZE, probe_file, verify_timeline
 
 HERE = Path(__file__).resolve().parent
+DAWN = HERE / "2026-12-29-dawn"
 SAMPLES = HERE.parent / "native/evidence/flight/2026-12-28-softer"
 RETURNS = HERE.parent / "native/evidence/flight/2026-12-28-rain"
 DEPARTURE = HERE.parent / "native/evidence/flight/2026-12-28-guide"
@@ -177,17 +178,20 @@ GALLERIES = {
 
 def gallery_options(group):
     for key, (title, _) in GALLERIES.items():
+        help_text = f"{title} · six illustrated flights from Studio"
+        if key == "quiet":
+            help_text += ". Omit the folder for excerpts."
         group.add_argument(
             f"--{key}",
             dest="gallery",
             action="store_const",
             const=key,
-            help=f"{title} · six illustrated flights from Studio",
+            help=help_text,
         )
 
 
-def gallery_flights(openings):
-    """Match Studio's twelve-second clip for each illustration, including early turns."""
+def gallery_flights(openings, *, excerpts=False):
+    """Match Studio’s twelve-second clips or the middle six seconds of Quiet."""
     for camera in ("Shore", "Moving"):
         cuts = []
         for item in openings:
@@ -197,8 +201,13 @@ def gallery_flights(openings):
                 raise ValueError("Expected twelve seconds per illustration")
             # Both films carry the same chapter titles, but each scene has
             # its own illustrated mark, file name and camera.
+            if excerpts:
+                start += 3
             cuts.append(Cut(replace(view, title=item.title), round(start * FPS)))
-        yield Film(camera, tuple(cuts), 12)
+        if excerpts:
+            yield Film(camera, tuple(cuts), 6, (960, 540))
+        else:
+            yield Film(camera, tuple(cuts), 12)
 
 
 def after_rain(*, excerpts=False):
@@ -251,7 +260,9 @@ def passage_sound(*, excerpts=False):
         )
 
 
-def included_films(*, last, weather, passage=False):
+def included_films(*, last, weather, passage=False, gallery=None):
+    if gallery == "quiet":
+        return DAWN
     if passage:
         return PASSAGE
     if last:
@@ -274,9 +285,9 @@ def programme(
         if gallery not in GALLERIES:
             raise ValueError("Unknown Studio collection")
         title, items = GALLERIES[gallery]
-        if excerpts:
+        if excerpts and gallery != "quiet":
             raise ValueError(f"Choose a recording folder for {title}")
-        return title, gallery_flights(items)
+        return title, gallery_flights(items, excerpts=excerpts)
     if passage:
         return "The Passage", passage_sound(excerpts=excerpts)
     if last:
@@ -287,7 +298,7 @@ def programme(
         return "Light through the flock", lighting(excerpts=excerpts)
     if excerpts:
         raise ValueError(
-            "Choose a Ten flights folder or use --light, --weather, --last or --passage"
+            "Choose a Ten flights folder or use --quiet, --light, --weather, --last or --passage"
         )
     return "Ten flights", ten_flights()
 

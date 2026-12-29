@@ -8,7 +8,7 @@ A dark ribbon lifts off the far shore. It folds in on itself, turns silver at th
 
 Murmuration is a generative screensaver and standalone experience in development for Linux and Wayland. The first world is a northern fjord. It should be beautiful on a quiet evening when nothing impossible happens.
 
-**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs nine short films with views from shore. Try a turn above the water, then settle in for twenty minutes with the spectacles off.
+**[A first viewing of The Fjord](studies/fjord/REVIEW.md)** pairs ten short films with views from shore. Watch the flock cross the valley [before dawn](studies/fjord/trial/2026-12-29-dawn/README.md), then settle in for twenty minutes with the spectacles off.
 
 [Cross the high cloud](studies/fjord/trial/2026-12-28-ridge/Moving.mp4) and watch a low bank of birds lift out of the mist. [From shore](studies/fjord/trial/2026-12-28-ridge/Shore.mp4), look for a turn travelling through the flock in front of the waterfall. The lower picture shows the revision. [Open six moments](studies/fjord/trial/2026-12-28-ridge/README.md#six-moments) in either camera.
 
