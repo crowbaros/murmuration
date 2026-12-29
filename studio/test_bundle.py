@@ -1,8 +1,11 @@
-"""Check the Studio review folder without a GPU, desktop or Rust toolchain."""
+"""Check Studio review folders and releases without a GPU, desktop or Rust toolchain."""
 
+import ast
 import json
 import os
 import subprocess
+import sys
+import tarfile
 import tempfile
 import unittest
 from dataclasses import replace
@@ -10,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import bundle
-from openings import ARTWORK, PAIRS, SCENES
+from openings import ARTWORK, GALLERY, PAIRS, SCENES
 from render_openings import write_scene
 from scene import capture_text
 
@@ -49,6 +52,14 @@ INFO = {
     "paused_back_frames": 30,
     "paused_history_keys": True,
 }
+PLAYER_DOCUMENTS = (
+    "LICENSE",
+    "Fjord.json",
+    "Cargo.lock",
+    "THIRD-PARTY.txt",
+    "COPYRIGHT-library.html",
+    "pair.sha256",
+)
 
 
 class ReviewFolder(unittest.TestCase):
@@ -66,6 +77,10 @@ class ReviewFolder(unittest.TestCase):
         output.mkdir()
         (output / "Fjord.pack").write_bytes(b"example pack")
         (output / "fjord").write_bytes(b"checked player")
+        (output / "fjord").chmod(0o700)
+        (output / "edition.json").write_text('{"target":"x86_64-unknown-linux-gnu"}')
+        for name in PLAYER_DOCUMENTS:
+            (output / name).write_text(name)
 
     @staticmethod
     def opening(native, item, folder):
@@ -142,7 +157,7 @@ class ReviewFolder(unittest.TestCase):
             self.assemble(missing="awakening")
         self.assertFalse(self.out.exists())
 
-    def assemble(self, info=INFO, *, missing=None):
+    def assemble(self, info=INFO, *, missing=None, version=None):
         def answer(argv, **_):
             if argv[1] == "--studio-info":
                 return json.dumps(info).encode()
@@ -173,6 +188,8 @@ class ReviewFolder(unittest.TestCase):
             patch.object(bundle.subprocess, "check_output", side_effect=answer) as query,
             patch.object(bundle, "write_scene", self.opening),
         ):
+            if version is not None:
+                return bundle.release(*self.native, self.out, version)
             bundle.build(*self.native, self.out)
             query.assert_any_call(
                 [self.out / "player/fjord", "--studio-info"], stderr=subprocess.PIPE, timeout=5
@@ -186,6 +203,141 @@ class ReviewFolder(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.assemble()
         self.assertEqual(old.read_bytes(), b"original")
+
+    def check_runtime(self, folder):
+        # Check the Python 3.10 syntax and local imports without importing GTK.
+        for source in (folder / "murmuration-studio", *folder.glob("*.py")):
+            tree = ast.parse(source.read_bytes(), feature_version=(3, 10))
+            imports = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imports.update(alias.name for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    imports.add(node.module)
+            for name in imports:
+                local = bundle.HERE / f"{name}.py"
+                if local.is_file():
+                    self.assertEqual((folder / local.name).read_bytes(), local.read_bytes())
+
+    def test_release_is_reproducible_and_runs_after_moving_and_linking(self):
+        version = "1.0.0-rc.1"
+        name = f"murmuration-studio-{version}-x86_64-unknown-linux-gnu"
+        archive = self.assemble(version=version)
+        self.assertEqual(archive.name, name + ".tar.xz")
+        checksum = self.out / f"{archive.name}.sha256"
+        self.assertEqual(set(self.out.iterdir()), {archive, checksum})
+        subprocess.run(
+            ["sha256sum", "--check", "--strict", "--quiet", checksum.name],
+            cwd=self.out,
+            check=True,
+        )
+        self.out = self.root / "second build"
+        mask = os.umask(0o077)
+        try:
+            again = self.assemble(version=version)
+        finally:
+            os.umask(mask)
+        self.assertEqual(bundle.digest(archive), bundle.digest(again))
+        executables = {"murmuration-studio", "player/fjord", "check"}
+        with tarfile.open(archive) as tar:
+            for entry in tar:
+                path = Path(entry.name)
+                self.assertEqual(path.parts[0], name)
+                self.assertNotIn("..", path.parts)
+                self.assertTrue(entry.isdir() or entry.isfile())
+                self.assertEqual((entry.uid, entry.gid, entry.mtime), (0, 0, 0))
+                self.assertEqual((entry.uname, entry.gname), ("", ""))
+                execute = entry.isdir() or str(path.relative_to(name)) in executables
+                self.assertEqual(entry.mode, 0o755 if execute else 0o644)
+            tar.extractall(self.root, filter="data")
+        moved = (self.root / name).rename(self.root / "A fjord & its birds")
+        self.assertEqual((moved / "VERSION").read_text().strip(), version)
+        self.assertEqual(
+            (moved / bundle.DESKTOP).read_bytes(), (bundle.HERE / bundle.DESKTOP).read_bytes()
+        )
+        self.assertIn("Exec=murmuration-studio %f", (moved / bundle.DESKTOP).read_text())
+        for name in PLAYER_DOCUMENTS:
+            self.assertTrue((moved / "player" / name).is_file())
+        notes = (moved / "Read me.txt").read_text()
+        self.assertIn("./murmuration-studio scenes/march-moon.json", notes)
+        self.assertNotIn("./Studio", notes)
+        self.assertNotIn("local review", notes)
+        self.assertEqual(len(GALLERY), 36)
+        self.assertEqual(
+            {p.stem for p in (moved / "scenes").glob("*.json")}, {item.name for item in ARTWORK}
+        )
+        self.assertEqual(
+            {p.name for p in (moved / "studio/scenes").glob("*.jpg")},
+            {item.picture.name for item in ARTWORK},
+        )
+        self.assertFalse(list(moved.rglob("__pycache__")))
+        self.assertFalse(list(moved.rglob("test_*.py")))
+        self.check_runtime(moved / "studio")
+        subprocess.run([moved / "check"], cwd=self.root, check=True)
+        link = self.root / "murmuration-studio"
+        link.symlink_to(moved / link.name)
+        self.check_launcher(moved, link)
+        for item in (bundle.DESKTOP, "VERSION", "studio/scenes/last-light.jpg", "player/fjord"):
+            path = moved / item
+            original = path.read_bytes()
+            path.write_bytes(b"changed")
+            result = subprocess.run(
+                [moved / "check"], cwd=self.root, capture_output=True, check=False
+            )
+            self.assertNotEqual(result.returncode, 0, item)
+            path.write_bytes(original)
+        (moved / "player/fjord").chmod(0o644)
+        result = subprocess.run([moved / "check"], cwd=self.root, capture_output=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"player/fjord", result.stderr)
+
+    def test_invalid_or_failed_release_leaves_no_download(self):
+        for version in ("", "../1", "v1/next", "1\n", "1 2", "v" * 100):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "version"):
+                self.assemble(version=version)
+            self.assertFalse(self.out.exists())
+        with self.assertRaisesRegex(ValueError, "Awakening"):
+            self.assemble(version="1.0", missing="awakening")
+        self.assertFalse(self.out.exists())
+        with (
+            patch.object(tarfile, "open", side_effect=OSError("disk full")),
+            self.assertRaisesRegex(OSError, "disk full"),
+        ):
+            self.assemble(version="1.0")
+        self.assertFalse(self.out.exists())
+        self.out.mkdir()
+        with self.assertRaises(FileExistsError):
+            self.assemble(version="1.0")
+        self.assertTrue(self.out.is_dir())
+
+    def test_release_cli_checks_the_native_pair_before_running_it(self):
+        record, player, pack = self.native
+        player.write_text("#!/bin/sh\necho ran > ran-player\nexit 1\n")
+        pack.write_bytes(b"wrong pack")
+        # Let the real native staging script read this record. The mismatch
+        # must stop it before the first player or toolchain command.
+        pins = json.loads((bundle.NATIVE / "evidence/pair/2026-12-29-passage.json").read_bytes())
+        pins["Cargo.lock"] = bundle.digest(bundle.NATIVE / "Cargo.lock")
+        pins["fjord"] = bundle.digest(player)
+        record.write_text(json.dumps(pins))
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                bundle.HERE / "bundle.py",
+                "--release",
+                "1.0.0",
+                *self.native,
+                self.out,
+            ],
+            cwd=self.root,
+            capture_output=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"wrong digest for Fjord.pack", result.stderr)
+        self.assertFalse((self.root / "ran-player").exists())
+        self.assertFalse(self.out.exists())
 
     def test_failed_checks_leave_no_review_copy(self):
         with (
@@ -297,7 +449,9 @@ class ReviewFolder(unittest.TestCase):
         for item in ARTWORK:
             self.assertIn(f"scenes/{item.name}.json", paths)
             self.assertIn(f"studio/scenes/{item.picture.name}", paths)
+        self.check_launcher(moved, moved / "Studio")
 
+    def check_launcher(self, moved, launcher):
         # Stand in for the host's Python. Check the launcher's working
         # directory and argument boundaries without opening a window.
         runner = self.root / "python3"
@@ -307,7 +461,7 @@ class ReviewFolder(unittest.TestCase):
 
         def launch():
             return subprocess.run(
-                [moved / "Studio", scene],
+                [launcher, scene],
                 check=False,
                 cwd=self.root,
                 env={**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}"},
@@ -345,6 +499,15 @@ class ReviewFolder(unittest.TestCase):
             self.assertNotEqual(failure.returncode, 0)
             self.assertNotIn(scene, failure.stdout)
             path.write_bytes(data)
+        for name in ("check", "SHA256SUMS"):
+            path = moved / name
+            data = path.read_bytes()
+            with self.subTest(truncated=name):
+                try:
+                    path.write_bytes(data.splitlines(keepends=True)[0])
+                    self.assertNotEqual(launch().returncode, 0)
+                finally:
+                    path.write_bytes(data)
 
     def test_scene_must_replay_byte_for_byte_and_match_the_illustration(self):
         item = SCENES[0]

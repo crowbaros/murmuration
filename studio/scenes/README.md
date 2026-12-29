@@ -137,7 +137,7 @@ Open **Limit…** beside **Dim light**. Pick a scene under the picture and switc
 
 OpenAI GPT-6.3-astra in Codex made the current 83 illustrations from the uncompressed frames of the [native Vulkan player](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-29-passage.json) at revision `54322239e940d8877fbe687aef87d9e788ea006e`. Each uses the existing Fjord art, direction and time. In The Passage, the lowest birds now turn at different heights as the gap opens. Of the 83 JPEGs, 4 changed and 79 stayed byte for byte the same.
 
-The 24 Water and Ridge scenes in this edition use the flight identifier `c9614b151b76f589b50a7f7013873a96702b328bc0ebcdfed0ecdd8f6ab1f302`. Use the scene files that came with the player. Earlier files can require an earlier build.
+The player that rendered these illustrations used the flight identifier `c9614b151b76f589b50a7f7013873a96702b328bc0ebcdfed0ecdd8f6ab1f302` for the 24 Water and Ridge scenes. Studio bundles generate their JSON files with the included player. Its identifiers can change between builds. Use the scene files that came with the player.
 
 ### Earlier editions
 
