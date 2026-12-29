@@ -43,7 +43,7 @@ The [minute readings](minutes.csv) give elapsed time, energy and the highest rea
 
 The idle artwork was disabled for the series. We left the virtual desktop static before starting the player. During that baseline, mean GPU busy time was 0.00% on the integrated device and 0.016% on the discrete device. Linux reported CPU pressure (`some`) for 0.136% and 0.019% of the time respectively. The compositor, samplers, background services and occasional diagnostic queries still ran. Each machine has one shared baseline. Changes in the rest of the desktop count toward the difference.
 
-These were live Vulkan visits on CrowbarOS using Mesa RADV 26.2.8 and headless Sway 1.12 at scale 1 in SDR. The discrete driver emitted a Vulkan non-conformance warning. The player wrote timing, presentation and diagnostic logs. Separate short cold launches and the [earlier active-desktop 4K results](../2026-12-27-profiles/README.md) are outside the table.
+These were live Vulkan visits on CrowbarOS using Mesa RADV 26.2.8 and a headless Sway session at scale 1 in SDR. The Sway package version was not recorded in these traces.. The discrete driver emitted a Vulkan non-conformance warning. The player wrote timing, presentation and diagnostic logs. Separate short cold launches and the [earlier active-desktop 4K results](../2026-12-27-profiles/README.md) are outside the table.
 
 We ran the Void candidate directly with `watch --span --adaptive --idle --stats --moment 165840 --seed 9801`, a fresh weather checkpoint per visit and the moving camera. Each visit set its own cap and flock. “Off” added `--natural` to skip spectacles.
 
