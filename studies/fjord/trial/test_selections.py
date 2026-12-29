@@ -269,33 +269,49 @@ class SelectionsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "collection"):
             programme(gallery="other")
 
-    def test_included_quiet_chapters_keep_the_original_flight_frame(self):
-        title, clips = programme(gallery="quiet", excerpts=True)
-        self.assertEqual(title, "Before dawn")
-        _, full = programme(gallery="quiet")
-        folder = Path(__file__).parent / "2026-12-29-dawn"
+    def check_excerpts(self, key, name, duration, marks):
+        _, clips = programme(gallery=key, excerpts=True)
+        _, full = programme(gallery=key)
+        folder = Path(__file__).parent / name
+        middle = duration * FPS // 2
         for film, clip in zip(full, clips, strict=True):
             self.assertEqual(clip.name, film.name)
-            self.assertEqual((clip.seconds, clip.size), (6, (960, 540)))
-            self.assertEqual(len(clip.chapters), 6)
-            for source, cut in zip(film.cuts, clip.cuts, strict=True):
+            self.assertEqual((clip.seconds, clip.size), (duration, (960, 540)))
+            self.assertEqual(len(clip.chapters), len(marks))
+            for source, cut, mark in zip(film.cuts, clip.cuts, marks, strict=True):
                 self.assertEqual(cut.opening, source.opening)
-                self.assertEqual(cut.picture, 90)
-                self.assertEqual(cut.first, source.first + 90)
+                self.assertEqual(source.first + source.picture, mark)
+                self.assertEqual((cut.first, cut.picture), (mark - middle, middle))
+                self.assertGreaterEqual(cut.first, source.first)
+                self.assertLessEqual(
+                    cut.first + duration * FPS, source.first + film.seconds * FPS
+                )
                 cut.check_scene(folder / f"{cut.opening.name}.json")
             if shutil.which("ffprobe"):
                 clip.check(folder / f"{clip.name}.mp4")
         with patch.object(Film, "check"), patch("os.execvpe") as start:
-            review_selections.launch(gallery="quiet", studio=Path(sys.executable))
+            review_selections.launch(gallery=key, studio=Path(sys.executable))
         _, command, env = start.call_args.args
         self.assertEqual(Path(command[-1]), folder / "Shore.mp4")
         self.assertIn(f"--external-file={folder / 'Moving.mp4'}", command)
         plan = json.loads(env["MURMURATION_EDIT"])
-        self.assertEqual((plan["length"], plan["count"]), (180, 6))
+        self.assertEqual((plan["length"], plan["count"]), (duration * FPS, len(marks)))
         for view in plan["views"].values():
-            daybreak = view["cuts"][-1]
-            self.assertEqual(daybreak["first"] + daybreak["picture"], 35400)
-            self.assertEqual(Path(daybreak["scene"]).parent, folder)
+            for cut, mark in zip(view["cuts"], marks, strict=True):
+                self.assertEqual(cut["first"] + cut["picture"], mark)
+                self.assertEqual(Path(cut["scene"]).parent, folder)
+
+    def test_included_quiet_chapters_keep_the_original_flight_frame(self):
+        self.assertEqual(programme(gallery="quiet")[0], "Before dawn")
+        self.check_excerpts(
+            "quiet", "2026-12-29-dawn", 6, (5850, 11250, 16650, 23850, 29250, 35400)
+        )
+
+    def test_encounter_excerpts_open_at_the_same_frame_as_the_guide(self):
+        title, clips = programme(gallery="encounters", excerpts=True)
+        self.assertEqual(title, "Encounters")
+        self.assertTrue(all(cut.uncut is None for film in clips for cut in film.cuts))
+        self.check_excerpts("encounters", "2026-12-29-encounters", 8, (407, 625, 583))
 
     def test_both_cameras_share_six_returns_and_the_three_short_visits(self):
         shore, moving = after_rain()

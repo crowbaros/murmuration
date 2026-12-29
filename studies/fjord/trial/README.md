@@ -428,6 +428,8 @@ For the encoded film, use the [decoded comparison](#check-the-saved-mp4-against-
 
 ### Watch from the first frame
 
+Watch the [three Encounters](2026-12-29-encounters/README.md) without making a recording. Run `python3 -BS review_selections.py --encounters` from this directory. Press **2**, **P** for the whale and **C** to change cameras. The included films have eight seconds per shot.
+
 In **Openings**, watch a minute with the spectacles off. Press **5**, **C** and **Space** to climb into the cloud through the rain. Press **P** for the wingbeat in Squall. Try **4** for June morning. On shore, the first frame is already the illustration. Switch cameras to see the whole inlet.
 
 In **Seasons**, a bird slips between the winter cliffs. Press **3** to follow the spring waterfall. In **4**, wait for the bird on the ledge to leave. Compare the last two chapters to see the same headland in August and October. Each flight lasts 36 seconds.

@@ -156,7 +156,7 @@ if __name__ == "__main__":
         "folder", type=Path, nargs="?", help="Full recordings for one programme"
     )
     group = parser.add_mutually_exclusive_group()
-    gallery_options(group)
+    gallery_options(group, excerpts=True)
     group.add_argument(
         "--light",
         action="store_true",

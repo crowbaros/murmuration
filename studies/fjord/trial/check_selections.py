@@ -339,7 +339,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?")
     group = parser.add_mutually_exclusive_group()
-    gallery_options(group)
+    gallery_options(group, excerpts=True)
     group.add_argument("--light", action="store_true")
     group.add_argument("--weather", action="store_true")
     group.add_argument("--last", action="store_true")
