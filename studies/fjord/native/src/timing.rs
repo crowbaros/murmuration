@@ -120,6 +120,41 @@ pub fn single_deadline(previous: Instant, now: Instant, period: Duration) -> Ins
     }
 }
 
+// At 60 fps the 120 Hz window can already have its callback when the
+// 60 Hz window is still waiting. Keep drawing each as soon as it is ready.
+// If that splits a request, move the *next* pair towards the later callback.
+pub fn mixed_deadlines(
+    now: Instant,
+    period: Duration,
+    refresh: [Option<u32>; 2],
+    due: [Instant; 2],
+    ready: [bool; 2],
+) -> Option<[Instant; 2]> {
+    if period != Duration::from_secs_f64(1. / 60.) {
+        return None;
+    }
+    let (slow, fast) = match refresh {
+        [Some(60_000), Some(120_000)] => (0, 1),
+        [Some(120_000), Some(60_000)] => (1, 0),
+        _ => return None,
+    };
+    // Keep one phase even when a callback misses a whole slot. Starting
+    // each view from its last draw can leave them permanently out of step.
+    let epoch = due[0].min(due[1]);
+    if now < epoch {
+        return None;
+    }
+    let next = panel_deadline(epoch, now, period);
+    // Only move a future request for the very next slot. Spend at most
+    // half the 25% pacing allowance on the adjustment.
+    if ready[slow] && !ready[fast] && due[fast] == due[slow] + period && due[fast] == next {
+        return Some([next + (now - epoch).min(period / 8); 2]);
+    }
+    Some(std::array::from_fn(
+        |i| if ready[i] { next } else { due[i] },
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,5 +262,77 @@ mod tests {
         assert_eq!(due(1000), due(999));
         assert_eq!(due(1003), start + ms(1020));
         assert_eq!(due(400_004), start + ms(400_020));
+    }
+
+    #[test]
+    fn a_split_callback_moves_the_next_request_past_the_slow_refresh() {
+        let start = Instant::now();
+        let period = Duration::from_secs_f64(1. / 60.);
+        let due = start + period;
+        // Both requested a redraw. Only the 120 Hz window is ready.
+        let rates = [Some(60_000), Some(120_000)];
+        let split = mixed_deadlines(due, period, rates, [due; 2], [false, true]).unwrap();
+        assert_eq!(split, [due, due + period]);
+        let slow_callback = due + Duration::from_millis(2);
+        let mut next = mixed_deadlines(slow_callback, period, rates, split, [true, false]).unwrap();
+        // A stable phase offset should cost one split, not a split on
+        // every subsequent request.
+        assert_eq!(next, [slow_callback + period; 2]);
+        for slot in 1..=120 {
+            let now = slow_callback + period * slot;
+            next = mixed_deadlines(now, period, rates, next, [true; 2]).unwrap();
+            assert_eq!(next, [now + period; 2]);
+        }
+    }
+
+    #[test]
+    fn the_adjustment_is_bounded_and_does_not_wait_for_a_missing_view() {
+        let rates = [Some(120_000), Some(60_000)];
+        let period = Duration::from_secs_f64(1. / 60.);
+        let start = Instant::now();
+        let split = [start + period, start];
+        let later = start + period / 3;
+        let next = mixed_deadlines(later, period, rates, split, [false, true]).unwrap();
+        assert_eq!(next, [start + period + period / 8; 2]);
+        // A missing slow callback must not block the fast view. A late
+        // return must not move a request that is already due.
+        let mut due = split;
+        for slot in 1..=3 {
+            let now = start + period * slot;
+            due = mixed_deadlines(now, period, rates, due, [true, false]).unwrap();
+            assert_eq!(due, [now + period, start]);
+        }
+        let now = start + period * 4;
+        let due = mixed_deadlines(now, period, rates, due, [false, true]).unwrap();
+        assert_eq!(due, [now, now + period]);
+        let due = mixed_deadlines(now + period / 3, period, rates, due, [true, false]).unwrap();
+        assert_eq!(due, [now + period; 2]);
+    }
+
+    #[test]
+    fn other_modes_and_caps_keep_their_normal_schedule() {
+        let now = Instant::now();
+        let period = Duration::from_secs_f64(1. / 60.);
+        let split = [now, now + period];
+        let adjust = |p, rates| mixed_deadlines(now, p, rates, split, [true, false]);
+        for rates in [
+            [Some(60_000); 2],
+            [Some(120_000); 2],
+            [Some(59_940), Some(119_880)],
+            [Some(60_000), Some(144_000)],
+            [Some(60_000), None],
+            [None, Some(120_000)],
+        ] {
+            assert_eq!(adjust(period, rates), None);
+        }
+        for fps in [30., 90., 120.] {
+            assert_eq!(
+                adjust(
+                    Duration::from_secs_f64(1. / fps),
+                    [Some(60_000), Some(120_000)]
+                ),
+                None
+            );
+        }
     }
 }

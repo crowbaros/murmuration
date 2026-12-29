@@ -823,8 +823,22 @@ impl Player {
         self.layout()?;
         let mut images = Vec::new();
         let mut views = Vec::new();
-        for win in self.windows.iter_mut().filter(|win| win.visible()) {
-            win.period = panel_period(self.period, win.refresh());
+        // Use the same mode reading for the period and the pair decision.
+        // A stalled or newly configured surface keeps the usual schedule.
+        let mut refresh = [None; 2];
+        for (i, win) in self.windows.iter_mut().enumerate() {
+            if !win.visible() {
+                continue;
+            }
+            let rate = win.refresh();
+            win.period = panel_period(self.period, rate);
+            if let Some(slot) = refresh.get_mut(i)
+                && win.configured
+                && !win.occluded
+                && win.last.is_some_and(|last| begin - last < win.period * 3)
+            {
+                *slot = rate;
+            }
         }
         if let [a, b] = &mut self.windows[..]
             && a.visible()
@@ -846,6 +860,24 @@ impl Player {
                 win.period = win.period.max(limit);
             }
         }
+        // Keep the mixed-rate calculation after the adaptive limit. It moves
+        // only the next request and leaves each surface free to redraw now.
+        let pair = if let [a, b] = self.windows.as_slice()
+            && !self.options.mirror
+            && !self.flight.paused
+            && a.period == self.period
+            && b.period == self.period
+        {
+            crate::timing::mixed_deadlines(
+                begin,
+                self.period,
+                refresh,
+                [a.next, b.next],
+                [a.ready, b.ready],
+            )
+        } else {
+            None
+        };
         let acquire_begin = Instant::now();
         let (wall_size, portrait_area, redraw_wait) = {
             let Some(wall) = &self.wall else {
@@ -853,15 +885,17 @@ impl Player {
             };
             let single = self.windows.len() == 1;
             for (i, win) in self.windows.iter_mut().enumerate() {
-                if !std::mem::take(&mut win.ready) || !win.visible() {
-                    continue;
+                let ready = std::mem::take(&mut win.ready) && win.visible();
+                if let Some(next) = pair {
+                    win.next = next[i];
+                } else if ready {
+                    win.next = if single {
+                        single_deadline(win.next, begin, win.period)
+                    } else {
+                        panel_deadline(self.start, begin, win.period)
+                    };
                 }
-                win.next = if single {
-                    single_deadline(win.next, begin, win.period)
-                } else {
-                    panel_deadline(self.start, begin, win.period)
-                };
-                if let Some(image) = win.acquire(&self.renderer, &self.instance)? {
+                if ready && let Some(image) = win.acquire(&self.renderer, &self.instance)? {
                     images.push((wall.views[i], image));
                     views.push(wall.views[i]);
                 }
