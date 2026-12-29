@@ -1,6 +1,6 @@
 # The Fjord on a CrowbarOS desktop · 29 December 2026 UTC
 
-The installed release and a local Void candidate both started after two minutes idle and through **Start Screensaver** in a disposable CrowbarOS guest for [#33](https://github.com/crowbaros/murmuration/issues/33). Lock and suspend proceeded even with a frozen, killed or missing candidate.
+The installed release and a local pre-#49 Void working candidate both started after two minutes idle and through **Start Screensaver** in a disposable CrowbarOS guest for [#33](https://github.com/crowbaros/murmuration/issues/33). Lock and suspend proceeded even with a frozen, killed or missing candidate.
 
 **Visible return from deep sleep depended on the virtual display.** Bochs woke to the lock screen. The lab's default virtio display stayed inactive, including in a control with no player.
 
@@ -13,10 +13,10 @@ Fulcrum owned the virtual terminal. We used the image's shell, launcher and unlo
 | File | SHA-256 |
 | --- | --- |
 | [Base release](https://github.com/crowbaros/murmuration/releases/tag/fjord-void-2026.12.21) player | `af59779523bc6ae95caa9c6686ced8d9e59feb2b55b7d9cd04397391c4d49014` |
-| Local Void candidate player | `046ff7d3c196a97ac405f6a69616b2b12d6328548666154ffcf1bdcbc2e3de83` |
+| Local pre-#49 Void working candidate player | `046ff7d3c196a97ac405f6a69616b2b12d6328548666154ffcf1bdcbc2e3de83` |
 | Common `Fjord.pack` | `7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a` |
 
-The release's `edition.json` identified revision `4352f7bb6284104edd6aba74585cd8bda9f17abf`. After testing it, we substituted the candidate executable and its [`pair.sha256`](https://github.com/crowbaros/crowbaros/blob/e752a30bce15cbbe08bbf9fc689c37b58d5ef9f8/base/launcher/README.md#the-installed-pair) inside the guest copy, verified both hashes and checked the launcher's installed status. The pack stayed the same. The candidate is identified by its binary hash. Release packaging and upgrades remain separate checks.
+The candidate has no recorded source revision and differs from the verified [v1 Void record](../../pair/2026-12-29-v1-void.json), whose player digest is `d616f442…`. v1 lifecycle behavior in CrowbarOS was not tested here. The release's `edition.json` identified revision `4352f7bb6284104edd6aba74585cd8bda9f17abf`. After testing it, we substituted the candidate executable and its [`pair.sha256`](https://github.com/crowbaros/crowbaros/blob/e752a30bce15cbbe08bbf9fc689c37b58d5ef9f8/base/launcher/README.md#the-installed-pair) inside the guest copy, verified both hashes and checked the launcher's installed status. The pack stayed the same. The candidate is identified by its binary hash. Release packaging and upgrades remain separate checks.
 
 ## Starting and dismissing
 
