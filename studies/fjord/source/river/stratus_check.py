@@ -127,6 +127,45 @@ def grazing_shadows(binary, pack):
             assert band < 2.5 and contrast > 4, (second, view)
 
 
+def mountain_fade(binary, pack):
+    # Include an arrival as well as a departure. Average small patches to
+    # avoid counting a moving wing as a change to the entire cloud layer.
+    for start in (1111.7, 5976.4, 28518.85, 30960.45):
+        frames = 34
+        data = subprocess.check_output(
+            [
+                binary,
+                "record",
+                "--pack",
+                pack,
+                "--moment",
+                str(start),
+                "--size",
+                "1280x720",
+                "--fps",
+                "60",
+                "--frames",
+                str(frames),
+                "--flock",
+                "0",
+            ],
+            timeout=90,
+        )
+        rgba = np.frombuffer(data, "u1").reshape(frames, 18, 40, 32, 40, 4)
+        patches = rgba[..., :3].mean(axis=(2, 4), dtype=np.float32)
+        steps = np.diff(patches, axis=0)
+        # Remove steady camera motion using the adjacent two steps.
+        change = np.abs(steps[1:-1] - (steps[:-2] + steps[2:]) / 2)
+        area = (change.max(axis=3) >= 2).mean(axis=(1, 2)).max()
+        print(
+            start,
+            "largest jump and affected fraction",
+            round(float(change.max()), 3),
+            area,
+        )
+        assert area < 0.01, (start, area)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary")
@@ -166,6 +205,7 @@ def main():
 
     check(record)
     grazing_shadows(args.binary, args.pack)
+    mountain_fade(args.binary, args.pack)
 
 
 if __name__ == "__main__":
