@@ -39,7 +39,9 @@ Deliver one complete offline world first. The Fjord has moving air, cloud and fo
 
 Show the same world in standalone Studio and through the CrowbarOS adapter. Verify native composition across wide and mixed displays. Demonstrate dismissal, lock, crash, display sleep and return from an absence. Run a twenty-minute viewing with ordinary event pacing and another with all spectacles disabled. Review quiet stretches as closely as the reveals.
 
-**Exit** — Publish observed limits and review playback on real hardware, including integrated/lower-power GPUs, battery vs. AC power ceilings, quiet-desktop baselines, physical multi-display joins and mixed HDR/SDR where supported. Accept The Fjord before adding another world. Coordinate shipping the tested pair with CrowbarOS in its own pull request.
+**Visual review accepted · 29 December 2026.** The owner accepted The Fjord for Phase III after [the twenty-minute viewings](studies/fjord/REVIEW.md#phase-iii-visual-review). The reference includes both the moving camera and the fixed view from shore, with the ordinary spectacle schedule and with all spectacles off. No further visual corrections or accepted limitations were reported.
+
+**Release checks** — Publish observed limits and review playback on real hardware, including integrated/lower-power GPUs, battery vs. AC power ceilings, quiet-desktop baselines, physical multi-display joins and mixed HDR/SDR where supported. Coordinate shipping the tested pair with CrowbarOS in its own pull request.
 
 ## After The Fjord
 
