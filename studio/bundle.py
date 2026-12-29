@@ -40,6 +40,26 @@ base=$(dirname -- "$self")
     echo "Duplicate Studio checksum path" >&2
     exit 1
   fi
+  inventory=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
+    awk '
+      {{
+        hash = $1
+        path = $0
+        sub(/^[^[:space:]]+[[:space:]]+/, "", path)
+        sub(/^\\*/, "", path)
+        sub(/\r$/, "", path)
+        if (length(hash) != 64 || hash !~ /^[0-9a-fA-F]+$/ || path == "") bad = 1
+        print path
+      }}
+      END {{ if (bad) exit 2 }}
+    ' | LC_ALL=C sort | sha256sum | awk '{{print $1}}') || {{
+    echo "Malformed Studio checksum list" >&2
+    exit 1
+  }}
+  if [ "$inventory" != "{inventory}" ]; then
+    echo "Unexpected Studio checksum inventory" >&2
+    exit 1
+  fi
   sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
     sha256sum --check --strict --quiet
   for file in {launcher} check player/fjord; do
@@ -398,7 +418,10 @@ def finish(output, version):
     # Both entry points verify the other, even if one was cut short.
     files = [path for path in output.rglob("*") if path.is_file()]
     files.extend((output / launcher, output / "check"))
-    verify = CHECK.format(launcher=launcher, count=len(files))
+    inventory = hashlib.sha256(
+        "".join(f"{path.relative_to(output).as_posix()}\n" for path in sorted(files)).encode()
+    ).hexdigest()
+    verify = CHECK.format(launcher=launcher, count=len(files), inventory=inventory)
     for name, script in ((launcher, verify + START), ("check", verify)):
         (output / name).write_text(script)
         (output / name).chmod(0o700)

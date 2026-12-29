@@ -541,6 +541,22 @@ class ReviewFolder(unittest.TestCase):
                 self.assertNotEqual(launch().returncode, 0)
             finally:
                 sums.write_text(data)
+        with self.subTest(duplicate_checksum_with_binary_marker=True):
+            lines = data.splitlines(keepends=True)
+            try:
+                lines[0] = lines[1].replace("  ", " *", 1)
+                sums.write_text("".join(lines))
+                self.assertNotEqual(launch().returncode, 0)
+            finally:
+                sums.write_text(data)
+        with self.subTest(duplicate_checksum_with_dot_slash=True):
+            lines = data.splitlines(keepends=True)
+            try:
+                lines[0] = lines[1].replace("  ", "  ./", 1)
+                sums.write_text("".join(lines))
+                self.assertNotEqual(launch().returncode, 0)
+            finally:
+                sums.write_text(data)
 
     def test_scene_must_replay_byte_for_byte_and_match_the_illustration(self):
         item = SCENES[0]
