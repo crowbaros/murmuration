@@ -44,6 +44,13 @@ class FilmTiming(unittest.TestCase):
         self.assertTrue(measured.pressure)
         self.assertEqual(launch(ordinary), launch(measured))
 
+    def test_diagnostics_are_opt_in_and_leave_the_opening_unchanged(self):
+        ordinary = self.visit("--take", "open", "--pressure")
+        traced = self.visit("--take", "open", "--pressure", "--diagnostics")
+        self.assertFalse(ordinary.diagnostics)
+        self.assertTrue(traced.diagnostics)
+        self.assertEqual(launch(ordinary), launch(traced))
+
     def test_pressure_uses_the_some_total_for_each_resource(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -253,6 +260,7 @@ class InletReport(unittest.TestCase):
                     report(self.root / "bad-pressure", [self.visit])
 
     def test_raw_files_reproduce_the_visit_without_desktop_logs(self):
+        (self.visit / "diagnostics.csv").write_text("private path")
         output = self.root / "first"
         report(output, [self.visit], archive=True)
         (panel,) = rows(output / "live.csv")
@@ -291,6 +299,23 @@ class InletReport(unittest.TestCase):
         report(again, [self.root / "raw/eco"], archive=True)
         for file in output.iterdir():
             self.assertEqual(file.read_bytes(), (again / file.name).read_bytes())
+
+    def test_only_an_explicit_trace_is_archived_and_can_be_rebuilt(self):
+        self.data["has_diagnostics"] = True
+        (self.visit / "summary.json").write_text(json.dumps(self.data))
+        trace = self.visit / "diagnostics.csv"
+        trace.write_text("submission,steering_ms,steering_steps\n1,1.2,1\n")
+        report(self.root / "first", [self.visit], archive=True)
+        with tarfile.open(self.root / "first/readings.tar.xz") as archive:
+            archive.extractall(self.root / "raw", filter="data")
+        self.assertEqual(
+            (self.root / "raw/eco/diagnostics.csv").read_bytes(), trace.read_bytes()
+        )
+        report(self.root / "again", [self.root / "raw/eco"], archive=True)
+        self.assertEqual(
+            (self.root / "first/readings.tar.xz").read_bytes(),
+            (self.root / "again/readings.tar.xz").read_bytes(),
+        )
 
     def test_motion_uses_the_world_times_of_the_pictures_actually_shown(self):
         # Frame three was discarded. The next visible bird advances 55 ms

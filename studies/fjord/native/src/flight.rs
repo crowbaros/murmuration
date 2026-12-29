@@ -24,6 +24,8 @@ pub struct Flight {
     framing: Option<crate::framing::Framing>,
     pub crop: crate::crop::Crop,
     bank: Option<crate::live::Bank>,
+    /// Elapsed time and fixed steps for the most recent steering exposure.
+    pub steering_timing: Option<(Duration, u64)>,
     arrival: Option<crate::world::Arrival>,
     steps: Option<steps::Steps>,
     rewind: Option<rewind::Rewind>,
@@ -132,6 +134,7 @@ impl Flight {
             framing: options.framing,
             crop: crate::crop::Crop::default(),
             bank: crate::live::Bank::new(options.flock, flock_seed, options.task == Task::Watch)?,
+            steering_timing: options.diagnostics.as_ref().map(|_| Default::default()),
             start: Instant::now(),
             paused: options.paused,
             weather: match options.weather {
@@ -311,7 +314,9 @@ impl Flight {
         if let Some(bank) = &mut self.bank {
             let world = self.cycle.as_ref().unwrap_or(world);
             let origin = bank.origin();
-            bank.expose(&mut scene, world, self.weather, self.paused)?;
+            let start = self.steering_timing.map(|_| Instant::now());
+            let steps = bank.expose(&mut scene, world, self.weather, self.paused)?;
+            self.steering_timing = start.map(|start| (start.elapsed(), steps));
             if self.mark_origin.is_some() {
                 if origin != bank.origin()
                     || !self.paused
@@ -460,6 +465,32 @@ fn automatic_clock(now: f64, gentle: bool) -> f64 {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn steering_diagnostics_count_only_steps_taken_for_this_picture() {
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let mut options = Options::try_parse_from([
+            "fjord",
+            "watch",
+            "--flock",
+            "64",
+            "--natural",
+            "--moment",
+            "165900",
+        ])
+        .unwrap();
+        let mut control = Flight::new(&options, &world, 8192).unwrap();
+        options.diagnostics = Some("trace.csv".into());
+        let mut traced = Flight::new(&options, &world, 8192).unwrap();
+        for (tick, steps) in [(0, 1), (0, 0), (1, 1), (4, 3), (64, 8), (64, 0)] {
+            let shot = control.picture([1920, 1080], f64::from(tick) / 60.);
+            control.scene(&world, &shot).unwrap();
+            traced.scene(&world, &shot).unwrap();
+            assert!(control.steering_timing.is_none());
+            assert_eq!(traced.steering_timing.unwrap().1, steps);
+            assert_eq!(control.instances(), traced.instances());
+        }
+    }
 
     #[test]
     fn idle_openings_over_the_outer_coast_get_one_passing_flock() {

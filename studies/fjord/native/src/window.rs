@@ -1077,6 +1077,7 @@ impl Player {
         self.present(images, &picture, detail, plan.paths)?;
         let present = present_begin.elapsed();
         if self.diagnostics.is_some() {
+            let (steering, steering_steps) = self.flight.steering_timing.unwrap_or_default();
             let row = Diagnostic {
                 submission,
                 world_s: picture.time,
@@ -1086,6 +1087,8 @@ impl Player {
                 acquire,
                 poll,
                 scene: scene_time,
+                steering,
+                steering_steps,
                 plan: plan_time,
                 encode,
                 blit,

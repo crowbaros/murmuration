@@ -35,20 +35,23 @@ impl Bank {
     /// the live clock's tolerance for a duplicate redraw. Interpolate the
     /// later exposure from its own time on the same pair of steering ticks.
     /// Leave the fraction in place for a seek or camera reanchor.
+    /// Return the steps actually performed, including the first look-ahead.
     pub fn expose(
         &mut self,
         scene: &mut Scene,
         world: &World,
         weather: Option<WeatherSample>,
         paused: bool,
-    ) -> Result<()> {
+    ) -> Result<u64> {
         if (paused || !self.watch)
             && let Some(origin) = self.origin
             && (scene.air_time - origin) * f64::from(HZ) > self.tick() as f64 + self.fraction
         {
             self.fraction = 0.;
         }
-        self.append(scene, world, weather)
+        let before = self.flock.tick();
+        self.append(scene, world, weather)?;
+        Ok(self.flock.tick() - before)
     }
 
     pub fn restore(&mut self, pose: Pose) {
