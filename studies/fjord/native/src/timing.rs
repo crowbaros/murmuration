@@ -145,7 +145,7 @@ pub fn mixed_deadlines(
     // the launch phase while the other still carries the paired phase. If
     // their deadlines are not congruent, let both callers fall back to the
     // launch clock rather than perpetuating split submissions.
-    if due[0].max(due[1]).duration_since(epoch).as_nanos() % period.as_nanos() != 0 {
+    if !due[0].max(due[1]).duration_since(epoch).as_nanos().is_multiple_of(period.as_nanos()) {
         return None;
     }
     if now < epoch {
