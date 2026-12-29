@@ -417,7 +417,9 @@ fn mountains(
 ) {
     let [x, y, z, falls] = frame.get("uFalls");
     let summit = frame.get::<4>("uSummit")[3] > 0.;
-    if summit || falls > 0. {
+    // Mountain colour, cloud depth and flock occlusion all lose the
+    // ridge at zero altitude blend. The cloud can still cover the inlet.
+    if falls > 0. || (summit && frame.get::<4>("uThermal")[2] > 0.) {
         let mut peaks = Pass::new("uPeaks", buffer, true, 1, false);
         if falls > 0. {
             let mut rock = sky.clone();
@@ -425,17 +427,18 @@ fn mountains(
             peaks.add("bank", "cliff", Mode::Solid, rock.clone());
             peaks.add("pines", "groves", Mode::Solid, rock);
             peaks.add("torrent", "torrent", Mode::Torrent, sky.clone());
-            passes.push(peaks);
         } else {
             peaks.add("divide", "divide", Mode::Solid, sky.clone());
-            passes.push(peaks);
-            let extent = high_cloud(buffer, unscaled);
-            let mut valley = Pass::new("uShelf", extent, false, 1, false);
-            let mut cloud = sky.clone();
-            cloud.set("uPixels", &extent.map(|v| v as f32));
-            valley.add("stratus", "screen", Mode::Screen, cloud);
-            passes.push(valley);
         }
+        passes.push(peaks);
+    }
+    if summit && falls <= 0. {
+        let extent = high_cloud(buffer, unscaled);
+        let mut valley = Pass::new("uShelf", extent, false, 1, false);
+        let mut cloud = sky.clone();
+        cloud.set("uPixels", &extent.map(|v| v as f32));
+        valley.add("stratus", "screen", Mode::Screen, cloud);
+        passes.push(valley);
     }
 }
 
@@ -738,6 +741,26 @@ mod tests {
             ]
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn the_cloud_outlasts_the_mountain_during_descent() {
+        let mut scene = study_flock(json!(0));
+        for (summit, altitude, falls, peaks, shelf) in [
+            (0., 0., 0., false, false),
+            (0.5, 0., 0., false, true),
+            (0.5, 1e-7, 0., true, true),
+            (1., 1., 0., true, true),
+            (0., 0., 1e-7, true, false),
+        ] {
+            scene.common["uSummit"] = json!([0, 0, 47, summit]);
+            scene.common["uThermal"] = json!([0, 0, altitude, 112]);
+            scene.common["uFalls"] = json!([0, 0, 0, falls]);
+            let plan = Plan::new(&scene, &[], 4, 8192).unwrap();
+            let draws = |name| plan.passes.iter().any(|pass| pass.name == name);
+            assert_eq!(draws("uPeaks"), peaks, "at {summit}/{altitude}/{falls}");
+            assert_eq!(draws("uShelf"), shelf, "at {summit}/{altitude}/{falls}");
+        }
     }
 
     #[test]

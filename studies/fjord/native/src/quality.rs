@@ -283,7 +283,8 @@ mod tests {
             let mut scene: Scene = serde_json::from_value(json!({
                 "common": {
                     "uPixels": [w, h], "uFilm": [0, 0, w, h], "uBuffer": [w, h],
-                    "uMirrorPixels": [w, h], "uSummit": [0, 0, 0, 1]
+                    "uMirrorPixels": [w, h], "uSummit": [0, 0, 0, 1],
+                    "uThermal": [0, 0, 1, 112]
                 },
                 "cast": [], "flocks": [], "framed": false
             }))

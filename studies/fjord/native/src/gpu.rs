@@ -458,6 +458,7 @@ mod tests {
                         "uBuffer": [1920, 1080], "uMirrorPixels": [640, 360],
                         "uFocus": [0, strait], "uStrait": [0, 0, 0, strait],
                         "uFalls": [0, 0, 0, strait], "uSummit": [0, 0, 0, 1],
+                        "uThermal": [0, 0, 1, 112],
                         "uBrush": [0.1, 1, 0, 0], "uShallows": [1, 0, 0, 0]
                     }),
                     flocks: vec![
