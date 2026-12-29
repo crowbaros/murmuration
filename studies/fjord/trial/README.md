@@ -123,6 +123,8 @@ Change `--layout` to `pair` for two virtual 4K outputs. For a separate visual ch
 
 On Linux with [pressure stall information](https://docs.kernel.org/accounting/psi.html), add `--pressure` to either visit. Once a second, `process.csv` records how long at least one task anywhere on the system waited for CPU, memory or I/O. The three `*_some_us` counters start at zero at the first reading. In `resources.csv`, the corresponding percentages use the elapsed sample time after the lead-in. Waits can overlap. The [earlier repeat](2026-12-20-load/README.md) measured the whole command including startup and shutdown. Neither measure identifies which task waited or caused a pause.
 
+Add `--diagnostics` to both visits for the player's per-submission phase timings in `diagnostics.csv`. Match by `submission`, since GPU results can arrive out of order. The `--archive` option in `inlet_report.py` retains this table for traced visits. Keep the log destination the same throughout a comparison.
+
 If a stall interrupts the one-second process or power readings, keep that visit separate and rerun the pair. Use `--timing-only --archive` on the interrupted visit to preserve its frame times, hitches and original readings without estimating resource use. This still requires complete presentation feedback for the measured window. The ordinary report rejects late samples.
 
 The filmed flights have no saved weather clock. Their `weather_steps` field is empty. Omit `--take` for the usual visit with a fresh persistent clock and a minute of warmup. Its measured stretch starts at the same world time as `evening`, with a flock that has already been flying for a minute.

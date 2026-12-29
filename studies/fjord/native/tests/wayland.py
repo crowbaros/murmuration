@@ -207,13 +207,18 @@ def check_diagnostics(path, frames):
     assert float(by_id["1"]["callback_ms"]) == 0
     assert all(float(row["callback_ms"]) >= 0 for row in rows)
     assert by_id.keys() == {frame["submission"] for frame in frames}
+    # These visits start a live steering bank, including its look-ahead step.
+    assert int(by_id["1"]["steering_steps"]) == 1
     for frame in frames:
         row = by_id[frame["submission"]]
         assert row["world_s"] == frame["world_s"]
         assert row["detail"] == frame["detail"]
         assert row["gpu_ms"] == "nan" or float(row["gpu_ms"]) >= 0
+        assert 0 <= float(row["steering_ms"]) <= float(row["scene_ms"])
+        assert 0 <= int(row["steering_steps"]) <= 8
         if row["views"] == "0":
             assert row["paths"] == row["draws"] == "0" and row["gpu_ms"] == "nan"
+            assert row["steering_steps"] == "0" and float(row["steering_ms"]) == 0
 
 
 def exercise(binary, pack, dest, env, desktop_only=False):

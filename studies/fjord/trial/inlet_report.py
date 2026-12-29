@@ -56,6 +56,7 @@ def describe(folder):
             )
         },
         "modes": [p["mode"] for p in result["panels"]],
+        **({"has_diagnostics": True} if result.get("has_diagnostics") else {}),
         "has_sensors": "sensors" in result,
         "baseline_samples": result.get("ambient", {}).get("samples"),
         "decode_ms": float(re.search(r"decoded_ms=([\d.]+)", log)[1]),
@@ -279,6 +280,8 @@ def store(archive, folder, meta):
     add("visit.json", (json.dumps(meta, indent=2, allow_nan=False) + "\n").encode())
     for name in TABLES + (SENSORS if meta["has_sensors"] else ()):
         add(name, (folder / name).read_bytes())
+    if meta.get("has_diagnostics"):
+        add("diagnostics.csv", (folder / "diagnostics.csv").read_bytes())
 
 
 def table(path, records, fields=None):

@@ -90,6 +90,9 @@ pub struct Diagnostic {
     pub acquire: Duration,
     pub poll: Duration,
     pub scene: Duration,
+    /// Time spent preparing the steering bank, already included in `scene`.
+    pub steering: Duration,
+    pub steering_steps: u64,
     pub plan: Duration,
     pub encode: Duration,
     pub blit: Duration,
@@ -115,7 +118,7 @@ impl<W: Write> Diagnostics<W> {
         let mut file = BufWriter::new(writer);
         writeln!(
             file,
-            "submission,world_s,elapsed_ms,callback_ms,redraw_wait_ms,acquire_ms,poll_ms,scene_ms,plan_ms,encode_ms,blit_ms,submit_ms,present_ms,gpu_ms,paths,draws,views,detail"
+            "submission,world_s,elapsed_ms,callback_ms,redraw_wait_ms,acquire_ms,poll_ms,scene_ms,plan_ms,encode_ms,blit_ms,submit_ms,present_ms,gpu_ms,paths,draws,views,detail,steering_ms,steering_steps"
         )?;
         Ok(Self(file))
     }
@@ -126,7 +129,7 @@ impl<W: Write> Diagnostics<W> {
             .map_or_else(|| "nan".to_owned(), |value| format!("{value:.5}"));
         writeln!(
             self.0,
-            "{},{},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{},{},{},{},{}",
+            "{},{},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{},{},{},{},{},{:.5},{}",
             sample.submission,
             sample.world_s,
             sample.elapsed.as_secs_f64() * 1000.,
@@ -144,7 +147,9 @@ impl<W: Write> Diagnostics<W> {
             sample.paths,
             sample.draws,
             sample.views,
-            sample.detail
+            sample.detail,
+            sample.steering.as_secs_f64() * 1000.,
+            sample.steering_steps
         )?;
         if sample.submission.is_multiple_of(60) {
             self.flush()?;
@@ -354,6 +359,8 @@ mod tests {
                 acquire: Duration::from_micros(20),
                 poll: Duration::from_micros(21),
                 scene: Duration::from_micros(100),
+                steering: Duration::from_micros(63),
+                steering_steps: 2,
                 plan: Duration::from_micros(200),
                 encode: Duration::from_micros(300),
                 blit: Duration::from_micros(30),
@@ -375,6 +382,8 @@ mod tests {
                 acquire: Duration::from_micros(21),
                 poll: Duration::from_micros(22),
                 scene: Duration::from_micros(110),
+                steering: Duration::ZERO,
+                steering_steps: 0,
                 plan: Duration::from_micros(210),
                 encode: Duration::from_micros(310),
                 blit: Duration::from_micros(31),
@@ -392,9 +401,9 @@ mod tests {
         let lines: Vec<_> = text.lines().collect();
         assert_eq!(
             lines[0],
-            "submission,world_s,elapsed_ms,callback_ms,redraw_wait_ms,acquire_ms,poll_ms,scene_ms,plan_ms,encode_ms,blit_ms,submit_ms,present_ms,gpu_ms,paths,draws,views,detail"
+            "submission,world_s,elapsed_ms,callback_ms,redraw_wait_ms,acquire_ms,poll_ms,scene_ms,plan_ms,encode_ms,blit_ms,submit_ms,present_ms,gpu_ms,paths,draws,views,detail,steering_ms,steering_steps"
         );
-        assert!(lines[1].contains(",nan,11,12,1,Full"));
-        assert!(lines[2].contains(",8.25000,13,14,2,Medium"));
+        assert!(lines[1].ends_with(",nan,11,12,1,Full,0.06300,2"));
+        assert!(lines[2].ends_with(",8.25000,13,14,2,Medium,0.00000,0"));
     }
 }

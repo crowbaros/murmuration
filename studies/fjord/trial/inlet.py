@@ -99,6 +99,8 @@ def visit(args, env, runtime, modes):
         "--feedback",
         feedback,
     ]
+    if args.diagnostics:
+        cmd.extend(["--diagnostics", folder / "diagnostics.csv"])
     if args.sensors:
         baseline(folder, args.baseline)
     requests = {i: [] for i in range(args.warmup + args.seconds)}
@@ -205,6 +207,7 @@ def visit(args, env, runtime, modes):
         "weather_steps": weather_steps,
         "captures_s": captures,
         "panels": panels,
+        **({"has_diagnostics": True} if args.diagnostics else {}),
         **(live_sensors(folder, args.warmup, args.seconds) if args.sensors else {}),
     }
 
@@ -239,6 +242,11 @@ def options(argv=None):
         action="store_true",
         help="Sample Linux CPU, memory and I/O pressure",
     )
+    parser.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help="Keep per-submission CPU and GPU timings in diagnostics.csv",
+    )
     args = parser.parse_args(argv)
     if args.take:
         if args.natural or any(
@@ -266,8 +274,7 @@ def options(argv=None):
     return args
 
 
-def main():
-    args = options()
+def run(args):
     args.output.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -287,4 +294,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run(options())
