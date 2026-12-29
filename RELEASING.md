@@ -59,9 +59,9 @@ Stop on any discrepancy. Review [asset rights](ASSETS.md), the [MIT licence](LIC
 
 ## Tag and publish future releases
 
-The v1.0.0 release is already published. Do not rerun these tagging steps for it. For a future version, continue only after approval to tag and publish.
+The VERSION release is already published. Do not rerun these tagging steps for it. For a future version, set VERSION to the new release number and continue only after approval to tag and publish.
 
-1. Fetch `origin/main` again and recheck the selected commit. Confirm `v1.0.0` is unused locally and on the remote. Create the annotated tag with `git tag -a v1.0.0 "$REV" -m "Murmuration v1.0.0 · The Fjord"`. Check `git rev-parse 'v1.0.0^{commit}'` against `REV`, then push just `refs/tags/v1.0.0` to `origin`. Never move an existing release tag.
-2. On [GitHub Releases](https://github.com/crowbaros/murmuration/releases), select that tag and title the draft **Murmuration v1.0.0 · The Fjord**. List the targets, host requirements, source revisions and both archive SHA-256 values. Link to the tagged copies of the rights, credits, [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) and [hardware record](PERFORMANCE.md#phase-iii-hardware-record).
+1. Fetch `origin/main` again and recheck the selected commit. Confirm `VERSION` is unused locally and on the remote. Create the annotated tag with `git tag -a VERSION "$REV" -m "Murmuration VERSION · The Fjord"`. Check `git rev-parse 'VERSION^{commit}'` against `REV`, then push just `refs/tags/VERSION` to `origin`. Never move an existing release tag.
+2. On [GitHub Releases](https://github.com/crowbaros/murmuration/releases), select that tag and title the draft **Murmuration VERSION · The Fjord**. List the targets, host requirements, source revisions and both archive SHA-256 values. Link to the tagged copies of the rights, credits, [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) and [hardware record](PERFORMANCE.md#phase-iii-hardware-record).
 3. Attach `SHA256SUMS` and every file it lists. Download the draft assets into an empty directory, compare the manifest with the approved copy and run `sha256sum --check --strict SHA256SUMS` there. Publish only after verification. Repeat the check on the published downloads.
 4. Hand the versioned Void download URL, archive SHA-256 and verified file inventory to [CrowbarOS Base](ARCHITECTURE.md#desktop-idle-session-v1). Update its pins and test the installed image in a separate CrowbarOS pull request.
