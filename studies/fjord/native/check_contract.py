@@ -14,12 +14,18 @@ import stage
 
 
 def check_guide(guide, info, manifest):
-    # The player gets these names from its CLI parser. Match whole options so
-    # documenting --snapshot-mark cannot accidentally cover --snapshot.
-    flags = set(re.findall(r"(?<![\w-])--[\w-]+", guide))
-    missing = sorted(set(info["options"]) - flags)
-    if missing:
-        raise ValueError(f"Document the player options in native/README.md: {missing}")
+    marker = "## Player option index"
+    if marker not in guide:
+        raise ValueError("Add the Player option index to native/README.md")
+    section = guide.split(marker, 1)[1].split("\n## ", 1)[0]
+    documented_options = set(re.findall(r"`(--[\w-]+)`", section))
+    expected_options = set(info["options"])
+    if documented_options != expected_options:
+        raise ValueError(
+            "Update the Player option index: "
+            f"undocumented {sorted(expected_options - documented_options)}, "
+            f"obsolete {sorted(documented_options - expected_options)}"
+        )
 
     rows = dict(re.findall(r"^\| *`([^`\n]+)` *\|([^|\n]+)\| *$", guide, re.MULTILINE))
 

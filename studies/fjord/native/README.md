@@ -48,6 +48,15 @@ Version 2 requires the world ID `murmuration.fjord`, pack version `1`, exactly t
 
 Run `./fjord --studio-info` on its own to list long option names in `options` and the maximum capture start in `max_lead_seconds` as JSON. `paused_step_fps` gives the number of steps per world second. `paused_back_frames` gives the maximum number of steps back. This query opens no pack, graphics device or window. The [Studio bundler](../../../studio/README.md#make-a-local-review-copy) checks these values in the staged player before replaying the gallery.
 
+## Player option index
+
+This index is generated from the player interface. Flags in command examples,
+packaging commands and test scripts do not count as player options.
+
+| Purpose | Options |
+| --- | --- |
+| Player CLI | `--list-screens` `--forecast` `--studio-info` `--pack` `--state` `--weather` `--weather-minute` `--sky` `--season` `--bookmarks` `--snapshot` `--snapshot-mark` `--ready` `--stop-after` `--replay` `--mark` `--spectacle-times` `--at-mark` `--size` `--panels` `--portrait-area` `--panel-size` `--cue` `--moment` `--at` `--from-launch` `--hold-shot` `--seed` `--flock` `--locked` `--framing` `--paused` `--natural` `--exclude` `--gentle` `--speed` `--dim` `--soft-light` `--highlights` `--fps` `--follow-power` `--exposures` `--shutter` `--uncapped` `--frames` `--sample-at` `--warmup` `--single-sample` `--detail` `--adaptive` `--output` `--mp4` `--clip-mix` `--fullscreen` `--span` `--mirror` `--show-on` `--screen-mm` `--idle` `--ignore-pointer-motion` `--audio` `--mix` `--desktop-v1` `--stats` `--timings` `--feedback` |
+
 The player reports the following fields. In the pack manifest, `files` lists the streams in order. Each `size` counts uncompressed bytes and `packed` counts compressed bytes.
 
 | JSON object | Fields |

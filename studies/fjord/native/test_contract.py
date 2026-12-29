@@ -5,6 +5,14 @@ from check_contract import check_guide
 GUIDE = """
 Use `--snapshot-mark` to return the time with a picture.
 
+## Player option index
+
+| Purpose | Options |
+| --- | --- |
+| Capture | `--snapshot-mark` |
+
+## Packaging
+
 | JSON object | Fields |
 | --- | --- |
 | `fjord --studio-info` | `options`, `paused_step_fps` |
@@ -25,6 +33,16 @@ class PlayerGuide(unittest.TestCase):
         check_guide(GUIDE, self.info, self.manifest)
         self.info["options"].append("--snapshot")
         with self.assertRaisesRegex(ValueError, "--snapshot"):
+            check_guide(GUIDE, self.info, self.manifest)
+
+    def test_a_packaging_option_cannot_document_a_player_flag(self):
+        self.info["options"].append("--format")
+        with self.assertRaisesRegex(ValueError, "--format"):
+            check_guide(GUIDE + "\ntar --format=ustar", self.info, self.manifest)
+
+    def test_removing_an_option_requires_updating_the_index(self):
+        self.info["options"].clear()
+        with self.assertRaisesRegex(ValueError, "--snapshot-mark"):
             check_guide(GUIDE, self.info, self.manifest)
 
     def test_new_and_obsolete_fields_identify_the_changed_interface(self):
