@@ -40,7 +40,7 @@ A visit or crossing opens a silent flight on every current Wayland display.
 Input ends it early. Choose physical or virtual and a new output directory.
 
   ./Check visit physical OUTPUT [--profile eco|balanced] [--power ac|battery]
-  ./Check visit virtual OUTPUT [--length check|five|twenty]
+  ./Check visit virtual OUTPUT [--length check|five|twenty] [--pressure]
   ./Check report VISIT [VISIT ...] [--hitches] [--gap-ms MS]
                  [--sections minutes|moments] [--between A B]
   ./Check compare FIRST SECOND [--gap-ms MS] [--between A B]
@@ -107,6 +107,12 @@ of warmup before a five- or twenty-minute measurement by choosing
 --length five or --length twenty. Compare --profile eco and --profile
 balanced in alternating order under the same conditions. Add --natural
 to skip spectacles, --locked to hold the camera still.
+
+On physical or virtual visits add --pressure to measure system-wide
+waits for CPU, memory and I/O on Linux with PSI. Report and compare
+show the percentage of measured time with at least one task waiting
+for each resource. The three percentages can overlap. They describe
+the whole system. They do not tell you which task waited or why.
 
 Read tables/live.csv for cadence and tables/hitches.csv for long gaps.
 When complete, tables/battery.csv gives the discharge rate and energy

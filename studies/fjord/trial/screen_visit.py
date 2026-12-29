@@ -14,7 +14,7 @@ from pathlib import Path
 
 from builds import sha
 from discharge import Discharge
-from inlet import process_counters
+from inlet import pressure_counters, process_counters
 from inlet_report import describe, process_usage, report
 from playback import prepared
 from report import rows
@@ -46,6 +46,11 @@ def options(argv=None):
     parser.add_argument("--length", choices=LENGTHS, default="check")
     parser.add_argument("--natural", action="store_true")
     parser.add_argument("--locked", action="store_true")
+    parser.add_argument(
+        "--pressure",
+        action="store_true",
+        help="Record system-wide CPU, memory and I/O waits from Linux PSI",
+    )
     return parser.parse_args(argv)
 
 
@@ -131,7 +136,7 @@ def first_picture(proc, log):
     )
 
 
-def play(command, folder, log, meter, duration):
+def play(command, folder, log, meter, duration, *, pressure=False):
     samples = []
     with (
         log.open("w") as stream,
@@ -144,7 +149,8 @@ def play(command, folder, log, meter, duration):
             first_picture(proc, log)
             start = time.monotonic()
             writer = csv.writer(data, lineterminator="\n")
-            writer.writerow(["second", "elapsed_s", "cpu_s", "peak_kib"])
+            first = pressure_counters() if pressure else {}
+            writer.writerow(["second", "elapsed_s", "cpu_s", "peak_kib", *first])
             for second in range(duration + 1):
                 hold(start, second)
                 if proc.poll() is not None:
@@ -152,7 +158,10 @@ def play(command, folder, log, meter, duration):
                         "The visit ended before the measurement was complete."
                     )
                 cpu, peak = process_counters(proc.pid)
-                writer.writerow([second, time.monotonic() - start, cpu, peak])
+                # Keep only time spent waiting since the first picture.
+                current = pressure_counters() if first and second else first
+                changes = [current[key] - first[key] for key in first]
+                writer.writerow([second, time.monotonic() - start, cpu, peak, *changes])
                 if meter and second < duration:
                     watts = meter.read()
                     samples.append((time.monotonic() - start, watts))
@@ -197,6 +206,14 @@ def visit(args):
         raise ValueError("Start this check from a Wayland session.")
     warmup, seconds = LENGTHS[args.length]
     flight = direction(args)
+    if args.pressure:
+        # Fail before opening a window if this kernel does not expose PSI.
+        try:
+            pressure_counters()
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                "Linux pressure readings unavailable. Omit --pressure."
+            ) from exc
     binary, pack = sha(args.player), sha(args.pack)
     args.output.mkdir(mode=0o700)
     target = args.output / "readings"
@@ -220,7 +237,9 @@ def visit(args):
             scratch / "feedback.csv",
         ]
         print("Watching on all screens. Input ends the visit early.", flush=True)
-        active = play(command, scratch, log, meter, warmup + seconds)
+        active = play(
+            command, scratch, log, meter, warmup + seconds, pressure=args.pressure
+        )
         text = log.read_text()
         modes = displays(text)
         birds, _ = PROFILES[args.profile]

@@ -9,7 +9,14 @@ from pathlib import Path
 from builds import sha
 from inlet import VIEWS
 from report import cadence
-from screen_compare import Mismatch, gap_option, gap_table, measure, read_visit
+from screen_compare import (
+    PRESSURE,
+    Mismatch,
+    gap_option,
+    gap_table,
+    measure,
+    read_visit,
+)
 from screen_visit import LENGTHS, OPENING
 
 
@@ -310,6 +317,9 @@ def report(
             ("Peak RSS (MiB)", "peak_mib", 2),
         )
     )
+    if any("cpu_some_pct" in r for r in costs):
+        lines.append("\nSystem pressure · at least one task waiting")
+        lines.extend(measurements(costs, *PRESSURE))
     methods = {b["methods"] for b in batteries if b}
     if len(methods) > 1:
         lines.append("Battery estimates omitted because sensor methods differ.")

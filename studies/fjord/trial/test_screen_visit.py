@@ -126,6 +126,93 @@ class Visits(unittest.TestCase):
                 self.assertNotIn("--desktop-v1", flags)
                 self.assertEqual(args.power, "unknown")
 
+    def test_system_pressure_never_changes_the_flight_or_saves_absolute_counters(self):
+        command = ["player", "pack", "output", "--display", "virtual", "--natural"]
+        ordinary = visit.options(command)
+        measured = visit.options([*command, "--pressure"])
+        self.assertFalse(ordinary.pressure)
+        self.assertTrue(measured.pressure)
+        self.assertEqual(visit.direction(ordinary), visit.direction(measured))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            log = root / "log"
+            counters = [
+                {
+                    "cpu_some_us": 9000000,
+                    "memory_some_us": 3000000,
+                    "io_some_us": 120000,
+                },
+                {
+                    "cpu_some_us": 9100000,
+                    "memory_some_us": 3020000,
+                    "io_some_us": 121000,
+                },
+                {
+                    "cpu_some_us": 9300000,
+                    "memory_some_us": 3020000,
+                    "io_some_us": 125000,
+                },
+            ]
+            for enabled in (False, True):
+                with (
+                    patch.object(visit, "first_picture"),
+                    patch.object(visit, "hold"),
+                    patch.object(
+                        visit.time, "monotonic", side_effect=[0, 0.1, 1.1, 2.1]
+                    ),
+                    patch.object(visit, "process_counters", return_value=(7, 2048)),
+                    patch.object(
+                        visit, "pressure_counters", side_effect=counters
+                    ) as read,
+                    patch.object(visit.subprocess, "Popen") as player,
+                ):
+                    child = player.return_value.__enter__.return_value
+                    child.poll.return_value = None
+
+                    def finish(child=child, **kwargs):
+                        log.write_text("visit timer elapsed")
+                        child.poll.return_value = 0
+                        return 0
+
+                    child.wait.side_effect = finish
+                    visit.play([], root, log, None, 2, pressure=enabled)
+                self.assertEqual(read.call_count, 3 if enabled else 0)
+                path = root / "process.csv"
+                data = path.read_text().splitlines()
+                self.assertEqual(
+                    data[0],
+                    "second,elapsed_s,cpu_s,peak_kib"
+                    + (",cpu_some_us,memory_some_us,io_some_us" if enabled else ""),
+                )
+                if enabled:
+                    self.assertEqual(
+                        [r.split(",")[4:] for r in data[1:]],
+                        [
+                            ["0", "0", "0"],
+                            ["100000", "20000", "1000"],
+                            ["300000", "20000", "5000"],
+                        ],
+                    )
+                    costs = visit.process_usage(path, 1, 1)
+                    self.assertEqual(costs["cpu_some_pct"], 20)
+                    self.assertEqual(costs["memory_some_pct"], 0)
+                    self.assertEqual(costs["io_some_pct"], 0.4)
+                path.unlink()
+
+    def test_missing_pressure_fails_before_opening_a_window(self):
+        args = visit.options(
+            ["player", "pack", "output", "--display", "virtual", "--pressure"]
+        )
+        for problem in (FileNotFoundError(), ValueError()):
+            with (
+                patch.dict("os.environ", WAYLAND_DISPLAY="test"),
+                patch.object(visit, "pressure_counters", side_effect=problem),
+                patch.object(visit, "play") as play,
+                self.assertRaisesRegex(ValueError, "Omit --pressure"),
+            ):
+                visit.visit(args)
+            play.assert_not_called()
+
     def test_the_current_session_is_required(self):
         args = visit.options(["player", "pack", "output", "--display", "virtual"])
         with (
@@ -144,7 +231,8 @@ class Visits(unittest.TestCase):
                 [str(player), str(pack), str(root / "output"), "--display", "virtual"]
             )
 
-            def cancel(command, scratch, log, meter, duration):
+            def cancel(command, scratch, log, meter, duration, *, pressure):
+                self.assertFalse(pressure)
                 self.assertNotIn(args.output, scratch.parents)
                 self.assertNotIn("--desktop-v1", command)
                 self.assertEqual(duration, 15)

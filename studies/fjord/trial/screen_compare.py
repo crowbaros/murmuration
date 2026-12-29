@@ -23,6 +23,12 @@ from screen_visit import (
 )
 from separation import InvalidPair
 
+PRESSURE = (
+    ("CPU wait (%)", "cpu_some_pct", 4),
+    ("Memory wait (%)", "memory_some_pct", 4),
+    ("I/O wait (%)", "io_some_pct", 4),
+)
+
 
 class Mismatch(ValueError):
     """A comparison the operator can correct, without naming local files."""
@@ -313,6 +319,9 @@ def compare(player, pack, first, second, *, gap_ms=None, between=None):
         costs,
         [("CPU (mean cores)", "average_cores", 4), ("Peak RSS (MiB)", "peak_mib", 2)],
     )
+    if any("cpu_some_pct" in r for r in costs):
+        table.lines.append("\nSystem pressure · at least one task waiting")
+        table.numbers(costs, PRESSURE)
     methods = {r["methods"] for r in batteries if r}
     if len(methods) > 1:
         table.lines.append("Battery estimates omitted because sensor methods differ.")

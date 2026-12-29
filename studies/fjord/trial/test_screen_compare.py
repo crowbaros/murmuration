@@ -545,6 +545,33 @@ class Compare(unittest.TestCase):
         path.write_text(stamps.split("1,275,")[0])
         self.invoke(success=False)
 
+    def test_only_measured_pressure_appears_beside_a_mixed_set_of_logs(self):
+        self.flight(self.b, offset=8)
+        self.assertNotIn("System pressure", self.invoke())
+        path = self.a / "readings/process.csv"
+        header, *rows = path.read_text().splitlines()
+        data = [header + ",cpu_some_us,memory_some_us,io_some_us"]
+        for i, row in enumerate(rows):
+            # Ignore the much busier warmup when reporting the measured window.
+            cpu = 500000 * min(i, 5) + 125000 * max(0, i - 5)
+            data.append(f"{row},{cpu},{i * 710},{i * 121}")
+        path.write_text("\n".join(data) + "\n")
+        out = self.invoke()
+        self.assertIn("System pressure", out)
+        self.assertRegex(out, r"CPU wait.*12\.5000\s+unavailable")
+        self.assertRegex(out, r"Memory wait.*0\.0710\s+unavailable")
+        self.assertRegex(out, r"I/O wait.*0\.0121\s+unavailable")
+        report = self.offline("screen_report", self.b, self.a)
+        self.assertIn("System pressure", report)
+        self.assertRegex(
+            report, r"(?m)^\s*1\s+unavailable\s+unavailable\s+unavailable$"
+        )
+        self.assertRegex(report, r"(?m)^\s*2\s+12\.5000\s+0\.0710\s+0\.0121$")
+        # A reversed counter cannot become a negative or huge wait estimate.
+        path.write_text("\n".join([*data[:-1], rows[-1] + ",0,0,0"]) + "\n")
+        self.assertNotIn("System pressure", self.invoke())
+        self.assertIn("Screen 2", self.offline("screen_report", self.a))
+
     def test_missing_process_samples_preserve_timing(self):
         log = self.a / "readings/process.csv"
         log.write_text(log.read_text().replace("4,4.1,", "4,5.1,"))
