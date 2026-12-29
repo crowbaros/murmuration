@@ -511,7 +511,7 @@ The [lookup](review_scene.py) asks the bundled native player to check the file, 
 
 A scene without a mark requests the launch frame. Every mark must land on a recorded 30 fps picture. The last frame of Long evening is `19:59:29`. For times between frames, shots outside the recordings or another view, use `./Studio/Studio "My turn.json"` with the matching edition. The live player can take several minutes to advance the flock from launch.
 
-With all thirteen programmes, every Studio file has a place in the films. Try `./Review --scene Studio/guide/shore/awakening.json` for the first look back, or `./Review --scene Studio/scenes/squall.json` for the first frame of the storm.
+With all thirteen programmes, every Studio file has a place in the films. The [recorded edition](2026-12-29-library/README.md) traces all 104 files and 126 illustrated times to their frames. Try `./Review --scene Studio/guide/shore/awakening.json` for the first look back, or `./Review --scene Studio/scenes/squall.json` for the first frame of the storm.
 
 From here use the [saved scene check](check_saved.py) to compare the first picture and the return from the other camera with an independent decode. The first command saves the 126 illustrated moments as temporary scenes. The second opens Studio’s own 83 scene files, four marks and seventeen guide files. Both checks use private video and audio outputs.
 

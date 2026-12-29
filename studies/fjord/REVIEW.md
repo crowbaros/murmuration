@@ -91,7 +91,7 @@ With the full recordings, [keep the films and Studio in one folder](trial/README
 
 If the kit includes Long evening, try **2**, **P**, then **U** in Quiet. The uncut film opens paused on the flock above the spruce at `6:15:00`. Press **C** to look up through the trees or **Space** to see where the birds go. In The Last Bird, **P** then **U** takes you to the raised wing at `13:36:10`. The same [shortcut](trial/README.md#keep-the-films-and-studio-together) works in either camera wherever the shots match.
 
-To [return to a saved picture](trial/README.md#find-a-saved-picture-in-the-films) without waiting for the flock to fly there again, run `./Review --scene "My turn.json"`. Try `./Review --scene Studio/scenes/dark-water.json` for the low turn in Ridge. The film opens paused at the saved time when the kit contains that view and frame.
+To [return to a saved picture](trial/README.md#find-a-saved-picture-in-the-films) without waiting for the flock to fly there again, run `./Review --scene "My turn.json"`. Try `./Review --scene Studio/scenes/dark-water.json` for the low turn in Ridge. The film opens paused at the saved time when the kit contains that view and frame. See [where the saved pictures land](trial/2026-12-29-library/README.md#what-opens) in a full copy.
 
 Open **?** in a short film with chapters. If it lists **G**, press it to [find a picture by name](trial/README.md#watch-water-and-ridge). In Ridge type `dark` and press **Enter**. Try **G** again and type `ribbon` to find the turn by the waterfall. **C** shows the same picture from the other camera. In Long evening, **G** jumps to the next spectacle.
 
