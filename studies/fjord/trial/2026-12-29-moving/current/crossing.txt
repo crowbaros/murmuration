@@ -1,0 +1,63 @@
+Bird 1026 · virtual · 60 fps cap · 24 s after 3 s warmup
+                                          First           Second
+Same picture time (%)                    58.143           44.124
+Mean world gap (ms)                       5.562            7.305
+World gap p99 (ms)                       16.744           26.105
+Largest world gap (ms)                   31.197           31.066
+
+World gap above 8 ms
+Start times count from the first common presentation. Ties use the first hold.
+Unchanged is the longest time above the threshold without a new picture.
+Time apart (%)                           35.450           51.000
+Holds                                      1358             1117
+Holds over 16 ms                              3                8
+Longest hold (ms)                       616.415         3522.785
+Starts at (s)                         23.302615        18.399160
+Unchanged (ms)                           20.616           23.745
+
+Left panel
+Refresh (Hz)                             60.000          120.000
+Presented (fps)                          59.866           59.979
+Allowance (ms)                           20.833           20.833
+Within allowance (%)                     99.373           98.124
+Outside allowance                             9               27
+Median (ms)                              16.576           16.669
+p95 (ms)                                 17.531           19.042
+p99 (ms)                                 19.451           21.200
+Longest (ms)                             24.545           25.501
+Hitches                                       0                0
+Discarded                                     0                0
+World s per second                      0.99985          0.99966
+Uneven steps                                  0                0
+
+Right panel
+Refresh (Hz)                            120.000           60.000
+Presented (fps)                          59.990           59.651
+Allowance (ms)                           20.833           20.833
+Within allowance (%)                     97.985           99.651
+Outside allowance                            29                5
+Median (ms)                              16.709           16.630
+p95 (ms)                                 19.304           17.816
+p99 (ms)                                 22.723           19.430
+Longest (ms)                             24.043           24.329
+Hitches                                       0                0
+Discarded                                     0                0
+World s per second                      0.99984          0.99975
+Uneven steps                                  0                0
+
+Out to the right
+Centre                                     both          neither
+Split (ms)                                8.151            9.850
+Widest split (px)                         0.748            0.694
+World gap there (ms)                     14.122           13.113
+Step across join (px)                     0.748            1.038
+
+Back to the left
+Centre                                  neither             both
+Split (ms)                                6.212           11.258
+Widest split (px)                         0.711            0.578
+World gap there (ms)                     16.673           13.552
+Step across join (px)                     0.711            0.578
+
+Allowance is 1.25× the frame budget. Hitches exceed 2×.
+Centres are reconstructed. Check physical scanout separately.
