@@ -409,14 +409,15 @@ def finish(output, version):
     # Both entry points verify the other, even if one was cut short.
     files = [path for path in output.rglob("*") if path.is_file()]
     files.extend((output / launcher, output / "check"))
+    relative_paths = sorted(path.relative_to(output).as_posix() for path in files)
     inventory = hashlib.sha256(
-        "".join(f"{path.relative_to(output).as_posix()}\n" for path in sorted(files)).encode()
+        "".join(f"{path}\n" for path in relative_paths).encode()
     ).hexdigest()
     verify = CHECK.format(launcher=launcher, count=len(files), inventory=inventory)
     for name, script in ((launcher, verify + START), ("check", verify)):
         (output / name).write_text(script)
         (output / name).chmod(0o700)
-    pins = "".join(f"{digest(p)}  {p.relative_to(output)}\n" for p in sorted(files))
+    pins = "".join(f"{digest(output / path)}  {path}\n" for path in relative_paths)
     (output / "SHA256SUMS").write_text(pins)
 
 
