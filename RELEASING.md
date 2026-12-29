@@ -4,7 +4,7 @@ This is a checklist for [the first release](https://github.com/crowbaros/murmura
 
 ## Published v1.0.0 record
 
-The v1.0.0 GitHub release is already published at [crowbaros/murmuration/releases/tag/v1.0.0](https://github.com/crowbaros/murmuration/releases/tag/v1.0.0). It contains the verified Void archive and the standalone Studio archive with their sidecar checksums. The Void tag remains at the reviewed source revision used for its pair record. The Studio archive was verified separately after packaging. This checklist remains the procedure for a future release and does not move or recreate the published tag.
+The v1.0.0 GitHub release is already published at [crowbaros/murmuration/releases/tag/v1.0.0](https://github.com/crowbaros/murmuration/releases/tag/v1.0.0). It contains the verified Void archive and the standalone Studio archive with their sidecar checksums. The lightweight Void tag points to `59f69e5`, while its pair record identifies the reviewed player build from `1772bfb`. These are distinct source and artifact references and the tag is unchanged. The Studio archive was verified separately after packaging. This checklist remains the procedure for a future release and does not move or recreate the published tag.
 
 ## Choose the build
 
