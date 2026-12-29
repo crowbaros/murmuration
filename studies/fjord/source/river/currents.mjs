@@ -959,7 +959,17 @@ function plan(t, width, height, options, cameraOnly) {
     ? [0.74, 0.59]
     : shallows[0]
       ? [1 + 0.181 / Math.max(0.5, aspect), 0.68]
-      : [skim[2] / world[2], skim[3] / world[3]]
+      : null
+  const mirrorPixels = buffer.map((extent, i) => {
+    if (mirror) return Math.ceil(extent * mirror[i])
+    // Leave equal margins around the bird at the main view's texel pitch.
+    // Four successive 2× reductions must average entire pairs. Grow by
+    // 16 on each side so a change of lens never shifts the sample grid.
+    const pitch = world[i + 2] / extent
+    const pixels = 32 * Math.ceil(skim[i + 2] / (32 * pitch))
+    skim[i + 2] = pitch * pixels
+    return pixels
+  })
   if (options.weather) {
     // Keep each band's membership and path seed stable as the wind turns.
     for (const band of flocks) {
@@ -975,7 +985,7 @@ function plan(t, width, height, options, cameraOnly) {
     uWaterFocus: focusWater(pursuit, travel),
     ...thermalAt(upland, t, sky),
     uSkim: skim,
-    uMirrorPixels: mirror.map((v, i) => Math.ceil(v * buffer[i])),
+    uMirrorPixels: mirrorPixels,
     uFocus: [
       Math.max(quiet * 0.0054, focus, portrait, bank, slip, depth, spray) * world[3],
       bank > 0 ? 1 : 0,

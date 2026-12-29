@@ -5,6 +5,31 @@ import { exposure, score, screening } from './currents.mjs'
 const size = [1920, 1080]
 const zero = [0, 0, 0, 0]
 
+test('the reflected wing keeps its pixel pitch as the lens changes', () => {
+  const cue = screening('crosswind', 383600, 9801)
+  for (const [width, height] of [[816, 459], size, [3840, 2160], [1080, 1920], [3840, 1080]]) {
+    for (const locked of [false, true]) {
+      const changes = new Set()
+      for (let i = 0; i <= 96; i++) {
+        const c = score(383652 + i / 8, width, height, { cue, locked }).common
+        const [x, y, w, h] = c.uSkim
+        assert.equal(x, c.uWorld[0])
+        assert.equal(y, 0.927)
+        assert.ok(w >= c.uWorld[2] + 0.084 - 1e-12 && h >= 0.326 - 1e-12)
+        for (const axis of [0, 1]) {
+          const pixels = c.uMirrorPixels[axis]
+          const pitch = c.uWorld[axis + 2] / c.uBuffer[axis]
+          assert.ok(Math.abs(c.uSkim[axis + 2] / pitch - pixels) < 1e-8)
+          // The centre stays on a texel boundary through four halvings.
+          assert.equal((pixels / 2) % 16, 0)
+        }
+        changes.add(c.uMirrorPixels.join())
+      }
+      if (!locked && width === 1920) assert.ok(changes.size > 1)
+    }
+  }
+})
+
 // Project the same place in the frame directly onto the mean water plane.
 function water(c, u, v) {
   const [x, y, w, h] = c.uWorld

@@ -457,6 +457,16 @@ vec3 lake(vec2 p, vec3 base) {
         vec2 spread = vec2(.0056, .0086) * (.61 + .39 * lost) * lift;
         float rough =
             3.19 + .61 * lost + pitch() * .21 + 1.26 * (1. - near) + .74 * (chopScale - 1.);
+        vec2 mirrorScale = vec2(.147, .429) * (.81 + .26 * uAir.w);
+        float mirrorLod = .58 + pitch() * .21;
+        if (uSkim.w > .0 && uStrait.w == .0) {
+            // The seven facets share the cone of reflected directions.
+            // A sharp feather can otherwise pass between two rays in a
+            // single frame. Measure their spread in mirror texels and add
+            // each facet's share to the squared width of the pixel filter.
+            vec2 rays = spread * mirrorScale * vec2(textureSize(uMirrors, 0)) / uSkim.zw;
+            mirrorLod = .5 * log2(exp2(2. * mirrorLod) + dot(rays, rays) / 7.);
+        }
         vec3 total = vec3(0.);
         for (int j = 0; j < 7; j++) {
             vec2 slope = normal + facet[j] * spread;
@@ -465,9 +475,9 @@ vec3 lake(vec2 p, vec3 base) {
                 vec2 uv = .5 + (p + ripple - uSkim.xy) / uSkim.zw * vec2(1., -1.);
                 channel += textureLod(uMirrors, uv, 1.46 + pitch() * .61) / 7.;
             } else if (uSkim.w > .0) {
-                vec2 delta = slope * vec2(.147, .429) * (.81 + .26 * uAir.w);
+                vec2 delta = slope * mirrorScale;
                 vec2 at = .5 + (p + delta - uSkim.xy) / uSkim.zw * vec2(1., -1.);
-                vec4 image = textureLod(uMirrors, at, .58 + pitch() * .21);
+                vec4 image = textureLod(uMirrors, at, mirrorLod);
                 dark += image.r;
                 if (shoal > .0) {
                     vec2 ripple = slope * vec2(.434, 1.42);
