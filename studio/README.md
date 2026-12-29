@@ -350,6 +350,8 @@ For [nine spectacles in ordinary flight](../studies/fjord/native/evidence/flight
 
 The folder holds Studio, the checked native pair with notices, 83 replayable scenes with their pictures and credits, four extra marked scenes and seventeen guide files. The 83 scenes cover 36 openings in both cameras, nine spectacles and two softer lighting examples. Move the whole folder to keep them together. The launcher checks every included file with GNU `sha256sum` before starting Studio. This detects accidental changes. Keep personal exports in a separate folder.
 
+The [live comparison](../studies/fjord/native/evidence/pair/2026-12-29-return.md) follows 78 illustrated moments from seven programmes into Studio and back. Try `./Studio scenes/snowline-shore.json` to find the birds above the trees at `9:15:00`.
+
 Playback still needs the host libraries and driver listed above. The folder is for local review. A [CrowbarOS release](../ARCHITECTURE.md#desktop-idle-session-v1) has separate build and distribution checks.
 
 ## Checks

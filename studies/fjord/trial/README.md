@@ -374,7 +374,7 @@ Omit the folder from the last command to check the included copies. The [check](
 
 ### Compare a live picture with a film
 
-In the [first full comparison](../native/evidence/pair/2026-12-28-flight-void.md#what-reached-the-screen), 39 of 40 live pictures matched the original PNG exactly. The two mirrors and F12 agreed on all 40.
+In the [first full comparison](../native/evidence/pair/2026-12-28-flight-void.md#what-reached-the-screen), 39 of 40 live pictures matched the original PNG exactly. The two mirrors and F12 agreed on all 40. In the [29 December check](../native/evidence/pair/2026-12-29-return.md), both builds matched all 78 illustrations through Studio and on the mirrors.
 
 Use the full [Ten flights](#watch-ten-flights), lighting, [weather](#compare-the-weather) or [Passage](#listen-to-the-passage) folders. For each illustration the [comparison](check_marks.py) launches a [paused flight](../native/README.md#continue-from-a-picture) on two private 1920 × 1080 Sway outputs at 60 and 120 Hz. It checks the same RGB bytes on both and in F12. Then it compares this live picture with the uncompressed picture from the recorder.
 
