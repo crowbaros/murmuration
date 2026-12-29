@@ -141,7 +141,7 @@ Rain upstream affects runoff and low fog after the sky clears. Watch for spray l
 
 ## Build
 
-First [prepare the Blender scene](README.md#rebuild-the-scene) in a working copy with its `drafts` directory intact. Copy the repository’s [LICENSE](../../LICENSE) to the root of that copy. Keep the two additional [lunar inputs](inputs/lunar.json) under `inputs/` with their original names. With the virtual environment active, run the following steps from the working copy.
+First [prepare the Blender scene](README.md#rebuild-the-scene) in a working copy with its `drafts` directory intact. Copy the repository’s [LICENSE](../../LICENSE) to the root of that copy. Download both [lunar source files](../../ASSETS.md#lunar-source-files) into `inputs/` with the names in the [manifest](inputs/lunar.json). With the virtual environment active, run the following steps from the working copy.
 
 ```sh
 uv pip install -r source/river/requirements.txt

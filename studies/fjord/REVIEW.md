@@ -31,7 +31,7 @@ The [moving camera](native/evidence/flight/2026-12-28-guide/Moving.mp4) starts c
 
 From the repository root with ffprobe and mpv with Lua support, run `python3 -BS studies/fjord/trial/review_selections.py --last`. Press **P** for the raised wings, then **C** for the same instant over the inlet. **R** starts the thirty seconds again. **Space** plays or pauses. Try **,** and **.** to follow one downstroke.
 
-In [Studio](../../studio/README.md#place-a-moment-in-a-clip), open the [scene at takeoff](native/evidence/flight/2026-12-28-guide/moments/evening-moving-last.json). Press **Ctrl+R** and choose **Place → Middle** for a twelve-second clip. For the other figures, try the [seventeen scenes](native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) from ordinary flight.
+In [Studio](../../studio/README.md#place-a-moment-in-a-clip), choose **Long evening** with the moving camera and **Occasional** spectacles. Press **Ctrl+R**, then **Ctrl+G** and choose **The Last Bird**. For a twelve-second clip at full speed, choose **Place → Middle** to see the wings rise six seconds in. The original [scene at takeoff](native/evidence/flight/2026-12-28-guide/moments/evening-moving-last.json) and [seventeen scenes](native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) need their matching player.
 
 ## Listen for the nearest wings
 
