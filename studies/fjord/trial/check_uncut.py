@@ -61,15 +61,19 @@ def follow(kit, name, film, chapter, view, offset, pictures):
         assert selected(player, film.name)
         player.picture(start + offset)
         player.send("keypress", "u", restart=True)
+        # The first decoded picture must already be the cut, even before
+        # the viewer has finished setting up its keyboard shortcuts.
+        assert not player.get("seeking")
+        assert player.picture(frame) == pictures[view, frame], (view, frame)
         player.wait_binding("s", "spectacles")
-        assert Path(player.get("path")).parent == kit / "evening"
+        assert Path(player.get("path")) == kit / "evening" / f"{view}.mp4"
         assert player.get("ab-loop-a") == player.get("ab-loop-b") == "no"
         assert not player.bound("u", "uncut")
         index = VIEWS.index(view)
-        for key, delta in (("", 0), ("c", 1), ("s", 2), ("c", 1), ("s", 2)):
-            if key:
-                player.send("keypress", key, restart=True)
-                index ^= delta
+        assert selected(player, view)
+        for key, delta in (("c", 1), ("s", 2), ("c", 1), ("s", 2)):
+            player.send("keypress", key, restart=True)
+            index ^= delta
             expected = VIEWS[index]
             assert selected(player, expected), (expected, frame)
             assert player.picture(frame) == pictures[expected, frame], (expected, frame)

@@ -29,24 +29,38 @@ if [ "$#" -eq 3 ]; then
     MURMURATION_REVIEW_STUDIO="$folder/$(basename -- "$3")"
     export MURMURATION_REVIEW_STUDIO
 fi
+set --
+if [ -n "${MURMURATION_REVIEW_STUDIO:-}" ] && [ -n "${MURMURATION_PROGRAMMES:-}" ]; then
+    set -- "--script=$here/review_programmes.lua"
+fi
+
+# Open the matching film at the cut. Seeking in file-loaded can show
+# frame zero before the requested picture has finished decoding.
+view=1
+if [ -n "${MURMURATION_CUT:-}" ]; then
+    view=${MURMURATION_CUT%:*}
+    # Prefix the five digits so 00008 and 00009 are decimal in every shell.
+    frame=$((1${MURMURATION_CUT#*:} - 100000))
+    start=$(printf '%d.%06d' "$((frame / 30))" "$(((frame % 30 * 1000000 + 15) / 30))")
+    set -- "$@" "--start=$start"
+fi
+index=0
 for name in open-shore open-moving evening-shore evening-moving; do
     if [ ! -s "$films/$name.mp4" ]; then
         echo "Missing $name.mp4. Record all four views with long_visit.py." >&2
         exit 1
     fi
-    if [ "$#" -eq 3 ] && { [ ! -f "$films/$name.json" ] || [ ! -s "$films/$name.json" ]; }; then
+    if [ -n "${MURMURATION_REVIEW_STUDIO:-}" ] && { [ ! -f "$films/$name.json" ] || [ ! -s "$films/$name.json" ]; }; then
         echo "Missing $name.json. Keep each recording with its scene." >&2
         exit 1
     fi
+    index=$((index + 1))
+    if [ "$index" = "$view" ]; then
+        primary=$films/$name.mp4
+    else
+        set -- "$@" "--external-file=$films/$name.mp4"
+    fi
 done
-set --
-if [ -n "${MURMURATION_REVIEW_STUDIO:-}" ] && [ -n "${MURMURATION_PROGRAMMES:-}" ]; then
-    set -- "--script=$here/review_programmes.lua"
-fi
 exec mpv "$@" --no-config --no-load-scripts --no-autoload-files --no-audio --no-sub \
     --pause --keep-open=yes --no-osc --vid=1 --title="The Fjord" \
-    --script="$here/review_visit.lua" \
-    --external-file="$films/open-moving.mp4" \
-    --external-file="$films/evening-shore.mp4" \
-    --external-file="$films/evening-moving.mp4" \
-    -- "$films/open-shore.mp4"
+    --script="$here/review_visit.lua" -- "$primary"

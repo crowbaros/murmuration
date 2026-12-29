@@ -222,6 +222,45 @@ assert(paused and math.abs(pos * 30 - 35999) < 0.001)
 """
         )
 
+    def test_cut_starts_on_the_matching_film_before_the_first_picture(self):
+        viewer = Path(__file__).resolve().with_name("review_visit")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            player = root / "mpv"
+            player.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            player.chmod(0o700)
+            names = ("open-shore", "open-moving", "evening-shore", "evening-moving")
+            for name in names:
+                (root / f"{name}.mp4").write_text("film")
+                (root / f"{name}.json").write_text("{}")
+            for track, frame in enumerate((0, 8, 9, 35999), 1):
+                flags = subprocess.check_output(
+                    [
+                        viewer,
+                        root,
+                        "--studio",
+                        player,
+                        "--from-cut",
+                        f"{track}:{frame:05d}",
+                    ],
+                    env={"PATH": tmp + os.pathsep + os.defpath},
+                    text=True,
+                    timeout=5,
+                ).splitlines()
+                self.assertIn(f"--start={frame / 30:.6f}", flags)
+                self.assertIn("--pause", flags)
+                self.assertEqual(
+                    flags[-2:], ["--", str(root / f"{names[track - 1]}.mp4")]
+                )
+                self.assertCountEqual(
+                    [flag for flag in flags if flag.startswith("--external-file=")],
+                    [
+                        f"--external-file={root}/{name}.mp4"
+                        for name in names
+                        if name != names[track - 1]
+                    ],
+                )
+
     def test_continue_in_the_uncut_view_by_filename_and_frame(self):
         self.run_viewer(
             """
@@ -230,10 +269,14 @@ os.getenv = function(k)
     if k == 'MURMURATION_CUT' then return '4:24491' end
     if k == 'MURMURATION_REVIEW_STUDIO' then return 'Studio' end
 end
-mp.get_property = function() return 'open-shore.mp4' end
+mp.get_property = function() return 'evening-moving.mp4' end
+pos = 24491 / 30
+local command = mp.commandv
+mp.commandv = function() error('a second seek can flash frame zero') end
 dofile(arg[1])
 events['file-loaded']()
-assert(props.vid==9 and math.abs(pos*30-24491)<0.001)
+mp.commandv = command
+assert(not props.vid and math.abs(pos*30-24491)<0.001)
 assert(not props['ab-loop-a'] and not keys.p)
 keys.i()
 assert(label:find('13:36:11') and label:find('Moving camera') and label:find('With spectacles'))

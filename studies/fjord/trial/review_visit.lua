@@ -1,5 +1,5 @@
 -- All four takes have the same 30 Hz timeline. Start paused on the fixed,
--- natural flight. The chapter marks in the first file serve every view.
+-- natural flight unless continuing a short film. The four chapter clocks match.
 local mp = require 'mp'
 local utils = require 'mp.utils'
 local views = {}
@@ -267,10 +267,7 @@ mp.register_event('file-loaded', function()
     local cut = os.getenv('MURMURATION_CUT')
     if cut and studio then
         current = tonumber(cut:sub(1, 1))
-        local time = tonumber(cut:sub(3)) / 30
-        mp.set_property_number('vid', views[current])
-        seek(time)
-        describe(time)
+        describe(tonumber(cut:sub(3)) / 30)
     else
         mp.osd_message(keys, 3)
     end
