@@ -31,6 +31,12 @@ base=$(dirname -- "$self")
     echo "Incomplete Studio checksum list" >&2
     exit 1
   fi
+  unique=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
+    awk '{{ print substr($0, 67) }}' | sort -u | awk 'END {{ print NR + 0 }}')
+  if [ "$unique" -ne "$listed" ]; then
+    echo "Duplicate Studio checksum path" >&2
+    exit 1
+  fi
   sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
     sha256sum --check --strict --quiet
   for file in {launcher} check player/fjord; do
@@ -58,7 +64,7 @@ Use Linux with the CPU architecture and C library required by the player.
 The verified x86_64 Void player requires glibc 2.39 or newer.
 You need Wayland, a Vulkan driver, Python 3.10+, PyGObject, GTK 4.16+,
 libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection bindings,
-PNG and JPEG loaders and GNU coreutils. Some GdkPixbuf builds use
+PNG and JPEG loaders, GNU coreutils, awk and sed. Some GdkPixbuf builds use
 Glycin and need bwrap on PATH to open a picture.
 
 Live sound uses PipeWire and pw-cat. MP4 capture uses FFmpeg with

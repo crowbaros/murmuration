@@ -4,7 +4,7 @@
 
 The [Linux archive](#build-a-standalone-archive) includes Studio, the native player, its matching Fjord pack and all [36 illustrated openings](#explore-the-fjord). You can move the folder and play offline without a checkout, a compiler or a separate player installation.
 
-Choose a build for your CPU and C library. Check the release’s minimum glibc version for a GNU/Linux build. You need a **Wayland** session, a **Vulkan** driver with [the player’s graphics support](../studies/fjord/native/README.md#build), **Python 3.10+**, PyGObject, **GTK 4.16+**, **libadwaita 1.6+**, the GioUnix and GdkPixbuf 2.0 introspection bindings, PNG and JPEG loaders and GNU coreutils. Some GdkPixbuf builds use Glycin and need `bwrap` on PATH to open a picture.
+Choose a build for your CPU and C library. Check the release’s minimum glibc version for a GNU/Linux build. You need a **Wayland** session, a **Vulkan** driver with [the player’s graphics support](../studies/fjord/native/README.md#build), **Python 3.10+**, PyGObject, **GTK 4.16+**, **libadwaita 1.6+**, the GioUnix and GdkPixbuf 2.0 introspection bindings, PNG and JPEG loaders, GNU coreutils, `awk` and `sed`. Some GdkPixbuf builds use Glycin and need `bwrap` on PATH to open a picture.
 
 Live sound uses PipeWire and `pw-cat`. Recording an MP4 uses FFmpeg with libx264 and optionally AAC for stereo. To play the clip inside Studio, install GTK media support with an H.264 decoder and an AAC decoder for sound. Watch, stills and scene sharing work without these extras.
 
