@@ -1,0 +1,11 @@
+visit,steering,decoded_ms,pipelines,prepare_ms,prepared_ms,submissions,exit_ms
+integrated-cold-eco,1024,134.20,38,770.48,923.56,287,12970.96
+integrated-eco-scheduled,1024,139.00,38,515.79,680.22,23722,1263754.31
+integrated-balanced-off,2048,110.36,38,379.95,508.53,24233,1263589.21
+integrated-balanced-scheduled,2048,120.51,38,378.20,519.05,23375,1263599.65
+integrated-eco-off,1024,116.83,38,377.32,515.59,24489,1263549.07
+discrete-cold-eco,1024,136.67,38,754.70,911.62,361,12945.19
+discrete-eco-scheduled,1024,140.16,38,483.93,650.32,37891,1263680.44
+discrete-balanced-off,2048,143.02,38,385.85,550.78,75781,1263581.32
+discrete-balanced-scheduled,2048,141.93,38,377.11,539.45,75781,1263569.71
+discrete-eco-off,1024,141.56,38,379.80,542.84,37891,1263571.16
