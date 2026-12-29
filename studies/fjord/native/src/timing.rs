@@ -145,10 +145,10 @@ pub fn mixed_deadlines(
         return None;
     }
     let next = panel_deadline(epoch, now, period);
-    // Only move a future request for the very next slot. Spend at most
-    // half the 25% pacing allowance on the adjustment.
+    // Only move a future request for the very next slot. Spread larger
+    // corrections over several frames to leave room for compositor jitter.
     if ready[slow] && !ready[fast] && due[fast] == due[slow] + period && due[fast] == next {
-        return Some([next + (now - epoch).min(period / 8); 2]);
+        return Some([next + (now - epoch).min(period / 32); 2]);
     }
     Some(std::array::from_fn(
         |i| if ready[i] { next } else { due[i] },
@@ -265,24 +265,30 @@ mod tests {
     }
 
     #[test]
-    fn a_split_callback_moves_the_next_request_past_the_slow_refresh() {
+    fn a_stable_callback_offset_stops_splitting_redraws() {
         let start = Instant::now();
         let period = Duration::from_secs_f64(1. / 60.);
-        let due = start + period;
-        // Both requested a redraw. Only the 120 Hz window is ready.
         let rates = [Some(60_000), Some(120_000)];
-        let split = mixed_deadlines(due, period, rates, [due; 2], [false, true]).unwrap();
-        assert_eq!(split, [due, due + period]);
-        let slow_callback = due + Duration::from_millis(2);
-        let mut next = mixed_deadlines(slow_callback, period, rates, split, [true, false]).unwrap();
-        // A stable phase offset should cost one split, not a split on
-        // every subsequent request.
-        assert_eq!(next, [slow_callback + period; 2]);
-        for slot in 1..=120 {
-            let now = slow_callback + period * slot;
-            next = mixed_deadlines(now, period, rates, next, [true; 2]).unwrap();
-            assert_eq!(next, [now + period; 2]);
+        let mut next = [start; 2];
+        let mut splits = 0;
+        for slot in 0..120 {
+            // The 60 Hz callback arrives 2 ms after the launch clock
+            // on each cycle. The fast panel never waits for it.
+            let callback = start + period * slot + Duration::from_millis(2);
+            let [slow, fast] = next;
+            assert_eq!(slow, fast);
+            if fast < callback {
+                next = mixed_deadlines(fast, period, rates, next, [false, true]).unwrap();
+                assert_eq!(next, [slow, fast + period]);
+                next = mixed_deadlines(callback, period, rates, next, [true, false]).unwrap();
+                splits += 1;
+            } else {
+                assert_eq!(fast, callback);
+                next = mixed_deadlines(callback, period, rates, next, [true; 2]).unwrap();
+            }
         }
+        assert_eq!(splits, 4);
+        assert_eq!(next, [start + period * 120 + Duration::from_millis(2); 2]);
     }
 
     #[test]
@@ -293,7 +299,14 @@ mod tests {
         let split = [start + period, start];
         let later = start + period / 3;
         let next = mixed_deadlines(later, period, rates, split, [false, true]).unwrap();
-        assert_eq!(next, [start + period + period / 8; 2]);
+        assert_eq!(next, [start + period + period / 32; 2]);
+        // Just beyond half a period, the slow view skips a slot. The
+        // fast one keeps its request and they rejoin on the following slot.
+        let late = start + period / 2 + Duration::from_nanos(1);
+        let next = mixed_deadlines(late, period, rates, split, [false, true]).unwrap();
+        assert_eq!(next, [start + period, start + period * 2]);
+        let next = mixed_deadlines(next[0], period, rates, next, [true, false]).unwrap();
+        assert_eq!(next, [start + period * 2; 2]);
         // A missing slow callback must not block the fast view. A late
         // return must not move a request that is already due.
         let mut due = split;
