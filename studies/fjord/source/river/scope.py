@@ -51,7 +51,8 @@ class Scope:
             texture.repeat_x = texture.repeat_y = title == "wind"
             self.pictures[ident] = texture
         field = ctx.texture3d((96, 96, 96), 2, (DRAFTS / "clouds.bin").read_bytes())
-        field.filter = (gl.LINEAR, gl.LINEAR)
+        field.build_mipmaps(max_level=5)
+        field.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
         self.pictures["uWeather"] = field
         self.init_targets()
         self.init_programs()

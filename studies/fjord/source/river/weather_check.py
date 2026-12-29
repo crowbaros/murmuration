@@ -5,6 +5,15 @@ import numpy as np
 import water_check
 from scope import DRAFTS, Scope, shader
 
+CLEARING = {
+    "cover": 0.36,
+    "rain": 0.02,
+    "fog": 0.38,
+    "wind": 0.33,
+    "heading": 0.67,
+    "wetness": 0.76,
+}
+
 
 def crosswind(camera):
     ctx = camera.ctx
@@ -178,8 +187,7 @@ def passing_light(camera):
         assert snow > 1 and water > 0.6 and rock < snow * 0.6
 
     # Retain detail in the sunlit ripples as a break crosses the inlet.
-    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
-    shot = camera.fetch(15, 383600, seed=9801, locked=True, natural=True, weather=clearing)
+    shot = camera.fetch(15, 383600, seed=9801, locked=True, natural=True, weather=CLEARING)
     for phase in (0.07, 0.15, 0.24):
         shot["common"]["uAnvil"][0] = phase
         camera.paint(shot, "quiet")
@@ -187,11 +195,37 @@ def passing_light(camera):
         assert 220 < reflection.max() < 254, reflection.max()
 
 
+def grazing_shadows(camera):
+    # Spring thaw and Winter narrows on the fictional calendar. At low
+    # angles the projected edge of a cloud used to stripe the waterfall.
+    w, h = camera.size
+    columns = np.arange(-320, 320)
+    for moment, at, slope in ((9835190, 26, -0.05), (2908850, 16, 0.01)):
+        shot = camera.fetch(
+            at, moment, locked=True, natural=True, weather=CLEARING, observer=[62, -6]
+        )
+        c = shot["common"]
+        c["uView"] = c["uWorld"] = [570 / 1080, 720 / 1080, w / 1080, h / 1080]
+        camera.paint(shot, "quiet")
+        before = camera.read().mean(axis=2)
+        c["uAnvil"][0] += 0.15
+        camera.paint(shot, "quiet")
+        change = camera.read().mean(axis=2) - before
+        # Trace parallel lines across the spray at the original 1080p
+        # scale. Moving the deck should still light broad areas of rock.
+        y = h // 2 + np.arange(-54, 55)[:, None] + np.rint(slope * columns).astype(int)
+        rows = change[y, w // 2 + columns]
+        line = rows.mean(axis=1)
+        stripe = np.max(np.abs(line[6:-6] - (line[:-12] + line[12:]) / 2))
+        broad = np.abs(rows.mean(axis=0)).mean()
+        print("Grazing light at the falls", moment, np.round([stripe, broad], 2), flush=True)
+        assert stripe < 3 and broad > 0.8
+
+
 def low_mist(camera):
     # The mist used to drop away in the same four pixels all along the
     # east shore. Look along that line, then out over the open water.
-    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
-    shot = camera.fetch(76, 383600, locked=True, natural=True, weather=clearing)
+    shot = camera.fetch(76, 383600, locked=True, natural=True, weather=CLEARING)
     c = shot["common"]
     w, h = camera.size
     c["uWorld"] = c["uView"] = [0.4, 0.794, w / 1080, h / 1080]
@@ -275,11 +309,10 @@ def ledge_spray(camera):
     # cliff. Compare the ledge with both reaches, including the stone
     # beside the stream. The thread of water must continue past it.
     w, h = camera.size
-    clearing = dict(cover=0.36, rain=0.02, fog=0.38, wind=0.33, heading=0.67, wetness=0.76)
     rows = (np.arange(h) - h // 2) / 2160 + 0.712
     channel = np.abs(np.arange(w) - w // 2) < 0.030 * 2160
     for time in (35, 98, 120):
-        shot = camera.fetch(time, 383600, locked=True, natural=True, weather=clearing)
+        shot = camera.fetch(time, 383600, locked=True, natural=True, weather=CLEARING)
         c = shot["common"]
         c["uWorld"] = c["uView"] = [0.535, 0.712, w / 2160, h / 2160]
         camera.paint(shot, "quiet")
@@ -487,6 +520,7 @@ def main():
         foreshadow(camera, locked=True)
         foreshadow(camera, locked=False)
         passing_light(camera)
+        grazing_shadows(camera)
         mist_rises(camera)
         low_mist(camera)
         mist_at_the_falls(camera)

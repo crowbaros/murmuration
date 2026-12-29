@@ -3,7 +3,7 @@ use crate::{
     pack::{LoadCheck, Pack},
 };
 use anyhow::{Context, Result, ensure};
-use std::{collections::HashMap, thread};
+use std::{borrow::Cow, collections::HashMap, thread};
 use wgpu::{self as w, TextureUsages as Usage};
 
 pub const FORMAT: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
@@ -194,6 +194,28 @@ fn upload(
     Ok(views)
 }
 
+// Average each 2 × 2 × 2 block of the two-channel weather field. The
+// deck and its shadow share the original samples at level zero.
+fn reduce_weather(field: &[u8], side: usize) -> Vec<u8> {
+    debug_assert!(side.is_multiple_of(2) && field.len() == 2 * side.pow(3));
+    let row = 2 * side;
+    let plane = row * side;
+    let mut coarse = Vec::with_capacity(field.len() / 8);
+    for z in (0..field.len()).step_by(2 * plane) {
+        for y in (z..z + plane).step_by(2 * row) {
+            for x in (y..y + row).step_by(4) {
+                let mut sum = [4_u16; 2];
+                for i in [x, x + row, x + plane, x + plane + row] {
+                    sum[0] += u16::from(field[i]) + u16::from(field[i + 2]);
+                    sum[1] += u16::from(field[i + 1]) + u16::from(field[i + 3]);
+                }
+                coarse.extend(sum.map(|v| (v / 8) as u8));
+            }
+        }
+    }
+    coarse
+}
+
 pub fn load(
     device: &w::Device,
     queue: &w::Queue,
@@ -213,7 +235,7 @@ pub fn load(
         upload(device, queue, pack, down, PLATES, check)?
     };
     check()?;
-    let weather = pack.get("clouds.bin")?;
+    let mut weather = Cow::Borrowed(pack.get("clouds.bin")?);
     ensure!(weather.len() == 2 * 96 * 96 * 96, "wrong cloud dimensions");
     let noise = device.create_texture(&w::TextureDescriptor {
         label: Some("weather"),
@@ -222,7 +244,8 @@ pub fn load(
             height: 96,
             depth_or_array_layers: 96,
         },
-        mip_level_count: 1,
+        // Five even reductions take the 96³ field down to 3³.
+        mip_level_count: 6,
         sample_count: 1,
         dimension: w::TextureDimension::D3,
         format: w::TextureFormat::Rg8Unorm,
@@ -230,16 +253,26 @@ pub fn load(
         texture_binding_view_dimension: None,
         view_formats: &[],
     });
-    queue.write_texture(
-        noise.as_image_copy(),
-        weather,
-        w::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(192),
-            rows_per_image: Some(96),
-        },
-        noise.size(),
-    );
+    for level in 0..noise.mip_level_count() {
+        check()?;
+        let size = noise.size().mip_level_size(level, w::TextureDimension::D3);
+        let mut target = noise.as_image_copy();
+        target.mip_level = level;
+        queue.write_texture(
+            target,
+            &weather,
+            w::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(2 * size.width),
+                rows_per_image: Some(size.height),
+            },
+            size,
+        );
+        if level + 1 < noise.mip_level_count() {
+            weather = Cow::Owned(reduce_weather(&weather, size.width as usize));
+        }
+    }
+    drop(weather);
     views.insert("uWeather", noise.create_view(&Default::default()));
     let empty = texture(
         device,
@@ -354,6 +387,20 @@ impl Target {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    #[test]
+    fn cloud_shadows_average_both_channels_through_the_depth_of_the_field() {
+        let field: Vec<_> = (0..64_u8).flat_map(|i| [i, 255 - i]).collect();
+        let coarse = reduce_weather(&field, 4);
+        // The first block starts at 0, 4, 16 and 20. Round halves up.
+        assert_eq!(
+            coarse,
+            [
+                11, 245, 13, 243, 19, 237, 21, 235, 43, 213, 45, 211, 51, 205, 53, 203
+            ]
+        );
+        assert_eq!(reduce_weather(&coarse, 2), [32, 224]);
+    }
 
     #[test]
     fn translucent_edges_keep_the_original_rounding() {
