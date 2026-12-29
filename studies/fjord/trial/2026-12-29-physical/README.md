@@ -21,11 +21,11 @@ desktop percentage. The CSV gives the current refresh in millihertz.
 | Desktop | Panorama · moving camera | Mirror · fixed camera, 1920 × 1080 film |
 | --- | --- | --- |
 | Wide | ![Birds above the inlet with black bands above and below the wide picture.](wide-span.webp) | ![A complete 16:9 view centred within the wide desktop with black bars at both sides.](wide-mirror.webp) |
-| UHD | ![The flock and waterfall fill the 16:9 capture.](uhd-span.webp) | ![The complete fixed view fills the UHD capture.](uhd-mirror.webp) |
+| UHD | ![The flock and waterfall fill the 16:9 capture, with a pale outline at the outer edge.](uhd-span.webp) | ![The complete fixed view fills the UHD capture, with a pale outline at the outer edge.](uhd-mirror.webp) |
 
 These are four separate 16-second standalone visits. The KVM fitted Wide
 into its 3840 × 2160 feed with bands above and below. Mirror also left
-space on either side of the film. Both UHD pictures filled the feed.
+space on either side of the film. Both UHD pictures filled the feed, though both show a pale, nearly uniform outline at the outer edge. Wide mirror also shows a narrow grey line outside its black bars. Its source is unknown from these captures, so old desktop content, compositor framing and KVM handling remain open checks.
 One sample per visit shows the framing after startup. It cannot establish
 when a physical panel scanned out a wing.
 
