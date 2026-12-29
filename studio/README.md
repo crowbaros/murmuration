@@ -1,12 +1,48 @@
 # Murmuration Studio
 
-Run `./murmuration-studio` from this directory on Linux with Wayland, Python 3.10+, PyGObject, GTK 4.16+, libadwaita 1.6+ and the GioUnix and GdkPixbuf 2.0 introspection bindings. Studio looks for [the native player](../studies/fjord/native/README.md) as `fjord` on PATH and uses the matching pack beside it. Use the player and [offline pack](../studies/fjord/native/README.md#offline-fjord-packs) built from this revision. Set `PLAYER` and `PACK` to their respective paths to choose them explicitly. Optional sound requires PipeWire and `pw-cat`.
+## Run the standalone archive
+
+The [Linux archive](#build-a-standalone-archive) includes Studio, the native player, its matching Fjord pack and all [36 illustrated openings](#explore-the-fjord). You can move the folder and play offline without a checkout, a compiler or a separate player installation.
+
+Choose a build for your CPU and C library. Check the release’s minimum glibc version for a GNU/Linux build. You need a **Wayland** session, a **Vulkan** driver with [the player’s graphics support](../studies/fjord/native/README.md#build), **Python 3.10+**, PyGObject, **GTK 4.16+**, **libadwaita 1.6+**, the GioUnix and GdkPixbuf 2.0 introspection bindings, PNG and JPEG loaders, GNU coreutils, `awk` and `sed`. Some GdkPixbuf builds use Glycin and need `bwrap` on PATH to open a picture.
+
+Live sound uses PipeWire and `pw-cat`. Recording an MP4 uses FFmpeg with libx264 and optionally AAC for stereo. To play the clip inside Studio, install GTK media support with an H.264 decoder and an AAC decoder for sound. Watch, stills and scene sharing work without these extras.
+
+Put the archive and its `.sha256` file in a fresh directory. Use the actual filename in place of the example below. Compare the archive digest with a trusted release record before extracting. A checksum downloaded alongside an archive can detect damage but cannot establish who supplied it.
+
+```sh
+archive=murmuration-studio-1.0.0-x86_64-unknown-linux-gnu.tar.xz
+sha256sum --check --strict "$archive.sha256" &&
+  tar -xf "$archive" &&
+  cd "${archive%.tar.xz}" &&
+  ./check &&
+  ./murmuration-studio
+```
+
+Use tar with xz support. `./check` works offline without a display. It exits silently on success. Every launch repeats the file and execute permission checks. If a check fails, extract a verified copy into an empty directory. Keep your own scenes and exports separately.
+
+Press **Ctrl+Enter** to watch and **Esc** to return. Try `./murmuration-studio moments/after-rain.json` for [Watch from](#watch-from-a-picture). See `Read me.txt` for the offline guide. The version is in `VERSION`. The build record, native checksums, MIT licence, library notices and art manifest are in `player/`. The picture credits are in `studio/scenes/README.md`.
+
+For an optional applications menu entry, put the folder in its permanent location first. If your graphical session includes `~/.local/bin` on PATH, run these commands from the unpacked folder. They create two links and leave existing entries alone.
+
+```sh
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$HOME/.local/bin" "$apps" &&
+  ln -sT "$PWD/murmuration-studio" "$HOME/.local/bin/murmuration-studio" &&
+  ln -sT "$PWD/org.crowbaros.Murmuration.Studio.desktop" "$apps/org.crowbaros.Murmuration.Studio.desktop"
+```
+
+Remove those links before moving or deleting the folder. Studio installs no desktop services and leaves idle and lock settings to the desktop.
+
+## Run from source
+
+In this directory, `./murmuration-studio` looks for [the native player](../studies/fjord/native/README.md) as `fjord` on PATH and uses the matching pack beside it. Use the player and [offline pack](../studies/fjord/native/README.md#offline-fjord-packs) built from this revision. Set `PLAYER` and `PACK` to their respective paths to choose them explicitly.
 
 ```sh
 ./murmuration-studio --player "$PLAYER" --pack "$PACK"
 ```
 
-For packaging, keep the executable, [scene.py](scene.py), [comfort.py](comfort.py), [snapshot.py](snapshot.py), [clip_review.py](clip_review.py), [shortcuts.py](shortcuts.py), [viewfinder.py](viewfinder.py), [widgets.py](widgets.py), [displays.py](displays.py), [display_layout.py](display_layout.py), [gallery.py](gallery.py), [openings.py](openings.py), [forecast.py](forecast.py), [weather.py](weather.py), [moments.py](moments.py), [fjord.jpg](fjord.jpg) and the [scenes directory](scenes/README.md) together. The [desktop entry](org.crowbaros.Murmuration.Studio.desktop) expects `murmuration-studio` on PATH. Studio runs offline and installs no desktop services.
+## First flight
 
 - **Ctrl+Enter** starts the flight. Choose **Cancel** or press **Esc** in the opening dialog to stop startup. Studio hides when the player submits its first frame. **Esc** in the player returns to Studio. **F12** [brings back a picture](#keep-a-picture-while-watching). **F1** in Studio opens the [keyboard guide](#find-a-key). Sound starts off.
 - Automatic light follows the inlet clock. A route or directed spectacle can supply its own light. Occasional spectacles follow the world schedule. Choose None for ordinary flight. Gentle slows time, fixes the camera and excludes spectacles. Use [Speed](#slow-the-flight) to slow down independently.
@@ -226,6 +262,8 @@ For a specific frame, choose **After rain**, press **Ctrl+T**, enter `0:09:01` a
 - **Record clip…** (**Ctrl+R**) starts the clip there. Use [**Place**](#place-a-moment-in-a-clip) to include the lead-up to the turn.
 - **Render still…** (**Ctrl+S**) lets you choose a different picture size or camera.
 
+On [GTK 4.16 with libadwaita 1.6](evidence/2026-12-29-archive.md#runtime-compatibility), use the time menu if a shortcut leaves the picture unchanged.
+
 These choices leave the original picture open. **Save As…** at the top keeps the exact PNG. A scene describes the whole flight, even if you took the picture from one panel of a panorama. Your main Studio controls stay as you left them.
 
 In **Watch** and **Watch from**, Studio can [keep the flock](../studies/fjord/native/README.md#keep-a-shot-for-another-camera) in memory after F12. Try **Record clip…** and **First frame**. If the birds are still at the submitted instant, they can [continue from there](../studies/fjord/native/evidence/pair/2026-12-28-frames-void.md#one-approach). You can try earlier and later frames, cancel the file chooser or save a scene without losing the flock.
@@ -341,6 +379,31 @@ To work from a frame in a recording, give the launcher the matching scene and th
 The first command opens **Save a still** at 19.5 seconds. The second opens **Record a clip** for twelve seconds starting at 15 seconds. The third opens [Watch from](#watch-from-a-picture) at the turn and waits for **Open paused**. All three accept [the same times](#save-a-still-or-a-clip) through 20:00. An explicit time takes precedence over a saved mark for that editor. Use the original world time when working from a slowed or edited film. No picture is rendered until you ask. Close the dialog to return to the scene’s usual timing.
 
 Your current Gentle, Fixed camera, Dim light, Soften light changes and spectacle exclusions stay in effect if they are more restrictive. Studio keeps the lower speed and highlight limits. Adjust these settings before watching if you want the original direction. Live playback can drop steering steps under load. Use a recording to share the rendered motion exactly.
+
+## Build a standalone archive
+
+From this directory, use Python 3.11+ with lzma support and the [native staging prerequisites](../studies/fjord/native/README.md#stage-a-tested-pair), including the matching Rust toolchain, its documentation and the offline Cargo cache. Set `RECORD` to an independently trusted native build record, `PLAYER` and `PACK` to the tested files, and `RUN` to a private working directory outside Git. Choose the release version. Both output directories below must be new.
+
+```sh
+version=1.0.0
+python3 -B bundle.py --release "$version" "$RECORD" "$PLAYER" "$PACK" "$RUN/first" &&
+  python3 -B bundle.py --release "$version" "$RECORD" "$PLAYER" "$PACK" "$RUN/second" &&
+  cmp "$RUN/first/"*.tar.xz "$RUN/second/"*.tar.xz &&
+  (cd "$RUN/first" && sha256sum --check --strict *.tar.xz.sha256)
+```
+
+[The builder](bundle.py) runs the same pair, capability, illustration and scene replay checks as a [review copy](#make-a-local-review-copy). It packages the checked files under one versioned directory with `murmuration-studio`, `check`, the [desktop entry](org.crowbaros.Murmuration.Studio.desktop) and an offline guide. It names the archive for the version and the staged player’s Rust target. Ustar entries are sorted with fixed modes, zero timestamps and numeric owner and group zero. Compression uses xz preset 6. For byte comparisons, keep the source, version, build record, player, pack, notices, Python and liblzma versions the same.
+
+Before distribution, [check asset and dependency rights](../ASSETS.md). Review the record and binary for private build paths. Record the Studio revision, target, minimum C library version and archive SHA-256 with the release. Keep the archive and sidecar outside Git. Flatpak, distribution packages and CrowbarOS Base installation decisions belong to the **2. Foundation & Polish** milestone.
+
+### Check an unpacked archive
+
+Run `python3 -B -m unittest test_bundle` here for headless tests with a substitute player. They cover the release layout, reproducibility, relocation, a linked launcher, damaged files, an incompatible pair and failed builds. To repeat the [private Wayland check](evidence/2026-12-29-archive.md), [verify and extract the archive](#run-the-standalone-archive) somewhere without the source tree. Use a disposable desktop with fresh user data.
+
+1. Launch with no scene. Press **Ctrl+E** to browse the pictures, **Esc** to return and **Ctrl+Enter** to watch. Pause with **Space**, press **F12** and save the PNG.
+2. Open `moments/after-rain.json` in Studio. Press **Ctrl+Shift+S** in **Watch from** to save a copy. Reopen it and choose **Open paused** at `0:09:01`.
+3. Tap **.**, then **F12**. Use the `0:09:02` menu beside **1:1** to save this scene, render a still and record a clip. Choose **Preview still** or **First frame**, then **Save As…** in each preview. Decode the saved MP4 with FFmpeg and check the picture size, rate and duration.
+4. Run `./check` again. For a second check on the saved time, use `./player/fjord still --replay "$SCENE" --at-mark --size 1920x1080 --output "$PNG"` with the new scene and a fresh destination. Compare with the Studio still at the same size.
 
 ## Make a local review copy
 

@@ -1,13 +1,16 @@
-"""Assemble a relocatable Studio and its checked Fjord player for local review."""
+"""Build a relocatable Studio review folder or a standalone Linux release."""
 
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
+import tarfile
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from openings import ARTWORK, FIGURES
 from render_openings import write_scene
@@ -15,21 +18,81 @@ from scene import CLIP_RATES, MAX_OFFSET, SUBFRAMES
 
 HERE = Path(__file__).resolve().parent
 NATIVE = HERE.parent / "studies/fjord/native"
+DESKTOP = "org.crowbaros.Murmuration.Studio.desktop"
 
-START = """#!/bin/sh
+CHECK = """#!/bin/sh
 set -eu
-base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-(cd "$base" && sha256sum --check --strict --quiet SHA256SUMS)
-exec python3 -B "$base/studio/murmuration-studio" --player "$base/player/fjord" \\
+self=$(readlink -f -- "$0")
+base=$(dirname -- "$self")
+(
+  cd "$base"
+  listed=$(awk '!/^[[:space:]]*#/ && NF {{ n++ }} END {{ print n + 0 }}' SHA256SUMS)
+  if [ "$listed" -ne {count} ]; then
+    echo "Incomplete Studio checksum list" >&2
+    exit 1
+  fi
+  inventory=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
+    awk '
+      {{
+        hash = $1
+        path = $0
+        sub(/^[^[:space:]]+[[:space:]]+/, "", path)
+        sub(/^\\*/, "", path)
+        sub(/\\r$/, "", path)
+        if (length(hash) != 64 || hash !~ /^[0-9a-fA-F]+$/ || path == "") bad = 1
+        print path
+      }}
+      END {{ if (bad) exit 2 }}
+    ' | LC_ALL=C sort | sha256sum | awk '{{print $1}}') || {{
+    echo "Malformed Studio checksum list" >&2
+    exit 1
+  }}
+  if [ "$inventory" != "{inventory}" ]; then
+    echo "Unexpected Studio checksum inventory" >&2
+    exit 1
+  fi
+  sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
+    sha256sum --check --strict --quiet
+  for file in {launcher} check player/fjord; do
+    if ! test -x "$file"; then
+      echo "Missing execute permission on $file" >&2
+      exit 1
+    fi
+  done
+)
+"""
+
+START = """exec python3 -B "$base/studio/murmuration-studio" --player "$base/player/fjord" \\
   --pack "$base/player/Fjord.pack" "$@"
 """
 
-NOTES = """Murmuration Studio
+NOTES = """Murmuration Studio{edition}
 The Fjord
 
-Run ./Studio under Wayland. To open a scene, drop it on the window
-or run ./Studio scenes/march-moon.json. Press Watch to start.
-Try ./Studio scenes/last-light.json --still-at 0:19:15 to open the
+Run ./check to verify the listed files offline without opening a window. It does not reject extra files.
+Run ./{launcher} under Wayland and press Watch to start.
+Drop a scene on the window or run ./{launcher} scenes/march-moon.json.
+Press Esc to return from the flight. F1 in Studio shows the shortcuts.
+
+Use Linux with the CPU architecture and C library required by the player.
+The bundled player requires the C library version recorded for its build.
+You need Wayland, a Vulkan driver, Python 3.10+, PyGObject, GTK 4.16+,
+libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection bindings,
+PNG and JPEG loaders, GNU coreutils, awk and sed. Some GdkPixbuf builds use
+Glycin and need bwrap on PATH to open a picture.
+
+Live sound uses PipeWire and pw-cat. MP4 capture uses FFmpeg with
+libx264 and optionally AAC for stereo. Clip preview uses GTK media
+support with an H.264 decoder and an AAC decoder for sound. You can
+save the clip without a decoder. These dependencies come from the host.
+
+{distribution}
+Each launch repeats the check for accidental changes. Keep personal
+captures and new scenes outside this folder. The checksums do not
+prove who supplied the folder. Use a trusted copy.
+Studio installs no services. The desktop remains in charge of locking.
+
+Try ./{launcher} scenes/last-light.json --still-at 0:19:15 to open the
 still editor at the turn. Use --clip-at 0:15 for the clip editor.
 Choose First frame in Record a clip or Preview still in Save a still.
 Esc returns to the controls.
@@ -69,7 +132,7 @@ Back discards this copy and returns to your settings.
 Choose Save scene to include the selected time in a small JSON file.
 Opening that file lets you edit the time before you choose Open paused.
 Escape returns to the opening.
-Try ./Studio moments/after-rain.json and choose Open paused.
+Try ./{launcher} moments/after-rain.json and choose Open paused.
 Tap period once, then press F12. Open the 0:09:02 menu beside 1:1
 to save a scene, record a clip or render a still at that moment.
 Save As above the picture keeps the original PNG. After a long
@@ -85,7 +148,7 @@ after a seek or if steering skipped a step, F12 keeps the PNG alone.
 In moments/ you can also try last-light.json above the water,
 still.json inside The Stillness and long-evening.json for a crossing
 at 17:40:09 with spectacles off. A late start can take several minutes.
-For a turn in ordinary flight, run ./Studio guide/moving/last-bird.json
+For a turn in ordinary flight, run ./{launcher} guide/moving/last-bird.json
 and choose Open paused. Tap period to follow the first wingbeat.
 The guide/moving folder has all nine figures. The eight in guide/shore
 stay with the fixed camera. Try eclipse.json to start close to the turn.
@@ -102,12 +165,12 @@ move between Flights, Seasons, Weather, Water, Ridge and Quiet.
 Press C to see the same moment from the other camera. Original restores
 the mix of moving and still views in Flights, Seasons and Weather.
 Select the picture, then press Ctrl+T to join the flight there.
-Try ./Studio scenes/crosswind.json for a wing just above the water.
-Use ./Studio scenes/divide.json to fly over the cloud or
-./Studio scenes/white-ribbon-shore.json for a bank beside the waterfall.
+Try ./{launcher} scenes/crosswind.json for a wing just above the water.
+Use ./{launcher} scenes/divide.json to fly over the cloud or
+./{launcher} scenes/white-ribbon-shore.json for a bank beside the waterfall.
 For a flight without spectacles, choose Quiet and try Treetops.
 From shore the birds cross the valley while the moving camera looks
-up through the trees. Open ./Studio scenes/daybreak.json to join
+up through the trees. Open ./{launcher} scenes/daybreak.json to join
 the last crossing at 19:40.
 In Weather, try After rain.
 Open Time away and choose Rain to see the same light in a storm.
@@ -164,22 +227,9 @@ The timer keeps running while the picture is paused.
 Automatic quality follows battery use during playback. Choose Eco to
 keep a 30 fps cap even when plugged in, or Balanced for a 60 fps cap.
 Sound starts off. The fixed view and Gentle pace are under Playback
-and Flight. Press F1 in Studio to see all the shortcuts.
+and Flight.
 
-Requires Linux, a Vulkan driver, Wayland, Python 3.10+, PyGObject,
-GTK 4.16+, libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection
-bindings and GNU sha256sum. Live sound uses PipeWire and pw-cat.
-MP4 capture uses FFmpeg with libx264 and optionally AAC for stereo.
-Clip preview uses GTK media support with an H.264 decoder and an
-AAC decoder for sound. You can save the clip without a decoder.
-These dependencies come from the host.
-
-Each launch checks the included files for accidental changes. Keep
-personal captures and new scenes outside this folder. The checksums
-do not prove who supplied the folder. Use a trusted copy.
-Studio installs no services. The desktop remains in charge of locking.
-
-This copy is for local review. player/edition.json identifies the player.
+player/edition.json identifies the player and its matching pack.
 Find the code licence, package notices, Rust library copyright and art
 manifest in player/. See studio/scenes/README.md for picture credits.
 For instructions and sources, visit
@@ -339,7 +389,39 @@ def add_scenes(output):
     add_guide(player, output, openings["long-evening"].scene)
 
 
-def build(record, player, pack, output):
+def finish(output, version):
+    launcher = "Studio"
+    distribution = "This copy is for local review."
+    if version is not None:
+        launcher = "murmuration-studio"
+        shutil.copyfile(HERE / DESKTOP, output / DESKTOP)
+        (output / "VERSION").write_text(version + "\n")
+        distribution = (
+            "Move the whole folder together. The optional desktop entry looks for\n"
+            "murmuration-studio on the desktop session's PATH."
+        )
+    notes = NOTES.format(
+        launcher=launcher,
+        edition=f" {version}" if version else "",
+        distribution=distribution,
+    )
+    (output / "Read me.txt").write_text(notes, encoding="utf-8")
+    # Both entry points verify the other, even if one was cut short.
+    files = [path for path in output.rglob("*") if path.is_file()]
+    files.extend((output / launcher, output / "check"))
+    relative_paths = sorted(path.relative_to(output).as_posix() for path in files)
+    inventory = hashlib.sha256(
+        "".join(f"{path}\n" for path in relative_paths).encode()
+    ).hexdigest()
+    verify = CHECK.format(launcher=launcher, count=len(files), inventory=inventory)
+    for name, script in ((launcher, verify + START), ("check", verify)):
+        (output / name).write_text(script)
+        (output / name).chmod(0o700)
+    pins = "".join(f"{digest(output / path)}  {path}\n" for path in relative_paths)
+    (output / "SHA256SUMS").write_text(pins)
+
+
+def build(record, player, pack, output, *, version=None):
     output = output.absolute()
     output.mkdir(mode=0o700)
     try:
@@ -354,16 +436,44 @@ def build(record, player, pack, output):
         # shared two-digit request format even with finer internal timing.
         clock = {"fps": 30, "subframes": 100}
         (output / "timebase.json").write_text(json.dumps(clock) + "\n")
-        (output / "Read me.txt").write_text(NOTES)
-        start = output / "Studio"
-        start.write_text(START)
-        pins = "".join(
-            f"{digest(path)}  {path.relative_to(output)}\n"
-            for path in sorted(output.rglob("*"))
-            if path.is_file()
-        )
-        (output / "SHA256SUMS").write_text(pins)
-        start.chmod(0o700)
+        finish(output, version)
+    except BaseException:
+        shutil.rmtree(output)
+        raise
+
+
+def archive_metadata(member):
+    """Keep the archive independent of the staging path, clock, user and umask."""
+    if not (member.isdir() or member.isfile()):
+        raise ValueError(f"Unexpected archive entry: {member.name}")
+    member.uid = member.gid = member.mtime = 0
+    member.uname = member.gname = ""
+    member.mode = 0o755 if member.isdir() or member.mode & 0o111 else 0o644
+    return member
+
+
+def release(record, player, pack, output, version):
+    if len(version) > 40 or not re.fullmatch(r"v?[0-9]+(?:[.-][a-zA-Z0-9]+)*", version):
+        raise ValueError("Use a release version such as 1.0.0 or 1.0.0-rc.1")
+    output = output.absolute()
+    output.mkdir(mode=0o700)
+    try:
+        with TemporaryDirectory(dir=output) as work:
+            folder = Path(work) / "bundle"
+            build(record, player, pack, folder, version=version)
+            edition = json.loads((folder / "player/edition.json").read_bytes())
+            target = edition["target"]
+            if not re.fullmatch(r"[a-z0-9_]+-[a-z0-9_]+-linux-[a-z0-9_]+", target):
+                raise ValueError("Expected a native Linux target")
+            name = f"murmuration-studio-{version}-{target}"
+            archive = Path(work) / f"{name}.tar.xz"
+            # TarFile.add visits directory entries in sorted order.
+            with tarfile.open(archive, "x:xz", format=tarfile.USTAR_FORMAT, preset=6) as tar:
+                tar.add(folder, arcname=name, filter=archive_metadata)
+            checksum = f"{digest(archive)}  {archive.name}\n"
+            archive.rename(output / archive.name)
+            (output / f"{archive.name}.sha256").write_text(checksum)
+            return output / archive.name
     except BaseException:
         shutil.rmtree(output)
         raise
@@ -371,12 +481,16 @@ def build(record, player, pack, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", metavar="VERSION", help="write a tar.xz and SHA-256 sidecar")
     parser.add_argument("record", type=Path, help="trusted native build record")
     parser.add_argument("player", type=Path)
     parser.add_argument("pack", type=Path)
     parser.add_argument("output", type=Path, help="new directory in private storage")
     args = parser.parse_args()
     try:
-        build(args.record, args.player, args.pack, args.output)
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        if args.release is None:
+            build(args.record, args.player, args.pack, args.output)
+        else:
+            print(release(args.record, args.player, args.pack, args.output, args.release).name)
+    except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as error:
         parser.error(str(error))

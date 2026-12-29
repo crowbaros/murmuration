@@ -89,7 +89,7 @@ Each pair follows one flight from launch, with Changing weather, seed 9801, 2,04
 | Ridge | [Around the cape](around-the-cape.jpg) | [Behind the trees](around-the-cape-shore.jpg) | 84584 | Free flight | None | `0:12:00` |
 | Ridge | [Lifting away](lifting-away.jpg) | [A loop in the mist](lifting-away-shore.jpg) | 37992 | Free flight | None | `0:12:00` |
 
-In the local review copy, open the JSON file with the same name as a picture. For example, `./Studio scenes/dark-water-shore.json` opens **Watch from** at `0:12:00`. Ordinary **Watch** starts at the beginning.
+In the local review copy, open the JSON file with the same name as a picture. For example, `./Studio scenes/dark-water-shore.json` (or `./murmuration-studio scenes/dark-water-shore.json` in a standalone archive) opens **Watch from** at `0:12:00`. Ordinary **Watch** starts at the beginning.
 
 ## Quiet
 
@@ -137,7 +137,7 @@ Open **Limit…** beside **Dim light**. Pick a scene under the picture and switc
 
 OpenAI GPT-6.3-astra in Codex made the current 83 illustrations from the uncompressed frames of the [native Vulkan player](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-29-passage.json) at revision `54322239e940d8877fbe687aef87d9e788ea006e`. Each uses the existing Fjord art, direction and time. In The Passage, the lowest birds now turn at different heights as the gap opens. Of the 83 JPEGs, 4 changed and 79 stayed byte for byte the same.
 
-The 24 Water and Ridge scenes in this edition use the flight identifier `c9614b151b76f589b50a7f7013873a96702b328bc0ebcdfed0ecdd8f6ab1f302`. Use the scene files that came with the player. Earlier files can require an earlier build.
+The player that rendered these illustrations used the flight identifier `c9614b151b76f589b50a7f7013873a96702b328bc0ebcdfed0ecdd8f6ab1f302` for the 24 Water and Ridge scenes. Studio bundles generate their JSON files with the included player. Its identifiers can change between builds. Use the scene files that came with the player.
 
 ### Earlier editions
 
