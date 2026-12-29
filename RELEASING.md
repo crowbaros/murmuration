@@ -2,6 +2,10 @@
 
 This is a checklist for [the first release](https://github.com/crowbaros/murmuration/issues/37). The [owner’s decision](ROADMAP.md#iii--create) covers the visual baseline. Keep the [measured limits](PERFORMANCE.md#phase-iii-hardware-record) in the release notes, including any untested configurations.
 
+## Published v1.0.0 record
+
+The v1.0.0 GitHub release is already published at [crowbaros/murmuration/releases/tag/v1.0.0](https://github.com/crowbaros/murmuration/releases/tag/v1.0.0). It contains the verified Void archive and the standalone Studio archive with their sidecar checksums. The Void tag remains at the reviewed source revision used for its pair record. The Studio archive was verified separately after packaging. This checklist remains the procedure for a future release and does not move or recreate the published tag.
+
 ## Choose the build
 
 After [the Void packaging work](https://github.com/crowbaros/murmuration/issues/25) and [the standalone Studio bundle](https://github.com/crowbaros/murmuration/issues/26) have merged, fetch `origin/main` and select a reviewed commit on it with passing checks. Record its full ID as `REV`. Use a clean checkout of that commit. Keep the archives and working files outside Git.
