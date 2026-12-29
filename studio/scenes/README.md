@@ -89,7 +89,7 @@ Each pair follows one flight from launch, with Changing weather, seed 9801, 2,04
 | Ridge | [Around the cape](around-the-cape.jpg) | [Behind the trees](around-the-cape-shore.jpg) | 84584 | Free flight | None | `0:12:00` |
 | Ridge | [Lifting away](lifting-away.jpg) | [A loop in the mist](lifting-away-shore.jpg) | 37992 | Free flight | None | `0:12:00` |
 
-In the local review copy, open the JSON file with the same name as a picture. For example, `./Studio scenes/dark-water-shore.json` opens **Watch from** at `0:12:00`. Ordinary **Watch** starts at the beginning.
+In the local review copy, open the JSON file with the same name as a picture. For example, `./Studio scenes/dark-water-shore.json` (or `./murmuration-studio scenes/dark-water-shore.json` in a standalone archive) opens **Watch from** at `0:12:00`. Ordinary **Watch** starts at the beginning.
 
 ## Quiet
 

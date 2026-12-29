@@ -508,6 +508,15 @@ class ReviewFolder(unittest.TestCase):
                     self.assertNotEqual(launch().returncode, 0)
                 finally:
                     path.write_bytes(data)
+        sums = moved / "SHA256SUMS"
+        data = sums.read_text()
+        with self.subTest(commented_checksum=True):
+            first, rest = data.splitlines(keepends=True)[0], data.splitlines(keepends=True)[1:]
+            try:
+                sums.write_text("#" + first[1:] + "".join(rest))
+                self.assertNotEqual(launch().returncode, 0)
+            finally:
+                sums.write_text(data)
 
     def test_scene_must_replay_byte_for_byte_and_match_the_illustration(self):
         item = SCENES[0]

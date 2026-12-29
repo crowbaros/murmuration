@@ -26,11 +26,13 @@ self=$(readlink -f -- "$0")
 base=$(dirname -- "$self")
 (
   cd "$base"
-  if [ "$(wc -l < SHA256SUMS)" -ne {count} ]; then
+  listed=$(awk '!/^[[:space:]]*#/ && NF {{ n++ }} END {{ print n + 0 }}' SHA256SUMS)
+  if [ "$listed" -ne {count} ]; then
     echo "Incomplete Studio checksum list" >&2
     exit 1
   fi
-  sha256sum --check --strict --quiet SHA256SUMS
+  sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
+    sha256sum --check --strict --quiet
   for file in {launcher} check player/fjord; do
     if ! test -x "$file"; then
       echo "Missing execute permission on $file" >&2
@@ -47,12 +49,13 @@ START = """exec python3 -B "$base/studio/murmuration-studio" --player "$base/pla
 NOTES = """Murmuration Studio{edition}
 The Fjord
 
-Run ./check to verify the files offline without opening a window.
+Run ./check to verify the listed files offline without opening a window. It does not reject extra files.
 Run ./{launcher} under Wayland and press Watch to start.
 Drop a scene on the window or run ./{launcher} scenes/march-moon.json.
 Press Esc to return from the flight. F1 in Studio shows the shortcuts.
 
 Use Linux with the CPU architecture and C library required by the player.
+The verified x86_64 Void player requires glibc 2.39 or newer.
 You need Wayland, a Vulkan driver, Python 3.10+, PyGObject, GTK 4.16+,
 libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection bindings,
 PNG and JPEG loaders and GNU coreutils. Some GdkPixbuf builds use
