@@ -145,7 +145,7 @@ pub fn mixed_deadlines(
     // the launch phase while the other still carries the paired phase. If
     // their deadlines are not congruent, let both callers fall back to the
     // launch clock rather than perpetuating split submissions.
-    if due[0].abs_diff(due[1]).as_nanos() % period.as_nanos() != 0 {
+    if due[0].max(due[1]).duration_since(epoch).as_nanos() % period.as_nanos() != 0 {
         return None;
     }
     if now < epoch {
@@ -272,15 +272,18 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn incongruent_pair_deadlines_fall_back_to_the_launch_clock() {
         let start = Instant::now();
         let period = Duration::from_secs_f64(1. / 60.);
         let rates = [Some(60_000), Some(120_000)];
         let due = [start + period, start + period + Duration::from_millis(4)];
-        assert_eq!(mixed_deadlines(start + period * 2, period, rates, due, [true, true]), None);
+        assert_eq!(
+            mixed_deadlines(start + period * 2, period, rates, due, [true, true]),
+            None
+        );
     }
 
+    #[test]
     fn a_stable_callback_offset_stops_splitting_redraws() {
         let start = Instant::now();
         let period = Duration::from_secs_f64(1. / 60.);
