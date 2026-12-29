@@ -22,6 +22,8 @@ APACHE = {
     "spirv-0.4.0+sdk-1.4.341.0": "Apache-2.0",
 }
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+# The reviewed crate embeds Cantarell 0.05 but ships only its own MIT licence.
+CANTARELL_CRATE = "b6277f0217056f77f1d8f49f2950ac6c278c0d607c45f5ee99328d792ede24ec"
 
 
 def read_crate(path, expected):
@@ -31,8 +33,14 @@ def read_crate(path, expected):
     texts = {}
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         for member in archive:
-            if member.isfile() and NOTICE.search(Path(member.name).name):
-                texts[member.name] = archive.extractfile(member).read()
+            name = Path(member.name)
+            if not member.isfile():
+                continue
+            body = archive.extractfile(member).read()
+            legal_directory = "/LICENSES/" in member.name
+            protocol_source = name.suffix == ".xml" and b"<copyright" in body
+            if NOTICE.search(name.name) or legal_directory or protocol_source:
+                texts[member.name] = body
     return texts
 
 
@@ -85,6 +93,11 @@ def inventory(packages, locked, rust):
                 copies[f"{package}/wrapper"] = webp_notice(pkg["authors"], rust)
             else:
                 raise ValueError(f"review missing notice for {package}")
+        if name == "sctk-adwaita":
+            terms = Path(__file__).with_name("Cantarell-OFL.txt").read_bytes()
+            if checksum != CANTARELL_CRATE or not terms.strip():
+                raise ValueError(f"review the embedded Cantarell font in {package}")
+            copies[f"{package}/src/title/Cantarell-Regular.ttf (OFL-1.1)"] = terms
         texts[package] = (
             f"https://crates.io/crates/{name}/{version}\n"
             f"SHA-256 {checksum}\n{pkg['license']}\n"

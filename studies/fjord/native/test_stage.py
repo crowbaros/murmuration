@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,6 +56,78 @@ else:
 
     def build_pair(self):
         stage.stage(self.record, self.player, self.pack, self.output)
+
+    def release(self, output):
+        return stage.stage_void(self.record, self.player, self.pack, output, self.root)
+
+    @patch.object(stage.void_runtime, "check")
+    @patch.object(notices, "collect")
+    def test_void_release_repeats_and_matches_both_base_pins(self, collect, check):
+        def write_notices(_here, _record, pair):
+            (pair / "THIRD-PARTY.txt").write_bytes(b"crates")
+            (pair / "COPYRIGHT-library.html").write_bytes(b"Rust")
+
+        collect.side_effect = write_notices
+        pins = self.release(self.output)
+        pair = self.output / "pair"
+        check.assert_called_once_with(pair / "fjord", self.root, record=self.record)
+        archive = self.output / "fjord-void-x86_64.tar.xz"
+        hashes = {}
+        with tarfile.open(archive, "r:xz") as tar:
+            self.assertEqual(
+                tar.getnames(), sorted(path.name for path in pair.iterdir())
+            )
+            self.assertEqual(len(tar.getnames()), 9)
+            for member in tar:
+                self.assertTrue(member.isfile())
+                self.assertEqual((member.uid, member.gid, member.mtime), (0, 0, 0))
+                self.assertEqual((member.uname, member.gname), ("", ""))
+                self.assertEqual(
+                    member.mode, 0o755 if member.name == "fjord" else 0o644
+                )
+                data = tar.extractfile(member).read()
+                self.assertEqual(data, (pair / member.name).read_bytes())
+                hashes[member.name] = hashlib.sha256(data).hexdigest()
+        self.assertEqual(pins["murmuration_sha256"], stage.digest(archive))
+        self.assertEqual(
+            pins["murmuration_files_sha256"],
+            hashlib.sha256(json.dumps(hashes).encode()).hexdigest(),
+        )
+        self.assertEqual(
+            (self.output / "archive.sha256").read_text(),
+            f"{stage.digest(archive)}  {archive.name}\n",
+        )
+        self.assertEqual(
+            (self.output / "files.sha256").read_text(),
+            "".join(f"{value}  {name}\n" for name, value in hashes.items()),
+        )
+        self.assertEqual(self.release(self.root / "repeat"), pins)
+        with self.assertRaises(FileExistsError):
+            self.release(self.output)
+        self.assertEqual(stage.digest(archive), pins["murmuration_sha256"])
+
+    @patch.object(stage, "check_player")
+    def test_void_mismatch_precedes_execution(self, run):
+        with self.assertRaisesRegex(ValueError, "VOID_SYSROOT"):
+            stage.stage_void(self.record, self.player, self.pack, self.output, None)
+        self.assertFalse(self.output.exists())
+        with (
+            patch.object(stage.void_runtime, "check", side_effect=ValueError("Void")),
+            self.assertRaisesRegex(ValueError, "Void"),
+        ):
+            self.release(self.output)
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_archive_failure_leaves_no_release(self):
+        with (
+            patch.object(stage.void_runtime, "check"),
+            patch.object(notices, "collect"),
+            patch.object(tarfile, "open", side_effect=OSError("disk full")),
+            self.assertRaisesRegex(OSError, "disk full"),
+        ):
+            self.release(self.output)
+        self.assertFalse(self.output.exists())
 
     @patch.object(notices, "collect")
     def test_exact_pins_adjacent_world_and_rollback(self, collect):
@@ -192,6 +265,27 @@ else:
             self.assertIn(locked["example", "1"].encode(), texts["example-1"])
             self.assertEqual(texts["example-1/LICENSE"], b"here")
 
+    def test_embedded_cantarell_has_its_own_licence(self):
+        locked = tomllib.loads((stage.HERE / "Cargo.lock").read_text())["package"]
+        dependency = next(p for p in locked if p["name"] == "sctk-adwaita")
+        pkg = dependency | {
+            "license": "MIT",
+            "manifest_path": str(self.root / "src/index/sctk-adwaita/Cargo.toml"),
+        }
+        key = (pkg["name"], pkg["version"])
+        package = "-".join(key)
+        wrapper = f"{package}/LICENSE"
+        with patch.object(notices, "read_crate", return_value={wrapper: b"MIT"}):
+            texts = notices.inventory([pkg], {key: pkg["checksum"]}, self.root)
+            self.assertEqual(texts[wrapper], b"MIT")
+            font = texts[f"{package}/src/title/Cantarell-Regular.ttf (OFL-1.1)"]
+            self.assertIn(b"Understanding Limited", font)
+            self.assertIn(b"Jakub Steiner", font)
+            self.assertIn(b"SIL OPEN FONT LICENSE Version 1.1", font)
+            self.assertIn(b"OTHER DEALINGS IN THE FONT SOFTWARE.", font)
+            with self.assertRaisesRegex(ValueError, "Cantarell"):
+                notices.inventory([pkg], {key: "0" * 64}, self.root)
+
     @patch.object(notices, "read_crate", return_value={})
     def test_manifest_fallbacks_are_specific_to_the_reviewed_crates(self, read):
         def package(name, version, licence):
@@ -294,17 +388,22 @@ else:
     def test_notice_bytes_from_verified_archives_including_nested_code(self):
         package = self.root / "example.crate"
         with tarfile.open(package, "w:gz") as archive:
-            for name in (
-                "example/LICENSE",
-                "example/src/LICENSE-MIT",
-                "example/nested/MIT-LICENSE",
-                "example/nested/ThirdPartyNotices.txt",
-                "example/nested/LEGAL",
-                "example/src/code",
-            ):
+            entries = {
+                "example/LICENSE": b"text",
+                "example/src/LICENSE-MIT": b"text",
+                "example/nested/MIT-LICENSE": b"text",
+                "example/nested/ThirdPartyNotices.txt": b"text",
+                "example/nested/LEGAL": b"text",
+                "example/LICENSES/MIT-CMU.txt": b"text",
+                "example/src/protocols/example.xml": b"<copyright>credit</copyright>",
+                "example/protocols/core.xml": b"<copyright>credit</copyright>",
+                "example/wayland.xml": b"<copyright>credit</copyright>",
+                "example/src/code": b"text",
+            }
+            for name, body in entries.items():
                 info = tarfile.TarInfo(name)
-                info.size = 4
-                archive.addfile(info, io.BytesIO(b"text"))
+                info.size = len(body)
+                archive.addfile(info, io.BytesIO(body))
         checksum = hashlib.sha256(package.read_bytes()).hexdigest()
         self.assertEqual(
             notices.read_crate(package, checksum),
@@ -314,6 +413,10 @@ else:
                 "example/nested/MIT-LICENSE": b"text",
                 "example/nested/ThirdPartyNotices.txt": b"text",
                 "example/nested/LEGAL": b"text",
+                "example/LICENSES/MIT-CMU.txt": b"text",
+                "example/src/protocols/example.xml": b"<copyright>credit</copyright>",
+                "example/protocols/core.xml": b"<copyright>credit</copyright>",
+                "example/wayland.xml": b"<copyright>credit</copyright>",
             },
         )
         package.write_bytes(b"wrong")

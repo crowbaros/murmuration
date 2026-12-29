@@ -30,7 +30,7 @@ python3 assets.py "$SCENE/drafts/river" "$CARGO_TARGET_DIR/$target/release/Fjord
 "$CARGO_TARGET_DIR/$target/release/fjord" inspect
 ```
 
-[`build-void.sh`](build-void.sh) takes the compiler, linker search path and system libraries from `VOID_SYSROOT`. It then checks the dynamic loader, directly linked libraries and highest glibc symbol version against that root. A successful host build can still require a newer glibc, so it is not a CrowbarOS release artifact unless it passes this check.
+[`build-void.sh`](build-void.sh) passes `VOID_SYSROOT` to the C and C++ compilations as well as the Rust linker. It clears the host’s `PKG_CONFIG_PATH` and searches the root for package metadata. The [runtime check](void_runtime.py) requires the loader and every directly linked library to resolve inside the root. It compares the highest required glibc symbol version with the supplied libc. Use a fresh build directory for each root.
 
 Keep the executable beside its matching pack or supply `--pack PATH`. The decoder checks sizes, bounded decompression, names and individual asset digests. Check both files against a trusted build record before use. Embedded digests detect damage and cannot authenticate a publisher.
 
@@ -80,26 +80,30 @@ Staging checks the lockfile and both copies before it runs the player. It reads 
 
 The private test copy contains 91,274,612 bytes across nine files, including the 20,458,248-byte player and 67,491,823-byte pack. Staging matched all 172 registry archives to the lockfile, including build tools. It retained nested notices for QuickJS, WebP and the Wayland protocols, used the same-version rquickjs licence for its core and system crates, and included Apache 2.0 terms for spirv and profiling.
 
-The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names XianYou and Kornel Lesiński as authors and declares MIT. The crate supplies no separate wrapper licence file. Staging credits those authors and the contributors in the MIT terms from the build toolchain. The bundled WebP library keeps its own authors, licence and patent notice. Review the complete package against the [asset rights](../../../ASSETS.md) before redistribution. Keep the build and notices out of Git.
+The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names XianYou and Kornel Lesiński as authors and declares MIT. The crate supplies no separate wrapper licence file. Staging credits those authors and the contributors in the MIT terms from the build toolchain. The bundled WebP library keeps its own authors, licence and patent notice.
+
+The Wayland window frame embeds [Cantarell Regular 0.05](Cantarell-OFL.txt) as a fallback font. Staging adds its SIL Open Font License 1.1 and credits to `THIRD-PARTY.txt` alongside the MIT licence for `sctk-adwaita`. Generated Wayland protocol sources retain their `LICENSES` terms and XML copyright credits there as well. Review the font again when the crate digest changes. Check the complete package against the [asset rights](../../../ASSETS.md) before redistribution. Keep the build and generated notices out of Git.
 
 ### Package a Void build
 
-For the [Waterfall Void build](evidence/pair/2026-12-20-waterfall-void.json), use Rust 1.99.1 and set `PLAYER` and `PACK` to the measured Void files. Set `DESTINATION` to a fresh directory outside the checkout and `ARCHIVE` to a new absolute path ending in `.tar.xz`. The archive carries only the nine runtime and verification files. GNU tar 1.35 and XZ Utils 5.8.5 produced the same bytes on two runs with these inputs.
+Start with the [Void build](#build) and its independent [build record](evidence/pair/2026-12-29-v1-void.json). Export the same `VOID_SYSROOT`. Set `RECORD`, `PLAYER` and `PACK` to the three inputs and `DESTINATION` to a new directory in private storage outside Git. Run from this directory with the matching Rust toolchain and offline Cargo cache.
 
-```bash
-set -eo pipefail
-python3 -B stage.py evidence/pair/2026-12-20-waterfall-void.json "$PLAYER" "$PACK" "$DESTINATION"
+```sh
+python3 -BS stage.py --void-release "$RECORD" "$PLAYER" "$PACK" "$DESTINATION" &&
 (
-  cd "$DESTINATION"
-  sha256sum --strict -c pair.sha256
-  tar --format=ustar --mtime=@0 --owner=0 --group=0 --numeric-owner \
-    --mode=u+rw,go+rX,go-w -cf - COPYRIGHT-library.html Cargo.lock Fjord.json \
-    Fjord.pack LICENSE THIRD-PARTY.txt edition.json fjord pair.sha256 | xz -T1 -6 > "$ARCHIVE"
+    set -e
+    cd "$DESTINATION"
+    sha256sum --strict --check archive.sha256
+    cd pair
+    sha256sum --strict --check ../files.sha256 pair.sha256
 )
-sha256sum "$ARCHIVE"
 ```
 
-The [Void prerelease](https://github.com/crowbaros/murmuration/releases/tag/fjord-void-2026.12.21) contains the player, pack and credits for this build. [CrowbarOS Base](https://github.com/crowbaros/crowbaros/blob/main/base/config.json) pins both the archive digest and the digest of the nine unpacked files. Keep the build record with the matching source revision. Editable sources and review recordings stay separate.
+Before running the copied player, staging checks its loader, libraries and glibc requirement again and compares the Void versions and target with the record. The nine files in `pair/`, including `pair.sha256`, go at the root of `fjord-void-x86_64.tar.xz` in name order. USTAR headers use the Unix epoch, numeric owner and group zero, mode 0755 for the player and 0644 for everything else. XZ uses preset 6. The two lists `archive.sha256` and `files.sha256` stay beside the archive.
+
+The two printed digests serve different purposes. `murmuration_sha256` covers the archive. For `murmuration_files_sha256`, [Base](https://github.com/crowbaros/crowbaros/blob/main/base/murmuration.py) hashes the UTF-8 bytes of `json.dumps(hashes, sort_keys=True)`, where `hashes` maps each filename to its lowercase SHA-256. Hashing the text of `files.sha256` gives a different value.
+
+The [Fjord v1 candidate](evidence/pair/2026-12-29-v1-void.md) remains local. Publishing an archive and changing [Base’s configuration](https://github.com/crowbaros/crowbaros/blob/main/base/config.json) are separate steps. The [earlier prerelease](https://github.com/crowbaros/murmuration/releases/tag/fjord-void-2026.12.21) carries the [Waterfall build](evidence/pair/2026-12-20-waterfall-void.json).
 
 The later [SDR highlight check](evidence/pair/2026-12-27-highlights-void.md) repeats packaging and compares 448 pictures from the unpacked Void player with a standalone build. That review archive remains local. The [weather build](evidence/pair/2026-12-28-rain-void.md) compares three simulated absences and all 29 Studio illustrations on both players. The [marked flight build](evidence/pair/2026-12-28-flight-void.md) checks the live picture against 40 frames from three film programmes. The [F12 comparison](evidence/pair/2026-12-28-frames-void.md) follows the flock from a paused picture into a clip at 17:40:09 and 7:40:16.
 
