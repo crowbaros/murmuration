@@ -31,15 +31,6 @@ base=$(dirname -- "$self")
     echo "Incomplete Studio checksum list" >&2
     exit 1
   fi
-  unique=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
-    awk '{{ path = $2; sub(/\r$/, "", path); if (length($1) != 64 || $1 !~ /^[0-9a-fA-F]+$/ || path == "") bad = 1; seen[path] = 1 }} END {{ if (bad) exit 2; print length(seen) + 0 }}') || {{
-    echo "Malformed Studio checksum list" >&2
-    exit 1
-  }}
-  if [ "$unique" -ne "$listed" ]; then
-    echo "Duplicate Studio checksum path" >&2
-    exit 1
-  fi
   inventory=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
     awk '
       {{
@@ -47,7 +38,7 @@ base=$(dirname -- "$self")
         path = $0
         sub(/^[^[:space:]]+[[:space:]]+/, "", path)
         sub(/^\\*/, "", path)
-        sub(/\r$/, "", path)
+        sub(/\\r$/, "", path)
         if (length(hash) != 64 || hash !~ /^[0-9a-fA-F]+$/ || path == "") bad = 1
         print path
       }}
@@ -84,7 +75,7 @@ Drop a scene on the window or run ./{launcher} scenes/march-moon.json.
 Press Esc to return from the flight. F1 in Studio shows the shortcuts.
 
 Use Linux with the CPU architecture and C library required by the player.
-The verified x86_64 Void player requires glibc 2.39 or newer.
+The bundled player requires the C library version recorded for its build.
 You need Wayland, a Vulkan driver, Python 3.10+, PyGObject, GTK 4.16+,
 libadwaita 1.6+, GioUnix and GdkPixbuf 2.0 introspection bindings,
 PNG and JPEG loaders, GNU coreutils, awk and sed. Some GdkPixbuf builds use
