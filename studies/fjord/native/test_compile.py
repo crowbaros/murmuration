@@ -75,9 +75,11 @@ class Geometry(unittest.TestCase):
             lighting = shader.index("float distance =", branch)
             self.assertLess(clouds, branch)
             self.assertLess(branch, lighting)
-            self.assertIn("coastView * (1. - clouds.a) + clouds.rgb", shader[branch:lighting])
+            self.assertIn(
+                "coastView * (1. - clouds.a) + clouds.rgb", shader[branch:lighting]
+            )
 
-    def test_stratus_clears_only_the_nearly_invisible_mountain_tail(self):
+    def test_stratus_fades_to_zero_before_skipping_the_mountain_tail(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             compiler.prepare(root)
@@ -86,6 +88,10 @@ class Geometry(unittest.TestCase):
             sampling = shader.index("vec2 uv = gl_FragCoord.xy / uPixels")
             self.assertLess(branch, sampling)
             self.assertIn("result = vec4(0.);", shader[branch:sampling])
+            self.assertIn("smoothstep(.05, .11, uSummit.w)", shader[sampling:])
+            self.assertIn(
+                "vec4(shoulder(colour), 1. - remaining) * veil", shader[sampling:]
+            )
 
 
 if __name__ == "__main__":

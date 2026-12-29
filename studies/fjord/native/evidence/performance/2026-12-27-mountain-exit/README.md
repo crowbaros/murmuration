@@ -36,7 +36,7 @@ The raw rows are [the full-path run](full-1112.csv), [the cutoff run](tail-1112.
 
 The 1,110 s full and cutoff stills were byte-identical. At 1,112 s the cutoff
 still measured 43.4468 dB PSNR against the full-path still at 1,920 × 1,080.
-The small difference is confined to the nearly invisible mountain tail.
+These two stills missed a one-frame change in the cloud. The [motion check](../2026-12-29-veil/README.md) records the correction.
 
 ## Repeat
 

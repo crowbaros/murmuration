@@ -56,9 +56,8 @@ float coastalDepth(vec2 p) {
 }
 
 void main() {
-    // The last five percent of the mountain fade is below the visible ridge
-    // transition. Clear the tail before the volumetric work, while keeping
-    // the full cloud pass through the part of the exit people can see.
+    // The same fade covers arrival and departure. The veil reaches zero
+    // before we skip the volume so no cloud vanishes in a single frame.
     if (uThermal.z <= .0001 && uSummit.w <= .05) {
         result = vec4(0.);
         return;
@@ -188,5 +187,8 @@ void main() {
         float diffuse = .58 + .34 * opening + .21 * glare;
         colour += turn * overcast * diffuse * vec3(.090, .125, .155);
     }
-    result = vec4(shoulder(colour), 1. - remaining);
+    // Fade premultiplied light and opacity together. Keep the complete
+    // layer wherever the mountain still contributes depth.
+    float veil = max(smoothstep(.05, .11, uSummit.w), smoothstep(.0001, .01, uThermal.z));
+    result = vec4(shoulder(colour), 1. - remaining) * veil;
 }

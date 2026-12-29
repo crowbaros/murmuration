@@ -204,6 +204,8 @@ def check_diagnostics(path, frames):
         rows = list(csv.DictReader(stream))
     by_id = {row["submission"]: row for row in rows}
     assert len(by_id) == len(rows)
+    assert float(by_id["1"]["callback_ms"]) == 0
+    assert all(float(row["callback_ms"]) >= 0 for row in rows)
     assert by_id.keys() == {frame["submission"] for frame in frames}
     for frame in frames:
         row = by_id[frame["submission"]]

@@ -820,10 +820,6 @@ impl Player {
 
     fn draw(&mut self) -> Result<Option<Scene>> {
         let begin = Instant::now();
-        let redraw = self.last_draw.map_or(Duration::ZERO, |previous| {
-            begin.saturating_duration_since(previous)
-        });
-        self.last_draw = Some(begin);
         self.layout()?;
         let mut images = Vec::new();
         let mut views = Vec::new();
@@ -881,6 +877,12 @@ impl Player {
                 .unwrap_or_default();
             (wall.size, wall.portrait_area(), redraw_wait)
         };
+        // A failed acquisition has no row, so leave the previous successful
+        // submission as the reference for the next diagnostic row.
+        let redraw = self.last_draw.map_or(Duration::ZERO, |previous| {
+            begin.saturating_duration_since(previous)
+        });
+        self.last_draw = Some(begin);
         let mirror = self.options.mirror;
         let source = |view: &View| if mirror { 0 } else { view.id };
         if let Some(held) = &self.held {
