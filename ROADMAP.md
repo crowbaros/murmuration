@@ -41,7 +41,7 @@ Show the same world in standalone Studio and through the CrowbarOS adapter. Veri
 
 **Exit (accepted 29 December 2026)** — The owner accepted The Fjord as the Phase III visual baseline. The [review](studies/fjord/REVIEW.md#phase-iii-visual-review) covered twenty minutes with ordinary spectacle pacing and twenty minutes with all spectacles off, the moving camera and the fixed view from shore, Gentle motion, Dim and the highlight limit. The owner reported no further visual corrections or exceptions.
 
-The [hardware record](PERFORMANCE.md#phase-iii-hardware-record) covers live playback on a GeForce RTX 4090 with virtual SDR outputs. Some twenty-minute flights missed the pacing target. The [hardware and desktop checks](https://github.com/crowbaros/murmuration/issues/29) cover the remaining questions about integrated and lower-power graphics, quiet desktops, battery versus AC, physical joins and installed CrowbarOS sessions.
+The [hardware record](PERFORMANCE.md#phase-iii-hardware-record) now includes RTX 4090, Mesa RX 9060 XT and integrated-GPU visits, AC power and virtual blanking, physical single-output captures, mixed-refresh evidence and a disposable CrowbarOS VM. The integrated GPU missed the pacing target, and physical joins, battery ceilings, v1 lifecycle and other hardware limits remain open under [#29](https://github.com/crowbaros/murmuration/issues/29).
 
 The [v1.0.0 release checklist](RELEASING.md) covers the Void screensaver and standalone Studio archives, checksums and notices. CrowbarOS updates and tests its Base pin in a separate pull request.
 

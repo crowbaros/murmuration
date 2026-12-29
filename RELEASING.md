@@ -19,7 +19,7 @@ For each archive, compare the staged `edition.json`, player, pack and lockfile w
 
 ## Check the downloads
 
-In a fresh private directory `DIST`, put the two approved archives and the Studio sidecar. Set `VOID` and `STUDIO` to the two archive filenames, including `.tar.xz`. Set `VOID_SHA256` and `STUDIO_SHA256` to the expected hashes from the approved records. Copy the trusted Void inventory as `Fjord-files.sha256` in [this file order](studies/fjord/native/evidence/pair/2026-12-29-descent-void.sha256). That earlier inventory illustrates the format only. From the repository root, run this local check in Bash with GNU coreutils and tar.
+In a fresh private directory `DIST`, put the two approved archives and the Studio sidecar. Set `VOID` and `STUDIO` to the two archive filenames, including `.tar.xz`. Set `VOID_SHA256` and `STUDIO_SHA256` to the expected hashes from the approved records. Copy the trusted Void inventory as `Fjord-files.sha256` in [this file order](studies/fjord/native/evidence/pair/2026-12-29-v1-void.sha256). That earlier inventory illustrates the format only. From the repository root, run this local check in Bash with GNU coreutils and tar.
 
 ```bash
 set -euo pipefail
@@ -57,9 +57,9 @@ python3 -BS -m unittest discover -s studies/fjord/trial -p test_phase_iii.py
 
 Stop on any discrepancy. Review [asset rights](ASSETS.md), the [MIT licence](LICENSE), [player and sound credits](studies/fjord/native/README.md#credits), [landscape and Moon sources](studies/fjord/FLIGHT.md#credits), [Studio credits](studio/scenes/README.md#artwork-and-sources) and [image digests](studio/scenes/SHA256SUMS). Keep `Fjord.json`, `LICENSE`, `COPYRIGHT-library.html` and the [dependency notices](studies/fjord/native/notices.py) in each player directory. Resolve any missing or incompatible terms before redistribution.
 
-## Tag and publish
+## Tag and publish future releases
 
-Continue only after approval to tag and publish.
+The v1.0.0 release is already published. Do not rerun these tagging steps for it. For a future version, continue only after approval to tag and publish.
 
 1. Fetch `origin/main` again and recheck the selected commit. Confirm `v1.0.0` is unused locally and on the remote. Create the annotated tag with `git tag -a v1.0.0 "$REV" -m "Murmuration v1.0.0 · The Fjord"`. Check `git rev-parse 'v1.0.0^{commit}'` against `REV`, then push just `refs/tags/v1.0.0` to `origin`. Never move an existing release tag.
 2. On [GitHub Releases](https://github.com/crowbaros/murmuration/releases), select that tag and title the draft **Murmuration v1.0.0 · The Fjord**. List the targets, host requirements, source revisions and both archive SHA-256 values. Link to the tagged copies of the rights, credits, [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) and [hardware record](PERFORMANCE.md#phase-iii-hardware-record).

@@ -26,7 +26,7 @@ For a rebuild, download [lroc_color_2k.jpg](https://assets.science.nasa.gov/cont
 
 For other films, follow the [dated study](studies/fjord/ARCHIVE.md) to its credits. The [Godot](studies/fjord/godot/README.md#credits), [Unreal](studies/fjord/unreal/README.md#credits-and-use) and [Lookout](studies/fjord/lookout/README.md#rights) studies document their own inputs and terms.
 
-Before distributing a [staged native player](studies/fjord/native/README.md#stage-a-tested-pair), check its `Fjord.json` art manifest, `LICENSE`, `THIRD-PARTY.txt` and Rust `COPYRIGHT-library.html`. Keep the notices with the matching build. Studio’s [host dependencies](studio/README.md#run-from-source) have their own licences.
+Before distributing a [staged native player](studies/fjord/native/README.md#stage-a-tested-pair), check its `Fjord.json` art manifest, `LICENSE`, `THIRD-PARTY.txt` and Rust `COPYRIGHT-library.html`. Keep the notices with the matching build. Studio’s [host dependencies](studio/README.md#run-the-standalone-archive) have their own licences.
 
 ## Bringing in an asset
 
