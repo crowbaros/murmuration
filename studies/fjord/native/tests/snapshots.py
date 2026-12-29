@@ -423,13 +423,15 @@ def exercise(binary, pack, root, env):
     assert between not in (moving, previous)
     with watch(*marked_visit, opening=late, quiet=True) as (_, finish):
         wait(lambda: pixels(left) == moving, "wrong start for a half step")
+        # wtype builds a keymap with a single symbol per key. Send the
+        # logical characters the US layout produces with Shift held.
         for action, expected in [
-            ("comma", between),
-            ("period", moving),
-            ("comma", between),
+            ("less", between),
+            ("greater", moving),
+            ("less", between),
         ]:
-            key(action, shift=True)
-            wait(lambda rgb=expected: pixels(left) == rgb, f"missed Shift+{action}")
+            key(action)
+            wait(lambda rgb=expected: pixels(left) == rgb, f"missed {action}")
             wait(
                 lambda rgb=expected: pixels(right) == bars + rgb + bars,
                 "second mirror missed a half frame",
