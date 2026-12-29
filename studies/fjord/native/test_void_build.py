@@ -38,6 +38,15 @@ class VoidBuild(unittest.TestCase):
                     "PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU": "/host-target-upper",
                     "TARGET_PKG_CONFIG_PATH": "/host-target-generic",
                     "HOST_PKG_CONFIG_PATH": "/host-host",
+                    "PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu": "/host-libdir",
+                    "TARGET_PKG_CONFIG_LIBDIR": "/host-libdir-generic",
+                    "HOST_PKG_CONFIG_LIBDIR": "/host-libdir-host",
+                    "PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_gnu": "/host-sysroot",
+                    "TARGET_PKG_CONFIG_SYSROOT_DIR": "/host-sysroot-generic",
+                    "HOST_PKG_CONFIG_SYSROOT_DIR": "/host-sysroot-host",
+                    "PKG_CONFIG_PATH_x86_64-unknown-linux-gnu": "/host-hyphen",
+                    "PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu": "/host-hyphen-libdir",
+                    "PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu": "/host-hyphen-sysroot",
                 },
                 capture_output=True,
                 text=True,
@@ -54,8 +63,32 @@ class VoidBuild(unittest.TestCase):
                 "PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU",
                 "TARGET_PKG_CONFIG_PATH",
                 "HOST_PKG_CONFIG_PATH",
+                "PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu",
+                "TARGET_PKG_CONFIG_LIBDIR",
+                "HOST_PKG_CONFIG_LIBDIR",
+                "PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_gnu",
+                "TARGET_PKG_CONFIG_SYSROOT_DIR",
+                "HOST_PKG_CONFIG_SYSROOT_DIR",
+                "PKG_CONFIG_PATH_x86_64-unknown-linux-gnu",
+                "PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu",
+                "PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu",
             ):
                 self.assertFalse(env.get(name), name)
+
+    def test_sysroot_with_whitespace_is_rejected_before_cargo(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "void root"
+            root.mkdir()
+            result = subprocess.run(
+                [Path(__file__).with_name("build-void.sh")],
+                cwd=root,
+                check=False,
+                env={"PATH": os.defpath, "VOID_SYSROOT": str(root)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("whitespace", result.stderr)
 
 
 class RuntimeContract(unittest.TestCase):

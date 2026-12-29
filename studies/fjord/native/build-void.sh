@@ -46,13 +46,35 @@ unset PKG_CONFIG_PATH \
     TARGET_PKG_CONFIG_PATH \
     TARGET_PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU \
     TARGET_PKG_CONFIG_PATH_x86_64_unknown_linux_gnu \
-    HOST_PKG_CONFIG_PATH
+    HOST_PKG_CONFIG_PATH \
+    PKG_CONFIG_LIBDIR_X86_64_UNKNOWN_LINUX_GNU \
+    PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu \
+    TARGET_PKG_CONFIG_LIBDIR \
+    TARGET_PKG_CONFIG_LIBDIR_X86_64_UNKNOWN_LINUX_GNU \
+    TARGET_PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu \
+    HOST_PKG_CONFIG_LIBDIR \
+    PKG_CONFIG_SYSROOT_DIR_X86_64_UNKNOWN_LINUX_GNU \
+    PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_gnu \
+    TARGET_PKG_CONFIG_SYSROOT_DIR \
+    TARGET_PKG_CONFIG_SYSROOT_DIR_X86_64_UNKNOWN_LINUX_GNU \
+    TARGET_PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_gnu \
+    HOST_PKG_CONFIG_SYSROOT_DIR
 export PKG_CONFIG_SYSROOT_DIR="$root"
 export PKG_CONFIG_LIBDIR="$pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
 
 export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=--sysroot=$root"
-cargo build --release --locked --target "$target" "$@"
+env \
+    -u PKG_CONFIG_PATH_x86_64-unknown-linux-gnu \
+    -u PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu \
+    -u PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu \
+    -u TARGET_PKG_CONFIG_PATH_x86_64-unknown-linux-gnu \
+    -u TARGET_PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu \
+    -u TARGET_PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu \
+    -u HOST_PKG_CONFIG_PATH_x86_64-unknown-linux-gnu \
+    -u HOST_PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu \
+    -u HOST_PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu \
+    cargo build --release --locked --target "$target" "$@"
 
 player="$target_dir/$target/release/fjord"
 [ -x "$player" ] || die "cargo did not produce $player"
