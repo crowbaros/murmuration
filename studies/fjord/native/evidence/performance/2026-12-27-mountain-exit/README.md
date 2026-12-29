@@ -9,16 +9,18 @@ direction bit.
 
 ## Matched GPU trial
 
-Both runs used the same working-tree candidate, pack, seed, 6,144 × 2,560
+All four runs used the same working-tree candidate, pack, seed, 6,144 × 2,560
 canvas, Low detail, 2,048 steering birds, Vulkan and one view. Each run warmed
-for 30 frames and recorded the next 40 uncapped frames. The summary excludes
-the first 10 measured rows while the driver settles.
+for 30 frames. Each recording contains 40 uncapped frames at 1,112 seconds
+and 30 at 1,110 seconds. Discard the first ten rows of each file, then use
+[the trial report](../../../../trial/report.py) to interpolate each percentile
+at its fractional index in the sorted readings. Round to two decimal places.
 
 | World instant | Build | Median GPU ms | p95 GPU ms | Median work ms |
 | ---: | --- | ---: | ---: | ---: |
-| 1,112 s | Full stratus path | 4.80 | 4.81 | 7.25 |
+| 1,112 s | Full stratus path | 4.80 | 4.82 | 7.25 |
 | 1,112 s | 5% mountain-tail cutoff | 2.99 | 3.00 | 5.51 |
-| 1,110 s | Full stratus path | 4.79 | 4.99 | 7.35 |
+| 1,110 s | Full stratus path | 4.79 | 5.00 | 7.35 |
 | 1,110 s | 5% mountain-tail cutoff | 4.79 | 5.04 | 7.32 |
 
 At 1,112 s the scene reports mountain opacity 4.91%. At 1,110 s it reports
@@ -46,6 +48,8 @@ instants.
 ./fjord bench --pack Fjord.pack --moment 1112 --size 6144x2560 \
   --detail low --flock 2048 --frames 40 --warmup 30 --uncapped > tail.csv
 ```
+
+For the control, change the moment to `1110` and the frame count to `30`.
 
 The cutoff is guarded by the shader compilation regression test and the full
 native Rust test suite.

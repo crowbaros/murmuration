@@ -104,6 +104,21 @@ function crosswindAt(i, sequence, when) {
   return site
 }
 
+// The director keeps the opening cue after it releases the camera. Use the
+// same exclusion window when preparing a course and when taking the shot.
+function reservedByCue(site, cue) {
+  if (!cue) return false
+  const start = cue.falls?.at ?? cue.divide?.at ?? cue.narrows?.at ?? cue.crosswind?.at ?? cue.at
+  const end = cue.falls
+    ? start + cue.falls.duration
+    : cue.divide
+      ? start + cue.divide.duration
+      : cue.narrows
+        ? start + 180 * cue.narrows.stride
+        : (cue.cove?.at ?? start)
+  return site.at < end + 184 && site.at > start - 188
+}
+
 function encounter(t, cue, fixed, k, sequence, when) {
   const take = cue?.crosswind
   if (!fixed) prewarmCrosswind(t, cue, k, sequence, when)
@@ -112,17 +127,7 @@ function encounter(t, cue, fixed, k, sequence, when) {
   for (let i = k - 1; i <= k + 1; i++) {
     const site = crosswindAt(i, sequence, when)
     if (!site || abs(t - site.at) >= 58) continue
-    if (cue) {
-      const start = cue.falls?.at ?? cue.divide?.at ?? cue.narrows?.at ?? take?.at ?? cue.at
-      const end = cue.falls
-        ? start + cue.falls.duration
-        : cue.divide
-          ? start + cue.divide.duration
-          : cue.narrows
-            ? start + 180 * cue.narrows.stride
-            : (cue.cove?.at ?? start)
-      if (site.at < end + 184 && site.at > start - 188) continue
-    }
+    if (reservedByCue(site, cue)) continue
     return { ...site, time: t - site.at, fixed: false }
   }
   return null
@@ -288,14 +293,15 @@ function prewarmCourse(site, budget = courseWorkPerFrame) {
 function prewarmCrosswind(t, cue, k, sequence, when) {
   const candidates = []
   if (cue?.crosswind) candidates.push(cue.crosswind)
-  if (!cue) {
-    for (let i = k - 1; i <= k + 1; i++) candidates.push(crosswindAt(i, sequence, when))
+  for (let i = k - 1; i <= k + 1; i++) {
+    const site = crosswindAt(i, sequence, when)
+    if (site && !reservedByCue(site, cue)) candidates.push(site)
   }
   let selected = false
   let complete = true
   for (const site of candidates) {
-    const distance = site?.at - t
-    if (site && distance >= 58 && distance <= prewarmLead) {
+    const distance = site.at - t
+    if (distance >= 58 && distance <= prewarmLead) {
       selected = true
       complete = prewarmCourse(site) && complete
     }

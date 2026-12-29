@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { procession, horizonTime, score, screening } from './currents.mjs'
-import { crosswindAt, chase } from './crosswind.mjs'
+import { crosswindAt, chase, prewarmCrosswind } from './crosswind.mjs'
 import { weatherAt } from './weather.mjs'
 import { transport } from './transport.mjs'
 
@@ -175,4 +175,19 @@ test('crosswind paths can be prewarmed before the first visible frame without ch
   assert.deepEqual(warm.common, cold.common)
   assert.deepEqual(warm.pursuit, cold.pursuit)
   assert.deepEqual(warm.flocks, cold.flocks)
+})
+
+test('a directed opening prepares the next ordinary crossing after releasing the camera', () => {
+  const k = 1863
+  const site = crosswindAt(k, procession, horizonTime)
+  const cue = screening('falls', site.at - 900, 9801)
+  // A cue still in progress must reserve its own view.
+  const overlap = screening('falls', site.at - 20, 9801)
+  for (let n = 0; n < 6 * 30; n++) {
+    const t = site.at - 64 + n / 30
+    assert.equal(prewarmCrosswind(t, overlap, k, procession, horizonTime), false)
+    assert.equal(scene(t, { cue }).pursuit, null)
+  }
+  assert.equal(prewarmCrosswind(site.at - 58, cue, k, procession, horizonTime), true)
+  assert.equal(scene(site.at - 57.99, { cue }).pursuit.seed, site.seed)
 })
