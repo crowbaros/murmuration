@@ -53,6 +53,8 @@ For [two minutes from each camera](trial/README.md#watch-ten-flights), start on 
 
 ## Above the water
 
+Follow the lower arc as [The Passage opens](trial/2026-12-29-passage/README.md). The early and revised flights play together [in motion](trial/2026-12-29-passage/Moving.mp4) and [from shore](trial/2026-12-29-passage/Shore.mp4). Look for gaps between the lowest birds and the cloud behind them.
+
 [Fly over the cloud](trial/2026-12-28-ridge/Moving.mp4). Follow the hollow between the two peaks. Three seconds in, watch the lowest birds turn back up. [From shore](trial/2026-12-28-ridge/Shore.mp4), look for the white line of the waterfall at five seconds. The earlier flight is above, the revision below. [Keep flying from any of six moments](trial/2026-12-28-ridge/README.md#six-moments) with the matching player.
 
 In [Studio](../../studio/README.md#explore-the-fjord), press **Ctrl+E** and choose **Ridge**. Try **The Divide** at `1:37:00`, **Dark water** at `0:12:00` or **White ribbon** at `5:12:00`. Press **C** to switch cameras before choosing a picture. Press **Ctrl+T**, then **Open paused** to see it at full size. See [what reached the screen](native/evidence/pair/2026-12-28-ridge-void.md#what-reached-the-screen) in both player builds.

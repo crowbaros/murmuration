@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "world": "murmuration.fjord",
+  "pack": "7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a",
+  "flight": "c9614b151b76f589b50a7f7013873a96702b328bc0ebcdfed0ecdd8f6ab1f302",
+  "seed": 9801,
+  "moment_s": "691",
+  "mark": "0:05:00",
+  "weather": "rain",
+  "flock": 2048,
+  "cue": "passage",
+  "locked": false,
+  "gentle": false,
+  "natural": false,
+  "dim": false
+}
