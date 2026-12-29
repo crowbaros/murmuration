@@ -141,6 +141,13 @@ pub fn mixed_deadlines(
     // Keep one phase even when a callback misses a whole slot. Starting
     // each view from its last draw can leave them permanently out of step.
     let epoch = due[0].min(due[1]);
+    // A resize, suspend, or adaptive cadence change can reset one panel to
+    // the launch phase while the other still carries the paired phase. If
+    // their deadlines are not congruent, let both callers fall back to the
+    // launch clock rather than perpetuating split submissions.
+    if due[0].abs_diff(due[1]).as_nanos() % period.as_nanos() != 0 {
+        return None;
+    }
     if now < epoch {
         return None;
     }
@@ -265,6 +272,15 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn incongruent_pair_deadlines_fall_back_to_the_launch_clock() {
+        let start = Instant::now();
+        let period = Duration::from_secs_f64(1. / 60.);
+        let rates = [Some(60_000), Some(120_000)];
+        let due = [start + period, start + period + Duration::from_millis(4)];
+        assert_eq!(mixed_deadlines(start + period * 2, period, rates, due, [true, true]), None);
+    }
+
     fn a_stable_callback_offset_stops_splitting_redraws() {
         let start = Instant::now();
         let period = Duration::from_secs_f64(1. / 60.);
