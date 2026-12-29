@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -55,6 +56,7 @@ def launch(
     gallery=None,
     studio=None,
     uncut=None,
+    from_cut=None,
 ):
     excerpts = folder is None
     if uncut is not None and (excerpts or not studio):
@@ -79,6 +81,17 @@ def launch(
 
     films = list(selection)
     first = films[0]
+    start = first.cuts[0].picture / FPS if light else None
+    if from_cut is not None:
+        if excerpts or not re.fullmatch(r"[1-8]:[0-9]{5}", from_cut):
+            raise ValueError("Invalid film position")
+        track, frame = map(int, from_cut.split(":"))
+        if track > len(films) or frame >= first.seconds * len(first.cuts) * FPS:
+            raise ValueError("Position outside the film")
+        # Decode the requested camera first. A track switch after opening
+        # can briefly display the other camera or the first frame.
+        first = films[track - 1]
+        start = f"{frame / FPS:.6f}"
     views = {}
     for film in films:
         path = folder / f"{film.name}.mp4"
@@ -128,10 +141,11 @@ def launch(
         # Without a seekable packet cache mpv can reset time-pos to zero
         # when enabling audio on the last picture, even with that picture held.
         command.append("--demuxer-seekable-cache=yes")
-    if light:
-        command.append(f"--start={first.cuts[0].picture / FPS}")
-    for film in films[1:]:
-        command.append(f"--external-file={folder / film.name}.mp4")
+    if start is not None:
+        command.append(f"--start={start}")
+    for film in films:
+        if film is not first:
+            command.append(f"--external-file={folder / film.name}.mp4")
     command.extend(["--", str(folder / f"{first.name}.mp4")])
     os.execvpe("mpv", command, dict(os.environ, MURMURATION_EDIT=json.dumps(plan)))
 
@@ -165,6 +179,7 @@ if __name__ == "__main__":
     )
     parser.add_argument("--studio", type=Path, help="Trusted Studio launcher")
     parser.add_argument("--uncut", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--from-cut", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         launch(**vars(args))

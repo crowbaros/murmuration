@@ -9,7 +9,7 @@ from pathlib import Path
 
 from long_visit import direction, verify_file
 from render_selections import pins
-from selections import GALLERIES, HERE, last_bird, programme
+from selections import GALLERIES, HERE, films_for, last_bird
 
 GUIDES = {
     "ridge": """Above the water · 1:12
@@ -91,6 +91,12 @@ Enter opens Save still. Ctrl+R opens Record clip. All three pause
 the film and pass the original camera, scene and time to Studio.
 Live playback and new clips can continue past a cut.
 
+To find a saved picture in these recordings, run ./Review --scene FILE.
+The film opens paused at the same time in the same view. A scene without
+a mark asks for the opening frame. If the kit has the matching uncut
+flight, it plays through the end of the short shot. This lookup uses
+the bundled player to check the scene. It draws no new frames.
+
 Studio draws the flight again. Late starts can take several minutes.
 Your comfort settings and differences in rendering can change the
 picture. No file is saved until you choose a destination.
@@ -144,6 +150,11 @@ START = r"""#!/bin/sh
 set -eu
 base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 usage() { cat "$base/Read me.txt"; }
+scene=
+if [ "$#" -eq 2 ] && [ "$1" = --scene ] && [ -n "$2" ]; then
+  scene=$2
+  set --
+fi
 if [ "$#" -gt 1 ]; then usage >&2; exit 2; fi
 if [ "$#" -eq 0 ]; then set -- @DEFAULT@; fi
 case "$1" in
@@ -167,6 +178,13 @@ trap clear_cut EXIT
 trap 'exit 1' HUP INT TERM
 while :; do
   (cd "$base" && sha256sum --quiet --check --strict SHA256SUMS)
+  if [ -n "$scene" ]; then
+    match=$(python3 -BS "$tools/review_scene.py" "$base/Studio/player/fjord" "$scene" @CHOICES@)
+    choice=${match%%:*}
+    case "$choice" in @PROGRAMMES@) ;; *) exit 2 ;; esac
+    position=${match#*:}
+    scene=
+  fi
   (cd "$base/$choice" && sha256sum --quiet --check --strict SHA256SUMS)
   export MURMURATION_PROGRAMME="$choice"
   status=0
@@ -177,6 +195,8 @@ while :; do
     position=
   else
     if [ "$choice" = ten ]; then set --; else set -- "--$choice"; fi
+    if [ -n "$position" ]; then set -- "$@" --from-cut "$position"; fi
+    position=
     case "$choice" in
       @LINKED@)
         if uncut=$(mktemp -d); then set -- "$@" --uncut "$uncut"; fi ;;
@@ -254,12 +274,7 @@ def add_last(sources, folder, player):
 
 
 def add_selection(key, source, folder, player):
-    title, films = programme(
-        light=key == "light",
-        weather=key == "weather",
-        passage=key == "passage",
-        gallery=key if key in GALLERIES else None,
-    )
+    title, films = films_for(key)
     (folder / "scenes").mkdir()
     (folder / "pictures").mkdir()
     for name in ("Fjord.json", "LICENSE"):
@@ -286,20 +301,18 @@ def add_viewers(output, choices):
         for name in ("review_visit", "review_visit.lua"):
             copy(HERE, tools, name)
     if choices != ["evening"]:
-        for name in (
-            "review_selections.py",
-            "review_selections.lua",
-            "long_visit.py",
-            "shots.py",
-            "selections.py",
-        ):
+        for name in ("review_selections.py", "review_selections.lua"):
             copy(HERE, tools, name)
-        helpers = output / "Tools/studio"
-        helpers.mkdir()
-        for name in ("scene", "display_layout", "openings", "render_openings"):
-            copy(HERE.parents[2] / "studio", helpers, f"{name}.py")
+    for name in ("review_scene.py", "long_visit.py", "shots.py", "selections.py"):
+        copy(HERE, tools, name)
+    helpers = output / "Tools/studio"
+    helpers.mkdir()
+    for name in ("scene", "display_layout", "openings", "render_openings"):
+        copy(HERE.parents[2] / "studio", helpers, f"{name}.py")
 
     notes = HELP
+    if "evening" in choices:
+        notes += "Try ./Review --scene Studio/guide/moving/last-bird.json for the raised wing.\n\n"
     # mpv can return a small selection code on quit. Never take a command
     # or a recording path from a film, scene, console entry or the caller.
     menu = []
@@ -350,6 +363,7 @@ def add_viewers(output, choices):
     start.write_text(
         START.replace("@DEFAULT@", choices[0])
         .replace("@PROGRAMMES@", "|".join(choices))
+        .replace("@CHOICES@", " ".join(choices))
         .replace("@SWITCHES@", switches)
         .replace("@LINKED@", "|".join(linked) or "none")
         .replace(

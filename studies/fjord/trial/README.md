@@ -466,6 +466,22 @@ To [check the film list](check_programmes.py), run `python3 -BS check_programmes
 
 To [check the uncut positions](check_uncut.py), run `python3 -BS check_uncut.py "$RUN/Fjord" --edges` with Long evening and one or more matching programmes. The check reads the installed scenes, decodes the uncut recordings separately and compares all four views at the first, illustrated and final frames of each matching shot. Omit `--edges` to check only the illustrated frames. Each switch reads the checksums again.
 
+### Find a saved picture in the films
+
+From the kit, open a [scene saved in Studio](../../../studio/README.md#share-an-opening) with `./Review --scene "My turn.json"`. For the flock above the water, try `./Review --scene Studio/scenes/dark-water.json` in a kit with Ridge. In a kit with Long evening, open the wingbeat on the rock.
+
+```sh
+./Review --scene Studio/guide/moving/last-bird.json
+```
+
+The film opens paused and silent at `13:36:10`. Press **C** to see the inlet, then **C** again to come back to the rock. **Space** plays and **Ctrl+T** opens that picture in Studio. The saved camera is the first picture decoded, even for a late mark.
+
+The [lookup](review_scene.py) asks the bundled native player to check the file, pack and flight version. It needs a system that can run that player. It uses the [same edits](selections.py) as the recorder, including any close framing, lighting choice and time away. If the same frame occurs in the uncut film, the viewer opens it there. Otherwise it takes the first matching programme in the kit’s order. The launcher verifies the selected film before playback.
+
+A scene without a mark requests the launch frame. Every mark must land on a recorded 30 fps picture. The last frame of Long evening is `19:59:29`. For times between frames, shots outside the recordings or another view, use `./Studio/Studio "My turn.json"` with the matching edition. The live player can take several minutes to advance the flock from launch.
+
+To [check all 80 short-film illustrations](check_saved.py), run `python3 -BS check_saved.py "$RUN/Fjord"` from this directory with a complete kit. The check compares the first picture and the return from the opposite camera with a separate decode of the matching film. Playback uses private video and audio outputs.
+
 ### How much the flock moves between pictures
 
 The [inlet report](inlet_report.py) pairs each presented picture with its world time. `live.csv` measures the interval between presentations. `motion.csv` measures the advance of the world clock over the same interval. A bird can jump ahead in one picture and slow down in the next even when both frames arrive on time. The error columns give the absolute difference between these two intervals in milliseconds. The step columns describe elapsed world time independently of each bird’s speed and distance from the camera.

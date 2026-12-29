@@ -48,11 +48,7 @@ class Cut:
     @property
     def uncut(self):
         """Index in review_visit.lua, only for an identical camera and flight."""
-        scene = replace(self.opening.scene, mark=None)
-        for index, flight in ((1, ORDINARY), (3, EVENING)):
-            if scene == replace(flight, fixed=scene.fixed):
-                return index if scene.fixed else index + 1
-        return None
+        return evening_view(replace(self.opening.scene, mark=None))
 
     def write_scene(self, native, folder):
         return write_scene(native, self.opening, folder)
@@ -156,6 +152,14 @@ SHOTS = (
     ),
     Opening("The Last Bird", "The Witness leaves", "rock", 816, EVENING),
 )
+
+
+def evening_view(scene):
+    """One-based view number shared with review_visit."""
+    for index, flight in ((1, ORDINARY), (3, EVENING)):
+        if scene == replace(flight, fixed=scene.fixed):
+            return index if scene.fixed else index + 1
+    return None
 
 
 def ten_flights():
@@ -277,6 +281,19 @@ def included_films(*, last, weather, passage=False, gallery=None):
     if last:
         return DEPARTURE
     return RETURNS if weather else SAMPLES
+
+
+def films_for(name):
+    """Use the same edit list when staging a programme and locating a saved picture."""
+    if name not in (*GALLERIES, "ten", "last", "weather", "light", "passage"):
+        raise ValueError("Unknown selection")
+    return programme(
+        gallery=name if name in GALLERIES else None,
+        weather=name == "weather",
+        light=name == "light",
+        passage=name == "passage",
+        last=name == "last",
+    )
 
 
 def programme(

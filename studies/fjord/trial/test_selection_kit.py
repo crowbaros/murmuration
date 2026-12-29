@@ -16,7 +16,11 @@ from selections import PASSAGE, SAMPLES, Film, lighting, passage_sound
 def stage(record, player, pack, folder):
     native = folder / "player"
     native.mkdir(parents=True)
-    (native / "fjord").write_bytes(b"player")
+    player = native / "fjord"
+    player.write_text(
+        '#!/bin/sh\n[ "$1" = scene ] && [ "$2" = --replay ] || exit 1\ncat -- "$3"\n'
+    )
+    player.chmod(0o700)
     (native / "Fjord.json").write_bytes(b"manifest")
     (native / "LICENSE").write_bytes(b"licence")
     (folder / "Studio").write_text("#!/bin/sh\nexit 1\n")
@@ -551,6 +555,45 @@ assert(paused and code == 89)
         ):
             self.build(last=inputs)
         self.assertFalse(self.output.exists())
+
+    def test_a_saved_scene_reopens_a_checked_kit_without_a_steering_run(self):
+        with patch.object(kit, "check_scene"), patch.object(kit, "verify_file"):
+            self.build(evening=self.evening)
+        home = self.output.rename(self.root / "Review #2")
+        mpv = self.root / "mpv"
+        mpv.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        mpv.chmod(0o700)
+        scene = self.root / "-a turn #4.json"
+        raw = json.loads((SAMPLES.parent / "2026-12-28-guide/Moving.json").read_bytes())
+        scene.write_text(json.dumps(dict(raw, mark="13:36:10")))
+
+        def run():
+            return subprocess.run(
+                [home / "Review", "--scene", scene.name],
+                check=False,
+                cwd=self.root,
+                env={"PATH": str(self.root) + os.pathsep + os.defpath},
+                capture_output=True,
+                text=True,
+                timeout=8,
+            )
+
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        args = result.stdout.splitlines()
+        self.assertIn("--start=816.333333", args)
+        self.assertEqual(args[-1], str(home / "evening/evening-moving.mp4"))
+        self.assertNotIn(scene.name, result.stdout)
+        scene.write_text(json.dumps(dict(raw, flock=0)))
+        no_match = run()
+        self.assertNotEqual(no_match.returncode, 0)
+        self.assertIn("Studio", no_match.stderr)
+        self.assertFalse(no_match.stdout)
+        scene.write_text(" " * 8193)
+        self.assertIn("small Fjord scene", run().stderr)
+        scene.write_text(json.dumps(raw))
+        (home / "evening/evening-moving.mp4").write_text("changed")
+        self.assertNotEqual(run().returncode, 0)
 
     def test_evening_only_checks_the_viewer_and_the_film(self):
         with patch.object(kit, "check_scene"), patch.object(kit, "verify_file"):

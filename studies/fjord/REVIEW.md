@@ -91,6 +91,8 @@ With the full recordings, [keep the films and Studio in one folder](trial/README
 
 If the kit includes Long evening, try **2**, **P**, then **U** in Quiet. The uncut film opens paused on the flock above the spruce at `6:15:00`. Press **C** to look up through the trees or **Space** to see where the birds go. In The Last Bird, **P** then **U** takes you to the raised wing at `13:36:10`. The same [shortcut](trial/README.md#keep-the-films-and-studio-together) works in either camera wherever the shots match.
 
+To [return to a saved picture](trial/README.md#find-a-saved-picture-in-the-films) without waiting for the flock to fly there again, run `./Review --scene "My turn.json"`. Try `./Review --scene Studio/scenes/dark-water.json` for the low turn in Ridge. The film opens paused at the saved time when the kit contains that view and frame.
+
 To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Use `,` and `.` to step through the turn. You can go back up to a second, including the frames just before the cut. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.
 
 In **Watch from**, choose **Save scene…** to [keep that frame’s time](../../studio/README.md#share-an-opening) with the weather and camera. Open the file in Studio to try another view. For an example, run `./Studio/Studio Studio/moments/after-rain.json` from the kit.

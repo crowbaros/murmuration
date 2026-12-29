@@ -318,6 +318,8 @@ To share a particular wingbeat, choose **After rain**, press **Ctrl+T** and ente
 
 A marked file opens **Watch from** at the saved time. Try **Open paused**, **Ctrl+S** for a still or **Ctrl+R** for a clip. If you change the time or weather here, the editor uses your new choices. **Esc** returns to the main window. **Ctrl+T** brings the original mark back until you change the opening or time away. Ordinary **Watch** and the idle preview start at launch. To save just the opening, choose **Scene → Save scene** in the main window.
 
+If you have the [matching films](../studies/fjord/trial/README.md#find-a-saved-picture-in-the-films), run `./Review --scene "My turn.json"` from the kit to see the recorded frame. With After rain included, try `./Review --scene Studio/moments/after-rain.json`. Press **Ctrl+T** to bring the frame back to Studio.
+
 To work from a frame in a recording, give the launcher the matching scene and the time since that scene began. In a [review copy](#make-a-local-review-copy), try the turn above the water in Last light.
 
 ```sh

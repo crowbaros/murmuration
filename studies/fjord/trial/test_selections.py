@@ -24,6 +24,99 @@ from selections import (
 
 
 class SelectionsTest(unittest.TestCase):
+    def test_find_the_exact_recorded_view_or_leave_the_scene_to_studio(self):
+        from dataclasses import replace
+
+        from review_scene import locate
+        from selections import EVENING, ORDINARY, capture_text
+
+        for fixed, ordinary, scheduled in ((True, 1, 3), (False, 2, 4)):
+            for scene, track in ((ORDINARY, ordinary), (EVENING, scheduled)):
+                for mark, frame in [
+                    (None, 0),
+                    ("0:00:01", 1),
+                    ("17:40.3", 31809),
+                    ("19:59:29", 35999),
+                ]:
+                    shot = replace(scene, fixed=fixed, mark=mark)
+                    self.assertEqual(
+                        locate(shot, ["evening"]), ("evening", track, frame)
+                    )
+        for change in (
+            {"seed": 1},
+            {"weather": "Fair"},
+            {"gentle": True},
+            {"dim": True},
+            {"flock": 0},
+            {"custom_time": 165901},
+            {"soft_light": True},
+            {"mark": "20:00"},
+            {"mark": "0:00.033"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                locate(replace(ORDINARY, **change), ["evening"])
+        # When the kit has both, let the viewer continue past the last wingbeat.
+        last = replace(EVENING, mark="13:36:10")
+        self.assertEqual(locate(last, ["last", "evening"]), ("evening", 4, 24490))
+        self.assertEqual(locate(last, ["last"]), ("last", 1, 180))
+        for i in (24309, 25210):
+            with self.assertRaises(ValueError):
+                locate(replace(last, mark=capture_text(i / FPS, frames=True)), ["last"])
+
+    def test_every_chapter_maps_both_ends_and_the_illustration_back_to_the_film(self):
+        from dataclasses import replace
+
+        from review_scene import locate
+        from selections import GALLERIES, capture_text
+
+        checked = 0
+        for key in (*GALLERIES, "ten", "last", "weather", "passage", "light"):
+            options = (
+                {"gallery": key}
+                if key in GALLERIES
+                else {}
+                if key == "ten"
+                else {key: True}
+            )
+            for track, film in enumerate(programme(**options)[1], 1):
+                length = film.seconds * FPS
+                for index, cut in enumerate(film.cuts):
+                    for offset in (0, cut.picture, length - 1):
+                        mark = capture_text((cut.first + offset) / FPS, frames=True)
+                        shot = replace(cut.opening.scene, mark=mark)
+                        with self.subTest(
+                            key=key, film=film.name, cut=index, offset=offset
+                        ):
+                            self.assertEqual(
+                                locate(shot, [key]),
+                                (key, track, index * length + offset),
+                            )
+                        checked += 1
+        self.assertEqual(checked, 80 * 3)
+
+    def test_saved_frame_uses_the_matching_film_as_the_first_decoder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ("Shore", "Moving"):
+                (folder / f"{name}.mp4").touch()
+            with patch.object(Film, "check"), patch("os.execvpe") as start:
+                review_selections.launch(folder, gallery="ridge", from_cut="2:00901")
+                command = start.call_args.args[1]
+                self.assertIn("--start=30.033333", command)
+                self.assertEqual(command[-1], str(folder / "Moving.mp4"))
+                self.assertIn(f"--external-file={folder / 'Shore.mp4'}", command)
+                for pos in (
+                    "0:00000",
+                    "3:00001",
+                    "1:02160",
+                    "2:1",
+                    "2:-0001",
+                    "1:00101\n",
+                ):
+                    with self.subTest(position=pos), self.assertRaises(ValueError):
+                        review_selections.launch(folder, gallery="ridge", from_cut=pos)
+                self.assertEqual(start.call_count, 1)
+
     def test_only_matching_scenes_can_continue_in_the_uncut_recording(self):
         from dataclasses import replace
 
