@@ -80,6 +80,10 @@ class SelectionKit(unittest.TestCase):
         for row in menu:
             self.assertIn(f"{row['code']}) choice={row['name']} ;;", launch)
             self.assertIn(NAMES[row["name"]], row["title"].lower())
+        # The two long descriptions used to lose their endings in portrait.
+        titles = {row["name"]: row["title"] for row in menu}
+        self.assertEqual(titles["evening"], "Long evening · 4 × 20:00")
+        self.assertEqual(titles["light"], "Light through the flock · 8 × 0:20")
         self.assertEqual(launch.count("90)"), 1)
         self.assertNotIn("90) choice=", launch)
 

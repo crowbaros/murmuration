@@ -25,8 +25,12 @@ local function choose()
     -- A help message can otherwise remain visible over the film list.
     mp.osd_message('', 0)
     input.select({
-        prompt = 'Choose a film  ›  ',
+        prompt = 'Choose a film by name  ›  ',
         items = items,
+        console_opt_overrides = {
+            background_alpha = 52, padding = 14,
+            focused_color = '#14232c', focused_back_color = '#d2ebef',
+        },
         default_item = current,
         submit = function(i)
             if i ~= current and list[i] then

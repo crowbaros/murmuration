@@ -93,6 +93,8 @@ If the kit includes Long evening, try **2**, **P**, then **U** in Quiet. The unc
 
 To [return to a saved picture](trial/README.md#find-a-saved-picture-in-the-films) without waiting for the flock to fly there again, run `./Review --scene "My turn.json"`. Try `./Review --scene Studio/scenes/dark-water.json` for the low turn in Ridge. The film opens paused at the saved time when the kit contains that view and frame.
 
+Open **?** in a short film with chapters. If it lists **G**, press it to [find a picture by name](trial/README.md#watch-water-and-ridge). In Ridge type `dark` and press **Enter**. Try **G** again and type `ribbon` to find the turn by the waterfall. **C** shows the same picture from the other camera. In Long evening, **G** jumps to the next spectacle.
+
 In the [four longer selections](trial/README.md#watch-from-the-first-frame), start with **Openings → 5** for the climb through rain or **Seasons → 3** to follow the waterfall. In **Figures**, choose **5** for The Stillness. In **Encounters**, try **3** for a moment when the whole flock turns to watch you. Press **P** to find the turn and **C** to see it from the other camera.
 
 To fly beyond the cut, press **Ctrl+T**. Studio opens [Watch from](../../studio/README.md#watch-from-a-picture) with that scene and time. Choose **Open paused**. It can take several minutes for the birds to reach a late turn. Use `,` and `.` to step through the turn. You can go back up to a second, including the frames just before the cut. **Space** continues the live flight and **Esc** returns to Studio. Close the Studio window to find the film waiting where you left it.

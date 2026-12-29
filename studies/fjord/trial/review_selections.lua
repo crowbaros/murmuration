@@ -139,6 +139,39 @@ local function picture()
     if cut then seek(part * length + cut.picture, true) end
 end
 
+local menu_ok, input = pcall(require, 'mp.input')
+local function choose_picture()
+    local _, view, part = current()
+    if not view then return end
+    local items = {}
+    for i, cut in ipairs(view.cuts) do
+        local stamp = timecode(cut.picture, cut):gsub('^(%d:)', '0%1')
+        items[i] = string.format('%d    %s    %s', i % 10, stamp, cut.title)
+    end
+    local resume = not mp.get_property_bool('pause')
+    mp.set_property_bool('pause', true)
+    mp.osd_message('', 0)
+    input.select({
+        prompt = 'Find a picture by name  ›  ',
+        items = items,
+        console_opt_overrides = {
+            background_alpha = 52, padding = 14,
+            focused_color = '#14232c', focused_back_color = '#d2ebef',
+        },
+        default_item = part + 1,
+        submit = function(i)
+            local cut = view.cuts[i]
+            if cut then
+                resume = false
+                seek((i - 1) * length + cut.picture, true)
+            end
+        end,
+        closed = function()
+            if resume then mp.set_property_bool('pause', false) end
+        end,
+    })
+end
+
 local function identify()
     local n, view, _, cut = current()
     if cut then
@@ -226,6 +259,10 @@ mp.register_event('file-loaded', function()
         keys = keys .. '\nP pause at takeoff  ·  R restart'
     else
         keys = keys .. '\nNumbers choose a chapter  ·  R restart  ·  P illustration  ·  L repeat'
+        if menu_ok and input.select then
+            keys = keys .. '\nG choose a picture by name'
+            bind('g', 'choose-picture', choose_picture)
+        end
         if plan.weather then keys = keys .. '\nW weather in chapters 1 to 3' end
     end
     if plan.studio then

@@ -575,6 +575,74 @@ assert(not code and note:find('Long evening'))
                 timeout=5,
             )
 
+    @unittest.skipUnless(shutil.which("lua"), "needs Lua")
+    def test_picture_list_keeps_the_camera_and_follows_the_loop(self):
+        viewer = Path(__file__).with_name("review_selections.lua")
+        script = """
+local keys, props, loaded, menu, help = {}, {vid=3, ['time-pos']=12, pause=false}
+local plan = {
+    fps=30, count=2, length=360,
+    views={Shore={cuts={
+        {first=180, picture=181, title='Dark water'},
+        {first=9180, picture=180, title='White ribbon'},
+    }}}
+}
+package.loaded['mp.utils'] = {
+    parse_json=function() return plan end, split_path=function(s) return '', s end,
+}
+local function set(k,v) props[k]=v end
+local function get(k) return props[k] end
+package.loaded['mp'] = {
+    get_property_native=function() return {
+        {type='video', id=3, ['external-filename']='Shore.mp4'},
+    } end,
+    get_property_number=get, get_property_bool=get,
+    set_property_number=set, set_property=set, set_property_bool=set,
+    commandv=function(cmd,v,how)
+        assert(cmd=='seek' and how=='absolute+exact')
+        set('time-pos',v)
+    end,
+    register_event=function(_,f) loaded=f end,
+    add_forced_key_binding=function(k,_,v) keys[k]=v end,
+    osd_message=function(text) help=text end,
+}
+package.loaded['mp.input'] = {}
+dofile(arg[1])
+loaded()
+keys['?']()
+assert(not keys.g and not help:find('G '))
+package.loaded['mp.input'].select=function(opts) menu=opts end
+dofile(arg[1])
+loaded()
+keys['?']()
+assert(keys.g and help:find('G '))
+keys.g()
+assert(props.pause and menu.default_item==2 and #menu.items==2 and help=='')
+assert(menu.items[1]:find('Dark water') and menu.items[1]:find('00:12:01'))
+assert(menu.items[2]:find('White ribbon') and menu.items[2]:find('05:12:00'))
+menu.closed()
+assert(not props.pause and get('time-pos')==12)
+props.pause=true
+keys.l()
+keys.g()
+menu.closed()
+assert(props.pause and get('time-pos')==12 and get('ab-loop-a')==12)
+props.pause=false
+keys.g()
+menu.submit(1)
+menu.closed()
+assert(props.pause and props.vid==3 and get('time-pos')==181/30)
+assert(get('ab-loop-a')==0 and get('ab-loop-b')==12)
+keys.g()
+assert(menu.default_item==1)
+menu.submit(1)
+menu.closed()
+assert(get('time-pos')==181/30 and props.pause)
+"""
+        subprocess.run(
+            ["lua", "-", viewer], input=script, check=True, text=True, timeout=5
+        )
+
     def test_only_an_explicit_local_launcher_can_enable_the_editor(self):
         with (
             tempfile.TemporaryDirectory() as tmp,

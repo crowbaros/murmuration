@@ -185,7 +185,11 @@ python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/Quiet" --quiet
 python3 -BS review_selections.py "$RUN/Quiet" --quiet
 ```
 
-The first picture is from shore. Press **Space** to play, **C** to fly with the birds, **1–6** to choose a shot or **P** to pause on the illustration. Press **L** to repeat the shot. Change chapters to repeat another. Press **L** again to play through. With repeat on, **,** and **.** step through the ends of the shot and back around. This also works in Ten flights and After rain.
+The first picture is from shore. Press **Space** to play, **C** to fly with the birds, **1–6** to choose a shot or **P** to pause on the illustration.
+
+If **?** shows **G**, press **G** and type part of a name. In Ridge try `dark` or `ribbon`. The list gives the number key and the time of the picture in its original flight. **Enter** pauses there with the camera you chose. **Esc** returns to your place and resumes if you were playing. This works in all the short films with chapters on mpv builds with `mp.input.select`.
+
+Press **L** to repeat the shot. Change chapters to repeat another. Press **L** again to play through. With repeat on, **,** and **.** step through the ends of the shot and back around. This also works in Ten flights and After rain.
 
 - **Ridge** opens on The Divide. Watch the cloud below the peaks. Choose **3** for Dark water and **4** for White ribbon. Follow the lowest birds through the turn.
 - **Water** starts over Glass inlet. Try **2** for Sunset, **3** for Moon path or **5** for the reflection under the wing in Crosswind. The Sunset illustration comes 1.5 seconds after launch. All other illustrations in the full films are six seconds into their chapter.

@@ -37,11 +37,11 @@ waterfall or 6 for the low turn above the spruce.""",
 Try 6 then P to stop at the crossing above the waterfall. Press C
 to follow the same bank in flight. Press 0 in the moving view for
 The Last Bird. The fixed camera stays over the inlet.""",
-    "light": """Light through the flock · eight 20-second films
+    "light": """Light through the flock · 8 × 0:20
 Start in softer light. Use E for The Eclipse and P for The Passage.
 Press L to compare the two kinds of light. A pauses at the illustration.""",
-    "evening": """Long evening · four uncut 20-minute films
-The first film holds the camera on shore with spectacles off.
+    "evening": """Long evening · 4 × 20:00
+Four uncut films. Start on shore with spectacles off.
 S switches spectacles. R finds quiet passages and B finds crossings.
 Hold Shift to go back. Try Shift+B from the start for a wingbeat at
 17:40.3. Page Up and Page Down change chapters.
@@ -374,6 +374,8 @@ def add_viewers(output, choices):
             "a number to choose a chapter, Page Up or Page Down to move one\n"
             "chapter and R to restart it. L repeats the current chapter. Choose\n"
             "another chapter to repeat that one. Press L again to play through.\n"
+            "If G appears in the help, press it and type a shot name. Enter\n"
+            "pauses at the illustration. Esc keeps your place and playback.\n"
         )
     (output / "Read me.txt").write_text(notes + REQUIREMENTS)
     start = output / "Review"
