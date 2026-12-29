@@ -163,6 +163,35 @@ def night_climb(camera):
         assert dark > 240 and 20 < mid < 49 and hi - lo > 8
 
 
+def shore_cloud(camera):
+    # Stop where trees, rock or water intercept the ray. Otherwise a sheet
+    # seen edge-on ends at the same height in nearly every column, even
+    # across the cape. Leave the dense air above the inlet in place.
+    w, h = camera.size
+    for moment, cue, seconds in [
+        (165900, None, (154, 158, 161)),
+        (990, "divide", (307, 312, 315)),
+    ]:
+        for t in seconds:
+            shot = camera.fetch(t, moment, cue, 9801, natural=cue is None)
+            common = shot["common"]
+            assert common["uThermal"][2] == 0 and common["uSummit"][3] > 0
+            _, y, _, rise = common["uWorld"]
+            horizon = round(h * (0.5 + (0.786 - y) / rise))
+            camera.paint(shot, "quiet")
+            assert camera.shelf.size == (w, h)
+            alpha = np.frombuffer(camera.shelf.read(), "u1").reshape(h, w, 4)[
+                ::-1, :, 3
+            ]
+            band = alpha[horizon - 64 : horizon].astype("f")
+            change = band[:-5] - band[5:]
+            edge = change.mean(axis=1).max()
+            span = (change > 80).mean(axis=1).max()
+            dense = (alpha[: h // 2] > 140).mean()
+            print("Cloud above shore", t, np.round([edge, span, dense], 3), flush=True)
+            assert edge < 45 and span < 0.12 and dense > 0.35
+
+
 def descent(camera):
     # The active cloud deck used to hide the entire shore on the way
     # back from this moonlit crossing. Keep some clear and some dense air.
@@ -195,6 +224,7 @@ def main():
         stratus_check.reference(camera)
         night_climb(camera)
         descent(camera)
+        shore_cloud(camera)
         clearance(camera)
         silhouette = Silhouette(camera.ctx)
         for size in ASPECTS + [(5344, 2560)]:

@@ -44,6 +44,17 @@ float sunlit(vec3 p, vec3 beam, float z) {
     return exp(-load);
 }
 
+// The soundings include the lake as well as its far bank. Keep the
+// cloud in front of that surface and the two closer layers of rock.
+float coastalDepth(vec2 p) {
+    float lod = log2(max(1., 2160. * uWorld.w / uPixels.y));
+    vec3 shore = textureLod(uShelter, coast(p), lod).rgb;
+    float depth = mix(10420., min(depthAt(shore.b), 10420.), shore.r);
+    depth = mix(depth, min(depth, spurDepth(p) - uTravel.y), lowerRidges(p, .0, lod).a);
+    depth = mix(depth, min(depth, capeDepth - uTravel.y), headland(p, .0, lod).a);
+    return max(1., depth);
+}
+
 void main() {
     vec2 uv = gl_FragCoord.xy / uPixels;
     vec2 screen = uWorld.xy + (uv - .5) * uWorld.zw * vec2(1., -1.);
@@ -53,7 +64,8 @@ void main() {
     float top = uMountain.x + 164.;
     // Fade the mountain's depth with its image. Otherwise the last
     // spur still cuts a hole in the cloud after the coast returns.
-    float cap = 1. / mix(1. / 10420., 1. / clamp(depth, 1., 10420.), uThermal.z);
+    float shore = uThermal.z < 1. ? coastalDepth(screen) : 10420.;
+    float cap = 1. / mix(1. / shore, 1. / clamp(depth, 1., 10420.), uThermal.z);
     float vertical = abs(ray.z) < .00001 ? .00001 : ray.z;
     float a = (top - start.z) / vertical;
     float b = (uThermal.w - 41. - start.z) / vertical;

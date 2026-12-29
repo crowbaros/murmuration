@@ -52,6 +52,17 @@ def check(record):
             assert 0.27 < grain < 0.65 and 0.25 < bands < 0.59, label
         assert change < (0.03 if fixed else 0.09), label
 
+    # During the descent, a flat cloud edge used to cross both banks
+    # just above the water. Check the final picture as well as the cloud
+    # mask, including the camera movement and light on the foreground.
+    shore = record(313, False)[:, 356:420, :, :3].astype("f")
+    luma = shore @ np.float32([0.2126, 0.7152, 0.0722])
+    change = luma[:, :-5] - luma[:, 5:]
+    edge = np.abs(change.mean(axis=2)).max()
+    span = (change > 4).mean(axis=2).max()
+    print("313 moving, shore edge and width", np.round([edge, span], 3), flush=True)
+    assert edge < 6.5 and span < 0.62
+
 
 def reference(camera):
     assert camera.size == SIZE
