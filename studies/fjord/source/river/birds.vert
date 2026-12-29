@@ -230,13 +230,22 @@ vec3 channel(float t, vec4 seed, vec3 h) {
     float angle = phase + uBand.w * curl * turnRate + .826 * lower * part * side;
     float frame = mix(.59, 1., smoothstep(.52, 1.41, uWorld.z));
     float slip = (t - curl) * uBand.z * uBand.w * (.99 + .09 * seed.x);
-    float x = 1.44 * radius * cos(angle) * frame;
+    float across = 1.44 * radius * cos(angle);
+    float x = across * frame;
     x += layer * (-.107 + .033 * cos(2.41 * h.z - .31 * curl));
     float mid = eye.z + (.238 + .021 * sin(.38 * t + seed.x)) * layer;
     float lane = 12. * seed.y + 27. * sin(4.31 * seed.x + .194 * t + uShape.y);
     float drop = mix(lane, radius * sin(angle) * .889, arch);
-    float room = mid - (.51 + .82 * h.x);
-    if (drop < 0.) drop = room * tanh(drop / room);
+    if (drop < 0.) {
+        // The lowest ranks turn in sequence across the inlet. Use the
+        // lateral distance before narrowing the ring for a portrait view.
+        float swing = .044 * across + .004 * depth - .38 * curl * uBand.w +
+                      uShape.y + .42 * seed.y;
+        float rise = .5 + .5 * sin(swing);
+        float lift = layer * (.018 * h.x + .087 * rise);
+        float room = mid - (.83 + .82 * h.x + lift);
+        drop = room * tanh(drop / room);
+    }
     float y = depth - 6.84 * curl + 7.7 * sin(.33 * t + 3.7 * seed.z);
     vec3 p = vec3(x + slip, y, mid + drop);
     return p + vec3(.62, 1.18, .41) * sin(t * 1.59 + h * turn);

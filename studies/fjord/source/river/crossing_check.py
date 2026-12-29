@@ -116,6 +116,46 @@ class Courses:
                 assert 5.9 < height.min() < 13 and low > 0.08 * count, label
                 assert speed.max() < 25 and bend.max() < 30, label
 
+    def passage_edge(self, seed, locked):
+        # The far ring in The Passage follows its own course. Sample the
+        # bottom of the ring between the two sides that curve up out of view.
+        self.camera.size = (1920, 1080)
+        axis = np.arange(10) - 4.5
+        heights, bends, tails, low = [], [], [], []
+        for local in np.arange(-1.5, 2.51, 0.125):
+            group = dict(self.sample("passage", seed, local, locked))[0]
+            heights.append(group[:, 2])
+            visible = np.all((group[:, 3:] > 0) & (group[:, 3:] < 1), axis=1)
+            low.append(np.count_nonzero(group[visible, 2] < 12))
+            x = group[visible, 3] * 1920
+            y = (1 - group[visible, 4]) * 1080
+            strips = [y[(x >= i * 160) & (x < (i + 1) * 160)] for i in range(1, 11)]
+            assert min(map(len, strips)) > 250
+            # Use percentiles so a few stragglers cannot hide a hard edge.
+            inner, edge = np.array([np.quantile(s, (0.95, 0.99)) for s in strips]).T
+            tails.append(np.median(edge - inner))
+            # A tilted straight line must also fail.
+            slope = (axis @ edge) / (axis @ axis)
+            bends.append(np.std(edge - axis * slope))
+        bend, tail = np.median(bends), np.median(tails)
+        acceleration = np.abs(np.diff(heights, n=2, axis=0)).max() * 8**2
+        label = (seed, "shore" if locked else "moving")
+        print(
+            "Passage",
+            *label,
+            "contour and tail in pixels",
+            round(bend, 2),
+            round(tail, 2),
+            "low birds",
+            min(low),
+            "vertical acceleration",
+            round(acceleration, 2),
+            flush=True,
+        )
+        assert bend > 12 and tail > 20, label
+        assert np.min(heights) > 0.5 and min(low) > 1200, label
+        assert acceleration < 16, label
+
     def reveal(self, cue, seed, locked):
         fractions = []
         for t in (-7.0, 0.8, 7.0):
@@ -144,6 +184,9 @@ def main():
     try:
         test = Courses(camera)
         test.low_banks()
+        for seed in (9801, 12):
+            for locked in (False, True):
+                test.passage_edge(seed, locked)
         for cue in ("passage", "eclipse"):
             for size in ((1920, 1080), (1080, 1920), (11520, 2160)):
                 camera.size = size

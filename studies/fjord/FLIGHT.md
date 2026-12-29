@@ -187,6 +187,8 @@ The [crossing check](source/river/crossing_check.py) watches an ordinary bank fr
 
 It also follows individual birds through The Passage and The Eclipse in landscape, portrait and triple-wide views. It samples world positions 142 ms apart, checks the fastest and 95th-percentile speeds in each visible group and measures how the density changes inside the opening and across the Moon. The near birds in The Passage must arrive and depart outside the picture.
 
+Follow the lower arc of The Passage for four seconds around the opening. In ten strips across the centre of the image, the crossing check measures the 95th and 99th percentiles of the birds’ projected rows. It checks the space between them and how far the lower contour departs from a fitted line. The same flight must keep at least 1,200 visible centres below 12 metres without a sudden change of vertical speed. The test covers both directions of rotation from shore and in flight. It measures positions before terrain occlusion.
+
 The Divide check also [follows the high cloud](source/river/stratus_check.py) on the way up, from a fixed lookout and looking back at a distant bank. It takes sixteen pictures at 60 fps in each view. Look for short horizontal ripples and grain in the light below the rock. The check measures both, along with changes between frames, contrast and the drift of the larger shapes.
 
 On the way down, watch the first trees emerge from the cloud. A stripe used to cross both banks just above the water. The [descent check](source/river/divide_check.py) measures how abruptly the cloud thins over five rows and how much of the inlet clears at once. It also checks that dense cloud remains overhead. The native test repeats the measurement on the light in the final sunset pictures.

@@ -126,6 +126,8 @@ In a climb the birds beat faster. In a descent the [wing shader](studies/fjord/s
 
 When an [authored bank](studies/fjord/source/river/birds.vert) dives low, the turn travels across the flock and through its depth. Neighbours have slightly different clearances. The lowest paths curve back up, matching the incoming position, speed and acceleration as the turn begins. Wings, shadow and survey follow that same course. The steering flock keeps its own flight limits.
 
+In The Passage, the far flock opens around a pocket of air. Birds on the lower arc used to approach almost the same height. They now turn in succession across the ring and through its depth. The turn travels with the rotation of the flock. Compute its phase before narrowing the ring for a portrait view so that reframing cannot move the birds up or down. The near birds still follow their own corridor.
+
 The nearer [ridge flight](studies/fjord/source/river/divide.mjs) has its own rhythm. Each crow takes a few strokes as it rises relative to its neighbours. Its path and pace set the interval between bursts, with the same slower change of air reaching successive birds. The return leaves more time to glide. On a moonlit climb the camera opens its lens to keep the Moon and the ridge together before looking down into the high valley.
 
 Above the Divide, the [stratus layer](studies/fjord/source/river/stratus.frag) samples planes that travel with the weather. All rays use the same planes. The distance to the mountain clips the final step. Four neighbouring pixels sample different quarters of each interval and the [coast pass](studies/fjord/source/river/coast.frag) combines them. A camera move, a seek and a split view can each draw the cloud from a single pose.
