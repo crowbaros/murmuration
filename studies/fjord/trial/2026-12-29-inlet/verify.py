@@ -11,7 +11,7 @@ import subprocess
 from itertools import product
 from statistics import mean, median
 
-from watch import HERE, cuts
+from watch import HERE, PASSAGE, cuts
 
 CAMERAS = ("Moving", "Shore")
 EDITS = ("earlier", "revised")
@@ -90,6 +90,35 @@ def directions():
     assert len(times) == 3600
     print("Six cuts and twelve scene marks agree across editions")
     return times
+
+
+def replays():
+    """The Sunset take starts five seconds before the first frame used in the film."""
+    takes = table("replay.csv")
+    cuts_from_film = [r for r in table("cuts.csv") if r["edition"] == "revised"]
+    assert len(takes) == len(cuts_from_film) == 12
+    for suffix in ("", "-void"):
+        player = build("2026-12-29-passage" + suffix)
+        assert player["revision"] == PASSAGE
+        assert player["Fjord.pack"] == build(REVISED)["Fjord.pack"]
+    for cut, replay in zip(cuts_from_film, takes, strict=True):
+        shot, camera = cut["shot"], cut["camera"]
+        assert (replay["shot"], replay["camera"]) == (shot, camera)
+        assert replay["revision"] == PASSAGE
+        assert replay["frames"] == cut["source_count"]
+        assert 60 * int(replay["first"]) + int(cut["source_start"]) == 60 * int(
+            cut["first"]
+        )
+        assert replay["rgba"] == cut["sha256"]
+        name = f"{shot}-{camera}.json"
+        original = json.loads((HERE / "scenes" / name).read_bytes())
+        data = (HERE / "scenes/passage" / name).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == replay["scene"]
+        new = json.loads(data)
+        digest(new["flight"])
+        assert new["flight"] != original["flight"]
+        assert new == dict(original, flight=new["flight"])
+    print("Twelve matching replays and their complete source takes")
 
 
 def water_cloud():
@@ -230,3 +259,4 @@ if __name__ == "__main__":
     water_cloud()
     turns()
     pictures(directions(), args.decode)
+    replays()

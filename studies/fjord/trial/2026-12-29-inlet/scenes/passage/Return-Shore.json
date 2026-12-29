@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "world": "murmuration.fjord",
+  "pack": "7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a",
+  "flight": "9c8ec1d647d8abc42e4e58d5bc48a63e9c7f1f2ea893e8c854b646d0c4e955e1",
+  "seed": 9801,
+  "moment_s": "9835190",
+  "mark": "3:05:00",
+  "calendar": true,
+  "season": "spring",
+  "weather": "clearing",
+  "flock": 2048,
+  "cue": null,
+  "locked": true,
+  "gentle": false,
+  "natural": true,
+  "dim": false
+}

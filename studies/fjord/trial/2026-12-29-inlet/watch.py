@@ -34,7 +34,24 @@ def cuts():
         start = end
 
 
-def check_files(studio):
+# These twelve takes matched the earlier player before encoding. Keep the
+# recorded scenes as the default for launchers without a bundled player.
+PASSAGE = "54322239e940d8877fbe687aef87d9e788ea006e"
+
+
+def scenes_for(studio):
+    folder = HERE / "scenes"
+    edition = studio.parent / "player/edition.json"
+    if edition.is_file():
+        pair = json.loads(edition.read_bytes())
+        if not isinstance(pair, dict):
+            raise ValueError("Check the Studio player edition")
+        if pair.get("revision") == PASSAGE:
+            return folder / "passage"
+    return folder
+
+
+def check_files(scenes):
     # The launcher, film names and routes come from this script. The manifest
     # only checks that the local recordings and scenes still belong together.
     pins = {
@@ -42,8 +59,9 @@ def check_files(studio):
     }
     for camera in ("Moving", "Shore"):
         paths = [f"{camera}.mp4"]
-        if studio:
-            paths.extend(f"scenes/{c['scene']}-{camera}.json" for c in cuts())
+        if scenes:
+            folder = scenes.relative_to(HERE).as_posix()
+            paths.extend(f"{folder}/{c['scene']}-{camera}.json" for c in cuts())
         for name in paths:
             with (HERE / name).open("rb") as source:
                 if hashlib.file_digest(source, "sha256").hexdigest() != pins.get(name):
@@ -60,12 +78,14 @@ def main():
     )
     args = parser.parse_args()
     plan = {"cuts": list(cuts())}
-    if args.studio:
-        if not args.studio.is_file() or not os.access(args.studio, os.X_OK):
-            parser.error("Choose an executable Studio launcher")
-        plan.update(studio=str(args.studio.absolute()), scenes=str(HERE / "scenes"))
     try:
-        check_files(args.studio)
+        scenes = None
+        if args.studio:
+            if not args.studio.is_file() or not os.access(args.studio, os.X_OK):
+                parser.error("Choose an executable Studio launcher")
+            scenes = scenes_for(args.studio)
+            plan.update(studio=str(args.studio.absolute()), scenes=str(scenes))
+        check_files(scenes)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     first, other = ("Shore", "Moving") if args.shore else ("Moving", "Shore")

@@ -2,6 +2,7 @@
 
 import sys
 import time
+from contextlib import contextmanager
 
 from check_viewer import launch, test_editor, timecode
 
@@ -51,11 +52,25 @@ def check(player, pictures, camera, n):
     assert player.picture(n / 2) == pictures[camera, n], (camera, n)
 
 
-def routes(pictures):
+@contextmanager
+def editor(passage):
+    with test_editor() as (launcher, expect):
+        if passage:
+            player = launcher.parent / "player"
+            player.mkdir()
+            edition = HERE.parents[1] / "native/evidence/pair/2026-12-29-passage.json"
+            (player / "edition.json").write_bytes(edition.read_bytes())
+        yield launcher, expect
+
+
+def routes(pictures, passage=False):
+    scenes = HERE / "scenes"
+    if passage:
+        scenes = scenes / "passage"
     actions = {"Ctrl+t": "watch", "ENTER": "still", "Ctrl+s": "still", "Ctrl+r": "clip"}
     count = 0
     with (
-        test_editor() as (launcher, expect),
+        editor(passage) as (launcher, expect),
         launch(HERE, viewer=VIEWER, studio=launcher) as player,
     ):
         player.wait_binding("Ctrl+t", "watch")
@@ -65,7 +80,7 @@ def routes(pictures):
                 jump(player, n)
                 for camera in CAMERAS:
                     check(player, pictures, camera, n)
-                    path = HERE / "scenes" / f"{cut['scene']}-{camera}.json"
+                    path = scenes / f"{cut['scene']}-{camera}.json"
                     for key, action in actions.items():
                         player.send("keypress", key)
                         expect(path, action, stamp)
@@ -73,7 +88,8 @@ def routes(pictures):
                     check(player, pictures, camera, n)
                     press(player, "c")
                 check(player, pictures, "Moving", n)
-    print(count, "Studio requests at the expected time")
+    assert count == 336
+    print(count, "Studio requests at the expected time for", scenes.relative_to(HERE))
 
 
 def controls(pictures):
@@ -128,4 +144,5 @@ if __name__ == "__main__":
     print(len(reference), "frames decoded directly")
     controls(reference)
     routes(reference)
+    routes(reference, passage=True)
     loops(reference)

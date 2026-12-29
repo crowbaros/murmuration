@@ -25,6 +25,12 @@ python3 -BS studies/fjord/trial/2026-12-29-inlet/watch.py
 
 The links give minutes and seconds from launch in [Studio](../../../../studio/README.md#watch-from-a-picture). For a matching local kit, add `--studio "$KIT/Studio/Studio"` with `KIT` pointing to the trusted Fjord-Review folder. **Ctrl+T** continues from the current picture. **Enter** or **Ctrl+S** sets up a still and **Ctrl+R** sets up a clip. Studio uses 30 marks per second. A picture halfway between marks opens at the preceding one, including the final frame before a cut.
 
+### Which player opens these pictures?
+
+The links above use the original [Low sun player](../../native/evidence/pair/2026-12-29-low-light.json). With the [Passage player](../../native/evidence/pair/2026-12-29-passage.json) or its [Void build](../../native/evidence/pair/2026-12-29-passage-void.json), point `--studio` at the bundled Studio launcher as usual. The viewer reads the revision in the adjacent `player/edition.json` and uses the matching [Passage scenes](scenes/passage/). Launchers without that record still get the original scenes.
+
+The [twelve takes](tables/replay.csv) from the new Linux player matched the originals in all **7,920 uncompressed frames**. This includes the first five seconds of Sunset in each camera, before the film cuts in. Both new builds returned the same scene files. Only their flight identifier changed. That comparison applies to these six visits. For a turn that *did* change, see [The Passage](../2026-12-29-passage/README.md).
+
 ## What happens to the line?
 
 In [the earlier flight](../2026-12-28-ridge/README.md#where-the-black-line-came-from), thousands of low birds could reach almost the same height together. In these new pictures the turn travels through the flock. To check the visible edge we compared **every frame** of both nine-second shots in each camera with the flight before the change.
@@ -63,11 +69,12 @@ For example, run both versions of Dark water into separate files with the follow
 python3 paired.py Dusk Moving --raw "$RUN/earlier.rgba" "$RUN/revised.rgba"
 ```
 
-From this directory, run the checks below. The first two need only Python and GNU coreutils. For exact decoding, use FFmpeg 9.1 with the same BT.709 conversion. The [viewer check](check_watch.py) uses mpv with null video and audio outputs. It compared 84 directly decoded pictures with the two cameras in the viewer, checked all six repeat intervals and checked 336 requests against a stand-in Studio launcher.
+From this directory, run the checks below. The first two need only Python and GNU coreutils. For exact decoding, use FFmpeg 9.1 with the same BT.709 conversion. The [viewer check](check_watch.py) uses mpv with null video and audio outputs. It compared 84 directly decoded pictures with the two cameras in the viewer, checked all six repeat intervals and checked 336 requests per edition against a stand-in Studio launcher. The [route tests](test_watch.py) also check both Void builds and a damaged scene.
 
 ```sh
 sha256sum --check --strict --quiet SHA256SUMS
 python3 -BS verify.py
+python3 -BS test_watch.py
 python3 -BS verify.py --decode
 PYTHONPATH=.. python3 -BS check_watch.py
 ```
