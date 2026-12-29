@@ -82,7 +82,7 @@ The private test copy contains 91,274,612 bytes across nine files, including the
 
 The [libwebp-sys 0.9.6 manifest](https://github.com/NoXF/libwebp-sys/blob/4007a323c1dcc4ad11d70ddadffc51ecfa1dbb5e/Cargo.toml) names XianYou and Kornel Lesiński as authors and declares MIT. The crate supplies no separate wrapper licence file. Staging credits those authors and the contributors in the MIT terms from the build toolchain. The bundled WebP library keeps its own authors, licence and patent notice.
 
-The Wayland window frame embeds [Cantarell Regular 0.05](Cantarell-OFL.txt) as a fallback font. Staging adds its SIL Open Font License 1.1 and credits to `THIRD-PARTY.txt` alongside the MIT licence for `sctk-adwaita`. Review the font again when the crate digest changes. Check the complete package against the [asset rights](../../../ASSETS.md) before redistribution. Keep the build and generated notices out of Git.
+The Wayland window frame embeds [Cantarell Regular 0.05](Cantarell-OFL.txt) as a fallback font. Staging adds its SIL Open Font License 1.1 and credits to `THIRD-PARTY.txt` alongside the MIT licence for `sctk-adwaita`. Generated Wayland protocol sources retain their `LICENSES` terms and XML copyright credits there as well. Review the font again when the crate digest changes. Check the complete package against the [asset rights](../../../ASSETS.md) before redistribution. Keep the build and generated notices out of Git.
 
 ### Package a Void build
 

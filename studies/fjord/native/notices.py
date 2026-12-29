@@ -33,7 +33,12 @@ def read_crate(path, expected):
     texts = {}
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         for member in archive:
-            if member.isfile() and NOTICE.search(Path(member.name).name):
+            name = Path(member.name)
+            legal_directory = "/LICENSES/" in member.name
+            protocol_source = "/src/protocols/" in member.name and name.suffix == ".xml"
+            if member.isfile() and (
+                NOTICE.search(name.name) or legal_directory or protocol_source
+            ):
                 texts[member.name] = archive.extractfile(member).read()
     return texts
 

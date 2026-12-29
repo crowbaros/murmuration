@@ -394,6 +394,8 @@ else:
                 "example/nested/MIT-LICENSE",
                 "example/nested/ThirdPartyNotices.txt",
                 "example/nested/LEGAL",
+                "example/LICENSES/MIT-CMU.txt",
+                "example/src/protocols/example.xml",
                 "example/src/code",
             ):
                 info = tarfile.TarInfo(name)
@@ -408,6 +410,8 @@ else:
                 "example/nested/MIT-LICENSE": b"text",
                 "example/nested/ThirdPartyNotices.txt": b"text",
                 "example/nested/LEGAL": b"text",
+                "example/LICENSES/MIT-CMU.txt": b"text",
+                "example/src/protocols/example.xml": b"text",
             },
         )
         package.write_bytes(b"wrong")
