@@ -32,7 +32,10 @@ base=$(dirname -- "$self")
     exit 1
   fi
   unique=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' SHA256SUMS |
-    awk '{{ print substr($0, 67) }}' | sort -u | awk 'END {{ print NR + 0 }}')
+    awk '{{ path = $2; sub(/\r$/, "", path); if (length($1) != 64 || $1 !~ /^[0-9a-fA-F]+$/ || path == "") bad = 1; seen[path] = 1 }} END {{ if (bad) exit 2; print length(seen) + 0 }}') || {{
+    echo "Malformed Studio checksum list" >&2
+    exit 1
+  }}
   if [ "$unique" -ne "$listed" ]; then
     echo "Duplicate Studio checksum path" >&2
     exit 1
