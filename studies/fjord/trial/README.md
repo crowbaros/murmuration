@@ -757,6 +757,8 @@ Each flight warms up for five seconds and records two. The sampler projects the 
 
 The [27 December comparison](2026-12-27-join/README.md) follows the same bird out and back through two experimental schedules. Inspect the six strips at the largest splits and compare the presentation intervals with the unchanged player.
 
+The [29 December comparison at 60 and 120 Hz](2026-12-29-join/README.md) measures how long the two screens show different moments of the flight. Watch both crossings at one sixteenth speed and compare each virtual screen’s pacing with the original schedule.
+
 Watch the [59.94 and 119.88 Hz comparison](2026-12-28-fractional/README.md) with each screen on the left in turn. Use the linked measurements to compare the length of a split with its width in the picture. The [longer comparison](2026-12-28-sustained/README.md) measures the time between pictures, hitches, detail and board power over twelve five-minute and four twenty-minute flights.
 
 Follow [one bird across the join in both directions](return_crossing.py) on two virtual 1920 × 1080 outputs. The player caps both at 60 fps, warms for three seconds and measures the next 24. It flies 2,048 steering birds from Last light with Clearing weather and the camera on shore. Spectacles and sound are off.

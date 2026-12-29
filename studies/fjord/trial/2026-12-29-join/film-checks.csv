@@ -1,0 +1,5 @@
+visit,direction,frames,anchor,held_ns,split_ns,poses,peak_sync,mae,mae_native,mae_detail
+25-baseline,right,122,61,1441478,1441478,125,1,1.6902,1.8099,1.5705
+25-baseline,left,123,61,6129223,6129223,125,1,1.6174,1.6794,1.5555
+26-smaller,right,121,60,9102631,9102631,123,1,1.6748,1.7927,1.5569
+26-smaller,left,121,61,123704,123704,123,1,1.6242,1.6899,1.5586
