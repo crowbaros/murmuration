@@ -23,7 +23,19 @@ python3 -BS studies/fjord/trial/2026-12-29-inlet/watch.py
 | 5 | Sunset | 36–48 s | 0:45 | [5:13](scenes/Sunset-Moving.json) | [5:13](scenes/Sunset-Shore.json) |
 | 6 | Low sun | 48–60 s | 0:54 | [3:05](scenes/Return-Moving.json) | [3:05](scenes/Return-Shore.json) |
 
-The links give minutes and seconds from launch in [Studio](../../../../studio/README.md#watch-from-a-picture). For a matching local kit, add `--studio "$KIT/Studio/Studio"` with `KIT` pointing to the trusted Fjord-Review folder. **Ctrl+T** continues from the current picture. **Enter** or **Ctrl+S** sets up a still and **Ctrl+R** sets up a clip. Studio uses 30 marks per second. A picture halfway between marks opens at the preceding one, including the final frame before a cut.
+The links give minutes and seconds from launch in [Studio](../../../../studio/README.md#watch-from-a-picture). For a matching local kit, add `--studio "$KIT/Studio/Studio"` with `KIT` pointing to the trusted Fjord-Review folder. **Ctrl+T** continues from the current picture. **Enter** or **Ctrl+S** sets up a still and **Ctrl+R** sets up a clip.
+
+Try **3**, then **.** to advance one picture. With a [Studio kit that supports fractional frames](../../../../studio/README.md#save-a-still-or-a-clip), **I** shows `0:12:00.50`. The `.50` means half of a 30 fps world frame. **Ctrl+T** opens that same picture, even on the final frame before a cut. Earlier kits and independent launchers receive the preceding whole frame.
+
+### Return to a saved picture
+
+In Studio, open the still preview and choose **Save scene…**. From this directory in the checkout, run the following with the path to the saved scene. For example, this opens Dark water on shore.
+
+```sh
+python3 -BS watch.py --scene scenes/passage/Dusk-Shore.json
+```
+
+The film opens paused on the saved frame and camera. Press **C** to see that instant from the other side. Add the same `--studio` option to take another picture. Both sets of scenes below work. A different opening, a crop or an instant between film frames belongs in Studio. The viewer sends only a checked local scene to the launcher.
 
 ### Which player opens these pictures?
 
@@ -71,7 +83,7 @@ For example, run both versions of Dark water into separate files with the follow
 python3 paired.py Dusk Moving --raw "$RUN/earlier.rgba" "$RUN/revised.rgba"
 ```
 
-From this directory, run the checks below. The first two need only Python and GNU coreutils. For exact decoding, use FFmpeg 9.1 with the same BT.709 conversion. The [viewer check](check_watch.py) uses mpv with null video and audio outputs. It compared 84 directly decoded pictures with the two cameras in the viewer, checked all six repeat intervals and checked 336 requests per edition against a stand-in Studio launcher. The [route tests](test_watch.py) also cover both Void builds, local rebuilds, linked launchers, a damaged scene and mismatched flights and packs.
+From this directory, run the checks below. The first two need only Python and GNU coreutils. For exact decoding, use FFmpeg 9.1 with the same BT.709 conversion. The [viewer check](check_watch.py) uses mpv with null video and audio outputs. It compared 84 directly decoded pictures with the two cameras in the viewer, checked all six repeat intervals and checked 336 requests against a stand-in Studio launcher in each of three configurations (original, Passage and Passage with fractional frames). It also opened 36 saved times at the first frame, the frame after the detail and the final frame of each shot in both cameras. The [route tests](test_watch.py) cover both Void builds, local rebuilds, linked launchers, a damaged scene and mismatched flights and packs.
 
 ```sh
 sha256sum --check --strict --quiet SHA256SUMS

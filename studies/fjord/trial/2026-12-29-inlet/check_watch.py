@@ -1,9 +1,11 @@
-"""Check the 60 fps pictures with mpv and the 30 fps Studio arguments without a window."""
+"""Check the 60 fps pictures and both Studio time formats in mpv without a window."""
 
 import json
 import sys
 import time
 from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from check_viewer import launch, test_editor, timecode
 
@@ -54,7 +56,7 @@ def check(player, pictures, camera, n):
 
 
 @contextmanager
-def editor(passage):
+def editor(passage, exact):
     with test_editor() as (launcher, expect):
         if passage:
             player = launcher.parent / "player"
@@ -63,6 +65,10 @@ def editor(passage):
             record = json.loads(edition.read_bytes())
             record["revision"] = "b" * 40
             (player / "edition.json").write_text(json.dumps(record))
+            if exact:
+                (launcher.parent / "timebase.json").write_text(
+                    json.dumps({"fps": 30, "subframes": 100})
+                )
             openings = launcher.parent / "scenes"
             openings.mkdir()
             for name, shot in (("divide", "Ridge"), ("spring-thaw", "Return")):
@@ -75,20 +81,22 @@ def editor(passage):
         yield launcher, expect
 
 
-def routes(pictures, passage=False):
+def routes(pictures, passage=False, exact=False):
     scenes = HERE / "scenes"
     if passage:
         scenes = scenes / "passage"
     actions = {"Ctrl+t": "watch", "ENTER": "still", "Ctrl+s": "still", "Ctrl+r": "clip"}
     count = 0
     with (
-        editor(passage) as (launcher, expect),
+        editor(passage, exact) as (launcher, expect),
         launch(HERE, viewer=VIEWER, studio=launcher) as player,
     ):
         player.wait_binding("Ctrl+t", "watch")
         for cut in cuts():
             for n in samples(cut):
                 stamp = timecode(cut["first"] * 30 + (n - cut["start"]) // 2)
+                if exact and (n - cut["start"]) % 2:
+                    stamp += ".50"
                 jump(player, n)
                 for camera in CAMERAS:
                     check(player, pictures, camera, n)
@@ -101,7 +109,39 @@ def routes(pictures, passage=False):
                     press(player, "c")
                 check(player, pictures, "Moving", n)
     assert count == 336
-    print(count, "Studio requests at the expected time for", scenes.relative_to(HERE))
+    print(
+        count,
+        "Studio requests for",
+        scenes.relative_to(HERE),
+        "exact" if exact else "legacy",
+    )
+
+
+def reopen(pictures):
+    """Check the first displayed picture, before a seek could hide a wrong start."""
+    count = 0
+    with TemporaryDirectory() as temp, editor(True, True) as (launcher, expect):
+        path = Path(temp) / "A saved moment.json"
+        for cut in cuts():
+            for camera in CAMERAS:
+                name = f"{cut['scene']}-{camera}.json"
+                data = json.loads((HERE / "scenes" / name).read_bytes())
+                for n in (cut["start"], cut["mark"] + 1, cut["end"] - 1):
+                    frame = cut["first"] * 60 + n - cut["start"]
+                    stamp = timecode(frame // 2) + (".50" if frame % 2 else "")
+                    path.write_text(json.dumps(dict(data, mark=stamp)))
+                    with launch(
+                        HERE, viewer=VIEWER + ["--scene", path], studio=launcher
+                    ) as player:
+                        player.wait_binding("Ctrl+t", "watch")
+                        check(player, pictures, camera, n)
+                        player.send("keypress", "Ctrl+t")
+                        expect(HERE / "scenes/passage" / name, "watch", stamp)
+                        press(player, "c")
+                        other = "Moving" if camera == "Shore" else "Shore"
+                        check(player, pictures, other, n)
+                    count += 1
+    print(count, "saved scenes opened on the right picture in both views")
 
 
 def controls(pictures):
@@ -157,4 +197,6 @@ if __name__ == "__main__":
     controls(reference)
     routes(reference)
     routes(reference, passage=True)
+    routes(reference, passage=True, exact=True)
+    reopen(reference)
     loops(reference)

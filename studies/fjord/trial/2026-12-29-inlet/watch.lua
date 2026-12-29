@@ -1,4 +1,4 @@
--- The films play at 60 fps. A Studio mark is a thirtieth from launch.
+-- The films play at 60 fps. A half frame in Studio is one film step.
 local mp = require 'mp'
 local utils = require 'mp.utils'
 local plan = utils.parse_json(os.getenv('MURMURATION_MINUTE'))
@@ -45,21 +45,31 @@ local function change()
     seek(n)
 end
 
+local function mark(cut, n)
+    local offset = n - cut.start
+    local k = cut.first * 30 + math.floor(offset / 2)
+    local stamp = string.format('%d:%02d:%02d', math.floor(k/1800), math.floor(k/30)%60, k%30)
+    if plan.exact and offset % 2 == 1 then return stamp .. '.50' end
+    return stamp
+end
+
 local function edit(kind)
     return function()
         local n = frame()
         local cut = shot(n)
         local file = utils.join_path(plan.scenes, cut.scene .. '-' .. camera .. '.json')
-        local k = cut.first * 30 + math.floor((n - cut.start) / 2)
-        local mark = string.format('%d:%02d:%02d', math.floor(k/1800), math.floor(k/30)%60, k%30)
         mp.set_property_bool('pause', true)
-        mp.commandv('run', plan.studio, file, '--' .. kind .. '-at', mark)
+        mp.commandv('run', plan.studio, file, '--' .. kind .. '-at', mark(cut, n))
     end
 end
 
 local function describe()
     local n = frame()
     local cut = shot(n)
+    if plan.exact then
+        mp.osd_message(cut.title .. '  ·  ' .. camera .. '  ·  ' .. mark(cut, n), 2.5)
+        return
+    end
     local t = cut.first + (n - cut.start) / 60
     mp.osd_message(string.format('%s  ·  %s  ·  %d:%06.3f',
         cut.title, camera, math.floor(t/60), t%60), 2.5)
