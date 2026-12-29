@@ -34,6 +34,10 @@ class VoidBuild(unittest.TestCase):
                     "CFLAGS_x86_64_unknown_linux_gnu": "-Os",
                     "CXXFLAGS_x86_64_unknown_linux_gnu": "-O2",
                     "PKG_CONFIG_PATH": "/host",
+                    "PKG_CONFIG_PATH_x86_64_unknown_linux_gnu": "/host-target",
+                    "PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU": "/host-target-upper",
+                    "TARGET_PKG_CONFIG_PATH": "/host-target-generic",
+                    "HOST_PKG_CONFIG_PATH": "/host-host",
                 },
                 capture_output=True,
                 text=True,
@@ -45,6 +49,13 @@ class VoidBuild(unittest.TestCase):
             self.assertEqual(env["CFLAGS_x86_64_unknown_linux_gnu"], f"-Os {flag}")
             self.assertEqual(env["CXXFLAGS_x86_64_unknown_linux_gnu"], f"-O2 {flag}")
             self.assertFalse(env.get("PKG_CONFIG_PATH"))
+            for name in (
+                "PKG_CONFIG_PATH_x86_64_unknown_linux_gnu",
+                "PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU",
+                "TARGET_PKG_CONFIG_PATH",
+                "HOST_PKG_CONFIG_PATH",
+            ):
+                self.assertFalse(env.get(name), name)
 
 
 class RuntimeContract(unittest.TestCase):
@@ -102,6 +113,10 @@ class RuntimeContract(unittest.TestCase):
             sections["--version-info"] = "no symbol versions"
             with self.assertRaisesRegex(ValueError, "record"):
                 check()
+
+            sections["--version-info"] = "Name: GLIBC_2.44"
+            with self.assertRaisesRegex(ValueError, "needs glibc 2.44"):
+                check(required_glibc="2.44")
 
     def test_required_glibc_is_the_highest_symbol_version(self):
         info = "Name: GLIBC_2.35\nName: GLIBC_2.39\nName: GLIBC_2.34"

@@ -10,6 +10,9 @@ die() {
 root=${VOID_SYSROOT:-}
 [ -n "$root" ] || die "set VOID_SYSROOT to a populated x86_64 Void root"
 root=$(CDPATH='' cd -- "$root" && pwd)
+case "$root" in
+    *[[:space:]]*) die "VOID_SYSROOT may not contain whitespace" ;;
+esac
 
 target=${CARGO_BUILD_TARGET:-x86_64-unknown-linux-gnu}
 [ "$target" = x86_64-unknown-linux-gnu ] || die "only x86_64-unknown-linux-gnu is supported"
@@ -37,7 +40,13 @@ for directory in "$root/usr/lib/pkgconfig" "$root/usr/lib64/pkgconfig" "$root/us
     fi
 done
 [ -n "$pkgconfig" ] || die "Void sysroot has no pkg-config directories"
-unset PKG_CONFIG_PATH
+unset PKG_CONFIG_PATH \
+    PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU \
+    PKG_CONFIG_PATH_x86_64_unknown_linux_gnu \
+    TARGET_PKG_CONFIG_PATH \
+    TARGET_PKG_CONFIG_PATH_X86_64_UNKNOWN_LINUX_GNU \
+    TARGET_PKG_CONFIG_PATH_x86_64_unknown_linux_gnu \
+    HOST_PKG_CONFIG_PATH
 export PKG_CONFIG_SYSROOT_DIR="$root"
 export PKG_CONFIG_LIBDIR="$pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
