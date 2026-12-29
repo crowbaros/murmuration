@@ -9,7 +9,7 @@ Use `--snapshot-mark` to return the time with a picture.
 
 | Purpose | Options |
 | --- | --- |
-| Capture | `--snapshot-mark` |
+| Player CLI | `--snapshot-mark` |
 
 ## Packaging
 
@@ -38,7 +38,11 @@ class PlayerGuide(unittest.TestCase):
     def test_a_packaging_option_cannot_document_a_player_flag(self):
         self.info["options"].append("--format")
         with self.assertRaisesRegex(ValueError, "--format"):
-            check_guide(GUIDE + "\ntar --format=ustar", self.info, self.manifest)
+            check_guide(
+                GUIDE.replace("## Packaging", "## Packaging\nUse tar's `--format` option."),
+                self.info,
+                self.manifest,
+            )
 
     def test_removing_an_option_requires_updating_the_index(self):
         self.info["options"].clear()

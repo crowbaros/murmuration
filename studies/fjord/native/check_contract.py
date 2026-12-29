@@ -18,7 +18,10 @@ def check_guide(guide, info, manifest):
     if marker not in guide:
         raise ValueError("Add the Player option index to native/README.md")
     section = guide.split(marker, 1)[1].split("\n## ", 1)[0]
-    documented_options = set(re.findall(r"`(--[\w-]+)`", section))
+    option_row = re.search(r"^\| *Player CLI *\|([^|]+)\|", section, re.MULTILINE)
+    if not option_row:
+        raise ValueError("Add the Player CLI row to the Player option index")
+    documented_options = set(re.findall(r"`(--[\w-]+)`", option_row.group(1)))
     expected_options = set(info["options"])
     if documented_options != expected_options:
         raise ValueError(
