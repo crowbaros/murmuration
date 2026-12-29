@@ -29,7 +29,7 @@ Compare native Rust with wgpu, Godot and Unreal Engine 5 against the same scene.
 | Can it sustain a session? | Frame intervals, memory, energy, thermals and adaptive quality under the [test plan](PERFORMANCE.md) |
 | Can others build on it? | Clean build, packaging size, redistributable assets, maintainability, licence review and artist workflow |
 
-**Exit (accepted 17 December 2026)** — The owner accepted the Fjord Phase II visual baseline across the [screening studies](studies/fjord/trial/screening/README.md) and [Lookout comparison](studies/fjord/lookout/README.md), selected **native Rust with `wgpu` on Vulkan/Wayland** for the production runtime, and kept **Blender with versioned declarative packs** for authoring (archiving the Godot 4.8 and Unreal Engine 5.9 trial hosts under `studies/fjord/` as Phase II evidence). Trade-offs, the RTX 4090-class virtual-Wayland baseline, and provisional cadence/fallback defaults (`60 fps` Balanced on AC, `30 fps` Eco on battery, stepping down distant buffer/detail before cadence) are recorded in [architecture](ARCHITECTURE.md) and [performance](PERFORMANCE.md). Integrated/lower-power GPU, battery, quiet-desktop, physical multi-display scanout and mixed HDR/SDR checks are deferred to Phase III exit on the production simulation.
+**Exit (accepted 17 December 2026)** — The owner accepted the Fjord Phase II visual baseline across the [screening studies](studies/fjord/trial/screening/README.md) and [Lookout comparison](studies/fjord/lookout/README.md), selected **native Rust with `wgpu` on Vulkan/Wayland** for the production runtime, and kept **Blender with versioned declarative packs** for authoring (archiving the Godot 4.8 and Unreal Engine 5.9 trial hosts under `studies/fjord/` as Phase II evidence). Trade-offs, the RTX 4090-class virtual-Wayland baseline, and provisional cadence/fallback defaults (`60 fps` Balanced on AC, `30 fps` Eco on battery, stepping down distant buffer/detail before cadence) are recorded in [architecture](ARCHITECTURE.md) and [performance](PERFORMANCE.md). At that review, integrated and lower-power GPUs, battery use, quiet-desktop power, physical multi-display scanout and mixed HDR/SDR remained untested.
 
 ## III · Create
 
@@ -39,9 +39,17 @@ Deliver one complete offline world first. The Fjord has moving air, cloud and fo
 
 Show the same world in standalone Studio and through the CrowbarOS adapter. Verify native composition across wide and mixed displays. Demonstrate dismissal, lock, crash, display sleep and return from an absence. Run a twenty-minute viewing with ordinary event pacing and another with all spectacles disabled. Review quiet stretches as closely as the reveals.
 
-**Visual review accepted · 29 December 2026.** The owner accepted The Fjord for Phase III after [the twenty-minute viewings](studies/fjord/REVIEW.md#phase-iii-visual-review). The reference includes both the moving camera and the fixed view from shore, with the ordinary spectacle schedule and with all spectacles off. No further visual corrections or accepted limitations were reported.
+**Exit (accepted 29 December 2026)** — The owner accepted The Fjord as the Phase III visual baseline. The [review](studies/fjord/REVIEW.md#phase-iii-visual-review) covered twenty minutes with ordinary spectacle pacing and twenty minutes with all spectacles off, the moving camera and the fixed view from shore, Gentle motion, Dim and the highlight limit. The owner reported no further visual corrections or exceptions.
 
-**Release checks** — Publish observed limits and review playback on real hardware, including integrated/lower-power GPUs, battery vs. AC power ceilings, quiet-desktop baselines, physical multi-display joins and mixed HDR/SDR where supported. Coordinate shipping the tested pair with CrowbarOS in its own pull request.
+The [hardware record](PERFORMANCE.md#phase-iii-hardware-record) covers live playback on a GeForce RTX 4090 with virtual SDR outputs. Some twenty-minute flights missed the pacing target. The [hardware and desktop checks](https://github.com/crowbaros/murmuration/issues/29) cover the remaining questions about integrated and lower-power graphics, quiet desktops, battery versus AC, physical joins and installed CrowbarOS sessions.
+
+The [v1.0.0 release checklist](RELEASING.md) covers the Void screensaver and standalone Studio archives, checksums and notices. CrowbarOS updates and tests its Base pin in a separate pull request.
+
+**Deferred beyond v1**
+
+- [HDR, mixed HDR/SDR presentation and the `Cinematic` and `Ultra` profiles](https://github.com/crowbaros/murmuration/issues/39). The [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) cover SDR with Eco and Balanced.
+- [Architecture promotion](https://github.com/crowbaros/murmuration/issues/38) moves the production engine and authoring sources out of `studies/fjord/` and splits the largest modules.
+- [Multi-world playback and a general pack format](https://github.com/crowbaros/murmuration/issues/44) precede the [five additional worlds](https://github.com/crowbaros/murmuration/issues/46). The Fjord is the only v1 world.
 
 ## After The Fjord
 
