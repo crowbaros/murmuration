@@ -135,7 +135,13 @@ Open **Limit…** beside **Dim light**. Pick a scene under the picture and switc
 
 *The Fjord — Six openings on the inlet*, *The Fjord — Seasons*, *The Fjord — Weather*, *The Fjord — Water and Ridge*, *The Fjord — Quiet*, *The Fjord — Nine spectacles*, *The Fjord — Softer light* and [The Fjord title picture](../fjord.jpg) by Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/README.md#credits), [scene and Moon notices](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/FLIGHT.md#credits) and third-party terms apply. The staged player's `Fjord.json` includes the landscape and lunar source records.
 
-OpenAI GPT-6.3-astra in Codex directed the Water and Ridge pairs and rendered the first 53 pictures from launch with the native Vulkan player at revision `e7af0033f231563e6ad1cb4b2518cceef88b3662`. These renders include the revised water reflections, high clouds and low turns. The [build record](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-28-ridge.json) identifies the player and pack. All 24 Water and Ridge scenes use the flight identifier `10287e6211b6c522e4fbeb53b8dab1a7e81bdf4e3017adf1e047b5454716bc16`. Earlier scenes can depend on an earlier flight. Use the scene files that came with the player.
+OpenAI GPT-6.3-astra in Codex made the current 83 illustrations from the uncompressed frames of the [native Vulkan player](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-29-low-light.json) at revision `5748bc324a7b7e5e28391fe2d4d23db3d6b9b67a`. Each uses the existing Fjord art and the same direction and time as the previous picture. The descending mist now stops at the banks. Shadows soften at a low sun. Of the 83 JPEGs, 55 changed and 28 stayed byte for byte the same.
+
+The 24 Water and Ridge scenes in this edition use the flight identifier `24e8397b9f7806513c0433c2ca5d547be180a0d6e4fb91e436b32e176a9e04f0`. Use the scene files that came with the player. Earlier files can require an earlier build.
+
+### Earlier editions
+
+OpenAI GPT-6.3-astra in Codex directed the Water and Ridge pairs and rendered the first 53 pictures from launch with the native Vulkan player at revision `e7af0033f231563e6ad1cb4b2518cceef88b3662`. Those renders introduced the revised water reflections, high clouds and low turns. The [build record](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-28-ridge.json) identifies the player and pack. The 24 Water and Ridge scenes from that build used the flight identifier `10287e6211b6c522e4fbeb53b8dab1a7e81bdf4e3017adf1e047b5454716bc16`.
 
 OpenAI GPT-6.3-astra in Codex directed the other 18 views of Flights, Seasons and Weather with the [Vulkan player](https://github.com/crowbaros/murmuration/blob/main/studies/fjord/native/evidence/pair/2026-12-28-shelf.json) at revision `d3854e82bc68b12dd231093864de2bdb50a2601f`. Ten pictures come from the uncompressed frames of Ten flights and After rain. The other eight are stills at the same times as their first views. The pictures use the existing Fjord art, seed, weather, flock and light. Switching to the moving view removes the crop in June morning, Runoff and Sunlit point.
 
@@ -146,6 +152,8 @@ For the original choices, OpenAI GPT-6.3-astra in Codex directed the existing Fj
 Softer light uses the lighting adjustment at revision `de7d1f5c71843d146a2492d8b39b26a9c019e76a`. The Eclipse draws its shade from the long spiral. The Passage lets less sunlight through the gap.
 
 For Weather, OpenAI GPT-6.3-astra in Codex directed six new flights with the existing Fjord assets and the native weather cycle at revision `44392ace5f129e41d81bc63c3084b7fe4cee203d`. The seed and return times above set the clouds, rain and lingering water. No private checkpoint was used.
+
+### Picture files
 
 ImageMagick 7.1.2-39 reduced each full 1920 × 1080 frame to a 960 × 540 JPEG with a Lanczos filter, 4∶4∶4 sampling and quality 91, removing metadata. [Checksums](SHA256SUMS) identify all 83 review pictures.
 
