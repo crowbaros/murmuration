@@ -2,6 +2,12 @@
 
 Start [on the shore](native/evidence/flight/2026-12-27-last-light/shore.mp4). Watch the air inside the turn. Follow [the same flock](native/evidence/flight/2026-12-27-last-light/moving.mp4) from above the water. Where would you leave the camera for twenty minutes?
 
+## One minute on the inlet
+
+[Fly over the water](trial/2026-12-29-inlet/Moving.mp4) or [watch from shore](trial/2026-12-29-inlet/Shore.mp4). At thirteen seconds, follow the hollow in the cloud beneath the peaks. At twenty-two, look at the lowest birds in the turn. Nine seconds later, watch the next flock cross the waterfall.
+
+[Open both views together](trial/2026-12-29-inlet/README.md#watch-either-side). Press **3** to stop on Dark water, then **C** to see how far the flock is above the lake. **L** repeats the shot. **R** returns to the start of the turn. Press **Space** to play.
+
 ## Try a few seconds
 
 These short, silent films were rendered offline. Pick either camera. The files in the table come from different studies. Open the study beside each title for the settings, full timings and credits.

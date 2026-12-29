@@ -1,0 +1,131 @@
+"""Check the 60 fps pictures with mpv and the 30 fps Studio arguments without a window."""
+
+import sys
+import time
+
+from check_viewer import launch, test_editor, timecode
+
+from watch import HERE, cuts
+
+CAMERAS = ("Moving", "Shore")
+VIEWER = [sys.executable, "-BS", HERE / "watch.py"]
+
+
+def samples(cut):
+    a, m, b = cut["start"], cut["mark"], cut["end"]
+    return a, a + 1, m - 1, m, m + 1, b - 2, b - 1
+
+
+def jump(player, n):
+    player.send("seek", n / 60, "absolute+exact", restart=True)
+
+
+def press(player, key):
+    player.send("keypress", key, restart=True)
+
+
+def limits(player, cut=None):
+    expected = (cut["start"] / 60, cut["end"] / 60) if cut else ("no", "no")
+    until = time.monotonic() + 3
+    while time.monotonic() < until:
+        if tuple(player.get(f"ab-loop-{key}") for key in "ab") == expected:
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"Expected loop {expected}")
+
+
+def references():
+    pictures = {}
+    for camera in CAMERAS:
+        with launch(HERE, camera) as player:
+            for cut in cuts():
+                for n in samples(cut):
+                    jump(player, n)
+                    # Player.picture takes thirtieths, including half frames.
+                    pictures[camera, n] = player.picture(n / 2)
+    return pictures
+
+
+def check(player, pictures, camera, n):
+    assert player.get("pause") and player.get("aid") is False
+    assert player.picture(n / 2) == pictures[camera, n], (camera, n)
+
+
+def routes(pictures):
+    actions = {"Ctrl+t": "watch", "ENTER": "still", "Ctrl+s": "still", "Ctrl+r": "clip"}
+    count = 0
+    with (
+        test_editor() as (launcher, expect),
+        launch(HERE, viewer=VIEWER, studio=launcher) as player,
+    ):
+        player.wait_binding("Ctrl+t", "watch")
+        for cut in cuts():
+            for n in samples(cut):
+                stamp = timecode(cut["first"] * 30 + (n - cut["start"]) // 2)
+                jump(player, n)
+                for camera in CAMERAS:
+                    check(player, pictures, camera, n)
+                    path = HERE / "scenes" / f"{cut['scene']}-{camera}.json"
+                    for key, action in actions.items():
+                        player.send("keypress", key)
+                        expect(path, action, stamp)
+                        count += 1
+                    check(player, pictures, camera, n)
+                    press(player, "c")
+                check(player, pictures, "Moving", n)
+    print(count, "Studio requests at the expected time")
+
+
+def controls(pictures):
+    for camera, args in zip(CAMERAS, ([], ["--shore"]), strict=True):
+        with launch(HERE, viewer=VIEWER + args) as player:
+            player.wait_binding("c", "camera")
+            assert not player.bound("Ctrl+t", "watch")
+            check(player, pictures, camera, 0)
+            for number, cut in enumerate(cuts(), 1):
+                mark = cut["mark"]
+                for key, n in [
+                    (str(number), mark),
+                    (",", mark - 1),
+                    (".", mark),
+                    ("r", cut["start"]),
+                    ("p", mark),
+                ]:
+                    press(player, key)
+                    check(player, pictures, camera, n)
+                for key in ("?", "i"):
+                    player.send("keypress", key)
+                    check(player, pictures, camera, mark)
+        print(camera, "starts paused and selects all six visits")
+
+
+def loops(pictures):
+    with launch(HERE, viewer=VIEWER) as player:
+        player.wait_binding("l", "loop-shot")
+        player.send("keypress", "l")
+        for number, cut in enumerate(cuts(), 1):
+            press(player, str(number))
+            limits(player, cut)
+            press(player, "c")
+            check(player, pictures, "Shore", cut["mark"])
+            limits(player, cut)
+            press(player, "c")
+            check(player, pictures, "Moving", cut["mark"])
+            jump(player, cut["end"] - 2)
+            player.send("keypress", "SPACE", restart=True)
+            player.send("set_property", "pause", True)
+            n = round(player.get("time-pos") * 60)
+            assert cut["start"] <= n < cut["start"] + 60
+            limits(player, cut)
+        player.send("keypress", "l")
+        limits(player)
+    print("All six shots repeat from the right cut")
+
+
+if __name__ == "__main__":
+    reference = references()
+    assert len(reference) == 84
+    print(len(reference), "frames decoded directly")
+    controls(reference)
+    routes(reference)
+    loops(reference)
