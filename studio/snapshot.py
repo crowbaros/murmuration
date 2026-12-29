@@ -21,6 +21,8 @@ from scene import (
     ORIGINAL_MIX,
     PICTURE_SIZES,
     SHORE_MIX,
+    SUBFRAMES,
+    TICKS_PER_SECOND,
     capture_text,
     capture_time,
 )
@@ -132,19 +134,23 @@ class FlightTime(Adw.EntryRow):
             text.select_region(anchor, cursor)
 
     def key(self, _, key, code, state):
-        if state & Gtk.accelerator_get_default_mod_mask():
+        mods = state & Gtk.accelerator_get_default_mod_mask()
+        if mods and mods != Gdk.ModifierType.SHIFT_MASK:
             return False
         if key in (Gdk.KEY_Up, Gdk.KEY_Down):
-            self.step(None, 1 if key == Gdk.KEY_Up else -1)
+            self.step(None, 1 if key == Gdk.KEY_Up else -1, half=bool(mods))
             return True
         return False
 
-    def step(self, _, delta):
+    def step(self, _, delta, *, half=False):
         if self.seconds is None:
             return
-        frames = self.get_text().count(":") == 2
-        step = 1 / 30 if frames else 0.1
-        target = max(0, min(MAX_OFFSET, self.seconds + delta * step))
+        frames = half or self.get_text().count(":") == 2
+        step = SUBFRAMES if frames else TICKS_PER_SECOND // 10
+        if half:
+            step //= 2
+        ticks = round(self.seconds * TICKS_PER_SECOND) + delta * step
+        target = max(0, min(MAX_OFFSET, ticks / TICKS_PER_SECOND))
         self.set_text(capture_text(target, frames=frames))
         self.set_position(-1)
 
@@ -153,7 +159,7 @@ class FlightTime(Adw.EntryRow):
         try:
             self.seconds = capture_time(self.get_text())
             hint = (
-                "30 frames per world second · Up to 20:00"
+                "30 frames/s · Shift+↑ or ↓ for half a frame"
                 if frames
                 else "Seconds, m:ss or m:ss:ff · Up to 20:00"
             )
@@ -168,7 +174,10 @@ class FlightTime(Adw.EntryRow):
         self.steps[1].set_sensitive(valid and self.seconds < MAX_OFFSET)
         for delta, label in ((-1, "Earlier"), (1, "Later")):
             unit = "one frame" if frames else "0.1 seconds"
-            self.steps[delta].set_tooltip_text(f"{label} by {unit}")
+            arrow = "↑" if delta > 0 else "↓"
+            self.steps[delta].set_tooltip_text(
+                f"{label} by {unit} · Shift+{arrow} for half a frame"
+            )
         return hint
 
 

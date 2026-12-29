@@ -638,6 +638,8 @@ def shortcut_controls(app, studio, options, until):
             "Ctrl+,",
             "Ctrl+T",
             "Ctrl+G",
+            "Shift + ↑ / ↓",
+            "Move half a frame in a time field",
             "Ctrl+P",
             "Ctrl+Shift+P",
             "Ctrl+Shift+R",
@@ -666,6 +668,8 @@ def shortcut_controls(app, studio, options, until):
             "Previous frame while paused",
             "Period (.)",
             "Next frame while paused",
+            "< / >",
+            "Step by half a frame while paused",
             "Backspace",
             "First available frame while paused",
             "End",
@@ -2269,24 +2273,24 @@ def spectacle_time_controls(app, studio, options, until, real):
         guide = open_guide(clip, expected)
         assert guide.scene.fixed and guide.lead == 1.5
         guide.approach.set_active(True)
-        until(lambda: guide.picks[0][1].get_text() == "0:56.424")
+        until(lambda: guide.picks[0][1].get_text() == "0:56:12.35")
         for row, time, _ in guide.picks:
             for label in visible_labels(row, studio["Gtk"]):
                 assert not label.get_layout().is_ellipsized(), label.get_text()
         guide.picks[0][0].emit("activated")
-        chosen(clip, "0:56.424")
+        chosen(clip, "0:56:12.35")
         point = clip.placement
         assert point.get_title() == "Moment 0:56:29"
-        assert point.get_subtitle() == "Frame 45 of 90"
+        assert point.get_subtitle() == "Frame 46 of 90"
         fields(clip)["Clip length (s)"].set_value(30)
-        assert clip.offset.get_text() == "0:54.759"
-        assert point.get_subtitle() == "Frame 180 of 900"
+        assert clip.offset.get_text() == "0:54:22.40"
+        assert point.get_subtitle() == "Frame 181 of 900"
         fields(clip)["Clip length (s)"].set_value(3)
         with patch.object(window, "pick") as pick:
             clip.save.emit("clicked")
             request = pick.call_args.args[1]
-            assert request.offset == capture_time("0:56.424") and request.seconds == 3
-            assert not request.timecode and request.scene == replace(origin, fixed=True)
+            assert request.offset == capture_time("0:56:12.35") and request.seconds == 3
+            assert request.timecode and request.scene == replace(origin, fixed=True)
         until(lambda: window.get_visible_dialog() is None)
         assert window.scene() == origin
 
@@ -2313,7 +2317,7 @@ def spectacle_time_controls(app, studio, options, until, real):
             for approach in (False, True, False):
                 guide = open_guide(clip, times)
                 guide.approach.set_active(approach)
-                mark = "0:54.759" if approach else "0:56:29"
+                mark = "0:54:22.40" if approach else "0:56:29"
                 keys("-k", "Return")
                 chosen(clip, mark)
                 clip.preview.emit("clicked")
@@ -2330,7 +2334,7 @@ def spectacle_time_controls(app, studio, options, until, real):
             close(clip)
             until(lambda: not window.held and held.get_identifier() is None)
             assert held.get_successful()
-            start, stop = map(capture_time, ("0:54.759", "0:56:29"))
+            start, stop = map(capture_time, ("0:54:22.40", "0:56:29"))
             args = [
                 "record",
                 *origin.arguments(),
@@ -2584,19 +2588,19 @@ def picture_time_controls(app, studio, options, real, root, until):
 
     def play_from_picture():
         # The clip editor borrows the F12 flight. Keep it through a
-        # private fractional exposure, a return to the mark and Save As.
+        # fractional exposure, a return to the mark and Save As.
         shortcut("r")
         cut = window.get_visible_dialog()
         fields_in(cut.controls, studio["Adw"])["Clip length (s)"].set_value(1)
         assert cut.placement.activate_action("clip.place", GLib.Variant("s", "middle"))
-        assert cut.offset.get_text() == "0:08.95"
+        assert cut.offset.get_text() == "0:08:28.25"
         cut.play.emit("clicked")
         assert window.process is visit
         until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
         movie = window.get_visible_dialog()
         until(movie.cue.get_mapped, 5)
-        assert window.held.process is visit and window.held.offset == 8.95
-        assert movie.frame == 14
+        assert window.held.process is visit and window.held.offset == 26825 / 3000
+        assert movie.frame == 15
         stream = movie.media.get_input_stream()
 
         def inspect(index, *, other=False):
@@ -2611,17 +2615,18 @@ def picture_time_controls(app, studio, options, real, root, until):
             until(frame.save.get_sensitive)
             assert window.held.process is visit and not frame.session and not frame.clip
             assert ("Moving camera" if other else "Fixed camera") in frame.caption
-            if index == 14:
+            if index == 15:
                 assert frame.moment == expected
                 assert decode(os.pread(frame.picture.fileno(), 16 << 20, 0)) == decode(png)
             else:
-                # 8.95 seconds plus 16 frames at 25% speed.
-                at = (26850 + 16 * 25) / 3000
+                # Two video frames at 25% advance half a world frame.
+                at = (26825 + 17 * 25) / 3000
                 assert window.held.offset == at
-                assert frame.moment is None and frame.when is None
-                assert "From" in movie.caption and "0:08.95" in movie.caption
+                assert frame.when and frame.when.get_sensitive()
+                assert "At" in movie.caption and "0:09:02.50" in movie.caption
                 direct = root / ("Moving.png" if other else "Between marks.png")
                 scene = replace(expected, fixed=False, framing=None) if other else expected
+                assert frame.moment == replace(scene, mark="0:09:02.50")
                 args = scene.still(direct, at, size="1920x1080")
                 subprocess.run(
                     command(real.player, real.pack, args),
@@ -2635,13 +2640,13 @@ def picture_time_controls(app, studio, options, real, root, until):
             until(lambda: window.get_visible_dialog() == movie and frame.picture.closed)
 
         keys("-k", "p")
-        until(lambda: movie.paused_frame and movie.paused_frame.preview_frame == 14)
+        until(lambda: movie.paused_frame and movie.paused_frame.preview_frame == 15)
         keys("-k", "period", "-k", "period")
-        inspect(16)
-        inspect(16, other=True)
+        inspect(17)
+        inspect(17, other=True)
         assert movie.paused_frame.scene == expected and window.held.process is visit
         keys("-k", "p")
-        inspect(14)
+        inspect(15)
         saved = root / "From F12.mp4"
         picker = Mock()
         picker.save_finish.return_value = Gio.File.new_for_path(str(saved))
@@ -2656,7 +2661,7 @@ def picture_time_controls(app, studio, options, real, root, until):
         picker.reset_mock()
         movie = None
         until(stream.is_closed, 5)
-        print("A slow film kept the F12 picture and flight through a frame between marks")
+        print("A slow film kept the F12 picture and flight through an exact half-frame")
 
     try:
         window.apply_opening(WEATHER[2].scene, WEATHER[2])
@@ -2733,9 +2738,9 @@ def picture_time_controls(app, studio, options, real, root, until):
                     fields_in(capture.controls, studio["Adw"])["Clip length (s)"].set_value(1)
                     point = capture.placement
                     assert point.activate_action("clip.place", GLib.Variant("s", "middle"))
-                    # At 25%, frame 15 is the closest shareable choice to the middle.
-                    assert point.get_subtitle() == "Frame 15 of 30"
-                    assert capture.offset.get_text() == "0:08.95"
+                    # Frame 16 is the exact midpoint, even at quarter speed.
+                    assert point.get_subtitle() == "Frame 16 of 30"
+                    assert capture.offset.get_text() == "0:08:28.25"
                     keys("-M", "ctrl", "-M", "shift", "-k", "p", "-m", "shift", "-m", "ctrl")
                     assert window.process is visit or (window.held and window.held.process is visit)
                 else:
@@ -2745,8 +2750,8 @@ def picture_time_controls(app, studio, options, real, root, until):
                 until(preview.save.get_sensitive)
                 assert preview.moment == expected and preview.session is None
                 if kind == "clip":
-                    assert preview.get_title() == "Frame 15 of 30"
-                    assert "Frame 15 of 30 at 0:09:02" in preview.caption
+                    assert preview.get_title() == "Frame 16 of 30"
+                    assert "Frame 16 of 30 at 0:09:02" in preview.caption
                 assert preview.when.get_label() == "Save scene…" and preview.when.get_sensitive()
                 assert expected.mark in preview.caption and not preview.activate_action(
                     "moment.clip", None
@@ -2778,7 +2783,7 @@ def picture_time_controls(app, studio, options, real, root, until):
                     complete(picker, None)
                 if kind == "clip":
                     clip = render.call_args.args[0]
-                    assert clip.offset == 8.95 and not clip.preview_frame
+                    assert clip.offset == 26825 / 3000 and not clip.preview_frame
                     assert clip.seconds == 1 and clip.scene == expected
                     assert window.process is visit
                 until(lambda: not window.busy() and window.get_visible_dialog() is photo, 90)
@@ -3398,6 +3403,9 @@ def opening_controls(app, studio, real, root, until):
                 ("clip", "0:00:01"),
                 ("still", "0"),
                 ("watch", "17:40:09"),
+                ("watch", "0:12:00.50"),
+                ("still", "0:12:00.50"),
+                ("clip", "19:59:29.99"),
             )
             for kind, text in requests:
                 edit = parse(str(path), f"--{kind}-at", text)
@@ -3878,14 +3886,14 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
             view = render.call_args.args[0]
             assert view.preview_frame == 11 and view.offset == (3_598_890 + 11 * 37) / 3000
             assert view.clip_mix is None
-            assert view.time_label is None and not scene.preview_scene(view.offset)
-            assert "From" in movie.note.get_text()
+            assert view.time_label == "19:59:22.97"
+            assert "At" in movie.note.get_text() and view.time_label in movie.note.get_text()
             render.reset_mock()
             assert movie.still.activate_action("frame.other", None)
             render.assert_called_once()
             alternate = render.call_args.args[0]
             assert alternate == replace(view, scene=replace(scene, fixed=not scene.fixed))
-            assert alternate.time_label is None and movie.paused_frame == view
+            assert alternate.time_label == view.time_label and movie.paused_frame == view
         for _ in range(4):
             movie.following.emit("clicked")
         check(16)
@@ -4367,6 +4375,12 @@ def preview_controls(app, studio, options, root, until, real):
             assert offset.get_text() == "19:59:29"
             offset.steps[1].emit("clicked")
             assert offset.get_text() == "20:00:00"
+            offset.set_text("19:59:29.50")
+            offset.steps[1].emit("clicked")
+            assert offset.get_text() == "20:00:00"
+            offset.set_text("0:00:00.01")
+            offset.steps[-1].emit("clicked")
+            assert offset.get_text() == "0:00:00"
             offset.set_text("20:00.1")
             assert not settings.save.get_sensitive() and not settings.preview.get_sensitive()
             assert "20:00" in settings.hint.get_text()
@@ -4377,7 +4391,21 @@ def preview_controls(app, studio, options, root, until, real):
             assert not offset.steps[-1].get_sensitive()
             until(lambda offset=offset: offset.get_mapped() and offset.get_width() > 0, 4)
             assert offset.grab_focus()
-            for text, key, expected in (("7:40:17", "Down", "7:40:16"), ("0:01.4", "Up", "0:01.5")):
+            offset.set_text("0:12")
+            with subprocess.Popen(
+                ["wtype", "-s", "150", "-M", "shift", "-k", "Up", "-m", "shift"]
+            ) as shifted:
+                until(
+                    lambda offset=offset: (
+                        shifted.poll() is not None and offset.get_text() == "0:12:00.50"
+                    )
+                )
+                assert shifted.returncode == 0
+            for text, key, expected in (
+                ("0:12:00.50", "Up", "0:12:01.50"),
+                ("7:40:17", "Down", "7:40:16"),
+                ("0:01.4", "Up", "0:01.5"),
+            ):
                 offset.select_region(0, -1)
                 keys = subprocess.Popen(["wtype", "-s", "150", "-d", "25", text, "-k", key])
                 until(

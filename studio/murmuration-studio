@@ -226,8 +226,7 @@ class Export:
 
     @property
     def time_label(self):
-        # A paused video frame can fall between both milliseconds and
-        # world frames. Keep the PNG at that time without rounding its label.
+        # Do not attach a rounded label to an arbitrary off-clock exposure.
         stamp = capture_text(self.offset, frames=self.timecode)
         return stamp if capture_time(stamp) == self.offset else None
 
@@ -2399,7 +2398,7 @@ def parse_options(argv=None):
         editor.add_argument(
             f"--{kind}-at",
             metavar="TIME",
-            help=f"open {title} at seconds, m:ss or m:ss:ff",
+            help=f"open {title} at seconds, m:ss, m:ss:ff or m:ss:ff.cc",
         )
     parser.add_argument("scene", nargs="?", help="open a local scene without starting playback")
     options = parser.parse_args(argv)

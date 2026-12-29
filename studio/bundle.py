@@ -11,7 +11,7 @@ from pathlib import Path
 
 from openings import ARTWORK, FIGURES
 from render_openings import write_scene
-from scene import MAX_OFFSET
+from scene import MAX_OFFSET, SUBFRAMES
 
 HERE = Path(__file__).resolve().parent
 NATIVE = HERE.parent / "studies/fjord/native"
@@ -35,8 +35,9 @@ Choose First frame in Record a clip or Preview still in Save a still.
 Esc returns to the controls.
 Use --watch-at 0:19:15 or press Ctrl+T to choose where to join
 a flight. Select Open paused and wait for the birds to reach the turn.
-Tap comma to go back one frame or period to go forward. The player
-remembers up to 30 frames, including the second before a late start.
+Tap comma to go back one frame or period to go forward. Use < and >
+for half frames. The player remembers up to one second, including
+the approach to a late start.
 Press Space to continue. This visit leaves your saved weather alone.
 In Watch from, the camera menu opens a still (Ctrl+S) or clip
 (Ctrl+R) with the time and weather you chose. Esc goes back.
@@ -88,8 +89,7 @@ stay with the fixed camera. Try eclipse.json to start close to the turn.
 Ctrl+S and Ctrl+R use the saved time for a still or clip.
 In Record clip, use Place to put that moment in the middle or
 at the end. Change the length to see the new start. Latest shows
-the last available frame if the clip would begin before launch
-or the exact time falls between frames at your chosen speed.
+the last available frame if the clip would begin before launch.
 Ordinary Watch always starts at the opening.
 Press Ctrl+I to try a silent 15-second idle preview. Any key returns.
 Open the arrow beside Watch to choose whether mouse movement ends it.
@@ -151,6 +151,8 @@ At the same instant, switch cameras or picture sizes in this dialog
 to keep the birds in place. A private sky always flies the approach again.
 Choose any start through 20:00. Use 17:40:09 for steps of one frame
 with the up and down arrows. Each world second has 30 frames.
+Hold Shift with either arrow for half a frame. In 0:12:00.50
+the final two digits are hundredths of a frame.
 Choose Set a timer beside Watch to return to Studio after 20 minutes.
 The timer keeps running while the picture is paused.
 Automatic quality follows battery use during playback. Choose Eco to
@@ -256,6 +258,10 @@ def check_options(player):
         raise ValueError("Studio needs a Fjord player that can start paused at a recorded frame")
     if info.get("paused_step_fps") != 30:
         raise ValueError("Studio needs a Fjord player that steps through 30 frames per second")
+    if info.get("mark_subframes") != SUBFRAMES:
+        raise ValueError("Studio needs a Fjord player that saves hundredths of a frame")
+    if info.get("paused_half_steps") is not True:
+        raise ValueError("Studio needs a Fjord player that steps by half frames")
     if info.get("paused_back_frames") != 30:
         raise ValueError("Studio needs a Fjord player that can step back 30 paused frames")
     if info.get("paused_history_keys") is not True:
@@ -335,6 +341,9 @@ def build(record, player, pack, output):
         )
         add_studio(output)
         add_scenes(output)
+        # Let a film viewer select a compatible mark without launching a player.
+        clock = {"fps": 30, "subframes": SUBFRAMES}
+        (output / "timebase.json").write_text(json.dumps(clock) + "\n")
         (output / "Read me.txt").write_text(NOTES)
         start = output / "Studio"
         start.write_text(START)

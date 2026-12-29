@@ -43,6 +43,8 @@ INFO = {
     "clip_mix": True,
     "pause_after_playback": True,
     "paused_step_fps": 30,
+    "mark_subframes": 100,
+    "paused_half_steps": True,
     "paused_back_frames": 30,
     "paused_history_keys": True,
 }
@@ -232,6 +234,10 @@ class ReviewFolder(unittest.TestCase):
             ({k: v for k, v in INFO.items() if k != "held_snapshot"}, "after F12"),
             ({k: v for k, v in INFO.items() if k != "held_advance"}, "later"),
             ({**INFO, "paused_step_fps": 60}, "steps"),
+            ({**INFO, "mark_subframes": 10}, "hundredths"),
+            ({k: v for k, v in INFO.items() if k != "mark_subframes"}, "hundredths"),
+            ({**INFO, "paused_half_steps": 1}, "half frames"),
+            ({k: v for k, v in INFO.items() if k != "paused_half_steps"}, "half frames"),
             ({**INFO, "paused_back_frames": 1}, "step back"),
             ({**INFO, "paused_history_keys": 1}, "Backspace"),
             ({k: v for k, v in INFO.items() if k != "paused_history_keys"}, "Backspace"),
@@ -271,6 +277,9 @@ class ReviewFolder(unittest.TestCase):
         self.assertTrue({"studio/display_layout.py", "studio/displays.py"} <= paths)
         self.assertIn("Panorama or Mirror", (moved / "Read me.txt").read_text())
         self.assertIn("studio/snapshot.py", paths)
+        self.assertEqual(
+            json.loads((moved / "timebase.json").read_bytes()), {"fps": 30, "subframes": 100}
+        )
         self.assertIn("studio/comfort.py", paths)
         self.assertIn("Comfort defaults", (moved / "Read me.txt").read_text())
         self.assertIn("studio/widgets.py", paths)
@@ -320,6 +329,7 @@ class ReviewFolder(unittest.TestCase):
         )
         for name in (
             "studio/gallery.py",
+            "timebase.json",
             "player/Fjord.pack",
             "scenes/march-moon.json",
             "moments/after-rain.json",

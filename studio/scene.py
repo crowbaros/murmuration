@@ -13,6 +13,8 @@ from display_layout import Measurement, dimensions, selectable, validate
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
 MAX_OFFSET = 20 * 60
+SUBFRAMES = 100
+TICKS_PER_SECOND = 30 * SUBFRAMES
 LIGHT = {
     "Automatic": None,
     "Blue hour": 691,
@@ -128,11 +130,12 @@ def flight_start(offset):
 
 
 def capture_time(text):
-    """Read world seconds, a clock or a 30 fps timecode."""
+    """Read world seconds, a clock or a timecode with optional hundredths of a frame."""
     text = text.strip().replace(",", ".")
-    if match := re.fullmatch(r"([0-9]{1,2}):([0-5][0-9]):([0-2][0-9])", text):
-        minutes, seconds, frame = map(int, match.groups())
-        value = ((minutes * 60 + seconds) * 30 + frame) / 30
+    if match := re.fullmatch(r"([0-9]{1,2}):([0-5][0-9]):([0-2][0-9])(?:\.([0-9]{2}))?", text):
+        minutes, seconds, frame, part = map(int, match.groups("0"))
+        count = (minutes * 60 + seconds) * 30 + frame
+        value = (count * SUBFRAMES + part) / TICKS_PER_SECOND
     elif re.fullmatch(r"[0-9]{1,2}:[0-5][0-9](?:\.[0-9]{1,3})?", text):
         minutes, seconds = text.split(":")
         whole, _, fraction = seconds.partition(".")
@@ -148,11 +151,13 @@ def capture_time(text):
 
 
 def capture_text(value, *, frames=False):
-    """Show the offset without rounding a 30 fps frame to the wrong instant."""
+    """Use the shortest exact clock unless the editor is stepping by frames."""
     if frames or abs(value - round(value, 3)) > 1e-8:
-        minutes, remainder = divmod(round(value * 30), 60 * 30)
+        total, part = divmod(round(value * TICKS_PER_SECOND), SUBFRAMES)
+        minutes, remainder = divmod(total, 60 * 30)
         seconds, frame = divmod(remainder, 30)
-        return f"{minutes}:{seconds:02}:{frame:02}"
+        suffix = f".{part:02}" if part else ""
+        return f"{minutes}:{seconds:02}:{frame:02}{suffix}"
     minutes, remainder = divmod(round(value * 1000), 60_000)
     return f"{minutes}:{remainder / 1000:06.3f}".rstrip("0").rstrip(".")
 
@@ -167,36 +172,28 @@ class ClipMark:
 
     def frame(self, start):
         """Zero-based clip frame, or None when the mark falls between frames."""
-        index, remainder = divmod(self.ticks - round(start * 3000), self.speed)
+        index, remainder = divmod(self.ticks - round(start * TICKS_PER_SECOND), self.speed)
         return None if remainder else index
 
     def in_clip(self, start, frames):
-        return 0 <= self.ticks - round(start * 3000) <= (frames - 1) * self.speed
-
-    def _positions(self, last):
-        # In 1/3000 s, one playback frame advances exactly the speed percentage.
-        # A shared start must land on a millisecond or a whole world frame.
-        for i in range(min(last, self.ticks // self.speed) + 1):
-            start = self.ticks - i * self.speed
-            if start % 3 == 0 or start % 100 == 0:
-                yield i
+        return 0 <= self.ticks - round(start * TICKS_PER_SECOND) <= (frames - 1) * self.speed
 
     def _start(self, i):
-        start = self.ticks - i * self.speed
-        return capture_text(start / 3000, frames=self.timecode and start % 100 == 0)
+        # One playback frame advances by the speed percentage in hundredths
+        # of a world frame. Only the launch can limit the requested lead.
+        start = self.ticks - min(i, self.ticks // self.speed) * self.speed
+        return capture_text(start / TICKS_PER_SECOND, frames=self.timecode)
 
     def approach(self, seconds):
         """Allow up to this much lead while keeping the exact picture."""
-        return self._start(max(self._positions(round(seconds * 30))))
+        return self._start(round(seconds * 30))
 
     def starts(self, seconds):
         count = seconds * 30
-        possible = list(self._positions(count - 1))
-        middle = min(possible, key=lambda i: abs(i - count // 2))
         return {
             "start": self._start(0),
-            "middle": self._start(middle),
-            "end": self._start(possible[-1]),
+            "middle": self._start(count // 2),
+            "end": self._start(count - 1),
         }
 
 
@@ -451,6 +448,7 @@ class Scene:
             offset = capture_time(mark)
             if (
                 offset <= previous
+                or round(offset * 30) / 30 != offset
                 or capture_text(offset, frames=True) != mark
                 or not self.preview_scene(offset, frames=True)
             ):
@@ -625,19 +623,18 @@ class Scene:
 
     def clip_mark(self, text):
         return ClipMark(
-            round(capture_time(text) * 3000),
+            round(capture_time(text) * TICKS_PER_SECOND),
             flight_speed(self.speed, self.gentle),
             text.count(":") == 2,
         )
 
     def clip_frame_time(self, start, index):
         """Recover the original exposure of a zero-based 30 fps recording frame."""
-        ticks = round(start * 3000)
-        if index < 0 or start < 0 or ticks / 3000 != start:
+        ticks = round(start * TICKS_PER_SECOND)
+        if index < 0 or start < 0 or ticks / TICKS_PER_SECOND != start:
             return None
         # Add on the recorder's clock before converting to world seconds.
-        # Some exposures fall between both milliseconds and world frames.
-        offset = (ticks + index * flight_speed(self.speed, self.gentle)) / 3000
+        offset = (ticks + index * flight_speed(self.speed, self.gentle)) / TICKS_PER_SECOND
         return offset if offset <= MAX_OFFSET else None
 
     def clip_timing(self, illustration=None):
@@ -715,10 +712,13 @@ class Scene:
             return None
         for key, offset in (("advance_to", advance_to), ("rewind_to", rewind_to)):
             if offset is not None:
-                label = capture_text(offset)
-                if capture_time(label) == offset:
-                    data[key] = label
-                elif precise and (ticks := round(offset * 3000)) / 3000 == offset:
+                ticks = round(offset * TICKS_PER_SECOND)
+                if ticks / TICKS_PER_SECOND != offset:
+                    return None
+                # Keep the held-shot pipe compatible with earlier players.
+                if ticks % 3 == 0 or ticks % SUBFRAMES == 0:
+                    data[key] = capture_text(offset)
+                elif precise:
                     data[key] = {"ticks": ticks}
                 else:
                     return None

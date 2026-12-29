@@ -28,6 +28,31 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_half_frames_and_hundredths_round_trip_without_moving_the_clock(self):
+        for tick in range(3_597_000, 3_600_001):
+            time = tick / 3000
+            self.assertEqual(capture_time(capture_text(time)), time)
+            self.assertEqual(capture_time(capture_text(time, frames=True)), time)
+        for text, value in (
+            ("0:12:00.50", 721 / 60),
+            ("0:19:15.37", 58537 / 3000),
+            ("19:59:29.99", 3599999 / 3000),
+        ):
+            self.assertEqual(capture_time(text), value)
+            self.assertEqual(capture_text(value, frames=True), text)
+        for invalid in (
+            "0:59:30.00",
+            "0:59:01.1",
+            "0:00:01.",
+            "20:00:00.01",
+            "0:00:01.001",
+            "0:01:00.-1",
+            "0:00:01.０５",
+            "0:00:01.50.00",
+        ):
+            with self.assertRaises(ValueError):
+                capture_time(invalid)
+
     def test_put_the_paused_picture_at_the_start_middle_or_end_of_a_clip(self):
         picture = Scene().clip_mark("0:19:15")
         self.assertEqual(
@@ -42,17 +67,21 @@ class SceneTest(unittest.TestCase):
         self.assertEqual(Scene().clip_mark("0:00:05").starts(12)["end"], "0:00:00")
 
     def test_placing_a_picture_preserves_the_exact_exposure_at_every_speed(self):
-        for text in ("0:00:00", "0:00.001", "0:09:02", "0:19.507", "13:36:10", "20:00:00"):
+        for text in (
+            "0:00:00",
+            "0:00.001",
+            "0:09:02",
+            "0:19.507",
+            "0:19:15.37",
+            "13:36:10",
+            "20:00:00",
+        ):
             target = round(capture_time(text) * 3000)
             for percent in range(25, 101):
                 mark = Scene(speed=percent).clip_mark(text)
                 for seconds in (1, 3, 12, 30):
                     length = seconds * 30
-                    available = []
-                    for i in range(length):
-                        start = target - i * percent
-                        if start >= 0 and (start % 3 == 0 or start % 100 == 0):
-                            available.append(i)
+                    available = range(min(length, target // percent + 1))
                     choices = mark.starts(seconds)
                     lead = min(6, seconds / 2)
                     start = capture_time(mark.approach(lead))
@@ -78,11 +107,8 @@ class SceneTest(unittest.TestCase):
                     self.assertEqual(offset, ticks / 3000)
                     self.assertEqual(float(value(scene.still("turn.png", offset), "--at")), offset)
                     share = scene.preview_scene(offset)
-                    if ticks % 3 and ticks % 100:
-                        self.assertIsNone(share)
-                    else:
-                        self.assertEqual(capture_time(share.mark), offset)
-                        self.assertEqual(scene.clip_mark(share.mark).frame(start), frame)
+                    self.assertEqual(capture_time(share.mark), offset)
+                    self.assertEqual(scene.clip_mark(share.mark).frame(start), frame)
 
     def test_the_other_camera_keeps_the_flight_and_leaves_fixed_framing_alone(self):
         moving = Scene(
@@ -104,7 +130,9 @@ class SceneTest(unittest.TestCase):
             self.assertIsNone(replace(original, gentle=True).other_camera())
             self.assertEqual(other.shot_key(19.5), original.shot_key(19.5))
             self.assertEqual(other.clip_frame_time(19.5, 17), original.clip_frame_time(19.5, 17))
-            self.assertIsNone(other.preview_scene(other.clip_frame_time(19.5, 17)))
+            self.assertEqual(
+                other.preview_scene(other.clip_frame_time(19.5, 17)).mark, "0:19:21.29"
+            )
             saved = other.preview_scene(19.5, frames=True)
             self.assertEqual(saved.mark, "0:19:15")
             self.assertEqual("--locked" in saved.opening(), not original.fixed)
@@ -130,9 +158,9 @@ class SceneTest(unittest.TestCase):
     def test_include_approach_places_the_spectacle_on_a_video_frame(self):
         mark = Scene(speed=37).clip_mark("0:56:29")
         self.assertIsNone(mark.frame(capture_time("0:54:22")))
-        self.assertEqual(mark.approach(6), "0:54.759")
-        self.assertEqual(mark.approach(1.5), "0:56.424")
-        self.assertEqual(mark.frame(capture_time(mark.approach(6))), 179)
+        self.assertEqual(mark.approach(6), "0:54:22.40")
+        self.assertEqual(mark.approach(1.5), "0:56:12.35")
+        self.assertEqual(mark.frame(capture_time(mark.approach(6))), 180)
         self.assertEqual(Scene().clip_mark("0:56:29").approach(6), "0:50:29")
         self.assertEqual(Scene().clip_mark("0:00:05").approach(6), "0:00:00")
 
@@ -143,7 +171,7 @@ class SceneTest(unittest.TestCase):
         early = Scene(speed=25, gentle=True).clip_mark("0:00:05")
         self.assertEqual(early.starts(12)["end"], "0:00:00")
         self.assertEqual(early.frame(0), 20)
-        self.assertEqual(Scene(speed=99).clip_mark("0:00:01").starts(1)["end"], "0:00:01")
+        self.assertEqual(Scene(speed=99).clip_mark("0:00:01").starts(1)["end"], "0:00:00.01")
 
     def test_the_guide_reads_one_chosen_opening_without_a_mark_or_private_state(self):
         scene = Scene(
@@ -344,7 +372,8 @@ class SceneTest(unittest.TestCase):
             self.assertNotIn("--mirror", args)
             self.assertNotIn("--audio", args)
         self.assertEqual(scene.mark, "0:09:01")
-        self.assertIsNone(scene.preview_scene(0.001, frames=True))
+        self.assertEqual(scene.preview_scene(0.001, frames=True).mark, "0:00:00.03")
+        self.assertIsNone(scene.preview_scene(0.000125))
         self.assertIsNone(scene.preview_scene(1200.001))
         boundary = replace(scene, light="Custom", custom_time=9_999_999_999)
         self.assertIsNone(boundary.preview_scene(1))
@@ -486,10 +515,10 @@ class SceneTest(unittest.TestCase):
         self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=0))
         self.assertIsNone(scene.retake("Frame.png", "640x360", advance_to=3, rewind_to=1))
 
-    def test_held_clip_can_seek_to_an_exact_exposure_without_changing_scene_marks(self):
+    def test_held_clip_and_shared_scene_recover_the_same_subframe(self):
         scene = Scene(light="Last light", weather="Fair", speed=37)
         before = scene.clip_frame_time(19.5, 1)
-        self.assertIsNone(scene.preview_scene(before))
+        self.assertEqual(scene.preview_scene(before).mark, "0:19:15.37")
         self.assertIsNone(scene.retake("frame.png", "640x360", advance_to=before))
         for key in ("advance_to", "rewind_to"):
             data = scene.retake("frame.png", "640x360", precise=True, **{key: before})

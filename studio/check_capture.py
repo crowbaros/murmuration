@@ -487,7 +487,8 @@ def check_held_clip(player, pack, root):
     first, later = path / "first.png", path / "later.png"
     start = 8.0
     at = scene.clip_frame_time(start, 13)
-    assert scene.preview_scene(at) is None
+    shared = scene.preview_scene(at)
+    assert shared == replace(scene, mark="0:08:03.25")
     args = scene.clip(film, start, 1, size=size)
     requests = scene.retake(first, size)
     requests += scene.retake(later, size, advance_to=at, precise=True)
@@ -507,6 +508,10 @@ def check_held_clip(player, pack, root):
     assert len(reference) == 30 * stride and raw.read_bytes() == reference
     assert pixels(first) == reference[:stride]
     assert pixels(later) == reference[13 * stride : 14 * stride]
+    saved = path / "slow.json"
+    saved.write_bytes(subprocess.check_output(command(player, pack, shared.opening()), timeout=15))
+    replay = ["record", "--replay", str(saved), "--at-mark", "--size", size, "--frames", "1"]
+    assert subprocess.check_output(command(player, pack, replay), timeout=120) == pixels(later)
     fresh = path / "fresh.png"
     subprocess.run(
         command(player, pack, other.still(fresh, start, size=size)),
@@ -637,6 +642,8 @@ def check_clip_positions(player, pack, root):
             (replace(source, speed=37), "0:56:29", "approach"),
             (replace(source, gentle=True), "0:09:02", "middle"),
             (replace(source, speed=25), "0:00:05", "end"),
+            (source, "0:12:00.50", "middle"),
+            (replace(source, fixed=True, speed=37), "0:12:00.50", "middle"),
         ]
     ):
         path = root / f"place-{n}"
@@ -649,7 +656,7 @@ def check_clip_positions(player, pack, root):
         index = mark.frame(start)
         assert 0 < index < 30
         picture = scene.still(png, capture_time(text), size=size)
-        requests = scene.retake(movie, size, 1, rewind_to=start, keep_clip=True)
+        requests = scene.retake(movie, size, 1, rewind_to=start, keep_clip=True, precise=True)
         held = []
         previous = start
         for i in (0, 29, index, index - 1):
@@ -680,14 +687,25 @@ def check_clip_positions(player, pack, root):
         # Steer independently from the opening, drawing every requested exposure.
         times = [(round(start * 3000) + i * round(scene.rate * 100)) / 3000 for i in range(30)]
         assert times[index] == capture_time(text)
-        # Step back in the finished clip. Even a frame that falls between
-        # both scene mark formats should give the same uncompressed still.
+        # Step back in the finished clip. The time in a saved scene must
+        # reopen exactly this picture, including hundredths of a frame.
         at = scene.clip_frame_time(start, index - 1)
         assert at == times[index - 1]
         before = path / "previous.png"
         args = scene.still(before, at, size=size)
         subprocess.run(command(player, pack, args), capture_output=True, check=True, timeout=120)
         assert pixels(before) == actual[(index - 1) * stride : index * stride]
+        shared = scene.preview_scene(at)
+        assert capture_time(shared.mark) == at
+        saved = path / "previous.json"
+        saved.write_bytes(
+            subprocess.check_output(command(player, pack, shared.opening()), timeout=15)
+        )
+        # Gentle writes its effective fixed camera and quiet flight to disk.
+        # Compare the settings sent to the player after Studio reopens it.
+        assert Scene.from_opening(saved.read_bytes()).opening() == shared.opening()
+        replay = ["record", "--replay", str(saved), "--at-mark", "--size", size, "--frames", "1"]
+        assert subprocess.check_output(command(player, pack, replay), timeout=120) == pixels(before)
         if start:
             times.insert(0, 0)
         args = [
