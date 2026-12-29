@@ -1,7 +1,9 @@
 pub mod blit;
+pub mod cycle;
 pub mod director;
 pub mod flock;
 pub mod frame;
+pub mod highlights;
 pub mod image;
 pub mod mesh;
 pub mod outputs;

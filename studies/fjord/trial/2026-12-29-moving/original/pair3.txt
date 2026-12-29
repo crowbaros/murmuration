@@ -1,0 +1,79 @@
+Spectacles · virtual · discrete GPU · 300 s after 60 s warmup
+                                          First           Second
+Profile                                Balanced         Balanced
+Power                                   unknown          unknown
+Camera                                   moving           moving
+Spectacles                            scheduled              off
+Steering birds                             2048             2048
+Cap (fps)                                    60               60
+
+Screen 1 · 1920 × 1080 · 60 Hz · scale 1
+Presented (fps)                          59.939           59.942
+Allowance (ms)                            20.83            20.83
+Within allowance (%)                    99.9110          99.9166
+Outside allowance                            16               15
+Median (ms)                               16.60            16.60
+p95 (ms)                                  17.65            17.64
+p99 (ms)                                  18.94            18.82
+Longest (ms)                              25.50            24.84
+Hitches                                       0                0
+Beyond 1.25× (ms)                         36.17            22.24
+Beyond 2× (ms)                             0.00             0.00
+Discarded                                     0                0
+Medium detail frames                          0                0
+Low detail frames                             0                0
+Longest target (ms)                       16.67            16.67
+World s per second                      0.99999          1.00002
+Uneven steps                                  0                1
+World step error p99 (ms)                 2.722            2.473
+
+Screen 2 · 1920 × 1080 · 120 Hz · scale 1
+Presented (fps)                          59.996           60.000
+Allowance (ms)                            20.83            20.83
+Within allowance (%)                    99.8055          99.8833
+Outside allowance                            35               21
+Median (ms)                               16.68            16.67
+p95 (ms)                                  18.08            18.13
+p99 (ms)                                  19.55            19.51
+Longest (ms)                              25.48            27.12
+Hitches                                       0                0
+Beyond 1.25× (ms)                         46.22            32.24
+Beyond 2× (ms)                             0.00             0.00
+Discarded                                     0                0
+Medium detail frames                          0                0
+Low detail frames                             0                0
+Longest target (ms)                       16.67            16.67
+World s per second                      0.99999          0.99999
+Uneven steps                                  0                0
+World step error p99 (ms)                 3.363            3.265
+
+Whole visit
+Same picture time (%)                    84.152           81.000
+Mean world gap (ms)                       2.062            2.589
+World time gap p99 (ms)                  16.686           16.691
+Largest world gap (ms)                   31.131           30.897
+
+World gap above 8 ms
+Start times count from the first common presentation. Ties use the first hold.
+Unchanged is the longest time above the threshold without a new picture.
+Time apart (%)                           13.099           16.973
+Holds                                     17599            17257
+Holds over 16 ms                             18               18
+Longest hold (ms)                      1664.346         9253.731
+Starts at (s)                         54.835930       229.588667
+Unchanged (ms)                           22.009           24.449
+
+Player
+CPU (mean cores)                         0.2346           0.2400
+Peak RSS (MiB)                           850.65           847.14
+
+System pressure · at least one task waiting
+CPU wait (%)                             0.0933           0.0859
+Memory wait (%)                          0.0000           0.0001
+I/O wait (%)                             0.6127           0.5249
+System battery readings unavailable.
+
+Allowance is 1.25× the requested interval. Hitches exceed 2×.
+Beyond sums only the time past each threshold.
+Uneven steps advance less than 0.5 or more than 1.5 frames.
+Step error compares world and presentation intervals.

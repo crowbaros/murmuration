@@ -1,0 +1,2 @@
+visit,panel,intervals,step_median_ms,step_p95_ms,step_p99_ms,step_maximum_ms,within_125_pct,error_median_ms,error_p95_ms,error_p99_ms,error_maximum_ms
+readings,0,17626,16.77876,18.89359,19.94268,53.81831,99.7901,0.20661,2.15497,3.06129,35.76341

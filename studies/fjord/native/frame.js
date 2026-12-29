@@ -10,20 +10,22 @@ function sample(request) {
     seed,
     locked,
     natural,
+    exclude,
     reduced,
     dim,
     wall,
     limit,
     portrait_area,
     weather,
+    observer,
   } = JSON.parse(request)
-  const options = { locked, natural, reduced, dim, wall, limit, weather }
+  const options = { locked, natural, exclude, reduced, dim, wall, limit, weather, observer }
   if (portrait_area) {
     const [x, y, w, h] = portrait_area
     options.portrait = [x / width, y / height, w / width, h / height]
   }
   if (cue) options.cue = screening(cue, moment, seed)
-  const frame = score(time, width, height, options)
+  const frame = exposure(time, width, height, options)
   const { common, flocks, trees, framed } = frame
   const cast = flight(tracks, frame)
   const vigil = discover(time, frame, options)

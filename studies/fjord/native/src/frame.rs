@@ -8,6 +8,7 @@ pub struct Shader {
     pub name: &'static str,
     pub vertex: &'static [u8],
     pub fragment: &'static [u8],
+    pub seasonal: Option<&'static [u8]>,
     pub centroids: &'static [u32],
     pub bindings: &'static [(u32, &'static str)],
 }
@@ -54,6 +55,7 @@ impl Block {
         result.set("uWorld", &world);
         result.set("uPixels", &[w as f32, h as f32]);
         result.set("uFilm", &[0., 0., w as f32, h as f32]);
+        result.set("uGrain", &[0., 0.]);
         result
     }
 }
@@ -111,6 +113,20 @@ pub fn playback_pipelines(samples: u32) -> Vec<Pipeline> {
     variants
 }
 
+/// Compile both foreground sample counts before adaptive playback starts.
+/// A tier change is a particularly bad time to compile a pipeline.
+pub fn adaptive_pipelines(samples: u32) -> Vec<Pipeline> {
+    let mut variants = playback_pipelines(samples);
+    if samples != 1 {
+        for pipeline in playback_pipelines(1) {
+            if !variants.contains(&pipeline) {
+                variants.push(pipeline);
+            }
+        }
+    }
+    variants
+}
+
 #[derive(Serialize)]
 pub struct Draw {
     pub shader: &'static str,
@@ -133,6 +149,10 @@ pub struct Pass {
 }
 
 impl Pass {
+    pub fn pipeline(&self, draw: &Draw) -> Pipeline {
+        (draw.shader, draw.mode, self.depth, self.samples)
+    }
+
     fn new(name: &'static str, size: [u32; 2], depth: bool, samples: u32, mips: bool) -> Self {
         Self {
             name,
@@ -331,16 +351,44 @@ impl View {
 }
 
 impl Plan {
+    /// Keep playback's compilation order, skipping variants this picture won't use.
+    pub fn preview_pipelines(&self, samples: u32) -> Vec<Pipeline> {
+        let mut keys = playback_pipelines(samples);
+        keys.retain(|key| {
+            self.passes
+                .iter()
+                .any(|pass| pass.draws.iter().any(|draw| pass.pipeline(draw) == *key))
+        });
+        keys
+    }
+
     pub fn new(scene: &Scene, views: &[View], samples: u32, limit: u32) -> Result<Self> {
         let mut frame = Block([0.; UNIFORM_BYTES / 4]);
         frame.fill(&scene.common);
         let buffer = pair(&scene.common["uBuffer"]);
         let sky = frame.whole(frame.get("uWorld"), buffer);
         let mut passes = vec![];
-        mountains(&frame, &sky, buffer, &mut passes);
+        mountains(&frame, &sky, buffer, scene.unscaled_buffer, &mut passes);
         let paths = flocks(scene, &sky, buffer, samples, &mut passes)?;
         let cast = reflections(scene, &mut frame, limit, &mut passes);
-        for panel in views {
+        // A fixed view can start on an odd pixel. Place all panels on the
+        // original film before aligning pixel pairs or applying panel scale.
+        let [w, h] = frame.get::<2>("uPixels").map(|n| n as u32);
+        let [left, bottom, width, height] = frame.get::<4>("uFilm").map(|n| n as u32);
+        let framed = [w, h] != [width, height];
+        if framed {
+            ensure!(
+                inside([width, height], [left, bottom, w, h]),
+                "camera outside film"
+            );
+            frame = frame.whole(frame.get("uWorld"), [width, height]);
+        }
+        for mut panel in views.iter().copied() {
+            if framed {
+                ensure!(inside([w, h], panel.rect), "panel outside camera");
+                panel.rect[0] += left;
+                panel.rect[1] += height - h - bottom;
+            }
             panel.compose(&frame, scene, &cast, samples, limit, &mut passes)?;
         }
         let draws = passes.iter().map(|p| p.draws.len()).sum();
@@ -358,10 +406,34 @@ impl Plan {
     }
 }
 
-fn mountains(frame: &Block, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass>) {
+fn high_cloud(buffer: [u32; 2], unscaled: Option<[u32; 2]>) -> [u32; 2] {
+    let extent = |size: [u32; 2]| {
+        let stride = ((size[1] + 384) / 768).max(1);
+        size.map(|v| v.div_ceil(stride))
+    };
+    let size = extent(buffer);
+    // A smaller terrain buffer can cross a stride boundary. At 4K this
+    // would turn 720 rows of cloud into 864 just as the load rises.
+    if let Some(full) = unscaled {
+        let limit = extent(full);
+        [0, 1].map(|i| size[i].min(limit[i]))
+    } else {
+        size
+    }
+}
+
+fn mountains(
+    frame: &Block,
+    sky: &Block,
+    buffer: [u32; 2],
+    unscaled: Option<[u32; 2]>,
+    passes: &mut Vec<Pass>,
+) {
     let [x, y, z, falls] = frame.get("uFalls");
     let summit = frame.get::<4>("uSummit")[3] > 0.;
-    if summit || falls > 0. {
+    // Mountain colour, cloud depth and flock occlusion all lose the
+    // ridge at zero altitude blend. The cloud can still cover the inlet.
+    if falls > 0. || (summit && frame.get::<4>("uThermal")[2] > 0.) {
         let mut peaks = Pass::new("uPeaks", buffer, true, 1, false);
         if falls > 0. {
             let mut rock = sky.clone();
@@ -369,18 +441,18 @@ fn mountains(frame: &Block, sky: &Block, buffer: [u32; 2], passes: &mut Vec<Pass
             peaks.add("bank", "cliff", Mode::Solid, rock.clone());
             peaks.add("pines", "groves", Mode::Solid, rock);
             peaks.add("torrent", "torrent", Mode::Torrent, sky.clone());
-            passes.push(peaks);
         } else {
             peaks.add("divide", "divide", Mode::Solid, sky.clone());
-            passes.push(peaks);
-            let stride = ((buffer[1] + 384) / 768).max(1);
-            let extent = buffer.map(|v| v.div_ceil(stride));
-            let mut valley = Pass::new("uShelf", extent, false, 1, false);
-            let mut cloud = sky.clone();
-            cloud.set("uPixels", &extent.map(|v| v as f32));
-            valley.add("stratus", "screen", Mode::Screen, cloud);
-            passes.push(valley);
         }
+        passes.push(peaks);
+    }
+    if summit && falls <= 0. {
+        let extent = high_cloud(buffer, unscaled);
+        let mut valley = Pass::new("uShelf", extent, false, 1, false);
+        let mut cloud = sky.clone();
+        cloud.set("uPixels", &extent.map(|v| v as f32));
+        valley.add("stratus", "screen", Mode::Screen, cloud);
+        passes.push(valley);
     }
 }
 
@@ -521,7 +593,7 @@ impl View {
     ) -> Result<()> {
         let i = self.id;
         let first = passes.len();
-        let [fw, fh] = pair(&scene.common["uPixels"]);
+        let [fw, fh] = frame.get::<2>("uPixels").map(|n| n as u32);
         let aligned = self.aligned([fw, fh], limit);
         let [w, h] = aligned.size;
         let mut view = aligned.crop(frame, [fw, fh])?;
@@ -686,6 +758,26 @@ mod tests {
     }
 
     #[test]
+    fn the_cloud_outlasts_the_mountain_during_descent() {
+        let mut scene = study_flock(json!(0));
+        for (summit, altitude, falls, peaks, shelf) in [
+            (0., 0., 0., false, false),
+            (0.5, 0., 0., false, true),
+            (0.5, 1e-7, 0., true, true),
+            (1., 1., 0., true, true),
+            (0., 0., 1e-7, true, false),
+        ] {
+            scene.common["uSummit"] = json!([0, 0, 47, summit]);
+            scene.common["uThermal"] = json!([0, 0, altitude, 112]);
+            scene.common["uFalls"] = json!([0, 0, 0, falls]);
+            let plan = Plan::new(&scene, &[], 4, 8192).unwrap();
+            let draws = |name| plan.passes.iter().any(|pass| pass.name == name);
+            assert_eq!(draws("uPeaks"), peaks, "at {summit}/{altitude}/{falls}");
+            assert_eq!(draws("uShelf"), shelf, "at {summit}/{altitude}/{falls}");
+        }
+    }
+
+    #[test]
     fn a_small_steering_bank_uses_its_own_instances_once_for_both_views() {
         let mut scene = study_flock(json!(0));
         scene
@@ -827,6 +919,70 @@ mod tests {
         assert!(Layout::new([5320, 2560], panels).is_err());
         assert!(Layout::new([800, 600], vec![[u32::MAX, 0, 300, 300]]).is_err());
         assert!(Layout::new([800, 600], vec![[0, 0, 500, 500], [300, 0, 400, 400]]).is_err());
+    }
+
+    #[test]
+    fn nested_panels_keep_the_full_film_at_fractional_scale() {
+        // The camera chose the 1920 × 1080 rectangle at (240, 135)
+        // on 2880 × 1620 film. Film coordinates start at lower left.
+        let scene: Scene = serde_json::from_value(json!({
+            "common": {
+                "uBuffer": [2880, 1620], "uPixels": [1920, 1080],
+                "uFilm": [240, 405, 2880, 1620], "uWorld": [0.2, 0.5, 2.4, 1.35]
+            },
+            "cast": [], "flocks": [], "framed": false
+        }))
+        .unwrap();
+        let left = View::native(0, [0, 0, 960, 1080]);
+        let right = View {
+            id: 1,
+            rect: [960, 36, 960, 720],
+            size: [1200, 900],
+        };
+        let plan = Plan::new(&scene, &[left, right], 4, 8192).unwrap();
+        let coast = |id| {
+            &plan
+                .passes
+                .iter()
+                .find(|p| p.panel == Some(id) && p.draws[0].shader == "coast")
+                .unwrap()
+                .draws[0]
+                .block
+        };
+        let first = coast(0);
+        let second = coast(1);
+        assert_eq!(first.get("uFilm"), [240., 404., 2880., 1620.]);
+        assert_eq!(second.get("uFilm"), [1500., 911.25, 3600., 2025.]);
+        assert_eq!(second.get("uGrain"), [1500., 911.]);
+        let [x, _, w, _] = first.get("uView");
+        let [u, _, v, _] = second.get("uView");
+        assert!((x + w / 2. - (u - v / 2.)).abs() < 1e-7);
+        let outside = View::native(1, [961, 0, 960, 1080]);
+        assert!(Plan::new(&scene, &[outside], 4, 8192).is_err());
+    }
+
+    #[test]
+    fn an_off_centre_frame_uses_the_same_pixel_pairs_as_the_original_film() {
+        let scene: Scene = serde_json::from_value(json!({
+            "common": {
+                "uBuffer": [1920, 1080], "uPixels": [960, 540],
+                "uFilm": [413, 211, 1920, 1080], "uWorld": [0, 0.5, 1.77, 1]
+            },
+            "cast": [], "flocks": [], "framed": false
+        }))
+        .unwrap();
+        let panel = View::native(0, [0, 0, 960, 540]);
+        let plan = Plan::new(&scene, &[panel], 4, 8192).unwrap();
+        let mut layers = plan.passes.iter().rev();
+        let trim = &layers.next().unwrap().draws[0];
+        assert_eq!(trim.shader, "trim");
+        assert_eq!(trim.block.get("uBorder"), [1., 1.]);
+        let image = layers.next().unwrap();
+        assert_eq!(image.size, [962, 542]);
+        assert_eq!(
+            image.draws[0].block.get("uFilm"),
+            [412., 210., 1920., 1080.]
+        );
     }
 
     #[test]

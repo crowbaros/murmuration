@@ -60,6 +60,12 @@ void main() {
     vec3 moss = mix(vec3(.113, .149, .081), vec3(.394, .304, .133),
                     smoothstep(.23, .54, sampleB.r + .42 * strata));
     base = mix(base, moss * (.63 + 1.47 * strata), kelp);
+#ifdef SEASONAL
+    base += kelp * (vec3(.037, .078, .009) * uSeason.z + vec3(.123, .038, .003) * uSeason.w);
+    float rime = smoothstep(.173, .513, height + .16 * drift) *
+                 smoothstep(.64, 1.14, n.z + .27 * grains + .44 * strata);
+    base = mix(base, vec3(.514, .608, .742) * (.46 + face + .24 * grains), uSeason.x * rime);
+#endif
     base *= .943 - .36 * wet - .226 * salt;
     float wetRim = .224 + .776 * wet;
     float halfLight = spark(n, v, vec3(.12, .74, .45), 9.);

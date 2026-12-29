@@ -1,5 +1,5 @@
 import { optics } from './director.mjs'
-import { score } from './currents.mjs'
+import { exposure } from './currents.mjs'
 import { transport, cues } from './transport.mjs'
 import { flight } from './flight.mjs'
 import { unpackField } from './unpack.mjs'
@@ -322,7 +322,9 @@ function atmos(gl, field) {
   gl.activeTexture(gl.TEXTURE5)
   gl.bindTexture(gl.TEXTURE_3D, volume)
   gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, 96, 96, 96, 0, gl.RG, gl.UNSIGNED_BYTE, field)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAX_LEVEL, 5)
+  gl.generateMipmap(gl.TEXTURE_3D)
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
 }
 
@@ -710,7 +712,7 @@ function artist(gl, data, limit) {
   }
   function paint(t, width, height) {
     options.limit = limit
-    const shot = score(t, width, height, options)
+    const shot = exposure(t, width, height, options)
     const keys = paths(shot.flocks)
     const common = shot.common
     const vigil = discover(t, shot, options)

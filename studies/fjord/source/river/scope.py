@@ -51,7 +51,8 @@ class Scope:
             texture.repeat_x = texture.repeat_y = title == "wind"
             self.pictures[ident] = texture
         field = ctx.texture3d((96, 96, 96), 2, (DRAFTS / "clouds.bin").read_bytes())
-        field.filter = (gl.LINEAR, gl.LINEAR)
+        field.build_mipmaps(max_level=5)
+        field.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
         self.pictures["uWeather"] = field
         self.init_targets()
         self.init_programs()
@@ -86,6 +87,7 @@ class Scope:
         self.land["uMirrors"] = 12
         self.land["uMoonMap"] = 9
         self.shores = []
+        self.shore_units = {}
         for index, name in enumerate(("cape", "spur"), 10):
             input_data = cv.imread(str(DRAFTS / (name + ".webp")), cv.IMREAD_UNCHANGED)
             map_data = cv.cvtColor(input_data, cv.COLOR_BGRA2RGBA)
@@ -97,6 +99,8 @@ class Scope:
             plate.repeat_x = plate.repeat_y = False
             plate.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
             plate.use(index)
+            location = "u" + name.capitalize()
+            self.shore_units[location] = index
             for program in (
                 self.land,
                 self.group,
@@ -104,7 +108,6 @@ class Scope:
                 self.witness,
                 self.rest,
             ):
-                location = "u" + name.capitalize()
                 if location in program:
                     program[location] = index
             self.shores.append(plate)
@@ -386,7 +389,8 @@ class Scope:
         ctx.disable(gl.DEPTH_TEST)
         self.peaks.use(13)
         self.valley.use()
-        self.tune(self.stratus, dict(sky, uPixels=self.shelf.size))
+        # The denser reference can replace the cloud program between frames.
+        self.tune(self.stratus, dict(sky, uPixels=self.shelf.size, **self.shore_units))
         self.draw_stratus.render(gl.TRIANGLES, vertices=3)
         self.shelf.use(14)
 

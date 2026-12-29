@@ -1,15 +1,13 @@
 import argparse
 import json
-import math
 import tempfile
-from itertools import pairwise
 from pathlib import Path
 
 from builds import sha
-from crossing import BEGIN, HEIGHT, MIDDLE, WIDTH, project
+from crossing import BEGIN, HEIGHT, WIDTH, project
 from frames import sample_times
 from measure import wayland
-from separation import overlap
+from separation import handoff
 from shots import Shot
 from windows import exercise, measured_panels, presented_frames, settings
 
@@ -17,35 +15,8 @@ WARMUP = 5
 SECONDS = 2
 
 
-def crossing_time(frames):
-    if any(not (0 <= x < WIDTH and 0 <= y < HEIGHT) for _, x, y in frames):
-        raise ValueError("The centre went out of view")
-    changes = [b[0] for a, b in pairwise(frames) if (a[1] < MIDDLE) != (b[1] < MIDDLE)]
-    if len(changes) != 1 or frames[0][1] >= MIDDLE:
-        raise ValueError("Expected one left to right crossing")
-    return changes[0]
-
-
 def compare_crossings(left, right):
-    a, b = crossing_time(left), crossing_time(right)
-    interval = 0
-    gap = 0.0
-    stamps = (a, b)
-    for length, (t, x, y), (s, u, v) in overlap(left, right):
-        if (x < MIDDLE) != (u < MIDDLE):
-            interval += length
-            distance = math.hypot(x - u, y - v)
-            if distance > gap:
-                gap = distance
-                stamps = (t, s)
-    if interval != abs(a - b):
-        raise ValueError("The logs do not cover the entire crossing")
-    return {
-        "centre": "once" if a == b else "neither" if a < b else "both",
-        "interval_ms": interval / 1e6,
-        "gap_px": gap,
-        "stamps": stamps,
-    }
+    return handoff(left, right, (WIDTH, HEIGHT), rightward=True)
 
 
 def positions(scene, shot, tracks):

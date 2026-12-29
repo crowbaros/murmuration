@@ -52,6 +52,7 @@ impl Director {
             seed: stage.seed,
             locked: stage.locked,
             natural: stage.natural,
+            exclude: vec![],
             reduced: stage.gentle,
             dim: stage.dim,
             wall: None,

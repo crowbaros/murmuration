@@ -87,6 +87,117 @@ test('reduced motion and ordinary flight exclude choreography', () => {
   }
 })
 
+const figures = [
+  'great',
+  'plume',
+  'passage',
+  'still',
+  'eclipse',
+  'inversion',
+  'leviathan',
+  'awakening',
+]
+const all = [...figures, 'last']
+
+test('skipping one formation leaves an ordinary bank and does not reschedule the others', () => {
+  for (const [index, name] of figures.entries()) {
+    const { at } = anchors.find((e) => e.motif === name && !e.watch?.last)
+    const full = live(at)
+    assert.ok(
+      full.flocks.some((band) => band.uWind[1] === index + 1),
+      name
+    )
+    for (const locked of [false, true]) {
+      const chosen = live(at, { locked, exclude: [name] })
+      const ordinary = live(at, { locked, natural: true })
+      for (const key of ['common', 'flocks', 'passes', 'gate', 'hold'])
+        assert.deepEqual(chosen[key], ordinary[key], name + ' left ' + key)
+      assert.ok(chosen.events.every((e) => e.motif !== name))
+      for (const e of live(at, { locked }).events) {
+        if (e.motif !== name)
+          assert.deepEqual(
+            chosen.events.find((other) => other.seed === e.seed),
+            e
+          )
+      }
+    }
+    // A private setting must never change the cached schedule.
+    assert.deepEqual(live(at), full)
+  }
+})
+
+test('the Last Bird and a nearby Leviathan can each leave the other intact', () => {
+  const { at, watch } = anchors.find((e) => e.motif === 'leviathan' && e.watch?.last)
+  assert.equal(live(watch.at).common.uSilence, 1)
+  const withoutExit = live(watch.at, { exclude: ['last'] })
+  assert.equal(withoutExit.common.uSilence, 0)
+  assert.equal(withoutExit.visit, null)
+  assert.ok(withoutExit.flocks.length > 0)
+  assert.equal(live(watch.at, { exclude: ['leviathan'] }).common.uSilence, 1)
+  assert.deepEqual(live(at, { exclude: ['last'] }).common, live(at).common)
+})
+
+test('an excluded cue leaves no lens, clock, follow-up pass or reservation behind', () => {
+  for (const name of [...all, 'encounter', 'gaze', 'answer', 'catchlight']) {
+    const start = name === 'answer' ? 1810528 : 386529.55
+    const cue = screening(name, start, 9801)
+    const exclude = [cue.observe ? 'awakening' : name === 'encounter' ? 'great' : name]
+    for (const time of [0, 9.6, 21, 30.8, 34.3, 77.71, 140]) {
+      for (const mode of [{}, { locked: true }, { reduced: true }]) {
+        const options = { ...mode, exclude }
+        assert.deepEqual(live(start + time, { ...options, cue }), live(start + time, options))
+      }
+    }
+  }
+  for (let s = 0; s < 1200; s += 4.75)
+    assert.deepEqual(live(165900 + s, { exclude: all }), live(165900 + s, { natural: true }))
+})
+
+test('the Passage keeps the Moon and low flight in view as the corridor closes', () => {
+  for (const width of [608, 1080, 1440, 1920, 3840, 5760]) {
+    let previous
+    for (let s = 42; s <= 75; s += 0.25) {
+      const { uWorld, uMoon } = score(165900 + s, width, 1080).common
+      const [x, y, w, h] = uWorld
+      const [mx, my, light, radius] = uMoon
+      assert.ok(light > 0.8)
+      assert.ok(my - radius > y - h / 2 + 0.02, `Moon touches the top at ${s}s, width ${width}`)
+      assert.ok(Math.abs(mx - x) + radius < w / 2)
+      assert.ok(y + h / 2 > 0.93, 'lost low birds below the opening')
+      if (s === 60) assert.ok(h < 0.91, 'the camera never enters the corridor')
+      if (previous) {
+        assert.ok(Math.abs(y - previous[1]) < 0.006)
+        assert.ok(Math.abs(h - previous[3]) < 0.01)
+      }
+      previous = uWorld
+    }
+  }
+})
+
+test('the Passage borrows its night light from the Moon and lets the rain shade it', () => {
+  for (const locked of [false, true]) {
+    const light = (start) => live(start + 57, { locked }).common.uShaft[1]
+    const day = light(1132)
+    const dusk = light(20731)
+    const night = light(165900)
+    const rain = light(117563)
+    assert.ok(day > 0.9)
+    assert.ok(night > 0.1 && night < 0.3, 'a second bright source appears over the water')
+    assert.ok(night < dusk && dusk < day)
+    assert.ok(rain > 0 && rain < night)
+
+    const cue = screening('passage', 7632, 9801)
+    let prior = 0
+    for (let s = -12; s <= 17; s += 0.125) {
+      const scene = live(cue.at + s, { locked, cue })
+      const shaft = scene.common.uShaft[1]
+      assert.ok(shaft < 0.3 && Math.abs(shaft - prior) < 0.012)
+      prior = shaft
+    }
+    assert.equal(prior, 0)
+  }
+})
+
 test('the moonlit pans leave sky above the disc and room for a low pass', () => {
   const evening = 165900
   for (const width of [608, 1920, 3840, 5760]) {
@@ -125,12 +236,34 @@ test('the moonlit pans leave sky above the disc and room for a low pass', () => 
   }
 })
 
+test('a narrow Moon approach keeps the whole disc inside the side of the frame', () => {
+  for (const coast of [62434.64, 305415.27, 397639.07, 432917.4, 456583.02]) {
+    for (const width of [608, 1080, 1920]) {
+      let previous
+      for (let s = -24; s <= 6; s += 0.25) {
+        const { uWorld, uMoon } = score(coast + s, width, 1080, { natural: true }).common
+        const [x, , w] = uWorld
+        assert.ok(Math.abs(uMoon[0] - x) + uMoon[3] < 0.48 * w, `Moon clipped at ${coast + s}`)
+        if (previous != null) assert.ok(Math.abs(x - previous) < 0.021 * w)
+        previous = x
+      }
+    }
+  }
+})
+
 test('without a spectacle the low turn can start well before the Moon shot', () => {
   // These approaches dip below the Moon as the birds turn across the ridge.
-  for (const coast of [165107, 15624, -41132]) {
+  for (const [coast, figure] of [
+    [165107, 'still'],
+    [15624, 'still'],
+    [-41132, 'plume'],
+  ]) {
     for (const width of [608, 1920, 5760, 7680]) {
       for (let s = -24; s <= 0; s += 0.5) {
         const { uWorld, uMoon } = score(coast + s, width, 1080, { natural: true }).common
+        const view = (exclude) => score(coast + s, width, 1080, { exclude }).common.uWorld
+        assert.deepEqual(view([figure]), uWorld, 'late Moon approach after skipping ' + figure)
+        assert.deepEqual(view(['eclipse']), view([]), 'an unrelated exclusion changed the shot')
         const [x, y, w, h] = uWorld
         const [mx, my, , radius] = uMoon
         assert.ok(my - radius > y - 0.48 * h, `Moon clipped at ${coast + s}, width ${width}`)

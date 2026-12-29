@@ -66,6 +66,38 @@ pub fn uniform_layout(device: &w::Device) -> w::BindGroupLayout {
     })
 }
 
+/// Only opaque driver data can survive between views. Never accept bytes
+/// from the pack, a scene file or the control pipe.
+#[derive(Default)]
+pub struct PreviewCache(Option<Vec<u8>>);
+
+impl PreviewCache {
+    pub fn populated(&self) -> bool {
+        self.0.is_some()
+    }
+
+    pub fn restore(&self, device: &w::Device) -> Option<w::PipelineCache> {
+        if !device.features().contains(w::Features::PIPELINE_CACHE) {
+            return None;
+        }
+        // SAFETY: the only writer below stores an unmodified get_data result
+        // from this process. wgpu can discard it if the adapter changed.
+        Some(unsafe {
+            device.create_pipeline_cache(&w::PipelineCacheDescriptor {
+                label: None,
+                data: self.0.as_deref(),
+                fallback: true,
+            })
+        })
+    }
+
+    pub fn update(&mut self, cache: &w::PipelineCache) {
+        self.0 = cache
+            .get_data()
+            .filter(|bytes| !bytes.is_empty() && bytes.capacity() <= 16 * 1024 * 1024);
+    }
+}
+
 pub struct Program {
     pub shader: &'static Shader,
     pub textures: w::BindGroupLayout,
@@ -75,7 +107,12 @@ pub struct Program {
 }
 
 impl Program {
-    pub fn new(device: &w::Device, uniforms: &w::BindGroupLayout, shader: &'static Shader) -> Self {
+    pub fn new(
+        device: &w::Device,
+        uniforms: &w::BindGroupLayout,
+        shader: &'static Shader,
+        seasonal: bool,
+    ) -> Self {
         let label = Some(shader.name);
         let entries = shader
             .bindings
@@ -119,7 +156,11 @@ impl Program {
             textures,
             layout,
             vertex: module(shader.vertex),
-            fragment: module(shader.fragment),
+            fragment: module(if seasonal {
+                shader.seasonal.unwrap_or(shader.fragment)
+            } else {
+                shader.fragment
+            }),
         }
     }
 
@@ -129,6 +170,7 @@ impl Program {
         mode: Mode,
         depth: bool,
         samples: u32,
+        cache: Option<&w::PipelineCache>,
     ) -> w::RenderPipeline {
         let name = self.shader.name;
         let strip = matches!(name, "birds" | "shadow" | "canopy" | "torrent" | "spray");
@@ -206,7 +248,7 @@ impl Program {
                 })],
                 compilation_options: Default::default(),
             }),
-            cache: None,
+            cache,
             multiview_mask: None,
         })
     }

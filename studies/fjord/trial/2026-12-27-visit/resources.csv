@@ -1,0 +1,2 @@
+visit,cpu_seconds,average_cores,peak_mib,decode_ms,prepare_ms,first_submit_ms,reported_tick,weather_steps
+readings,88.64,0.2955,872.129,228.06,2110.55,2490.19658,21739,43578

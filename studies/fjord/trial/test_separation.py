@@ -3,10 +3,30 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from separation import from_trial, measure, separation, visible_gaps, world_window
+from separation import (
+    from_trial,
+    measure,
+    separation,
+    visible_gaps,
+    world_pacing,
+    world_window,
+)
 
 
 class PanelTime(unittest.TestCase):
+    def test_uneven_steps_at_fractional_rates_use_the_actual_frame_period(self):
+        for ns, expected in [
+            (8_341_675, 1),
+            (8_341_676, 0),
+            (25_025_025, 0),
+            (25_025_026, 1),
+        ]:
+            track = [(0, 165900.0), (ns, 165900.0 + ns / 1e9)]
+            self.assertEqual(world_pacing(track, 59.94)["uneven_steps"], expected)
+        for rate in (0, -10, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                world_pacing(track, rate)
+
     def test_split_submissions_and_a_discard_preserve_the_last_picture(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -75,6 +95,23 @@ class PanelTime(unittest.TestCase):
             self.assertAlmostEqual(result["mean_ms"], 60 / 38)
             self.assertEqual(result["maximum_ms"], 10)
 
+    def test_lead_changes_are_weighted_by_visible_time_in_the_selected_pair(self):
+        # The two outer screens share 20 ns. The middle screen changes a
+        # picture in that window, but cannot interrupt a hold at the edges.
+        first = [(0, 0.0), (8, 0.010), (18, 0.020), (20, 0.030)]
+        middle = [(5, 0.0), (11, 0.1), (12, 0.2)]
+        last = [(0, 0.0), (13, 0.020), (21, 0.030)]
+        data = separation(first, middle, last, between=(1, 3), threshold_ms=8)
+        self.assertEqual(data["duration_s"], 20e-9)
+        self.assertEqual(data["same_pct"], 50)
+        self.assertEqual(data["first_ahead_pct"], 25)
+        self.assertEqual(data["second_ahead_pct"], 25)
+        self.assertEqual(data["mean_ms"], 5)
+        self.assertEqual(data["gaps"]["holds"], 1)
+        self.assertEqual(data["gaps"]["longest_ms"], 10e-6)
+        self.assertEqual(data["gaps"]["longest_picture_ms"], 5e-6)
+        self.assertEqual(data["gaps"]["longest_start_s"], 8e-9)
+
     def test_time_weighting_and_simultaneous_updates(self):
         left = [(0, 0.0), (19_000_000, 0.019), (20_000_000, 0.02)]
         right = [(0, 0.0), (20_000_000, 0.020)]
@@ -140,6 +177,20 @@ class PanelTime(unittest.TestCase):
             },
         )
 
+    def test_first_longest_hold_starts_on_the_common_presentation_clock(self):
+        a = [(2, 11), (12, 11.022), (17, 11.04), (20, 11.05), (32, 11.06)]
+        b = [(8, 11), (11, 11.010), (19, 11.04), (28, 11.05), (42, 11.06)]
+        # Common time starts at 8 ns. The clocks differ by over 8 ms
+        # from 11 to 19 and 20 to 28. The first run spans three poses.
+        gaps = separation(a, b, threshold_ms=8)["gaps"]
+        self.assertEqual(gaps["holds"], 2)
+        self.assertEqual(gaps["longest_ms"], 8e-6)
+        self.assertEqual(gaps["longest_start_s"], 3e-9)
+        self.assertEqual(gaps["longest_picture_ms"], 8e-6)
+        self.assertEqual(gaps["longest_picture"]["from_ns"], 20)
+        self.assertNotIn("gaps", separation(a, b))
+        self.assertIsNone(visible_gaps(a, a, threshold_ms=0)["longest_start_s"])
+
     def test_window_follows_first_panels_presentations_and_clips_the_hold(self):
         a = [(0, 1), (10, 1.02), (20, 1.04), (32, 1.06), (48, 1.08)]
         b = [(1, 1), (15, 1.02), (22, 1.06), (42, 1.08), (50, 1.1)]
@@ -190,6 +241,8 @@ class PanelTime(unittest.TestCase):
             (whole["holds"], whole["longest_ms"], whole["over_16ms"]), (1, 32, 1)
         )
         self.assertEqual(whole["longest_picture"]["from_ns"], 0)
+        self.assertEqual(whole["longest_picture_ms"], 16)
+        self.assertEqual(visible_gaps(a, a, threshold_ms=0)["longest_picture_ms"], 0)
         self.assertEqual(visible_gaps(a, a, threshold_ms=0)["apart_pct"], 0)
         for threshold in (-1, float("nan"), float("inf")):
             with self.assertRaises(ValueError):

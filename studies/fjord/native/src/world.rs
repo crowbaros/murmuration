@@ -4,6 +4,54 @@ use rquickjs::{CatchResultExt, Context, Function, Runtime, TypedArray};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, clap::ValueEnum,
+)]
+#[serde(rename_all = "lowercase", try_from = "String")]
+pub enum Spectacle {
+    Great,
+    Eclipse,
+    Passage,
+    Plume,
+    Still,
+    Inversion,
+    Leviathan,
+    Awakening,
+    Last,
+}
+
+impl TryFrom<String> for Spectacle {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        <Self as clap::ValueEnum>::from_str(&name, false)
+    }
+}
+
+impl Spectacle {
+    pub fn check(exclude: &[Self]) -> Result<()> {
+        for (i, name) in exclude.iter().enumerate() {
+            ensure!(!exclude[..i].contains(name), "repeated spectacle exclusion");
+        }
+        Ok(())
+    }
+
+    pub fn excluded(cue: &str, exclude: &[Self]) -> bool {
+        if exclude.is_empty() {
+            return false;
+        }
+        let name = match cue {
+            "encounter" => Self::Great,
+            "gaze" | "catchlight" | "answer" => Self::Awakening,
+            other => match <Self as clap::ValueEnum>::from_str(other, false) {
+                Ok(name) => name,
+                Err(_) => return false,
+            },
+        };
+        exclude.contains(&name)
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Shot {
     pub width: u32,
@@ -14,6 +62,8 @@ pub struct Shot {
     pub seed: u32,
     pub locked: bool,
     pub natural: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exclude: Vec<Spectacle>,
     pub reduced: bool,
     pub dim: bool,
     pub wall: Option<[u32; 6]>,
@@ -38,6 +88,8 @@ pub struct Scene {
     pub bank: BankCue,
     #[serde(skip)]
     pub cloud_step: u32,
+    #[serde(skip)]
+    pub unscaled_buffer: Option<[u32; 2]>,
     pub framed: bool,
     pub common: Value,
     pub flocks: Vec<Value>,
@@ -47,7 +99,33 @@ pub struct Scene {
     pub lens: Option<Value>,
 }
 
-pub struct World(Context);
+/// An ordinary, authored fold can cross an outlying stretch of shore
+/// while the steering flock is still over the middle of the inlet.
+#[derive(Deserialize)]
+pub struct Arrival {
+    origin: f64,
+    max_age: f64,
+    birds: Value,
+}
+
+impl Arrival {
+    pub fn append(&self, scene: &mut Scene) {
+        // Follow the same clock as the rest of the flock through the Stillness.
+        let age = scene.air_time - self.origin;
+        if age.abs() < self.max_age {
+            let mut birds = self.birds.clone();
+            birds["uBand"][0] = Value::from(age);
+            scene.flocks.push(birds);
+        }
+    }
+}
+
+pub struct World {
+    context: Context,
+    cycle: Option<crate::cycle::Cycle>,
+    // Keep the optional location out of Shot, bookmarks and diagnostics.
+    observer: Option<[f64; 2]>,
+}
 
 impl World {
     pub fn new(pack: &Pack) -> Result<Self> {
@@ -74,7 +152,40 @@ impl World {
                 .catch(&js)
                 .map_err(|error| anyhow!("loading choreography: {error}"))
         })?;
-        Ok(Self(ctx))
+        Ok(Self {
+            context: ctx,
+            cycle: None,
+            observer: None,
+        })
+    }
+
+    pub fn with_observer(mut self, observer: [f64; 2]) -> Self {
+        self.observer = Some(observer);
+        self
+    }
+
+    /// Share the compiled choreography, keeping the weather clock local to
+    /// this flight. Different openings may sample one World in any order.
+    pub fn for_cycle(&self, cycle: crate::cycle::Cycle) -> Self {
+        Self {
+            context: self.context.clone(),
+            observer: self.observer,
+            cycle: Some(cycle),
+        }
+    }
+
+    pub fn shift_cycle(&mut self, jump: f64) {
+        if let Some(cycle) = &mut self.cycle {
+            cycle.shift(jump);
+        }
+    }
+
+    fn front(&self, time: f64) -> Option<crate::weather::WeatherSample> {
+        self.cycle.as_ref().map(|cycle| cycle.at(time))
+    }
+
+    pub fn southern_sky(&self) -> bool {
+        self.observer.is_some_and(|[latitude, _]| latitude < 0.)
     }
 
     pub fn wind(&self, time: f64) -> Result<[f32; 3]> {
@@ -95,9 +206,9 @@ impl World {
         time: f64,
         weather: Option<crate::weather::WeatherSample>,
     ) -> Result<crate::flock::Wind> {
-        self.0.with(|js| {
+        self.context.with(|js| {
             let wind: Function = js.globals().get("flockWind")?;
-            let values: Vec<f32> = match weather {
+            let values: Vec<f32> = match weather.or_else(|| self.front(time)) {
                 Some(air) => wind.call((time, air.wind, air.heading)),
                 None => wind.call((time,)),
             }
@@ -110,6 +221,45 @@ impl World {
                 velocity: [x, y, z],
                 front: [a, b, d, power],
             })
+        })
+    }
+
+    pub fn arrival(&self, shot: &Shot) -> Result<Option<Arrival>> {
+        self.context.with(|js| {
+            let compose: Function = js.eval(include_str!("../arrival.js"))?;
+            let text: String = compose
+                .call((serde_json::to_string(shot)?,))
+                .catch(&js)
+                .map_err(|error| anyhow!("planning the first crossing: {error}"))?;
+            Ok(serde_json::from_str(&text)?)
+        })
+    }
+
+    /// Read the moments of ordinary flight on the same clock as the scene.
+    /// The player can ask for a guide without steering or rendering a frame.
+    pub fn spectacle_frames(
+        &self,
+        moment: f64,
+        locked: bool,
+        exclude: &[Spectacle],
+        seconds: f64,
+        fps: u32,
+    ) -> Result<Vec<(Spectacle, u32)>> {
+        ensure!(
+            moment.abs() < 1e10 && (0.0..=1200.0).contains(&seconds) && fps > 0,
+            "invalid range for the flight guide"
+        );
+        let request = serde_json::json!({
+            "moment": moment, "seconds": seconds, "fps": fps,
+            "locked": locked, "exclude": exclude, "observer": self.observer,
+        });
+        self.context.with(|js| {
+            let choose: Function = js.eval(include_str!("../moments.js"))?;
+            let text: String = choose
+                .call((request.to_string(),))
+                .catch(&js)
+                .map_err(|error| anyhow!("reading the flight guide: {error}"))?;
+            Ok(serde_json::from_str(&text)?)
         })
     }
 
@@ -128,14 +278,32 @@ impl World {
             shot: &'a Shot,
             #[serde(skip_serializing_if = "Option::is_none")]
             weather: Option<crate::weather::WeatherSample>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            observer: Option<[f64; 2]>,
         }
-        self.0.with(|js| {
+        self.context.with(|js| {
             let sample: Function = js.globals().get("sample")?;
-            let text: String = sample
-                .call((serde_json::to_string(&Request { shot, weather })?,))
-                .catch(&js)
-                .map_err(|error| anyhow!("sampling flight: {error}"))?;
-            Ok(serde_json::from_str(&text)?)
+            let draw = |weather| -> Result<Scene> {
+                let text: String = sample
+                    .call((serde_json::to_string(&Request {
+                        shot,
+                        weather,
+                        observer: self.observer.filter(|_| shot.cue.is_none()),
+                    })?,))
+                    .catch(&js)
+                    .map_err(|error| anyhow!("sampling flight: {error}"))?;
+                Ok(serde_json::from_str(&text)?)
+            };
+            let scene = draw(weather.or_else(|| self.front(shot.time)))?;
+            // The score owns the Stillness curve. Only while that curve
+            // bends time do we need to resample the sky on the bank's clock.
+            if scene.air_time != shot.time
+                && weather.is_none()
+                && let Some(air) = self.front(scene.air_time)
+            {
+                return draw(Some(air));
+            }
+            Ok(scene)
         })
     }
 }
@@ -146,9 +314,20 @@ pub struct Schedule {
     pub light: std::collections::BTreeMap<String, f64>,
 }
 
+impl Schedule {
+    pub fn cue_moment(&self, cue: &str) -> Result<f64> {
+        ensure!(
+            self.cues.values().any(|name| name == cue),
+            "unknown cue {cue}, choose from {}",
+            self.cues.values().cloned().collect::<Vec<_>>().join(", ")
+        );
+        Ok(self.light.get(cue).copied().unwrap_or(691.))
+    }
+}
+
 impl World {
     pub fn schedule(&self) -> Result<Schedule> {
-        self.0.with(|js| {
+        self.context.with(|js| {
             let text: String = js
                 .eval("schedule()")
                 .catch(&js)
@@ -173,6 +352,7 @@ mod tests {
             seed: 9801,
             locked: false,
             natural: false,
+            exclude: vec![],
             reduced: false,
             dim: false,
             wall: None,
@@ -245,6 +425,51 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_ordinary_flight_draws_each_figure_at_the_guides_frame() -> Result<()> {
+        let world = World::from_tracks(&vec![0; 246348])?;
+        let mut found = std::collections::BTreeSet::new();
+        for start in [165900., 170264., 11000., 38950.] {
+            for locked in [false, true] {
+                let marks = world.spectacle_frames(start, locked, &[], 1200., 30)?;
+                for (name, frame) in marks {
+                    let request = Shot {
+                        locked,
+                        ..shot(None, start, f64::from(frame) / 30.)
+                    };
+                    let scene = world.scene(&request)?;
+                    let kind = match name {
+                        Spectacle::Great => 1,
+                        Spectacle::Plume => 2,
+                        Spectacle::Passage => 3,
+                        Spectacle::Still => 4,
+                        Spectacle::Eclipse => 5,
+                        Spectacle::Inversion => 6,
+                        Spectacle::Leviathan => 7,
+                        Spectacle::Awakening => 8,
+                        Spectacle::Last => {
+                            assert!(!locked && scene.vigil.is_some());
+                            assert_eq!(scene.common["uSilence"], 1);
+                            found.insert(name);
+                            continue;
+                        }
+                    };
+                    assert!(
+                        scene.flocks.iter().any(|band| {
+                            band["uWind"][1] == kind
+                                && band["uBand"][0].as_f64().unwrap().abs() < 0.01667
+                        }),
+                        "{name:?} at {}",
+                        request.time
+                    );
+                    found.insert(name);
+                }
+            }
+        }
+        assert_eq!(found.len(), 9);
+        Ok(())
     }
 
     #[test]
@@ -328,6 +553,33 @@ mod tests {
         assert!(
             (wind[0] - 2. * ordinary.common["uCoast"][2].as_f64().unwrap() as f32).abs() < 0.0001
         );
+    }
+
+    #[test]
+    fn cycle_water_and_wind_follow_the_flock_through_the_stillness() {
+        let world = World::from_tracks(&vec![0; 246348])
+            .unwrap()
+            .for_cycle(crate::cycle::Cycle::new(9801, 160, 691.));
+        let mut previous = None;
+        for t in [9.6, 10.1] {
+            let scene = world.scene(&shot(Some("still"), 691., t)).unwrap();
+            let wind = world.inlet_wind(scene.air_time, None).unwrap();
+            for (i, value) in wind.front.into_iter().enumerate() {
+                assert!(
+                    (scene.common["uGustFront"][i].as_f64().unwrap() - f64::from(value)).abs()
+                        < 1e-5
+                );
+            }
+            let front = (
+                scene.air_time,
+                scene.common["uCoast"].clone(),
+                scene.common["uLight"].clone(),
+            );
+            if let Some(last) = previous {
+                assert_eq!(last, front);
+            }
+            previous = Some(front);
+        }
     }
 
     #[test]

@@ -1,0 +1,2 @@
+visit,panel,width,height,scale,hz,cap,target_min_ms,target_max_ms,warmup_s,duration_s,start_s,end_s,steering,natural,captures,min_paths,max_paths,full,medium,low,tier_changes,presented,discarded,fps,median_ms,p95_ms,p99_ms,maximum_ms,over_budget,over_125,within_125_pct,hitches,shared,shared_p95_ms,shared_max_ms
+readings,0,3840,2160,1.0,60.0,60,16.66667,16.66667,60,300,165900.033458229,166200.021572858,2048,0,0,14913,61945,17627,0,0,0,17627,0,58.7561,16.83466,18.94785,19.9349,53.77389,12535,42,99.7617,6,0,,

@@ -1,9 +1,9 @@
 use crate::{
-    frame::{Pipeline, Plan, SHADERS, UNIFORM_BYTES, playback_pipelines},
+    frame::{Pipeline, Plan, SHADERS, UNIFORM_BYTES},
     image::{self, Target},
     mesh,
-    pack::Pack,
-    pipeline::{self, Program},
+    pack::{LoadCheck, Pack},
+    pipeline::{self, PreviewCache, Program},
 };
 use anyhow::{Context, Result, ensure};
 use std::{collections::HashMap, sync::mpsc, thread};
@@ -84,15 +84,28 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(instance: &w::Instance, pack: &Pack, playback_samples: Option<u32>) -> Result<Self> {
+    pub fn new(
+        instance: &w::Instance,
+        pack: &Pack,
+        seasonal: bool,
+        check: &LoadCheck<'_>,
+        preview: Option<&mut PreviewCache>,
+        select: impl FnOnce(u32) -> Result<Vec<Pipeline>>,
+    ) -> Result<Self> {
+        check()?;
         let adapter = pollster::block_on(instance.request_adapter(&w::RequestAdapterOptions {
             power_preference: w::PowerPreference::HighPerformance,
             ..Default::default()
         }))
         .context("no compatible Vulkan adapter")?;
+        check()?;
         let limit = adapter.limits().max_texture_dimension_2d.min(16384);
         ensure!(limit >= 8192, "this scene requires 8192-pixel textures");
-        let features = adapter.features() & w::Features::TIMESTAMP_QUERY;
+        let keys = select(limit)?;
+        let mut features = adapter.features() & w::Features::TIMESTAMP_QUERY;
+        if preview.is_some() {
+            features |= adapter.features() & w::Features::PIPELINE_CACHE;
+        }
         let (device, queue) = pollster::block_on(adapter.request_device(&w::DeviceDescriptor {
             required_features: features,
             required_limits: w::Limits {
@@ -101,6 +114,7 @@ impl Renderer {
             },
             ..Default::default()
         }))?;
+        check()?;
         let uniform_layout = pipeline::uniform_layout(&device);
         let stride = UNIFORM_BYTES
             .next_multiple_of(device.limits().min_uniform_buffer_offset_alignment as usize);
@@ -122,10 +136,14 @@ impl Renderer {
                 }),
             }],
         });
-        let programs: HashMap<_, _> = SHADERS
-            .iter()
-            .map(|shader| (shader.name, Program::new(&device, &uniform_layout, shader)))
-            .collect();
+        let mut programs = HashMap::new();
+        for shader in SHADERS {
+            check()?;
+            programs.insert(
+                shader.name,
+                Program::new(&device, &uniform_layout, shader, seasonal),
+            );
+        }
         let filters = [w::AddressMode::ClampToEdge, w::AddressMode::Repeat].map(|mode| {
             device.create_sampler(&w::SamplerDescriptor {
                 address_mode_u: mode,
@@ -138,12 +156,20 @@ impl Renderer {
             })
         });
         let down = image::Downsample::new(&device, image::FORMAT, "reduce");
-        let keys = playback_samples.map(playback_pipelines).unwrap_or_default();
+        let cache = preview.as_ref().and_then(|data| data.restore(&device));
+        // On a repeat view one compiler can usually finish while the
+        // models upload. Save the extra workers for the first compilation.
+        let compilers = if preview.as_ref().is_some_and(|data| data.populated()) {
+            1
+        } else {
+            4
+        };
         let (pictures, models, pipelines) = thread::scope(|scope| -> Result<_> {
             let device = &device;
             let programs = &programs;
+            let cache = cache.as_ref();
             let workers = thread::available_parallelism()
-                .map_or(1, |n| n.get().min(4))
+                .map_or(1, |n| n.get().min(compilers))
                 .min(keys.len());
             let mut jobs = vec![];
             for i in 0..workers {
@@ -151,30 +177,37 @@ impl Renderer {
                 jobs.push(scope.spawn(move || {
                     batch
                         .map(|key @ (name, mode, depth, samples)| {
-                            (key, programs[name].pipeline(device, mode, depth, samples))
+                            check()?;
+                            Ok((
+                                key,
+                                programs[name].pipeline(device, mode, depth, samples, cache),
+                            ))
                         })
-                        .collect::<Vec<_>>()
+                        .collect::<Result<Vec<_>>>()
                 }));
             }
-            let pictures = image::load(device, &queue, pack, &down)?;
-            let models = mesh::load(pack)?
-                .into_iter()
-                .map(|(name, items)| {
-                    let shapes = items
-                        .into_iter()
-                        .map(|m| Geometry::upload(device, &name, m))
-                        .collect();
-                    (name, shapes)
-                })
-                .collect();
+            let pictures = image::load(device, &queue, pack, &down, check)?;
+            check()?;
+            let mut models = HashMap::new();
+            for (name, items) in mesh::load(pack)? {
+                check()?;
+                let shapes = items
+                    .into_iter()
+                    .map(|m| Geometry::upload(device, &name, m))
+                    .collect();
+                models.insert(name, shapes);
+            }
             queue.submit([]);
             device.poll(w::PollType::wait_indefinitely())?;
             let mut pipelines = HashMap::new();
             for job in jobs {
-                pipelines.extend(job.join().unwrap());
+                pipelines.extend(job.join().unwrap()?);
             }
             Ok((pictures, models, pipelines))
         })?;
+        if let (Some(preview), Some(cache)) = (preview, cache) {
+            preview.update(&cache);
+        }
         Ok(Self {
             device,
             queue,
@@ -251,13 +284,14 @@ impl Renderer {
                 self.targets.insert(key, Target::new(&self.device, pass));
             }
             for draw in &pass.draws {
-                let key = (draw.shader, draw.mode, pass.depth, pass.samples);
+                let key = pass.pipeline(draw);
                 self.pipelines.entry(key).or_insert_with(|| {
                     self.programs[draw.shader].pipeline(
                         &self.device,
                         draw.mode,
                         pass.depth,
                         pass.samples,
+                        None,
                     )
                 });
                 self.data[offset..offset + UNIFORM_BYTES]
@@ -321,8 +355,7 @@ impl Renderer {
             });
             let mut bound = None;
             for draw in &pass.draws {
-                let key = (draw.shader, draw.mode, pass.depth, pass.samples);
-                render.set_pipeline(&self.pipelines[&key]);
+                render.set_pipeline(&self.pipelines[&pass.pipeline(draw)]);
                 render.set_bind_group(0, &self.group, &[offset]);
                 if bound != Some(draw.shader) {
                     let textures = self.textures(draw.shader, pass.panel);
@@ -349,12 +382,20 @@ impl Renderer {
     }
 
     pub fn read(&self, index: usize) -> Result<Vec<u8>> {
-        let tex = &self.output(index).texture;
+        self.read_texture(&self.output(index).texture)
+    }
+
+    pub fn read_texture(&self, tex: &w::Texture) -> Result<Vec<u8>> {
         let row = tex.width() * 4;
         let pitch = row.next_multiple_of(w::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let size = u64::from(pitch) * u64::from(tex.height());
+        ensure!(
+            size <= self.device.limits().max_buffer_size,
+            "picture exceeds the device readback limit"
+        );
         let buffer = self.device.create_buffer(&w::BufferDescriptor {
             label: Some("readback"),
-            size: u64::from(pitch) * u64::from(tex.height()),
+            size,
             usage: w::BufferUsages::MAP_READ | w::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -390,9 +431,21 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{frame::View, world::Scene};
+    use crate::{
+        frame::{View, playback_pipelines},
+        world::Scene,
+    };
     use serde_json::json;
     use std::collections::HashSet;
+
+    #[test]
+    fn adaptive_playback_prepares_low_detail_before_the_first_drop() {
+        let prepared = crate::frame::adaptive_pipelines(4);
+        let expected: HashSet<_> = [4, 1].into_iter().flat_map(playback_pipelines).collect();
+        assert_eq!(prepared.len(), expected.len());
+        assert_eq!(prepared.into_iter().collect::<HashSet<_>>(), expected);
+        assert_eq!(crate::frame::adaptive_pipelines(1), playback_pipelines(1));
+    }
 
     #[test]
     fn playback_covers_reflections_and_every_foreground_pass() {
@@ -407,12 +460,14 @@ mod tests {
                     air_time: 0.,
                     bank: Default::default(),
                     cloud_step: 0,
+                    unscaled_buffer: None,
                     framed: false,
                     common: json!({
                         "uPixels": [1920, 1080], "uFilm": [0, 0, 1920, 1080],
                         "uBuffer": [1920, 1080], "uMirrorPixels": [640, 360],
                         "uFocus": [0, strait], "uStrait": [0, 0, 0, strait],
                         "uFalls": [0, 0, 0, strait], "uSummit": [0, 0, 0, 1],
+                        "uThermal": [0, 0, 1, 112],
                         "uBrush": [0.1, 1, 0, 0], "uShallows": [1, 0, 0, 0]
                     }),
                     flocks: vec![
@@ -425,11 +480,16 @@ mod tests {
                     vigil: Some(json!({})),
                 };
                 let plan = Plan::new(&scene, &views, samples, 8192).unwrap();
-                for pass in plan.passes {
-                    for draw in pass.draws {
-                        needed.insert((draw.shader, draw.mode, pass.depth, pass.samples));
+                let mut drawn = HashSet::new();
+                for pass in &plan.passes {
+                    for draw in &pass.draws {
+                        drawn.insert((draw.shader, draw.mode, pass.depth, pass.samples));
                     }
                 }
+                let preview = plan.preview_pipelines(samples);
+                assert_eq!(preview.len(), drawn.len());
+                assert_eq!(preview.into_iter().collect::<HashSet<_>>(), drawn);
+                needed.extend(drawn);
             }
             let ready = playback_pipelines(samples);
             assert_eq!(ready.len(), needed.len());

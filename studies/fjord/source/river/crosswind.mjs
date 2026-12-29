@@ -3,6 +3,10 @@ import { crossingAt } from './divide.mjs'
 
 const { sin, cos, tanh, abs, sqrt } = Math
 const curves = new Map()
+const builders = new Map()
+// 12,481 samples over six seconds. Leave room for missed redraws at 30 fps.
+const courseWorkPerFrame = 80
+const prewarmLead = 64
 function crosswind(at, seed) {
   const r = random(seed, 4483)
   const side = r() < 0.37 ? -1 : 1
@@ -100,24 +104,30 @@ function crosswindAt(i, sequence, when) {
   return site
 }
 
+// The director keeps the opening cue after it releases the camera. Use the
+// same exclusion window when preparing a course and when taking the shot.
+function reservedByCue(site, cue) {
+  if (!cue) return false
+  const start = cue.falls?.at ?? cue.divide?.at ?? cue.narrows?.at ?? cue.crosswind?.at ?? cue.at
+  const end = cue.falls
+    ? start + cue.falls.duration
+    : cue.divide
+      ? start + cue.divide.duration
+      : cue.narrows
+        ? start + 180 * cue.narrows.stride
+        : (cue.cove?.at ?? start)
+  return site.at < end + 184 && site.at > start - 188
+}
+
 function encounter(t, cue, fixed, k, sequence, when) {
   const take = cue?.crosswind
+  if (!fixed) prewarmCrosswind(t, cue, k, sequence, when)
   if (take && (fixed || abs(t - take.at) < 58)) return { ...take, time: t - take.at, fixed }
   if (fixed) return null
   for (let i = k - 1; i <= k + 1; i++) {
     const site = crosswindAt(i, sequence, when)
     if (!site || abs(t - site.at) >= 58) continue
-    if (cue) {
-      const start = cue.falls?.at ?? cue.divide?.at ?? cue.narrows?.at ?? take?.at ?? cue.at
-      const end = cue.falls
-        ? start + cue.falls.duration
-        : cue.divide
-          ? start + cue.divide.duration
-          : cue.narrows
-            ? start + 180 * cue.narrows.stride
-            : (cue.cove?.at ?? start)
-      if (site.at < end + 184 && site.at > start - 188) continue
-    }
+    if (reservedByCue(site, cue)) continue
     return { ...site, time: t - site.at, fixed: false }
   }
   return null
@@ -148,7 +158,7 @@ function brush(site) {
   return { uBrush: [time, side, east, depth], uQuill: [cos(angle), sin(angle), start, end] }
 }
 
-function course(site) {
+function courseBuilder(site) {
   const { east, depth, angle, upwind, lift, dip, point, crest, pace, side, wind } = site
   function velocity(t) {
     const sweep = t > 0 ? upwind : -lift
@@ -161,6 +171,11 @@ function course(site) {
     const load = 10.82 + ease(0.57, 4.26, k) * (0.338 * sin(0.841 * t + point) + 0.43 * wind)
     return [side * load * cos(yaw), load * sin(yaw)]
   }
+  const hz = 48
+  const half = hz * 65
+  const samples = new Float64Array((half * 2 + 1) * 4)
+  samples[4 * half] = east
+  samples[4 * half + 1] = depth
   function climb(t) {
     const k = abs(t)
     const glide = skimmingHeight(side) + 0.569 * (sqrt(t * t + 0.1764) - 0.42)
@@ -176,28 +191,22 @@ function course(site) {
       ease(4, 23, k) * (altitude * crest + bank)
     )
   }
-  const hz = 48
-  const half = hz * 65
-  const samples = new Float64Array((half * 2 + 1) * 4)
-  samples[4 * half] = east
-  samples[4 * half + 1] = depth
-  for (let i = -half; i <= half; i++) {
-    const [u, v] = velocity(i / hz)
-    const j = (half + i) * 4
-    samples[j + 2] = u
-    samples[j + 3] = v
+  return {
+    samples,
+    velocity,
+    climb,
+    hz,
+    half,
+    phase: 'velocity',
+    index: -half,
+    step: -1,
+    path: null,
   }
-  for (const step of [-1, 1]) {
-    for (let i = 1; i <= half; i++) {
-      const j = (half + i * step) * 4
-      const last = j - step * 4
-      const [u, v] = velocity(((i - 0.5) * step) / hz)
-      samples[j] = samples[last] + (step * (samples[last + 2] + 4 * u + samples[j + 2])) / (6 * hz)
-      samples[j + 1] =
-        samples[last + 1] + (step * (samples[last + 3] + 4 * v + samples[j + 3])) / (6 * hz)
-    }
-  }
-  return function path(t) {
+}
+
+function completeCourse(builder) {
+  const { samples, hz, half, climb } = builder
+  builder.path = function path(t) {
     const n = clamp(t * hz + half, 0, half * 2 - 0.00001)
     const k = Math.floor(n)
     const f = n - k
@@ -211,15 +220,93 @@ function course(site) {
     }
     return [at(0), at(1), climb(t)]
   }
+  return builder.path
+}
+
+function advanceCourse(builder, budget) {
+  const { samples, velocity, hz, half } = builder
+  while (budget > 0 && builder.phase !== 'done') {
+    if (builder.phase === 'velocity') {
+      const [u, v] = velocity(builder.index / hz)
+      const j = (half + builder.index) * 4
+      samples[j + 2] = u
+      samples[j + 3] = v
+      builder.index++
+      if (builder.index > half) {
+        builder.phase = 'integrate'
+        builder.index = 1
+        builder.step = -1
+      }
+    } else {
+      const i = builder.index
+      const step = builder.step
+      const j = (half + i * step) * 4
+      const last = j - step * 4
+      const [u, v] = velocity(((i - 0.5) * step) / hz)
+      samples[j] = samples[last] + (step * (samples[last + 2] + 4 * u + samples[j + 2])) / (6 * hz)
+      samples[j + 1] =
+        samples[last + 1] + (step * (samples[last + 3] + 4 * v + samples[j + 3])) / (6 * hz)
+      builder.index++
+      if (builder.index > half) {
+        if (builder.step < 0) {
+          builder.step = 1
+          builder.index = 1
+        } else {
+          builder.phase = 'done'
+          completeCourse(builder)
+        }
+      }
+    }
+    budget--
+  }
+  return builder.phase === 'done'
+}
+
+function courseKey(site) {
+  return site.at + '-' + site.seed + '-' + site.clearance
 }
 
 function line(site) {
-  const key = site.at + '-' + site.seed + '-' + site.clearance
-  if (!curves.has(key)) {
-    if (curves.size >= 12) curves.clear()
-    curves.set(key, course(site))
+  // A seek can land inside the pass, before any prewarm work has run.
+  prewarmCourse(site, Infinity)
+  return curves.get(courseKey(site))
+}
+
+function prewarmCourse(site, budget = courseWorkPerFrame) {
+  const key = courseKey(site)
+  if (curves.has(key)) return true
+  let builder = builders.get(key)
+  if (!builder) {
+    if (curves.size + builders.size >= 12) {
+      curves.clear()
+      builders.clear()
+    }
+    builder = courseBuilder(site)
+    builders.set(key, builder)
   }
-  return curves.get(key)
+  if (!advanceCourse(builder, budget)) return false
+  curves.set(key, builder.path)
+  builders.delete(key)
+  return true
+}
+
+function prewarmCrosswind(t, cue, k, sequence, when) {
+  const candidates = []
+  if (cue?.crosswind) candidates.push(cue.crosswind)
+  for (let i = k - 1; i <= k + 1; i++) {
+    const site = crosswindAt(i, sequence, when)
+    if (site && !reservedByCue(site, cue)) candidates.push(site)
+  }
+  let selected = false
+  let complete = true
+  for (const site of candidates) {
+    const distance = site.at - t
+    if (distance >= 58 && distance <= prewarmLead) {
+      selected = true
+      complete = prewarmCourse(site) && complete
+    }
+  }
+  return selected ? complete : false
 }
 
 function crossFrame(site, frame, ratio) {
@@ -345,4 +432,14 @@ function chase(site) {
   return group
 }
 
-export { crosswindAt, focusWater, brush, crosswind, encounter, onWater, crossFrame, chase }
+export {
+  crosswindAt,
+  focusWater,
+  brush,
+  crosswind,
+  encounter,
+  onWater,
+  crossFrame,
+  chase,
+  prewarmCrosswind,
+}

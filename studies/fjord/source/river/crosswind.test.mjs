@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { procession, horizonTime, score, screening } from './currents.mjs'
-import { crosswindAt, chase } from './crosswind.mjs'
+import { crosswindAt, chase, prewarmCrosswind } from './crosswind.mjs'
 import { weatherAt } from './weather.mjs'
 import { transport } from './transport.mjs'
 
@@ -135,4 +137,57 @@ test('a still shore keeps its frame while gentle playback stays at the main inle
     assert.deepEqual(gentle.common.uWorld, [0, 0.5, 16 / 9, 1])
     assert.deepEqual(gentle.common.uBrush, [0, 0, 0, 0])
   }
+})
+
+test('crosswind paths can be prewarmed before the first visible frame without changing the scene', () => {
+  const script = `
+    import { procession, horizonTime, score, screening } from './currents.mjs'
+    import { prewarmCrosswind } from './crosswind.mjs'
+    const cue = screening('crosswind', 1200, 9801)
+    const site = cue.crosswind
+    const warm = Number(process.argv[1])
+    let ready = false
+    if (warm) {
+      for (let n = 0; n < 6 * warm; n++) {
+        const t = site.at - 64 + n / warm
+        ready = prewarmCrosswind(t, cue, Math.floor(t / 207.71), procession, horizonTime) || ready
+      }
+    }
+    const shot = score(site.at - 57.9, 1920, 1080, { cue })
+    const flock = shot.flocks.map((bird) => ({
+      ...bird,
+      path: bird.path ? [bird.path(-1), bird.path(0), bird.path(1)] : null,
+    }))
+    console.log(JSON.stringify({ ready, common: shot.common, pursuit: shot.pursuit, flocks: flock }))
+  `
+  const run = (mode) => {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script, mode], {
+      cwd: fileURLToPath(new URL('.', import.meta.url)),
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout)
+  }
+  const cold = run('0')
+  const warm = run('60')
+  assert.deepEqual(run('30'), warm)
+  assert.equal(warm.ready, true)
+  assert.deepEqual(warm.common, cold.common)
+  assert.deepEqual(warm.pursuit, cold.pursuit)
+  assert.deepEqual(warm.flocks, cold.flocks)
+})
+
+test('a directed opening prepares the next ordinary crossing after releasing the camera', () => {
+  const k = 1863
+  const site = crosswindAt(k, procession, horizonTime)
+  const cue = screening('falls', site.at - 900, 9801)
+  // A cue still in progress must reserve its own view.
+  const overlap = screening('falls', site.at - 20, 9801)
+  for (let n = 0; n < 6 * 30; n++) {
+    const t = site.at - 64 + n / 30
+    assert.equal(prewarmCrosswind(t, overlap, k, procession, horizonTime), false)
+    assert.equal(scene(t, { cue }).pursuit, null)
+  }
+  assert.equal(prewarmCrosswind(site.at - 58, cue, k, procession, horizonTime), true)
+  assert.equal(scene(site.at - 57.99, { cue }).pursuit.seed, site.seed)
 })

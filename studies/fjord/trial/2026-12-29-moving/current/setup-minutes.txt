@@ -1,0 +1,55 @@
+Balanced · virtual · discrete GPU · unknown power
+2048 birds · 60 fps cap · moving camera · spectacles scheduled
+Setup checks 1 · Five minutes 0 (plan 3) · Twenty minutes 0 (plan 1)
+Visit numbers follow input order. Setup checks are unscored.
+
+Screen 1 · 1920 × 1080 · 60 Hz · scale 1 · allowance 20.83 ms
+Visit  Sec     fps  Median    p95    p99    Max  Within%  Outside/all   ≥99%
+    1   10  60.012   16.59  17.36  18.75  24.38  99.1653        5/599  check
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0       0    0       16.67
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1          5.87       0.00    1.00019       0      2.061
+
+Screen 2 · 1920 × 1080 · 120 Hz · scale 1 · allowance 20.83 ms
+Visit  Sec     fps  Median    p95    p99    Max  Within%  Outside/all   ≥99%
+    1   10  60.012   16.67  17.54  19.44  23.91  99.6661        2/599  check
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0       0    0       16.67
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1          4.56       0.00    1.00019       0      3.596
+
+Sections · time from the measured opening on the world clock
+Minute starts. The first and last include any overrun.
+End (s) gives the end of the longest wait. Ties use the earliest.
+Visit  Screen  Section  Outside/all  Within%  Hitches  Max (ms)  End (s)
+    1       1    00:00        5/599  99.1653        0     24.38    8.591
+    1       2    00:00        2/599  99.6661        0     23.91    8.591
+
+World gap across screens (ms, weighted by time on display)
+Visit  Same time %   Mean     p99     Max
+    1       94.366  0.939  16.691  16.963
+
+World gap above 8 ms
+Start times count from the first common presentation. Ties use the first hold.
+Unchanged is the longest time above the threshold without a new picture.
+Visit  Apart %  Holds  >16 ms  Longest hold (ms)  Starts at (s)  Unchanged (ms)
+    1    5.634    598       0              7.736       8.550190           7.736
+
+Player
+Visit  Mean CPU cores  Peak RSS (MiB)
+    1          0.2760          863.00
+
+System pressure · at least one task waiting
+Visit  CPU wait (%)  Memory wait (%)  I/O wait (%)
+    1        0.2744           0.0017        0.4272
+System battery readings unavailable.
+
+Hitches · end time from the measured opening on the world clock
+Step and Next give the world time advanced at that picture and the next.
+None
+
+Intervals, targets and step errors in ms. Allowance is 1.25× the frame budget.
+Beyond sums the time past each threshold. Hitches exceed 2×.
+Uneven steps advance less than 0.5 or more than 1.5 frames.
+Inspect the picture, detail changes and hitches even when pacing reaches 99%.

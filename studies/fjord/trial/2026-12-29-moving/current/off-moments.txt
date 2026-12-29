@@ -1,0 +1,112 @@
+Balanced · virtual · discrete GPU · unknown power
+2048 birds · 60 fps cap · moving camera · spectacles off
+Setup checks 0 · Five minutes 3 (plan 3) · Twenty minutes 1 (plan 1)
+Every screen reached 99% in 0 of 4 sustained visits.
+Visit numbers follow input order. Setup checks are unscored.
+
+Screen 1 · 1920 × 1080 · 60 Hz · scale 1 · allowance 20.83 ms
+Visit   Sec     fps  Median    p95    p99     Max  Within%  Outside/all  ≥99%
+    1   300  59.337   16.62  18.02  25.78   35.66  98.2361    314/17801    no
+    2   300  59.101   16.63  18.39  25.55   37.24  97.4336    455/17729    no
+    3   300  59.413   16.62  17.90  25.80   27.55  98.4009    285/17823    no
+    4  1200  58.976   16.62  18.74  25.23  112.99  97.6685   1650/70771    no
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        1         0     660  480       16.67
+    2        2         0     720  958       16.67
+    3        0         0     660  480       16.67
+    4       72         0     598  540       16.67
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1       1499.30       2.33    1.00001     261      3.621
+    2       2025.36       4.14    1.00001     278      4.021
+    3       1411.04       0.00    0.99999     260      2.978
+    4       7633.70     857.57    1.00000     864      6.042
+
+Screen 2 · 1920 × 1080 · 120 Hz · scale 1 · allowance 20.83 ms
+Visit   Sec     fps  Median    p95    p99     Max  Within%  Outside/all  ≥99%
+    1   300  59.490   16.68  18.96  25.78   29.53  98.0725    344/17847    no
+    2   300  59.310   16.68  18.98  25.53   33.38  97.3977    463/17792    no
+    3   300  59.507   16.69  18.46  25.78   27.56  98.3250    299/17851    no
+    4  1200  59.434   16.68  19.25  24.86  109.15  97.5379   1756/71320    no
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0     661  480       16.67
+    2        1         0     722  963       16.67
+    3        0         0     661  479       16.67
+    4       89         0     602  541       16.67
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1       1523.95       0.00    1.00000     256      4.122
+    2       1998.94       0.05    1.00000     279      4.611
+    3       1412.04       0.00    1.00000     261      3.562
+    4       7604.27    1003.00    1.00000     595      6.801
+
+Sections · time from the measured opening on the world clock
+Reference times ±15 s, even if a turn is absent. Between covers the rest.
+End (s) gives the end of the longest wait. Ties use the earliest.
+Visit  Screen           Section  Outside/all   Within%  Hitches  Max (ms)   End (s)
+    1       1     00:57 Passage       6/1793   99.6654        0     23.12    65.127
+    1       1     04:03 Feather       3/1795   99.8329        0     24.34   240.528
+    1       1           Between    305/14213   97.8541        1     35.66   159.885
+    1       2     00:57 Passage       4/1800   99.7778        0     22.61    61.127
+    1       2     04:03 Feather      15/1800   99.1667        0     23.43   240.528
+    1       2           Between    325/14247   97.7188        0     29.53    76.827
+    2       1     00:57 Passage       4/1796   99.7773        0     23.88    44.210
+    2       1     04:03 Feather       8/1794   99.5541        0     24.18   247.931
+    2       1           Between    443/14139   96.8668        2     37.24   170.015
+    2       2     00:57 Passage      10/1800   99.4444        0     23.01    44.210
+    2       2     04:03 Feather       6/1800   99.6667        0     23.05   228.043
+    2       2           Between    447/14192   96.8503        1     33.38   169.668
+    3       1     00:57 Passage       0/1796  100.0000        0     20.52    57.348
+    3       1     04:03 Feather       3/1798   99.8331        0     23.37   251.948
+    3       1           Between    282/14229   98.0181        0     27.55   162.073
+    3       2     00:57 Passage       2/1800   99.8889        0     23.86    54.862
+    3       2     04:03 Feather       3/1800   99.8333        0     21.82   251.779
+    3       2           Between    294/14251   97.9370        0     27.56   162.068
+    4       1     00:57 Passage       3/1797   99.8331        0     21.25    61.390
+    4       1     04:03 Feather       6/1793   99.6654        0     27.77   254.081
+    4       1   07:37 Stillness      94/1730   94.5665        2     35.34   449.407
+    4       1  11:22 Great Crow       2/1798   99.8888        0     22.21   677.007
+    4       1   13:36 Last Bird       6/1792   99.6652        0     21.83   814.457
+    4       1   19:14 Inversion     221/1621   86.3664       20    112.99  1141.789
+    4       1           Between   1318/60240   97.8121       50     86.22   986.297
+    4       2     00:57 Passage       3/1800   99.8333        0     22.53    61.390
+    4       2     04:03 Feather       3/1800   99.8333        0     24.22   253.974
+    4       2   07:37 Stillness     110/1771   93.7888        2     39.64   449.407
+    4       2  11:22 Great Crow       4/1800   99.7778        0     22.75   687.807
+    4       2   13:36 Last Bird       6/1800   99.6667        0     24.43   814.457
+    4       2   19:14 Inversion     201/1705   88.2111       22     88.38  1141.854
+    4       2           Between   1429/60644   97.6436       65    109.15   991.862
+
+World gap across screens (ms, weighted by time on display)
+Visit  Same time %   Mean     p99     Max
+    1       72.313  3.206  16.716  35.293
+    2       65.953  3.733  16.703  33.374
+    3       77.579  2.653  16.682  32.219
+    4       65.293  4.171  16.893  84.136
+
+World gap above 8 ms
+Start times count from the first common presentation. Ties use the first hold.
+Unchanged is the longest time above the threshold without a new picture.
+Visit  Apart %  Holds  >16 ms  Longest hold (ms)  Starts at (s)  Unchanged (ms)
+    1   20.424  16934      45           6882.013       1.494004          22.229
+    2   24.459  16117      60           6022.443     247.978210          26.730
+    3   17.604  16506      25           8671.773     281.758452          25.223
+    4   28.111  63955     917          13364.463     102.931066          66.034
+
+Player
+Visit  Mean CPU cores  Peak RSS (MiB)
+    1          0.2753          843.80
+    2          0.2807          848.20
+    3          0.2601          848.54
+    4          0.3008          860.80
+
+System pressure · at least one task waiting
+Visit  CPU wait (%)  Memory wait (%)  I/O wait (%)
+    1        0.1022           0.0003        0.4055
+    2        0.1003           0.0006        0.4451
+    3        0.0789           0.0000        0.5321
+    4        1.3690           0.1322        0.7220
+System battery readings unavailable.
+
+Intervals, targets and step errors in ms. Allowance is 1.25× the frame budget.
+Beyond sums the time past each threshold. Hitches exceed 2×.
+Uneven steps advance less than 0.5 or more than 1.5 frames.
+Inspect the picture, detail changes and hitches even when pacing reaches 99%.

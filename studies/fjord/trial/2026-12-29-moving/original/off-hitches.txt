@@ -1,0 +1,83 @@
+Balanced · virtual · discrete GPU · unknown power
+2048 birds · 60 fps cap · moving camera · spectacles off
+Setup checks 0 · Five minutes 3 (plan 3) · Twenty minutes 1 (plan 1)
+Every screen reached 99% in 4 of 4 sustained visits.
+Visit numbers follow input order. Setup checks are unscored.
+
+Screen 1 · 1920 × 1080 · 60 Hz · scale 1 · allowance 20.83 ms
+Visit   Sec     fps  Median    p95    p99    Max  Within%  Outside/all  ≥99%
+    1   300  59.807   16.59  17.85  19.35  32.44  99.7882     38/17941   yes
+    2   300  59.840   16.61  17.66  19.42  28.24  99.6825     57/17951   yes
+    3   300  59.942   16.60  17.64  18.82  24.84  99.9166     15/17981   yes
+    4  1200  59.883   16.60  17.67  19.08  44.99  99.8149    133/71858   yes
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0       0    0       16.67
+    2        0         0       0    0       16.67
+    3        0         0       0    0       16.67
+    4        2         0       0    0       16.67
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1        101.63       0.00    1.00001      13      3.494
+    2        116.67       0.00    1.00000      12      3.291
+    3         22.24       0.00    1.00002       1      2.473
+    4        315.45      12.08    1.00001      32      2.891
+
+Screen 2 · 1920 × 1080 · 120 Hz · scale 1 · allowance 20.83 ms
+Visit   Sec     fps  Median    p95    p99    Max  Within%  Outside/all  ≥99%
+    1   300  59.983   16.67  18.57  19.95  29.88  99.5776     76/17994   yes
+    2   300  59.993   16.67  18.52  20.34  27.11  99.4055    107/17997   yes
+    3   300  60.000   16.67  18.13  19.51  27.12  99.8833     21/17999   yes
+    4  1200  59.989   16.67  18.28  19.78  45.95  99.6624    243/71986   yes
+Visit  Hitches  Discards  Medium  Low  Max target
+    1        0         0       0    0       16.67
+    2        0         0       0    0       16.67
+    3        0         0       0    0       16.67
+    4        2         0       0    0       16.67
+Visit  Beyond 1.25×  Beyond 2×  World s/s  Uneven  p99 error
+    1        111.05       0.00    1.00000       3      3.965
+    2        124.74       0.00    0.99999       0      4.312
+    3         32.24       0.00    0.99999       0      3.265
+    4        369.54      13.33    1.00000       9      3.734
+
+World gap across screens (ms, weighted by time on display)
+Visit  Same time %   Mean     p99     Max
+    1       71.554  3.609  16.758  33.309
+    2       75.733  3.007  16.701  36.343
+    3       81.000  2.589  16.691  30.897
+    4       70.422  3.787  16.714  44.065
+
+World gap above 8 ms
+Start times count from the first common presentation. Ties use the first hold.
+Unchanged is the longest time above the threshold without a new picture.
+Visit  Apart %  Holds  >16 ms  Longest hold (ms)  Starts at (s)  Unchanged (ms)
+    1   24.767  16180      56           4622.420     228.891356          24.940
+    2   20.760  16467      52           7997.824       6.458278          25.287
+    3   16.973  17257      18           9253.731     229.588667          24.449
+    4   25.656  64754     137          13532.138     452.242245          26.787
+
+Player
+Visit  Mean CPU cores  Peak RSS (MiB)
+    1          0.2616          835.69
+    2          0.2595          852.96
+    3          0.2400          847.14
+    4          0.2358          848.09
+
+System pressure · at least one task waiting
+Visit  CPU wait (%)  Memory wait (%)  I/O wait (%)
+    1        0.1389           0.0044        2.5247
+    2        0.1379           0.0005        0.5539
+    3        0.0859           0.0001        0.5249
+    4        0.1517           0.0000        1.1507
+System battery readings unavailable.
+
+Hitches · end time from the measured opening on the world clock
+Step and Next give the world time advanced at that picture and the next.
+Visit  Screen  Frame   End (s)  Gap (ms)  Step (ms)  Next (ms)
+    4       1  63537  1001.084    33.750     16.671     24.583
+    4       1  67387  1065.367    44.994     16.620     39.488
+    4       2  63655  1001.084    34.045     16.671     27.929
+    4       2  67511  1065.367    45.950     16.620     44.065
+
+Intervals, targets and step errors in ms. Allowance is 1.25× the frame budget.
+Beyond sums the time past each threshold. Hitches exceed 2×.
+Uneven steps advance less than 0.5 or more than 1.5 frames.
+Inspect the picture, detail changes and hitches even when pacing reaches 99%.

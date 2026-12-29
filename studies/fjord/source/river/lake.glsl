@@ -33,9 +33,18 @@ vec4 glint(vec2 p, vec2 slope, float rough, float range) {
     q.y = min(q.y, .724);
     vec2 ref = .5 + (q - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
     vec3 reflection = textureLod(uWater, ref, rough).rgb;
+#ifdef SEASONAL
+    reflection = seasonalReflection(reflection, q, rough + .58);
+#endif
     reflection += vec3(.633, .732, .846) * lower;
     vec4 rocks = headland(q, 1., rough + .58);
     vec4 west = lowerRidges(q, 1., rough + .58);
+#ifdef SEASONAL
+    vec2 cape = plane(q, capeDepth, 1.);
+    cape.x -= leaderBend(cape);
+    rocks = seasonalPlane(rocks, cape, capeDepth, rough + .58);
+    west = seasonalPlane(west, plane(q, spurDepth(q), 1.), spurDepth(q), rough + .58);
+#endif
     reflection = mix(reflection, vec3(.0), west.a) + west.rgb;
     reflection = mix(reflection, vec3(.0), rocks.a) + rocks.rgb;
     if (uFalls.w > .0) {
@@ -43,6 +52,9 @@ vec4 glint(vec2 p, vec2 slope, float rough, float range) {
         axis.y += 2. * (uFalls.z - eye.z) * lens * uFalls.w / 2101.;
         vec2 sky = .5 + (axis - vec2(0., horizon - 252. / 1350.)) * 1350. / vec2(7680., 792.);
         vec3 valley = textureLod(uWater, sky, rough).rgb;
+#ifdef SEASONAL
+        valley = seasonalReflection(valley, axis, rough + .58);
+#endif
         vec2 above = q + vec2(0., 2. * uFalls.z * lens / max(15., -42. - uFalls.y));
         vec2 at = peaksAt(above);
         float margin = max(abs(at.x - .5), abs(at.y - .5));
@@ -154,8 +166,9 @@ vec3 reflection(vec2 p, vec3 c, vec2 slope, float h, float coastShadow) {
         float z = bell(x / (.064 + .479 * h));
         float rim = bell((x + 2.68 * slope.x) / (.011 + .192 * h));
         float sparks = smoothstep(-.002, .032, slope.y + .002 - .067 * h);
-        float path = .182 * z + rim * (.134 + .728 * sparks * sparks);
-        vec3 tint = mix(vec3(.989, .641, .38), vec3(.418, .632, .958), smoothstep(.32, .89, night));
+        float cool = smoothstep(.32, .89, night);
+        float path = .182 * z + rim * (.134 + .728 * sparks * sparks) * passageSun(cool);
+        vec3 tint = mix(vec3(.989, .641, .38), vec3(.579, .733, .928), cool);
         c += tint * uShaft.y * path * (.718 + .396 * reach);
     }
     float trace = rings(p, slope);
@@ -169,7 +182,11 @@ float rocksFromHere(vec2 p, float near) {
     return max(.856 * a, .217 * b);
 }
 uniform vec4 uDrizzle;
-vec3 raindrops(vec2 xy, float footprint, vec2 time, float scale) {
+float rippleWidth(vec3 span, vec2 radial) {
+    return length(vec2(dot(radial, span.xy), radial.x * span.z));
+}
+
+vec3 raindrops(vec2 xy, vec3 span, vec2 time, float scale) {
     float rain = uLight.z;
     vec2 gridPoint = xy * scale;
     vec2 key = floor(gridPoint - .5);
@@ -189,7 +206,7 @@ vec3 raindrops(vec2 xy, float footprint, vec2 time, float scale) {
         float r = length(d);
         if (abs(r - radius) > .185) continue;
         float width = .012 + .017 * age;
-        float band = max(width, footprint * abs(d.y) / (.073 + r) * scale * .71);
+        float band = max(width, rippleWidth(span, d) / (.073 + r) * scale * .71);
         float loss = width / band;
         float arc = (r - radius) / band;
         float crest = bell(arc);
@@ -205,7 +222,7 @@ vec3 raindrops(vec2 xy, float footprint, vec2 time, float scale) {
     return result;
 }
 vec2 flicks(vec2 xy, float footprint) {
-    float lod = log2(max(1., footprint * 76.));
+    float lod = log2(max(1., footprint * 215.));
     vec2 a = textureLod(uGust, xy * vec2(.533, .274) + uShortSwell.yx, lod).gb - .5;
     vec2 b = textureLod(uGust, xy * vec2(1.473, .892) + uShortSwell.zw, lod + 1.12).rg - .5;
     return vec2(a.x - .81 * b.y, a.y + .68 * b.x) * vec2(.024, .048);
@@ -230,7 +247,7 @@ vec2 windOnWater(vec2 xy, float footprint) {
     return vec2(ripples - .5, front * (.39 + .61 * ripples));
 }
 
-vec4 furrow(vec2 xy, float footprint) {
+vec4 furrow(vec2 xy, vec3 span) {
     if (uBrush.y == 0. || any(greaterThan(abs(xy - uBrush.zw), vec2(3.1, 2.7)))) return vec4(.0);
     vec4 relief = vec4(.0);
     for (int i = 0; i < 13; i++) {
@@ -241,11 +258,11 @@ vec4 furrow(vec2 xy, float footprint) {
         vec2 diff = xy - pointOfContact(t);
         float r = length(diff);
         float radius = .019 + .621 * age;
-        if (r > radius + .12 + footprint) continue;
+        if (r > radius + .12 + length(span)) continue;
         float press = sin(f * pi);
         vec2 normal = diff / max(.002, r);
         float band = .018 + .012 * age;
-        float width = sqrt(band * band + square(.511 * footprint * normal.y));
+        float width = sqrt(band * band + square(.511 * rippleWidth(span, normal)));
         float k = (r - radius) / width;
         float crest = bell(k);
         float trough = bell(k + 1.96);
@@ -259,6 +276,91 @@ vec4 furrow(vec2 xy, float footprint) {
                     smoothstep(.0, .016, age);
     }
     return relief;
+}
+
+// A train is the gradient of four travelling height waves. Project each
+// wave vector onto the long axis of a pixel on the water before taking
+// the gradient. At grazing angles one scanline can span several crests.
+vec2 train(vec2 xy, vec3 span, vec4 kx, vec4 ky, vec4 height, vec4 cycles) {
+    vec4 step = kx * span.x + ky * span.y;
+    vec4 side = kx * span.z;
+    // The sign of k.x times the clock direction marks westbound waves.
+    // Trade their energy as the wind turns without reversing the phases.
+    vec4 strength = 1. - .28 * uCoast.z * sign(kx * cycles);
+    vec4 weight = height * strength * exp(-.171 * (step * step + side * side));
+    vec4 wave = weight * cos(kx * xy.x + ky * xy.y + turn * uShortSwell.zwzw * cycles);
+    return vec2(dot(wave, kx), dot(wave, ky));
+}
+
+vec2 gravityWaves(vec2 xy, vec3 span) {
+    vec2 tile = vec2(68., 323.);
+    // Measure the footprint in texels on the 768-square slope map.
+    float lod = log2(max(3., 768. * length(span / tile.xyx)));
+    vec3 swell = textureLod(uGust, xy / tile + 4. * uLightSwell.xy, lod).rgb - .5;
+    vec3 crossing = textureLod(uGust, xy / (tile * .66) + 7. * uLightSwell.zw, lod + .57).bgr - .5;
+    vec2 flow = vec2(swell.y + .47 * crossing.z, crossing.y + .58 * swell.z);
+    float broken = clamp(1. + 2.8 * swell.x + 1.9 * crossing.x, .37, 1.5);
+    vec2 q = xy + 3.2 * flow;
+    vec2 roll = train(q, span,
+                      vec4(.527, -.764, .891, -1.152), vec4(.435, .694, .911, 1.117),
+                      vec4(.0031, .0028, .0026, .0024), vec4(6., 9., -8., 11.));
+    roll += train(xy + 2.13 * flow.yx, span,
+                  vec4(-2.193, 1.613, -2.827, 3.516), vec4(1.328, 1.766, 2.281, 2.67),
+                  vec4(.0019, .0018, .00136, .00119), vec4(10., 12., 13., -16.));
+    roll += train(xy - 1.1 * flow, span,
+                  vec4(-4.117, 5.972, 7.68, -8.36), vec4(3.012, 3.721, 4.617, 5.33),
+                  vec4(.00094, .00073, .00061, .00048), vec4(15., 21., -19., 25.));
+    // Short, oblique crests break up the long bands between the rocks.
+    // Out on the inlet most of these are too small to resolve.
+    roll += train(xy + .25 * flow, span,
+                  vec4(-25.39, 34.28, 51.61, -64.91), vec4(9.4, 12.62, 13.23, 17.17),
+                  vec4(.00089, .00068, .00047, .00037), vec4(-37., -51., 52., -65.)) *
+            (.28 + .72 * uShallows.x);
+    // Steeper facets in a short cross sea.
+    vec2 chopScale = vec2(38., 158.);
+    float curl = log2(max(1.8, 768. * length(span / chopScale.xyx)));
+    vec3 peaks = textureLod(uGust, xy / chopScale + 4. * uShortSwell.xy, curl).rgb - .5;
+    vec2 crests = vec2(peaks.y + .42 * peaks.z, peaks.x - .58 * peaks.y);
+    return roll * broken + crests * vec2(.092, .139) + vec2(.087, .112) * vec2(
+        swell.y + .53 * crossing.y, swell.z + .61 * crossing.x);
+}
+
+// Unresolved capillary waves scatter the reflected ray. Keep a centred,
+// symmetric set of directions instead of sampling a different handful
+// of tiny crests on every camera move.
+const vec2 facet[7] = vec2[7](
+    vec2(.0), vec2(.34, 1.62), vec2(-.34, -1.62),
+    vec2(1.57, -.37), vec2(-1.57, .37), vec2(.93, .91), vec2(-.93, -.91)
+);
+
+// The next ray of this pixel, on the same wide film. Use world time,
+// including for a seek or a single still. No history travels between views.
+uniform vec4 uWaveView;
+uniform vec4 uWaveTravel;
+vec2 waterSweep(vec2 p, float h, vec2 xy, float shoal) {
+    vec2 pan = uWaveView.xy + (p - uWorld.xy) * uWaveView.zw;
+    float range = xy.y / lens;
+    float depth = (uWaveTravel.z - pan.y * range) / max(.003, h + pan.y);
+    vec2 move = vec2(p.x + pan.x, lens) * depth + vec2(pan.x * range, .0);
+    vec2 scale = vec2(.243, .196);
+    vec2 shift = uWaveTravel.xy * mix(scale, vec2(1.), mix(shoal, 1., uReachMist.y));
+    shift += uWaveTravel.w * (1. - scale) * (uTravel.xy + uWaveTravel.xy);
+    return move + shift;
+}
+
+// Fold the pixel's two projected sides and camera travel into two
+// directions on the water. They preserve the squared width along any
+// wave vector, including when the camera crosses a ripple obliquely.
+vec3 waterSpan(vec2 p, float h, vec2 xy, float shoal) {
+    vec2 pixel = (xy.y / lens) * uView.zw / uPixels;
+    vec2 row = vec2(p.x, lens) * (pixel.y / h);
+    vec2 sweep = waterSweep(p, h, xy, shoal);
+    vec2 depth = vec2(row.y, sweep.y);
+    vec2 side = vec2(row.x, sweep.x);
+    vec2 axis = normalize(depth);
+    float along = dot(side, axis);
+    float across = dot(side, vec2(-axis.y, axis.x));
+    return vec3(along, length(depth), length(vec2(pixel.x, across)));
 }
 
 vec3 lake(vec2 p, vec3 base) {
@@ -283,20 +385,21 @@ vec3 lake(vec2 p, vec3 base) {
         float seaLevel = max(.31, eye.z + uTravel.z);
         vec2 rayXY = vec2(p.x, lens) / h;
         vec2 xy = rayXY * (seaLevel - uShallows.w * shoal);
-        float footprint = xy.y * (uView.w / uPixels.y) / h;
-        if (uBrush.y != 0.) trace = furrow(rayXY * seaLevel + uTravel.xy, footprint);
+        vec3 span = waterSpan(p, h, xy, shoal);
+        float footprint = span.y;
+        if (uBrush.y != 0.) trace = furrow(rayXY * seaLevel + uTravel.xy, span);
         xy += mix(uTravel.xy * mix(vec2(.243, .196), vec2(1.), shoal), uStrait.xy, uReachMist.y);
         float reach = shoal * smoothstep(.035, .168, h);
         if (shoal > .0) {
             vec2 start = xy;
             for (int k = 0; k < 3; k++) {
-                float rise = tideAt(xy).z;
+                float rise = tideAt(xy, span).z;
                 xy = mix(xy, start - rayXY * rise * reach, .66);
             }
-            capillary = tideAt(xy).xy * .376 * reach;
+            capillary = tideAt(xy, span).xy * .31 * reach;
             if (uLight.z > .013 && footprint < .32) {
-                vec3 coarse = raindrops(xy, footprint, uDrizzle.xy, 1.49);
-                vec3 fine = raindrops(xy + vec2(3.788, 8.14), footprint, uDrizzle.zw, 2.71);
+                vec3 coarse = raindrops(xy, span, uDrizzle.xy, 1.49);
+                vec3 fine = raindrops(xy + vec2(3.788, 8.14), span, uDrizzle.zw, 2.71);
                 float intensity = smoothstep(.013, .146, uLight.z);
                 drops = (coarse + .727 * fine) * shoal * intensity *
                         (1. - smoothstep(.051, .309, footprint));
@@ -317,59 +420,64 @@ vec3 lake(vec2 p, vec3 base) {
         float wind = weather(vec3(xy * vec2(.0016, .0037) + vec2(uVeil.x, uAir.x), uVeil.w)).x;
         float lift = (.771 + (.246 + .594 * wind) * uAir.w) * (.71 + .32 * near);
         lift *= 1. - .29 * shoal * shelter - .116 * reach;
-        vec2 bow =
-            cos(vec2(dot(xy, vec2(.16, .62)), dot(xy, vec2(-.217, .957))) + turn * uShortSwell.zw);
-        vec2 roll = mat2(.00057, .0027, -.000481, .00281) * bow * influence;
+        vec2 roll = gravityWaves(xy, span) * influence * (.64 + .47 * near) * (1. - .58 * shoal);
         float exposed = 1. - shoal;
         breeze = windOnWater(xy, footprint) * exposed * influence * (.56 + .44 * near) *
                  (1. - .65 * coastShadow) * (1. - .59 * uLight.z);
         float chopScale = 1. + .91 * breeze.x + .49 * breeze.y;
         lift *= chopScale;
-        vec2 swell = textureLod(uGust, xy / 104. + uLightSwell.xy, 1.21).gb - .5;
-        vec2 liftWave = textureLod(uGust, xy / 67. + uLightSwell.zw, 1.64).rg - .5;
-        float exposure = (.139 + .861 * near) * (1. - .71 * shoal) * (.694 + .72 * wind);
-        roll += (swell * .061 + liftWave.yx * .039) * vec2(.931, 1.09) * exposure;
-        roll *= 1. + .31 * breeze.x + .24 * breeze.y;
+        roll *= (1. + .31 * breeze.x + .24 * breeze.y) * (.73 + .54 * wind);
         mat2 angled = mat2(1.21, .117, -.098, .714);
         float glitter = (.064 + .566 * near) * (.712 + .42 * wind + .42 * uAir.w) * exposed;
         glitter *= chopScale * (1. - .27 * coastShadow);
-        float width = max(.0, log2(max(1., footprint * 4.39)));
-        float rough = 2.37 + pitch() * .46 + 1.91 * (1. - near) + .74 * (chopScale - 1.);
-        vec3 total = vec3(0.);
-        float offset = .046 * (wind - .5);
-        for (int j = 0; j < 7; j++) {
-            float s = offset + (float(j) + .5) / 7. - .5;
-            vec2 d = vec2(p.x / lens, 1.) * s * min(3.25, footprint) * 1.18;
-            vec2 m = xy + d;
-            vec2 slope = surface(m, footprint) * lift * (1. - .486 * exposed) + roll;
+        // Average three overlapping patches along the ray. Each patch
+        // covers at least the full width across it, even in a fast pan.
+        float size = max(max(length(span.xy) / 1.83, span.z), .084 * shoal);
+        float lod = log2(max(1., size * 19.));
+        vec2 shortWave = vec2(0.);
+        for (int j = -1; j <= 1; j++) {
+            vec2 m = xy + span.xy * (.436 * float(j));
+            vec2 slope = surface(m, size) * lift * (.514 + .094 * shoal);
             if (glitter > .0) {
-                vec2 first =
-                    textureLod(uGust, angled * m / 37. + uLightSwell.xy, width + .67).gb - .5;
-                vec2 second =
-                    textureLod(uGust, vec2(1.711, .477) * m / 29. + uLightSwell.zw, width + 1.29)
-                        .rg -
-                    .5;
-                vec2 last =
-                    textureLod(uGust, vec2(1.341, .491) * m / 14. + uShortSwell.xy * 5., width + 2.37)
-                        .gb -
-                    .5;
+                vec2 a = angled * m / 37. + 4. * uLightSwell.xy;
+                vec2 b = vec2(1.711, .477) * m / 29. + 4. * uLightSwell.zw;
+                vec2 c = vec2(1.341, .491) * m / 14. + uShortSwell.xy * 5.;
+                vec2 first = textureLod(uGust, a, lod + .41).gb - .5;
+                vec2 second = textureLod(uGust, b, lod + 1.26).rg - .5;
+                vec2 last = textureLod(uGust, c, lod + 2.34).gb - .5;
                 vec2 chop = first * vec2(.091, .127) + second.yx * vec2(.074, .092) +
                             last * vec2(.082, .061);
                 slope += chop * glitter;
             }
-            if (shoal > .0) {
-                slope += capillary + .049 * drops.xy + reach * flicks(xy + d, footprint);
-            }
-            slope += trace.xy * .073;
-            normal += slope / 7.;
+            if (shoal > .0) slope += reach * flicks(m, length(span));
+            shortWave += slope * (j == 0 ? .44 : .28);
+        }
+        normal = roll + shortWave + capillary + .037 * drops.xy + trace.xy * .073;
+        float lost = smoothstep(.012, .48, footprint);
+        vec2 spread = vec2(.0056, .0086) * (.61 + .39 * lost) * lift;
+        float rough =
+            3.19 + .61 * lost + pitch() * .21 + 1.26 * (1. - near) + .74 * (chopScale - 1.);
+        vec2 mirrorScale = vec2(.147, .429) * (.81 + .26 * uAir.w);
+        float mirrorLod = .58 + pitch() * .21;
+        if (uSkim.w > .0 && uStrait.w == .0) {
+            // The seven facets share the cone of reflected directions.
+            // A sharp feather can otherwise pass between two rays in a
+            // single frame. Measure their spread in mirror texels and add
+            // each facet's share to the squared width of the pixel filter.
+            vec2 rays = spread * mirrorScale * vec2(textureSize(uMirrors, 0)) / uSkim.zw;
+            mirrorLod = .5 * log2(exp2(2. * mirrorLod) + dot(rays, rays) / 7.);
+        }
+        vec3 total = vec3(0.);
+        for (int j = 0; j < 7; j++) {
+            vec2 slope = normal + facet[j] * spread;
             if (uStrait.w != .0) {
                 vec2 ripple = slope * vec2(.42, 2.43);
                 vec2 uv = .5 + (p + ripple - uSkim.xy) / uSkim.zw * vec2(1., -1.);
                 channel += textureLod(uMirrors, uv, 1.46 + pitch() * .61) / 7.;
             } else if (uSkim.w > .0) {
-                vec2 delta = slope * vec2(.147, .429) * (.81 + .26 * uAir.w);
+                vec2 delta = slope * mirrorScale;
                 vec2 at = .5 + (p + delta - uSkim.xy) / uSkim.zw * vec2(1., -1.);
-                vec4 image = textureLod(uMirrors, at, .58 + pitch() * .21);
+                vec4 image = textureLod(uMirrors, at, mirrorLod);
                 dark += image.r;
                 if (shoal > .0) {
                     vec2 ripple = slope * vec2(.434, 1.42);

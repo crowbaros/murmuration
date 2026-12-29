@@ -1,0 +1,148 @@
+--- a/studies/fjord/native/src/window.rs
++++ b/studies/fjord/native/src/window.rs
+@@ -107,6 +107,7 @@
+         period,
+         scan: start,
+         frames: 0,
++        visit: None,
+     };
+     if app.options.desktop_v1 {
+         desktop::wake_on_stop(events.create_proxy())?;
+@@ -322,6 +323,7 @@
+     frames: u64,
+     timings: Option<Timings>,
+     monitor: Option<Monitor>,
++    visit: Option<(Instant, f64)>,
+ }
+
+ impl Player {
+@@ -370,6 +372,7 @@
+             peer.request();
+             self.windows.push(peer);
+         }
++        self.visit = None;
+         self.wall = None;
+         self.renderer.clear_views();
+         if self.options.stats {
+@@ -412,6 +415,7 @@
+                 );
+             }
+             self.renderer.clear_views();
++            self.visit = None;
+             self.wall = Some(wall);
+             for peer in &mut self.windows {
+                 if !peer.ready {
+@@ -422,6 +426,34 @@
+         Ok(())
+     }
+
++    // The two scan intervals differ by a factor of two. When the cap
++    // matches the slower one, schedule the next fast request half a
++    // period later and let it reuse that view's sample, once.
++    fn follower(&self, now: Instant) -> Option<usize> {
++        let [a, b] = &self.windows[..] else {
++            return None;
++        };
++        if self.options.fps != 60
++            || self.flight.paused
++            || !self.windows.iter().all(|w| {
++                w.visible()
++                    && !w.occluded
++                    && w.configured
++                    && w.period == self.period
++                    && w.last
++                        .is_some_and(|t| now.saturating_duration_since(t) <= self.period * 3)
++            })
++        {
++            return None;
++        }
++        let hz = |w: &PanelWindow| w.monitor.as_ref()?.refresh_rate_millihertz();
++        match (hz(a)?, hz(b)?) {
++            (60_000, 120_000) => Some(1),
++            (120_000, 60_000) => Some(0),
++            _ => None,
++        }
++    }
++
+     fn draw(&mut self) -> Result<Option<Scene>> {
+         self.layout()?;
+         let Some(wall) = &self.wall else {
+@@ -451,7 +483,8 @@
+                 win.period = win.period.max(limit);
+             }
+         }
+-        let single = self.windows.len() == 1;
++        let follower = self.follower(begin);
++        let single = self.windows.len() == 1 || follower.is_some();
+         for (i, win) in self.windows.iter_mut().enumerate() {
+             if !std::mem::take(&mut win.ready) || !win.visible() {
+                 continue;
+@@ -475,10 +508,30 @@
+             None
+         };
+         let cpu = Instant::now();
+-        if let Some(season) = &mut self.season {
++        let previous = self.visit.take();
++        let mut instant = None;
++        if let Some(i) = follower {
++            let fast = &mut self.windows[i];
++            if views.len() == 1 && views[0].id == i {
++                instant = previous
++                    .filter(|(time, _)| {
++                        begin.saturating_duration_since(*time) < self.period * 7 / 8
++                    })
++                    .map(|(_, elapsed)| elapsed);
++            } else if !fast.pending {
++                let delay = self.period / 2;
++                fast.next = begin + delay + self.period * u32::from(views.len() == 2);
++            }
++        }
++        if instant.is_none()
++            && let Some(season) = &mut self.season
++        {
+             self.flight.weather = Some(season.sample());
+         }
+-        let elapsed = self.flight.elapsed();
++        let elapsed = instant.unwrap_or_else(|| self.flight.elapsed());
++        if views.len() == 1 && follower.is_some_and(|i| views[0].id != i) {
++            self.visit = Some((begin, elapsed));
++        }
+         let mut picture = self.flight.picture(wall.size, elapsed);
+         picture.portrait_area = wall.portrait_area();
+         let (plan, scene) =
+@@ -661,6 +714,7 @@
+         }
+         self.windows.clear();
+         self.renderer.clear_views();
++        self.visit = None;
+         self.wall = None;
+         events.set_control_flow(ControlFlow::Wait);
+     }
+@@ -673,9 +727,11 @@
+             WindowEvent::CloseRequested => events.exit(),
+             WindowEvent::Destroyed => {
+                 peer.hidden = true;
++                self.visit = None;
+                 self.scan = Instant::now();
+             }
+             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
++                self.visit = None;
+                 self.scan = Instant::now();
+                 if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
+                     peer.initial_scale = None;
+@@ -684,6 +740,7 @@
+                 peer.request();
+             }
+             WindowEvent::Occluded(hidden) => {
++                self.visit = None;
+                 peer.hidden = hidden;
+                 if !hidden {
+                     peer.request();
+@@ -732,6 +789,7 @@
+                 } else if let Some(k) = key
+                     && self.flight.handle(k)
+                 {
++                    self.visit = None;
+                     if let Some(season) = &mut self.season
+                         && let Err(error) =
+                             season.controls(self.flight.paused, self.flight.shot.reduced)

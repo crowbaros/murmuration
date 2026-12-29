@@ -25,6 +25,9 @@ STAGES = {
     "pines": ("narrows", "narrows", "SPRUCE"),
     "torrent": ("whitewater", "whitewater", ""),
 }
+# Only these fragments use the extra seasonal material parameters. Keep the
+# original modules intact so an older scene still has the same identity.
+SEASONAL = ("coast", "divide", "bank", "pines", "reef", "canopy")
 UNIFORM = re.compile(r"^uniform (\w+) (\w+)(?:\[(\d+)\])?;", re.MULTILINE)
 VARYING = re.compile(r"^(?:(?:centroid|flat) )?(?:in|out) \w+ (\w+);", re.MULTILINE)
 INPUT = re.compile(r"^layout\(location = (\d+)\) in (vec\d) (\w+);", re.MULTILINE)
@@ -54,7 +57,7 @@ def module(name):
 
 
 def choreography():
-    names = "weather framing inspection alongside kin treeline cove narrows divide crosswind gathering falls promontory last director currents flight lookout vigil transport"
+    names = "calendar weather framing inspection alongside kin treeline cove narrows divide crosswind gathering falls promontory last director currents flight lookout vigil transport"
     return (
         "\n".join(module(name) for name in names.split())
         + "\n"
@@ -89,8 +92,18 @@ def declarations():
         extent = f"[{count}]" if count else ""
         block.append(f"    layout(offset={slot * 16}) {kind} {name}{extent};")
         slot += int(count or 1)
-    block.append("};")
-    return "\n".join(block), fields, slot * 16
+    if "uSeason" in types:
+        raise ValueError("uSeason is reserved for the native seasonal variants")
+    fields["uSeason"] = slot
+    block.extend(
+        [
+            "#ifdef SEASONAL",
+            f"    layout(offset={slot * 16}) vec4 uSeason;",
+            "#endif",
+            "};",
+        ]
+    )
+    return "\n".join(block), fields, (slot + 1) * 16
 
 
 def stage(path, source):
@@ -254,11 +267,21 @@ def prepare(out):
         f"pub const UNIFORM_BYTES: usize = {size};",
         "pub const SHADERS: &[Shader] = &[",
     ]
+    alternate = out / "seasons"
+    alternate.mkdir(exist_ok=True)
     for name, slots in textures.items():
+        seasonal = "None"
+        if name in SEASONAL:
+            bindings = program(alternate, name, "#define SEASONAL\n" + block)
+            if bindings != slots or centroid_locations(
+                alternate, name
+            ) != centroid_locations(out, name):
+                raise ValueError(f"Seasonal bindings differ in {name}")
+            seasonal = f'Some(include_bytes!("seasons/{name}.frag.spv"))'
         centroids = ", ".join(centroid_locations(out, name))
         entries = ", ".join(f'({i}, "{key}")' for i, key in slots.items())
         code.append(
-            f'Shader {{ name: "{name}", vertex: include_bytes!("{name}.vert.spv"), fragment: include_bytes!("{name}.frag.spv"), centroids: &[{centroids}], bindings: &[{entries}] }},'
+            f'Shader {{ name: "{name}", vertex: include_bytes!("{name}.vert.spv"), fragment: include_bytes!("{name}.frag.spv"), seasonal: {seasonal}, centroids: &[{centroids}], bindings: &[{entries}] }},'
         )
     code.append("];")
     code.append("fn offset(key: &str) -> Option<usize> { match key {")

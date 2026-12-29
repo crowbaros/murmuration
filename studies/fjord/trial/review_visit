@@ -1,0 +1,66 @@
+#!/bin/sh
+# Compare the four uncut recordings at the same instant without re-encoding.
+set -eu
+# A cut in the checked kit can select a view and a 30 Hz frame once.
+unset MURMURATION_CUT
+if [ "$#" -eq 5 ] && [ "$4" = --from-cut ]; then
+    case "$5" in
+        [1-4]:[0-2][0-9][0-9][0-9][0-9]|[1-4]:3[0-5][0-9][0-9][0-9])
+            export MURMURATION_CUT="$5" ;;
+        *) echo 'Invalid Long evening position.' >&2; exit 2 ;;
+    esac
+    set -- "$1" "$2" "$3"
+fi
+if [ "$#" -ne 1 ] && { [ "$#" -ne 3 ] || [ "$2" != --studio ]; }; then
+    echo 'Usage: review_visit FILM_DIRECTORY [--studio LAUNCHER]' >&2
+    exit 2
+fi
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+films=$(CDPATH='' cd -- "$1" && pwd -P)
+# Opening the editor must be an explicit choice. Never discover executable
+# code in a folder of recordings or read a command from a scene.
+unset MURMURATION_REVIEW_STUDIO
+if [ "$#" -eq 3 ]; then
+    if [ ! -f "$3" ] || [ ! -x "$3" ]; then
+        echo 'Choose the executable Studio launcher.' >&2
+        exit 2
+    fi
+    folder=$(CDPATH='' cd -- "$(dirname -- "$3")" && pwd -P)
+    MURMURATION_REVIEW_STUDIO="$folder/$(basename -- "$3")"
+    export MURMURATION_REVIEW_STUDIO
+fi
+set --
+if [ -n "${MURMURATION_REVIEW_STUDIO:-}" ] && [ -n "${MURMURATION_PROGRAMMES:-}" ]; then
+    set -- "--script=$here/review_programmes.lua"
+fi
+
+# Open the matching film at the cut. Seeking in file-loaded can show
+# frame zero before the requested picture has finished decoding.
+view=1
+if [ -n "${MURMURATION_CUT:-}" ]; then
+    view=${MURMURATION_CUT%:*}
+    # Prefix the five digits so 00008 and 00009 are decimal in every shell.
+    frame=$((1${MURMURATION_CUT#*:} - 100000))
+    start=$(printf '%d.%06d' "$((frame / 30))" "$(((frame % 30 * 1000000 + 15) / 30))")
+    set -- "$@" "--start=$start"
+fi
+index=0
+for name in open-shore open-moving evening-shore evening-moving; do
+    if [ ! -s "$films/$name.mp4" ]; then
+        echo "Missing $name.mp4. Record all four views with long_visit.py." >&2
+        exit 1
+    fi
+    if [ -n "${MURMURATION_REVIEW_STUDIO:-}" ] && { [ ! -f "$films/$name.json" ] || [ ! -s "$films/$name.json" ]; }; then
+        echo "Missing $name.json. Keep each recording with its scene." >&2
+        exit 1
+    fi
+    index=$((index + 1))
+    if [ "$index" = "$view" ]; then
+        primary=$films/$name.mp4
+    else
+        set -- "$@" "--external-file=$films/$name.mp4"
+    fi
+done
+exec mpv "$@" --no-config --no-load-scripts --no-autoload-files --no-audio --no-sub \
+    --pause --keep-open=yes --no-osc --vid=1 --title="The Fjord" \
+    --script="$here/review_visit.lua" -- "$primary"

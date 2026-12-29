@@ -41,6 +41,7 @@ pub struct Bank {
     origin: Option<f64>,
     fraction: f64,
     watch: bool,
+    report_lead: bool,
     pub instances: Vec<u8>,
 }
 
@@ -58,8 +59,15 @@ impl Bank {
             origin: None,
             fraction: 0.,
             watch,
+            report_lead: false,
             instances: vec![0; count as usize * SCHOOL_STRIDE],
         }))
+    }
+
+    pub fn start_at(&mut self, air_time: f64, report_lead: bool) {
+        debug_assert!(!self.watch && self.flock.tick() == 0);
+        self.origin = Some(air_time);
+        self.report_lead = report_lead;
     }
 
     /// A seek moves the inlet clock. Leave the birds on their present course.
@@ -105,12 +113,19 @@ impl Bank {
             needed
         };
         *origin += (needed - steps) as f64 / hz;
-        for _ in 0..steps {
+        let report = std::mem::take(&mut self.report_lead);
+        for step in 0..steps {
+            if report && step % 30 == 0 {
+                eprintln!("lead={step} total={steps}");
+            }
             let sample = *origin + self.flock.tick() as f64 / hz;
             self.flock.step(wind(sample)?);
             for (id, roll) in self.rolls.iter_mut().enumerate() {
                 roll.step(&self.flock.previous()[id], &self.flock.birds()[id]);
             }
+        }
+        if report && steps > 0 {
+            eprintln!("lead={steps} total={steps}");
         }
         Ok(())
     }
@@ -560,3 +575,5 @@ mod tests {
         }
     }
 }
+
+pub mod pause;

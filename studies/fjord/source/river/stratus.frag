@@ -1,9 +1,10 @@
 #include "alpine.glsl"
 uniform sampler3D uWeather;
 out vec4 result;
+const vec3 weatherScale = vec3(.000213, .000174, .000427);
 
 vec3 drift(vec3 v) {
-    return v * vec3(.000213, .000174, .000427) + vec3(uThermal.xy, uAnvil.z);
+    return v * weatherScale + vec3(uThermal.xy, uAnvil.z);
 }
 
 float billow(vec3 p, float z) {
@@ -34,7 +35,7 @@ float liquid(vec3 p, float z, out float curlLight) {
     return bulk * smoothstep(-23., 43., d + dot(noise, vec2(26., 13.)) + dot(curl, vec2(11., 4.)));
 }
 float sunlit(vec3 p, vec3 beam, float z) {
-    vec3 d = beam * vec3(.000213, .000174, .000427);
+    vec3 d = beam * weatherScale;
     float a = wick(p + d * 28., z + beam.z * 28.);
     float b = wick(p + d * 93., z + beam.z * 93.);
     float c = wick(p + d * 282., z + beam.z * 282.);
@@ -43,7 +44,24 @@ float sunlit(vec3 p, vec3 beam, float z) {
     return exp(-load);
 }
 
+// The soundings include the lake as well as its far bank. Keep the
+// cloud in front of that surface and the two closer layers of rock.
+float coastalDepth(vec2 p) {
+    float lod = log2(max(1., 2160. * uWorld.w / uPixels.y));
+    vec3 shore = textureLod(uShelter, coast(p), lod).rgb;
+    float depth = mix(10420., min(depthAt(shore.b), 10420.), shore.r);
+    depth = mix(depth, min(depth, spurDepth(p) - uTravel.y), lowerRidges(p, .0, lod).a);
+    depth = mix(depth, min(depth, capeDepth - uTravel.y), headland(p, .0, lod).a);
+    return max(1., depth);
+}
+
 void main() {
+    // The same fade covers arrival and departure. The veil reaches zero
+    // before we skip the volume so no cloud vanishes in a single frame.
+    if (uThermal.z <= .0001 && uSummit.w <= .05) {
+        result = vec4(0.);
+        return;
+    }
     vec2 uv = gl_FragCoord.xy / uPixels;
     vec2 screen = uWorld.xy + (uv - .5) * uWorld.zw * vec2(1., -1.);
     float depth = valleyDepth(textureLod(uPeaks, uv, 0.).a);
@@ -52,12 +70,14 @@ void main() {
     float top = uMountain.x + 164.;
     // Fade the mountain's depth with its image. Otherwise the last
     // spur still cuts a hole in the cloud after the coast returns.
-    float cap = 1. / mix(1. / 10420., 1. / clamp(depth, 1., 10420.), uThermal.z);
+    float shore = uThermal.z < 1. ? coastalDepth(screen) : 10420.;
+    float cap = 1. / mix(1. / shore, 1. / clamp(depth, 1., 10420.), uThermal.z);
     float vertical = abs(ray.z) < .00001 ? .00001 : ray.z;
     float a = (top - start.z) / vertical;
     float b = (uThermal.w - 41. - start.z) / vertical;
     float near = max(.0, min(a, b));
-    float far = min(cap, max(a, b));
+    const float reach = 6810.;
+    float far = min(min(cap, max(a, b)), near + reach);
     if (far <= near) {
         result = vec4(.0);
         return;
@@ -82,23 +102,28 @@ void main() {
     // inlet. Keep the deep cap overhead and the thick rain curtains.
     float fringeAir = (1. - uThermal.z) * (1. - .61 * rain);
     float lengthRay = length(ray);
-    float span = min(6810., 419. / max(.02, abs(vertical)));
-    vec2 pixel = gl_FragCoord.xy;
-    vec2 index = mod(floor(pixel), 2.);
+    // March through planes that move with the weather. Starting a new
+    // set of steps at each ray's entry height draws stripes across the
+    // ridge. A whole number of planes per repeat keeps the wind seamless.
+    const float planes = 160.;
+    const float spacing = 1. / (weatherScale.y * planes);
+    const int layers = 2 + int(reach / spacing);
+    float offset = fract(drift(start).y * planes);
+    float first = floor(near / spacing + offset) - offset;
+    // The four neighbours combined in highCountry cover the entire
+    // interval between planes, even on the first and last partial steps.
+    vec2 index = mod(floor(gl_FragCoord.xy), 2.);
     float layer = 2. * mod(index.x + index.y, 2.) + index.y;
-    float jitter = .25 * (layer + rand(pixel));
+    float phase = .25 * (layer + .5);
     float remaining = 1.;
     vec3 colour = vec3(0.);
     float centre = 0.;
-    const int layers = 72;
     for (int i = 0; i < layers; i++) {
-        float inv = 1. / float(layers);
-        float q = float(i) * inv;
-        float begin = near + q * (.067 + .933 * q) * span;
+        float plane = (first + float(i)) * spacing;
+        float begin = max(near, plane);
         if (begin >= far) break;
-        float stepSize = min(far - begin, (.067 + .933 * (2. * q + inv)) * span * inv);
-        float seed = fract(jitter + float(i) * .618033989);
-        float y = begin + stepSize * mix(.197, .803, seed);
+        float stepSize = min(far, plane + spacing) - begin;
+        float y = begin + stepSize * phase;
         vec3 world = start + ray * y;
         vec3 p = drift(world);
         vec2 lower = textureLod(uWeather, p * 2. + vec3(.16, .44, .0), .0).rg - .5;
@@ -162,5 +187,8 @@ void main() {
         float diffuse = .58 + .34 * opening + .21 * glare;
         colour += turn * overcast * diffuse * vec3(.090, .125, .155);
     }
-    result = vec4(shoulder(colour), 1. - remaining);
+    // Fade premultiplied light and opacity together. Keep the complete
+    // layer wherever the mountain still contributes depth.
+    float veil = max(smoothstep(.05, .11, uSummit.w), smoothstep(.0001, .01, uThermal.z));
+    result = vec4(shoulder(colour), 1. - remaining) * veil;
 }

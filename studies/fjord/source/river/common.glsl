@@ -10,6 +10,9 @@ uniform vec2 uFocus;
 uniform vec4 uLight;
 uniform vec4 uMoon;
 uniform vec4 uOrbit;
+uniform vec4 uLunarLight;
+uniform vec4 uPole;
+uniform vec4 uSolarDisc;
 uniform vec4 uAir;
 uniform vec4 uGustFront;
 uniform vec4 uVeil;
@@ -264,10 +267,10 @@ uniform sampler2D uGust;
 uniform vec4 uLightSwell;
 uniform vec4 uShortSwell;
 vec2 surface(vec2 xy, float footprint) {
-    float lod = max(0., log2(max(1., footprint * 1.1)));
-    vec3 a = textureLod(uGust, xy / 48. + uLightSwell.xy, lod).rgb - .5;
-    vec3 b = textureLod(uGust, xy / 24. + uLightSwell.zw, lod + .85).rgb - .5;
-    vec3 c = textureLod(uGust, xy / 9. + uShortSwell.xy, lod + 1.94).rgb - .5;
+    float lod = log2(max(1., footprint * 16.));
+    vec3 a = textureLod(uGust, xy / 48. + 4. * uLightSwell.xy, lod).rgb - .5;
+    vec3 b = textureLod(uGust, xy / 24. + 5. * uLightSwell.zw, lod + .85).rgb - .5;
+    vec3 c = textureLod(uGust, xy / 9. + 4. * uShortSwell.xy, lod + 1.94).rgb - .5;
     return vec2(.37 * a.y + .41 * b.x - .26 * c.y, 1.07 * a.x + .84 * b.y + .61 * c.z) * .091;
 }
 
@@ -279,13 +282,19 @@ vec2 reefAt(vec2 p) {
 float relief(vec3 data) {
     return dot(data.rg, vec2(256., 1.) * 255. / 24576.) - .1875;
 }
-vec3 tideAt(vec2 m) {
+vec3 tideAt(vec2 m, vec3 span) {
     const vec3 x = vec3(.878, -1.79, .596);
     const vec3 y = vec3(3.121, 2.43, 8.871);
     vec3 wave = m.x * x + m.y * y + uShallows.y * vec3(106., 82., 144.);
     vec3 energy = vec3(.0063, .0047, .00152) * (.617 + .916 * uAir.w);
+    vec3 step = x * span.x + y * span.y;
+    vec3 side = x * span.z;
+    energy *= exp(-.17 * (step * step + side * side));
     vec3 d = energy * cos(wave);
     return vec3(-dot(x, d), -dot(y, d), dot(energy, sin(wave)));
+}
+vec3 tideAt(vec2 m) {
+    return tideAt(m, vec3(.0));
 }
 float waterline(vec2 m) {
     return uShallows.w + tideAt(m).z;

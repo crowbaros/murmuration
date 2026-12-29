@@ -50,6 +50,7 @@ def assemble():
     shaders["header"] = (HERE / "common.glsl").read_text()
     modules = []
     for k in [
+        "calendar",
         "weather",
         "framing",
         "inspection",

@@ -4,6 +4,7 @@ import json
 import os
 import re
 import select
+import signal
 import subprocess
 import tempfile
 import time
@@ -75,6 +76,19 @@ def desktop(runtime, log_dir):
             stop(sway)
 
 
+@contextmanager
+def keyboard_desktop(runtime, log_dir):
+    # Headless Sway otherwise loses its only keyboard between wtype calls.
+    # A busy client can miss a whole press before it even binds the seat.
+    with desktop(runtime, log_dir) as env:
+        keyboard = subprocess.Popen(["wtype", "-s", "600000"], env=env)
+        try:
+            yield env
+            assert keyboard.poll() is None, "the test keyboard disconnected"
+        finally:
+            stop(keyboard)
+
+
 def idle_sessions(binary, pack, dest, env, sway, visible, press):
     args = [binary, "watch", "--desktop-v1", "--pack", pack, "--stats"]
     state = Path(env["XDG_RUNTIME_DIR"]) / "weather"
@@ -130,13 +144,18 @@ def idle_sessions(binary, pack, dest, env, sway, visible, press):
     assert "content=" not in reports()
 
     assert not state.exists(), "invalid start wrote a checkpoint"
-    with session("startup") as (player, reports):
-        player.stdin.write(balanced)
-        wait(lambda: "decoded_ms=" in reports(), "pack not ready")
-        player.stdin.close()
-    assert "outputs=" not in reports() and "frame=" not in reports()
+    for label in ("startup", "startup-byte"):
+        with session(label) as (player, reports):
+            player.stdin.write(balanced)
+            wait(lambda: "decoded_ms=" in reports(), "pack not ready")
+            if label == "startup":
+                player.stdin.close()
+            else:
+                player.stdin.write(b"?")
+        assert "prepared pipelines=" not in reports(), "finished a cancelled load"
+        assert "outputs=" not in reports() and "frame=" not in reports()
+        assert not state.exists(), "cancelled startup wrote a checkpoint"
 
-    assert not state.exists(), "cancelled startup wrote a checkpoint"
     steps = 0
     for action in ("stop", "eof", "unexpected", "key"):
         with session(action) as (player, reports):
@@ -177,6 +196,24 @@ def idle_sessions(binary, pack, dest, env, sway, visible, press):
         "desktop v1 startup, cancellation, blanked stop and dismissal passed",
         flush=True,
     )
+
+
+def check_diagnostics(path, frames):
+    """A deferred result belongs to exactly one submission, even during a pause."""
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    by_id = {row["submission"]: row for row in rows}
+    assert len(by_id) == len(rows)
+    assert float(by_id["1"]["callback_ms"]) == 0
+    assert all(float(row["callback_ms"]) >= 0 for row in rows)
+    assert by_id.keys() == {frame["submission"] for frame in frames}
+    for frame in frames:
+        row = by_id[frame["submission"]]
+        assert row["world_s"] == frame["world_s"]
+        assert row["detail"] == frame["detail"]
+        assert row["gpu_ms"] == "nan" or float(row["gpu_ms"]) >= 0
+        if row["views"] == "0":
+            assert row["paths"] == row["draws"] == "0" and row["gpu_ms"] == "nan"
 
 
 def exercise(binary, pack, dest, env, desktop_only=False):
@@ -232,9 +269,12 @@ def exercise(binary, pack, dest, env, desktop_only=False):
 
     path = dest / "held.log"
     held = dest / "held.csv"
+    held_trace = dest / "held-phases.csv"
     with path.open("w") as log:
         player = subprocess.Popen(
-            [*common, "--span", "--paused", "--timings", held], env=env, stderr=log
+            [*common, "--span", "--paused", "--timings", held, "--diagnostics", held_trace],
+            env=env,
+            stderr=log,
         )
         try:
             wait(
@@ -260,6 +300,7 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             stop(player)
     with held.open() as stamps:
         pictures = list(csv.DictReader(stamps))
+    check_diagnostics(held_trace, pictures)
     assert len({row["world_s"] for row in pictures}) == 1
     for panel in ("0", "1"):
         order = [int(r["frame"]) for r in pictures if r["panel"] == panel]
@@ -269,10 +310,14 @@ def exercise(binary, pack, dest, env, desktop_only=False):
     print("paused picture follows output position without advancing", flush=True)
 
     path = dest / "span.log"
+    trace = dest / "span-phases.csv"
     with path.open("w") as log:
         launched = time.monotonic()
         player = subprocess.Popen(
-            [*common, "--span", "--adaptive", "--fps", "120", "--timings", times],
+            [
+                *common, "--span", "--adaptive", "--fps", "120",
+                "--timings", times, "--diagnostics", trace,
+            ],
             env=env,
             stderr=log,
         )
@@ -287,12 +332,6 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             )
             spans = re.findall(r"wall=(\d+x\d+)", reports())
             assert set(spans) == {"3840x1350"}, ("opening composition changed", spans)
-            with times.open() as stamps:
-                sizes = {
-                    (r["panel"], r["width"], r["height"])
-                    for r in csv.DictReader(stamps)
-                }
-            assert sizes == {("0", "1920", "1080"), ("1", "1440", "900")}, sizes
             sway("output HEADLESS-2 power off")
             time.sleep(0.6)
             one_start = time.monotonic()
@@ -335,7 +374,15 @@ def exercise(binary, pack, dest, env, desktop_only=False):
                 lambda t: "panel=0 frame=" in t and "panel=1 frame=" in t,
             )
             sway('[app_id="murmuration"] focus')
-            press("space")
+            # Deliver the key entirely during a stall, as can happen while
+            # the driver restores both outputs. Only stop our own player.
+            player.send_signal(signal.SIGSTOP)
+            try:
+                status = os.waitpid(player.pid, os.WUNTRACED)[1]
+                assert os.WIFSTOPPED(status)
+                press("space")
+            finally:
+                player.send_signal(signal.SIGCONT)
             wait(lambda: "paused=true" in reports(), "pause")
             time.sleep(0.4)
             freeze_start = time.monotonic()
@@ -354,6 +401,7 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             )
             with times.open() as stamps:
                 rows = list(csv.DictReader(stamps))
+            check_diagnostics(trace, rows)
             primary = [int(row["frame"]) for row in rows if row["panel"] == "0"]
             assert primary == list(range(1, len(primary) + 1)), (
                 "recreated the surviving window during hotplug",
@@ -369,11 +417,16 @@ def exercise(binary, pack, dest, env, desktop_only=False):
             assert all(a < b for a, b in pairwise(flight)), (
                 "repeated or reversed the flight during hotplug"
             )
+            # The frame 60 diagnostic can arrive before the timing buffer
+            # flushes. Read the opening sizes from the completed recording.
             opening = {}
+            sizes = set()
             for row in rows:
                 if launched + float(row["elapsed_ms"]) / 1000 >= one_start:
                     break
+                sizes.add((row["panel"], row["width"], row["height"]))
                 opening.setdefault(row["submission"], []).append(row["panel"])
+            assert sizes == {("0", "1920", "1080"), ("1", "1440", "900")}, sizes
             shared = [panels for panels in opening.values() if len(panels) == 2]
             assert shared and all(panels == ["1", "0"] for panels in shared), (
                 "the 75 Hz window should present first in a shared submission"
@@ -451,7 +504,10 @@ if __name__ == "__main__":
     cli.add_argument("--desktop-v1-only", action="store_true")
     args = cli.parse_args()
     args.logs.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as d, desktop(Path(d), args.logs) as environment:
+    with (
+        tempfile.TemporaryDirectory() as d,
+        keyboard_desktop(Path(d), args.logs) as environment,
+    ):
         exercise(
             args.binary.resolve(),
             args.pack.resolve(),

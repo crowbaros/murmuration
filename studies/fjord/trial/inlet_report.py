@@ -11,9 +11,10 @@ from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
+from discharge import battery_row
 from report import cadence, distribution, live_sensors, rows
-from separation import separation, window_tracks
-from windows import measured_panels, presentation, presented_frames
+from separation import separation, window_tracks, world_pacing
+from windows import measured_panels, presentation
 
 QUANTILES = ("median", "p95", "p99", "maximum")
 TABLES = ("windows.csv", "feedback.csv", "process.csv")
@@ -77,7 +78,7 @@ def process_usage(path, warmup, duration):
             or not math.isfinite(cpu)
             or cpu < 0
             or peak <= 0
-            or (i and (cpu < usage[i - 1] or peak < peaks[i - 1]))
+            or (i and cpu < usage[i - 1])
         ):
             raise ValueError("Invalid process readings")
     seconds = times[-1] - times[warmup]
@@ -85,6 +86,8 @@ def process_usage(path, warmup, duration):
     result = {
         "cpu_seconds": round(cpu, 3),
         "average_cores": round(cpu / seconds, 4),
+        # Linux VmHWM is approximate. A lower reading later in the
+        # same process does not invalidate the earlier high-water mark.
         "peak_mib": round(max(peaks) / 1024, 3),
     }
     # Older visits and machines without PSI have just the process counters.
@@ -160,26 +163,28 @@ def costs(folder, meta):
     return result
 
 
-def motion(window, feedback, hz):
+def motion(track, hz):
     """How far the inlet clock advances between two presented pictures."""
+    pace = world_pacing(track, hz)
     steps, errors = [], []
-    for a, b in pairwise(presented_frames(window, feedback)):
-        before, start, _, _ = a
-        after, end, _, _ = b
-        step = 1000 * (float(after["world_s"]) - float(before["world_s"]))
-        steps.append((int(after["frame"]), step))
+    for i, ((start, before), (end, after)) in enumerate(pairwise(track), 1):
+        step = 1000 * (after - before)
+        steps.append((i, step))
         errors.append(abs(step - (end - start) / 1e6))
     travel = cadence(steps, hz)
     error = distribution(errors)
     return {
         "intervals": travel["intervals"],
+        **pace,
         **{"step_" + k + "_ms": travel["interval_ms"][k] for k in QUANTILES},
         "within_125_pct": round(travel["within_125_pct"], 4),
         **{"error_" + k + "_ms": error[k] for k in QUANTILES},
     }
 
 
-def panels(folder, meta, hitches, movements, gaps):
+def panels(
+    folder, meta, hitches, movements, gaps, *, gap_ms=None, timelines=None, between=None
+):
     flight = meta["flight"]
     cap = int(flight[flight.index("--fps") + 1])
     modes = meta["modes"]
@@ -190,12 +195,15 @@ def panels(folder, meta, hitches, movements, gaps):
         meta["seconds"],
         folder / "feedback.csv",
     )
-    if len(modes) > 1:
+    tracks = window_tracks(measured, feedback)
+    if timelines is not None:
+        timelines.extend(tracks)
+    if len(modes) > 1 or between is not None:
         gaps.append(
             {
                 "visit": folder.name,
-                "panels": len(modes),
-                **separation(*window_tracks(measured, feedback)),
+                "panels": 2 if between is not None else len(modes),
+                **separation(*tracks, threshold_ms=gap_ms, between=between),
             }
         )
     for index, (mode, window) in enumerate(zip(modes, measured, strict=True)):
@@ -206,7 +214,7 @@ def panels(folder, meta, hitches, movements, gaps):
             {
                 "visit": folder.name,
                 "panel": index,
-                **motion(window, feedback, min(hz, cap)),
+                **motion(tracks[index], min(hz, cap)),
             }
         )
         for late in data["hitches"]:
@@ -281,7 +289,7 @@ def table(path, records, fields=None):
         writer.writerows(records)
 
 
-def report(output, visits, archive=False):
+def report(output, visits, archive=False, *, timing_only=False):
     visits = sorted(visits, key=lambda f: f.name)
     if len({f.name for f in visits}) != len(visits) or not all(
         re.fullmatch("[a-z0-9][a-z0-9-]*", f.name) for f in visits
@@ -292,13 +300,21 @@ def report(output, visits, archive=False):
         raise ValueError("Expected a matched build and pack")
     hitches, movements, gaps = [], [], []
     live = [row for f, m in inputs for row in panels(f, m, hitches, movements, gaps)]
-    resources = [costs(f, m) for f, m in inputs]
+    resources = [] if timing_only else [costs(f, m) for f, m in inputs]
+    batteries = [
+        battery_row(f.name, m)
+        for f, m in inputs
+        if not timing_only and "discharge" in m and "unavailable" not in m["discharge"]
+    ]
     output.mkdir(parents=True)
     table(output / "live.csv", live)
     table(output / "motion.csv", movements)
     if gaps:
         table(output / "separation.csv", gaps)
-    table(output / "resources.csv", resources)
+    if resources:
+        table(output / "resources.csv", resources)
+    if batteries:
+        table(output / "battery.csv", batteries)
     table(
         output / "hitches.csv",
         hitches,
@@ -315,5 +331,10 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("visits", type=Path, nargs="+")
     cli.add_argument("--archive", action="store_true")
+    cli.add_argument(
+        "--timing-only",
+        action="store_true",
+        help="omit all resource estimates when process or board readings are incomplete",
+    )
     args = cli.parse_args()
-    report(args.output, args.visits, args.archive)
+    report(args.output, args.visits, args.archive, timing_only=args.timing_only)

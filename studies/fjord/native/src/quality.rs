@@ -15,6 +15,13 @@ pub enum Detail {
 }
 
 impl Detail {
+    pub fn samples(self, requested: u32) -> u32 {
+        match self {
+            Self::Low => 1,
+            Self::Full | Self::Medium => requested,
+        }
+    }
+
     pub fn apply(self, scene: &mut Scene) {
         let scale = |size: &mut serde_json::Value, n: u64, d: u64| {
             for i in 0..2 {
@@ -31,7 +38,9 @@ impl Detail {
             Self::Low => {
                 scene.cloud_step = 2;
                 scale(&mut scene.common["uMirrorPixels"], 1, 2);
-                scale(&mut scene.common["uBuffer"], 4, 5);
+                let buffer = &mut scene.common["uBuffer"];
+                scene.unscaled_buffer = Some([0, 1].map(|i| buffer[i].as_u64().unwrap() as u32));
+                scale(buffer, 4, 5);
             }
         }
     }
@@ -114,10 +123,16 @@ impl Load {
 }
 
 struct Reading {
+    submission: u64,
     timer: Timer,
     cpu_ms: f64,
     budget_ms: f64,
     valid: bool,
+}
+
+pub struct GpuSample {
+    pub submission: u64,
+    pub gpu_ms: Option<f64>,
 }
 
 pub struct Monitor {
@@ -125,6 +140,7 @@ pub struct Monitor {
     sender: mpsc::Sender<Reading>,
     receiver: mpsc::Receiver<Reading>,
     load: Load,
+    in_flight: usize,
 }
 
 impl Monitor {
@@ -136,6 +152,7 @@ impl Monitor {
             sender,
             receiver,
             load: Load::default(),
+            in_flight: 0,
         }
     }
 
@@ -143,44 +160,83 @@ impl Monitor {
         self.load.limit(fastest)
     }
 
-    pub fn begin(&mut self, renderer: &Renderer, detail: &mut Detail) -> Result<Option<Timer>> {
-        renderer.device.poll(wgpu::PollType::Poll)?;
+    fn drain(&mut self, detail: &mut Detail, adapt: bool) -> Result<Vec<GpuSample>> {
+        let mut samples = Vec::new();
         while let Ok(reading) = self.receiver.try_recv() {
             let gpu_ms = if reading.valid {
-                reading.timer.mapped_ms()?
+                Some(reading.timer.mapped_ms()?)
             } else {
-                0.
+                None
             };
-            self.load
-                .observe(detail, reading.cpu_ms.max(gpu_ms), reading.budget_ms);
+            if adapt {
+                self.load.observe(
+                    detail,
+                    reading.cpu_ms.max(gpu_ms.unwrap_or_default()),
+                    reading.budget_ms,
+                );
+            }
+            samples.push(GpuSample {
+                submission: reading.submission,
+                gpu_ms,
+            });
             self.free.push(reading.timer);
+            self.in_flight -= 1;
         }
-        Ok(self.free.pop())
+        Ok(samples)
+    }
+
+    pub fn begin(
+        &mut self,
+        renderer: &Renderer,
+        detail: &mut Detail,
+        adapt: bool,
+    ) -> Result<(Option<Timer>, Vec<GpuSample>)> {
+        renderer.device.poll(wgpu::PollType::Poll)?;
+        let samples = self.drain(detail, adapt)?;
+        Ok((self.free.pop(), samples))
     }
 
     pub fn submitted(
         &mut self,
         timer: Option<Timer>,
+        submission: u64,
         detail: &mut Detail,
         cpu_ms: f64,
         budget_ms: f64,
+        adapt: bool,
     ) {
         if let Some(timer) = timer {
+            self.in_flight += 1;
             let sender = self.sender.clone();
             let buffer = timer.result.clone();
             buffer
                 .slice(..)
                 .map_async(wgpu::MapMode::Read, move |result| {
                     let _ = sender.send(Reading {
+                        submission,
                         timer,
                         cpu_ms,
                         budget_ms,
                         valid: result.is_ok(),
                     });
                 });
-        } else {
+        } else if adapt {
             self.load.observe(detail, cpu_ms, budget_ms);
         }
+    }
+
+    pub fn finish(
+        &mut self,
+        renderer: &Renderer,
+        detail: &mut Detail,
+        adapt: bool,
+    ) -> Result<Vec<GpuSample>> {
+        let mut samples = Vec::new();
+        while self.in_flight > 0 {
+            renderer.device.poll(wgpu::PollType::wait_indefinitely())?;
+            samples.extend(self.drain(detail, adapt)?);
+        }
+        Ok(samples)
     }
 }
 
@@ -275,6 +331,41 @@ mod tests {
     }
 
     #[test]
+    fn lowering_detail_never_enlarges_the_high_cloud() {
+        use crate::frame::Plan;
+        let cloud = |detail: Detail, [w, h]: [u32; 2]| {
+            let mut scene: Scene = serde_json::from_value(json!({
+                "common": {
+                    "uPixels": [w, h], "uFilm": [0, 0, w, h], "uBuffer": [w, h],
+                    "uMirrorPixels": [w, h], "uSummit": [0, 0, 0, 1],
+                    "uThermal": [0, 0, 1, 112]
+                },
+                "cast": [], "flocks": [], "framed": false
+            }))
+            .unwrap();
+            detail.apply(&mut scene);
+            let plan = Plan::new(&scene, &[], 4, 16384).unwrap();
+            let size = |name| plan.passes.iter().find(|p| p.name == name).unwrap().size;
+            assert_eq!(size("uPeaks"), plan.buffer);
+            assert_eq!(size("uFlock"), plan.buffer);
+            size("uShelf")
+        };
+
+        for (film, full, low) in [
+            ([1920, 1200], [960, 600], [960, 600]),
+            ([3840, 2160], [1280, 720], [1280, 720]),
+            ([11520, 2160], [3840, 720], [3840, 720]),
+            ([1920, 1080], [1920, 1080], [1536, 864]),
+            ([2560, 1440], [1280, 720], [1024, 576]),
+            ([2049, 1152], [1025, 576], [1025, 576]),
+        ] {
+            assert_eq!(cloud(Detail::Full, film), full);
+            assert_eq!(cloud(Detail::Medium, film), full);
+            assert_eq!(cloud(Detail::Low, film), low, "{film:?}");
+        }
+    }
+
+    #[test]
     fn quality_preserves_output_and_population() {
         let mut scene: Scene = serde_json::from_value(json!({
             "common":{"uPixels":[3840,2160],"uBuffer":[3840,2160],"uMirrorPixels":[1501,801]},
@@ -288,5 +379,13 @@ mod tests {
         assert_eq!(scene.flocks[0]["number"], 37000);
         assert_eq!(scene.flocks[0]["uFlockView"], json!([25000, 0.17, 1.77, 1]));
         assert!(scene.framed);
+    }
+
+    #[test]
+    fn low_detail_drops_multisampling_before_the_cadence_fallback() {
+        assert_eq!(Detail::Full.samples(4), 4);
+        assert_eq!(Detail::Medium.samples(4), 4);
+        assert_eq!(Detail::Low.samples(4), 1);
+        assert_eq!(Detail::Low.samples(1), 1);
     }
 }

@@ -1,0 +1,129 @@
+build,visit,screen,section,intervals,late,within_pct,hitches,longest_ms,end_s
+original,scheduled1,left,00:57 Passage,1799,4,99.7777,0,22.82,56.622
+original,scheduled1,left,04:03 Feather,1800,4,99.7778,0,21.67,257.872
+original,scheduled1,left,Between,14386,17,99.8818,0,27.72,265.839
+original,scheduled1,right,00:57 Passage,1800,9,99.5000,0,24.04,42.555
+original,scheduled1,right,04:03 Feather,1800,4,99.7778,0,21.95,257.872
+original,scheduled1,right,Between,14399,59,99.5902,0,28.43,296.072
+current,scheduled1,left,00:57 Passage,1800,0,100.0000,0,20.31,61.660
+current,scheduled1,left,04:03 Feather,1799,5,99.7221,0,22.35,234.077
+current,scheduled1,left,Between,14245,274,98.0765,11,38.16,159.756
+current,scheduled1,right,00:57 Passage,1800,0,100.0000,0,20.43,42.477
+current,scheduled1,right,04:03 Feather,1800,7,99.6111,0,21.94,231.161
+current,scheduled1,right,Between,14277,292,97.9548,1,34.76,155.660
+current,off1,left,00:57 Passage,1793,6,99.6654,0,23.12,65.127
+current,off1,left,04:03 Feather,1795,3,99.8329,0,24.34,240.528
+current,off1,left,Between,14213,305,97.8541,1,35.66,159.885
+current,off1,right,00:57 Passage,1800,4,99.7778,0,22.61,61.127
+current,off1,right,04:03 Feather,1800,15,99.1667,0,23.43,240.528
+current,off1,right,Between,14247,325,97.7188,0,29.53,76.827
+original,off1,left,00:57 Passage,1796,4,99.7773,0,25.42,53.829
+original,off1,left,04:03 Feather,1793,0,100.0000,0,20.78,235.213
+original,off1,left,Between,14352,34,99.7631,0,32.44,19.486
+original,off1,right,00:57 Passage,1800,6,99.6667,0,25.72,53.829
+original,off1,right,04:03 Feather,1800,15,99.1667,0,23.48,237.779
+original,off1,right,Between,14394,55,99.6179,0,29.88,8.401
+original,off2,left,00:57 Passage,1797,3,99.8331,0,22.72,53.525
+original,off2,left,04:03 Feather,1787,18,98.9927,0,28.18,234.970
+original,off2,left,Between,14367,36,99.7494,0,28.24,74.032
+original,off2,right,00:57 Passage,1800,2,99.8889,0,21.93,42.459
+original,off2,right,04:03 Feather,1799,28,98.4436,0,24.04,234.809
+original,off2,right,Between,14398,77,99.4652,0,27.11,90.475
+current,off2,left,00:57 Passage,1796,4,99.7773,0,23.88,44.210
+current,off2,left,04:03 Feather,1794,8,99.5541,0,24.18,247.931
+current,off2,left,Between,14139,443,96.8668,2,37.24,170.015
+current,off2,right,00:57 Passage,1800,10,99.4444,0,23.01,44.210
+current,off2,right,04:03 Feather,1800,6,99.6667,0,23.05,228.043
+current,off2,right,Between,14192,447,96.8503,1,33.38,169.668
+current,scheduled2,left,00:57 Passage,1797,5,99.7218,0,24.33,63.910
+current,scheduled2,left,04:03 Feather,1786,20,98.8802,0,29.22,246.909
+current,scheduled2,left,Between,14199,326,97.7041,7,38.19,158.910
+current,scheduled2,right,00:57 Passage,1800,10,99.4444,0,23.06,63.910
+current,scheduled2,right,04:03 Feather,1800,26,98.5556,0,28.29,246.909
+current,scheduled2,right,Between,14235,368,97.4148,0,29.14,155.827
+original,scheduled2,left,00:57 Passage,1794,4,99.7770,0,27.49,51.434
+original,scheduled2,left,04:03 Feather,1799,3,99.8332,0,22.06,230.380
+original,scheduled2,left,Between,14380,14,99.9026,0,24.42,183.347
+original,scheduled2,right,00:57 Passage,1800,3,99.8333,0,22.46,51.197
+original,scheduled2,right,04:03 Feather,1800,4,99.7778,0,23.30,230.380
+original,scheduled2,right,Between,14399,22,99.8472,0,23.83,221.114
+original,scheduled3,left,00:57 Passage,1796,1,99.9443,0,24.33,43.475
+original,scheduled3,left,04:03 Feather,1797,1,99.9444,0,21.25,235.142
+original,scheduled3,left,Between,14388,14,99.9027,0,25.50,22.375
+original,scheduled3,right,00:57 Passage,1800,6,99.6667,0,23.31,43.475
+original,scheduled3,right,04:03 Feather,1800,2,99.8889,0,21.78,256.925
+original,scheduled3,right,Between,14398,27,99.8125,0,25.48,168.825
+current,scheduled3,left,00:57 Passage,1794,10,99.4426,0,30.56,63.776
+current,scheduled3,left,04:03 Feather,1799,1,99.9444,0,22.60,256.065
+current,scheduled3,left,Between,14236,266,98.1315,2,38.34,165.211
+current,scheduled3,right,00:57 Passage,1799,7,99.6109,0,29.44,63.748
+current,scheduled3,right,04:03 Feather,1800,2,99.8889,0,22.93,256.065
+current,scheduled3,right,Between,14256,276,98.0640,0,29.54,165.719
+current,off3,left,00:57 Passage,1796,0,100.0000,0,20.52,57.348
+current,off3,left,04:03 Feather,1798,3,99.8331,0,23.37,251.948
+current,off3,left,Between,14229,282,98.0181,0,27.55,162.073
+current,off3,right,00:57 Passage,1800,2,99.8889,0,23.86,54.862
+current,off3,right,04:03 Feather,1800,3,99.8333,0,21.82,251.779
+current,off3,right,Between,14251,294,97.9370,0,27.56,162.068
+original,off3,left,00:57 Passage,1798,0,100.0000,0,20.71,60.859
+original,off3,left,04:03 Feather,1798,1,99.9444,0,24.61,229.492
+original,off3,left,Between,14385,14,99.9027,0,24.84,8.476
+original,off3,right,00:57 Passage,1800,0,100.0000,0,20.70,60.859
+original,off3,right,04:03 Feather,1800,1,99.9444,0,24.71,229.492
+original,off3,right,Between,14399,20,99.8611,0,27.12,8.476
+original,off4,left,00:57 Passage,1798,2,99.8888,0,21.64,50.151
+original,off4,left,04:03 Feather,1798,2,99.8888,0,23.69,249.151
+original,off4,left,07:37 Stillness,1797,1,99.9444,0,27.21,446.057
+original,off4,left,11:22 Great Crow,1796,5,99.7216,0,28.21,691.681
+original,off4,left,13:36 Last Bird,1796,3,99.8330,0,24.56,813.134
+original,off4,left,19:14 Inversion,1795,4,99.7772,0,25.13,1155.136
+original,off4,left,Between,61078,116,99.8101,2,44.99,1065.367
+original,off4,right,00:57 Passage,1800,2,99.8889,0,21.93,51.151
+original,off4,right,04:03 Feather,1800,12,99.3333,0,23.41,249.151
+original,off4,right,07:37 Stillness,1800,3,99.8333,0,21.25,446.051
+original,off4,right,11:22 Great Crow,1799,6,99.6665,0,23.43,691.686
+original,off4,right,13:36 Last Bird,1800,4,99.7778,0,22.79,813.134
+original,off4,right,19:14 Inversion,1800,10,99.4444,0,24.78,1155.034
+original,off4,right,Between,61187,206,99.6633,2,45.95,1065.367
+current,off4,left,00:57 Passage,1797,3,99.8331,0,21.25,61.390
+current,off4,left,04:03 Feather,1793,6,99.6654,0,27.77,254.081
+current,off4,left,07:37 Stillness,1730,94,94.5665,2,35.34,449.407
+current,off4,left,11:22 Great Crow,1798,2,99.8888,0,22.21,677.007
+current,off4,left,13:36 Last Bird,1792,6,99.6652,0,21.83,814.457
+current,off4,left,19:14 Inversion,1621,221,86.3664,20,112.99,1141.789
+current,off4,left,Between,60240,1318,97.8121,50,86.22,986.297
+current,off4,right,00:57 Passage,1800,3,99.8333,0,22.53,61.390
+current,off4,right,04:03 Feather,1800,3,99.8333,0,24.22,253.974
+current,off4,right,07:37 Stillness,1771,110,93.7888,2,39.64,449.407
+current,off4,right,11:22 Great Crow,1800,4,99.7778,0,22.75,687.807
+current,off4,right,13:36 Last Bird,1800,6,99.6667,0,24.43,814.457
+current,off4,right,19:14 Inversion,1705,201,88.2111,22,88.38,1141.854
+current,off4,right,Between,60644,1429,97.6436,65,109.15,991.862
+current,scheduled4,left,00:57 Passage,1798,1,99.9444,0,24.05,51.544
+current,scheduled4,left,04:03 Feather,1627,237,85.4333,9,46.00,242.769
+current,scheduled4,left,07:37 Stillness,1778,28,98.4252,0,29.07,460.628
+current,scheduled4,left,11:22 Great Crow,1733,83,95.2106,10,46.47,672.893
+current,scheduled4,left,13:36 Last Bird,1797,3,99.8331,0,24.48,802.177
+current,scheduled4,left,19:14 Inversion,1794,5,99.7213,0,25.18,1149.494
+current,scheduled4,left,Between,59277,2508,95.7690,125,131.63,305.325
+current,scheduled4,right,00:57 Passage,1800,2,99.8889,0,22.64,51.511
+current,scheduled4,right,04:03 Feather,1718,225,86.9034,14,50.31,253.814
+current,scheduled4,right,07:37 Stillness,1795,28,98.4401,0,27.04,460.577
+current,scheduled4,right,11:22 Great Crow,1762,81,95.4030,14,51.23,670.544
+current,scheduled4,right,13:36 Last Bird,1800,5,99.7222,0,24.47,802.177
+current,scheduled4,right,19:14 Inversion,1800,10,99.4444,0,24.26,1142.894
+current,scheduled4,right,Between,60108,2634,95.6179,161,134.77,305.194
+original,scheduled4,left,00:57 Passage,1781,19,98.9332,1,49.05,53.726
+original,scheduled4,left,04:03 Feather,1797,3,99.8331,0,23.75,228.946
+original,scheduled4,left,07:37 Stillness,1775,28,98.4225,0,27.93,462.046
+original,scheduled4,left,11:22 Great Crow,1765,52,97.0538,3,96.17,674.829
+original,scheduled4,left,13:36 Last Bird,1800,6,99.6667,0,23.03,818.296
+original,scheduled4,left,19:14 Inversion,1799,3,99.8332,0,25.86,1139.329
+original,scheduled4,left,Between,59201,2373,95.9916,222,372.37,610.331
+original,scheduled4,right,00:57 Passage,1798,18,98.9989,1,47.20,53.762
+original,scheduled4,right,04:03 Feather,1800,8,99.5556,0,25.27,228.946
+original,scheduled4,right,07:37 Stillness,1800,41,97.7222,0,24.78,465.012
+original,scheduled4,right,11:22 Great Crow,1780,54,96.9663,3,92.06,674.829
+original,scheduled4,right,13:36 Last Bird,1800,5,99.7222,0,23.85,816.596
+original,scheduled4,right,19:14 Inversion,1800,10,99.4444,0,21.93,1145.062
+original,scheduled4,right,Between,59964,2347,96.0860,251,321.16,610.650

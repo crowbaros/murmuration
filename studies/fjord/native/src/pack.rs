@@ -11,6 +11,21 @@ use std::{
     thread,
 };
 
+/// A stop request can interrupt preparation before the first view exists.
+pub type LoadCheck<'a> = dyn Fn() -> Result<()> + Sync + 'a;
+
+fn read_in_chunks(mut source: impl Read, limit: usize, check: &LoadCheck<'_>) -> Result<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(limit);
+    while bytes.len() < limit {
+        check()?;
+        let count = (limit - bytes.len()).min(1024 * 1024);
+        if source.by_ref().take(count as u64).read_to_end(&mut bytes)? < count {
+            break;
+        }
+    }
+    Ok(bytes)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
@@ -21,13 +36,9 @@ struct Entry {
 }
 
 impl Entry {
-    fn unpack(&self, bytes: &[u8]) -> Result<(String, Vec<u8>)> {
+    fn unpack(&self, bytes: &[u8], check: &LoadCheck<'_>) -> Result<(String, Vec<u8>)> {
         let mut decoder = ZlibDecoder::new(bytes);
-        let mut data = Vec::with_capacity(self.size + 1);
-        decoder
-            .by_ref()
-            .take(self.size as u64 + 1)
-            .read_to_end(&mut data)?;
+        let data = read_in_chunks(&mut decoder, self.size + 1, check)?;
         ensure!(
             data.len() == self.size && decoder.total_in() as usize == self.packed,
             "invalid length for {}",
@@ -137,7 +148,10 @@ pub struct Pack {
 
 impl Pack {
     pub fn open(path: &Path) -> Result<Self> {
-        let mut bytes = vec![];
+        Self::open_cancellable(path, &|| Ok(()))
+    }
+
+    pub fn open_cancellable(path: &Path, check: &LoadCheck<'_>) -> Result<Self> {
         ensure!(
             std::fs::metadata(path)
                 .context("locating Fjord pack")?
@@ -146,12 +160,18 @@ impl Pack {
         );
         let file = File::open(path).context("opening Fjord pack")?;
         ensure!(file.metadata()?.is_file(), "expected a regular scene pack");
-        file.take(96 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+        let bytes = read_in_chunks(file, 96 * 1024 * 1024 + 1, check)?;
         ensure!(bytes.len() <= 96 * 1024 * 1024, "pack exceeds 96 MiB");
-        Self::decode(&bytes)
+        Self::decode_cancellable(&bytes, check)
     }
 
+    #[cfg(test)]
     fn decode(bytes: &[u8]) -> Result<Self> {
+        Self::decode_cancellable(bytes, &|| Ok(()))
+    }
+
+    fn decode_cancellable(bytes: &[u8], check: &LoadCheck<'_>) -> Result<Self> {
+        check()?;
         let mut rest = bytes.strip_prefix(b"FJORD01\n").context("unknown pack")?;
         let mut header = [0; 4];
         rest.read_exact(&mut header)?;
@@ -205,7 +225,7 @@ impl Pack {
                 let batch = entries.iter().skip(i).step_by(workers);
                 jobs.push(scope.spawn(move || {
                     batch
-                        .map(|(entry, source)| entry.unpack(source))
+                        .map(|(entry, source)| entry.unpack(source, check))
                         .collect::<Result<Vec<_>>>()
                 }));
             }
@@ -234,6 +254,23 @@ impl Pack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancellation_stops_a_large_read_before_it_consumes_the_whole_asset() {
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+        let limit = 3 * 1024 * 1024;
+        let source = vec![1; limit + 1];
+        let mut reader = std::io::Cursor::new(&source);
+        let polls = AtomicUsize::new(0);
+        let interrupted = read_in_chunks(&mut reader, limit, &|| {
+            ensure!(polls.fetch_add(1, Relaxed) == 0, "withdrawn");
+            Ok(())
+        });
+        assert_eq!(interrupted.unwrap_err().to_string(), "withdrawn");
+        assert!((1..limit as u64).contains(&reader.position()));
+        let all = read_in_chunks(source.as_slice(), limit, &|| Ok(())).unwrap();
+        assert_eq!(all, &source[..limit]);
+    }
 
     #[test]
     fn truncated_and_impossible_headers_fail_before_decoding() {

@@ -1,0 +1,169 @@
+{
+  "inlet": "b58b7be1d189cec11070a7b669f46a2d670a82f17b79c1154d2608ec69a6195e",
+  "windows": "ab264fda959cc203748d7ac3ab7e54986973e8d8ca2bc23322546e55b6a3283d",
+  "players": {
+    "reference": "f62b7932f082d5755491d1e3dd3e1d57fe94155b9cbe7a4f701af94c1e6ea096",
+    "together": "0c1861b1e632a53b6158dacb5643d8228dd433fdfef2ee3ad7d891b9114abb50"
+  },
+  "pack": "7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a",
+  "common": [
+    "--layout",
+    "hdpair",
+    "--cap",
+    "60",
+    "--warmup",
+    "60",
+    "--pressure",
+    "--sensors",
+    "--baseline",
+    "60",
+    "--natural",
+    "--locked"
+  ],
+  "visits": [
+    {
+      "visit": 1,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "reference",
+      "seconds": 300
+    },
+    {
+      "visit": 2,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "together",
+      "seconds": 300
+    },
+    {
+      "visit": 3,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "together",
+      "seconds": 300
+    },
+    {
+      "visit": 4,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "reference",
+      "seconds": 300
+    },
+    {
+      "visit": 5,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "reference",
+      "seconds": 300
+    },
+    {
+      "visit": 6,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "together",
+      "seconds": 300
+    },
+    {
+      "visit": 7,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "together",
+      "seconds": 300
+    },
+    {
+      "visit": 8,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "reference",
+      "seconds": 300
+    },
+    {
+      "visit": 9,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "reference",
+      "seconds": 300
+    },
+    {
+      "visit": 10,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "together",
+      "seconds": 300
+    },
+    {
+      "visit": 11,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "together",
+      "seconds": 300
+    },
+    {
+      "visit": 12,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "reference",
+      "seconds": 300
+    },
+    {
+      "visit": 13,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "reference",
+      "seconds": 1200
+    },
+    {
+      "visit": 14,
+      "rates": [
+        119.88,
+        59.94
+      ],
+      "schedule": "together",
+      "seconds": 1200
+    },
+    {
+      "visit": 15,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "together",
+      "seconds": 1200
+    },
+    {
+      "visit": 16,
+      "rates": [
+        59.94,
+        119.88
+      ],
+      "schedule": "reference",
+      "seconds": 1200
+    }
+  ]
+}

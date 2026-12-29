@@ -186,6 +186,7 @@ class Trial(unittest.TestCase):
             (60, [60]),
             (60, [0, 144]),
             (60, [60, 361]),
+            (60, [59.9399, 120]),
         ]:
             with self.assertRaises(ValueError):
                 settings("pair", cap, rates)
@@ -226,6 +227,24 @@ class Trial(unittest.TestCase):
             command.side_effect = responses(records)
             with self.assertRaisesRegex(ValueError, "apply layout"):
                 configure({}, outputs, layout=name)
+
+    @patch("windows.subprocess.check_output")
+    def test_virtual_rates_must_match_to_the_millihertz(self, command):
+        _, outputs, _ = settings("hd", refresh=[64.001])
+        for actual in (64001, 64000):
+            screen = {
+                "active": True,
+                "rect": {"x": 0, "y": 0, "width": 1920, "height": 1080},
+                "current_mode": {"width": 1920, "height": 1080, "refresh": actual},
+                "scale": 1,
+                "transform": "normal",
+            }
+            command.side_effect = ['[{"success":true}]'] * 2 + [json.dumps([screen])]
+            if actual == 64001:
+                configure({}, outputs)
+            else:
+                with self.assertRaisesRegex(ValueError, "apply layout"):
+                    configure({}, outputs)
 
     def test_mode_and_cap(self):
         table = self.root / "windows.csv"

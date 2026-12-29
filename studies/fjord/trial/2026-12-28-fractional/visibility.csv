@@ -1,0 +1,9 @@
+visit,direction,crop_top,left_centre_gt5,left_peak,left_outlying_gt5,right_centre_gt5,right_peak,right_outlying_gt5,held_centre_gt5,held_peak,held_outlying_gt5,l_gt5,r_gt5
+01-reference,right,327,8,171,0,12,139,0,12,171,0,7,5
+01-reference,left,382,7,118,0,7,136,0,6,134,0,3,3
+02-together,right,327,10,164,0,12,140,0,13,164,0,8,5
+02-together,left,382,7,132,0,7,130,0,6,132,0,3,3
+07-reference,right,327,11,162,0,11,159,0,9,100,0,6,3
+07-reference,left,383,7,138,0,8,112,0,8,138,0,4,4
+08-together,right,327,9,177,0,8,172,0,6,93,0,4,2
+08-together,left,383,6,136,0,8,106,0,8,136,0,4,4

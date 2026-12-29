@@ -39,7 +39,7 @@ void main() {
     vec2 location = uTravel.xy * .000113;
     float rise = .001 * uTravel.z;
     vec2 ground = eyeRay * (.682 - rise);
-    vec2 deck = lowCloud(uTravel.xy + eyeRay * (cloudHeight - eye.z - uTravel.z));
+    vec2 deck = lowCloud(uTravel.xy + eyeRay * (cloudHeight - eye.z - uTravel.z), .0);
     vec2 profile = vec2(.181, .089);
     vec3 origin = vec3(location + ground * profile, .417) + uAnvil.xyz;
     vec3 delta = vec3(eyeRay * .174 * profile, .149);

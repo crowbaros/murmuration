@@ -8,13 +8,34 @@ from pathlib import Path
 
 from flight_plan import command
 from inlet import launch, options, pressure_counters
-from inlet_report import report
+from inlet_report import describe, report
 from report import rows
 
 
 class FilmTiming(unittest.TestCase):
     def visit(self, *flags):
         return options(["player", "pack", "output", *flags])
+
+    def test_fractional_refresh_changes_the_virtual_outputs_only(self):
+        start = self.visit("--layout", "hdpair", "--locked", "--natural")
+        self.assertEqual([r[2] for r in start.outputs], [60, 120])
+        for left, right in [(59.94, 119.88), (119.88, 59.94), (59.951, 120)]:
+            args = self.visit(
+                "--layout",
+                "hdpair",
+                "--locked",
+                "--natural",
+                "--refresh",
+                str(left),
+                str(right),
+            )
+            self.assertEqual(
+                args.outputs, [(1920, 1080, left, 1), (1920, 1080, right, 1)]
+            )
+            self.assertEqual(launch(args), launch(start))
+        for rates in ("60", "60 120 60", "0 60", "nan 120", "59.9401 120", "60 361"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.visit("--layout", "hdpair", "--refresh", *rates.split())
 
     def test_pressure_is_opt_in_and_does_not_change_the_flight(self):
         ordinary = self.visit("--take", "split")
@@ -173,6 +194,25 @@ class InletReport(unittest.TestCase):
             "2,2,3,2048\n3,3,3,3072\n"
         )
 
+    def test_keep_the_largest_reported_rss_when_a_later_estimate_is_lower(self):
+        log = self.visit / "process.csv"
+        log.write_text(
+            "second,elapsed_s,cpu_s,peak_kib\n"
+            "0,0,1,956020\n1,1,2,966060\n2,2,3,966012\n3,3,3,965820\n"
+        )
+        output = self.root / "variable-peak"
+        report(output, [self.visit], archive=True)
+        (row,) = rows(output / "resources.csv")
+        self.assertEqual(float(row["peak_mib"]), round(966060 / 1024, 3))
+        self.assertEqual(float(row["cpu_seconds"]), 1)
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            self.assertEqual(
+                archive.extractfile("eco/process.csv").read(), log.read_bytes()
+            )
+        log.write_text(log.read_text().replace("966012", "0"))
+        with self.assertRaisesRegex(ValueError, "process readings"):
+            report(self.root / "zero-peak", [self.visit])
+
     def test_pressure_skips_the_lead_in_and_uses_actual_elapsed_time(self):
         (self.visit / "process.csv").write_text(
             "second,elapsed_s,cpu_s,peak_kib,cpu_some_us,memory_some_us,io_some_us\n"
@@ -262,6 +302,8 @@ class InletReport(unittest.TestCase):
         (motion,) = rows(output / "motion.csv")
         self.assertEqual((motion["visit"], motion["panel"]), ("eco", "0"))
         self.assertEqual(int(motion["intervals"]), 2)
+        self.assertAlmostEqual(float(motion["world_s_per_s"]), 1)
+        self.assertEqual(int(motion["uneven_steps"]), 1)
         self.assertEqual(float(motion["step_maximum_ms"]), 55)
         self.assertEqual(float(motion["step_median_ms"]), 50)
         self.assertEqual(float(motion["error_p99_ms"]), 15)
@@ -269,6 +311,20 @@ class InletReport(unittest.TestCase):
         (live,) = rows(output / "live.csv")
         self.assertEqual(float(live["within_125_pct"]), 50)
         self.assertFalse((output / "separation.csv").exists())
+
+    def test_world_speed_uses_presentations_at_both_ends(self):
+        # The last submission disappears. Only frames two and four survive.
+        # The bird advances 70 ms between pictures held 80 ms apart.
+        path = self.visit / "feedback.csv"
+        path.write_text(
+            path.read_text()
+            .replace("1070000000", "1080000000")
+            .replace("presented,1100000000,0,0", "discarded,,,")
+        )
+        report(self.root / "check", [self.visit])
+        (motion,) = rows(self.root / "check/motion.csv")
+        self.assertAlmostEqual(float(motion["world_s_per_s"]), 0.875)
+        self.assertEqual(int(motion["uneven_steps"]), 1)
 
     def test_panel_gap_counts_independent_pictures_until_the_next_presentation(self):
         # The left panel holds the previous picture through its discarded
@@ -350,6 +406,49 @@ class InletReport(unittest.TestCase):
             + "2.01,2000,60,60,20,1400,1500,N/A,Not Active\n"
         )
 
+    def test_battery_table_recomputes_whole_machine_drain_from_the_samples(self):
+        meta = describe(self.visit)
+        meta["declared"] = {"power": "battery"}
+        meta["discharge"] = {
+            "methods": ["power"],
+            "baseline_readings": [[0.1, 7]],
+            "visit_readings": [[0.1, 100], [1.1, 11], [2.2, 13]],
+            "baseline_w": 7,
+            "flight_w": 12,
+            "extra_w": 5,
+            "flight_wh": 0.00667,
+            "extra_wh": 0.00278,
+        }
+        path = self.visit / "visit.json"
+        path.write_text(json.dumps(meta))
+        output = self.root / "battery"
+        report(output, [self.visit])
+        (battery,) = rows(output / "battery.csv")
+        self.assertEqual(battery["methods"], "power")
+        self.assertEqual(float(battery["flight_w"]), 12)
+        self.assertEqual(float(battery["extra_wh"]), 0.00278)
+        (cost,) = rows(output / "resources.csv")
+        self.assertNotIn("active_w", cost)
+        output = self.root / "timing"
+        report(output, [self.visit], timing_only=True)
+        self.assertFalse((output / "battery.csv").exists())
+        for change in [
+            {"flight_w": 13},
+            {"baseline_readings": [[1.2, 7]]},
+            {"visit_readings": []},
+            {"methods": ["some device"]},
+        ]:
+            with self.subTest(change=change):
+                path.write_text(
+                    json.dumps({**meta, "discharge": {**meta["discharge"], **change}})
+                )
+                with self.assertRaisesRegex(ValueError, "discharge"):
+                    report(self.root / "bad", [self.visit])
+        meta["discharge"] = {"unavailable": "No discharge rate."}
+        path.write_text(json.dumps(meta))
+        report(self.root / "unknown", [self.visit])
+        self.assertFalse((self.root / "unknown/battery.csv").exists())
+
     def test_power_excludes_warmup_and_distinguishes_thermal_flags(self):
         self.power()
         report(self.root / "power", [self.visit], archive=True)
@@ -384,6 +483,31 @@ class InletReport(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "readings"):
                     report(self.root / f"partial-{new}", [self.visit])
             source.write_text(original)
+
+    def test_late_samples_allow_timing_evidence_but_no_cost_estimates(self):
+        self.power()
+        path = self.visit / "process.csv"
+        path.write_text(path.read_text().replace("2,2,3", "2,3.01,3"))
+        with self.assertRaisesRegex(ValueError, "process readings"):
+            report(self.root / "bad", [self.visit])
+        output = self.root / "timing"
+        report(output, [self.visit], archive=True, timing_only=True)
+        self.assertFalse((output / "resources.csv").exists())
+        (late,) = rows(output / "hitches.csv")
+        self.assertEqual((late["frame"], float(late["interval_ms"])), ("4", 70))
+        with tarfile.open(output / "readings.tar.xz") as archive:
+            self.assertEqual(
+                archive.extractfile("eco/process.csv").read(), path.read_bytes()
+            )
+            archive.extractall(self.root / "late", filter="data")
+        raw = self.root / "late/eco"
+        with self.assertRaisesRegex(ValueError, "process readings"):
+            report(self.root / "still-bad", [raw])
+        (raw / "feedback.csv").write_text(
+            (raw / "feedback.csv").read_text().split("0,5,5")[0]
+        )
+        with self.assertRaisesRegex(ValueError, "Missing presentation"):
+            report(self.root / "bad-timing", [raw], timing_only=True)
 
     def test_missing_end_of_the_baseline_and_missing_targets_are_rejected(self):
         self.power()

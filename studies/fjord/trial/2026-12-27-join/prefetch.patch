@@ -1,0 +1,289 @@
+--- a/studies/fjord/native/src/window.rs
++++ b/studies/fjord/native/src/window.rs
+@@ -107,6 +107,7 @@
+         period,
+         scan: start,
+         frames: 0,
++        visit: None,
+     };
+     if app.options.desktop_v1 {
+         desktop::wake_on_stop(events.create_proxy())?;
+@@ -301,6 +302,14 @@
+     }
+ }
+
++struct Buffered {
++    begin: Instant,
++    id: usize,
++    shot: Shot,
++    detail: Detail,
++    paths: usize,
++}
++
+ struct Player {
+     audio: Option<Audio>,
+     pack_hash: String,
+@@ -322,6 +331,7 @@
+     frames: u64,
+     timings: Option<Timings>,
+     monitor: Option<Monitor>,
++    visit: Option<Buffered>,
+ }
+
+ impl Player {
+@@ -370,6 +380,7 @@
+             peer.request();
+             self.windows.push(peer);
+         }
++        self.visit = None;
+         self.wall = None;
+         self.renderer.clear_views();
+         if self.options.stats {
+@@ -412,6 +423,7 @@
+                 );
+             }
+             self.renderer.clear_views();
++            self.visit = None;
+             self.wall = Some(wall);
+             for peer in &mut self.windows {
+                 if !peer.ready {
+@@ -422,6 +434,34 @@
+         Ok(())
+     }
+
++    // The two scan intervals differ by a factor of two. When the cap
++    // matches the slower one, schedule the next fast request half a
++    // period later and let it reuse that view's sample, once.
++    fn follower(&self, now: Instant) -> Option<usize> {
++        let [a, b] = &self.windows[..] else {
++            return None;
++        };
++        if self.options.fps != 60
++            || self.flight.paused
++            || !self.windows.iter().all(|w| {
++                w.visible()
++                    && !w.occluded
++                    && w.configured
++                    && w.period == self.period
++                    && w.last
++                        .is_some_and(|t| now.saturating_duration_since(t) <= self.period * 3)
++            })
++        {
++            return None;
++        }
++        let hz = |w: &PanelWindow| w.monitor.as_ref()?.refresh_rate_millihertz();
++        match (hz(a)?, hz(b)?) {
++            (60_000, 120_000) => Some(1),
++            (120_000, 60_000) => Some(0),
++            _ => None,
++        }
++    }
++
+     fn draw(&mut self) -> Result<Option<Scene>> {
+         self.layout()?;
+         let Some(wall) = &self.wall else {
+@@ -451,7 +491,8 @@
+                 win.period = win.period.max(limit);
+             }
+         }
+-        let single = self.windows.len() == 1;
++        let follower = self.follower(begin);
++        let single = self.windows.len() == 1 || follower.is_some();
+         for (i, win) in self.windows.iter_mut().enumerate() {
+             if !std::mem::take(&mut win.ready) || !win.visible() {
+                 continue;
+@@ -469,6 +510,38 @@
+         if views.is_empty() {
+             return Ok(None);
+         }
++        // Hold only the renderer's existing offscreen output. No window
++        // texture is acquired until Wayland grants the second redraw.
++        let previous = self.visit.take();
++        let mut prepare = None;
++        if let Some(i) = follower {
++            let fast = &mut self.windows[i];
++            if views.len() == 1 && views[0].id == i {
++                if let Some(saved) = previous
++                    .filter(|f| f.id == i && begin.saturating_duration_since(f.begin) < self.period)
++                {
++                    let (view, image) = images.pop().unwrap();
++                    let gpu = &mut self.renderer;
++                    let mut cmd = gpu.device.create_command_encoder(&Default::default());
++                    let target = image.texture.create_view(&Default::default());
++                    fast.blit
++                        .copy(&gpu.device, &mut cmd, &gpu.output(i).view, &target);
++                    if !desktop::cancelled(&self.options) {
++                        gpu.queue.submit([cmd.finish()]);
++                        self.present(view, image, &saved.shot, saved.detail, saved.paths)?;
++                    }
++                    return Ok(None);
++                }
++            } else if !fast.pending && !fast.occluded && fast.configured {
++                let delay = self.period * 3 / 4;
++                let both = views.len() == 2;
++                fast.next = begin + delay + self.period * u32::from(both);
++                if !both {
++                    prepare = Some(i);
++                    views.push(wall.views[i]);
++                }
++            }
++        }
+         let timer = if let Some(adaptive) = &mut self.monitor {
+             adaptive.begin(&self.renderer, &mut self.flight.detail)?
+         } else {
+@@ -532,56 +605,78 @@
+             );
+         }
+         self.frames += 1;
++        if let Some(id) = prepare {
++            self.visit = Some(Buffered {
++                begin,
++                id,
++                shot: picture.clone(),
++                detail,
++                paths: plan.paths,
++            });
++        }
+         images.sort_by_key(|(view, _)| self.windows[view.id].period);
+         for (view, image) in images {
+             if desktop::cancelled(&self.options) {
+                 return Ok(None);
+             }
+-            let peer = &mut self.windows[view.id];
+-            let id = Frame {
+-                panel: view.id,
+-                frame: peer.frames + 1,
+-                submission: self.frames,
+-            };
+-            if let Some(feedback) = &self.feedback {
+-                feedback.watch(&peer.window, id)?;
+-            }
+-            peer.window.pre_present_notify();
+-            gpu.queue.present(image);
+-            let now = Instant::now();
+-            peer.frames = id.frame;
+-            if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
+-                eprintln!(
+-                    "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",
+-                    view.id,
+-                    peer.frames,
+-                    self.flight.time(elapsed),
+-                    plan.paths,
+-                    ms(now - peer.last.unwrap_or(now)),
+-                    ms(now - self.start),
+-                    ms(peer.period),
+-                    self.options.flock,
+-                    self.flight.steering_tick()
+-                );
+-            }
+-            if let Some(log) = &mut self.timings {
+-                let time = Timing {
+-                    world_s: self.flight.time(elapsed),
+-                    elapsed: now - self.start,
+-                    interval: now - peer.last.unwrap_or(now),
+-                    size: view.size,
+-                    paths: plan.paths,
+-                };
+-                log.record(id, time, format_args!("{detail:?}"))?;
+-            }
+-            if self.options.bookmarks.is_some() {
+-                peer.picture = Some((picture.clone(), detail));
+-            }
+-            peer.last = Some(now);
++            self.present(view, image, &picture, detail, plan.paths)?;
+         }
+         Ok(Some(scene))
+     }
+
++    fn present(
++        &mut self,
++        view: View,
++        image: w::SurfaceTexture,
++        picture: &Shot,
++        detail: Detail,
++        paths: usize,
++    ) -> Result<()> {
++        let peer = &mut self.windows[view.id];
++        let id = Frame {
++            panel: view.id,
++            frame: peer.frames + 1,
++            submission: self.frames,
++        };
++        if let Some(feedback) = &self.feedback {
++            feedback.watch(&peer.window, id)?;
++        }
++        peer.window.pre_present_notify();
++        self.renderer.queue.present(image);
++        let now = Instant::now();
++        peer.frames = id.frame;
++        if self.options.stats && (peer.frames == 1 || peer.frames.is_multiple_of(60)) {
++            eprintln!(
++                "panel={} frame={} time={:.5} paths={} detail={detail:?} interval_ms={:.3} elapsed_ms={:.2} target_ms={:.5} steering={} tick={}",
++                view.id,
++                peer.frames,
++                picture.time,
++                paths,
++                ms(now - peer.last.unwrap_or(now)),
++                ms(now - self.start),
++                ms(peer.period),
++                self.options.flock,
++                self.flight.steering_tick()
++            );
++        }
++        if let Some(log) = &mut self.timings {
++            let time = Timing {
++                world_s: picture.time,
++                elapsed: now - self.start,
++                interval: now - peer.last.unwrap_or(now),
++                size: view.size,
++                paths: paths,
++            };
++            log.record(id, time, format_args!("{detail:?}"))?;
++        }
++        if self.options.bookmarks.is_some() {
++            peer.picture = Some((picture.clone(), detail));
++        }
++        peer.last = Some(now);
++
++        Ok(())
++    }
++
+     fn pump(&mut self, events: &ActiveEventLoop) -> Result<()> {
+         if let Some(feedback) = &mut self.feedback {
+             feedback.dispatch()?;
+@@ -661,6 +756,7 @@
+         }
+         self.windows.clear();
+         self.renderer.clear_views();
++        self.visit = None;
+         self.wall = None;
+         events.set_control_flow(ControlFlow::Wait);
+     }
+@@ -673,9 +769,11 @@
+             WindowEvent::CloseRequested => events.exit(),
+             WindowEvent::Destroyed => {
+                 peer.hidden = true;
++                self.visit = None;
+                 self.scan = Instant::now();
+             }
+             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
++                self.visit = None;
+                 self.scan = Instant::now();
+                 if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
+                     peer.initial_scale = None;
+@@ -684,6 +782,7 @@
+                 peer.request();
+             }
+             WindowEvent::Occluded(hidden) => {
++                self.visit = None;
+                 peer.hidden = hidden;
+                 if !hidden {
+                     peer.request();
+@@ -732,6 +831,7 @@
+                 } else if let Some(k) = key
+                     && self.flight.handle(k)
+                 {
++                    self.visit = None;
+                     if let Some(season) = &mut self.season
+                         && let Err(error) =
+                             season.controls(self.flight.paused, self.flight.shot.reduced)

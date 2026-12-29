@@ -30,6 +30,9 @@ float cloud(vec3 p) {
 #include "sky.glsl"
 #include "mist.glsl"
 #include "quill.glsl"
+#ifdef SEASONAL
+#include "seasons.glsl"
+#endif
 #include "lake.glsl"
 
 vec3 cascade(vec3 land, vec2 p, float spray) {
@@ -154,6 +157,9 @@ vec3 highCountry(vec2 p, vec3 coastView) {
     vec4 clouds = .25 * (textureLod(uShelf, uv + px, .0) + textureLod(uShelf, uv - px, .0) +
                          textureLod(uShelf, uv + px * vec2(1., -1.), .0) +
                          textureLod(uShelf, uv + px * vec2(-1., 1.), .0));
+    // Once the camera has left the ridge, retain the cloud veil but avoid
+    // evaluating the mountain lighting that has no visible contribution.
+    if (uThermal.z <= .0001) return coastView * (1. - clouds.a) + clouds.rgb;
     float distance = valleyDepth(land.a);
     float h = uSummit.z + distance * (horizon - p.y) / lens;
     float height = smoothstep(uMountain.x - 173., uMountain.x + 497., h);
@@ -193,6 +199,11 @@ vec3 fjord(vec2 p, out float fogDepth) {
             vec3 cliff = rock.rgb / max(.01, rock.a);
             vec3 samplePoint = avg.rgb / max(.01, avg.a);
             vec3 raw = outcrop(cliff, samplePoint, at, i == 0 ? 1. : .0, horizon - at.y);
+#ifdef SEASONAL
+            vec2 material = at;
+            if (i == 0) material.x -= leaderBend(at);
+            raw = seasonalRock(raw, material, i == 0 ? capeDepth : spurDepth(p), pitch());
+#endif
             vec3 wall = screenLight(raw * diffuse, p, 1.);
             c += carry * rock.a * aerial(wall, p, depth, 1., 0.);
             fogDepth += carry * rock.a * smoothstep(57., 1782., depth);
@@ -216,6 +227,9 @@ vec3 fjord(vec2 p, out float fogDepth) {
                 vec3 base = avg / max(.013, edge);
                 land = mix(base, land, smoothstep(.16, .91, alpha));
                 vec3 raw = outcrop(land, base, plate, .0, horizon - plate.y);
+#ifdef SEASONAL
+                raw = seasonalRock(raw, plate, distance, pitch());
+#endif
                 land = mix(land, raw, 1. - water);
             }
             land *= diffuse;

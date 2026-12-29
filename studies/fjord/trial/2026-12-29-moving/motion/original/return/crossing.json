@@ -1,0 +1,95 @@
+{
+  "motion": [
+    {
+      "world_s_per_s": 0.9999166583991903,
+      "uneven_steps": 0,
+      "longest_step_ms": 17.827092029619962
+    },
+    {
+      "world_s_per_s": 0.9998783222578446,
+      "uneven_steps": 0,
+      "longest_step_ms": 24.877576041035354
+    }
+  ],
+  "current": "virtual",
+  "refresh": [
+    120.0,
+    60.0
+  ],
+  "separation": {
+    "duration_s": 23.984340817,
+    "same_pct": 84.67130377252595,
+    "mean_ms": 2.4197762511630354,
+    "maximum_ms": 31.945332,
+    "p50_ms": 0.0,
+    "p95_ms": 16.675599,
+    "p99_ms": 16.72354
+  },
+  "start_s": 383600.033061123,
+  "bird": 1026,
+  "crossings": {
+    "right": {
+      "centre": "neither",
+      "interval_ms": 2.430139,
+      "gap_px": 0.8835773560636898,
+      "world_s": [
+        383605.165498553,
+        383605.14880342
+      ],
+      "centres_px": [
+        [
+          1920.153579711914,
+          434.9678599834442
+        ],
+        [
+          1919.3452835083008,
+          434.61097598075867
+        ]
+      ],
+      "world_gap_ms": 16.695133002940565,
+      "mean_split_px": 0.14986847675085416,
+      "step_px": 0.8835773560636898
+    },
+    "left": {
+      "centre": "both",
+      "interval_ms": 2.906439,
+      "gap_px": 0.7100631726704796,
+      "world_s": [
+        383620.148805802,
+        383620.132157975
+      ],
+      "centres_px": [
+        [
+          1919.9116516113281,
+          490.5685079097748
+        ],
+        [
+          1920.4840850830078,
+          490.14837741851807
+        ]
+      ],
+      "world_gap_ms": 16.64782699663192,
+      "mean_split_px": 0.16293884077924317,
+      "step_px": 0.7100631726704796
+    }
+  },
+  "films": {
+    "slowdown": 16,
+    "poses": 124,
+    "synchronous_strip_peak": 1,
+    "directions": {
+      "right": {
+        "frames": 121,
+        "crop_top": 327,
+        "crossing_frame": 60
+      },
+      "left": {
+        "frames": 120,
+        "crop_top": 382,
+        "crossing_frame": 60
+      }
+    }
+  },
+  "binary": "d378e9a11476e1e11d0d42e738533a087cfb7a3bdab840f8082946d135300be0",
+  "pack": "7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a"
+}

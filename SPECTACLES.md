@@ -33,6 +33,8 @@ A spiral rises across the Moon. Birds thicken from one side until the disc disap
 
 An opening develops around a pocket of clear air. The camera eases through the near edge. A twisting corridor of birds briefly hides the landscape, then opens on a distant strip of sunlit water. Hold the horizon level.
 
+In moonlight, let the mist lift just enough to see the valley through the birds. Keep the sharp glints on the water beneath the Moon. Under a calendar sky the Sun casts its reflection from its own bearing, even when the flock opens elsewhere. Rain softens the light in the gap.
+
 **The test** is comfort. With a fixed camera, the corridor grows around the observer and slips away. With reduced motion, watch the opening form from the shore. Skip the event if neither version is comfortable.
 
 ## Later studies

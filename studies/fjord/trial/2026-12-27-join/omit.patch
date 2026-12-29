@@ -1,0 +1,10 @@
+--- a/studies/fjord/native/src/live.rs
++++ b/studies/fjord/native/src/live.rs
+@@ -167,6 +167,7 @@
+                 (scene.bank, self.order[id]),
+                 self.fraction as f32,
+             );
++            if id == 1026 { dst[18..20].fill(0); }
+             for i in 0..3 {
+                 sum[i] += f64::from(position[i]);
+             }
