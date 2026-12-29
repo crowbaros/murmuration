@@ -100,9 +100,11 @@ Offer lower caps and high refresh including 120 Hz and above. Frame budgets are 
 
 ## Power and comfort
 
+The [29 December AC trial](studies/fjord/trial/2026-12-29-power/README.md) compares Eco and Balanced against a static desktop on two systems with virtual 1080p outputs. The component readings exclude panel draw. Whole-system power and a [real battery transition](studies/fjord/trial/2026-12-29-power/README.md#studio-on-changing-power) remain unmeasured. In the [virtual display sleep check](studies/fjord/trial/2026-12-29-power/README.md#when-both-outputs-went-dark), both outputs went 2.2 seconds without a submission. Simulation ticks and CPU wakeups still need independent counts.
+
 - Measure the static-desktop baseline and the incremental power of each profile on the same display settings. Report average watts and energy over the run, the measurement method and whether the panel is included. Mark unavailable sensors explicitly.
-- Compare AC and battery, cold start and sustained use. Set per-device power ceilings from measurements in Phase II. Prefer Eco on battery and back off before sustained throttling. Honour the desktop’s request to blank even mid-event.
-- With every output asleep, require zero frame submissions and zero simulation ticks. Stop sound. Confirm that a locked or crashed session still follows the normal sleep schedule.
+- Compare AC and battery, cold start and sustained use. Base per-device power ceilings on sustained measurements for each power source. Prefer Eco on battery and back off before sustained throttling. Honour the desktop’s request to blank even mid-event.
+- With every output asleep, require zero frame submissions, zero simulation ticks and zero player CPU wakeups. Check each separately. Stop sound. Confirm that a locked or crashed session still follows the normal sleep schedule.
 - Use HDR only when the full presentation path supports it. Check mixed HDR and SDR with a common exposure and output-specific mapping. Check SDR shadow separation, banding and highlights on their own merits.
 - For OLED, limit persistent bright regions, vary composition gently and offer a lower luminance ceiling. With a fixed camera, vary the light or select a dimmer scene. Honour reduced motion, brightness limits, speed controls, disabled flashes and individual effect exclusions in all modes.
 
