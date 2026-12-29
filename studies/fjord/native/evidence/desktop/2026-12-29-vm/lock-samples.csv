@@ -1,0 +1,13 @@
+player,output,start,condition,deadline_ms,view,first_sample,last_sample,first_completed_ms,last_completed_ms,max_gap_ms,max_marker_hits
+base,virtio,manual,running,16000,fjord,1,42,15093.63,16001.55,66.32,0
+base,virtio,manual,running,16000,lock-background,43,53,16019.48,16215.9,21.04,0
+base,virtio,manual,running,16000,lock-clock,54,133,16234.78,17686.24,53.51,1
+candidate,virtio,manual,running,18000,fjord,1,64,16768.37,18007.84,65.41,0
+candidate,virtio,manual,running,18000,lock-background,65,74,18024.05,18182.42,22.96,0
+candidate,virtio,manual,running,18000,lock-clock,75,174,18198.75,19705.86,54.95,1
+candidate,virtio,manual,stopped,18000,fjord,1,82,16763.03,18006.07,61.45,0
+candidate,virtio,manual,stopped,18000,lock-background,83,91,18021.58,18150.33,18.47,0
+candidate,virtio,manual,stopped,18000,lock-clock,92,190,18166.67,19703.34,49.09,1
+candidate,bochs,idle,running,154000,fjord,1,59,152812.32,154006.03,64.9,0
+candidate,bochs,idle,running,154000,lock-background,60,71,154020.71,154191.85,18.21,0
+candidate,bochs,idle,running,154000,lock-clock,72,173,154207.39,155709.84,50.6,1
