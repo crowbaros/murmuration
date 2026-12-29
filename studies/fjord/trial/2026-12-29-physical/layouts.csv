@@ -1,0 +1,3 @@
+layout,drm_connected,drm_enabled,fulcrum_displays,wayland_outputs,player_screens,width_px,height_px,refresh_mhz,scale_percent,logical_width,logical_height,transform
+wide,2,2,1,1,1,6144,2560,119991,125,4915,2048,normal
+uhd,2,2,1,1,1,3840,2160,59982,150,2560,1440,normal
