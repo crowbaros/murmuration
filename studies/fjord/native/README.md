@@ -745,7 +745,7 @@ python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
 ```
 
-The [high cloud check](../source/river/stratus_check.py) needs NumPy and OpenCV. It measures horizontal ripples, grain and motion in four views of the Divide, including the fixed lookout. The same measurements run on the reference renderer in the [Divide check](../source/river/divide_check.py).
+The [cloud check](../source/river/stratus_check.py) needs NumPy and OpenCV. It measures horizontal ripples, grain and motion in four views of the Divide, then checks the tree line on the way down. The [Divide check](../source/river/divide_check.py) runs the same measurements on the reference renderer. The native check also follows the shadow of a low cloud across the waterfall in Spring thaw, first from shore and then in flight. The [reference weather check](../source/river/weather_check.py) moves the cloud deck over the same rocks.
 
 The [water check](../source/river/water_check.py) needs NumPy and the native player. It uses raw pictures at 120 samples per second to check for shimmer in both camera modes. The [flight study](../FLIGHT.md#check-the-shot) runs the same check on the reference renderer.
 

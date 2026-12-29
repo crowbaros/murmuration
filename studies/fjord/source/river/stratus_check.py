@@ -1,4 +1,4 @@
-"""Watch for grain and horizontal ripples in the clouds below the Divide."""
+"""Watch for grain and horizontal bands in clouds and their shadows."""
 
 import argparse
 import subprocess
@@ -78,6 +78,55 @@ def reference(camera):
     check(record)
 
 
+def grazing_shadows(binary, pack):
+    # Exercise the native weather volume and its sampler at the original
+    # 1080p scale. At a low sun, a single fold could stripe the whole cliff.
+    x = np.arange(-320, 320)
+    for view, times, slope in [
+        ("shore", (23, 26, 29), -0.05),
+        ("moving", (180, 185, 190), -0.03),
+    ]:
+        command = [
+            binary,
+            "record",
+            "--pack",
+            pack,
+            "--size",
+            "1920x1080",
+            "--sky",
+            "fjord",
+            "--season",
+            "spring",
+            "--moment",
+            "9835190",
+            "--weather",
+            "clearing",
+            "--natural",
+            "--seed",
+            "9801",
+            "--flock",
+            "0",
+            "--sample-at",
+            ",".join(map(str, (0, *times))),
+        ]
+        if view == "shore":
+            command.append("--locked")
+        raw = subprocess.check_output(command, timeout=90)
+        frames = np.frombuffer(raw, "u1").reshape(1 + len(times), 1080, 1920, 4)
+        # Follow the shadow across the spray. Compare with two parallel
+        # lines six pixels away. Keep contrast along the wall as well.
+        y = 720 + np.arange(-40, 41)[:, None] + np.rint(slope * x).astype(int)
+        for second, frame in zip(times, frames[1:], strict=True):
+            area = cv.cvtColor(frame[y, 1530 + x], cv.COLOR_RGBA2GRAY)
+            line = area.mean(axis=1)
+            band = np.abs(line[6:-6] - (line[:-12] + line[12:]) * 0.5).max()
+            contrast = area.std()
+            print(
+                second, view, "shadow band and contrast", np.round([band, contrast], 3)
+            )
+            assert band < 2.5 and contrast > 4, (second, view)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary")
@@ -116,6 +165,7 @@ def main():
         return np.frombuffer(data, "u1").reshape(FRAMES, h, w, 4)
 
     check(record)
+    grazing_shadows(args.binary, args.pack)
 
 
 if __name__ == "__main__":
