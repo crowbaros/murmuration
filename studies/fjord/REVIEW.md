@@ -31,7 +31,7 @@ The [moving camera](native/evidence/flight/2026-12-28-guide/Moving.mp4) starts c
 
 From the repository root with ffprobe and mpv with Lua support, run `python3 -BS studies/fjord/trial/review_selections.py --last`. Press **P** for the raised wings, then **C** for the same instant over the inlet. **R** starts the thirty seconds again. **Space** plays or pauses. Try **,** and **.** to follow one downstroke.
 
-In [Studio](../../studio/README.md#place-a-moment-in-a-clip), open the [scene at takeoff](native/evidence/flight/2026-12-28-guide/moments/evening-moving-last.json). Press **Ctrl+R** and choose **Place → Middle** for a twelve-second clip. For the other figures, try the [seventeen scenes](native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) from ordinary flight.
+In [Studio](../../studio/README.md#place-a-moment-in-a-clip), choose **Long evening** with the moving camera and **Occasional** spectacles. Press **Ctrl+R**, then **Ctrl+G** and choose **The Last Bird**. For a twelve-second clip at full speed, choose **Place → Middle** to see the wings rise six seconds in. The original [scene at takeoff](native/evidence/flight/2026-12-28-guide/moments/evening-moving-last.json) and [seventeen scenes](native/evidence/flight/2026-12-28-guide/README.md#nine-turns-in-ordinary-flight) need their matching player.
 
 ## Listen for the nearest wings
 
@@ -119,4 +119,8 @@ Give the flight, camera, time and the detail that caught your eye. In **After ra
 
 For a repeatable [still or clip](../../studio/README.md#save-a-still-or-a-clip), try Long evening with spectacles off. Use **Ctrl+S** at `17:40.3`. In the dialog, press **Ctrl+F** and frame the bank above the waterfall at 160% zoom, 60% across and 70% down. Choose **Preview still**, then **Save scene…** to [send someone back to that view](../../studio/README.md#share-an-opening). Try **Ctrl+R** at `17:37.3` for eight seconds around the same turn.
 
-The [visual review](../../ROADMAP.md#iii--create) is still open. The [display trials](../../PERFORMANCE.md) describe the machines and virtual screens actually tested. A physical join, battery use, HDR and the return to a locked desktop each need their own checks.
+## Phase III visual review
+
+On 29 December 2026 the owner accepted The Fjord for [Phase III](../../ROADMAP.md#iii--create). The [twenty-minute viewings](#stay-for-twenty-minutes) covered ordinary pacing and flight with all spectacles disabled, both cameras and the Gentle motion, Dim and highlight controls. No visual defects or exceptions were reported with the decision.
+
+To revisit the details, follow [the Witness](#follow-the-witness) for the folded wing, cyan feather and catchlight. Compare [the mist and reflections](#above-the-water) with the quiet stretches of Long evening. The [nine spectacles](../../SPECTACLES.md) include The Great Crow, The Eclipse and The Passage. The [performance record](../../PERFORMANCE.md) identifies the hardware, display modes and limits of each measured visit.
