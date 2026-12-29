@@ -1,0 +1,9 @@
+visit,frame,detail,since_first_submit_s
+quiet-1,1,Full,0.0
+busy-1,1,Full,0.0
+busy-2,1,Full,0.0
+quiet-2,1,Full,0.0
+quiet-3,1,Full,0.0
+busy-3,1,Full,0.0
+busy-long,1,Full,0.0
+quiet-long,1,Full,0.0
