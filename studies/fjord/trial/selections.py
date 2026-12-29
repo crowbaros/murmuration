@@ -45,6 +45,15 @@ class Cut:
     def picture(self):
         return round(self.opening.second * FPS) - self.first
 
+    @property
+    def uncut(self):
+        """Index in review_visit.lua, only for an identical camera and flight."""
+        scene = replace(self.opening.scene, mark=None)
+        for index, flight in ((1, ORDINARY), (3, EVENING)):
+            if scene == replace(flight, fixed=scene.fixed):
+                return index if scene.fixed else index + 1
+        return None
+
     def write_scene(self, native, folder):
         return write_scene(native, self.opening, folder)
 

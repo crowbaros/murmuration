@@ -264,7 +264,16 @@ mp.register_event('file-loaded', function()
         keys = keys .. '\nTab  ·  Choose a film'
     end
     mp.add_forced_key_binding('?', 'help', function() mp.osd_message(keys, 6) end)
-    mp.osd_message(keys, 3)
+    local cut = os.getenv('MURMURATION_CUT')
+    if cut and studio then
+        current = tonumber(cut:sub(1, 1))
+        local time = tonumber(cut:sub(3)) / 30
+        mp.set_property_number('vid', views[current])
+        seek(time)
+        describe(time)
+    else
+        mp.osd_message(keys, 3)
+    end
 end)
 
 mp.add_forced_key_binding('c', 'camera', function()

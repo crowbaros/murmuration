@@ -151,6 +151,7 @@ class SelectionKit(unittest.TestCase):
         self.assertIn("Ctrl+T", help_text)
         self.assertIn("Open paused", help_text)
         self.assertNotIn("./Review weather", help_text)
+        self.assertNotIn("Press U", help_text)
         for args in [("weather",), ("--studio",), ("light", "--weather")]:
             self.assertEqual(run(*args).returncode, 2)
         self.assertEqual(run().stdout, run("light").stdout)
@@ -170,6 +171,88 @@ class SelectionKit(unittest.TestCase):
         )
         (home / "evening/SHA256SUMS").write_text("")
         self.assertNotEqual(run("evening").returncode, 0)
+
+    def test_uncut_request_checks_the_destination_and_expires_before_tab(self):
+        with (
+            patch.object(kit, "check_scene"),
+            patch.object(kit, "verify_file"),
+            patch.object(Film, "check"),
+        ):
+            self.build(last=self.last_inputs(), evening=self.evening, light=self.source)
+        home = self.output.rename(self.root / "Film night #1 & friends")
+        self.assertIn("Press U", (home / "Read me.txt").read_text())
+        tmp = self.root / "Private #1"
+        tmp.mkdir()
+        # The first viewer returns the position. Switch via the menu twice
+        # afterwards to make sure a fresh visit starts on the shore.
+        stub = self.root / "python3"
+        stub.write_text(
+            """#!/bin/sh
+case "$MURMURATION_PROGRAMME" in
+  last)
+    until [ "$#" -eq 0 ] || [ "$1" = --uncut ]; do shift; done
+    [ "$#" -ge 2 ] && [ -d "$2" ] || exit 3
+    printf '%s\\n' "$JUMP" > "$2/position"
+    exit "$STATUS" ;;
+  light)
+    for arg do [ "$arg" != --uncut ] || exit 4; done
+    exit 82 ;;
+esac
+exit 5
+"""
+        )
+        stub.chmod(0o700)
+        mpv = self.root / "mpv"
+        mpv.write_text(
+            '#!/bin/sh\nprintf "%s|%s\\n" "$MURMURATION_PROGRAMME" "$MURMURATION_CUT"\n'
+            'if [ -n "$MURMURATION_CUT" ]; then exit 81; fi\n'
+        )
+        mpv.chmod(0o700)
+
+        def run(position, code=90):
+            result = subprocess.run(
+                [home / "Review", "last"],
+                check=False,
+                env={
+                    "PATH": str(self.root) + os.pathsep + os.defpath,
+                    "TMPDIR": str(tmp),
+                    "MURMURATION_CUT": "4:24490",
+                    "JUMP": position,
+                    "STATUS": str(code),
+                },
+                text=True,
+                capture_output=True,
+                timeout=5,
+            )
+            self.assertEqual(list(tmp.iterdir()), [])
+            return result
+
+        for position in ("1:00000", "4:35999", "3:24491"):
+            result = run(position)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                result.stdout.splitlines(), ["evening|" + position, "evening|"]
+            )
+        self.assertEqual(run("3:24491", 82).stdout, "evening|\n")
+        self.assertEqual(run("4:35999", 0).stdout, "")
+        for bad in (
+            "",
+            "2:36000",
+            "4:40000",
+            "1:12",
+            "0:00000",
+            "1:-0001",
+            "5:12000",
+            "4:12345 ",
+        ):
+            result = run(bad)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("evening|", result.stdout)
+        (home / "evening/evening-moving.mp4").write_text("changed")
+        failed = run("4:24491")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("evening-moving.mp4", failed.stdout)
+        self.assertNotIn("evening|", failed.stdout)
 
     def test_switch_programmes_through_the_same_checked_launcher(self):
         with (
@@ -444,6 +527,7 @@ assert(paused and code == 89)
             self.assertEqual((folder / f"{name}.mp4").read_text(), name)
             self.assertTrue((folder / "scenes" / f"{name}.json").is_file())
         self.assertFalse(list(self.output.rglob("frames.csv")))
+        self.assertNotIn("Press U", (self.output / "Read me.txt").read_text())
         self.assertIn("13:36:10", (self.output / "Read me.txt").read_text())
         (folder / "Shore.mp4").write_text("changed")
         result = subprocess.run(

@@ -446,6 +446,14 @@ Move the whole folder together. The kit opens the first included programme in th
 
 With two or more programmes and an mpv build with `mp.input.select`, press **Tab** to choose a film. Use **↑** or **↓**, or type part of the name, then press **Enter**. The next programme opens paused with sound off. Press **Esc** or choose the current film to keep your camera, time, loop and sound. If the film was playing, it resumes. If **Tab** is missing from **?**, use `./Review` with a name from `./Review --help`.
 
+When the kit includes **Long evening**, press **U** in a matching shot to open the uncut film. It starts paused and silent on the same flight frame, with the same camera and spectacles. A chapter repeat ends. Press **Space** to watch past the cut. The short and long films are separate encodes, so fine detail can differ slightly.
+
+- In **Quiet**, choose any chapter and either camera. Try **2**, **P**, **U** to stay with the flock beyond the spruce.
+- In **The Last Bird**, try **P**, `.`, **U** for the frame just after the wing rises.
+- In **Ten flights**, try **7** or **0** from either camera. For **6**, press **C** to leave the close framing on shore. **U** pauses other shots in place. **Ctrl+T** can continue them live.
+
+The launcher uses `mktemp -d` for one private view number and frame, checks Long evening and removes the temporary position. If **U** is missing from **?**, use **I** for the time and **J** in the uncut viewer where available.
+
 Try **P**, **W**, **W**, **C**, **Ctrl+T** in After rain. **Watch from** should open nine seconds into the clearing, with four hours of weather and the moving camera. Press **↑** for the next frame. Choose **Save scene…** to [share the time](../../../studio/README.md#share-an-opening) with the opening. Choose **Open paused**, then tap `.` to advance a frame or press **Space** to fly on. **Esc** returns to Studio. Close that window to go back to the paused film.
 
 To open the same wingbeat without the film, run `./Studio/Studio Studio/moments/after-rain.json`. The kit also includes marked scenes for Last light, The Stillness and the crossing at `17:40:09` in Long evening.
@@ -455,6 +463,8 @@ The builder checks the timing of every picture and chapter, compares each scene 
 On each launch and before switching films the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
 
 To [check the film list](check_programmes.py), run `python3 -BS check_programmes.py "$RUN/Fjord"` from this directory with a trusted multi-programme kit and an mpv build with `mp.input.select`. The check uses private playback with no display or audio output. It compares the decoded picture after cancelling, checks that playback can resume and opens every programme from its neighbour.
+
+To [check the uncut positions](check_uncut.py), run `python3 -BS check_uncut.py "$RUN/Fjord" --edges` with Long evening and one or more matching programmes. The check reads the installed scenes, decodes the uncut recordings separately and compares all four views at the first, illustrated and final frames of each matching shot. Omit `--edges` to check only the illustrated frames. Each switch reads the checksums again.
 
 ### How much the flock moves between pictures
 

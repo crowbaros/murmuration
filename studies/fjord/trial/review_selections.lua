@@ -145,7 +145,28 @@ local function identify()
         local info = cut.title .. '  ·  ' .. view.label .. '  ·  ' .. timecode(n, cut)
         if plan.mixes then info = info .. '\n' .. sound_label() end
         if repeating then info = info .. '  ·  Repeat' end
+        if cut.uncut then info = info .. '\nU to continue in Long evening' end
         mp.osd_message(info, 1.8)
+    end
+end
+
+local function uncut()
+    local n, view, part, cut = current()
+    if not cut then return end
+    mp.set_property_bool('pause', true)
+    if not cut.uncut then
+        local other = plan.views[view.switches.c].cuts[part + 1]
+        local hint = other.uncut and 'C for the matching camera' or 'Ctrl+T to fly on in Studio'
+        mp.osd_message('This view isn’t in Long evening  ·  ' .. hint, 2.4)
+        return
+    end
+    -- Review checks the new film before opening this view and flight frame.
+    local file = io.open(plan.uncut, 'w')
+    local saved = file and file:write(string.format('%d:%05d\n', cut.uncut, cut.first + n % length))
+    if file and file:close() and saved then
+        mp.commandv('quit', 90)
+    else
+        mp.osd_message('Could not open Long evening', 2)
     end
 end
 
@@ -209,6 +230,10 @@ mp.register_event('file-loaded', function()
     end
     if plan.studio then
         keys = keys .. '\nStudio  ·  Enter still  ·  Ctrl+R clip  ·  Ctrl+T watch from here'
+    end
+    if plan.uncut then
+        keys = keys .. '\nU continue in Long evening where the view matches'
+        bind('u', 'uncut', uncut)
     end
     if mp.get_property_bool('user-data/murmuration-programmes', false) then
         keys = keys .. '\nTab  ·  Choose a film'

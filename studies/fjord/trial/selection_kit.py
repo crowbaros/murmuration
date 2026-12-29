@@ -154,18 +154,41 @@ esac
 tools="$base/Tools/studies/fjord/trial"
 studio="$base/Studio/Studio"
 export MURMURATION_PROGRAMMES=@MENU@
+uncut=
+position=
+clear_cut() {
+  if [ -n "$uncut" ]; then
+    rm -f -- "$uncut/position"
+    rmdir -- "$uncut"
+    uncut=
+  fi
+}
+trap clear_cut EXIT
+trap 'exit 1' HUP INT TERM
 while :; do
   (cd "$base" && sha256sum --quiet --check --strict SHA256SUMS)
   (cd "$base/$choice" && sha256sum --quiet --check --strict SHA256SUMS)
   export MURMURATION_PROGRAMME="$choice"
   status=0
   if [ "$choice" = evening ]; then
-    sh "$tools/review_visit" "$base/evening" --studio "$studio" || status=$?
+    set --
+    if [ -n "$position" ]; then set -- --from-cut "$position"; fi
+    sh "$tools/review_visit" "$base/evening" --studio "$studio" "$@" || status=$?
+    position=
   else
     if [ "$choice" = ten ]; then set --; else set -- "--$choice"; fi
+    case "$choice" in
+      @LINKED@)
+        if uncut=$(mktemp -d); then set -- "$@" --uncut "$uncut"; fi ;;
+    esac
     python3 -BS "$tools/review_selections.py" "$@" "$base/$choice" --studio "$studio" || status=$?
+    if [ "$status" = 90 ] && [ -n "$uncut" ]; then
+      IFS= read -r position < "$uncut/position" || exit 1
+    fi
+    clear_cut
   fi
   case "$status" in
+    90) [ -n "$position" ] || exit 90; choice=evening ;;
 @SWITCHES@    *) exit "$status" ;;
   esac
   [ "$choice" != "$MURMURATION_PROGRAMME" ] || exit "$status"
@@ -292,6 +315,24 @@ def add_viewers(output, choices):
             "Use the arrows or type a name, then press Enter. Esc returns\n"
             "to this film. The next film opens paused with sound off.\n\n"
         )
+    linked = [
+        key
+        for key in choices
+        if "evening" in choices and key in ("quiet", "ten", "last")
+    ]
+    if linked:
+        notes += (
+            "Press U where the view matches to continue in Long evening.\n"
+            "The film opens paused at the same time, with the same camera\n"
+            "and spectacles. Press Space to watch past the end of the shot.\n"
+        )
+        if "quiet" in linked:
+            notes += "Try any chapter in Quiet, from either camera.\n"
+        if "last" in linked:
+            notes += "Try P then U in The Last Bird.\n"
+        if "ten" in linked:
+            notes += "In Ten flights, try 6 with the moving camera, or 7 or 0 in either view.\n"
+        notes += "\n"
     for key in choices:
         notes += f"  ./Review {key}\n\n{GUIDES[key]}\n\n"
     if any(key in choices for key in ("weather", "ten", *GALLERIES)):
@@ -310,6 +351,7 @@ def add_viewers(output, choices):
         START.replace("@DEFAULT@", choices[0])
         .replace("@PROGRAMMES@", "|".join(choices))
         .replace("@SWITCHES@", switches)
+        .replace("@LINKED@", "|".join(linked) or "none")
         .replace(
             "@MENU@", shlex.quote(json.dumps(menu, ensure_ascii=False) if menu else "")
         )

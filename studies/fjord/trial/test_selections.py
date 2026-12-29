@@ -24,6 +24,45 @@ from selections import (
 
 
 class SelectionsTest(unittest.TestCase):
+    def test_only_matching_scenes_can_continue_in_the_uncut_recording(self):
+        from dataclasses import replace
+
+        expected = [
+            ({"gallery": "quiet"}, [[1] * 6, [2] * 6]),
+            ({"last": True}, [[4], [3]]),
+            (
+                {},
+                [
+                    [None] * 6 + [1, None, None, 3],
+                    [None] * 5 + [2, 2, None, None, 4],
+                ],
+            ),
+        ]
+        for options, tracks in expected:
+            _, films = programme(**options)
+            for film, ids in zip(films, tracks, strict=True):
+                with self.subTest(options=options, view=film.name):
+                    self.assertEqual([c.uncut for c in film.cuts], ids)
+                    for cut, index in zip(film.cuts, ids, strict=True):
+                        if index:
+                            self.assertGreaterEqual(cut.first, 0)
+                            self.assertLessEqual(cut.first + film.seconds * FPS, 36000)
+        for options in (
+            {"gallery": "water"},
+            {"gallery": "ridge"},
+            {"light": True},
+            {"weather": True},
+            {"passage": True},
+        ):
+            for film in programme(**options)[1]:
+                self.assertFalse(any(cut.uncut for cut in film.cuts))
+        cut = next(ten_flights()).cuts[-1]
+        for changes in ({"seed": 1}, {"gentle": True}, {"speed": 50}, {"dim": True}):
+            scene = replace(cut.opening.scene, **changes)
+            self.assertIsNone(
+                replace(cut, opening=replace(cut.opening, scene=scene)).uncut
+            )
+
     def test_gallery_movies_keep_the_studio_marks_and_both_cameras(self):
         from openings import QUIET, RIDGE, WATER, camera_view
         from scene import capture_time
@@ -241,6 +280,135 @@ class SelectionsTest(unittest.TestCase):
             wrong = full[0] if film != full[0] else full[1]
             with self.assertRaisesRegex(ValueError, "does not match"):
                 cut.check_scene(SAMPLES / f"{wrong.name}.json")
+
+    def test_only_the_checked_kit_offers_a_private_uncut_position(self):
+        from selections import DEPARTURE
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, MURMURATION_EDIT='{"uncut":"unexpected"}'),
+            patch.object(Film, "check"),
+            patch("os.execvpe") as start,
+        ):
+            root = Path(tmp)
+            shots = root / "The Last Bird"
+            (shots / "scenes").mkdir(parents=True)
+            for name in ("Moving", "Shore"):
+                shutil.copyfile(
+                    DEPARTURE / f"{name}.json", shots / f"scenes/{name}.json"
+                )
+                (shots / f"{name}.mp4").touch()
+            editor = Path(sys.executable)
+            private = root / "Position #1"
+            private.mkdir(mode=0o700)
+            slot = private / "position"
+
+            def plan():
+                return json.loads(start.call_args.args[2]["MURMURATION_EDIT"])
+
+            review_selections.launch(shots, last=True, studio=editor)
+            self.assertNotIn("uncut", plan())
+            self.assertNotIn("uncut", plan()["views"]["Moving"]["cuts"][0])
+            with self.assertRaisesRegex(ValueError, "kit"):
+                review_selections.launch(shots, last=True, uncut=private)
+            with self.assertRaisesRegex(ValueError, "kit"):
+                review_selections.launch(last=True, studio=editor, uncut=private)
+            self.assertFalse(slot.exists())
+            review_selections.launch(shots, last=True, studio=editor, uncut=private)
+            self.assertEqual(plan()["uncut"], str(slot))
+            self.assertEqual(plan()["views"]["Moving"]["cuts"][0]["uncut"], 4)
+            self.assertEqual(plan()["views"]["Shore"]["cuts"][0]["uncut"], 3)
+            self.assertEqual(slot.read_bytes(), b"")
+            slot.write_text("earlier")
+            with self.assertRaises(FileExistsError):
+                review_selections.launch(shots, last=True, studio=editor, uncut=private)
+            self.assertEqual(slot.read_text(), "earlier")
+            slot.unlink()
+            slot.symlink_to(root / "elsewhere")
+            with self.assertRaises(FileExistsError):
+                review_selections.launch(shots, last=True, studio=editor, uncut=private)
+            self.assertFalse(slot.exists())
+            self.assertTrue(slot.is_symlink())
+            self.assertEqual(start.call_count, 2)
+
+    @unittest.skipUnless(shutil.which("lua"), "needs Lua")
+    def test_uncut_key_uses_the_current_frame_and_camera_even_during_repeat(self):
+        viewer = Path(__file__).with_name("review_selections.lua")
+        script = """
+local keys, events, props, note, code = {}, {}, {vid=7, ['time-pos']=0}
+local plan = {
+    fps=30, count=2, length=360, studio='Studio',
+    views={
+        Shore={cuts={{first=31629, title='The crossing'}, {first=10620, uncut=1}}, switches={c='Moving'}},
+        Moving={cuts={{first=31629, uncut=2}, {first=10620, uncut=2}}, switches={c='Shore'}},
+    }
+}
+package.loaded['mp.utils'] = {
+    parse_json=function() return plan end, split_path=function(s) return '', s end,
+}
+package.loaded['mp'] = {
+    get_property_native=function() return {
+        {type='video', id=7, ['external-filename']='Shore.mp4'},
+        {type='video', id=4, ['external-filename']='Moving.mp4'},
+    } end,
+    get_property_number=function(k) return props[k] end,
+    get_property_bool=function() return false end,
+    set_property_number=function(k,v) props[k]=v end,
+    set_property=function(k,v) props[k]=v end,
+    set_property_bool=function(k,v) props[k]=v end,
+    commandv=function(cmd,v)
+        if cmd=='seek' then props['time-pos']=v
+        else assert(cmd=='quit') code=v end
+    end,
+    register_event=function(k,v) events[k]=v end,
+    add_forced_key_binding=function(k,_,v) keys[k]=v end,
+    osd_message=function(text) note=text end,
+}
+dofile(arg[1])
+events['file-loaded']()
+keys['?']()
+assert(not keys.u and not note:find('U '))
+plan.uncut=arg[2]
+events['file-loaded']()
+keys['?']()
+assert(keys.u and note:find('U '))
+keys.l()
+keys.u()
+assert(not code and note:find('C') and props.pause and props.vid==7 and props['ab-loop-b']==12)
+keys.c()
+props['time-pos']=359/30
+keys.u()
+assert(code==90 and props.pause)
+local function result()
+    local file=assert(io.open(arg[2]))
+    local line=file:read('*a')
+    file:close()
+    return line
+end
+assert(result()=='2:31988\\n')
+code=nil
+keys.c()
+props['time-pos']=12
+keys.u()
+assert(code==90 and result()=='1:10620\\n')
+props['time-pos']=24
+keys.u()
+assert(result()=='1:10979\\n')
+code=nil
+plan.uncut=arg[2] .. '/missing'
+keys.u()
+assert(not code and note:find('Long evening'))
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            slot = Path(tmp) / "position"
+            slot.touch()
+            subprocess.run(
+                ["lua", "-", viewer, slot],
+                input=script,
+                check=True,
+                text=True,
+                timeout=5,
+            )
 
     def test_only_an_explicit_local_launcher_can_enable_the_editor(self):
         with (

@@ -1,6 +1,16 @@
 #!/bin/sh
 # Compare the four uncut recordings at the same instant without re-encoding.
 set -eu
+# A cut in the checked kit can select a view and a 30 Hz frame once.
+unset MURMURATION_CUT
+if [ "$#" -eq 5 ] && [ "$4" = --from-cut ]; then
+    case "$5" in
+        [1-4]:[0-2][0-9][0-9][0-9][0-9]|[1-4]:3[0-5][0-9][0-9][0-9])
+            export MURMURATION_CUT="$5" ;;
+        *) echo 'Invalid Long evening position.' >&2; exit 2 ;;
+    esac
+    set -- "$1" "$2" "$3"
+fi
 if [ "$#" -ne 1 ] && { [ "$#" -ne 3 ] || [ "$2" != --studio ]; }; then
     echo 'Usage: review_visit FILM_DIRECTORY [--studio LAUNCHER]' >&2
     exit 2

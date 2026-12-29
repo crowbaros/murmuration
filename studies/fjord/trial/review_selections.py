@@ -10,7 +10,7 @@ from long_visit import FPS
 from selections import HERE, gallery_options, included_films, programme
 
 
-def view(film, scenes, light):
+def view(film, scenes, light, *, uncut=False):
     """Only this edit list supplies scene paths, labels and launch times."""
     cuts = []
     for cut in film.cuts:
@@ -23,6 +23,8 @@ def view(film, scenes, light):
             path = scenes / f"{cut.opening.name}.json"
             cut.check_scene(path)
             item["scene"] = str(path)
+        if uncut and (track := cut.uncut) is not None:
+            item["uncut"] = track
         cuts.append(item)
 
     scene = film.cuts[0].opening.scene
@@ -52,8 +54,11 @@ def launch(
     passage=False,
     gallery=None,
     studio=None,
+    uncut=None,
 ):
     excerpts = folder is None
+    if uncut is not None and (excerpts or not studio):
+        raise ValueError("Use a Review kit to open the uncut film")
     title, selection = programme(
         light=light,
         weather=weather,
@@ -80,7 +85,7 @@ def launch(
         if not path.is_file():
             raise ValueError(f"Missing {path.name}")
         film.check(path)
-        views[film.name] = view(film, scenes, light)
+        views[film.name] = view(film, scenes, light, uncut=uncut is not None)
     # Overwrite any inherited plan. Never look for a launcher, script or
     # command in the directory of media, or accept one from a scene.
     plan = {
@@ -92,6 +97,12 @@ def launch(
     }
     if studio:
         plan["studio"] = str(studio.absolute())
+    if uncut is not None:
+        # The kit owns this private directory for one player invocation.
+        # Never open an existing file or look for a destination in a scene.
+        slot = uncut.absolute() / "position"
+        slot.touch(mode=0o600, exist_ok=False)
+        plan["uncut"] = str(slot)
     if weather:
         plan["weather"] = 3
     if first.mixes:
@@ -153,6 +164,7 @@ if __name__ == "__main__":
         help="Compare water, wind and wings in The Passage. Press M for sound.",
     )
     parser.add_argument("--studio", type=Path, help="Trusted Studio launcher")
+    parser.add_argument("--uncut", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         launch(**vars(args))

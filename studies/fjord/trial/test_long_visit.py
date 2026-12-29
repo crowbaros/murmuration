@@ -222,6 +222,28 @@ assert(paused and math.abs(pos * 30 - 35999) < 0.001)
 """
         )
 
+    def test_continue_in_the_uncut_view_by_filename_and_frame(self):
+        self.run_viewer(
+            """
+tracks[1].id, tracks[4].id = 12, 9
+os.getenv = function(k)
+    if k == 'MURMURATION_CUT' then return '4:24491' end
+    if k == 'MURMURATION_REVIEW_STUDIO' then return 'Studio' end
+end
+mp.get_property = function() return 'open-shore.mp4' end
+dofile(arg[1])
+events['file-loaded']()
+assert(props.vid==9 and math.abs(pos*30-24491)<0.001)
+assert(not props['ab-loop-a'] and not keys.p)
+keys.i()
+assert(label:find('13:36:11') and label:find('Moving camera') and label:find('With spectacles'))
+keys.c()
+assert(props.vid==3 and math.abs(pos*30-24491)<0.001)
+keys.s()
+assert(props.vid==12 and math.abs(pos*30-24491)<0.001)
+"""
+        )
+
     def test_editing_requires_an_explicit_launcher_and_four_scenes(self):
         viewer = Path(__file__).resolve().with_name("review_visit")
         with TemporaryDirectory() as tmp:
