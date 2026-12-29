@@ -4,22 +4,24 @@ The owner [accepted The Fjord](ROADMAP.md#iii--create) for Phase III. Use the [F
 
 ## Phase III hardware record
 
-**29 December 2026.** The timed flights used a GeForce RTX 4090, Vulkan driver 620.85.02 and a Ryzen 9 5950X on an active Linux desktop. Sway 1.12 supplied virtual SDR outputs at scale 1. The timestamps measure compositor presentations. Each dated study identifies the player and pack it tested. These runs predate the release archives.
+**29 December 2026.** The RTX 4090 timed flights used Vulkan driver 620.85.02 and a Ryzen 9 5950X on an active Linux desktop with virtual SDR outputs at scale 1. The Mesa visits used RADV 26.2.8 on two CrowbarOS desktops. The timestamps measure compositor presentations. Each dated study identifies the player and pack it tested. These runs predate the release archives.
 
 After a minute of warmup, the [target](#repeatable-run) is at least 99% of intervals on **each** output within 1.25 times the requested frame period. That allows 41.67 ms at 30 fps and 20.83 ms at 60 fps. A hitch exceeds two periods. The timed flights lasted twenty minutes unless marked otherwise.
 
 | Hardware or test | Conditions and dated evidence | Observed result or limit |
 | --- | --- | --- |
-| Integrated GPU (iGPU) | 1080p Eco and Balanced | 18.38–19.26 fps at Low detail, missing the target in all four visits. Readability and a target-meeting setting remain open. |
+| Integrated GPU (iGPU) | [29 Dec Mesa visits](studies/fjord/trial/2026-12-29-mesa/README.md), 1080p Eco and Balanced | 18.38–19.26 fps at Low detail, missing the target in all four visits. Readability and a target-meeting setting remain open. |
 | Lower-power discrete GPU | 1080p Eco and Balanced | No lower-power discrete result yet. |
 | RTX 4090 · one virtual 1080p60 output | [27–28 Dec · fixed camera](studies/fjord/trial/2026-12-28-fixed/README.md), both profiles, spectacles scheduled and off | All four visits held Full detail and met the target. The longest interval was 186.34 ms. Power was unmeasured. |
 | RTX 4090 · one virtual 4K60 output | [27 Dec · moving camera](studies/fjord/trial/2026-12-27-profiles/README.md#twenty-minutes-with-each-setting), scheduled, Eco at Full detail | 30.00 fps, 99.91% within budget, p99 36.74 ms, 0 hitches. Extra board draw 20.46 W (6.82 Wh). |
 | RTX 4090 · one virtual 4K60 output | [27 Dec · moving camera](studies/fjord/trial/2026-12-27-profiles/README.md#twenty-minutes-with-each-setting), scheduled, Balanced at Full detail | 58.17 fps, 98.54% within budget, p99 23.18 ms, 217 hitches. Extra board draw 41.18 W (13.73 Wh). |
 | RTX 4090 · two virtual 1080p outputs at 60 and 120 Hz | [28 Dec · fixed](studies/fjord/trial/2026-12-28-screens/README.md), Balanced, spectacles off | Both outputs met the target in 6 of 6 five-minute visits. Both missed in each of two twenty-minute visits. Longest interval 250.21 ms. |
 | RTX 4090 · two virtual 1080p outputs at 60 and 120 Hz | [29 Dec · moving](studies/fjord/trial/2026-12-29-moving/README.md#how-did-the-two-screens-move), revised player, Balanced | Scheduled and spectacles-off visits both missed the target on both outputs. Across the two visits there were 9,256 late intervals and 494 hitches. |
-| AC and quiet desktop | [27 Dec · active desktop, board sensor](studies/fjord/trial/2026-12-27-profiles/README.md#what-was-measured) | Power source unspecified. No quiet-desktop baseline or measured AC ceiling. |
+| Mesa RX 9060 XT · one virtual 1080p60 output | [29 Dec · Mesa visits](studies/fjord/trial/2026-12-29-mesa/README.md) | Full detail met the target in all four visits. |
+| AC and quiet desktop | [29 Dec · power evidence](studies/fjord/trial/2026-12-29-power/README.md) | Component AC baselines recorded on two systems. Panel draw and whole-system ceilings remain open. |
 | Battery and AC transitions | [27 Dec · simulated supply changes](studies/fjord/native/evidence/pair/2026-12-27-clock-void.md#live-checks) | The cap followed 60 → 30 → 60 fps with 2,048 steering birds. Real unplug and reconnect, battery drain and a battery power ceiling remain untested. |
-| Physical displays | [27 Dec · simulated layout and reconnect](studies/fjord/native/evidence/flight/2026-12-27-measured/README.md) | Physical scanout, bezel continuity, mixed scale and refresh, hotplug and display sleep remain untested. No HDR or mixed HDR/SDR result. |
+| Physical displays | [29 Dec · physical checks](studies/fjord/trial/2026-12-29-physical/README.md) | Six short single-output visits recorded. Physical pair joins, reconnect and sustained pacing remain open. No HDR or mixed HDR/SDR result. |
+| CrowbarOS idle lifecycle | [29 Dec · disposable VM](studies/fjord/native/evidence/desktop/2026-12-29-vm/README.md) | Base and a pre-#49 candidate covered idle, lock, suspend and faults. Virtio display resume failed in the control, physical display power and v1 lifecycle remain untested. |
 
 The 4K rows use the [in-memory presentation log](studies/fjord/trial/2026-12-27-profiles/live.csv) and [board samples](studies/fjord/trial/2026-12-27-profiles/resources.csv). The trial sampled `nvidia-smi` once per second and subtracted the mean draw over the minute before launch with the virtual output black. The sensor includes other graphics clients and excludes the CPU and panels. These readings cannot predict battery life. See the [checksums](studies/fjord/trial/2026-12-27-profiles/SHA256SUMS) and [method](studies/fjord/trial/2026-12-27-profiles/README.md#what-was-measured).
 
