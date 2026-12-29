@@ -2,7 +2,7 @@
 use crate::{
     framing::Framing,
     mark::Mark,
-    options::{Options, Task, parse_size},
+    options::{CLIP_FPS, Options, Task, parse_size},
 };
 use anyhow::{Result, anyhow, ensure};
 use clap::Parser;
@@ -42,8 +42,8 @@ pub fn after_picture(
     })
 }
 
-// Slowing a recording can put an exposure between both a millisecond
-// and a whole frame. Only the private pipe accepts the finer clock.
+// Previous launchers send ticks of 1/3000 s on this pipe. Keep that unit.
+// New marks that fall between those ticks travel as timecode strings.
 fn read_time<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<f64>, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged, deny_unknown_fields)]
@@ -67,6 +67,7 @@ struct View {
     framing: Option<Framing>,
     output: PathBuf,
     seconds: Option<u32>,
+    fps: Option<u32>,
     clip_mix: Option<[u8; 3]>,
     #[serde(default)]
     keep_clip: bool,
@@ -108,11 +109,13 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
     options.clip_mix = view.clip_mix;
     if let Some(seconds) = view.seconds {
         ensure!((1..=30).contains(&seconds), "choose 1 to 30 seconds");
+        let fps = view.fps.unwrap_or(30);
+        ensure!(CLIP_FPS.contains(&fps), "choose 30 or 60 fps");
         // A normal recording still ends the session.
         options.hold_shot = view.keep_clip;
         options.task = Task::Record;
-        options.fps = 30;
-        options.frames = 30 * seconds;
+        options.fps = fps;
+        options.frames = fps * seconds;
         options.mp4 = Some(view.output);
     } else {
         ensure!(
@@ -122,6 +125,7 @@ pub fn next(options: &mut Options, input: impl BufRead) -> Result<bool> {
             "use a .png destination"
         );
         ensure!(!view.keep_clip, "keep_clip needs a movie duration");
+        ensure!(view.fps.is_none(), "fps needs a movie duration");
         options.task = Task::Still;
         options.mp4 = None;
         options.output = view.output;
@@ -160,6 +164,32 @@ mod tests {
 
     fn view() -> Value {
         json!({"size":"320x180","locked":true,"framing":[160,60,70],"output":"/picture.png"})
+    }
+
+    #[test]
+    fn a_sixty_fps_retake_is_local_to_one_movie() {
+        let mut movie = view();
+        movie["seconds"] = json!(30);
+        movie["output"] = json!("/take.mp4");
+        movie["keep_clip"] = json!(true);
+        let mut fast = movie.clone();
+        fast["fps"] = json!(60);
+        fast["clip_mix"] = json!([55, 35, 100]);
+        let send = |o: &mut Options, v: &Value| next(o, format!("{v}\n").as_bytes());
+        let mut o = opening();
+        assert!(send(&mut o, &fast).unwrap());
+        assert_eq!((o.fps, o.frames), (60, 1800));
+        assert_eq!(o.clip_mix, Some([55, 35, 100]));
+        assert!(send(&mut o, &movie).unwrap());
+        assert_eq!((o.fps, o.frames), (30, 900));
+        assert!(o.clip_mix.is_none());
+        let mut still = view();
+        still["fps"] = json!(60);
+        assert!(send(&mut opening(), &still).is_err());
+        for fps in [json!(0), json!(31), json!(120), json!("60"), json!(true)] {
+            fast["fps"] = fps;
+            assert!(send(&mut opening(), &fast).is_err());
+        }
     }
 
     #[test]
@@ -431,10 +461,13 @@ mod tests {
     #[test]
     fn held_clip_keeps_the_first_pose_for_both_neighbours_and_another_camera() {
         let world = World::from_tracks(&vec![0; 246348]).unwrap();
-        for (cue, start, speed) in [
-            (None, 19.5, 100),
-            (None, 19.501, 37),
-            (Some("still"), 8., 25),
+        for (cue, start, speed, fps) in [
+            (None, 19.5, 100, 30_u32),
+            (None, 19.501, 37, 30),
+            (Some("still"), 8., 25, 30),
+            (None, 19.501, 37, 60),
+            (Some("still"), 8., 25, 60),
+            (None, 117037. / 6000., 100, 60),
         ] {
             let mut opts = opening();
             opts.at = start;
@@ -445,6 +478,7 @@ mod tests {
             }
             let mut film = Flight::new(&opts, &world, 8192).unwrap();
             let mut request = view();
+            request["fps"] = json!(fps);
             request["seconds"] = json!(1);
             request["keep_clip"] = json!(true);
             request["output"] = json!("/preview.mp4");
@@ -454,23 +488,27 @@ mod tests {
             film.scene(&world, &first).unwrap();
             let pose = film.clip_start().unwrap();
             let mut frames = vec![(first.time, film.steering_tick(), film.instances().to_vec())];
-            for frame in 1..30 {
+            for frame in 1..fps {
                 let shot = film.capture(&opts, frame, 0);
                 film.scene(&world, &shot).unwrap();
                 frames.push((shot.time, film.steering_tick(), film.instances().to_vec()));
             }
             film.restore_clip_start(pose);
-            for index in [0, 29, 1, 15, 14, 0] {
+            for index in [0, fps - 1, 1, fps / 2, fps / 2 - 1, 0] {
                 let mut picture = view();
-                let ticks = (start * 3000.).round() as u32 + index * u32::from(speed);
-                let at = f64::from(ticks) / 3000.;
+                let ticks = (start * 6000.).round() as u32 + index * u32::from(speed) * (60 / fps);
+                let at = f64::from(ticks) / 6000.;
                 if at != opts.at {
                     let field = if at > opts.at {
                         "advance_to"
                     } else {
                         "rewind_to"
                     };
-                    picture[field] = json!({"ticks":ticks});
+                    picture[field] = if fps == 30 {
+                        json!({"ticks":ticks / 2})
+                    } else {
+                        json!(Mark::stepped(at, 0).unwrap())
+                    };
                 }
                 next(&mut opts, format!("{picture}\n").as_bytes()).unwrap();
                 film.reframe(&opts, &world, 8192).unwrap();

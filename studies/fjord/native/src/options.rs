@@ -10,6 +10,7 @@ pub const MAX_LEAD_SECONDS: f64 = 20. * 60.;
 pub const CALENDAR: std::ops::Range<f64> = -820_540_800.0..2_335_219_200.0;
 pub const PAUSED_STEP_FPS: u32 = 30;
 pub const PAUSED_BACK_FRAMES: u32 = PAUSED_STEP_FPS;
+pub const CLIP_FPS: [u32; 2] = [30, 60];
 
 /// A shareable weather choice. Changing samples the original time-varying
 /// inlet at each instant, including intervening steering ticks.
@@ -490,6 +491,7 @@ impl Options {
             "held_rewind": true,
             "held_snapshot": true,
             "held_clip": true,
+            "held_clip_fps": CLIP_FPS,
             "clip_mix": true,
             "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
@@ -567,15 +569,15 @@ impl Options {
         if self.hold_shot {
             let clip = self.task == Task::Record
                 && self.mp4.is_some()
-                && self.fps == 30
-                && self.frames <= 900;
+                && CLIP_FPS.contains(&self.fps)
+                && self.frames <= 30 * self.fps;
             ensure!(
                 (((self.task == Task::Still || clip) && self.from_launch)
                     || (self.task == Task::Watch && self.snapshot_mark))
                     && self.flock > 0
                     && self.exposures == 1
                     && self.sky != Some(crate::sky::Sky::Local),
-                "--hold-shot needs a --from-launch still or short 30 fps MP4, or --snapshot-mark, with a flock and an unused stdin pipe"
+                "--hold-shot needs a --from-launch still or short 30 or 60 fps MP4, or --snapshot-mark, with a flock and an unused stdin pipe"
             );
         }
         if self.snapshot_mark {
@@ -587,7 +589,7 @@ impl Options {
                     && self.weather.is_some()
                     && (self.moment.is_some() || self.allowed_cue().is_some())
                     && crate::mark::Mark::stepped(self.at, 0).is_some(),
-                "--snapshot-mark needs chosen light, weather and an exact time in 1/3000 s from launch"
+                "--snapshot-mark needs chosen light, weather and an exact time in 1/6000 s from launch"
             );
         }
         if let Some(sky) = self.sky {
@@ -1053,7 +1055,16 @@ mod tests {
             assert!(!accepts(&[&clip[..], extra].concat()), "{extra:?}");
         }
         assert!(!accepts(&["--fps", "30"]));
-        assert!(!accepts(&["--mp4", "preview.mp4", "--fps", "60"]));
+        let fast = ["--mp4", "preview.mp4", "--fps", "60"];
+        assert!(accepts(&[&fast[..], &["--frames", "1800"]].concat()));
+        assert!(!accepts(&[&fast[..], &["--frames", "1801"]].concat()));
+        for fps in ["24", "48", "120"] {
+            assert!(!accepts(&["--mp4", "preview.mp4", "--fps", fps]));
+        }
+        assert_eq!(
+            Options::studio_info()["held_clip_fps"],
+            serde_json::json!([30, 60])
+        );
         assert_eq!(Options::studio_info()["held_clip"], true);
     }
 
@@ -1496,7 +1507,7 @@ mod tests {
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
         assert_eq!(Options::studio_info()["paused_step_fps"], 30);
         assert_eq!(Options::studio_info()["paused_half_steps"], true);
-        assert_eq!(Options::studio_info()["mark_subframes"], 100);
+        assert_eq!(Options::studio_info()["mark_subframes"], 200);
         assert_eq!(Options::studio_info()["paused_back_frames"], 30);
         assert_eq!(Options::studio_info()["paused_history_keys"], true);
         assert_eq!(Options::studio_info()["held_rewind"], true);

@@ -4,10 +4,12 @@ use crate::options::{MAX_LEAD_SECONDS, PAUSED_STEP_FPS};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
-// The recorder advances by the speed percentage in ticks per picture.
-// One tick is one hundredth of a 30 fps world frame.
-pub const SUBFRAMES: u32 = 100;
-const TICKS: u32 = PAUSED_STEP_FPS * SUBFRAMES;
+// At 60 fps one exposure advances by the speed percentage in ticks.
+// A tick is half a hundredth of a 30 fps world frame. Keep the familiar
+// two digits for existing marks, adding a final 5 only for odd ticks.
+pub const SUBFRAMES: u32 = 200;
+pub const TICKS: u32 = PAUSED_STEP_FPS * SUBFRAMES;
+const PER_MS: u32 = TICKS / 1000;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
@@ -37,7 +39,8 @@ impl Mark {
     }
 
     pub fn parse(clock: &str) -> Result<Self> {
-        const FORMAT: &str = "use m:ss, m:ss.sss, m:ss:ff or m:ss:ff.cc for a scene mark";
+        const FORMAT: &str =
+            "use m:ss, m:ss.sss, m:ss:ff, m:ss:ff.cc or m:ss:ff.cc5 for a scene mark";
         let number = |text: &str, width: std::ops::RangeInclusive<usize>| {
             ensure!(
                 width.contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit()),
@@ -55,7 +58,10 @@ impl Mark {
         // Divide the full count once, as in Studio and the film viewers.
         let seconds = if let Some((s, frames)) = rest.split_once(':') {
             let (frames, fraction) = match frames.split_once('.') {
-                Some((f, part)) => (f, number(part, 2..=2)?),
+                Some((f, part)) if part.len() == 3 && part.ends_with('5') => {
+                    (f, number(part, 3..=3)? / 5)
+                }
+                Some((f, part)) => (f, number(part, 2..=2)? * 2),
                 None => (frames, 0),
             };
             let frames = number(frames, 2..=2)?;
@@ -113,10 +119,12 @@ impl Mark {
         let frame = units / SUBFRAMES % PAUSED_STEP_FPS;
         let clock = if units.is_multiple_of(SUBFRAMES) {
             format!("{minutes}:{seconds:02}:{frame:02}")
-        } else if units.is_multiple_of(3) {
-            format!("{minutes}:{seconds:02}.{:03}", units / 3 % 1000)
+        } else if units.is_multiple_of(PER_MS) {
+            format!("{minutes}:{seconds:02}.{:03}", units / PER_MS % 1000)
         } else {
-            format!("{minutes}:{seconds:02}:{frame:02}.{:02}", units % SUBFRAMES)
+            let part = units % SUBFRAMES;
+            let half = if part.is_multiple_of(2) { "" } else { "5" };
+            format!("{minutes}:{seconds:02}:{frame:02}.{:02}{half}", part / 2)
         };
         Some(Self {
             clock,
@@ -182,6 +190,23 @@ mod tests {
             "0:00:00.50.00",
             "20:00:00.01",
         ] {
+            assert!(Mark::parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn sixty_fps_clip_marks_preserve_odd_speeds_and_the_previous_picture() {
+        // At 37%, one recorded frame is 18.5 hundredths of a world frame.
+        assert_eq!(Mark::parse("0:19:15.185").unwrap().seconds, 117037. / 6000.);
+        for t in 7_194_000..=7_200_000 {
+            let seconds = f64::from(t) / 6000.;
+            let now = Mark::stepped(seconds, 0).unwrap();
+            assert_eq!(Mark::parse(&now.clock).unwrap().seconds, seconds);
+            let prior = Mark::half_steps(seconds, -1).unwrap();
+            assert_eq!(prior.seconds, f64::from(t - 100) / 6000.);
+            assert_eq!(Mark::half_steps(prior.seconds, 1).unwrap().seconds, seconds);
+        }
+        for text in ["0:08:03.184", "0:08:03.1850", "20:00:00.005"] {
             assert!(Mark::parse(text).is_err(), "{text}");
         }
     }

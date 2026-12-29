@@ -239,12 +239,13 @@ impl Flight {
             } else {
                 (self.shot.time, 0.)
             };
-            // A mark uses 1/3000 s units. Subdivide each by the frame
+            // A mark uses 1/6000 s units. Subdivide each by the frame
             // rate so every playback speed adds a whole number of ticks.
             // Divide once before adding the inlet clock, as at launch.
             let speed = self.speed();
-            let hz = 3000. * f64::from(options.fps);
-            let advance = f64::from(frame) * 3. * f64::from(speed.permille());
+            let ticks = f64::from(crate::mark::TICKS);
+            let hz = ticks * f64::from(options.fps);
+            let advance = f64::from(frame) * (ticks / 1000.) * f64::from(speed.permille());
             let first = (start * hz).round();
             let elapsed = if first / hz == start {
                 (first + advance) / hz

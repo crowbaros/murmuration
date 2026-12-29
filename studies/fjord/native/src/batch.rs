@@ -66,7 +66,7 @@ pub fn retake(mut shot: HeldShot) -> Result<()> {
             // SAFETY: glibc's thread-safe allocator hint takes only a padding size.
             unsafe { malloc_trim(0) };
         }
-        eprintln!("shot-mix\nshot-clip\nshot-rewind\nshot-forward\nshot-ready");
+        eprintln!("shot-60\nshot-mix\nshot-clip\nshot-rewind\nshot-forward\nshot-ready");
         if !crate::retake::next(&mut shot.options, io::stdin().lock())? {
             return Ok(());
         }
