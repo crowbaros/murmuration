@@ -145,6 +145,8 @@ Each `--sample-at` offset is a quadrillionth of a second larger than the last. A
 
 Each row covers consecutive identical RGBA pictures. Draws count from zero. The SHA-256 covers one complete picture in row order. Pixel counts and peak RGB difference compare **one picture** in that run with the first draw. Check that the run lengths sum to the requested number of draws. A difference returns a nonzero status after the table. A short recording, a changed survey or an unsuccessful player also fails the check.
 
+See [four evenings and one held picture](2026-12-29-replay/README.md) for a comparison with both cameras and the recorded limits of the byte check.
+
 ### Measure changes in light
 
 Compare [The Eclipse and The Passage](../native/evidence/flight/2026-12-28-softer/README.md) from shore and in flight. The films show ten seconds of each treatment. The measurements cover twenty seconds and include the scheduled opening by moonlight.
