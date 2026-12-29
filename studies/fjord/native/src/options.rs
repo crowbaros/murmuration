@@ -174,7 +174,7 @@ pub struct Options {
         value_name = "TIME",
         value_parser = crate::mark::Mark::parse,
         conflicts_with_all = ["at", "from_launch", "at_mark"],
-        help = "With scene, suggest a time from launch (m:ss, m:ss.sss or m:ss:ff, up to 20:00)"
+        help = "With scene, suggest a time from launch (m:ss, m:ss.sss, m:ss:ff or m:ss:ff.cc, up to 20:00)"
     )]
     pub mark: Option<crate::mark::Mark>,
     #[arg(
@@ -493,6 +493,7 @@ impl Options {
             "clip_mix": true,
             "pause_after_playback": true,
             "paused_step_fps": PAUSED_STEP_FPS,
+            "mark_subframes": crate::mark::SUBFRAMES,
             "paused_back_frames": PAUSED_BACK_FRAMES,
             "paused_history_keys": true,
         })
@@ -585,7 +586,7 @@ impl Options {
                     && self.weather.is_some()
                     && (self.moment.is_some() || self.allowed_cue().is_some())
                     && crate::mark::Mark::stepped(self.at, 0).is_some(),
-                "--snapshot-mark needs chosen light, weather and a frame or millisecond from launch"
+                "--snapshot-mark needs chosen light, weather and an exact time in 1/3000 s from launch"
             );
         }
         if let Some(sky) = self.sky {
@@ -1493,6 +1494,7 @@ mod tests {
         assert!(!accepts(&["--at", "1200.01"]));
         assert_eq!(Options::studio_info()["watch_from_launch"], true);
         assert_eq!(Options::studio_info()["paused_step_fps"], 30);
+        assert_eq!(Options::studio_info()["mark_subframes"], 100);
         assert_eq!(Options::studio_info()["paused_back_frames"], 30);
         assert_eq!(Options::studio_info()["paused_history_keys"], true);
         assert_eq!(Options::studio_info()["held_rewind"], true);

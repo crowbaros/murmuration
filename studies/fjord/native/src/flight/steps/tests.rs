@@ -530,10 +530,10 @@ fn resuming_between_frames_never_rewinds_before_the_new_start() {
         opts.from_launch = true;
         opts.check().unwrap();
         let mut flight = Flight::new(&opts, &world, 8192).unwrap();
-        // One step from the millisecond leaves no exact timecode. The
-        // next pause still lands on the first whole frame after the key.
+        // A step from a millisecond keeps its subframe. A new pause
+        // still lands on the first whole frame after the key.
         assert!(flight.control(&world, '.').unwrap());
-        assert!(flight.snapshot_mark().is_none());
+        assert_eq!(flight.snapshot_mark().unwrap().mark.seconds, 403. / 3000.);
         assert!(flight.control(&world, ' ').unwrap());
         let press = flight.shot.moment + 0.196;
         assert!(flight.pause_on_frame(&world, press).unwrap());
@@ -610,9 +610,12 @@ fn a_flock_free_mark_never_steps_before_launch_or_rounds_a_millisecond() {
     .unwrap();
     options.check().unwrap();
     let mut visit = Flight::new(&options, &world, 8192).unwrap();
-    for _ in 0..2 {
+    for ticks in [203, 103] {
         assert!(visit.control(&world, ',').unwrap());
-        assert!(visit.snapshot_mark().is_none());
+        assert_eq!(
+            visit.snapshot_mark().unwrap().mark.seconds,
+            f64::from(ticks) / 3000.
+        );
     }
     assert!(visit.control(&world, ',').unwrap());
     assert_eq!(visit.snapshot_mark().unwrap().mark.seconds, 0.001);
