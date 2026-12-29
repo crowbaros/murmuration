@@ -1,0 +1,5 @@
+camera,shader,max_jump,max_fraction,max_block_delta,rgba
+moving,shelf,0.4588,0.0,,2fc25e34460cb68c5afda6c5b6aafa8acf377603350e8b2d88fbcbea341f77ab
+moving,main,0.4716,0.0,3.5025,45e979719d23334960b0557d1a2a0724b366d85058ad49a61487b61eab9fc77d
+shore,shelf,0.5547,0.0,,c98c5d3bd9bd2fbd4c320e552cd11a9a0b9c63c7b4b0174a2a86d3e8587d227d
+shore,main,0.5547,0.0,0.0,c98c5d3bd9bd2fbd4c320e552cd11a9a0b9c63c7b4b0174a2a86d3e8587d227d

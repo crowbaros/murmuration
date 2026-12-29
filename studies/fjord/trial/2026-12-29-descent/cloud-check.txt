@@ -1,0 +1,16 @@
+Cloud contrast, drift, grain, bands and band motion
+97 moving 25.807 1.76 0.477 0.436 0.046
+97 shore 25.003 0.136 0.474 0.461 0.017
+109 moving 29.364 1.646 0.439 0.366 0.047
+150 moving 17.442 0.897 1.027 1.137 0.043
+313 moving, shore edge and width [3.582 0.419]
+23 shore shadow band and contrast [ 1.035 13.602]
+26 shore shadow band and contrast [ 0.717 13.183]
+29 shore shadow band and contrast [ 0.891 12.427]
+180 moving shadow band and contrast [0.492 6.848]
+185 moving shadow band and contrast [0.425 6.45 ]
+190 moving shadow band and contrast [0.616 7.466]
+1111.7 largest jump and affected fraction 0.975 0.0
+5976.4 largest jump and affected fraction 0.752 0.0
+28518.85 largest jump and affected fraction 0.4 0.0
+30960.45 largest jump and affected fraction 0.433 0.0

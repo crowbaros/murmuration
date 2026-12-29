@@ -74,6 +74,19 @@ In [four short comparisons at 60 and 120 Hz](studies/fjord/trial/2026-12-29-join
 
 A [moving descent across the same two modes](studies/fjord/trial/2026-12-29-moving/README.md) exposed a cost in the revised flight. In six five-minute visits, 3,328 of 4,055 late intervals fell between 2:30 and 3:00. The earlier player had 13 late intervals there. Include the last stretch below the cloud with spectacles on and off. In longer visits, compare hitches with the ten-second system pressure readings before drawing conclusions about a shot.
 
+The [follow-up at 2:30–3:00](studies/fjord/trial/2026-12-29-descent/README.md) traced the recurring cost to the high cloud pass (`uShelf`). After the ridge disappeared, rays still sampled cloud behind the coast. Each submission drew the whole cloud even when only one panel was ready. In serial tests from 2:40 on two 1080p views, changing only the cloud shader to stop at visible surfaces cut median pass time from 9.45 to 3.36 ms at Full detail. At 2:48 the eased mountain exit left a 0.012 ms clear. Keep the weather-aligned samples, the 11% to 5% fade and the separate [Low foreground check](studies/fjord/trial/2026-12-29-descent/README.md#what-changed-in-the-picture).
+
+These matched short visits compare the previous study’s revised player with `1772bfb` on two adjacent virtual SDR outputs at 60 and 120 Hz, capped at 60 fps with 2,048 steering birds. Counts combine both panels for the same thirty world seconds on an active RTX 4090 desktop.
+
+| Each output | Spectacles | Late / presented intervals before | After | Hitches before → after |
+| --- | --- | ---: | ---: | ---: |
+| 1080p | Scheduled | 581 / 3,229 | 4 / 3,596 | 33 → 0 |
+| 1080p | Off | 515 / 3,278 | 2 / 3,600 | 30 → 0 |
+| 4K | Scheduled | 156 / 3,522 | 0 / 3,600 | 3 → 0 |
+| 4K | Off | 292 / 3,478 | 83 / 3,553 | 0 → 3 |
+
+The new player stayed at Full throughout these windows. Repeating the original 1080p launch and warmup with `--diagnostics` gave 0 / 3,600 late intervals with spectacles scheduled and 2 / 3,598 with them off. Neither visit hitched in the descent. At 4K with spectacles off, both panels missed the 99% target and p99 worsened. A separate instrumented visit also caught a long wait while polling. Sustained pacing and physical scanout remain open.
+
 With [a portrait between two landscapes](studies/fjord/trial/2026-12-28-three/README.md), grouping nearby request periods reduced the mean gap across all three virtual screens in five of six comparisons. The number of late intervals rose from 5,916 to 19,334. The fast portrait held 61.13% of intervals within budget in one moving visit despite presenting 59.9 fps. Keep shared periods limited to pairs.
 
 During the shot, remove and reconnect an output, rotate one, change scale, switch from panorama to independent worlds, mirror and disable an output. Repeat while locking. No old desktop frame may appear. Test host policy with the renderer unavailable.

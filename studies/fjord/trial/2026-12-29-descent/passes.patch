@@ -1,0 +1,191 @@
+diff --git i/studies/fjord/native/src/batch.rs w/studies/fjord/native/src/batch.rs
+index b934483..5cdd5c2 100644
+--- i/studies/fjord/native/src/batch.rs
++++ w/studies/fjord/native/src/batch.rs
+@@ -188,7 +188,7 @@ fn render(
+     };
+     let mut out = BufWriter::new(io::stdout().lock());
+     let trial = options.task == Task::Bench;
+-    let timer = if trial { Timer::new(&renderer) } else { None };
++    let mut timer = if trial { Timer::new(&renderer) } else { None };
+     let warm = if trial { options.warmup } else { 0 };
+     let frames = options.frame_count();
+     if trial {
+@@ -246,8 +246,8 @@ fn render(
+                     .get_or_insert_with(|| Shutter::new(&renderer.device, &views))
+                     .add(&renderer, &mut encoder, tap, last);
+             }
+-            if let Some(t) = &timer {
+-                t.capture(&mut encoder);
++            if let Some(t) = &mut timer {
++                t.capture(&mut encoder, &plan, frame.into());
+             }
+             renderer.queue.submit([encoder.finish()]);
+             if last {
+diff --git i/studies/fjord/native/src/flight.rs w/studies/fjord/native/src/flight.rs
+index a3a38cb..28bc31b 100644
+--- i/studies/fjord/native/src/flight.rs
++++ w/studies/fjord/native/src/flight.rs
+@@ -311,7 +311,10 @@ impl Flight {
+         if let Some(bank) = &mut self.bank {
+             let world = self.cycle.as_ref().unwrap_or(world);
+             let origin = bank.origin();
++            let steer_start = Instant::now();
+             bank.expose(&mut scene, world, self.weather, self.paused)?;
++            let steer_ms = steer_start.elapsed().as_secs_f64() * 1000.;
++            eprintln!("steering,{:.9},{:.5}", request.time, steer_ms);
+             if self.mark_origin.is_some() {
+                 if origin != bank.origin()
+                     || !self.paused
+diff --git i/studies/fjord/native/src/gpu.rs w/studies/fjord/native/src/gpu.rs
+index 5e50728..9daa8ca 100644
+--- i/studies/fjord/native/src/gpu.rs
++++ w/studies/fjord/native/src/gpu.rs
+@@ -336,16 +336,12 @@ impl Renderer {
+         let mut offset = 0;
+         for (i, pass) in plan.passes.iter().enumerate() {
+             let target = &self.targets[&(pass.name, pass.panel)];
+-            let first = i == 0;
+-            let last = i + 1 == plan.passes.len();
+-            let timestamp_writes =
+-                timer
+-                    .filter(|_| first || last)
+-                    .map(|query_set| w::RenderPassTimestampWrites {
+-                        query_set,
+-                        beginning_of_pass_write_index: first.then_some(0),
+-                        end_of_pass_write_index: last.then_some(1),
+-                    });
++            assert!(plan.passes.len() <= 32);
++            let timestamp_writes = timer.map(|query_set| w::RenderPassTimestampWrites {
++                query_set,
++                beginning_of_pass_write_index: Some(2 * i as u32),
++                end_of_pass_write_index: Some(2 * i as u32 + 1),
++            });
+             let mut render = encoder.begin_render_pass(&w::RenderPassDescriptor {
+                 label: Some(pass.name),
+                 color_attachments: &[Some(target.colour())],
+diff --git i/studies/fjord/native/src/timing.rs w/studies/fjord/native/src/timing.rs
+index 0daa67d..46adc4e 100644
+--- i/studies/fjord/native/src/timing.rs
++++ w/studies/fjord/native/src/timing.rs
+@@ -11,6 +11,8 @@ pub struct Timer {
+     resolve: w::Buffer,
+     pub result: w::Buffer,
+     period: f64,
++    passes: Vec<&'static str>,
++    submission: u64,
+ }
+
+ impl Timer {
+@@ -22,7 +24,7 @@ impl Timer {
+         let buffer = |usage| {
+             device.create_buffer(&w::BufferDescriptor {
+                 label: Some("timing"),
+-                size: 16,
++                size: 512,
+                 usage,
+                 mapped_at_creation: false,
+             })
+@@ -31,10 +33,12 @@ impl Timer {
+             query: device.create_query_set(&w::QuerySetDescriptor {
+                 label: Some("scene"),
+                 ty: w::QueryType::Timestamp,
+-                count: 2,
++                count: 64,
+             }),
+             resolve: buffer(w::BufferUsages::QUERY_RESOLVE | w::BufferUsages::COPY_SRC),
+             result: buffer(w::BufferUsages::COPY_DST | w::BufferUsages::MAP_READ),
++            passes: vec![],
++            submission: 0,
+             period: renderer.queue.get_timestamp_period() as f64,
+         })
+     }
+@@ -43,9 +47,19 @@ impl Timer {
+         &self.query
+     }
+
+-    pub fn capture(&self, cmd: &mut w::CommandEncoder) {
+-        cmd.resolve_query_set(&self.query, 0..2, &self.resolve, 0);
+-        cmd.copy_buffer_to_buffer(&self.resolve, 0, &self.result, 0, 16);
++    pub fn capture(
++        &mut self,
++        cmd: &mut w::CommandEncoder,
++        plan: &crate::frame::Plan,
++        submission: u64,
++    ) {
++        self.passes.clear();
++        self.passes.extend(plan.passes.iter().map(|pass| pass.name));
++        self.submission = submission;
++        let n = 2 * self.passes.len() as u32;
++        assert!((2..=64).contains(&n));
++        cmd.resolve_query_set(&self.query, 0..n, &self.resolve, 0);
++        cmd.copy_buffer_to_buffer(&self.resolve, 0, &self.result, 0, 8 * u64::from(n));
+     }
+
+     pub fn read_ms(&self, device: &w::Device) -> Result<f64> {
+@@ -61,7 +75,40 @@ impl Timer {
+     pub fn mapped_ms(&self) -> Result<f64> {
+         let range = self.result.slice(..).get_mapped_range()?;
+         let values: &[u64] = bytemuck::cast_slice(&range);
+-        let elapsed = values[1].wrapping_sub(values[0]) as f64 * self.period * 1e-6;
++        let elapsed =
++            values[2 * self.passes.len() - 1].wrapping_sub(values[0]) as f64 * self.period * 1e-6;
++        let mut costs = [0.; 9];
++        for (i, name) in self.passes.iter().enumerate() {
++            let k = [
++                "uPeaks",
++                "uShelf",
++                "uFlock",
++                "uPenumbra",
++                "uMirrors",
++                "uDeck",
++                "uHaze",
++                "uOverscan",
++                "output",
++            ]
++            .iter()
++            .position(|key| key == name)
++            .unwrap();
++            costs[k] += values[2 * i + 1].wrapping_sub(values[2 * i]) as f64 * self.period * 1e-6;
++        }
++        eprintln!(
++            "passes,{},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5},{:.5}",
++            self.submission,
++            elapsed,
++            costs[0],
++            costs[1],
++            costs[2],
++            costs[3],
++            costs[4],
++            costs[5],
++            costs[6],
++            costs[7],
++            costs[8]
++        );
+         drop(range);
+         self.result.unmap();
+         Ok(elapsed)
+diff --git i/studies/fjord/native/src/window.rs w/studies/fjord/native/src/window.rs
+index 8ad370d..da76706 100644
+--- i/studies/fjord/native/src/window.rs
++++ w/studies/fjord/native/src/window.rs
+@@ -927,7 +927,7 @@ impl Player {
+         }
+         let acquire = acquire_begin.elapsed();
+         let poll_begin = Instant::now();
+-        let (timer, completed) = if let Some(adaptive) = &mut self.monitor {
++        let (mut timer, completed) = if let Some(adaptive) = &mut self.monitor {
+             adaptive.begin(
+                 &self.renderer,
+                 &mut self.flight.detail,
+@@ -970,8 +970,8 @@ impl Player {
+             &mut cmd,
+             timer.as_ref().map(crate::timing::Timer::query),
+         )?;
+-        if let Some(query) = &timer {
+-            query.capture(&mut cmd);
++        if let Some(query) = &mut timer {
++            query.capture(&mut cmd, &plan, self.frames + 1);
+         }
+         let encode = encode_begin.elapsed();
+         let blit_begin = Instant::now();
