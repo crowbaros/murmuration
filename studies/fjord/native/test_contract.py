@@ -39,7 +39,10 @@ class PlayerGuide(unittest.TestCase):
         self.info["options"].append("--format")
         with self.assertRaisesRegex(ValueError, "--format"):
             check_guide(
-                GUIDE.replace("## Packaging", "## Packaging\nUse tar's `--format` option."),
+                GUIDE.replace(
+                    "## Player option index",
+                    "## Player option index\nUse tar's `--format` option.",
+                ),
                 self.info,
                 self.manifest,
             )
