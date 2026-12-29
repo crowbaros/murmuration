@@ -47,6 +47,11 @@ class VoidBuild(unittest.TestCase):
                     "PKG_CONFIG_PATH_x86_64-unknown-linux-gnu": "/host-hyphen",
                     "PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu": "/host-hyphen-libdir",
                     "PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu": "/host-hyphen-sysroot",
+                    "CC_x86_64-unknown-linux-gnu": "/host-cc",
+                    "CXX_x86_64-unknown-linux-gnu": "/host-cxx",
+                    "CFLAGS_x86_64-unknown-linux-gnu": "--sysroot=/host-cflags",
+                    "CXXFLAGS_x86_64-unknown-linux-gnu": "--sysroot=/host-cxxflags",
+                    "CARGO_ENCODED_RUSTFLAGS": "-Clink-arg=--sysroot=/host-rustflags",
                 },
                 capture_output=True,
                 text=True,
@@ -72,6 +77,11 @@ class VoidBuild(unittest.TestCase):
                 "PKG_CONFIG_PATH_x86_64-unknown-linux-gnu",
                 "PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu",
                 "PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu",
+                "CC_x86_64-unknown-linux-gnu",
+                "CXX_x86_64-unknown-linux-gnu",
+                "CFLAGS_x86_64-unknown-linux-gnu",
+                "CXXFLAGS_x86_64-unknown-linux-gnu",
+                "CARGO_ENCODED_RUSTFLAGS",
             ):
                 self.assertFalse(env.get(name), name)
 

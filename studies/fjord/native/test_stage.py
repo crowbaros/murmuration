@@ -388,19 +388,22 @@ else:
     def test_notice_bytes_from_verified_archives_including_nested_code(self):
         package = self.root / "example.crate"
         with tarfile.open(package, "w:gz") as archive:
-            for name in (
-                "example/LICENSE",
-                "example/src/LICENSE-MIT",
-                "example/nested/MIT-LICENSE",
-                "example/nested/ThirdPartyNotices.txt",
-                "example/nested/LEGAL",
-                "example/LICENSES/MIT-CMU.txt",
-                "example/src/protocols/example.xml",
-                "example/src/code",
-            ):
+            entries = {
+                "example/LICENSE": b"text",
+                "example/src/LICENSE-MIT": b"text",
+                "example/nested/MIT-LICENSE": b"text",
+                "example/nested/ThirdPartyNotices.txt": b"text",
+                "example/nested/LEGAL": b"text",
+                "example/LICENSES/MIT-CMU.txt": b"text",
+                "example/src/protocols/example.xml": b"<copyright>credit</copyright>",
+                "example/protocols/core.xml": b"<copyright>credit</copyright>",
+                "example/wayland.xml": b"<copyright>credit</copyright>",
+                "example/src/code": b"text",
+            }
+            for name, body in entries.items():
                 info = tarfile.TarInfo(name)
-                info.size = 4
-                archive.addfile(info, io.BytesIO(b"text"))
+                info.size = len(body)
+                archive.addfile(info, io.BytesIO(body))
         checksum = hashlib.sha256(package.read_bytes()).hexdigest()
         self.assertEqual(
             notices.read_crate(package, checksum),
@@ -411,7 +414,9 @@ else:
                 "example/nested/ThirdPartyNotices.txt": b"text",
                 "example/nested/LEGAL": b"text",
                 "example/LICENSES/MIT-CMU.txt": b"text",
-                "example/src/protocols/example.xml": b"text",
+                "example/src/protocols/example.xml": b"<copyright>credit</copyright>",
+                "example/protocols/core.xml": b"<copyright>credit</copyright>",
+                "example/wayland.xml": b"<copyright>credit</copyright>",
             },
         )
         package.write_bytes(b"wrong")

@@ -74,6 +74,11 @@ env \
     -u HOST_PKG_CONFIG_PATH_x86_64-unknown-linux-gnu \
     -u HOST_PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu \
     -u HOST_PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu \
+    -u CC_x86_64-unknown-linux-gnu \
+    -u CXX_x86_64-unknown-linux-gnu \
+    -u CFLAGS_x86_64-unknown-linux-gnu \
+    -u CXXFLAGS_x86_64-unknown-linux-gnu \
+    -u CARGO_ENCODED_RUSTFLAGS \
     cargo build --release --locked --target "$target" "$@"
 
 player="$target_dir/$target/release/fjord"
