@@ -11,7 +11,7 @@ from pathlib import Path
 
 from openings import ARTWORK, FIGURES
 from render_openings import write_scene
-from scene import MAX_OFFSET, SUBFRAMES
+from scene import CLIP_RATES, MAX_OFFSET, SUBFRAMES
 
 HERE = Path(__file__).resolve().parent
 NATIVE = HERE.parent / "studies/fjord/native"
@@ -44,6 +44,8 @@ In Watch from, the camera menu opens a still (Ctrl+S) or clip
 Choose Place, then Middle to include the approach. Ctrl+P shows
 the first frame. The eye beside Place (Ctrl+Shift+P) shows the
 moment. Save As records the full clip from either picture preview.
+Beside Picture size, change 30 fps to 60 fps to see the ripples
+between those frames. The length and moment stay the same.
 Each recording starts silent. Turn on Clip sound to use your mix,
 or press Ctrl+M to mix water, wind and wings just for this clip.
 Choose Play clip (Ctrl+Shift+R) to see the whole recording first.
@@ -76,7 +78,8 @@ the same flock.
 On your next flight, press Watch with a chosen light and weather.
 Press Space when a bird turns. Backspace takes you back up to one
 second. Use comma and period to choose a frame or End to return
-to the latest one. Press Space to fly on or F12 to keep a picture.
+to the latest one. Use < and > for the frames in between.
+Press Space to fly on or F12 to keep a picture.
 The time menu needs a replayable paused frame. During motion,
 after a seek or if steering skipped a step, F12 keeps the PNG alone.
 In moments/ you can also try last-light.json above the water,
@@ -153,6 +156,9 @@ Choose any start through 20:00. Use 17:40:09 for steps of one frame
 with the up and down arrows. Each world second has 30 frames.
 Hold Shift with either arrow for half a frame. In 0:12:00.50
 the final two digits are hundredths of a frame.
+At 37% speed the next picture after 0:12:00 is 0:12:00.37
+at 30 fps or 0:12:00.185 at 60 fps. A final 5 in the third
+place keeps the exact picture between hundredths.
 Choose Set a timer beside Watch to return to Studio after 20 minutes.
 The timer keeps running while the picture is paused.
 Automatic quality follows battery use during playback. Choose Eco to
@@ -259,7 +265,9 @@ def check_options(player):
     if info.get("paused_step_fps") != 30:
         raise ValueError("Studio needs a Fjord player that steps through 30 frames per second")
     if info.get("mark_subframes") != SUBFRAMES:
-        raise ValueError("Studio needs a Fjord player that saves hundredths of a frame")
+        raise ValueError("Studio needs a Fjord player that keeps every frame in slow motion")
+    if info.get("held_clip_fps") != list(CLIP_RATES):
+        raise ValueError("Studio needs a Fjord player that previews clips at 30 and 60 fps")
     if info.get("paused_half_steps") is not True:
         raise ValueError("Studio needs a Fjord player that steps by half frames")
     if info.get("paused_back_frames") != 30:
@@ -342,7 +350,9 @@ def build(record, player, pack, output):
         add_studio(output)
         add_scenes(output)
         # Let a film viewer select a compatible mark without launching a player.
-        clock = {"fps": 30, "subframes": SUBFRAMES}
+        # The film launchers send only whole and half frames. Publish their
+        # shared two-digit request format even with finer internal timing.
+        clock = {"fps": 30, "subframes": 100}
         (output / "timebase.json").write_text(json.dumps(clock) + "\n")
         (output / "Read me.txt").write_text(NOTES)
         start = output / "Studio"

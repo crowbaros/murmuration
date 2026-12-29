@@ -57,7 +57,7 @@ class ClipDialog(ReviewDialog):
         )
         self.controls = Gtk.MediaControls(media_stream=self.media)
         size = dimensions(request.size.width, request.size.height)
-        self.length = f"{size} · {request.seconds}\u00a0s"
+        self.length = f"{size} · {request.seconds}\u00a0s · {request.fps}\u00a0fps"
         self.paused_frame = None
         self.caption = self.describe_frame()
         footer = Gtk.Box(spacing=8)
@@ -65,7 +65,7 @@ class ClipDialog(ReviewDialog):
             label=self.caption, wrap=True, xalign=0, hexpand=True, css_classes=["caption"]
         )
         footer.append(self.note)
-        self.count = request.seconds * 30
+        self.count = request.frames
         self.pending = None
         self.from_playback = False
         self.heading = Adw.WindowTitle(title=self.get_title())
@@ -193,7 +193,7 @@ class ClipDialog(ReviewDialog):
             # GTK can already be showing the first frame again. Treat
             # the end as a boundary so comma always finds the last one.
             return self.count
-        ticks = self.media.get_timestamp() * 30
+        ticks = self.media.get_timestamp() * self.request.fps
         # GStreamer prerolls the next picture on pause. An explicit seek
         # instead lands inside the frame containing its timestamp.
         if self.from_playback:
@@ -308,7 +308,7 @@ class ClipDialog(ReviewDialog):
         self.pending = index
         # Seek just inside the selected picture. Rounding its start down
         # to a whole microsecond can select the preceding frame.
-        self.media.seek(index * 1_000_000 // 30 + 1_000)
+        self.media.seek(index * 1_000_000 // self.request.fps + 1_000)
         # Replacing a pending seek does not emit notify::seeking again.
         self.playback()
         self.video.grab_focus()

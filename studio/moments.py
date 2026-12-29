@@ -19,6 +19,7 @@ class SpectacleTimes(GuideDialog):
         self.lead = lead
         self.offset = editor.offset.weak_ref()
         self.placement = editor.placement.weak_ref() if hasattr(editor, "placement") else None
+        self.fps = editor.placement.fps if self.placement else 30
         self.picks = []
         self.selected = None
         self.connect("closed", weak_callback(self.apply_time))
@@ -90,7 +91,7 @@ class SpectacleTimes(GuideDialog):
             start = mark
             if earlier:
                 if self.placement:
-                    start = self.scene.clip_mark(mark).approach(self.lead)
+                    start = self.scene.clip_mark(mark, fps=self.fps).approach(self.lead)
                 else:
                     start = self.scene.approach_time(mark, self.lead)
             time.set_text(start)

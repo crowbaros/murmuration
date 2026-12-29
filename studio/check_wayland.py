@@ -2282,6 +2282,26 @@ def spectacle_time_controls(app, studio, options, until, real):
         point = clip.placement
         assert point.get_title() == "Moment 0:56:29"
         assert point.get_subtitle() == "Frame 46 of 90"
+        clip.frame_rate.set_selected(1)
+        assert clip.offset.get_text() == "0:56:12.35"
+        assert point.get_subtitle() == "Frame 91 of 180"
+        assert clip.frame_rate.get_selected_item().get_string() == "60 fps"
+        assert point.activate_action("clip.place", studio["GLib"].Variant("s", "end"))
+        assert point.get_subtitle() == "Frame 180 of 180"
+        assert clip.offset.get_text() == "0:55:25.885"
+        # Editing a start manually releases the placement. The other rate
+        # can put a picture between frames without changing the typed start.
+        clip.offset.set_text("0:56:28.815")
+        assert point.get_subtitle() == "Frame 2 of 180"
+        clip.frame_rate.set_selected(0)
+        assert point.get_subtitle() == "Between frames"
+        assert clip.offset.get_text() == "0:56:28.815" and not point.peek.get_sensitive()
+        clip.frame_rate.set_selected(1)
+        assert point.get_subtitle() == "Frame 2 of 180" and point.peek.get_sensitive()
+        assert point.activate_action("clip.place", studio["GLib"].Variant("s", "middle"))
+        clip.frame_rate.set_selected(0)
+        assert point.get_subtitle() == "Frame 46 of 90"
+        assert point.activate_action("clip.place", studio["GLib"].Variant("s", "approach"))
         fields(clip)["Clip length (s)"].set_value(30)
         assert clip.offset.get_text() == "0:54:22.40"
         assert point.get_subtitle() == "Frame 181 of 900"
@@ -3124,7 +3144,17 @@ def place_clip_controls(app, studio, options, until):
         length.update()
         assert point.get_subtitle() == "Frame 451 of 900"
         assert dialog.offset.get_text() == "13:21:10"
+        dialog.frame_rate.set_selected(1)
+        assert point.get_subtitle() == "Frame 901 of 1800"
+        assert dialog.offset.get_text() == "13:21:10"
+        with patch.object(window, "export_to") as play:
+            dialog.play.emit("clicked")
+            request = play.call_args.args[0]
+            assert request.fps == 60 and request.preview_frame == 900
+            assert request.still_at(900).offset == moment.offset
         dialog.offset.set_text("13:36.333")
+        dialog.frame_rate.set_selected(0)
+        assert dialog.offset.get_text() == "13:36.333"
         assert point.get_subtitle() == "Between frames"
         assert not point.peek.get_sensitive()
         with patch.object(window, "export_to") as play:
@@ -3784,7 +3814,7 @@ def retake_controls(app, studio, options, root, until, real):
         window.destroy()
 
 
-def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo=False):
+def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo=False, fps=30):
     """Read the actual paused picture, independent of GTK's playback clock."""
     Gdk, Gio = studio["Gdk"], studio["Gio"]
     path = root / "Numbered frames.mp4"
@@ -3794,14 +3824,14 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
         row = b"".join(bytes([240 if n & (1 << i) else 16]) * 40 for i in range(8))
         return row * 180
 
-    raw = "ffmpeg -v error -nostdin -n -f rawvideo -pix_fmt gray -s 320x180 -r 30 -i -"
+    raw = f"ffmpeg -v error -nostdin -n -f rawvideo -pix_fmt gray -s 320x180 -r {fps} -i -"
     # Test the decoder clock with and without a second stream. Use digital
     # silence even if the local GStreamer installation lacks a fake sink.
     track = "-f lavfi -i anullsrc=r=48000:cl=stereo:d=2 -c:a aac" if stereo else "-an"
     encode = f"{track} -c:v libx264 -threads 2 -pix_fmt yuv420p"
     subprocess.run(
         [*raw.split(), *encode.split(), path],
-        input=b"".join(picture(n) for n in range(1, 61)),
+        input=b"".join(picture(n) for n in range(1, 2 * fps + 1)),
         check=True,
         timeout=15,
     )
@@ -3811,7 +3841,8 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
         "clip",
         offset=1199.63,
         seconds=2,
-        preview_frame=30,
+        preview_frame=fps,
+        fps=fps,
         clip_mix=scene.mix if stereo else None,
     )
     stream = Gio.File.new_for_path(str(path)).read(None)
@@ -3843,7 +3874,7 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
             return (
                 number is not None
                 and (expected is None or number == expected)
-                and movie.heading.get_tooltip_text() == f"Frame {number} of 60"
+                and movie.heading.get_tooltip_text() == f"Frame {number} of {2 * fps}"
             )
 
         try:
@@ -3869,24 +3900,26 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
                     )
                 )
         movie.jump()
-        check(31)
+        check(fps + 1)
         assert movie.still.is_sensitive() and movie.paused_frame.time_label == "20:00:00"
         assert "20:00:00" in movie.note.get_text()
         movie.following.emit("clicked")
-        check(32)
+        check(fps + 2)
         assert not movie.still.is_sensitive() and movie.paused_frame is None
         with patch.object(window, "render_frame") as render:
             movie.preview_other()
             render.assert_not_called()
         movie.media.seek(392_000)
-        check(12)
+        index = 11 if fps == 30 else 23
+        check(index + 1)
         with patch.object(window, "render_frame") as render:
             movie.still.emit("clicked")
             render.assert_called_once()
             view = render.call_args.args[0]
-            assert view.preview_frame == 11 and view.offset == (3_598_890 + 11 * 37) / 3000
+            assert view.preview_frame == index
+            assert view.offset == (7_197_780 + index * 37 * (60 // fps)) / 6000
             assert view.clip_mix is None
-            assert view.time_label == "19:59:22.97"
+            assert view.time_label == ("19:59:22.97" if fps == 30 else "19:59:23.155")
             assert "At" in movie.note.get_text() and view.time_label in movie.note.get_text()
             render.reset_mock()
             assert movie.still.activate_action("frame.other", None)
@@ -3896,10 +3929,10 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
             assert alternate.time_label == view.time_label and movie.paused_frame == view
         for _ in range(4):
             movie.following.emit("clicked")
-        check(16)
-        assert movie.paused_frame.time_label == "19:59.815"
+        check(index + 5)
+        assert movie.paused_frame.time_label == ("19:59.815" if fps == 30 else "19:59:23.895")
         movie.previous.emit("clicked")
-        check(15)
+        check(index + 4)
         movie.media.play()
         until(lambda: movie.media.get_timestamp() > 750_000, 5)
         movie.media.pause()
@@ -3909,13 +3942,13 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
         movie.media.play()
         until(movie.media.get_ended, 5)
         movie.previous.emit("clicked")
-        check(60)
+        check(2 * fps)
         assert not movie.still.is_sensitive()
 
         # Seeking focuses the picture. Enter must still activate Save As.
         for key in ("Return", "KP_Enter"):
             movie.jump()
-            check(31)
+            check(fps + 1)
             assert movie.video.is_focus()
             with patch("snapshot.save_dialog") as dialog:
                 press = subprocess.Popen(["wtype", "-s", "120", "-k", key])
@@ -3925,14 +3958,14 @@ def check_numbered_frames(window, studio, root, until, watch_lifetime, *, stereo
                 dialog.assert_called_once_with("clip", ".mp4")
                 dialog.reset_mock()
             movie.retry()
-            check(31)
+            check(fps + 1)
     finally:
         movie.discard.emit("clicked")
         until(lambda: window.get_visible_dialog() is None and movie.picture.closed)
         movie = None
         until(released, 5)
     playback = "Stereo" if stereo else "Silent"
-    print(f"{playback} frame numbers match after pause, scrub, step, bookmark and end")
+    print(f"{playback} {fps} fps frame numbers match after pause, scrub, step, bookmark and end")
 
 
 def clip_review_controls(app, studio, options, root, until, real):
@@ -4283,12 +4316,15 @@ def clip_review_controls(app, studio, options, root, until, real):
             window.save("clip", "0:03:15")
             editor = window.get_visible_dialog()
             fields_in(editor.controls, studio["Adw"])["Clip length (s)"].set_value(1)
+            assert editor.frame_rate.get_selected() == 0
+            editor.frame_rate.set_selected(1)
             editor.offset.set_text("0:03")
             editor.play.emit("clicked")
             direct = window.process
             until(lambda: isinstance(window.get_visible_dialog(), studio["ClipDialog"]), 90)
             movie = window.get_visible_dialog()
             assert window.held.clip and window.held.mix and window.held.process == direct
+            assert window.held.sixty and movie.request.fps == 60 and movie.count == 60
             assert movie.request.clip_mix is None
             closed = watch_lifetime(movie)
             until(lambda: movie.media.is_prepared() or movie.media.get_error())
@@ -4316,8 +4352,11 @@ def clip_review_controls(app, studio, options, root, until, real):
             window.pace.set_selected(0)
             print("Gentle kept its fixed camera and released the flock on close")
         if real.require_clip_playback:
-            check_numbered_frames(window, studio, root, until, watch_lifetime)
-            check_numbered_frames(window, studio, root, until, watch_lifetime, stereo=True)
+            for fps in (30, 60):
+                for stereo in (False, True):
+                    check_numbered_frames(
+                        window, studio, root, until, watch_lifetime, stereo=stereo, fps=fps
+                    )
         assert not list(root.glob(".fjord-*"))
         assert window.scene() == initial
         print("The clip survives Back, save errors and replacement without another render")
@@ -4739,7 +4778,19 @@ def clip_sound_controls(app, studio, options, until):
             _, foot = editor.hint.compute_bounds(editor)
             return reachable(editor.mix_button) and row.get_y() + row.get_height() <= foot.get_y()
 
-        until(sound_fits, 4)
+        until(lambda: reachable(editor.frame_rate) and sound_fits(), 4)
+        # Choose a rate on the narrow sheet without also activating the
+        # picture size menu or moving the sound controls below the footer.
+        editor.sizes.set_selected(4)  # Double wide has the longest label.
+        for direction, fps in (("Down", 60), ("Up", 30)):
+            assert editor.frame_rate.grab_focus()
+            keys = ["-k", "space", "-k", direction, "-k", "Return"]
+            select = subprocess.Popen(["wtype", "-s", "150", "-d", "100", *keys])
+            until(lambda: select.poll() is not None and editor.placement.fps == fps, 4)
+            assert select.returncode == 0 and editor.sizes.get_selected() == 4
+            assert editor.frame_rate.get_selected_item().get_string() == f"{fps} fps"
+            assert sound_fits()
+        editor.sizes.set_selected(0)
         editor.sound.set_active(True)
         assert editor.clip_mix == initial.mix
         editor.mix_button.emit("clicked")
@@ -4789,9 +4840,23 @@ def clip_sound_controls(app, studio, options, until):
         )
         assert old.clip and not old.mix and old.request(take) is None
         assert json.loads(current.request(take)[0])["clip_mix"] == [100, 40, 30]
+        recent = studio["HeldShot"].reported(
+            request.shot, None, request.offset, b"shot-60\nshot-mix\n" + report
+        )
+        take.request = replace(request, fps=60)
+        assert current.request(take) is None
+        assert json.loads(recent.request(take)[0])["fps"] == 60
+        take.request = request
         take.frame, take.playback = True, None
         assert "clip_mix" not in json.loads(current.request(take)[0])
         assert old.request(take) == current.request(take)
+        # A slow 60 fps exposure halfway between legacy ticks needs the
+        # newer clock, even when the request itself is for a still.
+        take.request = replace(request, offset=117037 / 6000, kind="still", clip_mix=None)
+        assert old.request(take) is None and current.request(take) is None
+        at = json.loads(recent.request(take)[0])
+        assert at.get("advance_to", at.get("rewind_to")) == "0:19:15.185"
+        assert "fps" not in at and "seconds" not in at
         assert window.scene() == initial
         until(lambda: window.get_visible_dialog() is None)
         window.mix = (0, 0, 0)

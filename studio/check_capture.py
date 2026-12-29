@@ -475,21 +475,21 @@ def check_many_previews(player, pack, root):
     print(f"All {completed} alternating views match both independent approaches")
 
 
-def check_held_clip(player, pack, root):
+def check_held_clip(player, pack, root, fps=30):
     """Start with Play clip, inspect the film and finish on the other camera."""
     size = "640x360"
     stride = 640 * 360 * 4
     scene = Scene(spectacles="The Stillness", weather="Cycle", weather_minute=240, speed=25)
     other = replace(scene, fixed=True)
-    path = root / "from-film"
+    path = root / f"from-film-{fps}"
     path.mkdir()
     film, raw = path / "flight.mp4", path / "flight.rgba"
     first, later = path / "first.png", path / "later.png"
     start = 8.0
-    at = scene.clip_frame_time(start, 13)
+    at = scene.clip_frame_time(start, 13, fps=fps)
     shared = scene.preview_scene(at)
-    assert shared == replace(scene, mark="0:08:03.25")
-    args = scene.clip(film, start, 1, size=size)
+    assert shared == replace(scene, mark="0:08:03.25" if fps == 30 else "0:08:01.625")
+    args = scene.clip(film, start, 1, size=size, fps=fps)
     requests = scene.retake(first, size)
     requests += scene.retake(later, size, advance_to=at, precise=True)
     shore = path / "shore.png"
@@ -503,9 +503,9 @@ def check_held_clip(player, pack, root):
         timeout=120,
     )
     assert not result.stdout and result.stderr.splitlines().count(b"shot-ready") == 4
-    assert result.stderr.count(b"recorded=30 total=30") == 1 and film.stat().st_size
+    assert result.stderr.count(f"recorded={fps} total={fps}".encode()) == 1 and film.stat().st_size
     reference = subprocess.check_output(command(player, pack, args[:-2]), timeout=120)
-    assert len(reference) == 30 * stride and raw.read_bytes() == reference
+    assert len(reference) == fps * stride and raw.read_bytes() == reference
     assert pixels(first) == reference[:stride]
     assert pixels(later) == reference[13 * stride : 14 * stride]
     saved = path / "slow.json"
@@ -520,10 +520,12 @@ def check_held_clip(player, pack, root):
         timeout=120,
     )
     assert pixels(shore) == pixels(fresh)
-    print("A held MP4 returns to its start, a slow exposure and a new camera during The Stillness")
+    print(
+        f"A {fps} fps MP4 returns to its start, a slow exposure and a new camera during The Stillness"
+    )
 
 
-def check_soundtrack(path, seconds=1):
+def check_soundtrack(path, seconds=1, fps=30):
     """Check the time advertised by the container and both decoded channels."""
     info = subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
@@ -531,7 +533,7 @@ def check_soundtrack(path, seconds=1):
     )
     video, audio = json.loads(info)["streams"]
     assert video["codec_name"] == "h264" and video["start_pts"] == 0
-    assert video["avg_frame_rate"] == "30/1" and int(video["nb_frames"]) == seconds * 30
+    assert video["avg_frame_rate"] == f"{fps}/1" and int(video["nb_frames"]) == seconds * fps
     assert float(video["duration"]) == seconds
     assert audio["codec_name"] == "aac" and audio["channel_layout"] == "stereo"
     assert audio["channels"] == 2 and audio["sample_rate"] == "48000"
@@ -564,9 +566,9 @@ def check_soundtrack(path, seconds=1):
     return hashlib.sha256(data).digest()
 
 
-def check_clip_sound(player, pack, root):
+def check_clip_sound(player, pack, root, fps=30):
     """Change only the listener in a held flight, then make a silent take."""
-    folder = root / "clip sound"
+    folder = root / f"clip sound {fps}"
     folder.mkdir()
     scene = Scene(
         spectacles="The Passage",
@@ -583,11 +585,11 @@ def check_clip_sound(player, pack, root):
     capture = folder / "all.rgba"
     films = [folder / f"{name}.mp4" for name in ("wings", "water", "wind", "again", "silent")]
     wings = (0, 0, 100)
-    start = scene.clip(films[0], at, 1, size=size, clip_mix=wings)
+    start = scene.clip(films[0], at, 1, size=size, clip_mix=wings, fps=fps)
     sequence = scene.retake(first, size)
     sequence += replace(scene, fixed=True).retake(shore, size)
     for movie, mix in zip(films[1:], [(100, 0, 0), (0, 100, 0), wings, None], strict=True):
-        sequence += scene.retake(movie, size, 1, keep_clip=mix is not None, clip_mix=mix)
+        sequence += scene.retake(movie, size, 1, keep_clip=mix is not None, clip_mix=mix, fps=fps)
     result = subprocess.run(
         command(player, pack, [*start, "--hold-shot"]),
         env={**os.environ, **encoder_copy(capture, append=True)},
@@ -598,11 +600,11 @@ def check_clip_sound(player, pack, root):
     )
     assert not result.stdout
     assert result.stderr.splitlines().count(b"shot-mix") == len(films) + 1
-    assert result.stderr.count(b"recorded=30 total=30") == len(films)
+    assert result.stderr.count(f"recorded={fps} total={fps}".encode()) == len(films)
     assert result.stderr.count(b"lead=0 total=") == 1
-    silent = scene.clip(films[-1], at, 1, size=size)
+    silent = scene.clip(films[-1], at, 1, size=size, fps=fps)
     reference = subprocess.check_output(command(player, pack, silent[:-2]), timeout=120)
-    assert len(reference) == 30 * 320 * 180 * 4
+    assert len(reference) == fps * 320 * 180 * 4
     with capture.open("rb") as recorded:
         for film in films:
             assert recorded.read(len(reference)) == reference, film.name
@@ -612,7 +614,7 @@ def check_clip_sound(player, pack, root):
     assert pixels(shore) == subprocess.check_output(
         command(player, pack, [*other[:-4], "--frames", "1"]), timeout=120
     )
-    tracks = [check_soundtrack(film) for film in films[:-1]]
+    tracks = [check_soundtrack(film, fps=fps) for film in films[:-1]]
     assert tracks[0] == tracks[3] and len(set(tracks)) == 3
     streams = subprocess.check_output(
         ["ffprobe", "-v", "error", "-show_streams", "-of", "json", films[-1]], timeout=15
@@ -626,10 +628,12 @@ def check_clip_sound(player, pack, root):
         for film in films
     }
     assert len(video) == 1 and next(iter(video))
-    print("Three stereo layers, a repeat and silence keep the same 30 pictures and H.264 stream")
+    print(
+        f"Three stereo layers, a repeat and silence keep the same {fps} pictures and H.264 stream"
+    )
 
 
-def check_clip_positions(player, pack, root):
+def check_clip_positions(player, pack, root, fps=30):
     """Keep a selected picture through a rewind, before the H.264 encode."""
     size = "640x360"
     stride = 640 * 360 * 4
@@ -646,21 +650,23 @@ def check_clip_positions(player, pack, root):
             (replace(source, fixed=True, speed=37), "0:12:00.50", "middle"),
         ]
     ):
-        path = root / f"place-{n}"
+        path = root / f"place-{fps}-{n}"
         path.mkdir()
         png, movie, raw = path / "picture.png", path / "clip.mp4", path / "clip.rgba"
-        mark = scene.clip_mark(text)
+        mark = scene.clip_mark(text, fps=fps)
         start = capture_time(
             mark.approach(0.5) if position == "approach" else mark.starts(1)[position]
         )
         index = mark.frame(start)
-        assert 0 < index < 30
+        assert 0 < index < fps
         picture = scene.still(png, capture_time(text), size=size)
-        requests = scene.retake(movie, size, 1, rewind_to=start, keep_clip=True, precise=True)
+        requests = scene.retake(
+            movie, size, 1, rewind_to=start, keep_clip=True, precise=True, fps=fps
+        )
         held = []
         previous = start
-        for i in (0, 29, index, index - 1):
-            at = scene.clip_frame_time(start, i)
+        for i in (0, fps - 1, index, index - 1):
+            at = scene.clip_frame_time(start, i, fps=fps)
             still = path / f"after-{len(held)}.png"
             change = {}
             if at != previous:
@@ -676,20 +682,25 @@ def check_clip_positions(player, pack, root):
             timeout=120,
             check=True,
         )
-        for message in (b"shot-clip", b"shot-rewind", b"shot-ready"):
+        for message in (b"shot-60", b"shot-clip", b"shot-rewind", b"shot-ready"):
             assert result.stderr.splitlines().count(message) == 2 + len(held)
-        assert result.stderr.count(b"recorded=30 total=30") == 1 and movie.stat().st_size
+        assert (
+            result.stderr.count(f"recorded={fps} total={fps}".encode()) == 1
+            and movie.stat().st_size
+        )
         actual = raw.read_bytes()
-        assert len(actual) == 30 * stride
+        assert len(actual) == fps * stride
         assert actual[index * stride : (index + 1) * stride] == pixels(png)
         for frame, target in held:
             assert pixels(target) == actual[frame * stride : (frame + 1) * stride], (text, frame)
         # Steer independently from the opening, drawing every requested exposure.
-        times = [(round(start * 3000) + i * round(scene.rate * 100)) / 3000 for i in range(30)]
+        times = [
+            (round(start * 6000) + i * round(scene.rate * 6000 / fps)) / 6000 for i in range(fps)
+        ]
         assert times[index] == capture_time(text)
         # Step back in the finished clip. The time in a saved scene must
-        # reopen exactly this picture, including hundredths of a frame.
-        at = scene.clip_frame_time(start, index - 1)
+        # reopen exactly this picture, even at 60 fps and 37% speed.
+        at = scene.clip_frame_time(start, index - 1, fps=fps)
         assert at == times[index - 1]
         before = path / "previous.png"
         args = scene.still(before, at, size=size)
@@ -719,7 +730,7 @@ def check_clip_positions(player, pack, root):
         other = subprocess.check_output(command(player, pack, args), timeout=120)
         assert len(other) == len(times) * stride and actual == other[-len(actual) :]
         print(
-            f"{text} at {scene.rate:.0%} matches frame {index + 1}, all 30 exposures and 4 retakes"
+            f"{text} at {scene.rate:.0%} matches frame {index + 1}, all {fps} exposures and 4 retakes"
         )
 
 
@@ -754,22 +765,25 @@ def check_picture_sizes(player, pack, root):
             "x".join(str(int.from_bytes(header[i : i + 4], "big")) for i in (16, 20))
             == size.preview
         )
-        movie = root / f"{size.dimensions}.mp4"
-        render(scene.clip(movie, 19.5, 1, size=size.dimensions))
-        headers = subprocess.check_output(
-            ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", movie],
-            timeout=30,
-        )
-        (stream,) = json.loads(headers)["streams"]
-        assert (stream["width"], stream["height"]) == (size.width, size.height)
-        assert stream["codec_name"] == "h264" and stream["avg_frame_rate"] == "30/1"
-        assert stream["nb_read_frames"] == "30" and stream["color_range"] == "tv"
-        assert all(
-            stream[k] == "bt709" for k in ("color_space", "color_transfer", "color_primaries")
-        )
-        print(
-            size.dimensions, "matches the 19.5 s turn, its preview shape and a silent 30-frame clip"
-        )
+        for fps in (30, 60):
+            movie = root / f"{size.dimensions}-{fps}.mp4"
+            render(scene.clip(movie, 19.5, 1, size=size.dimensions, fps=fps))
+            headers = subprocess.check_output(
+                ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-of", "json", movie],
+                timeout=30,
+            )
+            (stream,) = json.loads(headers)["streams"]
+            assert (stream["width"], stream["height"]) == (size.width, size.height)
+            assert stream["codec_name"] == "h264" and stream["avg_frame_rate"] == f"{fps}/1"
+            assert stream["nb_read_frames"] == str(fps) and stream["color_range"] == "tv"
+            assert float(stream["duration"]) == 1
+            assert all(
+                stream[k] == "bt709" for k in ("color_space", "color_transfer", "color_primaries")
+            )
+            print(
+                size.dimensions,
+                f"matches the 19.5 s turn, its preview shape and a silent {fps} fps clip",
+            )
 
 
 def check_speed(player, pack, root, fixed):
@@ -1270,9 +1284,10 @@ if __name__ == "__main__":
             check_speed(options.player, options.pack, Path(folder), fixed)
         check_picture_sizes(options.player, options.pack, Path(folder))
         check_held_shot(options.player, options.pack, Path(folder))
-        check_clip_positions(options.player, options.pack, Path(folder))
-        check_held_clip(options.player, options.pack, Path(folder))
-        check_clip_sound(options.player, options.pack, Path(folder))
+        for fps in (30, 60):
+            check_clip_positions(options.player, options.pack, Path(folder), fps)
+            check_held_clip(options.player, options.pack, Path(folder), fps)
+            check_clip_sound(options.player, options.pack, Path(folder), fps)
         check_framing(options.player, options.pack, Path(folder))
         check_highlights(options.player, options.pack, Path(folder))
         check_soft_light(options.player, options.pack, Path(folder))

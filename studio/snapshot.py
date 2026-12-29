@@ -1,6 +1,7 @@
 """Review an interactive picture or an exact frame of an export."""
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,6 +17,7 @@ from display_layout import Box
 from display_layout import dimensions as pixel_label
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GioUnix, GLib, GObject, Graphene, Gtk
 from scene import (
+    CLIP_RATES,
     FLIGHT_MIX,
     MAX_OFFSET,
     ORIGINAL_MIX,
@@ -159,7 +161,7 @@ class FlightTime(Adw.EntryRow):
         try:
             self.seconds = capture_time(self.get_text())
             hint = (
-                "30 frames/s · Shift+↑ or ↓ for half a frame"
+                "30 fps clock · Shift+↑/↓ by ½ frame"
                 if frames
                 else "Seconds, m:ss or m:ss:ff · Up to 20:00"
             )
@@ -189,6 +191,7 @@ class ClipPosition(Adw.ActionRow):
         self.offset = offset
         self.mark = None
         self.position = None
+        self.fps = 30
         self.peek = Gtk.Button(
             icon_name="view-reveal-symbolic",
             valign=Gtk.Align.CENTER,
@@ -214,7 +217,7 @@ class ClipPosition(Adw.ActionRow):
         offset.connect("changed", weak_callback(self.edited))
 
     def target(self, mark, position=None):
-        self.mark = mark
+        self.mark = replace(mark, fps=self.fps)
         self.position = position
         self.refresh()
         text = self.starts["start"]
@@ -224,10 +227,20 @@ class ClipPosition(Adw.ActionRow):
 
     def resize(self, duration, *_):
         self.seconds = int(duration.get_value())
-        self.frames = self.seconds * 30
         self.lead = min(6, self.seconds / 2)
         if self.mark:
             self.refresh()
+
+    @property
+    def frames(self):
+        return self.seconds * self.fps
+
+    def set_rate(self, fps):
+        if self.fps != fps:
+            self.fps = fps
+            if self.mark:
+                self.mark = replace(self.mark, fps=fps)
+                self.refresh()
 
     def refresh(self):
         self.starts = self.mark.starts(self.seconds)
@@ -304,7 +317,7 @@ class CaptureDialog(Adw.Dialog):
         self.sizes = sizes
         self.framing = scene.framing
         self.light_held = False
-        self.description = "Silent MP4 · 30 fps" if clip else "PNG"
+        self.description = "Silent MP4" if clip else "PNG"
         self.heading = Adw.WindowTitle(title=title, subtitle=self.description)
         header = Adw.HeaderBar(title_widget=self.heading)
         header.pack_start(self.camera_menu(scene))
@@ -317,7 +330,11 @@ class CaptureDialog(Adw.Dialog):
         controls.set_margin_bottom(4)
         if clip:
             controls.add_css_class("clip")
-            short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-height: 380sp"))
+            short = Adw.Breakpoint.new(
+                Adw.BreakpointCondition.parse(
+                    "max-height: 380sp or (max-width: 360sp and max-height: 480sp)"
+                )
+            )
             styles = GObject.Value(GObject.TYPE_STRV, [*controls.get_css_classes(), "short"])
             short.add_setter(controls, "css-classes", styles)
             self.add_breakpoint(short)
@@ -404,6 +421,18 @@ class CaptureDialog(Adw.Dialog):
     def place_moment(self, section, duration):
         self.placement = ClipPosition(self.offset, duration)
         section.add(self.placement)
+        self.frame_rate = Gtk.DropDown(
+            model=Gtk.StringList.new([f"{fps} fps" for fps in CLIP_RATES]),
+            valign=Gtk.Align.CENTER,
+            tooltip_text="60 fps records twice as many pictures in the same length of time",
+        )
+        self.frame_rate.update_property([Gtk.AccessibleProperty.LABEL], ["Frame rate"])
+        self.frame_rate.connect("notify::selected", weak_callback(self.change_rate))
+        self.sizes.add_css_class("clip-size")
+        self.sizes.add_suffix(self.frame_rate)
+
+    def change_rate(self, row, *_):
+        self.placement.set_rate(CLIP_RATES[row.get_selected()])
 
     def add_sound(self, section, levels, mixer):
         self.levels = levels
@@ -447,7 +476,8 @@ class CaptureDialog(Adw.Dialog):
             FLIGHT_MIX: "Flight mix",
         }.get(self.levels, "Custom mix")
         self.sound.set_subtitle(label)
-        self.description = "Stereo MP4 · 30 fps" if self.clip_mix else "Silent MP4 · 30 fps"
+        sound = "Stereo" if self.clip_mix else "Silent"
+        self.description = f"{sound} MP4"
         if self.light_held:
             self.hold_light()
         else:
@@ -792,7 +822,7 @@ class SnapshotDialog(ReviewDialog):
         if request:
             title = "First frame" if request.kind == "clip" else "Still preview"
             if request.preview_frame is not None:
-                title = f"Frame {request.preview_frame + 1} of {request.seconds * 30}"
+                title = f"Frame {request.preview_frame + 1} of {request.frames}"
         clip = bool(request and request.kind == "clip")
         super().__init__(
             window,
@@ -870,7 +900,7 @@ class SnapshotDialog(ReviewDialog):
                 kind = "Clip" if self.clip else "Still"
                 heading = Adw.WindowTitle(
                     title=f"{kind} preview",
-                    subtitle=f"\u2066{request.preview_frame + 1} / {request.seconds * 30}\u2069",
+                    subtitle=f"\u2066{request.preview_frame + 1} / {request.frames}\u2069",
                     tooltip_text=title,
                 )
                 self.header.set_title_widget(heading)

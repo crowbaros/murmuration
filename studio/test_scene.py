@@ -28,6 +28,80 @@ def value(args, flag):
 
 
 class SceneTest(unittest.TestCase):
+    def test_sixty_fps_exposures_reopen_at_all_speeds(self):
+        for tick in range(7_194_000, 7_200_001):
+            instant = tick / 6000
+            self.assertEqual(capture_time(capture_text(instant, frames=True)), instant)
+            self.assertEqual(capture_time(capture_text(instant)), instant)
+        self.assertEqual(capture_text(117037 / 6000), "0:19:15.185")
+        for bad in ("0:19:15.181", "0:19:15.1850", "20:00:00.005"):
+            with self.assertRaises(ValueError):
+                capture_time(bad)
+        for percent in range(25, 101):
+            scene = Scene(light="Last light", weather="Clearing", speed=percent)
+            for first in (0, 117037 / 6000, 19.5, 1000.001):
+                for frame in (0, 1, 2, 29, 30, 59, 60, 1799):
+                    instant = scene.clip_frame_time(first, frame, fps=60)
+                    self.assertEqual(instant, (round(first * 6000) + percent * frame) / 6000)
+                    mark = scene.preview_scene(instant).mark
+                    self.assertEqual(capture_time(mark), instant)
+                    self.assertEqual(scene.clip_mark(mark, fps=60).frame(first), frame)
+            self.assertEqual(
+                scene.clip_frame_time(19.5, 59), scene.clip_frame_time(19.5, 118, fps=60)
+            )
+        gentle = replace(scene, gentle=True)
+        self.assertEqual(gentle.clip_frame_time(0, 1, fps=60), 48 / 6000)
+        self.assertEqual(scene.clip_frame_time(1199, 60, fps=60), 1200)
+        self.assertIsNone(scene.clip_frame_time(1199, 61, fps=60))
+
+    def test_sixty_fps_placement_has_a_real_last_frame_and_never_precedes_launch(self):
+        for speed in range(25, 101):
+            scene = Scene(speed=speed)
+            for text in ("0:00:00.50", "0:00.001", "0:12:02.185", "19:59:29.995", "20:00:00"):
+                point = scene.clip_mark(text, fps=60)
+                target = capture_time(text)
+                limit = round(target * 6000) // speed
+                for length in (1, 3, 12, 30):
+                    starts = point.starts(length)
+                    for place, frame in (
+                        ("start", 0),
+                        ("middle", 30 * length),
+                        ("end", 60 * length - 1),
+                    ):
+                        first = capture_time(starts[place])
+                        index = min(frame, limit)
+                        self.assertEqual(point.frame(first), index)
+                        self.assertEqual(scene.clip_frame_time(first, index, fps=60), target)
+                        self.assertTrue(point.in_clip(first, 60 * length))
+                    lead = min(6, length / 2)
+                    first = capture_time(point.approach(lead))
+                    self.assertEqual(point.frame(first), min(limit, round(lead * 60)))
+
+    def test_a_clip_can_double_the_frame_count_without_changing_duration_or_sound(self):
+        scene = Scene(light="Last light", weather="Clearing", speed=37)
+        mix = (75, 20, 95)
+        fast = scene.clip("rain.mp4", 19.5, 30, fps=60, clip_mix=mix)
+        self.assertEqual(value(fast, "--fps"), "60")
+        self.assertEqual(value(fast, "--frames"), "1800")
+        self.assertEqual(value(fast, "--clip-mix"), "75,20,95")
+        self.assertEqual(value(fast, "--at"), "19.5")
+        held = json.loads(scene.retake("rain.mp4", "640x360", 30, fps=60, clip_mix=mix))
+        self.assertEqual((held["fps"], held["seconds"]), (60, 30))
+        self.assertEqual(held["clip_mix"], list(mix))
+        self.assertNotIn("fps", json.loads(scene.retake("rain.mp4", "640x360", 30)))
+        self.assertIsNone(scene.retake("frame.png", "640x360", fps=60))
+        still = scene.retake("frame.png", "640x360", precise=True, advance_to=117037 / 6000)
+        self.assertEqual(json.loads(still)["advance_to"], "0:19:15.185")
+        self.assertIsNone(scene.retake("frame.png", "640x360", advance_to=117037 / 6000))
+        for rate in (0, 29, 31, 120, "60", 60.0, True):
+            with self.assertRaises(ValueError):
+                scene.clip("rain.mp4", 0, 1, fps=rate)
+            with self.assertRaises(ValueError):
+                scene.clip_mark("0:10", fps=rate)
+            with self.assertRaises(ValueError):
+                scene.clip_frame_time(0, 1, fps=rate)
+            self.assertIsNone(scene.retake("rain.mp4", "640x360", 1, fps=rate))
+
     def test_half_frames_and_hundredths_round_trip_without_moving_the_clock(self):
         for tick in range(3_597_000, 3_600_001):
             time = tick / 3000

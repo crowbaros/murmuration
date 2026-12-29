@@ -13,7 +13,8 @@ from display_layout import Measurement, dimensions, selectable, validate
 # The player uses seconds since 2026-01-01 UTC for undirected live flight.
 EPOCH = 1767225600
 MAX_OFFSET = 20 * 60
-SUBFRAMES = 100
+CLIP_RATES = (30, 60)
+SUBFRAMES = 200
 TICKS_PER_SECOND = 30 * SUBFRAMES
 LIGHT = {
     "Automatic": None,
@@ -130,12 +131,12 @@ def flight_start(offset):
 
 
 def capture_time(text):
-    """Read world seconds, a clock or a timecode with optional hundredths of a frame."""
+    """Read world seconds, a clock or a timecode down to half a hundredth of a frame."""
     text = text.strip().replace(",", ".")
-    if match := re.fullmatch(r"([0-9]{1,2}):([0-5][0-9]):([0-2][0-9])(?:\.([0-9]{2}))?", text):
-        minutes, seconds, frame, part = map(int, match.groups("0"))
+    if match := re.fullmatch(r"([0-9]{1,2}):([0-5][0-9]):([0-2][0-9])(?:\.([0-9]{2})(5)?)?", text):
+        minutes, seconds, frame, part, half = map(int, match.groups("0"))
         count = (minutes * 60 + seconds) * 30 + frame
-        value = (count * SUBFRAMES + part) / TICKS_PER_SECOND
+        value = (count * SUBFRAMES + 2 * part + bool(half)) / TICKS_PER_SECOND
     elif re.fullmatch(r"[0-9]{1,2}:[0-5][0-9](?:\.[0-9]{1,3})?", text):
         minutes, seconds = text.split(":")
         whole, _, fraction = seconds.partition(".")
@@ -156,40 +157,59 @@ def capture_text(value, *, frames=False):
         total, part = divmod(round(value * TICKS_PER_SECOND), SUBFRAMES)
         minutes, remainder = divmod(total, 60 * 30)
         seconds, frame = divmod(remainder, 30)
-        suffix = f".{part:02}" if part else ""
+        suffix = f".{part // 2:02}" if part else ""
+        if part % 2:
+            suffix += "5"
         return f"{minutes}:{seconds:02}:{frame:02}{suffix}"
     minutes, remainder = divmod(round(value * 1000), 60_000)
     return f"{minutes}:{remainder / 1000:06.3f}".rstrip("0").rstrip(".")
 
 
+def check_clip_rate(fps):
+    if type(fps) is not int or fps not in CLIP_RATES:
+        raise ValueError("Choose 30 or 60 fps for a clip")
+
+
+def clip_step(speed, fps):
+    """Ticks per video frame on the same 6,000 Hz clock as the player."""
+    return speed * (60 // fps)
+
+
 @dataclass(frozen=True)
 class ClipMark:
-    """Place one exposure in a 30 fps clip using the player's mark clock."""
+    """Keep a world instant fixed while changing the clip length, placement or frame rate."""
 
     ticks: int
     speed: int
     timecode: bool
+    fps: int
+
+    def __post_init__(self):
+        check_clip_rate(self.fps)
+
+    @property
+    def step(self):
+        return clip_step(self.speed, self.fps)
 
     def frame(self, start):
         """Zero-based clip frame, or None when the mark falls between frames."""
-        index, remainder = divmod(self.ticks - round(start * TICKS_PER_SECOND), self.speed)
+        index, remainder = divmod(self.ticks - round(start * TICKS_PER_SECOND), self.step)
         return None if remainder else index
 
     def in_clip(self, start, frames):
-        return 0 <= self.ticks - round(start * TICKS_PER_SECOND) <= (frames - 1) * self.speed
+        return 0 <= self.ticks - round(start * TICKS_PER_SECOND) <= (frames - 1) * self.step
 
     def _start(self, i):
-        # One playback frame advances by the speed percentage in hundredths
-        # of a world frame. Only the launch can limit the requested lead.
-        start = self.ticks - min(i, self.ticks // self.speed) * self.speed
+        # Only the launch can limit the requested lead.
+        start = self.ticks - min(i, self.ticks // self.step) * self.step
         return capture_text(start / TICKS_PER_SECOND, frames=self.timecode)
 
     def approach(self, seconds):
         """Allow up to this much lead while keeping the exact picture."""
-        return self._start(round(seconds * 30))
+        return self._start(round(seconds * self.fps))
 
     def starts(self, seconds):
-        count = seconds * 30
+        count = seconds * self.fps
         return {
             "start": self._start(0),
             "middle": self._start(count // 2),
@@ -621,20 +641,23 @@ class Scene:
     def still_time(self):
         return ILLUSTRATIONS.get(SPECTACLES[self.spectacles], 0)
 
-    def clip_mark(self, text):
+    def clip_mark(self, text, *, fps=30):
         return ClipMark(
             round(capture_time(text) * TICKS_PER_SECOND),
             flight_speed(self.speed, self.gentle),
             text.count(":") == 2,
+            fps,
         )
 
-    def clip_frame_time(self, start, index):
-        """Recover the original exposure of a zero-based 30 fps recording frame."""
+    def clip_frame_time(self, start, index, *, fps=30):
+        """Recover the original exposure of a zero-based recording frame."""
+        check_clip_rate(fps)
         ticks = round(start * TICKS_PER_SECOND)
         if index < 0 or start < 0 or ticks / TICKS_PER_SECOND != start:
             return None
         # Add on the recorder's clock before converting to world seconds.
-        offset = (ticks + index * flight_speed(self.speed, self.gentle)) / TICKS_PER_SECOND
+        step = clip_step(flight_speed(self.speed, self.gentle), fps)
+        offset = (ticks + index * step) / TICKS_PER_SECOND
         return offset if offset <= MAX_OFFSET else None
 
     def clip_timing(self, illustration=None):
@@ -684,6 +707,7 @@ class Scene:
         keep_clip=False,
         clip_mix=None,
         precise=False,
+        fps=30,
     ):
         """One bounded line on a drained pipe. Longer paths use an ordinary launch."""
         data = {
@@ -696,6 +720,12 @@ class Scene:
             data["framing"] = [view.zoom, view.left, view.top]
         if seconds is not None:
             data["seconds"] = seconds
+        if type(fps) is not int or fps not in CLIP_RATES:
+            return None
+        if fps != 30:
+            if seconds is None:
+                return None
+            data["fps"] = fps
         if clip_mix is not None:
             if seconds is None:
                 return None
@@ -716,10 +746,12 @@ class Scene:
                 if ticks / TICKS_PER_SECOND != offset:
                     return None
                 # Keep the held-shot pipe compatible with earlier players.
-                if ticks % 3 == 0 or ticks % SUBFRAMES == 0:
+                if ticks % (TICKS_PER_SECOND // 1000) == 0 or ticks % SUBFRAMES == 0:
                     data[key] = capture_text(offset)
+                elif precise and ticks % 2 == 0:
+                    data[key] = {"ticks": ticks // 2}
                 elif precise:
-                    data[key] = {"ticks": ticks}
+                    data[key] = capture_text(offset, frames=True)
                 else:
                     return None
         line = json.dumps(data).encode("ascii") + b"\n"
@@ -737,9 +769,12 @@ class Scene:
     def still(self, output, offset, *, size=PICTURE_SIZES[0].dimensions):
         return ["still", *self.capture(offset, size), "--output", str(output)]
 
-    def clip(self, output, offset, seconds, *, size=PICTURE_SIZES[0].dimensions, clip_mix=None):
+    def clip(
+        self, output, offset, seconds, *, size=PICTURE_SIZES[0].dimensions, clip_mix=None, fps=30
+    ):
         if type(seconds) is not int or not 1 <= seconds <= 30:
             raise ValueError("Choose a clip length from 1 to 30 seconds")
+        check_clip_rate(fps)
         sound = []
         if clip_mix is not None:
             levels = sound_levels(clip_mix, recording=True)
@@ -748,9 +783,9 @@ class Scene:
             "record",
             *self.capture(offset, size),
             "--fps",
-            "30",
+            str(fps),
             "--frames",
-            str(30 * seconds),
+            str(fps * seconds),
             *sound,
             "--mp4",
             str(output),

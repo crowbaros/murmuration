@@ -87,6 +87,8 @@ STYLE = (
 .capture-controls.short row > box.header { min-height: 34px; }
 .capture-controls.clip row > box.header > box.title { margin: 0; border-spacing: 0; }
 .capture-controls.short row.spin spinbutton > button.image-button { margin: 2px; }
+.capture-controls.clip dropdown > button { padding-left: 6px; padding-right: 6px; }
+.capture-controls.clip row.clip-size > box.header { border-spacing: 4px; }
 .landscape { border-radius: 14px; background: #17212b; }
 .world-title { font-weight: 700; font-size: 2.15em; letter-spacing: -1px; }
 .opening-title { font-weight: 700; font-size: 1.7em; letter-spacing: -0.5px; }
@@ -223,6 +225,11 @@ class Export:
     timecode: bool = field(default=False, compare=False)
     preview_frame: int | None = field(default=None, compare=False)
     clip_mix: tuple[int, int, int] | None = field(default=None, repr=False)
+    fps: int = 30
+
+    @property
+    def frames(self):
+        return self.seconds * self.fps
 
     @property
     def time_label(self):
@@ -231,9 +238,9 @@ class Export:
         return stamp if capture_time(stamp) == self.offset else None
 
     def still_at(self, index):
-        if self.kind != "clip" or not 0 <= index < self.seconds * 30:
+        if self.kind != "clip" or not 0 <= index < self.frames:
             return None
-        at = self.scene.clip_frame_time(self.offset, index)
+        at = self.scene.clip_frame_time(self.offset, index, fps=self.fps)
         if at is None:
             return None
         return replace(
@@ -271,6 +278,7 @@ class HeldShot:
     rewind: bool
     clip: bool
     mix: bool
+    sixty: bool
 
     @classmethod
     def reported(cls, key, process, offset, data):
@@ -280,7 +288,8 @@ class HeldShot:
         rewind = bool(re.search(rb"(?m)^shot-rewind\nshot-forward\nshot-ready\n", data))
         clip = bool(re.search(rb"(?m)^shot-clip\nshot-rewind\nshot-forward\nshot-ready\n", data))
         mix = clip and bool(re.search(rb"(?m)^shot-mix\nshot-clip\n", data))
-        return cls(key, process, offset, forward, rewind, clip, mix)
+        sixty = mix and bool(re.search(rb"(?m)^shot-60\nshot-mix\n", data))
+        return cls(key, process, offset, forward, rewind, clip, mix, sixty)
 
     def request(self, capture):
         view = capture.request
@@ -294,6 +303,11 @@ class HeldShot:
                 return None
             move["advance_to"] = view.offset
         seconds = view.seconds if not capture.frame and view.kind == "clip" else None
+        if not self.sixty and (
+            (seconds and view.fps == 60)
+            or (move and round(view.offset * 3000) / 3000 != view.offset)
+        ):
+            return None
         levels = view.clip_mix if seconds else None
         if levels is not None and not self.mix:
             return None
@@ -305,6 +319,7 @@ class HeldShot:
             keep_clip=keep_clip,
             clip_mix=levels,
             precise=self.clip,
+            fps=view.fps if seconds else 30,
             **move,
         )
         return (line, capture.frame or keep_clip) if line else None
@@ -1936,6 +1951,7 @@ class Studio(Adw.ApplicationWindow):
                 session,
                 timecode=offset.get_text().count(":") == 2,
                 clip_mix=current.clip_mix if clip else None,
+                fps=current.placement.fps if clip else 30,
             )
 
         def guide_settings():
@@ -2074,6 +2090,7 @@ class Studio(Adw.ApplicationWindow):
                     settings.seconds,
                     size=dest.dimensions,
                     clip_mix=settings.clip_mix,
+                    fps=settings.fps,
                 )
             else:
                 args = settings.scene.still(dest.output, settings.offset, size=dest.dimensions)
@@ -2301,6 +2318,7 @@ class Studio(Adw.ApplicationWindow):
                         "shot-rewind",
                         "shot-clip",
                         "shot-mix",
+                        "shot-60",
                     )
                     and not line.startswith(
                         ("lead=", "recorded=", "frame=", "adapter=", "content=", "snapshot=")
@@ -2398,7 +2416,7 @@ def parse_options(argv=None):
         editor.add_argument(
             f"--{kind}-at",
             metavar="TIME",
-            help=f"open {title} at seconds, m:ss, m:ss:ff or m:ss:ff.cc",
+            help=f"open {title} at seconds, m:ss, m:ss:ff, m:ss:ff.cc or m:ss:ff.cc5",
         )
     parser.add_argument("scene", nargs="?", help="open a local scene without starting playback")
     options = parser.parse_args(argv)
