@@ -78,7 +78,7 @@ Two Ryzen 9 desktops ran the native Void candidate on CrowbarOS with Mesa Vulkan
 
 Each silent visit used one private [headless Sway output](../../native/tests/wayland.py), 1920 × 1080 at 60 Hz, scale 1, with the second output disabled and the player’s SDR path. The player used `watch --span --idle --adaptive`, a moving camera, world second 165840, seed 9801 and fresh weather state. The profile counts and caps were set explicitly. Authored flights remain in both. Visible birds were not counted. Scheduled uses ordinary event pacing. Off adds `--natural`.
 
-Both desktops ran on AC. After the cold start and a static baseline, each ran the same sequence once. Scheduled Eco came first, then Balanced off, scheduled Balanced and Eco off. The runs included tracing and disk logging. Other desktop load was uncontrolled. The traces omit the Sway version. Three five-minute repeats, battery use, physical displays and mixed HDR/SDR remain untested here.
+Both desktops ran on AC. After the cold start and a static baseline, each ran the same sequence once. Scheduled Eco came first, then Balanced off, scheduled Balanced and Eco off. The runs included tracing and disk logging. Other desktop load was uncontrolled. The traces omit the Sway package version. Three five-minute repeats, battery use, physical displays and mixed HDR/SDR remain untested here.
 
 The measured player was a release-mode working build from before [the Studio and diagnostics merge](https://github.com/crowbaros/murmuration/pull/49). The [verified Void v1 candidate](../../native/evidence/pair/2026-12-29-v1-void.json) has the same pack and a different executable. Its twenty-minute Mesa performance remains untested.
 
