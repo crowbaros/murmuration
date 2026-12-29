@@ -22,6 +22,8 @@ The [Waterfall trials](2026-12-21-waterfall/README.md) follow the flock through 
 
 [The Passage opens](2026-12-29-passage/README.md) follows the lower edge of the ring as the near birds pass through. Compare [the camera in flight](2026-12-29-passage/Moving.mp4) with [the view from shore](2026-12-29-passage/Shore.mp4) and [follow the same birds through the turn](2026-12-29-passage/README.md#what-happened-to-the-flock).
 
+[Reading the waterline](2026-12-29-waterline/README.md) follows the lowest birds in two turns, searches all 34 films for other dark strokes and [measures the reflections](2026-12-29-waterline/README.md#is-the-reflection-moving-too-fast) in Cove, Crosswind and June morning.
+
 [Water in motion](2026-12-28-water/README.md) compares the same flight and fixed camera before and after the ripple change. [Sample the reflected light](2026-12-28-water/README.md#repeat) at 240 instants per second and check the results against the two full-camera studies.
 
 [Above the water](2026-12-28-ridge/README.md) compares the high cloud against a denser calculation and follows eight low banks through a turn in both cameras. [Open a marked frame](2026-12-28-ridge/README.md#six-moments) in the native player or [repeat the measurements](2026-12-28-ridge/README.md#repeat).

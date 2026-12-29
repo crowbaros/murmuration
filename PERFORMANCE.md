@@ -47,6 +47,8 @@ In [The Last Bird](studies/fjord/trial/2026-12-28-clips/README.md), keeping the 
 
 In the [water study](studies/fjord/trial/2026-12-28-water/README.md), rapid changes in the moving inlet above 30 Hz fell by 71% at 1080p. A second of Crosswind showed a small increase. For a water change, check moving and fixed views before encoding and measure the cost at both 1080p and 4K. The [serial benchmark](studies/fjord/trial/2026-12-28-water/README.md#what-did-it-cost) measures individual completions. Use a live visit to judge pacing.
 
+[Reading the waterline](studies/fjord/trial/2026-12-29-waterline/README.md) tests eleven more moments at both sizes. The moving camera saw less change above 30 Hz in 20 of 22 comparisons. The fixed camera saw more in 21. Check the motion against the original picture and the detail along each crest. A still reflection scores well on a flicker test.
+
 In [Above the water](studies/fjord/trial/2026-12-28-ridge/README.md#frame-cost), the largest rise in median frame time after revising the high cloud and low banks was 1.39 ms on a 1080p descent. The largest revised p99 in the short serial runs was 8.94 ms at the 4K waterfall. Include the climb, the descent and a view inside the cloud when testing a change to high flight.
 
 ## Views to exercise
