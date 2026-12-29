@@ -1,0 +1,8 @@
+content=7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a decoded_ms=183.47
+outputs=1
+wall=6144x2560 views=[View { id: 0, rect: [0, 0, 6144, 2560], size: [6144, 2560] }]
+panel=0 frame=1 time=165900.01867 paths=36531 detail=Full interval_ms=0.000 elapsed_ms=2135.01 target_ms=33.33333 steering=2048 tick=0
+…
+panel=0 frame=25320 time=166743.97433 paths=38872 detail=Full interval_ms=33.276 elapsed_ms=846076.89 target_ms=33.33333 steering=2048 tick=50637
+panel=0 frame=25380 time=166745.97434 paths=38889 detail=Full interval_ms=33.489 elapsed_ms=848077.13 target_ms=33.33333 steering=2048 tick=50757
+outputs=0

@@ -70,6 +70,8 @@ In [Above the water](studies/fjord/trial/2026-12-28-ridge/README.md#frame-cost),
 
 Test curved and angled layouts with and without bezel compensation. Follow one bird across the boundary at a common timestamp. With calibrated panels its physical size, bearing and speed should be continuous. At different refresh rates allow for the measured presentation-time difference. Check for duplicated birds, missing strips, clipped wings and a jump in exposure. Photograph the joins as well as capturing each rendered view.
 
+In [six physical CrowbarOS visits](studies/fjord/trial/2026-12-29-physical/README.md), the first presented buffer used the logical screen size and the second used native pixels. Check both frames at fractional scale. The 119.991 Hz ultrawide and 59.982 Hz UHD modes ran on separate desktops. Each KVM mirrored the only Wayland output. Confirm the player lists both screens in one session before testing a physical join.
+
 The [slow-motion crossing films](studies/fjord/trial/2026-12-28-join/README.md) reconstruct both halves at their reported presentation times. The outward flight’s widest split lasted 0.242 ms of a 19.133 ms overlap. Compare the duration of the full crossing with the worst individual picture.
 
 At [59.94 and 119.88 Hz](studies/fjord/trial/2026-12-28-fractional/README.md), giving both views the longer request period reduced the mean gap between world times from 8.47 to 4.27 ms in 18 paired virtual flights. Late intervals rose from 196 to 462 across the 36 panels per schedule. One visit accounts for 256 of those 462. Keep the duration of a split, the projected distance and each screen’s pacing separate when assessing the change.
