@@ -9,7 +9,7 @@ die() {
 
 root=${VOID_SYSROOT:-}
 [ -n "$root" ] || die "set VOID_SYSROOT to a populated x86_64 Void root"
-root=$(CDPATH= cd -- "$root" && pwd)
+root=$(CDPATH='' cd -- "$root" && pwd)
 
 target=${CARGO_BUILD_TARGET:-x86_64-unknown-linux-gnu}
 [ "$target" = x86_64-unknown-linux-gnu ] || die "only x86_64-unknown-linux-gnu is supported"
@@ -22,6 +22,10 @@ target_dir=${CARGO_TARGET_DIR:-$PWD/target-void}
 export CARGO_TARGET_DIR="$target_dir"
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="$linker"
 export CC_x86_64_unknown_linux_gnu="$linker"
+# The relocated GCC still searches the host's /usr/include by default.
+# Rust's link arguments do not reach the QuickJS and WebP compilations.
+export CFLAGS_x86_64_unknown_linux_gnu="${CFLAGS_x86_64_unknown_linux_gnu:+$CFLAGS_x86_64_unknown_linux_gnu }--sysroot=$root"
+export CXXFLAGS_x86_64_unknown_linux_gnu="${CXXFLAGS_x86_64_unknown_linux_gnu:+$CXXFLAGS_x86_64_unknown_linux_gnu }--sysroot=$root"
 if [ -x "$root/usr/bin/x86_64-unknown-linux-gnu-g++" ]; then
     export CXX_x86_64_unknown_linux_gnu="$root/usr/bin/x86_64-unknown-linux-gnu-g++"
 fi
@@ -33,6 +37,7 @@ for directory in "$root/usr/lib/pkgconfig" "$root/usr/lib64/pkgconfig" "$root/us
     fi
 done
 [ -n "$pkgconfig" ] || die "Void sysroot has no pkg-config directories"
+unset PKG_CONFIG_PATH
 export PKG_CONFIG_SYSROOT_DIR="$root"
 export PKG_CONFIG_LIBDIR="$pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
@@ -42,5 +47,5 @@ cargo build --release --locked --target "$target" "$@"
 
 player="$target_dir/$target/release/fjord"
 [ -x "$player" ] || die "cargo did not produce $player"
-python3 "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/void_runtime.py" "$player" "$root"
+python3 "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/void_runtime.py" "$player" "$root"
 printf 'Void-compatible player: %s\n' "$player"

@@ -62,6 +62,8 @@ On [CrowbarOS](https://github.com/crowbaros/crowbaros/blob/main/docs/architectur
 
 A CrowbarOS release uses the [Void build path](studies/fjord/native/README.md#build) with the same Void sysroot that supplies Base's libraries. The build uses that root's linker, headers and pkg-config files, then checks the dynamic loader, directly linked libraries and glibc symbol ceiling before it produces a release artifact. A normal host build remains useful for standalone playback, but it is not a CrowbarOS release until it passes the Void check.
 
+[Release staging](studies/fjord/native/README.md#package-a-void-build) produces a local archive and the two digests Base checks. After publication, a separate CrowbarOS pull request updates `murmuration_url`, `murmuration_sha256` and `murmuration_files_sha256` together in `base/config.json` and tests the installed image. Keep the previous archive and pins available for rollback.
+
 ## One world, several views
 
 Use a fixed simulation step with a monotonic clock. At each step, sample weather and wind, update the spatial index, steer the flock and advance the current formation. Publish a consistent pair of time samples. Each display interpolates for its own presentation time. Moving a view or changing its refresh rate must leave the world’s speed unchanged.

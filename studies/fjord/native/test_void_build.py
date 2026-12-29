@@ -1,9 +1,108 @@
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import void_runtime
 
 
+class VoidBuild(unittest.TestCase):
+    def test_sysroot_applies_to_native_headers_as_well_as_linking(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tools = root / "usr/bin"
+            tools.mkdir(parents=True)
+            (root / "usr/lib/pkgconfig").mkdir(parents=True)
+            for name in (
+                "x86_64-unknown-linux-gnu-gcc",
+                "x86_64-unknown-linux-gnu-g++",
+            ):
+                (tools / name).touch(mode=0o755)
+            # Stop at Cargo and inspect what the C and C++ build scripts inherit.
+            cargo = tools / "cargo"
+            cargo.write_text("#!/bin/sh\nenv\nexit 42\n")
+            cargo.chmod(0o755)
+            result = subprocess.run(
+                [Path(__file__).with_name("build-void.sh")],
+                cwd=root,
+                check=False,
+                env={
+                    "PATH": f"{tools}:{os.defpath}",
+                    "VOID_SYSROOT": str(root),
+                    "CFLAGS_x86_64_unknown_linux_gnu": "-Os",
+                    "CXXFLAGS_x86_64_unknown_linux_gnu": "-O2",
+                    "PKG_CONFIG_PATH": "/host",
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 42, result.stderr)
+            env = dict(line.split("=", 1) for line in result.stdout.splitlines())
+            flag = f"--sysroot={root}"
+            self.assertIn(f"link-arg={flag}", env["RUSTFLAGS"])
+            self.assertEqual(env["CFLAGS_x86_64_unknown_linux_gnu"], f"-Os {flag}")
+            self.assertEqual(env["CXXFLAGS_x86_64_unknown_linux_gnu"], f"-O2 {flag}")
+            self.assertFalse(env.get("PKG_CONFIG_PATH"))
+
+
 class RuntimeContract(unittest.TestCase):
+    def test_void_record_loader_and_libraries_must_match_the_root(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "void"
+            library = root / "lib64"
+            library.mkdir(parents=True)
+            (library / "libc.so.6").write_bytes(
+                b"GNU C Library (GNU libc) version 2.41"
+            )
+            record = {
+                "target": "x86_64-unknown-linux-gnu",
+                "void_root": "CrowbarOS Base x86_64",
+                "glibc": "2.41",
+                "required_glibc": "2.39",
+            }
+            sections = {
+                "--version-info": "Name: GLIBC_2.39",
+                "--dynamic": "Shared library: [libm.so.6]",
+                "--program-headers": "[Requesting program interpreter: /lib64/ld.so]",
+            }
+
+            def check(**changes):
+                with patch.object(
+                    void_runtime, "readelf", side_effect=lambda _, key: sections[key]
+                ):
+                    void_runtime.check(root / "fjord", root, record=record | changes)
+
+            with self.assertRaisesRegex(ValueError, "dynamic loader"):
+                check()
+            (library / "ld.so").touch()
+            with self.assertRaisesRegex(ValueError, "missing libm"):
+                check()
+            # An absolute sysroot symlink can otherwise resolve on the build host.
+            external = Path(folder) / "libm.so.6"
+            external.touch()
+            (library / external.name).symlink_to(external)
+            with self.assertRaisesRegex(ValueError, "missing libm"):
+                check()
+            (library / external.name).unlink()
+            (library / external.name).touch()
+            check()
+            for field in record:
+                with (
+                    self.subTest(field=field),
+                    self.assertRaisesRegex(ValueError, "record"),
+                ):
+                    check(**{field: "wrong"})
+            with (
+                patch.dict(sections, {"--dynamic": ""}),
+                self.assertRaisesRegex(ValueError, "directly linked"),
+            ):
+                check()
+            sections["--version-info"] = "no symbol versions"
+            with self.assertRaisesRegex(ValueError, "record"):
+                check()
+
     def test_required_glibc_is_the_highest_symbol_version(self):
         info = "Name: GLIBC_2.35\nName: GLIBC_2.39\nName: GLIBC_2.34"
         self.assertEqual(void_runtime.required_glibc(info), (2, 39))

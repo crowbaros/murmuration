@@ -7,15 +7,29 @@ import os
 import re
 import select
 import shutil
+import stat
 import subprocess
 import tarfile
 import time
 from pathlib import Path
 
 import notices
+import void_runtime
 
 HERE = Path(__file__).resolve().parent
 READY = b"murmuration/1 ready\n"
+VOID_ARCHIVE = "fjord-void-x86_64.tar.xz"
+VOID_FILES = (
+    "COPYRIGHT-library.html",
+    "Cargo.lock",
+    "Fjord.json",
+    "Fjord.pack",
+    "LICENSE",
+    "THIRD-PARTY.txt",
+    "edition.json",
+    "fjord",
+    "pair.sha256",
+)
 
 
 def digest(path):
@@ -102,7 +116,7 @@ def publish(folder, pins):
         os.close(directory)
 
 
-def stage(record, player, pack, folder):
+def stage(record, player, pack, folder, *, void_root=None):
     check_record(record)
     folder = folder.absolute()
     folder.mkdir(mode=0o700)
@@ -117,6 +131,8 @@ def stage(record, player, pack, folder):
                 raise ValueError(f"wrong digest for {filename}")
             pins += f"{record[filename]}  {filename}\n"
 
+        if void_root is not None:
+            void_runtime.check(folder / "fjord", void_root, record=record)
         (folder / "fjord").chmod(0o700)
         check_player(folder)
         notices.collect(HERE, record, folder)
@@ -131,15 +147,73 @@ def stage(record, player, pack, folder):
         raise
 
 
+def stage_void(record, player, pack, folder, root):
+    """Keep release checksums outside the nine files consumed by Base."""
+    if not root:
+        raise ValueError("set VOID_SYSROOT to the build's x86_64 Void root")
+    folder.mkdir(mode=0o700)
+    try:
+        pair = folder / "pair"
+        stage(record, player, pack, pair, void_root=Path(root))
+        archive = folder / VOID_ARCHIVE
+        hashes = {}
+        with tarfile.open(
+            archive, "x:xz", format=tarfile.USTAR_FORMAT, preset=6
+        ) as tar:
+            for name in VOID_FILES:
+                path = pair / name
+                source = path.lstat()
+                if not stat.S_ISREG(source.st_mode) or not source.st_size:
+                    raise ValueError(f"expected a nonempty release file for {name}")
+                # Fresh headers have no build-host names, IDs or timestamps.
+                info = tarfile.TarInfo(name)
+                info.mode = 0o755 if name == "fjord" else 0o644
+                info.size = source.st_size
+                with path.open("rb") as stream:
+                    tar.addfile(info, stream)
+                hashes[name] = digest(path)
+        (folder / "files.sha256").write_text(
+            "".join(f"{value}  {name}\n" for name, value in hashes.items())
+        )
+        checksum = digest(archive)
+        (folder / "archive.sha256").write_text(f"{checksum}  {archive.name}\n")
+        # Base hashes the sorted JSON mapping, including the default spaces.
+        return {
+            "murmuration_sha256": checksum,
+            "murmuration_files_sha256": hashlib.sha256(
+                json.dumps(hashes, sort_keys=True).encode()
+            ).hexdigest(),
+        }
+    except BaseException:
+        shutil.rmtree(folder)
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="trusted build record")
     parser.add_argument("player", type=Path)
     parser.add_argument("pack", type=Path)
     parser.add_argument("output", type=Path, help="new directory in private storage")
+    parser.add_argument(
+        "--void-release",
+        action="store_true",
+        help="check the pair against VOID_SYSROOT and archive it for CrowbarOS Base",
+    )
     args = parser.parse_args()
     try:
-        stage(json.loads(args.record.read_text()), args.player, args.pack, args.output)
+        record = json.loads(args.record.read_text())
+        if args.void_release:
+            pins = stage_void(
+                record,
+                args.player,
+                args.pack,
+                args.output,
+                os.environ.get("VOID_SYSROOT"),
+            )
+            print(json.dumps(pins, indent=2))
+        else:
+            stage(record, args.player, args.pack, args.output)
     except (
         KeyError,
         TypeError,
