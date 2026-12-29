@@ -48,6 +48,14 @@ Version 2 requires the world ID `murmuration.fjord`, pack version `1`, exactly t
 
 Run `./fjord --studio-info` on its own to list long option names in `options` and the maximum capture start in `max_lead_seconds` as JSON. `paused_step_fps` gives the number of steps per world second. `paused_back_frames` gives the maximum number of steps back. This query opens no pack, graphics device or window. The [Studio bundler](../../../studio/README.md#make-a-local-review-copy) checks these values in the staged player before replaying the gallery.
 
+The player reports the following fields. In the pack manifest, `files` lists the streams in order. Each `size` counts uncompressed bytes and `packed` counts compressed bytes.
+
+| JSON object | Fields |
+| --- | --- |
+| `fjord --studio-info` | `options`, `max_lead_seconds`, `watch_from_launch`, `held_advance`, `held_rewind`, `held_snapshot`, `held_clip`, `held_clip_fps`, `clip_mix`, `pause_after_playback`, `paused_step_fps`, `paused_back_frames`, `paused_half_steps`, `paused_history_keys`, `mark_subframes` |
+| `fjord inspect` | `version`, `id`, `pack_version`, `required_capabilities`, `dependencies`, `title`, `licence`, `attribution`, `credits`, `treatment`, `landscape`, `moon`, `files` |
+| `files[]` | `name`, `size`, `packed`, `sha256` |
+
 Use [stage.py](stage.py) on the native Linux build host, with Python 3.11+, the matching Rust toolchain including its documentation, and the offline Cargo registry cache. Start from a **trusted build record** obtained separately from the files being checked. A locally computed digest alone cannot establish where an executable came from.
 
 For the [18 December test build](evidence/pair/2026-12-18.json), set `PLAYER` and `PACK` to the two measured files and `DESTINATION` to an unused directory name. Run in this directory with a new destination under private storage.
@@ -731,15 +739,18 @@ FJORD_NATIVE="$PLAYER" FJORD_PACK="$PACK" python3 -m unittest test_shutter
 
 The [engine trial](../trial/README.md) compares the three Vulkan renderers under the same conditions. Build a [screening](../trial/screening/README.md) to compare films and stills with Blender and inspect display joins.
 
+The [hosted checks](../../../.github/workflows/native.yml) run on each pull request. The [headless bundle check](check_contract.py) uses the compiled player, generated flight tracks and placeholders for the graphics. It stages a temporary pair, collects notices from the locked crates, replays the Studio gallery, verifies the bundle checksums and compares the player's long options and JSON fields with this guide. It produces no playable pack or release record.
+
 From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
 
 ```sh
 cargo fmt --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
-python3 -m unittest test_compile test_assets test_stage test_void_build
+python3 -m unittest test_compile test_assets test_stage test_void_build test_contract
 player="$CARGO_TARGET_DIR/release/fjord"
 pack="$CARGO_TARGET_DIR/release/Fjord.pack"
+python3 -BS check_contract.py "$player" "$SCENE/drafts/river/tracks.bin"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
 python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
 python3 ../source/river/water_check.py "$player" "$pack"

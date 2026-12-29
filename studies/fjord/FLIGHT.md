@@ -152,10 +152,19 @@ The script renders the poster and five coast and sky views, grows the spruce cro
 
 ## Check the shot
 
-Node.js with the built-in test runner is needed for the motion checks and for the EGL reference viewer. Run these commands after baking. The viewer uses the same JavaScript clock and poses and compiles the shader bodies for desktop OpenGL.
+The Node.js motion tests read the flight tracks, flock shapes and spruce crowns. To run them without Blender, start at the repository root with Python 3.12, Node.js and a C++20 compiler with OpenMP. The [test data script](source/river/test-data.sh) creates `studies/fjord/drafts` and stops if that directory already exists.
 
 ```sh
-node --test source/river/*.test.mjs
+uv venv --python 3.12 studies/fjord/.venv
+source studies/fjord/.venv/bin/activate
+uv pip install -r studies/fjord/source/requirements.txt
+bash studies/fjord/source/river/test-data.sh
+node --test studies/fjord/source/river/*.test.mjs
+```
+
+If you already baked the study in `output/take`, run `node --test output/take/source/river/*.test.mjs` from the repository root. For the graphics checks below, return to the baked working copy. The EGL reference viewer uses Node.js for the same JavaScript clock and poses and compiles the shader bodies for desktop OpenGL.
+
+```sh
 python source/river/air_check.py
 python source/river/landing_check.py
 python lookout/check_river.py
