@@ -212,7 +212,7 @@ python3 -BS check_handoff.py "$RUN/Fjord" --light --scene eclipse-original-shore
 python3 -BS check_handoff.py "$RUN/Fjord" --passage --scene Shore
 ```
 
-Omit `--scene` to check every illustration in the chosen programme. All seven together have 78 pictures. [Long evening](#watch-twenty-minutes-from-either-camera) and [The Last Bird](#follow-the-last-bird-from-a-mark) have separate checks because their folders have no illustration files.
+Omit `--scene` to check every illustration in the chosen programme. These seven programmes have 78 pictures. The [four longer selections](#watch-from-the-first-frame) add another 46. [Long evening](#watch-twenty-minutes-from-either-camera) and [The Last Bird](#follow-the-last-bird-from-a-mark) have separate checks because their folders have no illustration files.
 
 The check pauses on the illustration, turns on repeat for chaptered films and chooses **Open paused** in Studio. It compares the virtual screen with the uncompressed encoder input. After **Esc** and closing Studio, the same film must still be paused and silent, with the same decoded picture and repeat interval. The two frame columns count from zero at 30 fps, first from the beginning of the film, then from the beginning of the flight.
 
@@ -422,9 +422,32 @@ The player draws at 30 fps from frame zero, including every picture before the m
 
 For the encoded film, use the [decoded comparison](#check-the-saved-mp4-against-a-longer-film) as a separate check. In a quiet shot two neighbouring pictures can be closer to each other than to a second encode of the same picture.
 
+### Watch from the first frame
+
+In **Openings**, watch a minute with the spectacles off. Press **5**, **C** and **Space** to climb into the cloud through the rain. Press **P** for the wingbeat in Squall. Try **4** for June morning. On shore, the first frame is already the illustration. Switch cameras to see the whole inlet.
+
+In **Seasons**, a bird slips between the winter cliffs. Press **3** to follow the spring waterfall. In **4**, wait for the bird on the ledge to leave. Compare the last two chapters to see the same headland in August and October. Each flight lasts 36 seconds.
+
+**Figures** gives each of the [nine spectacles](../../../studio/README.md#choose-the-spectacles) forty seconds. Choose **1** for The Great Crow, **2** for The Eclipse or **3** for The Passage. Try **5**, **P** to find a moving bird in The Stillness. In **9**, press **C** to leave the view from shore and find the Witness on the rock.
+
+**Encounters** follows three ordinary flights which start just before The Eclipse, The Leviathan and The Awakening. Each chapter runs for 36 seconds. Press **P** to stop at the time in the [Studio guide](../../../studio/README.md#find-a-spectacle). The other six turns in the moving guide occur in [Long evening](#watch-twenty-minutes-from-either-camera).
+
+Use the same tools as for [Water and Ridge](#watch-water-and-ridge). Each recording folder holds two films and the exact opening and illustrated frame of each shot. Choose a fresh folder outside Git. From this directory run the following commands.
+
+```bash
+for name in openings seasons figures encounters
+do
+  python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/$name" "--$name"
+  python3 -BS check_selections.py "$RUN/$name" "--$name"
+done
+python3 -BS review_selections.py "$RUN/seasons" --seasons
+```
+
+Use the same programme flag with [check_marks.py](check_marks.py) or [check_handoff.py](check_handoff.py) to compare the illustrated frames with live playback. In the [review kit](#keep-the-films-and-studio-together), use **Tab** to choose the programme by name.
+
 ### Keep the films and Studio together
 
-The [review kit](selection_kit.py) puts any of the nine programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. Allow about 8 GB of free space for a copy with every programme in addition to the recordings.
+The [review kit](selection_kit.py) puts any of the thirteen programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. Allow about 12 GB for a copy with every programme in addition to the recordings. The size depends on the encoder and edition.
 
 From this directory with Python 3.11+, ffprobe and the [staging tools](../native/README.md#stage-a-tested-pair), choose a fresh folder outside Git. Omit any programmes you do not have.
 
@@ -433,7 +456,9 @@ python3 -BS selection_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord" \
   --ridge "$RUN/Ridge" --water "$RUN/Water" --quiet "$RUN/Quiet" \
   --weather "$RUN/After rain" --ten "$RUN/ten" --light "$RUN/light" \
   --evening "$RUN/films" \
-  --last "$RUN/flight" "$RUN/shore" --passage "$RUN/Passage"
+  --last "$RUN/flight" "$RUN/shore" --passage "$RUN/Passage" \
+  --openings "$RUN/openings" --seasons "$RUN/seasons" \
+  --figures "$RUN/figures" --encounters "$RUN/encounters"
 cd "$RUN/Fjord"
 ./Review
 ```
@@ -458,7 +483,7 @@ Try **P**, **W**, **W**, **C**, **Ctrl+T** in After rain. **Watch from** should 
 
 To open the same wingbeat without the film, run `./Studio/Studio Studio/moments/after-rain.json`. The kit also includes marked scenes for Last light, The Stillness and the crossing at `17:40:09` in Long evening.
 
-The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For Water, Ridge, Quiet, Ten flights, After rain, Light through the flock and The Passage, keep the pictures, credits and checksum list made by [the recorder](render_selections.py). The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
+The builder checks the timing of every picture and chapter, compares each scene with a fresh opening and replays it with the staged player. For each selection made by [the recorder](render_selections.py), keep the pictures, credits and checksum list with the films. The long films from [long_visit.py](long_visit.py) have no source checksum list. The builder creates one for the copy. Compare the original recordings with their known digests before use. Timelines and settings alone cannot identify the pixels in a film.
 
 On each launch and before switching films the viewer checks the tools, Studio and the chosen programme for accidental changes. It takes no scripts or executable paths from the recording folders. Use a trusted copy and keep new captures elsewhere.
 
@@ -480,7 +505,14 @@ The [lookup](review_scene.py) asks the bundled native player to check the file, 
 
 A scene without a mark requests the launch frame. Every mark must land on a recorded 30 fps picture. The last frame of Long evening is `19:59:29`. For times between frames, shots outside the recordings or another view, use `./Studio/Studio "My turn.json"` with the matching edition. The live player can take several minutes to advance the flock from launch.
 
-To [check all 80 short-film illustrations](check_saved.py), run `python3 -BS check_saved.py "$RUN/Fjord"` from this directory with a complete kit. The check compares the first picture and the return from the opposite camera with a separate decode of the matching film. Playback uses private video and audio outputs.
+With all thirteen programmes, every Studio file has a place in the films. Try `./Review --scene Studio/guide/shore/awakening.json` for the first look back, or `./Review --scene Studio/scenes/squall.json` for the first frame of the storm.
+
+From here use the [saved scene check](check_saved.py) to compare the first picture and the return from the other camera with an independent decode. The first command saves the 126 illustrated moments as temporary scenes. The second opens Studio’s own 83 scene files, four marks and seventeen guide files. Both checks use private video and audio outputs.
+
+```bash
+python3 -BS check_saved.py "$RUN/Fjord"
+python3 -BS check_saved.py "$RUN/Fjord" --studio
+```
 
 ### How much the flock moves between pictures
 

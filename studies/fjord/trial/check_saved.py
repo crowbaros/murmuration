@@ -1,4 +1,4 @@
-"""Open the 80 short-film illustrations as saved scenes in a complete Review kit."""
+"""Check the saved scenes or illustrated moments in a relocated Review kit."""
 
 import argparse
 import json
@@ -7,36 +7,69 @@ from pathlib import Path
 
 from check_handoff import selected
 from check_viewer import VIEWS, launch, timecode
-from long_visit import FPS
+from long_visit import FLOCK_TAKES, FPS
 from selection_kit import GUIDES
 from selections import films_for
 
 
-def pictures(kit):
-    # Find complete flights independently in the checked recording metadata.
-    flights = {
-        view: json.loads((kit / "evening" / f"{view}.json").read_bytes())
-        for view in VIEWS
-    }
+def recordings(kit):
+    """Index the actual JSON files independently of the launcher's scene lookup."""
+    if (kit / "evening").is_dir():
+        for view in VIEWS:
+            path = kit / "evening" / f"{view}.json"
+            yield (
+                json.loads(path.read_bytes()),
+                "evening",
+                view,
+                0,
+                FLOCK_TAKES["evening"].seconds * FPS,
+                0,
+            )
     for name in GUIDES:
-        if name == "evening":
+        if name == "evening" or not (kit / name).is_dir():
             continue
         for film in films_for(name)[1]:
+            length = film.seconds * FPS
             for chapter, cut in enumerate(film.cuts):
+                path = kit / name / "scenes" / f"{cut.opening.name}.json"
+                cut.check_scene(path)
+                scene = json.loads(path.read_bytes())
+                scene.pop("mark", None)
+                yield scene, name, film.name, cut.first, length, chapter * length
+
+
+def expected(index, scene):
+    from scene import capture_time
+
+    opening = scene.copy()
+    mark = capture_time(opening.pop("mark", "0"))
+    frame = round(mark * FPS)
+    assert frame / FPS == mark
+    # Ten flights and the longer programmes can carry the same instant.
+    for recorded, name, view, start, length, base in index:
+        if recorded == opening and start <= frame < start + length:
+            return name, view, base + frame - start
+    raise AssertionError("Missing recording for this Studio scene")
+
+
+def pictures(kit):
+    for name in GUIDES:
+        if name == "evening" or not (kit / name).is_dir():
+            continue
+        for film in films_for(name)[1]:
+            for cut in film.cuts:
                 stem = cut.opening.name
                 source = kit / name / "scenes" / f"{stem}.json"
-                cut.check_scene(source)
                 scene = json.loads(source.read_bytes())
-                scene.pop("mark", None)
-                instant = cut.first + cut.picture
-                uncut = [k for k, opening in flights.items() if scene == opening]
-                scene["mark"] = timecode(instant)
-                if uncut:
-                    (key,) = uncut
-                    yield stem, scene, "evening", key, instant
-                else:
-                    frame = chapter * FPS * film.seconds + cut.picture
-                    yield stem, scene, name, film.name, frame
+                scene["mark"] = timecode(cut.first + cut.picture)
+                yield f"{name}/{stem}", scene
+
+
+def studio_files(kit):
+    studio = kit / "Studio"
+    for group in ("scenes", "moments", "guide"):
+        for path in sorted((studio / group).rglob("*.json")):
+            yield str(path.relative_to(studio)), json.loads(path.read_bytes())
 
 
 def compare(kit, path, name, view, frame):
@@ -56,16 +89,32 @@ def compare(kit, path, name, view, frame):
     return direct
 
 
-def check(kit):
+def check(kit, studio):
+    index = list(recordings(kit))
+    cases = list(studio_files(kit) if studio else pictures(kit))
+    if not cases:
+        raise ValueError("Choose a kit with short films or use --studio")
+    if studio and len(cases) != 104:
+        raise ValueError("Expected the full Studio scene library")
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "Saved wingbeat #3.json"
-        for stem, scene, name, view, frame in pictures(kit):
-            path.write_text(json.dumps(scene))
+        for label, scene in cases:
+            name, view, frame = expected(index, scene)
+            if studio:
+                path = kit / "Studio" / label
+            else:
+                path = Path(tmp) / "Saved wingbeat #3.json"
+                path.write_text(json.dumps(scene))
             compare(kit, path, name, view, frame)
-            print(stem, scene["mark"], name, view, frame, flush=True)
+            print(label, scene.get("mark", "0:00:00"), name, view, frame, flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kit", type=Path)
-    check(parser.parse_args().kit.resolve(strict=True))
+    parser.add_argument(
+        "--studio",
+        action="store_true",
+        help="Use all 104 files from Studio in a complete kit",
+    )
+    args = parser.parse_args()
+    check(args.kit.resolve(strict=True), args.studio)

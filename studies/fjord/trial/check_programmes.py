@@ -19,6 +19,10 @@ NAMES = {
     "evening": "evening",
     "last": "last",
     "passage": "passage",
+    "openings": "openings",
+    "seasons": "seasons",
+    "figures": "figures",
+    "encounters": "encounters",
 }
 
 

@@ -18,13 +18,15 @@ from openings import (
     GALLERY,
     QUIET,
     RIDGE,
+    SCENES,
+    SEASONAL,
     WATER,
     WEATHER,
     Opening,
     camera_view,
 )
 from render_openings import write_scene
-from scene import FLIGHT_MIX, SHORE_MIX, Framing, Scene, capture_text
+from scene import FLIGHT_MIX, SHORE_MIX, Framing, Scene, capture_text, capture_time
 
 MIXES = {
     "Flight": FLIGHT_MIX,
@@ -182,16 +184,49 @@ def ten_flights():
         yield Film(camera.title(), tuple(cuts), 12)
 
 
+# These are the three ordinary visits in Studio's guide which do not
+# fall in Long evening. The native schedule supplies the guide's marks.
+ENCOUNTERS = tuple(
+    replace(
+        VIEWS[name],
+        second=capture_time(mark),
+        scene=replace(EVENING, custom_time=clock, mark=mark),
+    )
+    for name, clock, mark in (
+        ("eclipse", 170264, "0:13:17"),
+        ("leviathan", 11430, "0:20:25"),
+        ("awakening", 39020, "0:19:13"),
+    )
+)
+
+
+@dataclass(frozen=True)
+class Gallery:
+    title: str
+    items: tuple[Opening, ...]
+    # None uses Studio's clip around the illustration. Otherwise keep
+    # the first frame, so a scene without a mark can open there.
+    from_launch: int | None = None
+
+
 GALLERIES = {
-    "ridge": ("Above the water", RIDGE),
-    "water": ("Light on the water", WATER),
-    "quiet": ("Before dawn", QUIET),
+    "ridge": Gallery("Above the water", RIDGE),
+    "water": Gallery("Light on the water", WATER),
+    "quiet": Gallery("Before dawn", QUIET),
+    "openings": Gallery(
+        "Openings", tuple(item for item in SCENES if item.scene != EVENING), 60
+    ),
+    "seasons": Gallery("Seasons", SEASONAL, 36),
+    "figures": Gallery("Figures", FIGURES, 40),
+    "encounters": Gallery("Encounters", ENCOUNTERS, 36),
 }
 
 
 def gallery_options(group):
-    for key, (title, _) in GALLERIES.items():
-        help_text = f"{title} · six illustrated flights from Studio"
+    for key, gallery in GALLERIES.items():
+        help_text = (
+            f"{gallery.title} · {len(gallery.items)} illustrated flights from Studio"
+        )
         if key == "quiet":
             help_text += ". Omit the folder for excerpts."
         group.add_argument(
@@ -203,24 +238,33 @@ def gallery_options(group):
         )
 
 
-def gallery_flights(openings, *, excerpts=False):
-    """Match Studio’s twelve-second clips or the middle six seconds of Quiet."""
+def gallery_flights(gallery, *, excerpts=False):
+    """Keep both cameras on the same chapter clock and the original framing."""
+    seconds = gallery.from_launch or 12
     for camera in ("Shore", "Moving"):
         cuts = []
-        for item in openings:
-            view = camera_view(item, camera == "Shore")
-            start, seconds = view.scene.clip_timing(view.second)
-            if seconds != 12:
-                raise ValueError("Expected twelve seconds per illustration")
-            # Both films carry the same chapter titles, but each scene has
-            # its own illustrated mark, file name and camera.
+        for item in gallery.items:
+            locked = camera == "Shore"
+            view = camera_view(item, locked)
+            # The figures and the timed encounters have no second Studio
+            # illustration. Give each one a full view from shore as well.
+            if view.scene.fixed != locked:
+                view = replace(
+                    item, name=f"{item.name}-shore", scene=item.scene.other_camera()
+                )
+            start = 0
+            if gallery.from_launch is None:
+                start, length = view.scene.clip_timing(view.second)
+                if length != seconds:
+                    raise ValueError("Expected twelve seconds per illustration")
             if excerpts:
                 start += 3
-            cuts.append(Cut(replace(view, title=item.title), round(start * FPS)))
+            label = "Across the inlet" if locked and item.name == "last" else None
+            cuts.append(Cut(replace(view, title=item.title), round(start * FPS), label))
         if excerpts:
             yield Film(camera, tuple(cuts), 6, (960, 540))
         else:
-            yield Film(camera, tuple(cuts), 12)
+            yield Film(camera, tuple(cuts), seconds)
 
 
 def after_rain(*, excerpts=False):
@@ -310,10 +354,10 @@ def programme(
     if gallery is not None:
         if gallery not in GALLERIES:
             raise ValueError("Unknown Studio collection")
-        title, items = GALLERIES[gallery]
+        collection = GALLERIES[gallery]
         if excerpts and gallery != "quiet":
-            raise ValueError(f"Choose a recording folder for {title}")
-        return title, gallery_flights(items, excerpts=excerpts)
+            raise ValueError(f"Choose a recording folder for {collection.title}")
+        return collection.title, gallery_flights(collection, excerpts=excerpts)
     if passage:
         return "The Passage", passage_sound(excerpts=excerpts)
     if last:

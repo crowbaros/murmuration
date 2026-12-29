@@ -7,11 +7,13 @@ if not ok or not input.select then return end
 
 local list = utils.parse_json(os.getenv('MURMURATION_PROGRAMMES') or '')
 local name = os.getenv('MURMURATION_PROGRAMME')
-if type(list) ~= 'table' or #list < 2 or #list > 9 or not name then return end
+if type(list) ~= 'table' or #list < 2 or #list > 13 or not name then return end
 local items, current = {}
 for i, film in ipairs(list) do
+    -- Status 90 carries the position from a short film to Long evening.
+    local code = i < 10 and 80 + i or 81 + i
     if type(film) ~= 'table' or type(film.name) ~= 'string' or
-       type(film.title) ~= 'string' or film.code ~= 80 + i then return end
+       type(film.title) ~= 'string' or film.code ~= code then return end
     items[i] = film.title
     if film.name == name then current = i end
 end

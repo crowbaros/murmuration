@@ -24,6 +24,78 @@ from selections import (
 
 
 class SelectionsTest(unittest.TestCase):
+    def test_studio_openings_and_all_nine_figures_have_a_film_at_launch(self):
+        from dataclasses import replace
+
+        from openings import ARTWORK, FIGURES, SCENES, SEASONAL, camera_view
+        from scene import capture_text, capture_time
+
+        from review_scene import locate
+        from selection_kit import GUIDES
+        from selections import EVENING, films_for
+
+        self.assertEqual(len(ARTWORK), 83)
+        for item in ARTWORK:
+            with self.subTest(opening=item.name):
+                name, track, frame = locate(item.scene, GUIDES)
+                if name == "evening":
+                    continue
+                film = list(films_for(name)[1])[track - 1]
+                i, offset = divmod(frame, film.seconds * FPS)
+                cut = film.cuts[i]
+                self.assertEqual(
+                    replace(cut.opening.scene, mark=None),
+                    replace(item.scene, mark=None),
+                )
+                mark = item.scene.mark
+                self.assertEqual(
+                    (cut.first + offset) / FPS, capture_time(mark) if mark else 0
+                )
+        for key, items, seconds in (
+            ("openings", SCENES[:-1], 60),
+            ("seasons", SEASONAL, 36),
+            ("figures", FIGURES, 40),
+        ):
+            shore, moving = films_for(key)[1]
+            for film in (shore, moving):
+                self.assertEqual(film.seconds, seconds)
+                for cut, original in zip(film.cuts, items, strict=True):
+                    view = camera_view(original, film is shore)
+                    scene = view.scene
+                    if scene.fixed != (film is shore):
+                        scene = scene.other_camera()
+                    self.assertEqual(cut.opening.scene, scene)
+                    self.assertEqual(cut.first, 0)
+                    self.assertEqual(cut.picture, round(original.second * FPS))
+                    self.assertTrue(0 <= cut.picture < seconds * FPS)
+            with self.assertRaises(ValueError):
+                programme(gallery=key, excerpts=True)
+
+        for i, (clock, frame) in enumerate(((170264, 407), (11430, 625), (39020, 583))):
+            for fixed, track in ((True, 1), (False, 2)):
+                scene = replace(
+                    EVENING,
+                    custom_time=clock,
+                    fixed=fixed,
+                    mark=capture_text(frame / FPS, frames=True),
+                )
+                self.assertEqual(
+                    locate(scene, GUIDES), ("encounters", track, i * 36 * FPS + frame)
+                )
+        still = next(item.scene for item in FIGURES if item.name == "still")
+        self.assertEqual(
+            locate(replace(still, mark="0:08:03"), GUIDES),
+            ("figures", 2, 4 * 40 * FPS + 243),
+        )
+        # Shots which overlap Ten flights keep their existing destination.
+        self.assertEqual(
+            locate(replace(SCENES[0].scene, mark="0:19:15"), GUIDES), ("ten", 2, 1260)
+        )
+        with self.assertRaises(ValueError):
+            locate(replace(SCENES[4].scene, mark="1:00"), GUIDES)
+        with self.assertRaises(ValueError):
+            locate(SCENES[4].scene, ["ten", "weather", "ridge", "quiet"])
+
     def test_find_the_exact_recorded_view_or_leave_the_scene_to_studio(self):
         from dataclasses import replace
 
@@ -92,7 +164,7 @@ class SelectionsTest(unittest.TestCase):
                                 (key, track, index * length + offset),
                             )
                         checked += 1
-        self.assertEqual(checked, 80 * 3)
+        self.assertEqual(checked, 126 * 3)
 
     def test_saved_frame_uses_the_matching_film_as_the_first_decoder(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -59,6 +59,51 @@ class SelectionKit(unittest.TestCase):
         with patch("bundle.build", stage):
             kit.build(None, None, None, self.output, **names)
 
+    def test_all_thirteen_films_have_a_selection_code_separate_from_uncut(self):
+        import shlex
+
+        from check_programmes import NAMES
+
+        self.output.mkdir()
+        launch = kit.add_viewers(self.output, list(kit.GUIDES)).read_text()
+        assignment = next(
+            s
+            for s in launch.splitlines()
+            if s.startswith("export MURMURATION_PROGRAMMES=")
+        )
+        menu = json.loads(shlex.split(assignment)[1].split("=", 1)[1])
+        self.assertEqual([row["name"] for row in menu], list(kit.GUIDES))
+        self.assertEqual(set(kit.GUIDES), NAMES.keys())
+        self.assertEqual(
+            [row["code"] for row in menu], [*range(81, 90), *range(91, 95)]
+        )
+        for row in menu:
+            self.assertIn(f"{row['code']}) choice={row['name']} ;;", launch)
+            self.assertIn(NAMES[row["name"]], row["title"].lower())
+        self.assertEqual(launch.count("90)"), 1)
+        self.assertNotIn("90) choice=", launch)
+
+    def test_saved_picture_check_uses_the_first_recording_that_contains_the_frame(self):
+        from check_saved import expected
+
+        opening = {"locked": False, "cue": "great", "seed": 8}
+        index = [
+            (opening, "ten", "Moving", 108, 360, 1440),
+            (opening, "figures", "Moving", 0, 1200, 0),
+        ]
+        self.assertEqual(expected(index, opening), ("figures", "Moving", 0))
+        at = dict(opening, mark="0:09:18")
+        self.assertEqual(expected(index, at), ("ten", "Moving", 1620))
+        self.assertEqual(
+            expected(index, dict(opening, mark="0:15:18")), ("figures", "Moving", 468)
+        )
+        with self.assertRaises(AssertionError):
+            expected(index, dict(at, locked=True))
+        with self.assertRaises(AssertionError):
+            expected(index, dict(opening, mark="0:40:00"))
+        with self.assertRaises(AssertionError):
+            expected(index, dict(opening, mark="0:09.033"))
+
     def test_choose_only_known_programmes_and_a_new_folder(self):
         with self.assertRaisesRegex(ValueError, "at least"):
             self.build()
@@ -380,21 +425,27 @@ box.submit(1)
 box.closed()
 assert(paused and code == 81)
 
--- All nine entries can be reached. Reject a larger list.
-for i = 3, 10 do
-    entries[i] = {name='film' .. i, title='Film ' .. i, code=80+i}
+-- Status 90 carries an uncut position. A film choice cannot use it.
+for i = 3, 14 do
+    entries[i] = {name='film' .. i, title='Film ' .. i, code=i < 10 and 80+i or 81+i}
 end
 enabled, choose, code = false, nil, nil
 dofile(arg[1])
 assert(not enabled and not choose)
-entries[10] = nil
+entries[14] = nil
+entries[10].code = 90
+dofile(arg[1])
+assert(not enabled and not choose)
+entries[10].code = 91
 dofile(arg[1])
 assert(enabled and choose)
-choose()
-assert(#box.items == 9)
-box.submit(9)
-box.closed()
-assert(paused and code == 89)
+for _, i in ipairs({9,10,13}) do
+    choose()
+    assert(#box.items == 13)
+    box.submit(i)
+    box.closed()
+    assert(paused and code == entries[i].code and code ~= 90)
+end
 """
         subprocess.run(
             ["lua", "-", kit.HERE / "review_programmes.lua"],

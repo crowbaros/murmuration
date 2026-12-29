@@ -74,6 +74,23 @@ Press P to pause at the wingbeat at 0:08:18. Use C to see and
 hear that moment from the other camera. R goes back to the start.
 Studio receives the scene and time. Choose the sound for a new
 recording separately with Ctrl+M in Record clip.""",
+    "openings": """Openings · 5:00
+Give each view a minute. Watch a turn in Last light or press 2 for
+the Moon in March. Try 3 for Low sun, 4 for June morning or 5 for
+the climb through a squall. These flights have spectacles off.""",
+    "seasons": """Seasons · 3:36
+Start between the winter cliffs. Press 2 to rise above the snow or
+3 for the spring waterfall. P finds the illustrated moment. In 4,
+watch the ledge at dawn. In 5 and 6, compare August and October.""",
+    "figures": """Figures · 6:00
+Nine directed spectacles. Press 1 for The Great Crow, 2 for The
+Eclipse or 3 for The Passage. Follow the feather in 4 and the one
+moving bird in 5. The reflection lifts in 6. Try 7 for the whale,
+8 for the gaze or 9 then C for the Witness on the rock.""",
+    "encounters": """Encounters · 1:48
+Three meetings in ordinary flight. Press 1, 2 or 3 then P to find
+The Eclipse, The Leviathan or The Awakening at the time in Studio’s
+guide. R returns to the opening of that flight.""",
 }
 
 HELP = """The Fjord
@@ -319,6 +336,9 @@ def add_viewers(output, choices):
     if len(choices) > 1:
         copy(HERE, tools, "review_programmes.lua")
         for code, key in enumerate(choices, 81):
+            # 90 is reserved for a handoff to a frame of Long evening.
+            if code >= 90:
+                code += 1
             title = GUIDES[key].splitlines()[0]
             if key in GALLERIES:
                 title = f"{key.title()} · {title.split(' · ')[-1]}"
