@@ -1,4 +1,4 @@
-# Preparing Murmuration v1.0.0 · The Fjord
+# Preparing a Murmuration release · The Fjord
 
 This is a checklist for [the first release](https://github.com/crowbaros/murmuration/issues/37). The [owner’s decision](ROADMAP.md#iii--create) covers the visual baseline. Keep the [measured limits](PERFORMANCE.md#phase-iii-hardware-record) in the release notes, including any untested configurations.
 
@@ -13,7 +13,7 @@ After [the Void packaging work](https://github.com/crowbaros/murmuration/issues/
 | Download | What to verify before tagging |
 | --- | --- |
 | Void screensaver for CrowbarOS Base | [Build against the Base sysroot](studies/fjord/native/README.md#build). Check the loader, libraries and glibc ceiling. [Stage the tested pair](studies/fjord/native/README.md#stage-a-tested-pair), repeat the [archive build](studies/fjord/native/README.md#package-a-void-build) and compare the bytes. Retain the approved nine-file SHA-256 inventory. |
-| Standalone Linux/Wayland Studio | Use [the release bundler](studio/bundle.py) with `--release 1.0.0` and a trusted player and pack record. Compare two builds. From a clean unpacked copy, check launch, Watch, Watch from, F12, scene sharing, still and clip export. Record the target, minimum glibc and [host requirements](studio/README.md). |
+| Standalone Linux/Wayland Studio | Set `VERSION` to the bare release number and use [the release bundler](studio/bundle.py) with `--release "$VERSION"` and a trusted player and pack record. Compare two builds. From a clean unpacked copy, check launch, Watch, Watch from, F12, scene sharing, still and clip export. Record the target, minimum glibc and [host requirements](studio/README.md). |
 
 For each archive, compare the staged `edition.json`, player, pack and lockfile with the independently reviewed build record. Identify the exact source revision of each binary and any differences from `REV`. Inspect the file lists for unexpected files and private build paths. Never substitute checksums from earlier review builds.
 
@@ -44,7 +44,7 @@ python3 -BS -m unittest discover -s studies/fjord/trial -p test_phase_iii.py
     sha256sum --strict -c pair.sha256
   )
   app="verify/studio/${STUDIO%.tar.xz}"
-  test "$(cat "$app/VERSION")" = 1.0.0
+  test "$(cat "$app/VERSION")" = "$VERSION"
   "$app/check"
   (cd "$app/player" && sha256sum --strict -c pair.sha256)
   cp verify/void/THIRD-PARTY.txt Fjord-THIRD-PARTY.txt
@@ -59,9 +59,9 @@ Stop on any discrepancy. Review [asset rights](ASSETS.md), the [MIT licence](LIC
 
 ## Tag and publish future releases
 
-The VERSION release is already published. Do not rerun these tagging steps for it. For a future version, set VERSION to the new release number and continue only after approval to tag and publish.
+The v1.0.0 release is already published. Do not rerun these tagging steps for it. For a future version, set `VERSION` to the bare new release number and `TAG=v${VERSION}`, then continue only after approval to tag and publish.
 
-1. Fetch `origin/main` again and recheck the selected commit. Confirm `VERSION` is unused locally and on the remote. Create the annotated tag with `git tag -a VERSION "$REV" -m "Murmuration VERSION · The Fjord"`. Check `git rev-parse 'VERSION^{commit}'` against `REV`, then push just `refs/tags/VERSION` to `origin`. Never move an existing release tag.
-2. On [GitHub Releases](https://github.com/crowbaros/murmuration/releases), select that tag and title the draft **Murmuration VERSION · The Fjord**. List the targets, host requirements, source revisions and both archive SHA-256 values. Link to the tagged copies of the rights, credits, [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) and [hardware record](PERFORMANCE.md#phase-iii-hardware-record).
+1. Fetch `origin/main` again and recheck the selected commit. Confirm `$TAG` is unused locally and on the remote. Create the annotated tag with `git tag -a "$TAG" "$REV" -m "Murmuration $TAG · The Fjord"`. Check `git rev-parse "$TAG^{commit}"` against `REV`, then push just `refs/tags/$TAG` to `origin`. Never move an existing release tag.
+2. On [GitHub Releases](https://github.com/crowbaros/murmuration/releases), select that tag and title the draft **Murmuration $TAG · The Fjord**. List the targets, host requirements, source revisions and both archive SHA-256 values. Link to the tagged copies of the rights, credits, [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) and [hardware record](PERFORMANCE.md#phase-iii-hardware-record).
 3. Attach `SHA256SUMS` and every file it lists. Download the draft assets into an empty directory, compare the manifest with the approved copy and run `sha256sum --check --strict SHA256SUMS` there. Publish only after verification. Repeat the check on the published downloads.
 4. Hand the versioned Void download URL, archive SHA-256 and verified file inventory to [CrowbarOS Base](ARCHITECTURE.md#desktop-idle-session-v1). Update its pins and test the installed image in a separate CrowbarOS pull request.
