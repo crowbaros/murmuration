@@ -1,6 +1,5 @@
-use crate::pack::Pack;
-use anyhow::{Result, anyhow, ensure};
-use rquickjs::{CatchResultExt, Context, Function, Runtime, TypedArray};
+use crate::{pack::Pack, script::Script};
+use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -121,7 +120,7 @@ impl Arrival {
 }
 
 pub struct World {
-    context: Context,
+    script: Script,
     cycle: Option<crate::cycle::Cycle>,
     // Keep the optional location out of Shot, bookmarks and diagnostics.
     observer: Option<[f64; 2]>,
@@ -133,27 +132,8 @@ impl World {
     }
 
     pub fn from_tracks(tracks: &[u8]) -> Result<Self> {
-        ensure!(tracks.len() == 246348, "incompatible flight tracks");
-        ensure!(
-            tracks
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .all(|v| f32::from_le_bytes(*v).is_finite()),
-            "invalid flight path"
-        );
-        let rt = Runtime::new()?;
-        rt.set_memory_limit(64 * 1024 * 1024);
-        let ctx = Context::full(&rt)?;
-        ctx.with(|js| -> Result<()> {
-            js.globals()
-                .set("trackBytes", TypedArray::new_copy(js.clone(), tracks)?)?;
-            js.eval::<(), _>(include_str!(concat!(env!("OUT_DIR"), "/flight.js")))
-                .catch(&js)
-                .map_err(|error| anyhow!("loading choreography: {error}"))
-        })?;
         Ok(Self {
-            context: ctx,
+            script: Script::new(tracks)?,
             cycle: None,
             observer: None,
         })
@@ -168,7 +148,7 @@ impl World {
     /// this flight. Different openings may sample one World in any order.
     pub fn for_cycle(&self, cycle: crate::cycle::Cycle) -> Self {
         Self {
-            context: self.context.clone(),
+            script: self.script.clone(),
             observer: self.observer,
             cycle: Some(cycle),
         }
@@ -206,33 +186,11 @@ impl World {
         time: f64,
         weather: Option<crate::weather::WeatherSample>,
     ) -> Result<crate::flock::Wind> {
-        self.context.with(|js| {
-            let wind: Function = js.globals().get("flockWind")?;
-            let values: Vec<f32> = match weather.or_else(|| self.front(time)) {
-                Some(air) => wind.call((time, air.wind, air.heading)),
-                None => wind.call((time,)),
-            }
-            .catch(&js)
-            .map_err(|error| anyhow!("sampling wind: {error}"))?;
-            let [x, y, z, a, b, d, power]: [f32; 7] = values
-                .try_into()
-                .map_err(|_| anyhow!("invalid inlet wind"))?;
-            Ok(crate::flock::Wind {
-                velocity: [x, y, z],
-                front: [a, b, d, power],
-            })
-        })
+        self.script.wind(time, weather.or_else(|| self.front(time)))
     }
 
     pub fn arrival(&self, shot: &Shot) -> Result<Option<Arrival>> {
-        self.context.with(|js| {
-            let compose: Function = js.eval(include_str!("../script/arrival.js"))?;
-            let text: String = compose
-                .call((serde_json::to_string(shot)?,))
-                .catch(&js)
-                .map_err(|error| anyhow!("planning the first crossing: {error}"))?;
-            Ok(serde_json::from_str(&text)?)
-        })
+        self.script.arrival(shot)
     }
 
     /// Read the moments of ordinary flight on the same clock as the scene.
@@ -249,18 +207,8 @@ impl World {
             moment.abs() < 1e10 && (0.0..=1200.0).contains(&seconds) && fps > 0,
             "invalid range for the flight guide"
         );
-        let request = serde_json::json!({
-            "moment": moment, "seconds": seconds, "fps": fps,
-            "locked": locked, "exclude": exclude, "observer": self.observer,
-        });
-        self.context.with(|js| {
-            let choose: Function = js.eval(include_str!("../script/moments.js"))?;
-            let text: String = choose
-                .call((request.to_string(),))
-                .catch(&js)
-                .map_err(|error| anyhow!("reading the flight guide: {error}"))?;
-            Ok(serde_json::from_str(&text)?)
-        })
+        self.script
+            .moments(moment, locked, exclude, self.observer, seconds, fps)
     }
 
     pub fn scene(&self, shot: &Shot) -> Result<Scene> {
@@ -272,39 +220,20 @@ impl World {
         shot: &Shot,
         weather: Option<crate::weather::WeatherSample>,
     ) -> Result<Scene> {
-        #[derive(Serialize)]
-        struct Request<'a> {
-            #[serde(flatten)]
-            shot: &'a Shot,
-            #[serde(skip_serializing_if = "Option::is_none")]
-            weather: Option<crate::weather::WeatherSample>,
-            #[serde(skip_serializing_if = "Option::is_none")]
-            observer: Option<[f64; 2]>,
+        let draw = |weather| {
+            let observer = self.observer.filter(|_| shot.cue.is_none());
+            self.script.sample(shot, weather, observer)
+        };
+        let scene = draw(weather.or_else(|| self.front(shot.time)))?;
+        // The score owns the Stillness curve. Only while that curve
+        // bends time do we need to resample the sky on the bank's clock.
+        if scene.air_time != shot.time
+            && weather.is_none()
+            && let Some(air) = self.front(scene.air_time)
+        {
+            return draw(Some(air));
         }
-        self.context.with(|js| {
-            let sample: Function = js.globals().get("sample")?;
-            let draw = |weather| -> Result<Scene> {
-                let text: String = sample
-                    .call((serde_json::to_string(&Request {
-                        shot,
-                        weather,
-                        observer: self.observer.filter(|_| shot.cue.is_none()),
-                    })?,))
-                    .catch(&js)
-                    .map_err(|error| anyhow!("sampling flight: {error}"))?;
-                Ok(serde_json::from_str(&text)?)
-            };
-            let scene = draw(weather.or_else(|| self.front(shot.time)))?;
-            // The score owns the Stillness curve. Only while that curve
-            // bends time do we need to resample the sky on the bank's clock.
-            if scene.air_time != shot.time
-                && weather.is_none()
-                && let Some(air) = self.front(scene.air_time)
-            {
-                return draw(Some(air));
-            }
-            Ok(scene)
-        })
+        Ok(scene)
     }
 }
 
@@ -327,13 +256,7 @@ impl Schedule {
 
 impl World {
     pub fn schedule(&self) -> Result<Schedule> {
-        self.context.with(|js| {
-            let text: String = js
-                .eval("schedule()")
-                .catch(&js)
-                .map_err(|error| anyhow!("reading cues: {error}"))?;
-            Ok(serde_json::from_str(&text)?)
-        })
+        self.script.schedule()
     }
 }
 

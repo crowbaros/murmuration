@@ -1,8 +1,8 @@
---- a/engine/src/world.rs
-+++ b/engine/src/world.rs
-@@ -50,6 +50,10 @@
-         rt.set_memory_limit(64 * 1024 * 1024);
-         let ctx = Context::full(&rt)?;
+--- a/engine/src/script.rs
++++ b/engine/src/script.rs
+@@ -41,6 +41,10 @@
+ 
+     fn load(ctx: Context, tracks: &[u8]) -> Result<Self> {
          ctx.with(|js| -> Result<()> {
 +            let layers = std::env::var("FJORD_BANKS").unwrap_or_else(|_| "1".into());
 +            let layers = layers.parse::<u32>()?;

@@ -180,6 +180,7 @@ impl Synth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::{Shot, World};
     use serde_json::json;
 
     fn inlet() -> Scene {
@@ -197,29 +198,32 @@ mod tests {
     #[test]
     fn the_passage_moves_from_open_water_to_a_close_stroke() {
         // The escort is procedural, so these two shots need no exported tracks.
-        let rt = rquickjs::Runtime::new().unwrap();
-        let context = rquickjs::Context::full(&rt).unwrap();
-        context.with(|js| {
-            js.eval::<(), _>("const trackBytes = new Uint8Array()")
-                .unwrap();
-            js.eval::<(), _>(include_str!(concat!(env!("OUT_DIR"), "/flight.js")))
-                .unwrap();
-            let sample: rquickjs::Function = js.globals().get("sample").unwrap();
-            let listen = |time| {
-                let shot = json!({
-                    "width": 1920, "height": 1080, "limit": 8192,
-                    "cue": "passage", "moment": 691, "seed": 9801, "time": time
-                });
-                let frame: String = sample.call((shot.to_string(),)).unwrap();
-                Mix::from_scene(&serde_json::from_str(&frame).unwrap())
+        let world = World::from_tracks(&vec![0; 246348]).unwrap();
+        let listen = |time| {
+            let shot = Shot {
+                width: 1920,
+                height: 1080,
+                limit: 8192,
+                cue: Some("passage".into()),
+                moment: 691.,
+                seed: 9801,
+                time,
+                locked: false,
+                natural: false,
+                exclude: vec![],
+                reduced: false,
+                dim: false,
+                wall: None,
+                portrait_area: None,
             };
-            let before = listen(691.);
-            let during = listen(699.6);
-            assert_ne!(before.water, during.water);
-            assert_ne!(before.wind, during.wind);
-            assert_eq!(before.wing, [0.; 2]);
-            assert!(during.wing.iter().any(|&level| level > 0.04));
-        });
+            Mix::from_scene(&world.scene(&shot).unwrap())
+        };
+        let before = listen(691.);
+        let during = listen(699.6);
+        assert_ne!(before.water, during.water);
+        assert_ne!(before.wind, during.wind);
+        assert_eq!(before.wing, [0.; 2]);
+        assert!(during.wing.iter().any(|&level| level > 0.04));
     }
 
     #[test]

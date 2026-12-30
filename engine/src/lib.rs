@@ -9,6 +9,7 @@ pub mod mesh;
 pub mod outputs;
 pub mod pack;
 pub mod presentation;
+mod script;
 mod wayland;
 pub mod weather;
 pub mod world;
