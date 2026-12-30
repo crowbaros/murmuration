@@ -6,9 +6,9 @@ __pycache__/
 /proofs/
 /renders/
 /review/
-/inputs/*
-!/inputs/files.json
-!/inputs/lunar.json
+/inputs/
+/native/target/
+/native/target-void/
 /*.blend*
 /*.mp4
 /*.html

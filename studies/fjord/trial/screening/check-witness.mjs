@@ -4,7 +4,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 
-const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
+const { transport } = await import(pathToFileURL(path.resolve('../../../worlds/fjord/source/river/transport.mjs')))
 const folder = process.argv[2]
 const names = {
   witness: 'The Witness',

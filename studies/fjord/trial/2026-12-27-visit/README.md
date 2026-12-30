@@ -40,7 +40,7 @@ Offline, the renderer redrew each side at each of those two instants. Across all
 
 ## Repeat
 
-The player sources match `7c6d68e871e72b6a22482c52daab8f86f88b810b`. The [review build](../../native/README.md#waterfall-review-builds) used Rust 1.99.1 for x86_64-unknown-linux-gnu and locked dependencies. The measurements identify the following files by SHA-256.
+The player sources match `7c6d68e871e72b6a22482c52daab8f86f88b810b`. The [review build](../../../../engine/README.md#waterfall-review-builds) used Rust 1.99.1 for x86_64-unknown-linux-gnu and locked dependencies. The measurements identify the following files by SHA-256.
 
 - Player `1988e27d8c9bb39164b6b0507f869ed32da6f2ca9b1b5c94685d2f3b21a5f63e`
 - Pack `7599397113be1b607d7bc65ad6c6a8a8d1b264339f8786ba1550249b9cecde9a`

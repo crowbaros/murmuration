@@ -1,7 +1,12 @@
 use std::process::Command;
 
 fn main() {
-    for input in ["../source/river", "compile.py", "frame.js", "survey.glsl"] {
+    for input in [
+        "../worlds/fjord/source/river",
+        "compile.py",
+        "script/frame.js",
+        "survey.glsl",
+    ] {
         println!("cargo:rerun-if-changed={input}");
     }
     let result = Command::new("python3")

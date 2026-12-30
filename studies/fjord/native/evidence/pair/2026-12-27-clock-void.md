@@ -22,7 +22,7 @@ The [long capture check](../../../../../studio/check_capture.py) also ran at 640
 
 Both players ran on the build host with a GeForce RTX 4090, Vulkan driver 620.85.02 and private Sway 1.12 outputs in SDR. Each passed the [two-screen checks](2026-12-27-seasons-void.md#pictures-and-playback) and reproduced all 21 gallery scene files, full-size PNGs and [published illustrations](../../../../../studio/scenes/SHA256SUMS).
 
-The [power check](../../tests/power.py) simulated mains and battery changes in a private filesystem. The two outputs followed 60 → 30 → 60 fps caps with the same 2,048 steering birds. Manual limits held. Pause and simulated display sleep stopped supply reads. Escape ended the visit even with a read blocked.
+The [power check](../../../../../engine/tests/power.py) simulated mains and battery changes in a private filesystem. The two outputs followed 60 → 30 → 60 fps caps with the same 2,048 steering birds. Manual limits held. Pause and simulated display sleep stopped supply reads. Escape ended the visit even with a read blocked.
 
 The moved Studio passed the [private GTK checks](../../../../../studio/check_wayland.py) with the standalone player. All eight stills saved with **Ctrl+S** at launch and 19.5 seconds matched continuous flight with both cameras, with steering on and off. On a 320 × 360 output we opened June dawn from a file and started the idle preview. Mouse movement dismissed the first visit. With movement ignored, Studio returned about 15.15 seconds after the player appeared. A click ended a third visit. **F12** returned a picture during ordinary flight. The directed opening left no weather checkpoint.
 
@@ -30,7 +30,7 @@ The captures are offline renders. These checks leave physical display sleep, sca
 
 ## Repeat
 
-Use the [staging instructions](../../README.md#stage-a-tested-pair), [Void build settings](2026-12-27-highlights-void.md#repeat-the-build) and [gallery comparison](2026-12-27-seasons-void.md#repeat-the-comparison) with the revisions and records above. Run the [Studio checks](../../../../../studio/README.md#checks), including `--long-evening`. [Bundle Studio](../../../../../studio/README.md#make-a-local-review-copy) under the name `Murmuration-Studio-Fjord`. From its parent directory use
+Use the [staging instructions](../../../../../engine/README.md#stage-a-tested-pair), [Void build settings](2026-12-27-highlights-void.md#repeat-the-build) and [gallery comparison](2026-12-27-seasons-void.md#repeat-the-comparison) with the revisions and records above. Run the [Studio checks](../../../../../studio/README.md#checks), including `--long-evening`. [Bundle Studio](../../../../../studio/README.md#make-a-local-review-copy) under the name `Murmuration-Studio-Fjord`. From its parent directory use
 
 ```sh
 tar --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \

@@ -53,4 +53,4 @@ python3 scan.py "$KIT/water/Moving.mp4" > "$RUN/water.csv"
 python3 patches.py "$PLAYER" "$PACK" "$RUN/patches"
 ```
 
-The [moving-camera regression check](../../source/river/water_check.py) tests the reflection before encoding. The [low-turn check](../2026-12-28-ridge/README.md#where-the-black-line-came-from) follows the birds themselves. Keep the exact build with its scenes when comparing a new recording.
+The [moving-camera regression check](../../../../worlds/fjord/source/river/water_check.py) tests the reflection before encoding. The [low-turn check](../2026-12-28-ridge/README.md#where-the-black-line-came-from) follows the birds themselves. Keep the exact build with its scenes when comparing a new recording.

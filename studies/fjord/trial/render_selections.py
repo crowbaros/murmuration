@@ -21,7 +21,7 @@ def record(native, cut, seconds, movie, folder):
     still = folder / "pictures" / f"{name}.png"
     size = f"{SIZE[0]}x{SIZE[1]}"
     print(cut.times(), flush=True)
-    # Keep the same range conversion and encoder settings as native/src/movie.rs.
+    # Keep the same range conversion and encoder settings as engine/src/movie.rs.
     convert = (
         "scale=in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p,"
         "setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"

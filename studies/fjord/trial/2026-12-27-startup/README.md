@@ -22,10 +22,10 @@ For the 16 launches per build that reached both panels, median time to first sub
 
 ## Repeat
 
-Run the [probe](../../native/tests/startup.py) on Linux with Python 3.10+, Sway and swaymsg. Give it two [release players](../../native/README.md#build) and one identical pack. Each process gets a fresh private state directory. The players alternate order across rounds for each kind of stop. Odd rounds close the writer. Even rounds send `?` with the pipe still open. The player uses its ordinary idle clock, so birds and weather can differ across launches.
+Run the [probe](../../../../engine/tests/startup.py) on Linux with Python 3.10+, Sway and swaymsg. Give it two [release players](../../../../engine/README.md#build) and one identical pack. Each process gets a fresh private state directory. The players alternate order across rounds for each kind of stop. Odd rounds close the writer. Even rounds send `?` with the pipe still open. The player uses its ordinary idle clock, so birds and weather can differ across launches.
 
 ```sh
-python3 -Bu ../../native/tests/startup.py "$PACK" "$EARLIER" "$NEW" --rounds 8 > visits.csv
+python3 -Bu ../../../../engine/tests/startup.py "$PACK" "$EARLIER" "$NEW" --rounds 8 > visits.csv
 ```
 
 The probe runs in one private Sway session. It starts timing at the desktop start line, after the greeting. `before_ms` gives the time to the request. Numbered triggers are delays after the player reports pack decoding, so the two builds may be doing different work at the same trigger. Read `graphics_ms`, `first_ms`, `submissions` and `checkpoint` to see how far each got. A faster system may already have a picture. Empty timing fields mean the player never reported completion of that stage. `exit_ms` uses a Linux process descriptor. The CPU and peak resident memory columns come from wait4 over the child's entire lifetime. The player's own elapsed times start when it accepts the line.

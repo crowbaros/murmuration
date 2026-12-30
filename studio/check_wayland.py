@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "studies/fjord/native/tests"))
+sys.path.insert(0, str(HERE.parent / "engine/tests"))
 from audio import SINK
 from wayland import keyboard_desktop
 

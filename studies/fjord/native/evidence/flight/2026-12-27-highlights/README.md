@@ -19,7 +19,7 @@ The [comparison](../../../../trial/check_highlights.py) recorded 16 flights twic
 
 With the limit at 61%, the brightest channel reached 155. All 116,121,600 pixels matched the reference curve. The 80,527,911 pixels whose brightest channel was 93 or below retained all their input values. At two seconds in Low sun the limit kept 282,319 such pixels unchanged. Dim light alone changed all 282,319. The [table](samples.csv) gives each peak and the SHA-256 of each sequence of seven RGBA frames.
 
-The [Vulkan readback test](../../../tests/highlights.rs) presented a 256 × 256 colour ramp to RGBA and BGRA targets with and without sRGB conversion at 1, 20, 43, 61, 80, 99 and 100%. All 28 results matched the capture table with zero channel error on this driver. A real panel and compositor can apply further transforms.
+The [Vulkan readback test](../../../../../../engine/tests/highlights.rs) presented a 256 × 256 colour ramp to RGBA and BGRA targets with and without sRGB conversion at 1, 20, 43, 61, 80, 99 and 100%. All 28 results matched the capture table with zero channel error on this driver. A real panel and compositor can apply further transforms.
 
 ### Encoded video
 
@@ -77,4 +77,4 @@ done
 
 ## Credits
 
-*The Fjord — Sunlight in the trees*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [Fjord credits](../../../README.md#credits), [landscape and lunar sources](../../../../FLIGHT.md#credits) and [sky model](../../../README.md#how-the-sky-is-calculated) apply. OpenAI GPT-6.3-astra in Codex directed Low sun from the original assets, applied the SDR curve and compared the renders with NumPy 2.5.5. The player wrote the PNGs. FFmpeg 9.1 encoded the silent BT.709 films and made half-size review copies. [Checksums](SHA256SUMS) cover the pictures, films, scenes and table.
+*The Fjord — Sunlight in the trees*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [Fjord credits](../../../../../../engine/README.md#credits), [landscape and lunar sources](../../../../FLIGHT.md#credits) and [sky model](../../../../../../engine/README.md#how-the-sky-is-calculated) apply. OpenAI GPT-6.3-astra in Codex directed Low sun from the original assets, applied the SDR curve and compared the renders with NumPy 2.5.5. The player wrote the PNGs. FFmpeg 9.1 encoded the silent BT.709 films and made half-size review copies. [Checksums](SHA256SUMS) cover the pictures, films, scenes and table.

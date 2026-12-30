@@ -7,7 +7,7 @@ Start with [The split](split.mp4). At 00:03, look for one bird skimming the wate
 | 2,048 | [The split](split.mp4) | [From shore](split-shore.mp4) | At 00:03 follow the low bird. At 00:15 watch the flock against the darker mountain on the right. |
 | 8,192 | [Headland](turn.mp4) | [From shore](shore.mp4) | At 00:07.5 a thin stream turns west above the crest. The flock folds back across the centre of the picture. |
 
-These are silent offline Vulkan recordings with spectacles off. The [native player](../../../README.md#a-steering-flock) drew two adjacent 3840 × 2160 views of one sky. Each review copy shows the entire panorama at 1536 × 432. The split covers 00:12–00:30 after launch and Headland covers 00:25–00:38. Both start later than the [single-screen excerpts](../2026-12-19-return/README.md).
+These are silent offline Vulkan recordings with spectacles off. The [native player](../../../../../../engine/README.md#a-steering-flock) drew two adjacent 3840 × 2160 views of one sky. Each review copy shows the entire panorama at 1536 × 432. The split covers 00:12–00:30 after launch and Headland covers 00:25–00:38. Both start later than the [single-screen excerpts](../2026-12-19-return/README.md).
 
 The moving view of The split keeps the trees against the left edge and leaves room for a second flock over the far slope. Headland puts the densest part of the turn directly across the join. A physical bezel could obscure part of the crest.
 
@@ -51,7 +51,7 @@ The survey measures framing before occlusion. It cannot tell how clearly birds s
 
 ## Repeat the comparison
 
-Set `PLAYER` and `PACK` to the [native build and pack](../../../README.md#build). Follow [the panel instructions](../../../../trial/README.md#follow-a-turn-across-displays) with `--motion` to write the CSV. Frame 0 is the launch. The `in_film` column selects 28 seconds each for Headland and The split, and 72 seconds for The Great Crow.
+Set `PLAYER` and `PACK` to the [native build and pack](../../../../../../engine/README.md#build). Follow [the panel instructions](../../../../trial/README.md#follow-a-turn-across-displays) with `--motion` to write the CSV. Frame 0 is the launch. The `in_film` column selects 28 seconds each for Headland and The split, and 72 seconds for The Great Crow.
 
 To record the four excerpts, run these commands in an empty directory. Keep the 3840 × 1080 masters outside Git. The flock starts steering 120 frames before The split and 390 before Headland.
 
@@ -117,6 +117,6 @@ PY
 
 ## Credits
 
-*The Fjord · The turn across two screens*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../README.md#credits), [landscape inputs](../../../../inputs/files.json) and [lunar sources](../../../../inputs/lunar.json). The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to stage the existing flight across two views and compare the edges. Antigravity Gemini Neon High reviewed the compositions. No new artwork inputs were used.
+*The Fjord · The turn across two screens*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../../../engine/README.md#credits), [landscape inputs](../../../../../../worlds/fjord/inputs/files.json) and [lunar sources](../../../../../../worlds/fjord/inputs/lunar.json). The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to stage the existing flight across two views and compare the edges. Antigravity Gemini Neon High reviewed the compositions. No new artwork inputs were used.
 
 The player and pack match [the moonlit turn](../2026-12-20/README.md#credits). The comparison used revision `da1c5d6c2716288c962677b9e3db1c9d9fc290dc`. [Checksums](SHA256SUMS) cover the films and both tables.

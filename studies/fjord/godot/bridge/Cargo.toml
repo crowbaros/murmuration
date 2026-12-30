@@ -10,7 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 anyhow = "1"
-fjord = { path = "../../native" }
+fjord = { path = "../../../../engine" }
 godot = { version = "0.5.6", default-features = false, features = ["api-4-7"] }
 raw-window-handle = "0.6"
 serde_json = "1"

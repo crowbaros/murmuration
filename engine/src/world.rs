@@ -226,7 +226,7 @@ impl World {
 
     pub fn arrival(&self, shot: &Shot) -> Result<Option<Arrival>> {
         self.context.with(|js| {
-            let compose: Function = js.eval(include_str!("../arrival.js"))?;
+            let compose: Function = js.eval(include_str!("../script/arrival.js"))?;
             let text: String = compose
                 .call((serde_json::to_string(shot)?,))
                 .catch(&js)
@@ -254,7 +254,7 @@ impl World {
             "locked": locked, "exclude": exclude, "observer": self.observer,
         });
         self.context.with(|js| {
-            let choose: Function = js.eval(include_str!("../moments.js"))?;
+            let choose: Function = js.eval(include_str!("../script/moments.js"))?;
             let text: String = choose
                 .call((request.to_string(),))
                 .catch(&js)

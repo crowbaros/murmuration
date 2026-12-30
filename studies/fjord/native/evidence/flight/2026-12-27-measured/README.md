@@ -19,14 +19,14 @@ Frame numbers start at zero in each clip. Divide by 30 for seconds. The table fo
 
 ## Check the join
 
-The [native player](../../../README.md#measure-a-flat-panorama) at revision `ed7c231732be02eb65660c4686fbd497df47109c` ran on a GeForce RTX 4090 with Vulkan in SDR. Both films use Last light, Clearing, 2,048 steering birds, seed 9801 and no spectacles. The fixed view uses 150% zoom, Across 40 and Down 62. Motion starts 18 seconds before the cut. Each film shows seconds 18 through 34, ending just before 34.
+The [native player](../../../../../../engine/README.md#measure-a-flat-panorama) at revision `ed7c231732be02eb65660c4686fbd497df47109c` ran on a GeForce RTX 4090 with Vulkan in SDR. Both films use Last light, Clearing, 2,048 steering birds, seed 9801 and no spectacles. The fixed view uses 150% zoom, Across 40 and Down 62. Motion starts 18 seconds before the cut. Each film shows seconds 18 through 34, ending just before 34.
 
 - For each camera, all twelve sampled steering birds kept the same projected centres and individual tags through all 480 pictures as in a continuous 36-second flight.
 - We compared a pair of independently drawn crops against a whole 2100 × 960 film before encoding. The grid has three pixels per millimetre. All pixels outside the two areas were black in every cropped picture. Each camera supplied 836,352,000 lit pixels for comparison.
 - In the moving view, 99 lit pixels differed on one pass and 1,594 on a second pass. All but one differed by a single level in at least one channel. The largest difference was four levels. On shore, 204 pixels differed on both passes. Of those, 200 differed by one level at most and the largest difference was six. These are 8-bit RGB values. The check reports differences so another driver or run can be compared.
 - The full films and 1400 × 640 review copies each decoded to 480 distinct pictures of silent H.264 at 30 fps, limited-range BT.709. The smaller encodes lose detail in the distant flock.
 
-The [separate virtual Wayland check](../../../tests/screens.py) compared a paused 1920 × 1080 screen and a rotated 900 × 1440 screen with the explicit crops at their own buffer sizes. It also tested rotation and reconnect. The [snapshot check](../../../tests/snapshots.py) covered the lower-density screen. These checks leave physical size, scanout timing and a real join across two bezels for hardware review. See the [mixed-refresh trials](../../../../trial/2026-12-27-join/README.md) for live timing on virtual screens.
+The [separate virtual Wayland check](../../../../../../engine/tests/screens.py) compared a paused 1920 × 1080 screen and a rotated 900 × 1440 screen with the explicit crops at their own buffer sizes. It also tested rotation and reconnect. The [snapshot check](../../../../../../engine/tests/snapshots.py) covered the lower-density screen. These checks leave physical size, scanout timing and a real join across two bezels for hardware review. See the [mixed-refresh trials](../../../../trial/2026-12-27-join/README.md) for live timing on virtual screens.
 
 ## Repeat
 
@@ -57,4 +57,4 @@ done
 
 ## Credits
 
-*The Fjord — Across the gap*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [native credits](../../../README.md#credits) and [Fjord sources and notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex directed the existing Last light opening, framed the fixed camera and chose the cut and two panel rectangles. The native renderer drew both flights. FFmpeg 9.1 with libx264 encoded the films and reduced the review copies with Lanczos filtering. The [checksums](SHA256SUMS) cover both clips, the track and the verification script. The full-size films stay outside Git.
+*The Fjord — Across the gap*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [native credits](../../../../../../engine/README.md#credits) and [Fjord sources and notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex directed the existing Last light opening, framed the fixed camera and chose the cut and two panel rectangles. The native renderer drew both flights. FFmpeg 9.1 with libx264 encoded the films and reduced the review copies with Lanczos filtering. The [checksums](SHA256SUMS) cover both clips, the track and the verification script. The full-size films stay outside Git.

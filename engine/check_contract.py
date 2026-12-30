@@ -16,7 +16,7 @@ import stage
 def check_guide(guide, info, manifest):
     marker = "## Player option index"
     if marker not in guide:
-        raise ValueError("Add the Player option index to native/README.md")
+        raise ValueError("Add the Player option index to engine/README.md")
     section = guide.split(marker, 1)[1].split("\n## ", 1)[0]
     option_row = re.search(r"^\| *Player CLI *\|([^|]+)\|", section, re.MULTILINE)
     if not option_row:
@@ -36,7 +36,7 @@ def check_guide(guide, info, manifest):
         documented = set(re.findall(r"`(\w+)`", rows.get(label, "")))
         if documented != obj.keys():
             raise ValueError(
-                f"Update {label} in native/README.md: "
+                f"Update {label} in engine/README.md: "
                 f"undocumented {sorted(obj.keys() - documented)}, "
                 f"obsolete {sorted(documented - obj.keys())}"
             )
@@ -93,7 +93,7 @@ def check_bundle(player, tracks, root):
     record_path.write_text(json.dumps(record))
 
     bundle = root / "bundle"
-    bundler = stage.HERE.parents[2] / "studio/bundle.py"
+    bundler = stage.HERE.parent / "studio/bundle.py"
     subprocess.run(
         [sys.executable, "-BS", bundler, record_path, player, pack, bundle], check=True
     )

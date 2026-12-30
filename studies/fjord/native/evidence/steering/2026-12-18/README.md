@@ -4,7 +4,7 @@ This CPU trial measures one sixtieth of a second of simulated flight. It include
 
 ## Cost per tick
 
-I ran the [release example](../../../examples/steering.rs) three times per count on a 16-core Ryzen 9 5950X with 32 logical CPUs, Linux and Rust 1.99.1. The desktop was active, with other work including compilation during the last pass. Each run used seed 9801 and varying horizontal wind. It warmed for 60 ticks and timed the next 1,800. The first shore turn falls in that interval. At 2,048 and 100,000 birds the third run, during compilation, set the highest p95, p99 and maximum.
+I ran the [release example](../../../../../../engine/examples/steering.rs) three times per count on a 16-core Ryzen 9 5950X with 32 logical CPUs, Linux and Rust 1.99.1. The desktop was active, with other work including compilation during the last pass. Each run used seed 9801 and varying horizontal wind. It warmed for 60 ticks and timed the next 1,800. The first shore turn falls in that interval. At 2,048 and 100,000 birds the third run, during compilation, set the highest p95, p99 and maximum.
 
 The timing columns are milliseconds. The [summaries](ticks.csv) include the maximum observed process high-water mark in KiB, sampled from Linux `VmHWM` every 100 ms. The [raw durations](durations.csv) are in nanoseconds, one row per timed tick. Each column names a population and run number, such as `2048_2`. Percentiles use the nearest rank.
 
@@ -39,7 +39,7 @@ With a [16-bird rotating window](coverage16.csv), 135,351 of 2,360,644 observati
 
 ## Repeat
 
-From the [native crate](../../../README.md), choose a fresh output directory. The [Linux sampler](../../../examples/steering.py) runs three sweeps, reads process memory and joins the raw tick files by population and run number. The clearance probe runs separately in the test harness so its uncapped search stays outside the timed loop.
+From the [native crate](../../../../../../engine/README.md), choose a fresh output directory. The [Linux sampler](../../../../../../engine/examples/steering.py) runs three sweeps, reads process memory and joins the raw tick files by population and run number. The clearance probe runs separately in the test harness so its uncapped search stays outside the timed loop.
 
 ```sh
 cargo build --locked --release --example steering

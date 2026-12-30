@@ -1,6 +1,6 @@
 # The Fjord · Engine trial
 
-Compare the [native player](../native/README.md), [Godot](../godot/README.md) and [Unreal Engine 5.9](../unreal/README.md) with one pack, camera, world clock and draw list. The [Cycles film](../README.md) is a separate visual reference with its own light and flock simulation. See the [test plan](../../../PERFORMANCE.md) and [Phase II review criteria](../../../ROADMAP.md#ii--prove).
+Compare the [native player](../../../engine/README.md), [Godot](../godot/README.md) and [Unreal Engine 5.9](../unreal/README.md) with one pack, camera, world clock and draw list. The [Cycles film](../README.md) is a separate visual reference with its own light and flock simulation. See the [test plan](../../../PERFORMANCE.md) and [Phase II review criteria](../../../ROADMAP.md#ii--prove).
 
 See the [15 December 2026 comparison](2026-12-15/README.md) for measured frame intervals, power, memory, flock density, moving joins and the limits of the virtual displays. The [passing crows](2026-12-15/README.md#the-passing-crows) use a separate revision of the art.
 
@@ -30,15 +30,15 @@ The [Waterfall trials](2026-12-21-waterfall/README.md) follow the flock through 
 
 ## Check the calendar sky
 
-Run `python3 check_calendar.py` here with Node.js and PyEphem 4.2.1 (the Python package `ephem`). The [comparison](check_calendar.py) runs the same [JavaScript](../source/river/calendar.mjs) used by the native player. It generates 2,500 dates and sites with a fixed seed and checks another 48 cases including polar observers, leap day and solar transits. It disables refraction, reconstructs the visible fraction of the Moon from two topocentric directions and integrates the area of overlap of the discs independently. It reports median and maximum errors. No location service, sky catalogue or astronomy library is required for playback.
+Run `python3 check_calendar.py` here with Node.js and PyEphem 4.2.1 (the Python package `ephem`). The [comparison](check_calendar.py) runs the same [JavaScript](../../../worlds/fjord/source/river/calendar.mjs) used by the native player. It generates 2,500 dates and sites with a fixed seed and checks another 48 cases including polar observers, leap day and solar transits. It disables refraction, reconstructs the visible fraction of the Moon from two topocentric directions and integrates the area of overlap of the discs independently. It reports median and maximum errors. No location service, sky catalogue or astronomy library is required for playback.
 
-Run `node --test ../source/river/calendar.test.mjs` for [geometry and framing checks](../source/river/calendar.test.mjs) without PyEphem. These include a daytime Moon, polar light, a source behind the observer, separate panel crops and the change from a directed Eclipse to an ordinary calendar flight.
+Run `node --test ../../../worlds/fjord/source/river/calendar.test.mjs` for [geometry and framing checks](../../../worlds/fjord/source/river/calendar.test.mjs) without PyEphem. These include a daytime Moon, polar light, a source behind the observer, separate panel crops and the change from a directed Eclipse to an ordinary calendar flight.
 
 ## Prepare
 
 For a visual comparison, [build an offline screening](screening/README.md) with the original Cycles take, the Vulkan players, moving and fixed views and a handoff to continuous flight.
 
-Build the players from the same source revision. Use Python 3.11 or later with the [flight study dependencies](../source/river/requirements.txt). The graphics checks use Vulkan, the EGL reference uses Node and OpenGL, and the window checks use Sway, swaymsg and wtype. The harness starts its own headless compositor. It never changes the host display configuration.
+Build the players from the same source revision. Use Python 3.11 or later with the [flight study dependencies](../../../worlds/fjord/source/river/requirements.txt). The graphics checks use Vulkan, the EGL reference uses Node and OpenGL, and the window checks use Sway, swaymsg and wtype. The harness starts its own headless compositor. It never changes the host display configuration.
 
 Run here with `PLAYER`, `PACK` and `GODOT` set to absolute paths to the native executable, scene pack and Godot executable, `SCENE` to the [flight working copy](../FLIGHT.md#build) with current sources and bakes, and `RUN` to a new output directory outside Git. Leave the display, power settings and other GPU load unchanged during a comparison. Run one command at a time.
 
@@ -50,11 +50,11 @@ mkdir -p "$RUN"
 python3 compare.py "$RUN/images" --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME" --scene "$SCENE"
 python3 walls.py "$RUN/walls" --binary "$PLAYER" --pack "$PACK"
 python3 crossing.py "$PLAYER" "$PACK" "$SCENE" "$RUN/crossing"
-python3 ../native/tests/paths.py "$PLAYER" "$PACK" "$RUN/paths"
-python3 ../native/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
+python3 ../../../engine/tests/paths.py "$PLAYER" "$PACK" "$RUN/paths"
+python3 ../../../engine/tests/wayland.py "$PLAYER" "$PACK" "$RUN/desktop"
 ```
 
-- `compare.py` captures nineteen 1080p views, including both [close lenses](../native/README.md#follow-the-light-in-the-eyes). Check the native image against EGL, then compare the whole frame and an unequal two-panel split with Godot and Unreal. The two visits on the ordinary clock keep the portrait within a 1103 × 900 rectangle on the right of the join. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12. Each player also compares its own split with its whole view using the limits from `walls.py`. Use `--check-only` with the image directory to repeat those checks on existing pictures.
+- `compare.py` captures nineteen 1080p views, including both [close lenses](../../../engine/README.md#follow-the-light-in-the-eyes). Check the native image against EGL, then compare the whole frame and an unequal two-panel split with Godot and Unreal. The two visits on the ordinary clock keep the portrait within a 1103 × 900 rectangle on the right of the join. The engine comparison requires mean absolute RGB error under 0.6 on an eight-bit scale and fewer than 1% of pixels with any channel off by more than 12. Each player also compares its own split with its whole view using the limits from `walls.py`. Use `--check-only` with the image directory to repeat those checks on existing pictures.
 - `walls.py` compares the native whole frame with separately rendered views. It checks black gaps, then measures the largest channel error per pixel across the covered area and along the eight pixels inside each join. Both regions must have fewer than 0.1% of pixels above five, with mean edge error under 0.25. Use `--check-only` with the image directory to check again without rendering.
 - `crossing.py` follows the Witness through a dual 4K join at 60 fps with a moving camera and from shore. It projects the centre from the shared flight sampler, then checks 150 rendered frames per camera against the whole canvas. It tests the central 128 columns and the inner 16 separately. Add `--raw` to save a 2560 × 1440 RGBA8 crop at native scale for each camera. Allow 4.5 GB for the two clips.
 - `paths.py` tracks identities and counts centres in view before occlusion. `wayland.py` checks changes to the output set, sleep, pause, input and process failure on virtual outputs. These checks cannot establish physical alignment, monitor power state or lock security.
@@ -161,7 +161,7 @@ See [four evenings and one held picture](2026-12-29-replay/README.md) for a comp
 
 Compare [The Eclipse and The Passage](../native/evidence/flight/2026-12-28-softer/README.md) from shore and in flight. The films show ten seconds of each treatment. The measurements cover twenty seconds and include the scheduled opening by moonlight.
 
-Use [check_soft_light.py](check_soft_light.py) with Python 3.11+, NumPy and a player with [softer light](../native/README.md#soften-light-changes). Give it the player and pack paths. For the comparison, use an earlier player that reads the same pack. Write the tables to an empty review directory.
+Use [check_soft_light.py](check_soft_light.py) with Python 3.11+, NumPy and a player with [softer light](../../../engine/README.md#soften-light-changes). Give it the player and pack paths. For the comparison, use an earlier player that reads the same pack. Write the tables to an empty review directory.
 
 ```sh
 python3 -B check_soft_light.py "$PLAYER" "$PACK" > "$RUN/changes.csv"
@@ -184,7 +184,7 @@ Follow the light on the inlet or climb above the cloud. Each of the [two Studio 
 
 For the included six-second excerpts, run `python3 -BS review_selections.py --quiet` here with ffprobe and mpv with Lua support. Each illustration comes three seconds into its chapter. **C** switches cameras at the same frame. Try **6** and **P** for the flocks in the first light.
 
-Use the [native player and pack](../native/README.md#build), Python 3.11+, FFmpeg with libx264, ffprobe and mpv with Lua. From this directory, make any pair of silent 1920 × 1080 films at 30 fps in a fresh folder outside Git. The shorter [water](2026-12-28-water/README.md) and [cloud comparisons](2026-12-28-ridge/README.md) show the earlier and revised details together. These longer films show the whole picture from the player you choose.
+Use the [native player and pack](../../../engine/README.md#build), Python 3.11+, FFmpeg with libx264, ffprobe and mpv with Lua. From this directory, make any pair of silent 1920 × 1080 films at 30 fps in a fresh folder outside Git. The shorter [water](2026-12-28-water/README.md) and [cloud comparisons](2026-12-28-ridge/README.md) show the earlier and revised details together. These longer films show the whole picture from the player you choose.
 
 ```bash
 python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/Ridge" --ridge
@@ -242,7 +242,7 @@ python3 -BS review_selections.py --light
 
 The picture opens paused on The Passage. Press **C** to watch from shore. **L** changes the light, **E** and **P** switch between The Eclipse and The Passage, and **A** pauses on the moment illustrated in Studio. Press **Space** to play, **R** to return to the start, **I** to see the view and time, **F** for fullscreen or **Q** to quit. Pause before switching to compare the same frame. The light and speed of the films stay as recorded.
 
-For a longer look, the [edit](selections.py) pairs two silent two-minute films. Each starts at dawn and makes ten stops in the fjord. Every shot lasts twelve seconds. The [recorder](render_selections.py) also makes the eight full-length lighting comparisons, twenty seconds each. Both use a [native player and pack](../native/README.md#build), Vulkan and FFmpeg with libx264. Choose a directory outside Git with at least 2 GB free and use a fresh name for each set.
+For a longer look, the [edit](selections.py) pairs two silent two-minute films. Each starts at dawn and makes ten stops in the fjord. Every shot lasts twelve seconds. The [recorder](render_selections.py) also makes the eight full-length lighting comparisons, twenty seconds each. Both use a [native player and pack](../../../engine/README.md#build), Vulkan and FFmpeg with libx264. Choose a directory outside Git with at least 2 GB free and use a fresh name for each set.
 
 ```bash
 python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/ten"
@@ -285,7 +285,7 @@ python3 -BS review_selections.py --weather
 python3 -BS check_selections.py --weather
 ```
 
-For all six visits, use the matching [native player and pack](../native/README.md#return-after-rain), Vulkan and FFmpeg with libx264. Choose a fresh destination outside Git. Each visit lasts 24 seconds in the full films. Run the third command to check both films in mpv without opening a window.
+For all six visits, use the matching [native player and pack](../../../engine/README.md#return-after-rain), Vulkan and FFmpeg with libx264. Choose a fresh destination outside Git. Each visit lasts 24 seconds in the full films. Run the third command to check both films in mpv without opening a window.
 
 ```bash
 python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/After rain" --weather
@@ -301,7 +301,7 @@ With a trusted [Studio launcher](../../../studio/README.md#make-a-local-review-c
 
 Use [long_visit.py](long_visit.py) for four **offline** films of the `evening` and `open` launches. Each lasts twenty minutes with thirteen chapter marks. The same chapter times lead to a spectacle or to the water and birds that take its place. Compare the sky at 00:57, the water at 09:30, the bank at 11:22 and the return to the shore at 13:42. For a full viewing, let each take run without seeking.
 
-Use Python 3.11+, the [native player](../native/README.md#build), Vulkan, FFmpeg with libx264 and ffprobe. Choose a new destination with several GB free for the finished films and a temporary copy of one take. Keep the recordings outside Git.
+Use Python 3.11+, the [native player](../../../engine/README.md#build), Vulkan, FFmpeg with libx264 and ffprobe. Choose a new destination with several GB free for the finished films and a temporary copy of one take. Keep the recordings outside Git.
 
 ```bash
 set -euo pipefail
@@ -335,7 +335,7 @@ Try `./review_visit ../native/evidence/flight/2026-12-27-evening` for the [twelv
 
 ### Check the spectacle times
 
-Run the [picture comparison](check_guide.py) from this directory with Python 3.11+, the [player and pack](../native/README.md#build), Vulkan and FFmpeg. The query reads the same scheduled turns as [Find a spectacle](../../../studio/README.md#find-a-spectacle) in Studio. Use a new directory for the optional `--keep` flag.
+Run the [picture comparison](check_guide.py) from this directory with Python 3.11+, the [player and pack](../../../engine/README.md#build), Vulkan and FFmpeg. The query reads the same scheduled turns as [Find a spectacle](../../../studio/README.md#find-a-spectacle) in Studio. Use a new directory for the optional `--keep` flag.
 
 ```sh
 python3 -BS check_guide.py "$PLAYER" "$PACK" --keep "$RUN/figures" > "$RUN/figures.csv"
@@ -376,7 +376,7 @@ Press **M**, then **Space**. Try **1** for Flight, **2** for Shore or **3**, **4
 
 Add `--studio "$STUDIO"` for a trusted launcher. Press **Ctrl+R** to start a new clip at the picture. The [sound for a new recording](../../../studio/README.md#add-sound-to-one-clip) is a separate choice.
 
-Make the full 1080p comparison in a new folder outside Git with the [native player](../native/README.md#build), matching pack, Vulkan and FFmpeg with libx264 and AAC. The recorder draws the picture once for each camera, then copies only the sound from five separate Studio recordings. Each film contains one picture track and five stereo tracks. Allow room for six temporary recordings.
+Make the full 1080p comparison in a new folder outside Git with the [native player](../../../engine/README.md#build), matching pack, Vulkan and FFmpeg with libx264 and AAC. The recorder draws the picture once for each camera, then copies only the sound from five separate Studio recordings. Each film contains one picture track and five stereo tracks. Allow room for six temporary recordings.
 
 ```sh
 python3 -BS render_selections.py "$PLAYER" "$PACK" "$RUN/Passage" --passage
@@ -390,9 +390,9 @@ Omit the folder from the last command to check the included copies. The [check](
 
 In the [first full comparison](../native/evidence/pair/2026-12-28-flight-void.md#what-reached-the-screen), 39 of 40 live pictures matched the original PNG exactly. The two mirrors and F12 agreed on all 40. In the [29 December check](../native/evidence/pair/2026-12-29-return.md), both builds matched all 78 illustrations through Studio and on the mirrors.
 
-Use the full [Ten flights](#watch-ten-flights), lighting, [weather](#compare-the-weather) or [Passage](#listen-to-the-passage) folders. For each illustration the [comparison](check_marks.py) launches a [paused flight](../native/README.md#continue-from-a-picture) on two private 1920 × 1080 Sway outputs at 60 and 120 Hz. It checks the same RGB bytes on both and in F12. Then it compares this live picture with the uncompressed picture from the recorder.
+Use the full [Ten flights](#watch-ten-flights), lighting, [weather](#compare-the-weather) or [Passage](#listen-to-the-passage) folders. For each illustration the [comparison](check_marks.py) launches a [paused flight](../../../engine/README.md#continue-from-a-picture) on two private 1920 × 1080 Sway outputs at 60 and 120 Hz. It checks the same RGB bytes on both and in F12. Then it compares this live picture with the uncompressed picture from the recorder.
 
-Use the [Wayland test tools](../native/README.md#watch), grim, wtype and FFmpeg. Run from this directory. To check just one picture, add `--scene 06-crossing-shore` to the Ten flights command. Late pictures steer the full approach before opening any windows.
+Use the [Wayland test tools](../../../engine/README.md#watch), grim, wtype and FFmpeg. Run from this directory. To check just one picture, add `--scene 06-crossing-shore` to the Ten flights command. Late pictures steer the full approach before opening any windows.
 
 ```sh
 python3 -BS check_marks.py "$PLAYER" "$PACK" "$RUN/After rain" --weather
@@ -418,7 +418,7 @@ python3 -BS late_picture.py "$PLAYER" "$PACK" "$RUN/shore" --view shore
 
 Watch from the opening, without a seek or a paused start. The moving camera has spectacles off. The fixed view from shore has them scheduled. Both use Long evening with Changing weather, 2,048 steering birds, Balanced and two private 1080p mirrors at 60 and 120 Hz. After the first submission the check waits 1,061.1 or 1,196 seconds respectively before asking the player to pause. `--after` accepts 2 to 1,197 seconds. Allow extra time for the independent approaches.
 
-The check reads both mirrors and steps back thirty times with **,** before pressing **F12**. At each step it waits for a new picture to agree on both mirrors twice in a row. If the first step leaves both mirrors unchanged for four seconds, it goes straight to **F12** to check whether the player lost the time. The [time report](../native/README.md#return-the-time-with-a-picture) must be one world second before the pause actually submitted on both displays. Use the returned flock for both cameras and a one-second recording. Compare the PNG, all thirty frames into FFmpeg, the pause one second later, the opposite camera and the reopened scene against separate approaches from launch.
+The check reads both mirrors and steps back thirty times with **,** before pressing **F12**. At each step it waits for a new picture to agree on both mirrors twice in a row. If the first step leaves both mirrors unchanged for four seconds, it goes straight to **F12** to check whether the player lost the time. The [time report](../../../engine/README.md#return-the-time-with-a-picture) must be one world second before the pause actually submitted on both displays. Use the returned flock for both cameras and a one-second recording. Compare the PNG, all thirty frames into FFmpeg, the pause one second later, the opposite camera and the reopened scene against separate approaches from launch.
 
 Use `--stall-ms` to interrupt just the private player halfway through the wait. The compositor continues. The check looks for the gap in submissions on each mirror and reports how far the world advanced across it. Try 250 ms, then 750 ms in a fresh directory. This deliberately stops and resumes a child process. It cannot establish the cause of a hitch on a busy desktop.
 
@@ -465,7 +465,7 @@ Use the same programme flag with [check_marks.py](check_marks.py) or [check_hand
 
 The [review kit](selection_kit.py) puts any of the thirteen programmes beside [a local copy of Studio](../../../studio/README.md#make-a-local-review-copy). Start with a trusted build record, its player and pack, and one or more of the full recording folders above. Use the same edition for all the scenes. Allow about 12 GB for a copy with every programme in addition to the recordings. The size depends on the encoder and edition.
 
-From this directory with Python 3.11+, ffprobe and the [staging tools](../native/README.md#stage-a-tested-pair), choose a fresh folder outside Git. Omit any programmes you do not have.
+From this directory with Python 3.11+, ffprobe and the [staging tools](../../../engine/README.md#stage-a-tested-pair), choose a fresh folder outside Git. Omit any programmes you do not have.
 
 ```bash
 python3 -BS selection_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord" \
@@ -552,7 +552,7 @@ For visits spanning multiple outputs the report also writes `separation.csv`. Ea
 
 ### Time a change of camera
 
-Use two release players with the same [Fjord pack](../native/README.md#build). Each must support [holding a shot](../native/README.md#keep-a-shot-for-another-camera). On Linux, set `BEFORE` to the earlier player and choose a new folder for the results.
+Use two release players with the same [Fjord pack](../../../engine/README.md#build). Each must support [holding a shot](../../../engine/README.md#keep-a-shot-for-another-camera). On Linux, set `BEFORE` to the earlier player and choose a new folder for the results.
 
 ```sh
 python3 preview_times.py "$BEFORE" "$PLAYER" "$PACK" "$RUN/previews" --repeats 4
@@ -620,13 +620,13 @@ python3 gaze_panels.py "$RUN/gaze" --binary "$PLAYER" --pack "$PACK"
 python3 gaze_panels.py "$RUN/gaze" --check-only
 ```
 
-For each of sixteen layouts, the check follows all 820 birds in each eye, 2,120 across the brows and 6,680 in the bill. It checks the band seed and twelve sampled identities across all three cameras and both framing choices. It saves the raw [projection counts](../native/README.md#capture-and-measure) as JSON lines, a CSV summary and a record of the geometry, timing and file digests. Use a fresh directory for each run.
+For each of sixteen layouts, the check follows all 820 birds in each eye, 2,120 across the brows and 6,680 in the bill. It checks the band seed and twelve sampled identities across all three cameras and both framing choices. It saves the raw [projection counts](../../../engine/README.md#capture-and-measure) as JSON lines, a CSV summary and a record of the geometry, timing and file digests. Use a fresh directory for each run.
 
 For the dusk turn, the moving and fixed inlet cameras must each keep the same sequence of landscape rectangles across framing choices. The camera on the rock can shift to keep the perch on its panel. Both stationary cameras must hold one rectangle throughout each pass. The table gives the number of distinct rectangles in `camera_frames` and a digest of the sequence in `camera_sha256`.
 
 In the table, `whole_panel` is the one-based index of a panel that holds all 10,440 centres for the entire interval. Zero means no panel did. A split across screens counts as an incomplete frame. Only the centres that miss every screen count as lost. Offline verification repeats the count, checks the digests of the table and raw samples and compares the recorded layouts and times with the study. It does not need the player or pack.
 
-This is a projection test. Compare the [join check](../source/river/join_check.py) for clearance over the mountains, and inspect both films for the expression, the light on the eyes and the passage of individual wings through the turn.
+This is a projection test. Compare the [join check](../../../worlds/fjord/source/river/join_check.py) for clearance over the mountains, and inspect both films for the expression, the light on the eyes and the passage of individual wings through the turn.
 
 To check the pictures in all three Vulkan players, sample both cameras at frame 840 in each sky and at frame 922 during the blink. The comparison uses the instant at the centre of the shutter. The films integrate several samples around that instant.
 
@@ -646,7 +646,7 @@ python3 compare.py "$RUN/answer" --answer --binary "$PLAYER" --pack "$PACK" --go
 python3 compare.py "$RUN/answer" --answer --check-only
 ```
 
-For two adjacent 32∶9 screens, follow the camera as it pulls back from the cove. The [flight test](../source/river/viewpoints.test.mjs) checks the edges, proportions and change in velocity at 60 Hz. The capture comparison draws one 10240 × 1440 panorama and two adjoining 5120 × 1440 panels in each engine. It samples frames 16507, 16593, 16922, 17108 and 17182 from the start of The Answer. At the widest point, frame 16922, it also checks the view from shore and ordinary flight. Use a device that supports the full panorama width in all three players.
+For two adjacent 32∶9 screens, follow the camera as it pulls back from the cove. The [flight test](../../../worlds/fjord/source/river/viewpoints.test.mjs) checks the edges, proportions and change in velocity at 60 Hz. The capture comparison draws one 10240 × 1440 panorama and two adjoining 5120 × 1440 panels in each engine. It samples frames 16507, 16593, 16922, 17108 and 17182 from the start of The Answer. At the widest point, frame 16922, it also checks the view from shore and ordinary flight. Use a device that supports the full panorama width in all three players.
 
 ```sh
 python3 compare.py "$RUN/retreat" --retreat --binary "$PLAYER" --pack "$PACK" --godot "$GODOT" --unreal "$GAME"
@@ -660,7 +660,7 @@ python3 compare.py "$RUN/eyes" --eyes --binary "$PLAYER" --pack "$PACK" --godot 
 python3 compare.py "$RUN/eyes" --eyes --check-only
 ```
 
-The [path check](../native/tests/paths.py) also samples the moving wide shot and both approaches on the film canvas, a tall display and the staggered pair. It compares 12 identities and their positions in space at 337 instants per pass. Before the move and after it settles, the full tracking records must agree.
+The [path check](../../../engine/tests/paths.py) also samples the moving wide shot and both approaches on the film canvas, a tall display and the staggered pair. It compares 12 identities and their positions in space at 337 instants per pass. Before the move and after it settles, the full tracking records must agree.
 
 To time the turn on Wayland, start the clock a minute before the film. `desk` sets the same sizes, positions and gap as the film. `odd4k` places a 3841 × 2160 output beside a 3839 × 2160 output. `5k` uses 5120 × 2880 pixels at 125% scale. The harness checks the compositor’s modes and layout before it starts the player.
 
@@ -690,7 +690,7 @@ Run [the native adaptation check](adaptive.py) on its own. It needs wtype, Wayla
 python3 adaptive.py "$PLAYER" "$PACK" "$RUN/adaptive"
 ```
 
-One virtual output starts at 7680 × 4320 and changes to 1280 × 720. It stays at 180 Hz to put the first view under load and leave time to spare in the second. The check looks for a lower frame cap only at low detail, then a return to full speed and detail. The [native thresholds](../native/README.md#background-detail) use the shared frame budget. The first frame and every sixtieth frame report the target. The summary checks world time against elapsed time and measures presentation between those samples. It omits the intervals at the transitions. The experiment needs both overload and recovery to occur on the tested hardware.
+One virtual output starts at 7680 × 4320 and changes to 1280 × 720. It stays at 180 Hz to put the first view under load and leave time to spare in the second. The check looks for a lower frame cap only at low detail, then a return to full speed and detail. The [native thresholds](../../../engine/README.md#background-detail) use the shared frame budget. The first frame and every sixtieth frame report the target. The summary checks world time against elapsed time and measures presentation between those samples. It omits the intervals at the transitions. The experiment needs both overload and recovery to occur on the tested hardware.
 
 ## Measure
 
@@ -780,7 +780,7 @@ Use a fresh directory per visit. Without `--measure-only` the survey runs after 
 
 In `summary.json`, read each panel's `presentation` for what the compositor showed. In `crossing.json`, `world_s_per_s` compares the world clock with elapsed presentation time. An uneven step advances by less than half or more than one and a half 60 fps frames. The pair's `separation` weights gaps by how long the two pictures stayed on screen together.
 
-The [sparse survey](../native/README.md#a-steering-flock) follows bird 1026 at those exact world times from 4.4 to 6.1 and 19.3 to 21.2 seconds after the first submission. The flight begins with that submission, even if the compositor discarded it. A reversed clock, dropped steering steps or a change of detail leaves timing evidence without a reconstructed crossing.
+The [sparse survey](../../../engine/README.md#a-steering-flock) follows bird 1026 at those exact world times from 4.4 to 6.1 and 19.3 to 21.2 seconds after the first submission. The flight begins with that submission, even if the compositor discarded it. A reversed clock, dropped steering steps or a change of detail leaves timing evidence without a reconstructed crossing.
 
 At each handoff, `interval_ms` measures how long the centre falls on both panels or neither. At the largest split, `gap_px` measures the distance between the two projections and `world_gap_ms` gives the time between those poses. A simultaneous handoff has zero split. The bird still travels `step_px` between the last centre on the departing panel and the first on the receiving panel. Terrain, wings and other birds can obscure a centre.
 
@@ -857,11 +857,11 @@ Use [live_wall.py](live_wall.py) with grim and wtype. This check runs separately
 python3 live_wall.py "$PLAYER" "$PACK" "$RUN/held"
 ```
 
-The test pauses the native player on virtual Wayland outputs, captures each panel at its output scale, switches to the fixed camera and captures each again. It checks the initial window sizes and requires all the held frames to have the same world time. It renders a single panorama from that instant for each camera. The reference chooses a portrait rectangle from the panel sizes and positions, using the [same rules as the player](../native/README.md#frame-the-witness-across-displays). This keeps a formation on the same course in the joined and separate views. The pair pauses near the moment the Witness crosses the join. Other views include three 4K panels, a vertical join, a rotated panel and fractional scales.
+The test pauses the native player on virtual Wayland outputs, captures each panel at its output scale, switches to the fixed camera and captures each again. It checks the initial window sizes and requires all the held frames to have the same world time. It renders a single panorama from that instant for each camera. The reference chooses a portrait rectangle from the panel sizes and positions, using the [same rules as the player](../../../engine/README.md#frame-the-witness-across-displays). This keeps a formation on the same course in the joined and separate views. The pair pauses near the moment the Witness crosses the join. Other views include three 4K panels, a vertical join, a rotated panel and fractional scales.
 
 The test compares each captured panel with the corresponding crop. For matching pixel dimensions the mean RGB error must stay below 0.6 of 255. Where one output uses a lower scale, compare both images at one eighth of its output dimensions and allow a mean error below 1.5. In either case, fewer than 1% of compared pixels may differ by more than 12 in any channel. This checks framing and colour after compositing. It cannot establish timing on a moving display.
 
-Add `--native-panels` to also draw each panel directly at its own output size. The [single-panel capture](../native/README.md#capture-one-panel-at-its-own-resolution) keeps the wall dimensions and the camera. This second comparison checks every output pixel, including on displays at a lower scale. A mismatched image size fails the check. The `native` entry for each panel in `summary.json` gives the full-size result. Use a new run directory for a repeat.
+Add `--native-panels` to also draw each panel directly at its own output size. The [single-panel capture](../../../engine/README.md#capture-one-panel-at-its-own-resolution) keeps the wall dimensions and the camera. This second comparison checks every output pixel, including on displays at a lower scale. A mismatched image size fails the check. The `native` entry for each panel in `summary.json` gives the full-size result. Use a new run directory for a repeat.
 
 ### Replay a bookmark
 
@@ -901,7 +901,7 @@ python3 -BS screen_visit.py "$PLAYER" "$PACK" "$RUN/check" \
   --display physical --gpu integrated --power battery
 ```
 
-Use `--display virtual` inside a test compositor. Choose `--gpu discrete` if appropriate. These labels describe the operator’s setup. The caller also identifies the power source. **AC** and **unknown** include no wattage estimate. On battery, the first five seconds sample the desktop, then the film warms for five seconds. The trial measures ten seconds of playback and allows another three seconds for feedback. The player’s [own timer](../native/README.md#watch) closes the flight.
+Use `--display virtual` inside a test compositor. Choose `--gpu discrete` if appropriate. These labels describe the operator’s setup. The caller also identifies the power source. **AC** and **unknown** include no wattage estimate. On battery, the first five seconds sample the desktop, then the film warms for five seconds. The trial measures ten seconds of playback and allows another three seconds for feedback. The player’s [own timer](../../../engine/README.md#watch) closes the flight.
 
 For the [longer checks](../../../PERFORMANCE.md#repeatable-run), use `--length five` for five minutes and `--length twenty` for twenty minutes. Both have a minute of warmup and, on battery, a minute to sample the desktop before launch. Run three short pairs in alternating order and one long pair. Repeat on the other power source with the same screen modes, brightness and desktop load. Start at 1080p on integrated graphics or 4K on discrete graphics. Record any interventions separately. For example, on AC use the following command for one visit.
 
@@ -924,7 +924,7 @@ Keep the results local until reviewed. For a public record add the GPU class and
 
 #### Carry the checks to another desktop
 
-With a trusted [build record](../native/README.md#stage-a-tested-pair), assemble the player, pack, notices and [measurement scripts](screen_kit.py) in one new private folder. The build host needs the same staging tools as the player. Use a build compatible with the destination system.
+With a trusted [build record](../../../engine/README.md#stage-a-tested-pair), assemble the player, pack, notices and [measurement scripts](screen_kit.py) in one new private folder. The build host needs the same staging tools as the player. Use a build compatible with the destination system.
 
 ```sh
 python3 -BS screen_kit.py "$RECORD" "$PLAYER" "$PACK" "$RUN/Fjord checks"
@@ -1112,11 +1112,11 @@ Start at the repository root with `RUN`, `GODOT`, `GAME` and `PACK` as above. Th
 
 ```bash
 mkdir "$RUN/load"
-git archive HEAD studies/fjord | tar -x -C "$RUN/load"
+git archive HEAD engine worlds studies/fjord | tar -x -C "$RUN/load"
 cd "$RUN/load"
 patch -p1 < studies/fjord/trial/density.patch
 export CARGO_TARGET_DIR="$RUN/load-target"
-cargo build --manifest-path studies/fjord/native/Cargo.toml --locked --release
+cargo build --manifest-path engine/Cargo.toml --locked --release
 bash studies/fjord/godot/build.sh
 cargo build --manifest-path studies/fjord/unreal/bridge/Cargo.toml --locked --release
 cp -R "$(realpath "$(dirname "$GAME")/../../..")" "$RUN/load-game"

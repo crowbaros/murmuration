@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NATIVE = HERE.parent / "native"
+ENGINE = HERE.parents[2] / "engine"
 MODULES = (
     "screen_visit",
     "screen_compare",
@@ -232,7 +232,7 @@ def build(record, player, pack, output):
             [
                 sys.executable,
                 "-B",
-                NATIVE / "stage.py",
+                ENGINE / "stage.py",
                 record,
                 player,
                 pack,
@@ -244,9 +244,7 @@ def build(record, player, pack, output):
         tools.mkdir()
         for name in MODULES:
             shutil.copyfile(HERE / f"{name}.py", tools / f"{name}.py")
-        tests = output / "native/tests"
-        tests.mkdir(parents=True)
-        shutil.copyfile(NATIVE / "tests/wayland.py", tests / "wayland.py")
+        shutil.copyfile(ENGINE / "tests/wayland.py", tools / "wayland.py")
         (output / "Read me.txt").write_text(HELP)
         start = output / "Check"
         start.write_text(START)

@@ -1,12 +1,12 @@
 # The Fjord in Unreal Engine 5.9
 
-A Linux [Phase II study](../../../ROADMAP.md#ii--prove) with a playable Wayland window and a separate fixed-step capture path. The packaged game runs the same flight as [native](../native/README.md) and [Godot](../godot/README.md). It contains a C++ viewport, a Rust shared library and Vulkan shaders. No Unreal Engine code or binaries are included in this repository.
+A Linux [Phase II study](../../../ROADMAP.md#ii--prove) with a playable Wayland window and a separate fixed-step capture path. The packaged game runs the same flight as [native](../../../engine/README.md) and [Godot](../godot/README.md). It contains a C++ viewport, a Rust shared library and Vulkan shaders. No Unreal Engine code or binaries are included in this repository.
 
 ## Build
 
 Use a Linux x86-64 source build of [Unreal Engine 5.9.0](https://github.com/UnrealEngine/UnrealEngine/tree/3eff67728f3af055923319b71972e86b39cc77bd). Read the [licence for this revision](https://github.com/UnrealEngine/UnrealEngine/blob/3eff67728f3af055923319b71972e86b39cc77bd/LICENSE.md) before obtaining it. Follow [Epic's source guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/downloading-source-code-in-unreal-engine) and prepare the dependencies and bundled Linux toolchain. The trial uses v26 with Clang 20.1.8 and the bundled .NET SDK. Allow several hundred GiB for source, dependencies, builds and caches.
 
-Use the [native build tools and asset pack](../native/README.md#build), plus spirv-as. Set `UE` to the configured engine root, `PACK` to the generated Fjord.pack and `BUILD` to a separate directory dedicated to this project. Use absolute paths. Run from this directory.
+Use the [native build tools and asset pack](../../../engine/README.md#build), plus spirv-as. Set `UE` to the configured engine root, `PACK` to the generated Fjord.pack and `BUILD` to a separate directory dedicated to this project. Use absolute paths. Run from this directory.
 
 ```bash
 bash "$UE/Engine/Build/BatchFiles/BuildUBT.sh" quiet
@@ -30,15 +30,15 @@ SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1 "$GAME" -sdlvideodriver=wayland -vulkan -sm
   "-FjordPack=$PACK" -FjordCue=encounter -FjordFPS=60
 ```
 
-The live fullscreen launch starts with a 1280 × 720 window. It requests fullscreen through SDL after Wayland places the window. The player watches for SDL’s window position to change and falls back to a request after twelve game ticks if the position stays the same. This gives the compositor a chance to choose the output. Placement and focus still depend on the compositor. The SDL setting asks for output pixels at fractional and integer scales. Unusual modes can round to different pixel dimensions. For a window, omit both `-FjordFullscreen` and the SDL setting. For a panorama spanning multiple outputs use the [native player](../native/README.md).
+The live fullscreen launch starts with a 1280 × 720 window. It requests fullscreen through SDL after Wayland places the window. The player watches for SDL’s window position to change and falls back to a request after twelve game ticks if the position stays the same. This gives the compositor a chance to choose the output. Placement and focus still depend on the compositor. The SDL setting asks for output pixels at fractional and integer scales. Unusual modes can round to different pixel dimensions. For a window, omit both `-FjordFullscreen` and the SDL setting. For a panorama spanning multiple outputs use the [native player](../../../engine/README.md).
 
 Omit `-FjordCue` to join the world clock. Use `-FjordAt=34.3` to advance to the Witness in Blue hour. **1** starts Blue hour, **2** The Gathering, **G** The Great Crow, **O** The Awakening, **E** The Eclipse and **P** The Passage. **Space** freezes the shot. **Esc** closes the game. **0** returns to the clock. The camera, motion, light and spectacle controls are **C**, **M**, **D** and **N**, or `-FjordLocked`, `-FjordGentle`, `-FjordDim` and `-FjordNatural` at launch. Freezing the shot keeps drawing the held picture.
 
 The interactive launch skips precaching Unreal’s global shader pipelines. The viewport prepares its own Vulkan pipelines. **Esc** finishes the scene and asks Unreal to hide the window. The player lets the engine process the deferred Wayland hide before requesting shutdown, with a half-second fallback if the window stays visible. Process cleanup can continue after the picture disappears. Fixed-step recording keeps the engine’s normal shader settings.
 
-Press **4** or start with `-FjordCue=gaze` for **Both eyes**. Press **5** or use `-FjordCue=catchlight` to follow the individual wings in the first glint. The two [dusk lenses](../native/README.md#follow-the-light-in-the-eyes) start at the same time. Use `-FjordLocked` for the wide view from the inlet.
+Press **4** or start with `-FjordCue=gaze` for **Both eyes**. Press **5** or use `-FjordCue=catchlight` to follow the individual wings in the first glint. The two [dusk lenses](../../../engine/README.md#follow-the-light-in-the-eyes) start at the same time. Use `-FjordLocked` for the wide view from the inlet.
 
-Press **6** or start with `-FjordCue=answer` for [The Answer](../native/README.md#the-answer). Add `-FjordAt=18.4 -FjordPaused` for the turn on the rock or `-FjordAt=133.15 -FjordPaused` to meet the flock. For the fixed camera beside the rock, use `-FjordCue=lookout -FjordMoment=0 -FjordAt=1810528 -FjordLocked`.
+Press **6** or start with `-FjordCue=answer` for [The Answer](../../../engine/README.md#the-answer). Add `-FjordAt=18.4 -FjordPaused` for the turn on the rock or `-FjordAt=133.15 -FjordPaused` to meet the flock. For the fixed camera beside the rock, use `-FjordCue=lookout -FjordMoment=0 -FjordAt=1810528 -FjordLocked`.
 
 To open on the Witness against the Moon, replace `-FjordCue=encounter` with `-FjordMoment=91280 -FjordAt=812 -FjordPaused`. Press **Space** to continue. The moment sets the start in world seconds. The offset can be negative or fractional. Use both with a cue to repeat a directed shot under the same light.
 

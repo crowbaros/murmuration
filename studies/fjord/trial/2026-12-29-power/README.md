@@ -49,20 +49,20 @@ We ran the Void candidate directly with `watch --span --adaptive --idle --stats 
 
 ## Studio on changing power
 
-For **Automatic**, [Studio](../../../../studio/scene.py) passes [`--follow-power`](../../native/README.md#follow-power) to the player during Watch and idle preview. In the [two-screen test](../../native/evidence/pair/2026-12-27-clock-void.md#live-checks), a [simulated system battery](../../native/tests/power.py) changed from charging to discharging and back during playback. Both targets went **60 → 30 → 60 fps** with the same 2,048 steering birds. Refresh rate and adaptive limits still apply. The [repeat](../../native/evidence/pair/2026-12-28-rain-void.md#returning-to-the-inlet) also found no new supply reads during pause or display sleep.
+For **Automatic**, [Studio](../../../../studio/scene.py) passes [`--follow-power`](../../../../engine/README.md#follow-power) to the player during Watch and idle preview. In the [two-screen test](../../native/evidence/pair/2026-12-27-clock-void.md#live-checks), a [simulated system battery](../../../../engine/tests/power.py) changed from charging to discharging and back during playback. Both targets went **60 → 30 → 60 fps** with the same 2,048 steering birds. Refresh rate and adaptive limits still apply. The [repeat](../../native/evidence/pair/2026-12-28-rain-void.md#returning-to-the-inlet) also found no new supply reads during pause or display sleep.
 
 The AC visits above used explicit caps. Neither desktop had a battery. Live unplug and reconnect in Studio, battery drain, battery-powered panels and an AC versus battery comparison on the same device remain untested. The [battery procedure](../README.md#measure-playback-on-the-current-desktop) describes which panels a discharge measurement can include.
 
 ## When both outputs went dark
 
-The [Wayland check](../../native/tests/wayland.py) used two virtual outputs in a separate panorama. When the second went dark, the player sent 115 pictures to the first between submissions 106 and 222. After both screens were switched off, the test allowed 0.6 seconds to settle and checked the next **2.2 seconds**. Both screens received pictures again on wake. An earlier attempt timed out waiting for the initial idle panorama, before the blanking test.
+The [Wayland check](../../../../engine/tests/wayland.py) used two virtual outputs in a separate panorama. When the second went dark, the player sent 115 pictures to the first between submissions 106 and 222. After both screens were switched off, the test allowed 0.6 seconds to settle and checked the next **2.2 seconds**. Both screens received pictures again on wake. An earlier attempt timed out waiting for the initial idle panorama, before the blanking test.
 
 | Work | Evidence during virtual blanking |
 | --- | --- |
 | Frame submissions | **Zero** on either output in the checked interval. The [client trace](blanking.csv) matches 769 per-window present calls to 747 queue submissions. Between submissions 553 and 554 the last present call and the next were 2,841.59 ms apart. This gap includes the transition. |
 | Simulation ticks | **No independent count.** The player skips scene preparation without a ready view. It reports steering ticks on the first picture and every 60th picture. No report appeared during blanking. The trace cannot rule out intervening ticks. |
-| Audio | In a [separate playback check](../../native/evidence/pair/2026-12-27-seasons-void.md#pictures-and-playback), the [private PCM sink](../../native/tests/audio.py) exited, stayed absent for 0.4 seconds and restarted on wake. Idle playback opened no sink. Physical speakers were untested. |
-| CPU wakeups | **Unmeasured.** No scheduler wakeup trace was collected. The [player](../../native/src/window.rs) still schedules an output scan every 500 ms in panorama and mirror modes. Stopped battery reads and an empty frame log cannot establish zero wakeups. |
+| Audio | In a [separate playback check](../../native/evidence/pair/2026-12-27-seasons-void.md#pictures-and-playback), the [private PCM sink](../../../../engine/tests/audio.py) exited, stayed absent for 0.4 seconds and restarted on wake. Idle playback opened no sink. Physical speakers were untested. |
+| CPU wakeups | **Unmeasured.** No scheduler wakeup trace was collected. The [player](../../../../engine/src/window.rs) still schedules an output scan every 500 ms in panorama and mirror modes. Stopped battery reads and an empty frame log cannot establish zero wakeups. |
 
 In a [desktop session](../../../../ARCHITECTURE.md#desktop-idle-session-v1) the host cancels playback for blanking, lock or suspend. The virtual test stopped an Eco desktop visit while both outputs were off. The [unpacked Void v1 player](../../native/evidence/pair/2026-12-29-v1-void.md#stage-and-check) also passed that check. The [earlier cancellation trial](../2026-12-27-startup/README.md) measured exit latency. Physical display sleep, wake and the timing of a panel's last scanout remain untested here.
 
@@ -83,4 +83,4 @@ sha256sum --check --strict --quiet SHA256SUMS
 python3 -BS verify.py
 ```
 
-The [verifier](verify.py) recomputes the table from the minute aggregates and checks the gap between client calls. The trace pairs [timings and diagnostics](../../native/README.md#capture-and-measure) by submission. Empty panel cells indicate no call for that window. The trace uses elapsed milliseconds and contains no power-off timestamps. The 2.2-second assertion came from the running Wayland test.
+The [verifier](verify.py) recomputes the table from the minute aggregates and checks the gap between client calls. The trace pairs [timings and diagnostics](../../../../engine/README.md#capture-and-measure) by submission. Empty panel cells indicate no call for that window. The trace uses elapsed milliseconds and contains no power-off timestamps. The 2.2-second assertion came from the running Wayland test.

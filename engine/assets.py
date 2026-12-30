@@ -6,8 +6,8 @@ import tempfile
 import zlib
 from pathlib import Path
 
-SCENE = Path(__file__).resolve().parent.parent
-ASSETS = Path(__file__).with_name("fjord.assets").read_text(encoding="utf-8").splitlines()
+SCENE = Path(__file__).resolve().parents[1] / "worlds/fjord"
+ASSETS = (SCENE / "fjord.assets").read_text(encoding="utf-8").splitlines()
 MIB = 1024 * 1024
 
 

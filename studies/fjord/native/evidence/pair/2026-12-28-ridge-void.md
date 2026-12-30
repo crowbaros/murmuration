@@ -14,7 +14,7 @@ For the [six Ridge pairs](../../../trial/2026-12-28-ridge/README.md#six-moments)
 
 ## Repeating the check
 
-Use the [Studio bundler](../../../../../studio/README.md#make-a-local-review-copy) and a [trusted player and pack](../../README.md#stage-a-tested-pair). Set `STUDIO` to the new folder and `SCENE` to one stem from the CSV. Open the file on a 1920 × 1080 display with scale one. In the private check, Studio and the player both occupied the whole output with no panel, borders or cursor in the capture.
+Use the [Studio bundler](../../../../../studio/README.md#make-a-local-review-copy) and a [trusted player and pack](../../../../../engine/README.md#stage-a-tested-pair). Set `STUDIO` to the new folder and `SCENE` to one stem from the CSV. Open the file on a 1920 × 1080 display with scale one. In the private check, Studio and the player both occupied the whole output with no panel, borders or cursor in the capture.
 
 ```sh
 "$STUDIO/Studio" "$STUDIO/scenes/$SCENE.json"

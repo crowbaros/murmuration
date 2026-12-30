@@ -110,7 +110,7 @@ def capture(args):
     if args.cpu:
         s.cycles.device = "CPU"
     else:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "worlds/fjord/source"))
         import studio
 
         studio.gpu()

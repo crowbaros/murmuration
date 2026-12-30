@@ -43,7 +43,7 @@ def prepare(args):
             "-e",
             "import {cues} from './transport.mjs'; console.log(Object.values(cues).join(' '))",
         ],
-        cwd=HERE.parent / "source/river",
+        cwd=HERE.parents[2] / "worlds/fjord/source/river",
         text=True,
     )
     stage = args.output / ".players"

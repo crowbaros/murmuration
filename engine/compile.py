@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parent / "source/river"
+SOURCE = HERE.parent / "worlds/fjord/source/river"
 STAGES = {
     "coast": ("screen", "coast", ""),
     "nimbus": ("screen", "nimbus", ""),
@@ -61,7 +61,7 @@ def choreography():
     return (
         "\n".join(module(name) for name in names.split())
         + "\n"
-        + (HERE / "frame.js").read_text()
+        + (HERE / "script/frame.js").read_text()
     )
 
 

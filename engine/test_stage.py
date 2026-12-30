@@ -24,7 +24,10 @@ class Pair(unittest.TestCase):
         self.player = self.root / "player"
         self.output = self.root / "candidate"
         self.record = json.loads(
-            (stage.HERE / "evidence/pair/2026-12-18.json").read_text()
+            (
+                stage.HERE.parent
+                / "studies/fjord/native/evidence/pair/2026-12-18.json"
+            ).read_text()
         )
         self.record["Cargo.lock"] = stage.digest(stage.HERE / "Cargo.lock")
         self.record["Fjord.pack"] = stage.digest(self.pack)
@@ -215,7 +218,7 @@ else:
         self.assertFalse(self.output.exists())
 
     def test_a_changed_lockfile_cannot_be_published_with_old_pins(self):
-        local = self.root / "studies/fjord/native"
+        local = self.root / "engine"
         local.mkdir(parents=True)
         (self.root / "LICENSE").write_text("test licence")
         lock = local / "Cargo.lock"

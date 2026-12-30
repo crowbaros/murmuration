@@ -316,8 +316,9 @@ class ReviewFolder(unittest.TestCase):
         pack.write_bytes(b"wrong pack")
         # Let the real native staging script read this record. The mismatch
         # must stop it before the first player or toolchain command.
-        pins = json.loads((bundle.NATIVE / "evidence/pair/2026-12-29-passage.json").read_bytes())
-        pins["Cargo.lock"] = bundle.digest(bundle.NATIVE / "Cargo.lock")
+        evidence = bundle.HERE.parent / "studies/fjord/native/evidence/pair"
+        pins = json.loads((evidence / "2026-12-29-passage.json").read_bytes())
+        pins["Cargo.lock"] = bundle.digest(bundle.ENGINE / "Cargo.lock")
         pins["fjord"] = bundle.digest(player)
         record.write_text(json.dumps(pins))
         result = subprocess.run(

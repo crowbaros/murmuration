@@ -125,11 +125,13 @@ fn entries(text: &str) -> Result<Vec<Entry>> {
     );
     let sources = |json| serde_json::from_str::<serde_json::Value>(json);
     ensure!(
-        scene.landscape == sources(include_str!("../../inputs/files.json"))?
-            && scene.moon == sources(include_str!("../../inputs/lunar.json"))?,
+        scene.landscape == sources(include_str!("../../worlds/fjord/inputs/files.json"))?
+            && scene.moon == sources(include_str!("../../worlds/fjord/inputs/lunar.json"))?,
         "unexpected source records for this edition"
     );
-    let mut required: HashSet<_> = include_str!("../fjord.assets").lines().collect();
+    let mut required: HashSet<_> = include_str!("../../worlds/fjord/fjord.assets")
+        .lines()
+        .collect();
     for file in &scene.files {
         ensure!(
             required.remove(file.name.as_str()),

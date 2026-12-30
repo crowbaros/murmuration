@@ -10,7 +10,7 @@ Each film has three twelve-second chapters. Each chapter starts a new flight in 
 | 00:12 | [Cloudburst](../../../../../../studio/scenes/cloudburst.jpg) | 150 min | 97% | 98% | [Shore](cloudburst-shore.json) · [Moving](cloudburst-moving.json) |
 | 00:24 | [After rain](../../../../../../studio/scenes/after-rain.jpg) | 240 min | 0% | 46% | [Shore](after-rain-shore.json) · [Moving](after-rain-moving.json) |
 
-The percentages are rounded strengths in the [weather simulation](../../../src/weather.rs). Last light begins at 383600 world seconds, with seed 9801, 2,048 steering birds, the original landscape, Standard motion, full light and no spectacles. The [return route](../../../src/cycle.rs) responds to water left by the storm. It stays fixed for the flight.
+The percentages are rounded strengths in the [weather simulation](../../../../../../engine/src/weather.rs). Last light begins at 383600 world seconds, with seed 9801, 2,048 steering birds, the original landscape, Standard motion, full light and no spectacles. The [return route](../../../../../../engine/src/cycle.rs) responds to water left by the storm. It stays fixed for the flight.
 
 ## Stay with a wingbeat
 
@@ -20,9 +20,9 @@ In [Studio](../../../../../../studio/README.md#return-after-rain), press **Ctrl+
 
 ## A private return
 
-The [Wayland check](../../../tests/returns.py) started a separate Persistent visit and moved copies of its temporary checkpoint into the past. At 0, 150 and 240 minutes, all six stored weather channels matched `--forecast 9801`. The original file stayed unchanged.
+The [Wayland check](../../../../../../engine/tests/returns.py) started a separate Persistent visit and moved copies of its temporary checkpoint into the past. At 0, 150 and 240 minutes, all six stored weather channels matched `--forecast 9801`. The original file stayed unchanged.
 
-Starting a player takes time. For the picture comparison we used a second set of copies with the fractional minute cleared and the calendar anchor just ahead of launch. That aligned each paused return with the whole minute chosen for the [replayable cycle](../../../README.md#return-after-rain).
+Starting a player takes time. For the picture comparison we used a second set of copies with the fractional minute cleared and the calendar anchor just ahead of launch. That aligned each paused return with the whole minute chosen for the [replayable cycle](../../../../../../engine/README.md#return-after-rain).
 
 For each of the six views, the first RGB picture matched on both mirrored outputs, in the focused F12 capture, on replay of the corresponding scene and in a direct still. The [readings](returns.csv) give the six unsigned 16-bit channels and SHA-256 of the 1280 × 720 RGB bytes in row order. Heading is measured in 1/65536 turns. The two outputs were virtual Sway 1.12 screens configured at 60 and 120 Hz. These checks simulated time away. Physical sleep, scanout and the lock screen need separate observations.
 
@@ -36,7 +36,7 @@ The [recorder](../../../../trial/render_selections.py) saved a PNG at each illus
 
 ## Repeat
 
-Run `python3 tests/returns.py "$PLAYER" "$PACK"` in the native directory with the [private Wayland prerequisites](../../../README.md#return-after-rain). For the pictures, follow the [gallery instructions](../../../../../../studio/README.md#artwork). For the films, run the [six-visit recording](../../../../trial/README.md#compare-the-weather) first. Keep the full copies outside Git.
+Run `python3 tests/returns.py "$PLAYER" "$PACK"` in the native directory with the [private Wayland prerequisites](../../../../../../engine/README.md#return-after-rain). For the pictures, follow the [gallery instructions](../../../../../../studio/README.md#artwork). For the films, run the [six-visit recording](../../../../trial/README.md#compare-the-weather) first. Keep the full copies outside Git.
 
 From the trial directory with FFmpeg and libx264, make a fresh excerpt folder. Take the first 360 of every 720 frames, stopping after three chapters. Add their titles without another encode.
 
@@ -74,4 +74,4 @@ Run `python3 -BS check_selections.py --weather` on the included excerpts. The ch
 
 ## Credits
 
-*The Fjord — After rain*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../README.md#credits), [scene and lunar sources](../../../../FLIGHT.md#credits) and third-party terms apply. OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets, held the light across three returns, framed three closer views and assembled the two-camera edits. FFmpeg 9.1 and libx264 encoded the 1920 × 1080 films at CRF 16 and the 768 × 432 Lanczos excerpts at CRF 22. No audio, private checkpoint or location was included.
+*The Fjord — After rain*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../../../../engine/README.md#credits), [scene and lunar sources](../../../../FLIGHT.md#credits) and third-party terms apply. OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets, held the light across three returns, framed three closer views and assembled the two-camera edits. FFmpeg 9.1 and libx264 encoded the 1920 × 1080 films at CRF 16 and the 768 × 432 Lanczos excerpts at CRF 22. No audio, private checkpoint or location was included.

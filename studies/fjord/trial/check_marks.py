@@ -11,7 +11,7 @@ from pathlib import Path
 from long_visit import FPS, SIZE
 from selections import HERE, gallery_options, programme
 
-sys.path.insert(0, str(HERE.parent / "native/tests"))
+sys.path.insert(0, str(HERE.parents[2] / "engine/tests"))
 from snapshots import decode
 from wayland import keyboard_desktop, stop, wait
 

@@ -136,7 +136,7 @@ def stage(record, player, pack, folder, *, void_root=None):
         (folder / "fjord").chmod(0o700)
         check_player(folder)
         notices.collect(HERE, record, folder)
-        shutil.copyfile(HERE.parents[2] / "LICENSE", folder / "LICENSE")
+        shutil.copyfile(HERE.parent / "LICENSE", folder / "LICENSE")
         shutil.copyfile(HERE / "Cargo.lock", folder / "Cargo.lock")
         if digest(folder / "Cargo.lock") != record["Cargo.lock"]:
             raise ValueError("lockfile changed while staging")

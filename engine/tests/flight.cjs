@@ -5,7 +5,7 @@ const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright-core')
 
 async function check(page) {
-  const url = pathToFileURL(path.resolve(__dirname, '../evidence/flight/index.html')).href
+  const url = pathToFileURL(path.resolve(__dirname, '../../studies/fjord/native/evidence/flight/index.html')).href
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {

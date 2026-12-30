@@ -17,7 +17,7 @@ These are silent offline Vulkan recordings. All twelve start with 2,048 steering
 
 ## Let the flight continue
 
-Run the [native player](../../../README.md) with the same pack. The first command leads into Waterfall, The ledge and Gathering. The other two start Climb and Overlook. Use **C** to stay on shore or add `--locked` at launch. Use `--span` for a continuous view across displays.
+Run the [native player](../../../../../../engine/README.md) with the same pack. The first command leads into Waterfall, The ledge and Gathering. The other two start Climb and Overlook. Use **C** to stay on shore or add `--locked` at launch. Use `--span` for a continuous view across displays.
 
 ```sh
 "$PLAYER" watch --pack "$PACK" --moment 383600 --weather clearing --seed 9801 --flock 2048 --natural
@@ -40,7 +40,7 @@ The [projection survey](framing.csv) follows the first and third launches for tw
 
 All four views include the full steering flock at 01:22. Eight seconds later the moving view of the falls still includes 1,990 steering centres. In Moonlight the moving camera follows the Moon. From 09:38 through 10:19 there are 42 consecutive samples with no flock centres at all. At 10:03 the shore view has 1,601 steering centres. Both fixed views include some flock centres in every sample.
 
-At 10:38 in Clearing, 102,074 centres project inside the moving view. Three distant [bands](../../../../source/river/gathering.mjs) contribute 37,000, 32,000 and 31,000. They follow authored paths. The smaller flock underneath accounts for 2,048 steering birds. The other 26 centres belong to passing groups. This moment does not demonstrate 100,000 independent steering solves.
+At 10:38 in Clearing, 102,074 centres project inside the moving view. Three distant [bands](../../../../../../worlds/fjord/source/river/gathering.mjs) contribute 37,000, 32,000 and 31,000. They follow authored paths. The smaller flock underneath accounts for 2,048 steering birds. The other 26 centres belong to passing groups. This moment does not demonstrate 100,000 independent steering solves.
 
 These counts are projections before occlusion. They include birds behind ridges, overlapping birds and birds that have faded. They exclude individual close passes, the Witness and reflections. The last sample is the boundary at the end of twenty minutes.
 
@@ -56,7 +56,7 @@ The [inlet runs](inlets.csv) check eight 40-second departures, a 46-second turn 
 | Clearing over the headland · seed 1 | 8,192 | 0.84787 m | 08:19.017 | 2827 and 1492 | 5.537 m |
 | Inlet wind · seed 9801 | 8,192 | 0.91501 m | 11:29.832 | 2433 and 1060 | 4.912 m |
 
-The [spacing example](../../../examples/spacing.rs) checks the line between consecutive steering poses at 60 steps per second, independently of the neighbour search. The nearest approach is at `(tick + fraction) / 60` seconds. Height is world Z after each step. Neither measure establishes wingtip clearance, clearance above terrain or separation from other flocks.
+The [spacing example](../../../../../../engine/examples/spacing.rs) checks the line between consecutive steering poses at 60 steps per second, independently of the neighbour search. The nearest approach is at `(tick + fraction) / 60` seconds. Height is world Z after each step. Neither measure establishes wingtip clearance, clearance above terrain or separation from other flocks.
 
 The twelve runs cover 1,423,499,264 individual poses including launch. The last column hashes each bird’s three position coordinates, three velocity components and wing phase in identity order at every step. These CPU runs measure spacing and repeatability. See the [measurement plan](../../../../../../PERFORMANCE.md) for the separate playback criteria.
 
@@ -72,7 +72,7 @@ The comparison checks black gaps and the eight pixels inside each join. These ar
 
 ## Repeat the recordings
 
-Build the [native player and pack](../../../README.md) and set `PLAYER` and `PACK` to their absolute paths. Use Bash in an empty directory. The clips begin at the timestamps above and end before the final timestamp. The player draws every frame up to the cut. Using `--at` would give the steering flock a new start. Keep the largest recordings outside Git.
+Build the [native player and pack](../../../../../../engine/README.md) and set `PLAYER` and `PACK` to their absolute paths. Use Bash in an empty directory. The clips begin at the timestamps above and end before the final timestamp. The player draws every frame up to the cut. Using `--at` would give the steering flock a new start. Keep the largest recordings outside Git.
 
 ```bash
 set -euo pipefail
@@ -166,7 +166,7 @@ for second in range(1201):
 PY
 ```
 
-From the [native crate](../../../README.md), use a clean output directory in `RUN` for the two spacing files.
+From the [native crate](../../../../../../engine/README.md), use a clean output directory in `RUN` for the two spacing files.
 
 ```bash
 cargo test --release --locked --example spacing
@@ -176,7 +176,7 @@ cargo run --release --locked --example spacing -- "$PACK" --poses --dense > "$RU
 
 ## Credits
 
-*The Fjord · At the waterfall* by the Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../README.md#credits), [production notes](../../../../../../art/PROVENANCE.md), [landscape inputs](../../../../inputs/files.json) and [lunar sources](../../../../inputs/lunar.json). Third-party works retain their own terms.
+*The Fjord · At the waterfall* by the Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../../../engine/README.md#credits), [production notes](../../../../../../art/PROVENANCE.md), [landscape inputs](../../../../../../worlds/fjord/inputs/files.json) and [lunar sources](../../../../../../worlds/fjord/inputs/lunar.json). Third-party works retain their own terms.
 
 The contributors adapted the existing Fjord and One Beat sources for the steering flock, wind, water, fog, wing motion, light and the resting Witness. OpenAI GPT-6.3-astra in Codex through T3 Code assisted with implementation, composition and review. Antigravity Gemini Neon High provided visual critique. All frames came from the native renderer.
 

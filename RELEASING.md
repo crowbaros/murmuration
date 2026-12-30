@@ -12,7 +12,7 @@ After [the Void packaging work](https://github.com/crowbaros/murmuration/issues/
 
 | Download | What to verify before tagging |
 | --- | --- |
-| Void screensaver for CrowbarOS Base | [Build against the Base sysroot](studies/fjord/native/README.md#build). Check the loader, libraries and glibc ceiling. [Stage the tested pair](studies/fjord/native/README.md#stage-a-tested-pair), repeat the [archive build](studies/fjord/native/README.md#package-a-void-build) and compare the bytes. Retain the approved nine-file SHA-256 inventory. |
+| Void screensaver for CrowbarOS Base | [Build against the Base sysroot](engine/README.md#build). Check the loader, libraries and glibc ceiling. [Stage the tested pair](engine/README.md#stage-a-tested-pair), repeat the [archive build](engine/README.md#package-a-void-build) and compare the bytes. Retain the approved nine-file SHA-256 inventory. |
 | Standalone Linux/Wayland Studio | Set `VERSION` to the bare release number and use [the release bundler](studio/bundle.py) with `--release "$VERSION"` and a trusted player and pack record. Compare two builds. From a clean unpacked copy, check launch, Watch, Watch from, F12, scene sharing, still and clip export. Record the target, minimum glibc and [host requirements](studio/README.md). |
 
 For each archive, compare the staged `edition.json`, player, pack and lockfile with the independently reviewed build record. Identify the exact source revision of each binary and any differences from `REV`. Inspect the file lists for unexpected files and private build paths. Never substitute checksums from earlier review builds.
@@ -55,7 +55,7 @@ python3 -BS -m unittest discover -s studies/fjord/trial -p test_phase_iii.py
 )
 ```
 
-Stop on any discrepancy. Review [asset rights](ASSETS.md), the [MIT licence](LICENSE), [player and sound credits](studies/fjord/native/README.md#credits), [landscape and Moon sources](studies/fjord/FLIGHT.md#credits), [Studio credits](studio/scenes/README.md#artwork-and-sources) and [image digests](studio/scenes/SHA256SUMS). Keep `Fjord.json`, `LICENSE`, `COPYRIGHT-library.html` and the [dependency notices](studies/fjord/native/notices.py) in each player directory. Resolve any missing or incompatible terms before redistribution.
+Stop on any discrepancy. Review [asset rights](ASSETS.md), the [MIT licence](LICENSE), [player and sound credits](engine/README.md#credits), [landscape and Moon sources](studies/fjord/FLIGHT.md#credits), [Studio credits](studio/scenes/README.md#artwork-and-sources) and [image digests](studio/scenes/SHA256SUMS). Keep `Fjord.json`, `LICENSE`, `COPYRIGHT-library.html` and the [dependency notices](engine/notices.py) in each player directory. Resolve any missing or incompatible terms before redistribution.
 
 ## Tag and publish future releases
 

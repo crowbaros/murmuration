@@ -51,7 +51,7 @@ For a longer watch, start at `#from=143` and leave the camera alone for half an 
 
 The distant flocks follow paths through a volume. The wind bends the formation and a change of wingbeat passes along its length. The renderer projects individual bodies and wings, with separate meshes for the nearby groups. The number of birds sent to the renderer is a count of paths. Terrain, overlap and the edges of the view can hide some of them. The study does not resolve collisions between every pair.
 
-The browser computes three values per bird when its group arrives. They vary the bird’s path and timing. Computing them once with the same floating-point rounding as the [Vulkan player](native/README.md) keeps tiny differences in shader arithmetic from sending a crow down a different path. The browser reuses the values for the flight and its shadow, then releases them when the group leaves. Lighting, antialiasing and the final pixels can still vary across devices.
+The browser computes three values per bird when its group arrives. They vary the bird’s path and timing. Computing them once with the same floating-point rounding as the [Vulkan player](../../engine/README.md) keeps tiny differences in shader arithmetic from sending a crow down a different path. The browser reuses the values for the flight and its shadow, then releases them when the group leaves. Lighting, antialiasing and the final pixels can still vary across devices.
 
 In *The Passage*, a few unmarked crows leave the bank. Watch the heads as the birds turn. A narrow strip of sky catches the brow and the bill tips down. Each bird starts the turn at its own time. Try `#passage&seed=9801&moment=691&from=697&locked` from shore or `#from=92265` for a crossing under the Moon. The cyan feather belongs to the Witness alone.
 
@@ -133,7 +133,7 @@ A single wide window frames the whole inlet. Several windows can share one world
 - Append `&locked`, `&natural`, `&gentle` or `&dim` to each view for matching preferences. Use `&from=372&sync=T` for ordinary playback from a shared starting point or `&encounter&seed=9801&sync=T` for a directed review. Replace T with the same Unix time in seconds for each panel. Without a shared start, a cue or replay starts when the file opens. Keyboard controls affect one window.
 - `#native` disables adaptive downscaling. The graphics device limits and a drawing buffer ceiling of 26.6 million pixels still apply. The renderer does not control window placement, panel calibration or presentation timing.
 
-For a matched view of the [native player’s paired desk](native/README.md#frame-the-witness-across-displays), use `#left&from=267&portrait=0,0,3840,2160` and `#right&from=267&portrait=0,0,3840,2160` with the same `sync` time. To inspect both halves together in one window, use `#wall=0,0,7680,2160,7680,2160&portrait=0,0,3840,2160&from=267`.
+For a matched view of the [native player’s paired desk](../../engine/README.md#frame-the-witness-across-displays), use `#left&from=267&portrait=0,0,3840,2160` and `#right&from=267&portrait=0,0,3840,2160` with the same `sync` time. To inspect both halves together in one window, use `#wall=0,0,7680,2160,7680,2160&portrait=0,0,3840,2160&from=267`.
 
 The clock is fictional. Light, weather, gusts, stars and lunar phase evolve on different timescales. The sky includes a cloud layer sampled through its depth towards the Sun or Moon. As the banks open, slanting light can reach the mist below. A flock beyond the frame can cast a shadow across the inlet before a bird appears.
 
@@ -141,7 +141,7 @@ Rain upstream affects runoff and low fog after the sky clears. Watch for spray l
 
 ## Build
 
-First [prepare the Blender scene](README.md#rebuild-the-scene) in a working copy with its `drafts` directory intact. Copy the repository’s [LICENSE](../../LICENSE) to the root of that copy. Keep the two additional [lunar inputs](inputs/lunar.json) under `inputs/` with their original names. With the virtual environment active, run the following steps from the working copy.
+First [prepare the Blender scene](README.md#rebuild-the-scene) in a working copy with its `drafts` directory intact. Copy the repository’s [LICENSE](../../LICENSE) to the root of that copy. Keep the two additional [lunar inputs](../../worlds/fjord/inputs/lunar.json) under `inputs/` with their original names. With the virtual environment active, run the following steps from the working copy.
 
 ```sh
 uv pip install -r source/river/requirements.txt
@@ -152,14 +152,14 @@ The script renders the poster and five coast and sky views, grows the spruce cro
 
 ## Check the shot
 
-The Node.js motion tests read the flight tracks, flock shapes and spruce crowns. To run them without Blender, start at the repository root with Python 3.12, Node.js and a C++20 compiler with OpenMP. The [test data script](source/river/test-data.sh) creates `studies/fjord/drafts` and stops if that directory already exists.
+The Node.js motion tests read the flight tracks, flock shapes and spruce crowns. To run them without Blender, start at the repository root with Python 3.12, Node.js and a C++20 compiler with OpenMP. The [test data script](../../worlds/fjord/source/river/test-data.sh) creates `worlds/fjord/drafts` and stops if that directory already exists.
 
 ```sh
-uv venv --python 3.12 studies/fjord/.venv
-source studies/fjord/.venv/bin/activate
-uv pip install -r studies/fjord/source/requirements.txt
-bash studies/fjord/source/river/test-data.sh
-node --test studies/fjord/source/river/*.test.mjs
+uv venv --python 3.12 worlds/fjord/.venv
+source worlds/fjord/.venv/bin/activate
+uv pip install -r worlds/fjord/source/requirements.txt
+bash worlds/fjord/source/river/test-data.sh
+node --test worlds/fjord/source/river/*.test.mjs
 ```
 
 If you already baked the study in `output/take`, run `node --test output/take/source/river/*.test.mjs` from the repository root. For the graphics checks below, return to the baked working copy. The EGL reference viewer uses Node.js for the same JavaScript clock and poses and compiles the shader bodies for desktop OpenGL.
@@ -192,17 +192,17 @@ python source/river/scope.py review/moving --view encounter --moment 691 --at 0 
 python source/river/scope.py review/still --view encounter --moment 691 --at 0 18.8 34.3 120 600 --locked
 ```
 
-The [crossing check](source/river/crossing_check.py) watches an ordinary bank from each of the six flight patterns pull up over the water. In both cameras it counts the birds projected into each pair of adjacent rows across a second, checks how many remain low and measures their vertical speed and acceleration. A dark line can form even when every bird stays above the water.
+The [crossing check](../../worlds/fjord/source/river/crossing_check.py) watches an ordinary bank from each of the six flight patterns pull up over the water. In both cameras it counts the birds projected into each pair of adjacent rows across a second, checks how many remain low and measures their vertical speed and acceleration. A dark line can form even when every bird stays above the water.
 
 It also follows individual birds through The Passage and The Eclipse in landscape, portrait and triple-wide views. It samples world positions 142 ms apart, checks the fastest and 95th-percentile speeds in each visible group and measures how the density changes inside the opening and across the Moon. The near birds in The Passage must arrive and depart outside the picture.
 
 [Follow the lower arc of The Passage](trial/2026-12-29-passage/README.md) for four seconds around the opening. In ten strips across the centre of the image, the crossing check measures the 95th and 99th percentiles of the birds’ projected rows. It checks the space between them and how far the lower contour departs from a fitted line. The same flight must keep at least 1,200 visible centres below 12 metres without a sudden change of vertical speed. The test covers both directions of rotation from shore and in flight. It measures positions before terrain occlusion.
 
-The Divide check also [follows the high cloud](source/river/stratus_check.py) on the way up, from a fixed lookout and looking back at a distant bank. It takes sixteen pictures at 60 fps in each view. Look for short horizontal ripples and grain in the light below the rock. The check measures both, along with changes between frames, contrast and the drift of the larger shapes.
+The Divide check also [follows the high cloud](../../worlds/fjord/source/river/stratus_check.py) on the way up, from a fixed lookout and looking back at a distant bank. It takes sixteen pictures at 60 fps in each view. Look for short horizontal ripples and grain in the light below the rock. The check measures both, along with changes between frames, contrast and the drift of the larger shapes.
 
-On the way down, watch the first trees emerge from the cloud. A stripe used to cross both banks just above the water. The [descent check](source/river/divide_check.py) measures how abruptly the cloud thins over five rows and how much of the inlet clears at once. It also checks that dense cloud remains overhead. The native test repeats the measurement on the light in the final sunset pictures.
+On the way down, watch the first trees emerge from the cloud. A stripe used to cross both banks just above the water. The [descent check](../../worlds/fjord/source/river/divide_check.py) measures how abruptly the cloud thins over five rows and how much of the inlet clears at once. It also checks that dense cloud remains overhead. The native test repeats the measurement on the light in the final sunset pictures.
 
-The [moving-water check](source/river/water_check.py) runs as part of the weather check. It follows daylight, sunset, moonlight, the descent between the rocks and a low bank. Each half second has 61 poses, including the two ends. The same clock runs from shore. The test measures the brightness of 24-pixel strips along the ripples, one row at a time. At both 60 and 30 fps it compares the actual picture halfway between two frames with the average of the pair. It also checks how much detail survives and how far the light changes over half a second.
+The [moving-water check](../../worlds/fjord/source/river/water_check.py) runs as part of the weather check. It follows daylight, sunset, moonlight, the descent between the rocks and a low bank. Each half second has 61 poses, including the two ends. The same clock runs from shore. The test measures the brightness of 24-pixel strips along the ripples, one row at a time. At both 60 and 30 fps it compares the actual picture halfway between two frames with the average of the pair. It also checks how much detail survives and how far the light changes over half a second.
 
 The weather check samples the wrap points of the moving textures in five skies. It measures the brightness change across the far waterline, the rate of change of ripples at two distances and the response of the waterfall to upstream rain. In both camera views it finds the first visible birds in a crossing and samples the shadow five times before they appear. It checks that the mist darkens during the approach, that the shadow clears when the flock leaves and that bird positions shift with distance on a sideways camera move.
 
@@ -238,7 +238,7 @@ The cove check follows the tips of the wings and tail above the waves and rocks.
 
 The Last Bird check follows the profile under the jaw and measures how far the roots of throat feathers move relative to the skin as the head turns. It compares three exposures of the same eye to check that the inner eyelid sweeps back from the bill. It checks that the ledge enters outside the frame, that the eye and marked feather stay clear of panel edges and that the first returning bird appears alone. It also compares images with and without a group of birds as it enters or leaves behind the cape across three 16∶9 panels.
 
-The [join check](source/river/join_check.py) follows the eye and bill on mixed and stacked pairs. It checks the centres of the birds against the visible rectangles and the profile against the baked mountain silhouette. In The Awakening it checks that one panel holds both eyes, the brow and the bill at eight points through the turn, and that both median eye positions clear the ridge.
+The [join check](../../worlds/fjord/source/river/join_check.py) follows the eye and bill on mixed and stacked pairs. It checks the centres of the birds against the visible rectangles and the profile against the baked mountain silhouette. In The Awakening it checks that one panel holds both eyes, the brow and the bill at eight points through the turn, and that both median eye positions clear the ridge.
 
 On the world clock, the check follows The Great Crow in both directions and the Witness through the bank in The Stillness. Look for the cyan feather on the same screen as the eye and bill, even in the middle of four square panels. On two and three 32∶9 screens the check also measures clearance for the raised wing, including a panorama rendered as a single picture. The tests cover the reveal. A bird can enter or leave the view and pass through a gap at other times. Test a desk with its own positions, scales and physical bezels before drawing conclusions about that setup.
 
@@ -292,8 +292,8 @@ The default is one sample per frame at 1920 × 1080 and 60 fps. Use `--width` an
 
 ## Credits
 
-*The Fjord · A continuous study*, Murmuration contributors, CrowbarOS. Original work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Code and documentation under [MIT](../../LICENSE). Geometry and landscape views adapted from [One Beat](README.md#credits), with original terrain, forest planting, crow modelling and articulation, animation, shader development and scene direction assisted by OpenAI GPT-6.3-astra in Codex. See the [concept references](../../art/PROVENANCE.md) and the [Poly Haven files](inputs/files.json).
+*The Fjord · A continuous study*, Murmuration contributors, CrowbarOS. Original work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. Code and documentation under [MIT](../../LICENSE). Geometry and landscape views adapted from [One Beat](README.md#credits), with original terrain, forest planting, crow modelling and articulation, animation, shader development and scene direction assisted by OpenAI GPT-6.3-astra in Codex. See the [concept references](../../art/PROVENANCE.md) and the [Poly Haven files](../../worlds/fjord/inputs/files.json).
 
 *The Answer* uses the same crow, landscape and flight. Murmuration contributors shaped the second glance on the rock, the reflection in the far eye and the camera that follows the head of the flock. The credits, tools and terms above apply to the sunset study.
 
-The Moon uses the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) by Ernie Wright at NASA’s Scientific Visualization Studio. The LROC WAC Color Mosaic is from Arizona State University. Lunar Orbiter Laser Altimeter elevation data are from NASA Goddard Space Flight Center. The visible hemisphere was reprojected and graded for this study. See the [data manifest](inputs/lunar.json) and [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No endorsement is implied. The offline file includes credit, licence and asset digest information in the `credits` JSON element.
+The Moon uses the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) by Ernie Wright at NASA’s Scientific Visualization Studio. The LROC WAC Color Mosaic is from Arizona State University. Lunar Orbiter Laser Altimeter elevation data are from NASA Goddard Space Flight Center. The visible hemisphere was reprojected and graded for this study. See the [data manifest](../../worlds/fjord/inputs/lunar.json) and [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). No endorsement is implied. The offline file includes credit, licence and asset digest information in the `credits` JSON element.

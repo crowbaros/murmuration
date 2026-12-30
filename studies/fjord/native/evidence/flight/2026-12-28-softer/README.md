@@ -20,7 +20,7 @@ Try **Limit… → Soften light changes** beside **Dim light**. A saved comfort 
 
 ## What changed
 
-These are **offline SDR renders** with the [standalone player](../../pair/2026-12-28-light.json) on a GeForce RTX 4090 with Vulkan driver 620.85.02. The [lighting adjustment](../../../src/soft_light.rs) changes the shadow and shafts of light before the view splits across screens. The darkest shade at totality remains. In daylight the shaft through The Passage loses half its strength. The adjustment fades through twilight.
+These are **offline SDR renders** with the [standalone player](../../pair/2026-12-28-light.json) on a GeForce RTX 4090 with Vulkan driver 620.85.02. The [lighting adjustment](../../../../../../engine/src/soft_light.rs) changes the shadow and shafts of light before the view splits across screens. The darkest shade at totality remains. In daylight the shaft through The Passage loses half its strength. The adjustment fades through twilight.
 
 The table gives the largest absolute change in average relative luminance across the whole image over any one second. Each row uses two twenty-second captures at 960 × 540 and 30 fps, before video compression. We linearized each sRGB channel and used Rec. 709 weights on a scale from 0 to 1. The [full readings](changes.csv) include the peak change between adjacent pictures, the largest change in any quadrant and luma measured directly in 8-bit code values.
 
@@ -68,4 +68,4 @@ Each [review file](video.csv) has 300 distinct luma pictures on a 30 fps grid. F
 
 ## Credits
 
-*The Fjord — Light through the flock*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [Fjord credits](../../../README.md#credits), [landscape and lunar sources](../../../../FLIGHT.md#credits) and [Studio illustrations](../../../../../../studio/scenes/README.md#artwork-and-sources) apply. OpenAI GPT-6.3-astra in Codex directed the existing assets with the two lighting treatments and compared renders using NumPy. FFmpeg with libx264 encoded the silent BT.709 films and made the shorter review copies. The full-size masters stay outside Git. [Checksums](SHA256SUMS) cover the films, scenes and six tables.
+*The Fjord — Light through the flock*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [Fjord credits](../../../../../../engine/README.md#credits), [landscape and lunar sources](../../../../FLIGHT.md#credits) and [Studio illustrations](../../../../../../studio/scenes/README.md#artwork-and-sources) apply. OpenAI GPT-6.3-astra in Codex directed the existing assets with the two lighting treatments and compared renders using NumPy. FFmpeg with libx264 encoded the silent BT.709 films and made the shorter review copies. The full-size masters stay outside Git. [Checksums](SHA256SUMS) cover the films, scenes and six tables.

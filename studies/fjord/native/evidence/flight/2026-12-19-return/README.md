@@ -8,11 +8,11 @@ Start [on the shore](west.mp4). Follow the thin line of birds above the main flo
 | The split · 2,048 birds | [28 seconds](shore.mp4) | [28 seconds](turn.mp4) | At 00:11 follow the lower stream along the ridge. Watch for the two streams meeting again around 00:22. |
 | The Great Crow · 2,048 steering birds and an approaching formation | [16 seconds](great-shore.mp4) | [16 seconds](great.mp4) | Around 00:07 the first birds from the right meet the rising flock. At 00:15 look under the brow. |
 
-The first two flights have spectacles switched off. The last calls for The Great Crow at blue hour. All six are silent, offline SDR recordings from the [native Vulkan player](../../../README.md#a-steering-flock). The [live trials](../../../../trial/2026-12-19/README.md) measure playback separately. The [earlier study](../2026-12-19/README.md) preserves the first travelling turn.
+The first two flights have spectacles switched off. The last calls for The Great Crow at blue hour. All six are silent, offline SDR recordings from the [native Vulkan player](../../../../../../engine/README.md#a-steering-flock). The [live trials](../../../../trial/2026-12-19/README.md) measure playback separately. The [earlier study](../2026-12-19/README.md) preserves the first travelling turn.
 
 ## Record the flights
 
-Use the [native build](../../../README.md#build) with the pack identified in the [18 December record](../../pair/2026-12-18.json). Set `PLAYER` and `PACK` to the executable and pack. Start from launch and trim in FFmpeg. Moving the inlet clock forward would restart the flock at a different time of day.
+Use the [native build](../../../../../../engine/README.md#build) with the pack identified in the [18 December record](../../pair/2026-12-18.json). Set `PLAYER` and `PACK` to the executable and pack. Start from launch and trim in FFmpeg. Moving the inlet clock forward would restart the flock at a different time of day.
 
 ```bash
 record_flight() {
@@ -61,7 +61,7 @@ Keep these full-size recordings out of Git. The same [credits](#credits) apply.
 
 ## Following a crow
 
-[Inspect one wingbeat](../../../tests/steering.py) by recording a single crow against the clearing sky and subtracting the view without it. The test follows the outer feathers behind the wrist on both strokes. It also compares flight paths at three frame rates, follows returning birds across a display join and checks that five formation peaks match the same views with the steering bank switched off.
+[Inspect one wingbeat](../../../../../../engine/tests/steering.py) by recording a single crow against the clearing sky and subtracting the view without it. The test follows the outer feathers behind the wrist on both strokes. It also compares flight paths at three frame rates, follows returning birds across a display join and checks that five formation peaks match the same views with the steering bank switched off.
 
 In the 1,920 × 1,080 test, five of the tracked birds crossed the join at column 817 and returned within 28 seconds. At shared instants the sampled paths agreed at 1, 30 and 60 fps. The rendered four columns around the join matched the single view exactly in the test frame.
 
@@ -69,7 +69,7 @@ The [spacing survey](spacing.csv) follows each steering bird between consecutive
 
 The ten runs include four flock sizes with both opening directions, a 46-second flight over the headland and twenty minutes with 2,048 birds. The smallest gap was 1.222 m between birds 4657 and 3936 at 39.749 seconds in the headland flight. The closest pass over the full twenty minutes was 1.224 m. The busiest grid bucket across all ten runs contained 23 birds.
 
-This is a centre-to-centre measurement. It cannot establish clearance between wingtips, distance from the terrain or gaps to the authored birds. Repeat it in the [native crate](../../../README.md) with the same pack.
+This is a centre-to-centre measurement. It cannot establish clearance between wingtips, distance from the terrain or gaps to the authored birds. Repeat it in the [native crate](../../../../../../engine/README.md) with the same pack.
 
 ```sh
 cargo test --locked --release --example spacing
@@ -93,7 +93,7 @@ The first two counts are numbers of samples. The longest run gives the first and
 
 Each centre counts before the effects of terrain, overlap or partial opacity. During a complete hold the player omits the bank. Those rows report zero projected centres and 2,048 hidden birds. An empty count for the steering flock can still leave other birds in the frame.
 
-To watch the evening, start the [player](../../../README.md#watch) with `watch --moment 165900 --seed 9801 --flock 2048`. Add `--natural` for the second visit or `--locked` for the view from shore. To record the full twenty minutes from launch, use `record --size 1920x1080 --fps 30 --frames 36000` in place of `watch` and pipe the raw frames to FFmpeg as above. Leave out the trim and resize to retain the full view.
+To watch the evening, start the [player](../../../../../../engine/README.md#watch) with `watch --moment 165900 --seed 9801 --flock 2048`. Add `--natural` for the second visit or `--locked` for the view from shore. To record the full twenty minutes from launch, use `record --size 1920x1080 --fps 30 --frames 36000` in place of `watch` and pipe the raw frames to FFmpeg as above. Leave out the trim and resize to retain the full view.
 
 Repeat both surveys beside the same pack using `jq`. For the count at The Great Crow, the directed visit starts 18 seconds before the peak. The film starts its simulation six seconds earlier, so individual birds can yield in a different order.
 
@@ -119,7 +119,7 @@ survey_flight --moment 165900 --frames 1201 > ordinary.csv
 
 ## Credits
 
-*The Fjord · Back over the headland*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../README.md#credits), [landscape inputs](../../../../inputs/files.json) and [lunar sources](../../../../inputs/lunar.json). The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to adapt the existing steering model, wind, wing motion and approach to The Great Crow. Antigravity Gemini Neon High provided visual critique. No new source artwork was used.
+*The Fjord · Back over the headland*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../../../engine/README.md#credits), [landscape inputs](../../../../../../worlds/fjord/inputs/files.json) and [lunar sources](../../../../../../worlds/fjord/inputs/lunar.json). The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to adapt the existing steering model, wind, wing motion and approach to The Great Crow. Antigravity Gemini Neon High provided visual critique. No new source artwork was used.
 
 The native source revision was `4e1c1ced9f7de98d0e10b002d2085f85c512270c`. The player and pack had the following SHA-256 digests.
 

@@ -50,7 +50,7 @@ Each full recording decoded to 36,000 frames of silent 1920 × 1080 H.264 at 30 
 
 The [mpv check](../../../../trial/check_viewer.py) compared each switched picture with the same frame decoded from each file alone. All four views matched at ten points in the full films and five in the excerpts, including both ends. Chapter navigation and a change of view in motion also worked on the full recordings.
 
-The [raw picture checksums](raw.csv) compare the recording build with the [screen selection build](../../pair/2026-12-27-screens.json) on the same RTX 4090 Vulkan adapter. All 64 full-size RGBA pictures matched byte for byte. To repeat, use the matching launch files for each build and [sample the flight](../../../README.md) with `record --size 1920x1080 --replay SCENE --sample-at 0,7,21,43,51,52,55,56.5,57,58.5,61,63,72,87,113,120`. Hash each block of 8,294,400 bytes separately.
+The [raw picture checksums](raw.csv) compare the recording build with the [screen selection build](../../pair/2026-12-27-screens.json) on the same RTX 4090 Vulkan adapter. All 64 full-size RGBA pictures matched byte for byte. To repeat, use the matching launch files for each build and [sample the flight](../../../../../../engine/README.md) with `record --size 1920x1080 --replay SCENE --sample-at 0,7,21,43,51,52,55,56.5,57,58.5,61,63,72,87,113,120`. Hash each block of 8,294,400 bytes separately.
 
 The full films stay outside Git. These checksums identify the reviewed masters. A different encoder or driver can change them.
 
@@ -63,7 +63,7 @@ The full films stay outside Git. These checksums identify the reviewed masters. 
 
 ## Credits
 
-*The Fjord — Twenty minutes on the inlet*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../README.md#credits) and [landscape notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex used the native player and [existing flights](../../../../trial/shots.py), chose the comparison and made the excerpts. FFmpeg 9.1 with libx264 encoded the original films. The [review copies](SHA256SUMS) use the following command for each master. Each decoded with 360 distinct frames and no audio or chapter track.
+*The Fjord — Twenty minutes on the inlet*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../../../engine/README.md#credits) and [landscape notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex used the native player and [existing flights](../../../../trial/shots.py), chose the comparison and made the excerpts. FFmpeg 9.1 with libx264 encoded the original films. The [review copies](SHA256SUMS) use the following command for each master. Each decoded with 360 distinct frames and no audio or chapter track.
 
 ```sh
 ffmpeg -nostdin -v error -n -ss 51 -i "$MASTER" -frames:v 360 -map 0:v:0 \

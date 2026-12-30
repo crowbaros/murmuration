@@ -98,7 +98,7 @@ The player drew 118,920 frames from launch, including 30,240 in these excerpts. 
 
 ## Conditions
 
-The [staged player and pack](../../native/evidence/pair/2026-12-20-waterfall.json) came from a clean build of `4352f7bb6284104edd6aba74585cd8bda9f17abf` with Rust 1.99.1. See the [build record](../../native/README.md#waterfall-review-builds) for checksums and the host comparison. Each visit launched a fresh player. No timing run requested a still or recorded a movie.
+The [staged player and pack](../../native/evidence/pair/2026-12-20-waterfall.json) came from a clean build of `4352f7bb6284104edd6aba74585cd8bda9f17abf` with Rust 1.99.1. See the [build record](../../../../engine/README.md#waterfall-review-builds) for checksums and the host comparison. Each visit launched a fresh player. No timing run requested a still or recorded a movie.
 
 The system ran Linux x86-64 on a 16-core Ryzen 9 5950X with an RTX 4090, driver 620.85.02, Vulkan and headless Sway 1.12. All outputs used SDR. The desktop was active throughout the trial.
 
@@ -114,7 +114,7 @@ All flights use 2,048 steering birds and turn spectacles off. Individual close b
 
 These are directed launches. They use the [filmed settings](../shots.py) without a saved weather clock. Each live visit uses one shared flock, adaptive detail, four foreground samples and a 60 fps cap. Both cameras start the birds steering at launch. The live player can skip steering steps after a stall, so the birds in the two visits can drift apart.
 
-Each panel presents at its native output size. [Medium detail](../../native/src/quality.rs) reduces cloud sampling and scales each dimension of the reflection buffer to 75%. Low detail reduces cloud sampling again, scales reflections to 50% and scales the scene buffer to 80%. The percentages are relative to the [full buffers for that view](../../source/river/currents.mjs).
+Each panel presents at its native output size. [Medium detail](../../../../engine/src/quality.rs) reduces cloud sampling and scales each dimension of the reflection buffer to 75%. Low detail reduces cloud sampling again, scales reflections to 50% and scales the scene buffer to 80%. The percentages are relative to the [full buffers for that view](../../../../worlds/fjord/source/river/currents.mjs).
 
 The [live table](live.csv) covers each complete visit. The [interval table](intervals.csv) repeats the calculation from one minute in to the end of each visit and for the windows in the [Waterfall](../../native/evidence/flight/2026-12-20-waterfall/README.md) and [Squall](../../native/evidence/flight/2026-12-20-squall/README.md) excerpts. Windows start at the first submission on the last panel to start, plus the stated offset. The ending boundary is excluded. A submission belongs to its window even when presentation happens later. The time between submissions can differ from the time between presentations.
 

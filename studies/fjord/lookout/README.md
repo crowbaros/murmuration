@@ -20,7 +20,7 @@ The optional third treatment uses Rust, wgpu and the Vulkan flight shaders. Open
 
 ## Continue the visit
 
-Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. Look for the warm point of light and the broken line of sky reflected in the dark eye. The [flight shader](../source/river/witness.frag) models the reflection with a ridge profile, two openings and a band of cloud. As the crow turns, the reflection moves across the iris and a narrow highlight follows the rim of the lid. The bill catches more light along its cutting edge. Wear on the bill and the fine barbs over the nostril soften with distance. The third eyelid passes over the eye twice. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
+Build the [native player](../../../engine/README.md) or the [WebGL study](../FLIGHT.md#build). The portrait uses the same mesh, deformations, gestures and camera path for the first twelve seconds. Look for the warm point of light and the broken line of sky reflected in the dark eye. The [flight shader](../../../worlds/fjord/source/river/witness.frag) models the reflection with a ridge profile, two openings and a band of cloud. As the crow turns, the reflection moves across the iris and a narrow highlight follows the rim of the lid. The bill catches more light along its cutting edge. Wear on the bill and the fine barbs over the nostril soften with distance. The third eyelid passes over the eye twice. The sky, water, coast and weather come from the running world. The foreground and background use different projections. The ledge stays in place when the camera is locked.
 
 | Camera at 3840 × 1600 | Native options | WebGL fragment |
 | --- | --- | --- |
@@ -28,9 +28,9 @@ Build the [native player](../native/README.md) or the [WebGL study](../FLIGHT.md
 | Fixed | `--cue lookout --locked` | `#lookout&locked` |
 | Detail | `--cue profile` | `#profile` |
 
-The fixed version of the profile leaves extra room above the head for later visits. At other aspect ratios the camera reframes for the desk. The [native player](../native/README.md#frame-the-witness-across-displays) can use the actual panel edges to keep the bill, eye and crown together. [Continue past takeoff](../FLIGHT.md#from-the-ledge) to see how the directed moment gives way to the ongoing flight.
+The fixed version of the profile leaves extra room above the head for later visits. At other aspect ratios the camera reframes for the desk. The [native player](../../../engine/README.md#frame-the-witness-across-displays) can use the actual panel edges to keep the bill, eye and crown together. [Continue past takeoff](../FLIGHT.md#from-the-ledge) to see how the directed moment gives way to the ongoing flight.
 
-After building the flight assets, run `python lookout/check_river.py` from the working copy of `studies/fjord`. This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
+After building the flight assets, run `python lookout/check_river.py` from the [working copy](../README.md#rebuild-the-scene). This needs the flight environment, Node, EGL, the flight meshes and the Lookout scripts together. It compares projected points on the moving mesh against the Python action on all three cameras at 60 fps, checks the pullback for jumps and measures the space around the eye, crown and bill on selected layouts. It also checks a rewind through the entrance and the exit of the foreground rock on selected virtual walls of up to eight panels. Judge the lighting and materials in the pictures.
 
 The camera can also find the Witness during [a long rest](../FLIGHT.md#a-return-on-the-clock). In those shots the bird keeps its own movements. The flight check projects the eye, bill and crown and tests whether the ledge reaches the lower edge of the frame during seven such moments.
 
@@ -55,9 +55,9 @@ python3 watch.py "$PLAYER_DIR"
 
 Preparation renders 48 previews into a new `views` directory. Each shows 5.65 world seconds into a 1536 × 640 portrait. The launcher checks the settings and SHA-256 digests of the player, pack and pictures before opening. These checks detect mismatches. Obtain the program and art from a trusted source.
 
-Choose a sky with **1** to **4**. **Watch** begins the selected visit. **Join the clock** or **0** uses the present world time and lets the birds choose their own entrance. **Fixed** holds the shore. **Gentle** keeps the Witness perched in the directed visit and slows the world. **Ordinary flight** leaves out spectacles. These choices, the brightness, the display mode and the frame limit apply when joining the clock too. All live choices allow the player to [adapt detail and pace](../native/README.md#background-detail). The menu closes as the flight opens.
+Choose a sky with **1** to **4**. **Watch** begins the selected visit. **Join the clock** or **0** uses the present world time and lets the birds choose their own entrance. **Fixed** holds the shore. **Gentle** keeps the Witness perched in the directed visit and slows the world. **Ordinary flight** leaves out spectacles. These choices, the brightness, the display mode and the frame limit apply when joining the clock too. All live choices allow the player to [adapt detail and pace](../../../engine/README.md#background-detail). The menu closes as the flight opens.
 
-Press **H** in flight to keep a [bookmark](../native/README.md#keep-a-moment) in `murmuration/lookout` beneath `$XDG_STATE_HOME`, normally `~/.local/state`. Keep that folder private. **Last moment** or `python3 watch.py "$PLAYER_DIR" --latest` opens the most recently saved moment paused. Press Space to continue or Esc to close. Keep compatible bookmarks together. The player checks the scene and pack before opening one.
+Press **H** in flight to keep a [bookmark](../../../engine/README.md#keep-a-moment) in `murmuration/lookout` beneath `$XDG_STATE_HOME`, normally `~/.local/state`. Keep that folder private. **Last moment** or `python3 watch.py "$PLAYER_DIR" --latest` opens the most recently saved moment paused. Press Space to continue or Esc to close. Keep compatible bookmarks together. The player checks the scene and pack before opening one.
 
 ### Begin before the landing
 
@@ -76,9 +76,9 @@ Use `--formations` on the prepare, check and launch commands in a new player fol
 - **7 · Great Crow** opens fifteen seconds before the face above the ridge at [02:16.23 in The Long Return](../trial/screening/README.md#the-long-return). Watch the brow and the angle of the bill.
 - **8 · Stillness** opens twelve seconds before the bank at [18:42.52](../trial/screening/README.md#the-stillness). Find the single cyan secondary on the moving wing.
 - **9 · Awakening** opens fourteen seconds before the flock looks straight at you in the last amber light. Watch both eyes blink. In the [browser flight](../FLIGHT.md#watch) start at `#from=386529.55`.
-- **A · The Answer** opens ten seconds before a landing at sunset. Watch the crow turn to look down its bill. Just over two minutes in, the flock takes on the same expression. In **Ordinary flight** the preview shows the single crow at 00:18.40. Both versions start on the same stretch of water. Once the player opens, **6** starts [this sunset](../native/README.md#the-answer) again.
+- **A · The Answer** opens ten seconds before a landing at sunset. Watch the crow turn to look down its bill. Just over two minutes in, the flock takes on the same expression. In **Ordinary flight** the preview shows the single crow at 00:18.40. Both versions start on the same stretch of water. Once the player opens, **6** starts [this sunset](../../../engine/README.md#the-answer) again.
 
-With **9 · Awakening** and **Follow** selected, choose a lens. **Wide** holds the whole face above the water. **Both eyes** follows the brow through the blink. **Catchlight** moves close enough to see the wings reflect the light. All three start at the same instant. **Fixed** watches from the rock. **Gentle** and **Ordinary flight** leave out the turn. After the player opens, **4** and **5** restart the visit with the two [close lenses](../native/README.md#follow-the-light-in-the-eyes).
+With **9 · Awakening** and **Follow** selected, choose a lens. **Wide** holds the whole face above the water. **Both eyes** follows the brow through the blink. **Catchlight** moves close enough to see the wings reflect the light. All three start at the same instant. **Fixed** watches from the rock. **Gentle** and **Ordinary flight** leave out the turn. After the player opens, **4** and **5** restart the visit with the two [close lenses](../../../engine/README.md#follow-the-light-in-the-eyes).
 
 The first two turns follow the same landing. Awakening and The Answer each have their own evening. All four visits continue on the world clock. **Follow** moves with the camera and **Fixed** watches from shore. Select **Ordinary flight** to see a preview and play the same moment without a formation. **Gentle** already omits the formations. **Span displays** fits the live scene to the current layout. The menu previews use one wide frame.
 
@@ -90,7 +90,7 @@ When keeping several builds, give each its own private directory with `--bookmar
 
 Use Linux x86-64, Python 3.12, Blender 5.3, FFmpeg with libx264 and ffprobe. Unreal capture needs a Vulkan SM6 device, Sway with a headless backend and swaymsg. Use the [Linux Unreal 5.9 source build](../unreal/README.md#build) and review the terms there before obtaining the engine. Build UnrealEditor, UnrealEditor-Cmd and ShaderCompileWorker. Keep engine sources and binaries outside the project.
 
-The generated sources come from [One Beat](../README.md#rebuild-the-scene) and the [perched bird](../FLIGHT.md#build). An existing working copy with those assets can supply both. For the smaller set needed here, start in a fresh copy of `studies/fjord` with a virtual environment and the seven checked [Poly Haven inputs](../inputs/files.json). These steps write into the working copy. Visibility baking requires EGL and OpenGL 4.3.
+The generated sources come from [One Beat](../README.md#rebuild-the-scene) and the [perched bird](../FLIGHT.md#build). An existing working copy with those assets can supply both. For the smaller set needed here, start in a fresh copy of `worlds/fjord` with a virtual environment and the seven checked [Poly Haven inputs](../../../worlds/fjord/inputs/files.json). These steps write into the working copy. Visibility baking requires EGL and OpenGL 4.3.
 
 ```bash
 uv pip install -r source/river/requirements.txt
@@ -204,7 +204,7 @@ Use a new output directory each time. Prepare the shader cache and make a short 
 
 ### Follow the same gesture in native flight
 
-Point `PLAYER` and `PACK` at the [native executable and pack](../native/README.md#build). Run the two live tests separately. Use the same camera, viewport, cap and settling time for both.
+Point `PLAYER` and `PACK` at the [native executable and pack](../../../engine/README.md#build). Run the two live tests separately. Use the same camera, viewport, cap and settling time for both.
 
 ```bash
 python native_live.py "$PLAYER" "$PACK" "$WORK/live-native" --track moving
@@ -216,7 +216,7 @@ In the native **timing/windows.csv**, subtract 387108 from the world time to rec
 
 ## Record the native cameras
 
-With the [native player and pack](../native/README.md#build) built from the same sources, set `PLAYER` to the path of the executable and `PACK` to the path of Fjord.pack.
+With the [native player and pack](../../../engine/README.md#build) built from the same sources, set `PLAYER` to the path of the executable and `PACK` to the path of Fjord.pack.
 
 ```bash
 python native_take.py "$WORK/native" --binary "$PLAYER" --pack "$PACK"

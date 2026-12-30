@@ -8,12 +8,12 @@ The unpacked Void player and the standalone [Studio review folder](../../../../.
 
 Both players ran on the build host, using two private Sway 1.12 outputs in SDR. Each passed the following checks.
 
-- [Wayland](../../tests/wayland.py) exercised desktop v1 startup, cancellation, dismissal and stop while blanked. Standalone checks moved, rotated, scaled, removed and restored outputs, stopped both displays, recovered from compositor exit and opened in portrait.
-- [Screens](../../tests/screens.py) checked the shared picture through seek, rotation and hotplug and left unselected outputs black.
-- [Weather](../../tests/season.py) checked a single checkpoint for two displays, a paused return after a simulated day away, playback speed and seeking.
-- [Audio](../../tests/audio.py) checked mute, volume, idle silence and a dark screen with a private PCM sink.
-- [Snapshots](../../tests/snapshots.py) compared the paused and reframed picture on both sides of a measured gap. A black panel and dismissal with Escape returned no picture.
-- [Timer](../../tests/timer.py) checked the deadline from the first picture through pause and output sleep, including early dismissal.
+- [Wayland](../../../../../engine/tests/wayland.py) exercised desktop v1 startup, cancellation, dismissal and stop while blanked. Standalone checks moved, rotated, scaled, removed and restored outputs, stopped both displays, recovered from compositor exit and opened in portrait.
+- [Screens](../../../../../engine/tests/screens.py) checked the shared picture through seek, rotation and hotplug and left unselected outputs black.
+- [Weather](../../../../../engine/tests/season.py) checked a single checkpoint for two displays, a paused return after a simulated day away, playback speed and seeking.
+- [Audio](../../../../../engine/tests/audio.py) checked mute, volume, idle silence and a dark screen with a private PCM sink.
+- [Snapshots](../../../../../engine/tests/snapshots.py) compared the paused and reframed picture on both sides of a measured gap. A black panel and dismissal with Escape returned no picture.
+- [Timer](../../../../../engine/tests/timer.py) checked the deadline from the first picture through pause and output sleep, including early dismissal.
 
 In a moved copy of Studio, a renamed June dawn file opened on the correct picture without starting playback. **Ctrl+E** returned to Seasons with June dawn selected. **Watch** and **Esc** returned to the same Studio window pixel for pixel. This directed scene left no weather checkpoint.
 
@@ -21,7 +21,7 @@ These are local checks. Physical scanout, HDR, battery, lower-power hardware, in
 
 ## Repeat the comparison
 
-Use the [build instructions](../../README.md#build), [Void toolchain settings](2026-12-27-highlights-void.md#repeat-the-build) and [staging and packaging checks](../../README.md#package-a-void-build) with the records above. Use Studio from `cd08c28b1b34d8b57b208598248f8a2270062bd7` and the Wayland check from `5012a6a9e16b6047df104ad8f30bc195486d31ba` or later. That check reads the opening panel dimensions after the player flushes the timing log.
+Use the [build instructions](../../../../../engine/README.md#build), [Void toolchain settings](2026-12-27-highlights-void.md#repeat-the-build) and [staging and packaging checks](../../../../../engine/README.md#package-a-void-build) with the records above. Use Studio from `cd08c28b1b34d8b57b208598248f8a2270062bd7` and the Wayland check from `5012a6a9e16b6047df104ad8f30bc195486d31ba` or later. That check reads the opening panel dimensions after the player flushes the timing log.
 
 From the repository root, use Bash, ImageMagick 7.1.2-39 and a private, empty `RUN`. Set `STUDIO` to the standalone review folder and `VOID` to the unpacked directory. Allow space for the full-size PNGs.
 

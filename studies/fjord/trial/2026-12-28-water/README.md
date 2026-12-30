@@ -8,9 +8,9 @@ Both films show the same six seconds in each half. The revision keeps the camera
 
 A row of pixels can cover many wave crests towards the horizon. Projecting a camera move through that row can cover several more in a single frame. The old slope samples used a fixed texture level. The surface taps were evenly spaced and had a limited reach. Bright reflections amplified small sampling changes into fast horizontal streaks. The effect showed up in raw moving-camera frames. A shore-only check missed it.
 
-The [camera](../../source/river/currents.mjs) now estimates the sweep over 50 ms of world time. The [lake](../../source/river/lake.glsl) uses the footprint and direction of each ripple to attenuate detail a pixel cannot resolve. Overlapping scales of wind, waves travelling in several directions and a spread of reflected rays break up the parallel lines. The renderer needs no history buffer. A fixed camera still sees the wind and waves.
+The [camera](../../../../worlds/fjord/source/river/currents.mjs) now estimates the sweep over 50 ms of world time. The [lake](../../../../worlds/fjord/source/river/lake.glsl) uses the footprint and direction of each ripple to attenuate detail a pixel cannot resolve. Overlapping scales of wind, waves travelling in several directions and a spread of reflected rays break up the parallel lines. The renderer needs no history buffer. A fixed camera still sees the wind and waves.
 
-The [regression check](../../source/river/water_check.py) samples 61 poses per half second. It compares a real intermediate pose with the mean of its neighbours at intervals of 1/60 and 1/30 second. It measures short horizontal strips one row at a time and also checks for motion, spatial detail and light. In the 816 × 459 moving inlet, the 60 fps error fell from 1.852 to 0.212 in the reference renderer and from 1.873 to 0.241 in Vulkan. Both earlier renders failed the 0.45 limit.
+The [regression check](../../../../worlds/fjord/source/river/water_check.py) samples 61 poses per half second. It compares a real intermediate pose with the mean of its neighbours at intervals of 1/60 and 1/30 second. It measures short horizontal strips one row at a time and also checks for motion, spatial detail and light. In the 816 × 459 moving inlet, the 60 fps error fell from 1.852 to 0.212 in the reference renderer and from 1.873 to 0.241 in Vulkan. Both earlier renders failed the 0.45 limit.
 
 ## Five flights
 
@@ -50,7 +50,7 @@ At 3840 × 2160 the moving inlet fell from 1.009 to 0.340. **Crosswind is the ex
 
 The [earlier](previous/samples.csv) and [revised](current/samples.csv) samples cover nine views in each camera at 816 × 459, 1920 × 1080 and 3840 × 2160. These are uncompressed panel crops with the extra steering flock off. Authored birds can still enter the frame. Pitch is the canvas width divided by 34 and rounded. [Earlier](previous/power.csv) and [revised](current/power.csv) power tables preserve all 121 bins. The Void build reproduced the RGBA digests and measurements for both views of Inlet, Moonlight, Cove and Bank at 1080p.
 
-The [reference check](../../native/tests/reference.py) compared 19 Vulkan stills against the OpenGL study and against two adjoining Vulkan panels. The largest mean RGB difference from the reference was 0.310 levels. Across the 16 columns at the join the peak channel difference was four. One pixel elsewhere in Gaze differed by six levels between whole and split versions. See the [readings](reference.json). A split render cannot measure a physical join.
+The [reference check](../../../../engine/tests/reference.py) compared 19 Vulkan stills against the OpenGL study and against two adjoining Vulkan panels. The largest mean RGB difference from the reference was 0.310 levels. Across the 16 columns at the join the peak channel difference was four. One pixel elsewhere in Gaze differed by six levels between whole and split versions. See the [readings](reference.json). A split render cannot measure a physical join.
 
 ## What did it cost?
 
@@ -72,7 +72,7 @@ Use Python 3.11 or newer, FFmpeg and ffprobe in this directory. [Verification](v
 ```sh
 python3 -BS verify.py
 python3 sample.py "$PLAYER" "$PACK" "$RUN/spectrum"
-python3 ../../source/river/water_check.py "$PLAYER" "$PACK"
+python3 ../../../../worlds/fjord/source/river/water_check.py "$PLAYER" "$PACK"
 "$PLAYER" watch --pack "$PACK" --replay scenes/Inlet-Moving.json --at-mark
 "$PLAYER" record --pack "$PACK" --replay scenes/Inlet-Shore.json --at-mark \
   --size 1920x1080 --fps 60 --frames 1 | sha256sum
@@ -83,4 +83,4 @@ python3 ../../source/river/water_check.py "$PLAYER" "$PACK"
 
 For Shore add `--locked`. To time Cove or Crosswind replace `--moment 383666 --natural` with `--moment 28940 --cue cove --at 22` or `--moment 383600 --cue crosswind --at 55`. Repeat at `3840x2160`. These timing runs start steering at the benchmark frame. For the films, use `record` with the openings and offsets above, `--from-launch` at nonzero offsets, and the full shot lengths at 60 fps.
 
-*The Fjord — Water in motion*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. OpenAI GPT-6.3-astra in Codex adapted the project’s lake shader, directed and measured these offline studies and cropped the two review films. The [first concepts](../../../../art/README.md) informed the light. See the [source and credits](../../FLIGHT.md#credits), [native credits](../../native/README.md#credits) and [asset policy](../../../../ASSETS.md). FFmpeg 9.1 with libx264 encoded the silent BT.709 films at 60 fps. Both stack 960 × 336 unscaled crops starting at row 744, column 384 moving or 412 fixed, for frames 90–449 of the inlet. No interpolation. [Checksums](SHA256SUMS) cover the films, scenes, measurements and scripts.
+*The Fjord — Water in motion*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. OpenAI GPT-6.3-astra in Codex adapted the project’s lake shader, directed and measured these offline studies and cropped the two review films. The [first concepts](../../../../art/README.md) informed the light. See the [source and credits](../../FLIGHT.md#credits), [native credits](../../../../engine/README.md#credits) and [asset policy](../../../../ASSETS.md). FFmpeg 9.1 with libx264 encoded the silent BT.709 films at 60 fps. Both stack 960 × 336 unscaled crops starting at row 744, column 384 moving or 412 fixed, for frames 90–449 of the inlet. No interpolation. [Checksums](SHA256SUMS) cover the films, scenes, measurements and scripts.

@@ -2,7 +2,7 @@
 
 [Follow the lowest birds](Moving.mp4) or [watch from shore](Shore.mp4). Look along the bottom of the flock as the near birds come through. The earlier flight is above, the revision below. Both silent details play at normal speed from 8.4 to 12.4 seconds in clearing weather.
 
-This is a different flight from the ordinary banks in [Dark water and White ribbon](../2026-12-29-inlet/README.md#what-happens-to-the-line). To make room in the middle, the distant birds turn around a ring. Its lower arc used to flatten as the birds approached the lake together. The [new path](../../source/river/birds.vert) gives the turn time to travel across the inlet and through the ranks. Watch for individual birds still skimming the water.
+This is a different flight from the ordinary banks in [Dark water and White ribbon](../2026-12-29-inlet/README.md#what-happens-to-the-line). To make room in the middle, the distant birds turn around a ring. Its lower arc used to flatten as the birds approached the lake together. The [new path](../../../../worlds/fjord/source/river/birds.vert) gives the turn time to travel across the inlet and through the ranks. Watch for individual birds still skimming the water.
 
 ## Open the whole picture
 
@@ -32,11 +32,11 @@ The [earlier player](../../native/evidence/pair/2026-12-29-low-light.json) and t
 
 [The position survey](traces.py) follows the 29,196 centres in the distant ring for the pictured flight before the terrain hides any. It samples 33 poses an eighth of a second apart. Across the middle ten 160-pixel strips, the [median spread](tables/edge.csv.xz) rose from 4.70 to 19.72 pixels in flight and from 6.73 to 15.79 from shore. At least 2,928 centres in the frame stayed below 12 metres in flight and 3,269 from shore. The lowest birds now fly higher through part of the turn. The number of centres inside the frame and inside a circle of radius 108 pixels at its centre stayed the same at each sample in both cameras, including the reverse turn with seed 12.
 
-For [seven seeds](tables/motion.csv.xz), we sampled the far ring every half second from 20 seconds before the turn through 21.5 seconds after it. For centres below 24 metres we took two more positions 86 milliseconds on either side to estimate speed and acceleration in three dimensions. Peak speed rose from 34.37 to 35.46 m/s. Peak acceleration rose from 10.25 to 10.76 m/s². The highest 95th percentile for speed fell from 21.66 to 21.59 m/s. The [crossing test](../../source/river/crossing_check.py) also checks the clear opening, speed and the entrances of the near birds across landscape, portrait and wide views.
+For [seven seeds](tables/motion.csv.xz), we sampled the far ring every half second from 20 seconds before the turn through 21.5 seconds after it. For centres below 24 metres we took two more positions 86 milliseconds on either side to estimate speed and acceleration in three dimensions. Peak speed rose from 34.37 to 35.46 m/s. Peak acceleration rose from 10.25 to 10.76 m/s². The highest 95th percentile for speed fell from 21.66 to 21.59 m/s. The [crossing test](../../../../worlds/fjord/source/river/crossing_check.py) also checks the clear opening, speed and the entrances of the near birds across landscape, portrait and wide views.
 
 ## Repeat
 
-Use each player at its own revision. Make separate files for each take and add `--locked` for shore. For rain change the weather to `rain`, the start to 0 and the count to 900. Use [the build instructions](../../native/README.md#build) and keep the full recordings outside Git.
+Use each player at its own revision. Make separate files for each take and add `--locked` for shore. For rain change the weather to `rain`, the start to 0 and the count to 900. Use [the build instructions](../../../../engine/README.md#build) and keep the full recordings outside Git.
 
 ```sh
 "$PLAYER" record --pack "$PACK" --seed 9801 --moment 691 --cue passage \

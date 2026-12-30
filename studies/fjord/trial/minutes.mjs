@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { score } from '../source/river/currents.mjs'
+import { score } from '../../../worlds/fjord/source/river/currents.mjs'
 
 function index(keys, key) {
   if (!keys.has(key)) keys.set(key, keys.size)

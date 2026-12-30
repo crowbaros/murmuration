@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Vector
 
 here = Path(__file__).resolve().parent
-sys.path[:0] = [str(here), str(here.parent / "source")]
+sys.path[:0] = [str(here), str(here.parents[2] / "worlds/fjord/source")]
 import coast
 import forest
 import studio as st

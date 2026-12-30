@@ -72,7 +72,7 @@ do
 done
 ```
 
-To inspect the experiment, apply [the patch](three.patch) with `git apply` at the root of a separate checkout at `96af3fb3504f611d475ec3f69b9b62b6ef908250`. Use the [native build instructions](../../native/README.md) for both players. From this directory, set `REFERENCE` and `GROUPED` to their respective executables, `PACK` to the verified pack and `TMPDIR` to a private directory on a memory filesystem. For example, the following measures the first pair in two new directories.
+To inspect the experiment, apply [the patch](three.patch) with `git apply` at the root of a separate checkout at `96af3fb3504f611d475ec3f69b9b62b6ef908250`. Use the [native build instructions](../../../../engine/README.md) for both players. From this directory, set `REFERENCE` and `GROUPED` to their respective executables, `PACK` to the verified pack and `TMPDIR` to a private directory on a memory filesystem. For example, the following measures the first pair in two new directories.
 
 ```sh
 PYTHONPATH=.. python3 -BS flight.py "$REFERENCE" "$PACK" "$RUN/one" 1

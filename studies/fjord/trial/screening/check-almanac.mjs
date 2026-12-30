@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { JSDOM, VirtualConsole } from 'jsdom'
 
-const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
+const { transport } = await import(pathToFileURL(path.resolve('../../../worlds/fjord/source/river/transport.mjs')))
 const root = process.argv[2]
 const file = pathToFileURL(path.resolve(root, 'The Almanac.html'))
 const html = fs.readFileSync(file, 'utf8')

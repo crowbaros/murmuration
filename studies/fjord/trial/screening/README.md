@@ -15,7 +15,7 @@ Make an offline screening of [The Fjord](../../FLIGHT.md). Open **Murmuration.ht
 - In **Moonlit passage**, a crow banks through the moonlight at 0:24 and the valley opens up at 3:21. This optional film follows three minutes and 44 seconds of the second visit without a cue. Find the bird at `#film/moonlit/1440` or `#clock/812/day`. With both studies present, choose **View on world clock** to see the corresponding whole second alongside the ordinary sky. From 13:08 through 16:51, **See this second in 4K** takes you back to that second of the recording. Outside that range the link opens the film at the beginning.
 - **The long watch** continues Blue hour for twenty minutes. Each camera has its own markers. In the moving take, climb above the mist at 3:35 and follow the falls at 14:00. From shore, look for the ribbon at 5:11, the close pass at 11:38.5 and the two currents at 18:51. The bookmark `#film/watch/41910/shore` goes straight to the pass. Switch cameras to stay at that instant.
 - Choose **Continue live from here** to pick up the same flight in the WebGL study. It can continue past the last recording. A browser preference for reduced motion changes the flight. **Live flight** joins the inlet on the current clock. Visit again later to see where the flock has gone. In the viewing guide choose **Live without spectacles** to keep to ordinary flight. For a repeatable live comparison, try **Twenty minutes on the world clock** in the same guide. Both links start at the beginning of the selected visit in World clock or at world second 4880 elsewhere in the guide. Only the second suppresses spectacles. Neither flight stops after twenty minutes.
-- With the [native player](../../native/README.md) included, pause a Vulkan film and open **Viewing guide**. Copy the **Continue in Vulkan** command into a terminal in the screening folder. It starts at the selected world time with your camera and dim setting. The player frames the whole scene for its window. In World clock, use the second command to leave out spectacles. The page never runs a command.
+- With the [native player](../../../../engine/README.md) included, pause a Vulkan film and open **Viewing guide**. Copy the **Continue in Vulkan** command into a terminal in the screening folder. It starts at the selected world time with your camera and dim setting. The player frames the whole scene for its window. In World clock, use the second command to leave out spectacles. The page never runs a command.
 
 Check **Start paused** in **Continue in Vulkan** to hold the first picture until you press **Space**. Check **Fullscreen** to fill the output. If the [other players](#local-players) are available, use **Live player** to [open the same frame](../README.md#open-on-a-frame) in [Godot](../../godot/README.md#build-and-run) or [Unreal](../../unreal/README.md#watch). Each opens a single view. Displays and moving panoramas keep the native command.
 
@@ -141,7 +141,7 @@ python -m screening.horizons "$OUT" --binary "$PLAYER" --pack "$PACK"
 
 The [gallery builder](horizons.py) checks fifty tiled compositions against single renders using the [same edge tests](../walls.py) as the display study. It records the shots, panel rectangles, build hashes, seam measurements and cyan pixel positions in `displays/world/frames.json`. Rerunning the command checks the picture hashes, settings and build identities. Use a fresh directory to redraw the views with another player or pack.
 
-**Render this view** gives the command to draw the picture again with the same clock, seed and camera. For a single display select it and open **Render just this panel**. That command uses [single-panel capture](../../native/README.md#capture-one-panel-at-its-own-resolution) to write a PNG of the selected rectangle. **Open whole PNG** always opens the complete composition. To use a local launcher, place a trusted executable `Capture` beside the matching `Fjord.pack` in the output folder before building. It must forward its arguments to the native player with that pack.
+**Render this view** gives the command to draw the picture again with the same clock, seed and camera. For a single display select it and open **Render just this panel**. That command uses [single-panel capture](../../../../engine/README.md#capture-one-panel-at-its-own-resolution) to write a PNG of the selected rectangle. **Open whole PNG** always opens the complete composition. To use a local launcher, place a trusted executable `Capture` beside the matching `Fjord.pack` in the output folder before building. It must forward its arguments to the native player with that pack.
 
 To include **Two flights.html**, record the films with `screening.visits` in the same folder, then run the command below. Include the matching **The Fjord.html** in that folder before building to offer live WebGL playback. The WebGL links follow the selected camera and time. In Horizons they keep the chosen panel too.
 
@@ -172,7 +172,7 @@ The native study starts at the [Lookout](../../lookout/README.md) and stays with
 | Last Gold | 48 s | The eye in profile and the near wing crossing the sky in the fixed camera |
 | The First Stroke | 15 s | The same light, with three views of the flight from 33.75 to 36.25 world seconds |
 
-From the trial directory, use a fresh output directory and the matching [native player and pack](../../native/README.md#build). The recording needs Python with NumPy and Pillow, FFmpeg, ffprobe and a working Vulkan device. It can run without a Wayland session.
+From the trial directory, use a fresh output directory and the matching [native player and pack](../../../../engine/README.md#build). The recording needs Python with NumPy and Pillow, FFmpeg, ffprobe and a working Vulkan device. It can run without a Wayland session.
 
 ```sh
 python -m screening.witness "$OUTPUT" --binary "$PLAYER" --pack "$PACK"
@@ -181,7 +181,7 @@ node screening/check-witness.mjs "$OUTPUT"
 
 The encoder defaults to libx264. Add `--codec h264_nvenc` where supported. Each movie uses the same codec throughout. Keep the files in **segments** for recovery at the next section. Try `--only flight` for one moving take of The First Stroke. The other takes are `shore`, `detail`, `sky`, `sky-shore`, `ember` and `ember-shore`. Running the full command again checks the completed movies against their settings, executable and pack, then decodes each take and draws fresh stills. Keep logs, work files and full-size recordings outside Git.
 
-Each 3840 × 1600 movie is a silent offline render. The long takes advance one sixtieth of a second per picture. The First Stroke draws 360 pictures per world second and plays them at one sixth speed. The moving, fixed and close views use 24, 32 and 64 linear-light samples per picture respectively, with a 126° shutter. See [native exposure](../../native/README.md#follow-a-wing-through-an-exposure) for the sampling method.
+Each 3840 × 1600 movie is a silent offline render. The long takes advance one sixtieth of a second per picture. The First Stroke draws 360 pictures per world second and plays them at one sixth speed. The moving, fixed and close views use 24, 32 and 64 linear-light samples per picture respectively, with a 126° shutter. See [native exposure](../../../../engine/README.md#follow-a-wing-through-an-exposure) for the sampling method.
 
 The check reads all 25,740 frames. It verifies the presentation times, keyframe spacing and length, tests adjacent RGB frames at 768 × 320 for repeats and compares 245 separately drawn pictures, including both sides of every section boundary. Mean absolute error must be below three levels on an eight-bit scale for each comparison. A difference alone cannot establish smooth movement. Inspect the shoulder, wrist, toe clearance and the ends of the feathers. Review the distant flock in motion as well.
 
@@ -325,7 +325,7 @@ For `--only`, choose `stillness`, `stillness-shore`, `stillness-open` or `stilln
 
 Start in the last amber light. A dark bank rises above the ridge. Look for the first eye at 00:11.75. At 00:14 the bill tips down and the flock faces the shore. Both eyes blink just over a second later. Follow the birds out of the cheek as the shape comes apart.
 
-The 32-second film begins at `#from=386529.55` on the [continuous flight](../../FLIGHT.md#watch). Place a matching **The Fjord.html** in the output directory before assembly for the live links. Use a fresh folder and the [native player and pack](../../native/README.md#build).
+The 32-second film begins at `#from=386529.55` on the [continuous flight](../../FLIGHT.md#watch). Place a matching **The Fjord.html** in the output directory before assembly for the live links. Use a fresh folder and the [native player and pack](../../../../engine/README.md#build).
 
 ```sh
 python -m screening.witness "$OUTPUT" --awakening --binary "$PLAYER" --pack "$PACK"
@@ -356,7 +356,7 @@ Start **The Answer.html** at sunset and let all 2 minutes 40 seconds play. Watch
 
 Press **C** to stay by the rock at the same instant. **Space** plays or pauses and the arrow keys step a frame at a time. Try `#answer/1104/shore` or `#answer/7989/flight`. Choose **Continue live** to carry that camera and time into [the WebGL flight](../../FLIGHT.md#watch). Press **6** in the live player to start the sunset again. **0** returns to the present.
 
-**Across displays** opens **The Answer Across Displays.html**. Look for the single bird low on the left, then for the head of the flock above the falls on the right. **P** selects the lower landscape panel, the tall panel or the whole desk. Both films use the [same two screen rectangles](#the-awakening) as the earlier dusk visit. The still and the browser view keep the selected crop. The [native player](../../native/README.md#the-answer) uses the actual Wayland layout.
+**Across displays** opens **The Answer Across Displays.html**. Look for the single bird low on the left, then for the head of the flock above the falls on the right. **P** selects the lower landscape panel, the tall panel or the whole desk. Both films use the [same two screen rectangles](#the-awakening) as the earlier dusk visit. The still and the browser view keep the selected crop. The [native player](../../../../engine/README.md#the-answer) uses the actual Wayland layout.
 
 Open **Beyond the film** for five later moments on the same evening. The pictures keep the selected camera. Each link opens the live scene twelve seconds before the picture, with the same panel selection. Without the WebGL page it opens the full PNG.
 
@@ -463,7 +463,7 @@ The first run draws 60 stills. Later runs check their digests, the WebP copies, 
 
 Open **Follow the light.html**. For the first twelve seconds stay with **Catchlight**. When a wingtip reflects the sky, pause with **Space**. Press **C** to step out to **Both eyes**, **Wide** and **From shore** at that instant. Look for the same lowering brow in each view. At frame 922 the glints are gone. At 966 look for the other eye.
 
-Each recording follows the same 32 seconds as [The Awakening](#the-awakening). It uses one instant per picture at 60 fps, the sampling used in the [live player](../../native/README.md#follow-the-light-in-the-eyes). The recording clock advances in equal steps regardless of rendering speed. Use the [Wayland trial](../README.md#keep-the-flock-on-one-screen) to measure live delivery.
+Each recording follows the same 32 seconds as [The Awakening](#the-awakening). It uses one instant per picture at 60 fps, the sampling used in the [live player](../../../../engine/README.md#follow-the-light-in-the-eyes). The recording clock advances in equal steps regardless of rendering speed. Use the [Wayland trial](../README.md#keep-the-flock-on-one-screen) to measure live delivery.
 
 The films stop. **Continue live** carries the lens and time into the WebGL flight. Try `#turn/720/glint` or `#turn/840/brow`. The lens returns to the wide view by 26 seconds. **From shore** holds a fixed camera at the inlet for the whole visit. A reduced motion preference selects that view when there is no camera in the link. Reduced motion also changes the live flight.
 
@@ -534,7 +534,7 @@ Each take decodes 1,800 pictures. The check renders 40 independent stills, reduc
 
 The left screen ends at the trees. The right screen reaches the water. In **The Great Crow**, follow the light under the brow as the flock lifts a wing. In **The Stillness**, follow the tips of the feathers beneath the cyan one.
 
-The [comparison](span.py) uses two [native players](../../native/README.md) with the same pack. Set `WINDWARD` to a separate build of revision `33f62af18b054422a97f59b241e516ae4e7c9549` and `PLAYER` to the current executable. Start with an empty output directory. To continue live, place the current [WebGL flight](../../FLIGHT.md) there as **The Fjord.html** before assembly. Add **CREDITS.txt** there to include a credit link.
+The [comparison](span.py) uses two [native players](../../../../engine/README.md) with the same pack. Set `WINDWARD` to a separate build of revision `33f62af18b054422a97f59b241e516ae4e7c9549` and `PLAYER` to the current executable. Start with an empty output directory. To continue live, place the current [WebGL flight](../../FLIGHT.md) there as **The Fjord.html** before assembly. Add **CREDITS.txt** there to include a credit link.
 
 ```sh
 python -m screening.span "$OUTPUT" --windward "$WINDWARD" --binary "$PLAYER" --pack "$PACK"
