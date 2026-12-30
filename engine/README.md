@@ -755,7 +755,7 @@ The [engine trial](../studies/fjord/trial/README.md) compares the three Vulkan r
 
 The [hosted checks](../.github/workflows/native.yml) run on each pull request. The [headless bundle check](check_contract.py) uses the compiled player, generated flight tracks and placeholders for the graphics. It stages a temporary pair, collects notices from the locked crates, replays the Studio gallery, verifies the bundle checksums and compares the player's long options and JSON fields with this guide. It produces no playable pack or release record.
 
-From the source directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../worlds/fjord/source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
+From this directory, with the same `SCENE` and `CARGO_TARGET_DIR`, run the following checks. The optional graphics comparison uses the [flight study environment](../worlds/fjord/source/river/requirements.txt), Node and EGL. The Wayland check starts a private headless Sway compositor with two virtual outputs and sends synthetic input only there. It requires Sway, swaymsg, wtype and a working GLES renderer with Wayland Vulkan presentation.
 
 ```sh
 cargo fmt --check
@@ -767,8 +767,8 @@ pack="$CARGO_TARGET_DIR/release/Fjord.pack"
 python3 -BS check_contract.py "$player" "$SCENE/drafts/river/tracks.bin"
 python3 tests/paths.py "$player" "$pack" "$CARGO_TARGET_DIR/paths"
 python3 tests/reference.py "$player" "$pack" "$SCENE" "$CARGO_TARGET_DIR/images"
-python3 ../source/river/water_check.py "$player" "$pack"
-python3 ../source/river/stratus_check.py "$player" "$pack"
+python3 ../worlds/fjord/source/river/water_check.py "$player" "$pack"
+python3 ../worlds/fjord/source/river/stratus_check.py "$player" "$pack"
 python3 tests/steering.py "$player" "$pack" "$CARGO_TARGET_DIR/steering"
 python3 tests/wayland.py "$player" "$pack" "$CARGO_TARGET_DIR/wayland"
 python3 tests/audio.py "$player" "$pack"
