@@ -13,7 +13,7 @@ struct Trial {
     tracks: PathBuf,
     #[arg(long, default_value_t = 9801)]
     seed: u32,
-    #[arg(long, default_value_t = 20)]
+    #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(..=100_000))]
     warmup: u32,
     /// Sampled frames of every shot, in 60 Hz steps.
     #[arg(long, default_value_t = 200, value_parser = clap::value_parser!(u32).range(1..=100_000))]
