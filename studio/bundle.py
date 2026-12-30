@@ -247,6 +247,16 @@ def add_studio(output):
     studio.mkdir()
     for name in (
         "murmuration-studio",
+        "window.py",
+        "settings.py",
+        "flights.py",
+        "exports.py",
+        "jobs.py",
+        "captures.py",
+        "dialogs.py",
+        "watch_from.py",
+        "rows.py",
+        "theme.py",
         "comfort.py",
         "scene.py",
         "forecast.py",
