@@ -1,7 +1,6 @@
 --- a/engine/src/script.rs
 +++ b/engine/src/script.rs
-@@ -41,6 +41,10 @@
- 
+@@ -43,5 +43,9 @@
      fn load(ctx: Context, tracks: &[u8]) -> Result<Self> {
          ctx.with(|js| -> Result<()> {
 +            let layers = std::env::var("FJORD_BANKS").unwrap_or_else(|_| "1".into());

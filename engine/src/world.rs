@@ -100,7 +100,7 @@ pub struct Scene {
 
 /// An ordinary, authored fold can cross an outlying stretch of shore
 /// while the steering flock is still over the middle of the inlet.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct Arrival {
     origin: f64,
     max_age: f64,
@@ -237,7 +237,7 @@ impl World {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct Schedule {
     pub cues: std::collections::BTreeMap<char, String>,
     pub light: std::collections::BTreeMap<String, f64>,

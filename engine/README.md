@@ -70,7 +70,7 @@ Use [stage.py](stage.py) on the native Linux build host, with Python 3.11+, the 
 For the [18 December test build](../studies/fjord/native/evidence/pair/2026-12-18.json), set `PLAYER` and `PACK` to the two measured files and `DESTINATION` to an unused directory name. Run in this directory with a new destination under private storage.
 
 ```sh
-python3 -B stage.py evidence/pair/2026-12-18.json "$PLAYER" "$PACK" "$DESTINATION" &&
+python3 -B stage.py ../studies/fjord/native/evidence/pair/2026-12-18.json "$PLAYER" "$PACK" "$DESTINATION" &&
     (cd "$DESTINATION" && sha256sum --strict -c pair.sha256)
 ```
 
@@ -286,7 +286,7 @@ Open [After rain](../studies/fjord/native/evidence/flight/2026-12-28-rain/README
 
 ```sh
 "$PLAYER" watch --pack "$PACK" \
-    --replay evidence/flight/2026-12-28-rain/after-rain-moving.json \
+    --replay ../studies/fjord/native/evidence/flight/2026-12-28-rain/after-rain-moving.json \
     --paused --from-launch --at 9.033333333333333
 ```
 

@@ -49,17 +49,13 @@ fn requests(script: &Script) -> Vec<Request> {
 }
 
 /// The replies of every entry point, as text.
-fn replies(script: &Script, (shot, weather, observer): &Request) -> [String; 4] {
-    let arrival: String = script.context.with(|js| {
-        let compose: Function = js.eval(include_str!("../../script/arrival.js")).unwrap();
-        let request = serde_json::to_string(shot).unwrap();
-        compose.call((request,)).catch(&js).unwrap()
-    });
+fn replies(script: &Script, (shot, weather, observer): &Request) -> [String; 5] {
     let wind = script.wind(shot.time, *weather).unwrap();
     [
         script.sample_text(shot, *weather, *observer).unwrap(),
         format!("{:?} {:?}", wind.velocity, wind.front),
-        arrival,
+        format!("{:?}", script.schedule().unwrap()),
+        format!("{:?}", script.arrival(shot).unwrap()),
         format!(
             "{:?}",
             script
