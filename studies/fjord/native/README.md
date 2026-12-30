@@ -20,3 +20,7 @@ See [the engine guide](../../../engine/README.md#desktop-idle-session-v1).
 ## Stage a tested pair
 
 See [the engine guide](../../../engine/README.md#stage-a-tested-pair).
+
+## Credits
+
+See [the engine guide](../../../engine/README.md#credits) for the player and sound, and [the flight study](../FLIGHT.md#credits) for the landscape and Moon.
