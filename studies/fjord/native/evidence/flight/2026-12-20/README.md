@@ -7,11 +7,11 @@
 | 08:00–09:06 | [Moonlit turn](moon.mp4) | [From shore](shore.mp4) | At 00:14 the flock hangs between the spruce tips and the snow. At 00:38 the last birds are leaving the moving view on the left. |
 | 14:18–14:54 | [Before dawn](dawn.mp4) | [From shore](dawn-shore.mp4) | At 00:09 the first birds clear the ridge. At 00:27 follow the tail of the nearer flock down into the valley. |
 
-All four are **silent offline recordings** from the [native Vulkan player](../../../README.md#a-steering-flock). Each pair shows the same part of a twenty-minute evening with 2,048 steering birds, other passing flocks and no spectacles. The [playback trial](../../../../trial/README.md#measure-the-filmed-flights) measures the live player separately.
+All four are **silent offline recordings** from the [native Vulkan player](../../../../../../engine/README.md#a-steering-flock). Each pair shows the same part of a twenty-minute evening with 2,048 steering birds, other passing flocks and no spectacles. The [playback trial](../../../../trial/README.md#measure-the-filmed-flights) measures the live player separately.
 
 ## The approach
 
-In the [previous flight](../2026-12-19-return/README.md#twenty-minutes), the camera cut through the Moon twice while following low birds. The [lens](../../../../source/river/director.mjs) now widens before the approach, keeping the lower edge on the water. With spectacles off, the lens starts to open 24 seconds earlier. The fixed view and the departure of the Moon at 10:27 keep their framing.
+In the [previous flight](../2026-12-19-return/README.md#twenty-minutes), the camera cut through the Moon twice while following low birds. The [lens](../../../../../../worlds/fjord/source/river/director.mjs) now widens before the approach, keeping the lower edge on the water. With spectacles off, the lens starts to open 24 seconds earlier. The fixed view and the departure of the Moon at 10:27 keep their framing.
 
 The Moon is still visible when the flock returns before dawn. On the high pass the camera now leaves room for the fading disc. Only a bright Moon draws the camera towards it. With spectacles on, the visit to the ledge still takes the Moon out of frame.
 
@@ -24,9 +24,9 @@ These are the smallest distances from the upper edge of the Moon to the top of t
 | Return · 14:35–15:24 · scheduled | −45.5 px | 57.3 px |
 | Return · 13:30–15:24 · without spectacles | −125.1 px | 57.3 px |
 
-These are geometric margins. Clouds, the shape of the lit surface and compression can change the visible edge. During the glide at 15:40–15:48, part of the pale disc still passes above the frame as the lens follows the Witness. It comes back, then leaves the picture at 16:10. The [camera tests](../../../../source/river/continuity.test.mjs) include three earlier turns without spectacles and check the view below the birds.
+These are geometric margins. Clouds, the shape of the lit surface and compression can change the visible edge. During the glide at 15:40–15:48, part of the pale disc still passes above the frame as the lens follows the Witness. It comes back, then leaves the picture at 16:10. The [camera tests](../../../../../../worlds/fjord/source/river/continuity.test.mjs) include three earlier turns without spectacles and check the view below the birds.
 
-To repeat the calculation in [the river source](../../../../source/river/), use the two player revisions in the credits here and in the [previous study](../2026-12-19-return/README.md#credits).
+To repeat the calculation in [the river source](../../../../../../worlds/fjord/source/river/), use the two player revisions in the credits here and in the [previous study](../2026-12-19-return/README.md#credits).
 
 ```sh
 node --input-type=module <<'JS'
@@ -90,7 +90,7 @@ The smallest separation in the ten earlier runs was 1.222 m. These distances are
 
 ## Repeat the recordings and surveys
 
-Set `PLAYER` and `PACK` to the [native build and pack](../../../README.md#build). Start each film at the original launch time and trim the recording. Starting the simulation at either cut would give a different flock.
+Set `PLAYER` and `PACK` to the [native build and pack](../../../../../../engine/README.md#build). Start each film at the original launch time and trim the recording. Starting the simulation at either cut would give a different flock.
 
 ```bash
 evening=(--pack "$PACK" --size 1920x1080 --moment 165900 --seed 9801 --flock 2048)
@@ -119,7 +119,7 @@ review_excerpt OpenSkyShore 19 dawn-shore 858 36
 
 Omit `--natural` for the scheduled films. Keep the full recordings outside Git. The smaller review copies use FFmpeg 9.1 and x264 0.165.3222. Other builds and encoders can produce different bytes.
 
-Run the projection survey in the same shell with `jq`, then the spacing example in the [native crate](../../../README.md).
+Run the projection survey in the same shell with `jq`, then the spacing example in the [native crate](../../../../../../engine/README.md).
 
 ```bash
 count_centres() {
@@ -146,7 +146,7 @@ cargo run --locked --release --example spacing -- "$PACK" --dense > dense.csv
 
 ## Credits
 
-*The Fjord · The moonlit turn*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../README.md#credits), [landscape inputs](../../../../inputs/files.json) and [lunar sources](../../../../inputs/lunar.json). The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to adjust the existing camera for the flight over the water. Antigravity Gemini Neon High provided visual critique. No new source artwork was used.
+*The Fjord · The moonlit turn*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../../../engine/README.md#credits), [landscape inputs](../../../../../../worlds/fjord/inputs/files.json) and [lunar sources](../../../../../../worlds/fjord/inputs/lunar.json). The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to adjust the existing camera for the flight over the water. Antigravity Gemini Neon High provided visual critique. No new source artwork was used.
 
 The player and spacing example used source revision `52ee9945d8e6af7ae0803175f0355038a4abfd53`. The panel comparison used `416874a02a17bc9b99d2fcb53b7e1d3b6aa3e301`. Rechecking those pictures with `2469e1404295ec50e2bf2a0515e89a759d485df5` gave the same table. [Checksums](SHA256SUMS) cover the four films and three surveys. The player and pack had the following SHA-256 digests.
 

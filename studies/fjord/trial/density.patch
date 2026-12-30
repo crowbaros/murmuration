@@ -1,8 +1,7 @@
---- a/studies/fjord/native/src/world.rs
-+++ b/studies/fjord/native/src/world.rs
-@@ -50,6 +50,10 @@
-         rt.set_memory_limit(64 * 1024 * 1024);
-         let ctx = Context::full(&rt)?;
+--- a/engine/src/script.rs
++++ b/engine/src/script.rs
+@@ -43,5 +43,9 @@
+     fn load(ctx: Context, tracks: &[u8]) -> Result<Self> {
          ctx.with(|js| -> Result<()> {
 +            let layers = std::env::var("FJORD_BANKS").unwrap_or_else(|_| "1".into());
 +            let layers = layers.parse::<u32>()?;
@@ -11,8 +10,8 @@
              js.globals()
                  .set("trackBytes", TypedArray::new_copy(js.clone(), tracks)?)?;
              js.eval::<(), _>(include_str!(concat!(env!("OUT_DIR"), "/flight.js")))
---- a/studies/fjord/source/river/gathering.mjs
-+++ b/studies/fjord/source/river/gathering.mjs
+--- a/worlds/fjord/source/river/gathering.mjs
++++ b/worlds/fjord/source/river/gathering.mjs
 @@ -89,6 +89,14 @@
      uFlow: [0, wind, gust, 0],
    }))

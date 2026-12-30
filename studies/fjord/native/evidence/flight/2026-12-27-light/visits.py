@@ -13,7 +13,7 @@ from pathlib import Path
 
 # This file lives under native/evidence/flight/DATE.
 NATIVE = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(NATIVE / "tests"))
+sys.path.insert(0, str(NATIVE.parents[2] / "engine/tests"))
 sys.path.insert(0, str(NATIVE.parent / "trial"))
 from report import cadence
 from startup import COLUMNS, readable, trial

@@ -1,10 +1,10 @@
 # The Fjord in Godot
 
-This [Phase II study](../../../ROADMAP.md#ii--prove) uses Godot's Vulkan RenderingDevice to draw the same flight as the [native player](../native/README.md). It includes a Wayland window and a separate synchronous renderer for comparisons. It runs offline and has no authority over the desktop.
+This [Phase II study](../../../ROADMAP.md#ii--prove) uses Godot's Vulkan RenderingDevice to draw the same flight as the [native player](../../../engine/README.md). It includes a Wayland window and a separate synchronous renderer for comparisons. It runs offline and has no authority over the desktop.
 
 ## Build and run
 
-Use Linux x86-64, the [native build tools and asset pack](../native/README.md#build) and [Godot 4.8 stable](https://godotengine.org/download/archive/4.8-stable/). The extension targets the 4.7 API. Run from this directory with `PACK` set to the absolute path of the generated `Fjord.pack`. Set `GODOT` to the executable if it is outside the search path.
+Use Linux x86-64, the [native build tools and asset pack](../../../engine/README.md#build) and [Godot 4.8 stable](https://godotengine.org/download/archive/4.8-stable/). The extension targets the 4.7 API. Run from this directory with `PACK` set to the absolute path of the generated `Fjord.pack`. Set `GODOT` to the executable if it is outside the search path.
 
 ```sh
 export GODOT="${GODOT:-godot}"
@@ -15,9 +15,9 @@ bash build.sh
 
 Omit the cue to join the world clock. Press **1** for blue hour, **2** for the dense bank, **G** for The Great Crow, **O** for The Awakening, **P** for The Passage and **E** for The Eclipse. **Space** pauses. **C** fixes the camera, **M** reduces motion, **D** dims the light and **N** keeps ordinary flight. **0** rejoins the world. **Esc** exits.
 
-Press **4** or launch with `--cue=gaze` for **Both eyes**. Press **5** or use `--cue=catchlight` to follow the light across the flock. Both [dusk lenses](../native/README.md#follow-the-light-in-the-eyes) start on the same evening. Add `--locked` to stay at the inlet.
+Press **4** or launch with `--cue=gaze` for **Both eyes**. Press **5** or use `--cue=catchlight` to follow the light across the flock. Both [dusk lenses](../../../engine/README.md#follow-the-light-in-the-eyes) start on the same evening. Add `--locked` to stay at the inlet.
 
-Press **6** or start with `--cue=answer` for [The Answer](../native/README.md#the-answer). Add `--at=18.4 --paused` for the turn on the rock or `--at=133.15 --paused` to meet the flock. For the fixed camera beside the rock, use `--cue=lookout --moment=0 --at=1810528 --locked`.
+Press **6** or start with `--cue=answer` for [The Answer](../../../engine/README.md#the-answer). Add `--at=18.4 --paused` for the turn on the rock or `--at=133.15 --paused` to meet the flock. For the fixed camera beside the rock, use `--cue=lookout --moment=0 --at=1810528 --locked`.
 
 For the Witness in moonlight, replace `--cue=encounter` with `--moment=91280 --at=812 --paused`. Press **Space** to fly on. The moment sets the start in world seconds. The offset can be negative and can include a fraction of a second. For a directed shot, combine both with the cue. Add `--locked`, `--gentle`, `--dim` or `--natural` for the corresponding viewing controls. Use the equals sign for options with a value.
 

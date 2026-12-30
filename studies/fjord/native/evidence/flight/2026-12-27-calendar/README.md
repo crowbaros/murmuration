@@ -15,7 +15,7 @@ Open a scene in [Studio](../../../../../../studio/README.md#choose-a-sky) with *
 | [June morning](June-morning.json) | 8 June 2026, 10:05 | 13687500 | [A pale half Moon](June-morning.webp) above the left headland |
 | [Across the Sun](Across-the-sun.json) | 23 September 2090, 17:05 | 2042643900 | [A sliver of sunlight](Across-the-sun.webp) just above the right ridge |
 
-All four use the fictional inlet, Fair weather, seed 9801 and 2,048 steering birds. The two stills use the fixed camera. The last scene illustrates the [sky model](../../../README.md#how-the-sky-is-calculated). Its date is an example for the artwork. Earth’s rotation decades ahead is uncertain.
+All four use the fictional inlet, Fair weather, seed 9801 and 2,048 steering birds. The two stills use the fixed camera. The last scene illustrates the [sky model](../../../../../../engine/README.md#how-the-sky-is-calculated). Its date is an example for the artwork. Earth’s rotation decades ahead is uncertain.
 
 [Last light](Last-light.json) repeats the [earlier launch](../2026-12-27-last-light/README.md) with the current flight digest. It uses the original light and Clearing weather. Keep the [standalone build record](../../pair/2026-12-27-calendar.json) with these five openings. A player with a different flight digest will reject them. To recreate an opening with a later build, enter the UTC date in Studio and use the settings above.
 
@@ -69,4 +69,4 @@ done
 
 ## Credits
 
-*The Fjord — The Moon over the falls*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../README.md#credits), [Moon and landscape notices](../../../../FLIGHT.md#credits) and [astronomical references](../../../README.md#how-the-sky-is-calculated) apply. OpenAI GPT-6.3-astra in Codex directed the original Fjord assets through the calendar model. FFmpeg 9.1 encoded the films and reduced the review copies to half width and height. ImageMagick 7.1.2-39 converted the two stills to WebP and removed metadata. [Checksums](SHA256SUMS) cover all five scenes and six review files.
+*The Fjord — The Moon over the falls*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../../../../engine/README.md#credits), [Moon and landscape notices](../../../../FLIGHT.md#credits) and [astronomical references](../../../../../../engine/README.md#how-the-sky-is-calculated) apply. OpenAI GPT-6.3-astra in Codex directed the original Fjord assets through the calendar model. FFmpeg 9.1 encoded the films and reduced the review copies to half width and height. ImageMagick 7.1.2-39 converted the two stills to WebP and removed metadata. [Checksums](SHA256SUMS) cover all five scenes and six review files.

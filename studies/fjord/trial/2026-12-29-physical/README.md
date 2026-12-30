@@ -13,7 +13,7 @@ below never formed a pair.
 
 The [layout readings](layouts.csv) compare `crowbar displays list --json`,
 the current modes and logical sizes from `wayland-info` and the pixel sizes
-from [`fjord --list-screens`](../../native/README.md#compose). Scale is the
+from [`fjord --list-screens`](../../../../engine/README.md#compose). Scale is the
 desktop percentage. The CSV gives the current refresh in millihertz.
 
 ## What appeared on the KVM
@@ -100,7 +100,7 @@ python3 -BS check.py
 *The Fjord*, Murmuration contributors, [CrowbarOS / Murmuration](../../../../README.md).
 Original art under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 where rights exist. See the [landscape and lunar credits](../../FLIGHT.md#credits),
-[native credits](../../native/README.md#credits) and [rights policy](../../../../ASSETS.md).
+[native credits](../../../../engine/README.md#credits) and [rights policy](../../../../ASSETS.md).
 OpenAI GPT-6.3-astra in Codex captured the four full KVM JPEG frames during
 playback and used ImageMagick to resize them to 960 × 540, remove metadata
 and convert them to WebP.
@@ -115,10 +115,10 @@ Keep connector names and raw desktop diagnostics private.
 | Physical check still open | What to look for | Existing comparison |
 | --- | --- | --- |
 | Panorama and Mirror | Span one flight across both screens, then fit the complete picture on each. Check framing and black bars on unequal shapes. | [Virtual screens](../../native/evidence/pair/2026-12-27-screens-void.md#at-the-displays) |
-| Mixed scale and orientation | Put a portrait beside a landscape at different scales. Check each native buffer and the size, speed and direction of a crossing bird. | [Virtual rotation and scale](../../native/tests/screens.py) |
+| Mixed scale and orientation | Put a portrait beside a landscape at different scales. Check each native buffer and the size, speed and direction of a crossing bird. | [Virtual rotation and scale](../../../../engine/tests/screens.py) |
 | Measured bezel gap | In [Measure](../../../../studio/README.md#measure-a-panorama), enter the lit widths and top-left positions in millimetres from one origin. Compare the desktop fit with the measured gap. Watch both ways for a duplicated bird, a missing strip, clipped wings or a jump in exposure. Photograph the join and keep both views at a common time. | [Offline crossing with a 20 mm gap](../../native/evidence/flight/2026-12-27-measured/README.md) |
 | 60 Hz and 120 Hz together | Cap both at 60 fps. Record feedback on each side, swap the fast side and compare the visible flight at the join. | [Two virtual modes](../2026-12-28-screens/README.md) |
-| Live changes and a dark screen | Unplug and reconnect one screen, rotate it, change its scale and leave it black in Studio. Check the surviving flight for a reset and both screens for an old desktop frame. Repeat through lock under normal host policy. | [Virtual layout changes](../../native/tests/wayland.py) |
+| Live changes and a dark screen | Unplug and reconnect one screen, rotate it, change its scale and leave it black in Studio. Check the surviving flight for a reset and both screens for an old desktop frame. Repeat through lock under normal host policy. | [Virtual layout changes](../../../../engine/tests/wayland.py) |
 
 Use a [screen visit](../README.md#measure-playback-on-the-current-desktop)
 for each stable layout. Keep display changes in a separate visit. For

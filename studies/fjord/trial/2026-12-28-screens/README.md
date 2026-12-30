@@ -30,7 +30,7 @@ The [minute counts](minutes.csv) show how much depends on when you look. In left
 | right4 | Left | 59.06 | 16.72 ms | 17.80 ms | 24.00 ms | 146 | 2,838 |
 | right4 | Right | 59.36 | 16.68 ms | 18.65 ms | 23.28 ms | 165 | 2,935 |
 
-The other measured pictures used Full detail. [Medium](../../native/src/quality.rs) changes cloud sampling and uses three quarters of each reflection dimension. The main buffer kept its full dimensions. Peak player RSS ranged from 849.30 to 864.05 MiB across the sustained visits. Player CPU use averaged 0.263 to 0.304 cores per visit.
+The other measured pictures used Full detail. [Medium](../../../../engine/src/quality.rs) changes cloud sampling and uses three quarters of each reflection dimension. The main buffer kept its full dimensions. Peak player RSS ranged from 849.30 to 864.05 MiB across the sustained visits. Player CPU use averaged 0.263 to 0.304 cores per visit.
 
 ## Did the two halves agree?
 

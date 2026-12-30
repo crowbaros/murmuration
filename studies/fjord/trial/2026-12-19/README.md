@@ -1,6 +1,6 @@
 # The travelling turn · 19 December 2026 UTC
 
-The [short films](../../native/evidence/flight/2026-12-19-return/README.md) show how the flock moves. Here the [native player](../../native/README.md#a-steering-flock) drew straight to private Wayland outputs with no recording or screenshot requests. The question was whether it could keep that flight continuous through twenty minutes of the Fjord.
+The [short films](../../native/evidence/flight/2026-12-19-return/README.md) show how the flock moves. Here the [native player](../../../../engine/README.md#a-steering-flock) drew straight to private Wayland outputs with no recording or screenshot requests. The question was whether it could keep that flight continuous through twenty minutes of the Fjord.
 
 **Keep 2,048 steering birds as the provisional Balanced default.** On a virtual 4K output with an RTX 4090, all five twenty-minute visits of the revised player met the interval target at full detail. Later five-minute visits missed it even at the lower counts. On mixed displays the faster panel could show uneven motion despite a good average frame rate. These [limits](#conditions-and-limits) matter when choosing a setting.
 
@@ -32,7 +32,7 @@ Two pictures can arrive on time and still show a lurch if the birds travel much 
 | Revised · scheduled | 19.498 | 99.992% | 1.336 | 2.769 | 10.014 |
 | Revised · natural | 19.492 | 99.993% | 0.988 | 2.729 | 10.221 |
 
-At the higher crest, roughly one in fifty scheduled steps exceeded 20.833 ms even though few presentations were that late. The [single-window schedule](../../native/src/timing.rs) now carries a deadline forward, allowing a late callback to recover up to a quarter of an interval. Six scheduled steps and five natural steps exceeded the threshold on the revised build. The 99th percentile of the absolute difference fell below 2.8 ms in both visits. The builds also differ in flight, wings and camera, and each visit had its own desktop load.
+At the higher crest, roughly one in fifty scheduled steps exceeded 20.833 ms even though few presentations were that late. The [single-window schedule](../../../../engine/src/timing.rs) now carries a deadline forward, allowing a late callback to recover up to a quarter of an interval. Six scheduled steps and five natural steps exceeded the threshold on the revised build. The 99th percentile of the absolute difference fell below 2.8 ms in both visits. The builds also differ in flight, wings and camera, and each visit had its own desktop load.
 
 ## Twenty minutes at each flock size
 
@@ -95,7 +95,7 @@ The later checks at 2,048 and 1,024 also missed the threshold, both at full deta
 
 ### Steering after a stall
 
-During the longest pause, the world advanced 515.64 ms between pictures 19,260 and 19,261. That crossed 31 steering ticks. The [live bank](../../native/src/live.rs) took eight steps and skipped 23, so the birds continued from their last positions without making up the whole absence. Each of the next two pictures took one steering step.
+During the longest pause, the world advanced 515.64 ms between pictures 19,260 and 19,261. That crossed 31 steering ticks. The [live bank](../../../../engine/src/live.rs) took eight steps and skipped 23, so the birds continued from their last positions without making up the whole absence. Each of the next two pictures took one steering step.
 
 The four twenty-minute natural visits skipped no steering ticks. Five shorter visits reached the catch-up limit and dropped one or more ticks. These counts cover the measured intervals only.
 
@@ -189,7 +189,7 @@ The [18 December visits](../2026-12-18/README.md) included private event capture
 
 To check the authored flight, both players recorded 49 frames at 4 fps in each of four views at 1280 × 720, with seed 9801 and no steering flock. The clearing at moment 383600 with spectacles disabled matched exactly. Across The Passage, The Great Crow and The Eclipse, 357 of 135,475,200 pixels changed. The largest channel difference at 356 of those pixels was one level in eight bits. At the remaining pixel it was two levels.
 
-For each build use `record --size 1280x720 --fps 4 --frames 49 --seed 9801` with the same pack. Compare the RGBA bytes before encoding. Add `--moment 383600 --weather clearing --natural` for the crossing. For the three directed shots use `--at 3.6` with `--cue passage --moment 691`, `--cue great --moment 691` and `--cue eclipse --moment 7632` respectively. Within the revised build the [steering check](../../native/tests/steering.py) separately compares the formed figures with the steering birds enabled and disabled.
+For each build use `record --size 1280x720 --fps 4 --frames 49 --seed 9801` with the same pack. Compare the RGBA bytes before encoding. Add `--moment 383600 --weather clearing --natural` for the crossing. For the three directed shots use `--at 3.6` with `--cue passage --moment 691`, `--cue great --moment 691` and `--cue eclipse --moment 7632` respectively. Within the revised build the [steering check](../../../../engine/tests/steering.py) separately compares the formed figures with the steering birds enabled and disabled.
 
 ## Builds and readings
 

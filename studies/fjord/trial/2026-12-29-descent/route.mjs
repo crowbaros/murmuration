@@ -1,6 +1,6 @@
 // Sample the authored route independently of callback timing and GPU queries.
 import assert from 'node:assert/strict'
-import { score } from '../../source/river/currents.mjs'
+import { score } from '../../../../worlds/fjord/source/river/currents.mjs'
 
 for (const [width, height] of [
   [3840, 1080],

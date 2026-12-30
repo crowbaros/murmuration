@@ -6,7 +6,7 @@ Both clips show the same 2,048 steering birds in clearing weather with spectacle
 
 ## Record the turn
 
-Use the [native build](../../../README.md#build) beside the pack identified by the `Fjord.pack` digest in the [18 December record](../../pair/2026-12-18.json). Start at the same opening and trim the first seven seconds in FFmpeg. Starting the player seven seconds later would also restart the flock.
+Use the [native build](../../../../../../engine/README.md#build) beside the pack identified by the `Fjord.pack` digest in the [18 December record](../../pair/2026-12-18.json). Start at the same opening and trim the first seven seconds in FFmpeg. Starting the player seven seconds later would also restart the flock.
 
 ```sh
 ./fjord record --size 1920x1080 --fps 30 --frames 840 \
@@ -21,7 +21,7 @@ For `shore.mp4`, add `--locked` to the player command, change the output name an
 
 ## When the birds leave the frame
 
-For a separate [ordinary evening](../../../README.md#an-ordinary-evening), the Vulkan trajectory survey sampled a moving 1920 × 1080 view once per second for twenty minutes, including both endpoints. The [counts](framing.csv) cover only the steering birds. All 2,048 centres were in frame at 313 of the 1,201 samples. The entire bank left the frame on 18 occasions and returned each time. The longest absence was 33 consecutive samples, from 08:42 through 09:14.
+For a separate [ordinary evening](../../../../../../engine/README.md#an-ordinary-evening), the Vulkan trajectory survey sampled a moving 1920 × 1080 view once per second for twenty minutes, including both endpoints. The [counts](framing.csv) cover only the steering birds. All 2,048 centres were in frame at 313 of the 1,201 samples. The entire bank left the frame on 18 occasions and returned each time. The longest absence was 33 consecutive samples, from 08:42 through 09:14.
 
 The survey counts projected centres before terrain, opacity and overlap. It cannot establish how many birds a viewer saw, playback speed or physical display timing. To repeat it with `jq`, run the following beside the same pack.
 
@@ -36,4 +36,4 @@ The survey counts projected centres before terrain, opacity and overlap. It cann
 
 ## Credits
 
-*The Fjord · A turn over the ridge*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [Fjord credits](../../../README.md#credits), [landscape inputs](../../../../inputs/files.json) and [lunar sources](../../../../inputs/lunar.json) apply. The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to adapt the existing flight model and wing shader for a travelling turn, a split in rising air and a glide on the descent. No new source artwork was used.
+*The Fjord · A turn over the ridge*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [Fjord credits](../../../../../../engine/README.md#credits), [landscape inputs](../../../../../../worlds/fjord/inputs/files.json) and [lunar sources](../../../../../../worlds/fjord/inputs/lunar.json) apply. The contributors used OpenAI GPT-6.3-astra in Codex through T3 Code to adapt the existing flight model and wing shader for a travelling turn, a split in rising air and a glide on the descent. No new source artwork was used.

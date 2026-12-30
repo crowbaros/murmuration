@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 
-const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
+const { transport } = await import(pathToFileURL(path.resolve('../../../worlds/fjord/source/river/transport.mjs')))
 const root = process.argv[2]
 const src = path.join(root, 'Sightlines.html')
 const { sizes } = JSON.parse(fs.readFileSync(path.join(root, 'displays/world/frames.json')))

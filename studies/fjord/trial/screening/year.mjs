@@ -6,10 +6,10 @@ import {
   procession,
   score,
   screening,
-} from '../../source/river/currents.mjs'
-import { rotate } from '../../source/river/flight.mjs'
-import { linger } from '../../source/river/lookout.mjs'
-import { epoch } from '../../source/river/transport.mjs'
+} from '../../../../worlds/fjord/source/river/currents.mjs'
+import { rotate } from '../../../../worlds/fjord/source/river/flight.mjs'
+import { linger } from '../../../../worlds/fjord/source/river/lookout.mjs'
+import { epoch } from '../../../../worlds/fjord/source/river/transport.mjs'
 
 const rate = 60
 const day = 86400

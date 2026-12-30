@@ -2,7 +2,7 @@
 
 Look to the right of the [moving view](sunset-moving.mp4) as the snow comes into the light. A dark bank pours across the ridge. At eight seconds a second flight meets it above the gap in the mountains. [From shore](sunset-shore.mp4) the two flocks cross above the band of gold on the water.
 
-These are **live Wayland recordings**. The first picture already contains the landscape. The [display pass](../../../src/blit.rs) raises the level from three eighths to the chosen light in 1.2 seconds. The birds keep flying. The rise belongs to idle playback and is absent from an ordinary recording.
+These are **live Wayland recordings**. The first picture already contains the landscape. The [display pass](../../../../../../engine/src/blit.rs) raises the level from three eighths to the chosen light in 1.2 seconds. The birds keep flying. The rise belongs to idle playback and is absent from an ordinary recording.
 
 Open [the moving scene](sunset-moving.json) or [the fixed scene](sunset-shore.json) in [Studio](../../../../../../studio/README.md#preview-idle-playback). Press **Ctrl+I** for a silent fifteen-second visit. Try **Watch** to stay longer. Each file sets Changing weather, 2,048 steering birds and no spectacles. Screen layout, flight quality and the preview timer stay out of the files. The recorded flights used a sixteen-second timer and a 30 fps cap.
 
@@ -21,7 +21,7 @@ An independent client connected only to the temporary headless compositor. It re
 
 ## Two screens in the same light
 
-We chose a fixed view at world second 383600 with Clearing weather, spectacles off, quarter speed, a 30 fps cap and a [61% highlight limit](../../../README.md#limit-highlights). We mirrored the scene on two virtual 640 × 360 screens at 60 and 75 Hz. Each cell gives the brightest encoded channel on a 0–255 scale. Both screens gave the values shown at all four targets.
+We chose a fixed view at world second 383600 with Clearing weather, spectacles off, quarter speed, a 30 fps cap and a [61% highlight limit](../../../../../../engine/README.md#limit-highlights). We mirrored the scene on two virtual 640 × 360 screens at 60 and 75 Hz. Each cell gives the brightest encoded channel on a 0–255 scale. Both screens gave the values shown at all four targets.
 
 | Player | First visible | 300 ms | 600 ms | 1,200 ms |
 | --- | ---: | ---: | ---: | ---: |
@@ -86,4 +86,4 @@ python3 -B visits.py leave "$OUT/leave" "$PACK" "$EARLIER" "$REVISED"
 
 ## Credits
 
-*The Fjord — The first light*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [native credits](../../../README.md#credits) and [Fjord sources and notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex directed and measured both visits with the existing Fjord assets and player 2. FFmpeg 9.1 and libx264 encoded the silent SDR films directly from the live pictures. The 960 × 540 review copies use Lanczos reduction, 4:2:0 colour and limited-range BT.709. We corrected the colour tags without changing the decoded pixels, timestamps or durations. Fine detail is softer than the original. [Checksums](SHA256SUMS) cover both films, the two Studio scenes, scripts and measurements. Full-size masters stay outside Git.
+*The Fjord — The first light*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [native credits](../../../../../../engine/README.md#credits) and [Fjord sources and notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex directed and measured both visits with the existing Fjord assets and player 2. FFmpeg 9.1 and libx264 encoded the silent SDR films directly from the live pictures. The 960 × 540 review copies use Lanczos reduction, 4:2:0 colour and limited-range BT.709. We corrected the colour tags without changing the decoded pixels, timestamps or durations. Fine detail is softer than the original. [Checksums](SHA256SUMS) cover both films, the two Studio scenes, scripts and measurements. Full-size masters stay outside Git.

@@ -3,7 +3,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
+const { transport } = await import(pathToFileURL(path.resolve('../../../worlds/fjord/source/river/transport.mjs')))
 const folder = process.argv[2],
   sub = process.argv.includes('--passages') ? 'passages/' : ''
 const live = fs.existsSync(path.join(folder, 'The Fjord.html'))

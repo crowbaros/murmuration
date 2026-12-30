@@ -31,16 +31,16 @@ The [Phase II baseline](studies/fjord/trial/2026-12-15/README.md) and [follow-up
 
 ### Fjord v1 defaults
 
-For each silent [desktop visit](studies/fjord/native/README.md#desktop-idle-session-v1) the host selects one profile. The cap is an upper bound. [Steering birds](studies/fjord/native/README.md#a-steering-flock) join the authored flights.
+For each silent [desktop visit](engine/README.md#desktop-idle-session-v1) the host selects one profile. The cap is an upper bound. [Steering birds](engine/README.md#a-steering-flock) join the authored flights.
 
 | Profile | Default use | Frame cap | Additional steering birds |
 | --- | --- | ---: | ---: |
 | Balanced | AC | 60 fps | 2,048 |
 | Eco | Battery or lower power on AC | 30 fps | 1,024 |
 
-Standalone Studio defaults to [Automatic](studies/fjord/native/README.md#follow-power). It requests 60 fps and limits playback to 30 fps until the first power reading and while a system battery discharges. When discharge stops, the requested cap returns. The selected flock stays the same. Manual Eco and Balanced use their own caps. Refresh and adaptive limits still apply.
+Standalone Studio defaults to [Automatic](engine/README.md#follow-power). It requests 60 fps and limits playback to 30 fps until the first power reading and while a system battery discharges. When discharge stops, the requested cap returns. The selected flock stays the same. Manual Eco and Balanced use their own caps. Refresh and adaptive limits still apply.
 
-[Adaptive detail](studies/fjord/native/README.md#background-detail) starts at Full. Medium increases the cloud sampling stride and reduces reflection dimensions to 75%. Low increases the stride again, halves reflection dimensions, scales the distant buffer to 80% per axis and uses one foreground sample. Under sustained load at Low, a 60 fps visit can drop to 30 fps. Restore cadence before detail. Check that the Witness and formation silhouettes remain readable.
+[Adaptive detail](engine/README.md#background-detail) starts at Full. Medium increases the cloud sampling stride and reduces reflection dimensions to 75%. Low increases the stride again, halves reflection dimensions, scales the distant buffer to 80% per axis and uses one foreground sample. Under sustained load at Low, a 60 fps visit can drop to 30 fps. Restore cadence before detail. Check that the Witness and formation silhouettes remain readable.
 
 ## Views to exercise
 

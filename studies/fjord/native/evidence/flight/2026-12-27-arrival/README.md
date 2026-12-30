@@ -4,7 +4,7 @@ Watch the birds come in from the right [above the snow](ridge-moving.mp4). At ni
 
 In [the portrait view](sound-moving.mp4), follow the birds up the face of the mountain and out over the peak. Stay for the waterfall. [From shore](sound-shore.mp4), look for a few closer birds passing in front of the flock at fourteen seconds.
 
-These four **offline renders** start at the first picture of a standalone [idle flight](../../../README.md#the-first-fifteen-seconds). The moving camera follows the outer coast. A small bank of birds takes an authored course through the pan. The steering flock is still flying over the inlet. Switching to a fixed camera leaves that flock in view and skips the extra crossing.
+These four **offline renders** start at the first picture of a standalone [idle flight](../../../../../../engine/README.md#the-first-fifteen-seconds). The moving camera follows the outer coast. A small bank of birds takes an authored course through the pan. The steering flock is still flying over the inlet. Switching to a fixed camera leaves that flock in view and skips the extra crossing.
 
 | Opening | World seconds | Size | Moving camera | Fixed camera |
 | --- | ---: | --- | --- | --- |
@@ -33,7 +33,7 @@ These samples cover one seed and part of the weather cycle. They cannot tell us 
 
 ## Repeat
 
-The [native player](../../../README.md) at revision `5d42483e63ca00f31a30ee2f5fd7b2f43b2cf940` ran on a GeForce RTX 4090 with Vulkan in SDR. Each silent film and its review copy decoded to 540 distinct pictures in 18 seconds at 30 fps, H.264 with limited-range BT.709 colour. Compression softens the smallest birds.
+The [native player](../../../../../../engine/README.md) at revision `5d42483e63ca00f31a30ee2f5fd7b2f43b2cf940` ran on a GeForce RTX 4090 with Vulkan in SDR. Each silent film and its review copy decoded to 540 distinct pictures in 18 seconds at 30 fps, H.264 with limited-range BT.709 colour. Compression softens the smallest birds.
 
 | File | SHA-256 |
 | --- | --- |
@@ -70,4 +70,4 @@ done
 
 ## Credits
 
-*The Fjord — Over the headland*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [native credits](../../../README.md#credits) and [Fjord sources and notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex designed the additional flight using the existing flock, sky and coast and directed both pairs of shots. The native renderer drew the pictures. FFmpeg 9.1 with libx264 encoded the films and the smaller review copies at the original dimensions. The [checksums](SHA256SUMS) cover the four copies, measurements and verification script. The masters stay outside Git.
+*The Fjord — Over the headland*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [native credits](../../../../../../engine/README.md#credits) and [Fjord sources and notices](../../../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex designed the additional flight using the existing flock, sky and coast and directed both pairs of shots. The native renderer drew the pictures. FFmpeg 9.1 with libx264 encoded the films and the smaller review copies at the original dimensions. The [checksums](SHA256SUMS) cover the four copies, measurements and verification script. The masters stay outside Git.

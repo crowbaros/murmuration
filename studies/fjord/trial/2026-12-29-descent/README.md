@@ -6,7 +6,7 @@ The [moving study](../2026-12-29-moving/README.md) found 13 late intervals here 
 
 ## Which pass ran late?
 
-We ran the same player twice on two virtual 1080p outputs with spectacles off, changing only [the cloud shader](../../source/river/stratus.frag). Both runs used `--diagnostics` plus [extra timestamps](passes.patch) around each render pass. At **2:35–2:40** the high cloud (`uShelf`) occupied most of the GPU time with the previous shader. CPU scene preparation, including the steering bank, took about the same time with either shader.
+We ran the same player twice on two virtual 1080p outputs with spectacles off, changing only [the cloud shader](../../../../worlds/fjord/source/river/stratus.frag). Both runs used `--diagnostics` plus [extra timestamps](passes.patch) around each render pass. At **2:35–2:40** the high cloud (`uShelf`) occupied most of the GPU time with the previous shader. CPU scene preparation, including the steering bank, took about the same time with either shader.
 
 | Median ms per submission | Previous shader | Current shader |
 | --- | ---: | ---: |
@@ -18,7 +18,7 @@ We ran the same player twice on two virtual 1080p outputs with spectacles off, c
 | Low cloud (`uDeck`) | 0.07 | 0.16 |
 | Output | 0.40 | 1.09 |
 
-Why can 10 ms upset a 60 fps flight? The two panels send independent callbacks. [One submission](../../native/src/window.rs) can serve both in 16.67 ms. When both are active but only one is ready, its share of the budget is about 8.33 ms. Each submission draws the shared cloud even if only one panel receives a picture. With the previous shader, 234 of the 350 submissions in these five seconds served one view. Their median GPU time was 10.94 ms. The panels recorded 215 late intervals in these five seconds with the previous shader and 12 with the current one.
+Why can 10 ms upset a 60 fps flight? The two panels send independent callbacks. [One submission](../../../../engine/src/window.rs) can serve both in 16.67 ms. When both are active but only one is ready, its share of the budget is about 8.33 ms. Each submission draws the shared cloud even if only one panel receives a picture. With the previous shader, 234 of the 350 submissions in these five seconds served one view. Their median GPU time was 10.94 ms. The panels recorded 215 late intervals in these five seconds with the previous shader and 12 with the current one.
 
 Across the thirty seconds, **398 of 415** late intervals with the previous shader ended on submissions where the cloud alone exceeded 8.33 ms. All 48 hitches ended on single-view submissions in that group. With the current shader, the cloud never reached 8.33 ms. There were still 38 late intervals and six hitches. See the [phase medians and counts](tables/phases.csv) and [individual hitches](tables/hitches.csv). Attribution to the later picture lets us line up the records. A presentation interval can also contain waits for earlier work.
 
@@ -28,7 +28,7 @@ In particular, both panels waited about **891 ms** at submission 826 in the curr
 
 The [earlier shader](../../native/evidence/pair/2026-12-28-retakes.json) took up to 72 steps. The [revision](../../native/evidence/pair/2026-12-28-shelf.json) moved the samples onto planes travelling with the weather to [remove stripes and grain](../2026-12-28-ridge/README.md#the-high-cloud). The planes are 35.92 m apart with a loop limit of 191 and early exits. When the ridge altitude blend reached zero, the depth cap reverted to 10,420 m. Rays could traverse up to 6,810 m of cloud even with a nearer surface in view.
 
-The [current player](../../native/src/frame.rs) omits the mountain pass at zero altitude blend on this route. [The coast](../../source/river/coast.frag) retains the veil without the mountain lighting. The shader keeps the weather planes and clips rays against the water, far bank and two nearer layers of rock. The [route check](route.mjs) gives the same first 60 Hz ticks for both sizes and both spectacle settings. These are calculated world times.
+The [current player](../../../../engine/src/frame.rs) omits the mountain pass at zero altitude blend on this route. [The coast](../../../../worlds/fjord/source/river/coast.frag) retains the veil without the mountain lighting. The shader keeps the weather planes and clips rays against the water, far bank and two nearer layers of rock. The [route check](route.mjs) gives the same first 60 Hz ticks for both sizes and both spectacle settings. These are calculated world times.
 
 | World second | Moving camera |
 | ---: | --- |
@@ -108,7 +108,7 @@ node route.mjs
 
 [The analysis](summary.py) checks [binary and pack hashes](builds.json), layout, settings, callbacks, diagnostic joins and benchmark frame clocks, path counts, draw counts and buffer sizes. Rebuild at the recorded revisions for a fresh trial. Compiler and build paths can affect new binary hashes.
 
-Use the [earlier](../../native/evidence/pair/2026-12-28-retakes.json) and [revision](../../native/evidence/pair/2026-12-28-shelf.json) records for source IDs. The history before the squash is in [the original branch of #49](https://github.com/crowbaros/murmuration/pull/49/commits). The short live pairs used the revision binary (`old-shelf`) and `1772bfb019b2eda6098b5142d618c2ae66d5a2ee` (`main`). Use that latter tree for every control. In a disposable copy apply `passes.patch` from its root with `git apply`. For `retakes-probe`, `shelf-probe` and `main-probe`, take **only** `studies/fjord/source/river/stratus.frag` from `6728ea4`, `d3854e8` and `1772bfb` respectively before each release build. For `main-low4`, start clean at `1772bfb` and change only `Self::Low => 1` to `Self::Low => requested` in [Detail::samples](../../native/src/quality.rs). Keep the same pack throughout.
+Use the [earlier](../../native/evidence/pair/2026-12-28-retakes.json) and [revision](../../native/evidence/pair/2026-12-28-shelf.json) records for source IDs. The history before the squash is in [the original branch of #49](https://github.com/crowbaros/murmuration/pull/49/commits). The short live pairs used the revision binary (`old-shelf`) and `1772bfb019b2eda6098b5142d618c2ae66d5a2ee` (`main`). Use that latter tree for every control. In a disposable copy apply `passes.patch` from its root with `git apply`. For `retakes-probe`, `shelf-probe` and `main-probe`, take **only** `studies/fjord/source/river/stratus.frag` from `6728ea4`, `d3854e8` and `1772bfb` respectively before each release build. For `main-low4`, start clean at `1772bfb` and change only `Self::Low => 1` to `Self::Low => requested` in [Detail::samples](../../../../engine/src/quality.rs). Keep the same pack throughout.
 
 For a short scheduled visit in the configured private session, use the [trial window setup](../windows.py) and [process sampler](../screen_visit.py) with this player invocation. Give each visit a new `OUT` directory. Add `--diagnostics "$OUT/trace.csv"` for the instrumented visits and `--natural` for off. To repeat the serial example at 4K, double each dimension and the second view’s horizontal offset. Other starts and tiers are in the benchmark table.
 
@@ -125,7 +125,7 @@ For a short scheduled visit in the configured private session, use the [trial wi
 In probe builds collect the `passes,` and `steering,` lines from stderr. For the serial rows skip 30 warmup pass records and match the remaining frame numbers and GPU times to stdout. For the picture checks use the stock `PLAYER`, the `shelf-probe` and `main-low4` controls in `SHELF` and `FOUR`, NumPy, OpenCV and Pillow. Add `--locked` and change the output name for the shore film.
 
 ```sh
-python3 ../../source/river/stratus_check.py "$PLAYER" "$PACK"
+python3 ../../../../worlds/fjord/source/river/stratus_check.py "$PLAYER" "$PACK"
 python3 pictures.py "$FOUR" "$PLAYER" "$PACK" "$RUN/pictures.csv"
 python3 veil.py "$SHELF" "$PLAYER" "$PACK" "$RUN/veil.csv"
 "$PLAYER" record --pack "$PACK" --moment 166064 --seed 9801 --weather changing \
@@ -133,4 +133,4 @@ python3 veil.py "$SHELF" "$PLAYER" "$PACK" "$RUN/veil.csv"
   --mp4 "$RUN/Moving.mp4"
 ```
 
-*The Fjord — Below the high cloud*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../native/README.md#credits) and [asset notices](../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex ran the native player, used NumPy and Pillow for the raw comparisons and crops, and encoded the review films with FFmpeg 9.1 and libx264. The films use lossy compression. [Checksums](SHA256SUMS) cover the evidence and scripts.
+*The Fjord — Below the high cloud*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../engine/README.md#credits) and [asset notices](../../FLIGHT.md#credits). OpenAI GPT-6.3-astra in Codex ran the native player, used NumPy and Pillow for the raw comparisons and crops, and encoded the review films with FFmpeg 9.1 and libx264. The films use lossy compression. [Checksums](SHA256SUMS) cover the evidence and scripts.

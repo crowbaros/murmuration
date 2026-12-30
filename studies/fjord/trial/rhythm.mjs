@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { horizonTime, names, procession, score } from '../source/river/currents.mjs'
+import { horizonTime, names, procession, score } from '../../../worlds/fjord/source/river/currents.mjs'
 
 const day = 86400
 const days = Array.from({ length: 7 }, () => Object.fromEntries(names.map((k) => [k, 0])))

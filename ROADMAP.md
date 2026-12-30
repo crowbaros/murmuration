@@ -48,7 +48,6 @@ The [v1.0.0 release checklist](RELEASING.md) covers the Void screensaver and sta
 **Deferred beyond v1**
 
 - [HDR, mixed HDR/SDR presentation and the `Cinematic` and `Ultra` profiles](https://github.com/crowbaros/murmuration/issues/39). The [v1 defaults](PERFORMANCE.md#fjord-v1-defaults) cover SDR with Eco and Balanced.
-- [Architecture promotion](https://github.com/crowbaros/murmuration/issues/38) moves the production engine and authoring sources out of `studies/fjord/` and splits the largest modules.
 - [Multi-world playback and a general pack format](https://github.com/crowbaros/murmuration/issues/44) precede the [five additional worlds](https://github.com/crowbaros/murmuration/issues/46). The Fjord is the only v1 world.
 
 ## After The Fjord

@@ -2,7 +2,7 @@
 
 **Keep 2,048 steering birds as the provisional Balanced setting.** At 4K on an RTX 4090, both twenty-minute flights from the filmed launch held full detail and met the presentation target. The scheduled flight with a minute of warmup missed it, with a pause of 283 ms. The larger flocks cost more CPU, and every count above 1,024 missed the target in at least one five-minute repeat.
 
-The [films](../../native/evidence/flight/2026-12-20/README.md) and [panoramas](../../native/evidence/flight/2026-12-20-span/README.md) are offline renders. The live visits cover the [native player](../../native/README.md#a-steering-flock) running on private virtual Wayland outputs in SDR. Timing runs include no capture requests. The separate startup check samples the first picture.
+The [films](../../native/evidence/flight/2026-12-20/README.md) and [panoramas](../../native/evidence/flight/2026-12-20-span/README.md) are offline renders. The live visits cover the [native player](../../../../engine/README.md#a-steering-flock) running on private virtual Wayland outputs in SDR. Timing runs include no capture requests. The separate startup check samples the first picture.
 
 ## Twenty minutes
 
@@ -42,7 +42,7 @@ The [motion survey](../README.md#how-much-the-flock-moves-between-pictures) comp
 
 The world clock can run while the flock holds in The Stillness. After a long pause the steering bank takes at most eight ticks before the next picture. None of the five long flights without spectacles needed to skip a steering tick. On the short 3440 × 1440 Headland visit, the compositor held a picture for 728.45 ms. The next pair of world samples differed by 778.44 ms. The bank took eight of 47 ticks and dropped the other 39.
 
-To check the tick count on this single-output flight, subtract the first `world_s` in `take-headland-wide/windows.csv` from each sample, multiply by 60 and take the integer part, snapping values within 0.00001 of a tick. Frames 1,523 and 1,524 land at ticks 2,072 and 2,119 before the [catch-up limit](../../native/README.md#a-steering-flock). Count each increment up to eight, including the lead-in. This calculation assumes continuous flight without spectacles.
+To check the tick count on this single-output flight, subtract the first `world_s` in `take-headland-wide/windows.csv` from each sample, multiply by 60 and take the integer part, snapping values within 0.00001 of a tick. Frames 1,523 and 1,524 land at ticks 2,072 and 2,119 before the [catch-up limit](../../../../engine/README.md#a-steering-flock). Count each increment up to eight, including the lead-in. This calculation assumes continuous flight without spectacles.
 
 ### CPU, memory and board power
 
@@ -215,7 +215,7 @@ The [offscreen test](../uncapped.py) used full detail at 3840 × 2160 with an un
 | The Stillness | 149.4 | 5.635 | 2.968 | 9.315 | 11.976 | 0 |
 | Opening | 242.6 | 3.603 | 1.448 | 6.147 | 7.377 | 0 |
 
-The [steering example](../../native/examples/steering.rs) ran the rising flock separately without drawing. For 1,024, 2,048, 4,096 and 8,192 birds the middle of the three run medians was 0.6526, 1.0853, 1.5323 and 2.1018 ms per tick respectively. The longest of 21,600 measured ticks took 8.7358 ms.
+The [steering example](../../../../engine/examples/steering.rs) ran the rising flock separately without drawing. For 1,024, 2,048, 4,096 and 8,192 birds the middle of the three run medians was 0.6526, 1.0853, 1.5323 and 2.1018 ms per tick respectively. The longest of 21,600 measured ticks took 8.7358 ms.
 
 ## Conditions and limits
 

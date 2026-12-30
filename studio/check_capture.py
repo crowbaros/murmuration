@@ -23,7 +23,7 @@ from scene import (
     highlight_sample,
 )
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "studies/fjord/native/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine/tests"))
 from wayland import keyboard_desktop, stop, wait
 
 

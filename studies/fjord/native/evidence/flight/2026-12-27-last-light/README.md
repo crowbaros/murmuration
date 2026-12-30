@@ -14,7 +14,7 @@ The [private Wayland check](../../../../../../studio/check_wayland.py) recorded 
 
 ## Repeat the recordings
 
-Use the revision and pack in the [standalone build record](../../pair/2026-12-27-last-light.json). The [player](../../../README.md#share-a-flight) checks the pack and flight digests when opening a scene. If the local flight has changed, make a fresh opening with the first command below. A different flight can change the pictures.
+Use the revision and pack in the [standalone build record](../../pair/2026-12-27-last-light.json). The [player](../../../../../../engine/README.md#share-a-flight) checks the pack and flight digests when opening a scene. If the local flight has changed, make a fresh opening with the first command below. A different flight can change the pictures.
 
 Set `PLAYER` and `PACK` to absolute paths. Run these commands in an empty directory with Bash and FFmpeg with libx264. Keep the full-size files outside Git.
 
@@ -37,4 +37,4 @@ done
 
 ## Credits
 
-*The Fjord — Last light*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../README.md#credits) and [scene and Moon notices](../../../../FLIGHT.md#credits) apply. OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets through the native player. FFmpeg 9.1 encoded the silent SDR clips and reduced the review copies to half width and height. [Checksums](SHA256SUMS) identify the scene and both films.
+*The Fjord — Last light*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../../../../engine/README.md#credits) and [scene and Moon notices](../../../../FLIGHT.md#credits) apply. OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets through the native player. FFmpeg 9.1 encoded the silent SDR clips and reduced the review copies to half width and height. [Checksums](SHA256SUMS) identify the scene and both films.

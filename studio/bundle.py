@@ -17,7 +17,7 @@ from render_openings import write_scene
 from scene import CLIP_RATES, MAX_OFFSET, SUBFRAMES
 
 HERE = Path(__file__).resolve().parent
-NATIVE = HERE.parent / "studies/fjord/native"
+ENGINE = HERE.parent / "engine"
 DESKTOP = "org.crowbaros.Murmuration.Studio.desktop"
 
 CHECK = """#!/bin/sh
@@ -247,6 +247,16 @@ def add_studio(output):
     studio.mkdir()
     for name in (
         "murmuration-studio",
+        "window.py",
+        "settings.py",
+        "flights.py",
+        "exports.py",
+        "jobs.py",
+        "captures.py",
+        "dialogs.py",
+        "watch_from.py",
+        "rows.py",
+        "theme.py",
         "comfort.py",
         "scene.py",
         "forecast.py",
@@ -426,7 +436,7 @@ def build(record, player, pack, output, *, version=None):
     output.mkdir(mode=0o700)
     try:
         subprocess.run(
-            [sys.executable, "-B", NATIVE / "stage.py", record, player, pack, output / "player"],
+            [sys.executable, "-B", ENGINE / "stage.py", record, player, pack, output / "player"],
             check=True,
         )
         add_studio(output)

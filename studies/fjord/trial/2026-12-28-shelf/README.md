@@ -2,7 +2,7 @@
 
 [Fly across the pass](Moving.mp4) or [watch from shore](Shore.mp4). The upper picture is the earlier Low setting. The lower picture is Low with the revised sampling. Both use the [new wind and cloud](../2026-12-28-ridge/README.md#the-high-cloud). The change here is subtle. For the comparison with the original horizontal waves, use the [earlier study](../2026-12-28-ridge/Moving.mp4).
 
-At Low, the player reduces the distant terrain to 80% in each direction. The cloud in the valley uses its own grid. Scaling the terrain could take the height across a rounding boundary, so the player drew **more** cloud when trying to save time. The [new limit](../../native/src/frame.rs) keeps that grid within the dimensions used at Full. Moving between detail levels now preserves the sample locations in the two affected views below.
+At Low, the player reduces the distant terrain to 80% in each direction. The cloud in the valley uses its own grid. Scaling the terrain could take the height across a rounding boundary, so the player drew **more** cloud when trying to save time. The [new limit](../../../../engine/src/frame.rs) keeps that grid within the dimensions used at Full. Moving between detail levels now preserves the sample locations in the two affected views below.
 
 | Output | Full or Medium cloud | Earlier Low | Revised Low |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ The [motion check](motion.csv) compares a patch of uninterrupted cloud in 60 con
 | 2160p moving | 0.461 → 0.032 | 0.413 → 0.044 |
 | 2160p fixed | 0.438 → 0.027 | 0.181 → 0.019 |
 
-All 240 frames came closer to Full. Average contrast stayed within 0.001 levels of Full in each revised view. The [sampling script](clouds.py) uses the rectangles from the [cloud regression check](../../source/river/stratus_check.py), scaled independently along the two axes. These are separate runs at fixed detail. They do not measure automatic switching during a live visit.
+All 240 frames came closer to Full. Average contrast stayed within 0.001 levels of Full in each revised view. The [sampling script](clouds.py) uses the rectangles from the [cloud regression check](../../../../worlds/fjord/source/river/stratus_check.py), scaled independently along the two axes. These are separate runs at fixed detail. They do not measure automatic switching during a live visit.
 
 The [join check](panels.csv) compares 64 strips from the revised Low player. We split 1920 × 1200 at column 817 and 3840 × 2160 at 1839. We also drew both joins of a 11520 × 2160 panorama with three equal panels. The largest RGB channel difference from the whole frame in the central 16 columns was one level. The largest mean of per-pixel maxima in those columns was 0.0024 levels. These are rendered joins.
 
@@ -57,6 +57,6 @@ python3 panels.py "$PLAYER" "$PACK" "$RUN/panels.csv"
   --fps 60 --warmup 45 --frames 180 --uncapped > "$RUN/climb.csv"
 ```
 
-Repeat with the listed offsets, both resolutions and `--locked` for fixed. For the pass controls use Low at 1920 × 1080 and 2560 × 1440 and Full and Medium at 3840 × 2160. Use `clouds.py` with the Void build as `$PLAYER` to compare the other executable. See also the [frame planning test](../../native/src/quality.rs) for odd dimensions and a three-panel canvas.
+Repeat with the listed offsets, both resolutions and `--locked` for fixed. For the pass controls use Low at 1920 × 1080 and 2560 × 1440 and Full and Medium at 3840 × 2160. Use `clouds.py` with the Void build as `$PLAYER` to compare the other executable. See also the [frame planning test](../../../../engine/src/quality.rs) for odd dimensions and a three-panel canvas.
 
-*The Fjord — Cloud at reduced detail*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. OpenAI GPT-6.3-astra in Codex adapted the frame planner and prepared these offline studies using the project’s [Fjord source](../../FLIGHT.md#credits) and [art direction](../../../../ART_DIRECTION.md). See the [native credits](../../native/README.md#credits) and [rights policy](../../../../ASSETS.md). The two silent BT.709 films use FFmpeg 9.1 with libx264, 240 frames each at 60 fps, from 95 to 99 seconds. Each half is an unscaled 1152 × 384 crop of a 4K frame at (786, 1330) moving or (332, 1752) fixed, counted from the upper left. Compression can obscure differences this small. [Checksums](SHA256SUMS) cover the measurements, scripts and films.
+*The Fjord — Cloud at reduced detail*, Murmuration contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. OpenAI GPT-6.3-astra in Codex adapted the frame planner and prepared these offline studies using the project’s [Fjord source](../../FLIGHT.md#credits) and [art direction](../../../../ART_DIRECTION.md). See the [native credits](../../../../engine/README.md#credits) and [rights policy](../../../../ASSETS.md). The two silent BT.709 films use FFmpeg 9.1 with libx264, 240 frames each at 60 fps, from 95 to 99 seconds. Each half is an unscaled 1152 × 384 crop of a 4K frame at (786, 1330) moving or (332, 1752) fixed, counted from the upper left. Compression can obscure differences this small. [Checksums](SHA256SUMS) cover the measurements, scripts and films.

@@ -52,7 +52,7 @@ Open [Flight over the fjord](native/evidence/flight/index.html) from a local che
 | [The moonlit turn](native/evidence/flight/2026-12-20/README.md) | [Moonlight](native/evidence/flight/2026-12-20/moon.mp4) · [Dawn](native/evidence/flight/2026-12-20/dawn.mp4) | [Moonlight](native/evidence/flight/2026-12-20/shore.mp4) · [Dawn](native/evidence/flight/2026-12-20/dawn-shore.mp4) | A distant column rises at 00:18 in Dawn |
 | [Back over the headland](native/evidence/flight/2026-12-19-return/README.md) | [Headland](native/evidence/flight/2026-12-19-return/headland.mp4) · [Split](native/evidence/flight/2026-12-19-return/turn.mp4) | [Headland](native/evidence/flight/2026-12-19-return/west.mp4) · [Split](native/evidence/flight/2026-12-19-return/shore.mp4) | Compare the banks of 8,192 and 2,048 steering birds |
 
-See [the first travelling turn](native/evidence/flight/2026-12-19/README.md) and [how to fly with the steering flock](native/README.md#a-steering-flock).
+See [the first travelling turn](native/evidence/flight/2026-12-19/README.md) and [how to fly with the steering flock](../../engine/README.md#a-steering-flock).
 
 ## Trials
 
@@ -82,12 +82,12 @@ These records follow a picture from one build, camera or recording to another. S
 
 The [concept gallery](../../art/README.md) includes [The Murmuration](../../art/fjord/03-murmuration.webp), the flock study that introduced the crest over the inlet. The [production notes](../../art/PROVENANCE.md) describe how the stills were made.
 
-[One Beat](README.md) is the Blender reference. The [continuous WebGL study](FLIGHT.md) and the Vulkan players in [native Rust](native/README.md), [Godot](godot/README.md) and [Unreal](unreal/README.md) explore a flight that can continue beyond the shot.
+[One Beat](README.md) is the Blender reference. The [continuous WebGL study](FLIGHT.md) and the Vulkan players in [native Rust](../../engine/README.md), [Godot](godot/README.md) and [Unreal](unreal/README.md) explore a flight that can continue beyond the shot.
 
 - In the [screening](trial/screening/README.md), follow [The Long Return](trial/screening/README.md#the-long-return) into [One and Many](trial/screening/README.md#one-and-many). Compare the two glances.
 - Over [twenty minutes](trial/screening/README.md#twenty-minutes), watch for [The Stillness](trial/screening/README.md#the-stillness), then try [Full span](trial/screening/README.md#full-span).
 - In [The Awakening](trial/screening/README.md#the-awakening), look for a glint under the brow. [Inside the gaze](trial/screening/README.md#inside-the-gaze) shows the wings that make it.
-- [Lookout](lookout/README.md) compares the same head turn in four renderers. Start [Catchlight in the launcher](lookout/README.md#watch-the-flock-gather) or [continue in the native player](native/README.md#follow-the-light-in-the-eyes).
+- [Lookout](lookout/README.md) compares the same head turn in four renderers. Start [Catchlight in the launcher](lookout/README.md#watch-the-flock-gather) or [continue in the native player](../../engine/README.md#follow-the-light-in-the-eyes).
 
 ## Try a study in Studio
 

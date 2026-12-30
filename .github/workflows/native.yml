@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 25
     defaults:
       run:
-        working-directory: studies/fjord/native
+        working-directory: engine
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -31,8 +31,8 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
-          cache-workspaces: studies/fjord/native
-          rust-src-dir: studies/fjord/native
+          cache-workspaces: engine
+          rust-src-dir: engine
       - run: cargo fmt --check
       - name: Check shaders, pack manifests, staging, notices and Void compatibility
         run: |
@@ -42,18 +42,18 @@ jobs:
         working-directory: studio
         run: python3 -BS -m unittest discover -v
       - name: Build flight test data from the procedural sources
-        working-directory: studies/fjord
+        working-directory: worlds/fjord
         run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: -r source/requirements.txt
           PATH="$PWD/.venv/bin:$PATH" bash source/river/test-data.sh
       - name: Check all flight tests including crosswind
         working-directory: .
-        run: node --test studies/fjord/source/river/*.test.mjs
+        run: node --test worlds/fjord/source/river/*.test.mjs
       - name: Check Fjord measurement reports
         working-directory: studies/fjord/trial
         run: >-
-          ../.venv/bin/python -B -m unittest
+          ../../../worlds/fjord/.venv/bin/python -B -m unittest
           test_inlet test_uncapped test_live_power test_separation test_return_crossing
           test_join_motion test_long_visit test_replay_pixels test_guide test_screen_visit
           test_screen_compare test_screen_kit test_selections test_phase_iii
@@ -62,4 +62,4 @@ jobs:
       - name: Check the Studio bundle and catch undocumented CLI or manifest changes
         run: |
           cargo build --locked --bin fjord
-          python3 -BS check_contract.py target/debug/fjord ../drafts/river/tracks.bin
+          python3 -BS check_contract.py target/debug/fjord ../worlds/fjord/drafts/river/tracks.bin

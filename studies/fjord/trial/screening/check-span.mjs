@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { JSDOM, VirtualConsole } from 'jsdom'
 
-const { transport } = await import(pathToFileURL(path.resolve('../source/river/transport.mjs')))
+const { transport } = await import(pathToFileURL(path.resolve('../../../worlds/fjord/source/river/transport.mjs')))
 const root = path.resolve(process.argv[2])
 const source = fs.readFileSync(path.join(root, 'Full span.html'), 'utf8')
 const { clips } = JSON.parse(fs.readFileSync(path.join(root, 'checks/span.json')))

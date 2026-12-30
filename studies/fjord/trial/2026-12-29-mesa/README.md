@@ -2,7 +2,7 @@
 
 **Integrated Ryzen graphics missed both targets even at Low detail.** The Radeon RX 9060 XT met the target in all four visits at Full detail, with one late interval in 215,996. These [hardware checks](https://github.com/crowbaros/murmuration/issues/30) measure rendering on real GPUs and presentation on a virtual Wayland output. Physical scanout and visual quality remain untested.
 
-Keep the [idle defaults](../../native/src/desktop.rs) provisional. Eco adds 1,024 steering birds at 30 fps and Balanced adds 2,048 at 60 fps. In all four sustained visits on integrated graphics, median GPU time alone exceeded the 33.33 ms Eco budget. Changing profiles changes both the cap and the count. These visits cannot tell us how much a smaller flock would save at a fixed rate.
+Keep the [idle defaults](../../../../engine/src/desktop.rs) provisional. Eco adds 1,024 steering birds at 30 fps and Balanced adds 2,048 at 60 fps. In all four sustained visits on integrated graphics, median GPU time alone exceeded the 33.33 ms Eco budget. Changing profiles changes both the cap and the count. These visits cannot tell us how much a smaller flock would save at a fixed rate.
 
 ## Twenty-minute visits
 
@@ -38,7 +38,7 @@ The [section table](sections.csv) compares the same six half minutes with specta
 | Discrete | Balanced | Scheduled | Full | 2.58 / 12.79 | 2.13 / 3.51 | 283.56 | 368.1 |
 | Discrete | Balanced | Off | Full | 2.54 / 12.77 | 2.16 / 3.39 | 285.09 | 366.8 |
 
-The [playback table](playback.csv) covers all submissions in each measured window. Its two separate cold Eco rows cover the entire twelve-second visits. GPU timestamps were available for every submission and span the first to last scene pass, before the final display copy. CPU-side `scene_ms` is elapsed time building the [scene and steering flock](../../native/src/flight.rs). It excludes planning, encoding and submission. CPU and GPU work on successive pictures can overlap.
+The [playback table](playback.csv) covers all submissions in each measured window. Its two separate cold Eco rows cover the entire twelve-second visits. GPU timestamps were available for every submission and span the first to last scene pass, before the final display copy. CPU-side `scene_ms` is elapsed time building the [scene and steering flock](../../../../engine/src/flight.rs). It excludes planning, encoding and submission. CPU and GPU work on successive pictures can overlap.
 
 Process CPU includes all player threads. Linux reported 100 ticks per second and 4,096 bytes per page. The process sampler has its own clock starting at launch. CPU time uses the difference between samples 60 and 1,260 for a long visit, or 0 and 12 for cold Eco. RSS is the largest resident set seen at one-second intervals over the entire launch, including startup. A higher peak between samples could go unseen.
 
@@ -53,13 +53,13 @@ Each GPU had one twelve-second Eco launch with a fresh Mesa shader-cache directo
 
 The [startup log](starts.csv) records pack decoding and renderer preparation, including 38 pipelines. First submit is elapsed time on the player clock through the first call to present. The compositor discarded the first picture on all ten launches. Its relative timestamps cannot give launch-to-visible latency.
 
-The [idle light](../../native/src/blit.rs) rises from three eighths to the selected level over 1.2 seconds starting at the first presentation request. As in the [first-light study](../../native/evidence/flight/2026-12-27-light/README.md#the-first-12-seconds-at-4k), count intervals ending within 1.2 seconds of the first **presented** picture. The [opening table](openings.csv) also covers the longer visits with the ordinary cache. Across all five starts per GPU, all 113 integrated intervals exceeded their profile allowance and all 252 discrete intervals met it. No pixels were sampled to check the brightness change.
+The [idle light](../../../../engine/src/blit.rs) rises from three eighths to the selected level over 1.2 seconds starting at the first presentation request. As in the [first-light study](../../native/evidence/flight/2026-12-27-light/README.md#the-first-12-seconds-at-4k), count intervals ending within 1.2 seconds of the first **presented** picture. The [opening table](openings.csv) also covers the longer visits with the ordinary cache. Across all five starts per GPU, all 113 integrated intervals exceeded their profile allowance and all 252 discrete intervals met it. No pixels were sampled to check the brightness change.
 
 ## Adaptive detail
 
 On the cold integrated launch, the first Medium submission came 3.15 s after the first submission and Low began at 6.13 s. Median GPU scene times were 47.51 ms over 60 Full submissions, 45.28 ms over 60 Medium and 31.24 ms over 167 Low. The view was moving, so these are different parts of the flight. The discrete GPU stayed at Full for all 361 submissions, with a median of 3.36 ms.
 
-The [quality settings](../../native/README.md#background-detail) increase the cloud sampling stride at Medium and Low. Medium uses 75% of each reflection dimension. Low halves those dimensions, scales the distant buffer to 80% on each axis and uses one foreground sample in place of four. The output stays at 1920 × 1080. The [log](changes.csv) shows the detail tier on each change. The buffer scales and sample counts come from the [renderer](../../native/src/quality.rs). The run did not measure individual passes.
+The [quality settings](../../../../engine/README.md#background-detail) increase the cloud sampling stride at Medium and Low. Medium uses 75% of each reflection dimension. Low halves those dimensions, scales the distant buffer to 80% on each axis and uses one foreground sample in place of four. The output stays at 1920 × 1080. The [log](changes.csv) shows the detail tier on each change. The buffer scales and sample counts come from the [renderer](../../../../engine/src/quality.rs). The run did not measure individual passes.
 
 Both integrated Balanced visits reached Medium and then Low during warmup. The controller counts frame budgets. Under this load, the first 120 budgets at 60 fps took over six seconds of wall time. The player logs the target at submissions 1, 60, 120 and so on, so the last two columns bound the switch to 30 fps. All times are seconds since the first submission. Eco starts at the 30 fps floor.
 
@@ -76,7 +76,7 @@ Both visits stayed at Low, with no later 60 fps sample. The discrete GPU kept Fu
 
 Two Ryzen 9 desktops ran the native Void candidate on CrowbarOS with Mesa Vulkan (RADV, package `mesa-vulkan-radeon-26.2.8_2`). Adapter probes with the same driver selection identified integrated Ryzen graphics (`RAPHAEL_MENDOCINO`) and a desktop Radeon RX 9060 XT (`GFX1200`). The discrete driver warned that its implementation was non-conformant and for testing only. These results cover one example of each class.
 
-Each silent visit used one private [headless Sway output](../../native/tests/wayland.py), 1920 × 1080 at 60 Hz, scale 1, with the second output disabled and the player’s SDR path. The player used `watch --span --idle --adaptive`, a moving camera, world second 165840, seed 9801 and fresh weather state. The profile counts and caps were set explicitly. Authored flights remain in both. Visible birds were not counted. Scheduled uses ordinary event pacing. Off adds `--natural`.
+Each silent visit used one private [headless Sway output](../../../../engine/tests/wayland.py), 1920 × 1080 at 60 Hz, scale 1, with the second output disabled and the player’s SDR path. The player used `watch --span --idle --adaptive`, a moving camera, world second 165840, seed 9801 and fresh weather state. The profile counts and caps were set explicitly. Authored flights remain in both. Visible birds were not counted. Scheduled uses ordinary event pacing. Off adds `--natural`.
 
 Both desktops ran on AC. After the cold start and a static baseline, each ran the same sequence once. Scheduled Eco came first, then Balanced off, scheduled Balanced and Eco off. The runs included tracing and disk logging. Other desktop load was uncontrolled. The traces omit the Sway package version. Three five-minute repeats, battery use, physical displays and mixed HDR/SDR remain untested here.
 
@@ -89,7 +89,7 @@ The measured player was a release-mode working build from before [the Studio and
 
 ## Check the readings offline
 
-The [frame rows](frames.csv.xz) join `--timings`, `--feedback`, deferred [diagnostics](../../native/README.md#capture-and-measure) and periodic `--stats` by submission on the single panel. A blank target means the player did not report the period for that submission. The [process rows](process.csv.xz) keep elapsed seconds, CPU ticks and resident pages. Both files are XZ-compressed CSV. They contain no pictures or desktop logs.
+The [frame rows](frames.csv.xz) join `--timings`, `--feedback`, deferred [diagnostics](../../../../engine/README.md#capture-and-measure) and periodic `--stats` by submission on the single panel. A blank target means the player did not report the period for that submission. The [process rows](process.csv.xz) keep elapsed seconds, CPU ticks and resident pages. Both files are XZ-compressed CSV. They contain no pictures or desktop logs.
 
 From this directory, use Python 3.11+ and an existing temporary directory in `RUN`. The [analysis](summary.py) uses the trial’s [cadence and percentile calculations](../report.py). It also writes every interval over two original budgets to `hitches.csv`, with the submission number, world time, detail and scene timings of the later picture.
 

@@ -16,7 +16,9 @@ from builds import GODOT, scene_hash, sha, unreal_build
 from shots import series
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "native/tests"))
+# A portable kit carries its checked copy beside this file. Use only that one.
+if not (HERE / "wayland.py").is_file():
+    sys.path.insert(0, str(HERE.parents[2] / "engine/tests"))
 wayland = importlib.import_module("wayland")
 FIELDS = "power.draw,temperature.gpu,utilization.gpu,memory.used,clocks.current.graphics,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_thermal_slowdown"
 

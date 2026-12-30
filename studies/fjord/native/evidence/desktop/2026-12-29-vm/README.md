@@ -8,7 +8,7 @@ The installed release and a local pre-#49 Void working candidate both started af
 
 We built [CrowbarOS `e752a30b`](https://github.com/crowbaros/crowbaros/tree/e752a30bce15cbbe08bbf9fc689c37b58d5ef9f8) with the lab account. QEMU 11.2.0 used KVM, UEFI, four virtual CPUs and 4 GiB of RAM. Unless noted, one 1280 × 960 virtio display was connected. The guest ran Void Linux with kernel 6.18.71_1 and Mesa Lavapipe 26.2.8_2 for software Vulkan. No GPU was passed through.
 
-Fulcrum owned the virtual terminal. We used the image's shell, launcher and unlock helper. The player's parent and arguments confirmed the launcher ran [`fjord watch --desktop-v1`](../../../README.md#desktop-idle-session-v1) with a pack and a private weather directory. We sent keyboard and tablet input and sampled the virtual display through the QEMU Machine Protocol (QMP).
+Fulcrum owned the virtual terminal. We used the image's shell, launcher and unlock helper. The player's parent and arguments confirmed the launcher ran [`fjord watch --desktop-v1`](../../../../../../engine/README.md#desktop-idle-session-v1) with a pack and a private weather directory. We sent keyboard and tablet input and sampled the virtual display through the QEMU Machine Protocol (QMP).
 
 | File | SHA-256 |
 | --- | --- |
@@ -107,7 +107,7 @@ Two pictures 2.5 seconds apart on the visit after the first 16-second sleep were
 
 ## Weather after an absence
 
-We compared the last complete [weather checkpoint](../../../README.md#persistent-weather-and-clock) with the new process's startup save. Each retained its version, world, seed and pack identity. The intervals include time spent waiting, unlocking and relaunching. They measure the gap **between saves**, which can start after wake if the old process finished saving then.
+We compared the last complete [weather checkpoint](../../../../../../engine/README.md#persistent-weather-and-clock) with the new process's startup save. Each retained its version, world, seed and pack identity. The intervals include time spent waiting, unlocking and relaunching. They measure the gap **between saves**, which can start after wake if the old process finished saving then.
 
 | Return | Calendar gap | Before (tick, carry, milli-step) | After | Added simulation steps |
 | --- | ---: | --- | --- | ---: |
@@ -127,7 +127,7 @@ Use a separate clean checkout of the CrowbarOS revision above. Build with `pytho
 2. From the guest app environment run `crowbar idle-art get --json`, then `crowbar power set --lock-after-secs 300 --suspend-after-secs 0` and `crowbar idle-art set --profile automatic --wake-on-mouse true`. Send a key, wait through 120 s and check the process parent, arguments and screen.
 3. Run `crowbar idle-art set --wake-on-mouse false` followed by `crowbar idle-art disable`. Start a manual visit as above. Repeat with mouse wake on, setting it before disabling the timer. For touch, create a guest uinput touchpad with five absolute multitouch slots. Check its classification with udev and its gestures with libinput on that device alone.
 4. Use the tables' lock or suspend values with the other timer at zero. Check QMP `screendump`, the shell's lock state and child presence separately. Sample head 0 of `gpu0` in PPM format. Count fewer than 100 fill matches as covered and more than 1,000 as returned, using the colours and stride above. Signal only the verified player. To test a missing file, move the guest executable aside for the whole trial. Restore it, verify the pair and start a new visit.
-5. Read the [spectacle guide](../../../README.md#find-a-spectacle) in the guest's player directory with `./fjord scene --moment "$seconds" --weather changing --flock 2048 --spectacle-times`. Use guest seconds since 1 January 2026 UTC. Choose an upcoming peak and check the live scene. Leave the clock alone.
+5. Read the [spectacle guide](../../../../../../engine/README.md#find-a-spectacle) in the guest's player directory with `./fjord scene --moment "$seconds" --weather changing --flock 2048 --spectacle-times`. Use guest seconds since 1 January 2026 UTC. Choose an upcoming peak and check the live scene. Leave the clock alone.
 6. For output loss, write `off` to the guest virtual connector's DRM status file, call `guest.plug_monitor(0, 1024, 768)` and verify the display bridge lists zero outputs. Restore `detect` and request 1280 × 960.
 7. For deep sleep, run `zzz -z` in the guest with its [normal lock hook](https://github.com/crowbaros/crowbaros/blob/e752a30bce15cbbe08bbf9fc689c37b58d5ef9f8/base/desktop/zzz-lock). Check QMP `suspended` before sending `system_wakeup`. Verify kernel entry and exit, the suspend success counter, lock and child exit before unlocking. Compare the last complete weather save with the next startup. Stop the lab guest and discard its disk.
 

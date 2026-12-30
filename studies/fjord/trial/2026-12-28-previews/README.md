@@ -21,7 +21,7 @@ Seven of eight launches finished sooner with reuse. The last Winter launch took 
 
 ## What stayed in memory
 
-The [flight](../../native/src/batch.rs) plans the first exposure once. While the scene uploads, the [renderer](../../native/src/gpu.rs) prepares the pipelines used in that picture. The next request can reuse up to 16 MiB of [driver data](../../native/src/pipeline.rs) from the same flight. The player drops the graphics objects and decoded pack and asks glibc to return free pages before waiting.
+The [flight](../../../../engine/src/batch.rs) plans the first exposure once. While the scene uploads, the [renderer](../../../../engine/src/gpu.rs) prepares the pipelines used in that picture. The next request can reuse up to 16 MiB of [driver data](../../../../engine/src/pipeline.rs) from the same flight. The player drops the graphics objects and decoded pack and asks glibc to return free pages before waiting.
 
 | Measurement per player | Earlier | With reuse |
 | --- | ---: | ---: |

@@ -43,6 +43,24 @@ class ScreenKit(unittest.TestCase):
             self.assemble()
         self.assertTrue((self.output / "prior").exists())
 
+    def test_a_kit_inside_a_checkout_keeps_to_its_own_checked_helper(self):
+        self.output = self.root / "output/Fjord checks"
+        self.output.parent.mkdir()
+        outside = self.root / "engine/tests"
+        outside.mkdir(parents=True)
+        (outside / "wayland.py").write_text("raise SystemExit('unchecked helper')\n")
+        self.assemble()
+        result = subprocess.run(
+            [self.output / "Check", "report", "--help"],
+            check=False,
+            env={"PATH": os.environ["PATH"], "HOME": str(self.root)},
+            text=True,
+            capture_output=True,
+            timeout=8,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("unchecked helper", result.stderr)
+
     def test_all_files_move_together_and_changed_files_stop_the_run(self):
         self.assemble()
         home = self.output.rename(self.root / "Flight & measurements")

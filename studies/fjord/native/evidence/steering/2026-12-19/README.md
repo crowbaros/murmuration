@@ -1,10 +1,10 @@
 # The rising flock · 19 December 2026 UTC
 
-How much of a 16.67 ms frame does the [player’s flock](../../../README.md#a-steering-flock) need to steer? The 2,048 birds took a median of 0.67 ms per tick in the last of these three studies. The slowest tick across those three runs at 2,048 birds took 1.62 ms. These are CPU measurements of a 60 Hz simulation. The renderer, weather sampler, display and compositor are outside the measurement.
+How much of a 16.67 ms frame does the [player’s flock](../../../../../../engine/README.md#a-steering-flock) need to steer? The 2,048 birds took a median of 0.67 ms per tick in the last of these three studies. The slowest tick across those three runs at 2,048 birds took 1.62 ms. These are CPU measurements of a 60 Hz simulation. The renderer, weather sampler, display and compositor are outside the measurement.
 
 ## Searching the same neighbourhood
 
-The [spatial index](../../../src/flock.rs) stores bird IDs in cell order. The first version visits each of 27 cells separately. The second walks three adjacent cells in a single slice where possible. Wrapped rows and crowded grids retain the original cell visits. Both versions add the steering forces in the same order.
+The [spatial index](../../../../../../engine/src/flock.rs) stores bird IDs in cell order. The first version visits each of 27 cells separately. The second walks three adjacent cells in a single slice where possible. Wrapped rows and crowded grids retain the original cell visits. Both versions add the steering forces in the same order.
 
 Each timing below is the middle of three run medians in milliseconds. The percentage compares the first two columns. The last column includes a later change to the birds’ preferred heights and distances from shore. That change also changes the search workload.
 
@@ -21,9 +21,9 @@ For the cell and row versions, positions, velocities and wing phases of every bi
 
 ## Repeat
 
-These runs used a 16-core Ryzen 9 5950X with 32 logical CPUs, Linux, Rust 1.99.1 and an active desktop. The [release example](../../../examples/steering.rs) steps the rising bank in a changing crosswind, seed 9801. The [sampler](../../../examples/steering.py) runs one count at a time, in ascending order, three times. Each run warms for 60 ticks and measures the next 1,800. One worker is the calling thread. At higher counts the flock owns a worker pool. Process memory is the largest observed Linux `VmHWM`, sampled every 100 ms.
+These runs used a 16-core Ryzen 9 5950X with 32 logical CPUs, Linux, Rust 1.99.1 and an active desktop. The [release example](../../../../../../engine/examples/steering.rs) steps the rising bank in a changing crosswind, seed 9801. The [sampler](../../../../../../engine/examples/steering.py) runs one count at a time, in ascending order, three times. Each run warms for 60 ticks and measures the next 1,800. One worker is the calling thread. At higher counts the flock owns a worker pool. Process memory is the largest observed Linux `VmHWM`, sampled every 100 ms.
 
-From the [native crate](../../../README.md), use a fresh output directory for each revision.
+From the [native crate](../../../../../../engine/README.md), use a fresh output directory for each revision.
 
 ```sh
 cargo build --locked --release --example steering

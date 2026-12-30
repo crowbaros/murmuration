@@ -11,7 +11,7 @@ from pathlib import Path
 import ephem
 
 EPOCH = dt.datetime(2026, 1, 1)
-INLET = Path(__file__).resolve().parents[1] / "source/river"
+INLET = Path(__file__).resolve().parents[3] / "worlds/fjord/source/river"
 SAMPLE = """
 import { calendarSky } from './calendar.mjs'
 import fs from 'node:fs'

@@ -4,7 +4,7 @@ At the 2,048-bird setting used for [The split](../../flight/2026-12-20-span/READ
 
 ## Steering cost
 
-The [grid](../../../src/flock.rs) already grouped the IDs of neighbouring birds into [rows](../2026-12-19/README.md). The **cache** stores a copy of the points the birds are flying towards, in the same order as those IDs. It costs 24 KiB at 2,048 birds and 96 KiB at 8,192. A crow can skip distant points before looking up each neighbour’s velocity. Near the edge of its four-metre sight range it still checks the relative motion of both birds. Wrapped rows and crowded grids retain the earlier search.
+The [grid](../../../../../../engine/src/flock.rs) already grouped the IDs of neighbouring birds into [rows](../2026-12-19/README.md). The **cache** stores a copy of the points the birds are flying towards, in the same order as those IDs. It costs 24 KiB at 2,048 birds and 96 KiB at 8,192. A crow can skip distant points before looking up each neighbour’s velocity. Near the edge of its four-metre sight range it still checks the relative motion of both birds. Wrapped rows and crowded grids retain the earlier search.
 
 The following times are in **milliseconds per step**. Wall time measures a call to steer the flock. CPU time counts work across all threads in the process, including launch, warmup and writing the samples, divided by 1,860 steps. Neither measurement includes drawing or presenting a frame.
 
@@ -21,7 +21,7 @@ Seven of 86,400 timed steps exceeded 16.67 ms. Six occurred in run order 5 with 
 
 ## Did the birds move?
 
-A comparison ran the two [steering implementations](../../../src/flock.rs) from the same launch and supplied the same wind to both on every tick. It compared the bytes of every position, velocity and wing phase in bird ID order, starting at launch. All 1,423,499,264 poses matched. A separate [spacing survey](../../../examples/spacing.rs) of the revised flock reproduced the same pose digests and the earlier measurements of the closest passes.
+A comparison ran the two [steering implementations](../../../../../../engine/src/flock.rs) from the same launch and supplied the same wind to both on every tick. It compared the bytes of every position, velocity and wing phase in bird ID order, starting at launch. All 1,423,499,264 poses matched. A separate [spacing survey](../../../../../../engine/examples/spacing.rs) of the revised flock reproduced the same pose digests and the earlier measurements of the closest passes.
 
 | Replays | Poses | Previous spacing | Spacing and pose digests |
 | --- | ---: | --- | --- |
@@ -42,7 +42,7 @@ The [individual frame readings](pixels.csv.xz) label the earlier build `R` and t
 
 ## Repeat the checks
 
-Use a Linux release build on the same target. These runs used Rust 1.99.1, a 16-core Ryzen 9 5950X with 32 logical CPUs and an RTX 4090 for the offline pictures. The [earlier player](../../flight/2026-12-20/README.md#credits) and [revised player](../../pair/2026-12-20.json) use the same pack. The [steering example](../../../examples/steering.rs) runs as fast as it can with seed 9801 and a changing crosswind. Each simulation step represents 1/60 second.
+Use a Linux release build on the same target. These runs used Rust 1.99.1, a 16-core Ryzen 9 5950X with 32 logical CPUs and an RTX 4090 for the offline pictures. The [earlier player](../../flight/2026-12-20/README.md#credits) and [revised player](../../pair/2026-12-20.json) use the same pack. The [steering example](../../../../../../engine/examples/steering.rs) runs as fast as it can with seed 9801 and a changing crosswind. Each simulation step represents 1/60 second.
 
 | Build | Source revision | SHA-256 of the release example |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Use a Linux release build on the same target. These runs used Rust 1.99.1, a 16-
 | Cache | `48c30e4057204ed632a7e6355d8f51d5f10cc33d` | `bb8e602f9afd51b041d42985a6f192305c90a4dd65232f0f7ce5ff70fc9bb0fe` |
 | Spacing with `--poses` | `9949a78a6fcec8a9b318d02cf7ec4c583409a9a4` | `81b9b98872834b20eb3125ca3c5755ddc77a181ea4e8ce4a2ed0947408ee62cc` |
 
-Run `cargo build --locked --release --example steering` in the [native crate](../../../README.md#build) at each steering revision. Keep the two executables separately. Set `ROWS` and `CACHE` to those paths. Use a fresh directory.
+Run `cargo build --locked --release --example steering` in the [native crate](../../../../../../engine/README.md#build) at each steering revision. Keep the two executables separately. Set `ROWS` and `CACHE` to those paths. Use a fresh directory.
 
 ```bash
 mkdir samples
@@ -73,7 +73,7 @@ for run in 1 2 3 4 5 6; do
 done
 ```
 
-The [raw durations](durations.csv.xz) keep one column per invocation in this order, in nanoseconds. For the [run summaries](ticks.csv), the [sampler](../../../examples/steering.py) also checked Linux `VmHWM` every 100 ms. We measured the change in user plus system CPU time with `getrusage(RUSAGE_CHILDREN)` and recorded the change in each Linux `/proc/pressure` counter labelled `some` over the sampler call. Multiply `cpu_some_us` by 100,000 and divide by `elapsed_ns` for the percentage of time at least one task on the system waited for CPU.
+The [raw durations](durations.csv.xz) keep one column per invocation in this order, in nanoseconds. For the [run summaries](ticks.csv), the [sampler](../../../../../../engine/examples/steering.py) also checked Linux `VmHWM` every 100 ms. We measured the change in user plus system CPU time with `getrusage(RUSAGE_CHILDREN)` and recorded the change in each Linux `/proc/pressure` counter labelled `some` over the sampler call. Multiply `cpu_some_us` by 100,000 and divide by `elapsed_ns` for the percentage of time at least one task on the system waited for CPU.
 
 To compare another steering change, set `PACK` to the same Fjord pack. Use the spacing revision above or copy its `examples/spacing.rs` into each build before compiling.
 

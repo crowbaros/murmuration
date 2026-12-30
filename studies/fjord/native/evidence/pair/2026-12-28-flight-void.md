@@ -40,13 +40,13 @@ At 640 × 360 we steered two flights from launch through 20:00, drawing 35 pictu
 
 Use the [long evening check](../../../../../studio/README.md#checks) with `--long-evening`. We ran its steps separately. The [shorter checks](../../../../../studio/check_capture.py) covered all six sizes through 3840 × 2160. In one comparison with a crop of the full render, 16 channels differed by more than one level, with a maximum difference of eight. The explicit panel and split views matched exactly.
 
-On both builds the [Wayland checks](../../README.md#check-a-build) exercised desktop cancellation and dismissal, blanking, display changes, the visit timer, simulated battery changes, audio and F12. Both builds reproduced all 29 gallery images, illustrations and scenes. Both replayed 77 scenes including the four marked openings. The GTK checks covered the two cameras and both flock settings at launch and during the turn at 19.5 seconds.
+On both builds the [Wayland checks](../../../../../engine/README.md#check-a-build) exercised desktop cancellation and dismissal, blanking, display changes, the visit timer, simulated battery changes, audio and F12. Both builds reproduced all 29 gallery images, illustrations and scenes. Both replayed 77 scenes including the four marked openings. The GTK checks covered the two cameras and both flock settings at launch and during the turn at 19.5 seconds.
 
 The clean source passed 243 Rust tests, 23 native Python tests, 84 Studio tests and 187 JavaScript tests with the three binary bakes. The trial suite ran 356 tests with 15 skipped. Formatting, Clippy, Studio lint and 620 local links and anchors passed. We ran the two opt-in Rust checks separately and seven additional replay and shutter tests with the player. The separate CPU clearance probe used the trial lattice with seed 9801. It saw no water contact. It counted 16 missed close neighbours in 1,142,626 observations in the 2,048-bird downdraft and 552 in 10,799,666 in the 100,000-bird crosswind trial. The live steering limit remains 8,192.
 
 ## Local review files
 
-Two archive passes of each staged folder produced identical bytes. Use the [Void instructions](../../README.md#package-a-void-build), [build settings](2026-12-27-highlights-void.md#repeat-the-build) and [Studio archive command](2026-12-28-light-void.md#repeat) with this revision and `Murmuration-Studio-Flight`. The last row identifies the checksum list in the uncompressed review kit.
+Two archive passes of each staged folder produced identical bytes. Use the [Void instructions](../../../../../engine/README.md#package-a-void-build), [build settings](2026-12-27-highlights-void.md#repeat-the-build) and [Studio archive command](2026-12-28-light-void.md#repeat) with this revision and `Murmuration-Studio-Flight`. The last row identifies the checksum list in the uncompressed review kit.
 
 | Contents | Bytes | SHA-256 |
 | --- | ---: | --- |

@@ -547,7 +547,7 @@ The [live compositor check](../README.md#hold-a-panorama) uses private virtual o
 
 ### The first fullscreen picture
 
-The single-window runs of The Stillness above submitted one 1280 × 720 picture before switching to the output size. The two span layouts opened at their output sizes. The [native player](../../native/README.md#compose) can use the output geometry at launch when there is one display or all displays agree on size and scale. With different outputs the compositor still chooses the destination of a fullscreen window. Use a separate view per output for a panorama.
+The single-window runs of The Stillness above submitted one 1280 × 720 picture before switching to the output size. The two span layouts opened at their output sizes. The [native player](../../../../engine/README.md#compose) can use the output geometry at launch when there is one display or all displays agree on size and scale. With different outputs the compositor still chooses the destination of a fullscreen window. Use a separate view per output for a panorama.
 
 The [opening check](opening-size.csv) compares [two builds](opening-size-builds.json) on eight virtual desks. Each launch uses one fullscreen window at world second 292.25 with a 60 fps cap, records at least sixty submissions and requests Wayland presentation feedback. The desks include rotated 4K at 125% scale, 6144 × 2560 at four thirds scale, 8K at double scale and a pair of identical 4K displays.
 
@@ -813,7 +813,7 @@ The median board draw above idle was **192.7 W at 60 fps and 74.0 W at 30 fps**.
 
 At twelve seconds [a row of wings catches the sun](../screening/README.md#follow-the-light). Press **C** once to open the view to both eyes. Press it again to see the whole face. In the [portrait view](../screening/README.md#follow-the-light) watch the other eye open, then choose **Continue live**. The flock thins. The camera settles back on the mountains and the sky keeps changing.
 
-These are optional cameras for The Awakening. [Catchlight](../../native/README.md#follow-the-light-in-the-eyes) follows the first glint and draws back for the blink. The **Both eyes** lens keeps the brow in view. A fixed camera, gentle motion or ordinary flight without spectacles suppresses the move. The lens follows the turn on the world clock, so arriving late does not restart the encounter.
+These are optional cameras for The Awakening. [Catchlight](../../../../engine/README.md#follow-the-light-in-the-eyes) follows the first glint and draws back for the blink. The **Both eyes** lens keeps the brow in view. A fixed camera, gentle motion or ordinary flight without spectacles suppresses the move. The lens follows the turn on the world clock, so arriving late does not restart the encounter.
 
 ### Keeping the eyes in view
 

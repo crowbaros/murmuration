@@ -23,7 +23,7 @@ In [Studio](../../../../../../studio/README.md#explore-the-fjord), press **Ctrl+
 | [August crossing](august-crossing.json) | 4 August, 20:35:50 | Summer | Clearing | 10 s | 24 s |
 | [October turn](october-turn.json) | 29 October, 15:21:50 | Autumn | Fair | 11 s | 26 s |
 
-All six use the fictional inlet, 2,048 steering birds, seed 9801, full light and normal speed. Spectacles are off. To change the slopes independently of the sky, keep the opening date and [choose a season](../../../README.md#seasons-on-the-inlet) by name.
+All six use the fictional inlet, 2,048 steering birds, seed 9801, full light and normal speed. Spectacles are off. To change the slopes independently of the sky, keep the opening date and [choose a season](../../../../../../engine/README.md#seasons-on-the-inlet) by name.
 
 ## How to repeat the films
 
@@ -61,4 +61,4 @@ The [standalone and Void comparison](../../pair/2026-12-27-seasons-void.md) chec
 
 ## Credits
 
-*The Fjord — Seasons on the inlet*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../README.md#credits), [Moon and landscape notices](../../../../FLIGHT.md#credits) and [sky references](../../../README.md#how-the-sky-is-calculated) apply. OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets with the seasonal materials. FFmpeg 9.1 encoded the films and reduced the review copies with Lanczos. ImageMagick 7.1.2-39 made the three WebP comparisons at quality 94 with metadata removed. [Checksums](SHA256SUMS) cover all six scenes, four films and three pictures.
+*The Fjord — Seasons on the inlet*, Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. The [production credits](../../../../../../engine/README.md#credits), [Moon and landscape notices](../../../../FLIGHT.md#credits) and [sky references](../../../../../../engine/README.md#how-the-sky-is-calculated) apply. OpenAI GPT-6.3-astra in Codex directed the existing Fjord assets with the seasonal materials. FFmpeg 9.1 encoded the films and reduced the review copies with Lanczos. ImageMagick 7.1.2-39 made the three WebP comparisons at quality 94 with metadata removed. [Checksums](SHA256SUMS) cover all six scenes, four films and three pictures.

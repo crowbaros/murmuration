@@ -7,7 +7,7 @@ import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "native"))
+sys.path.insert(0, str(HERE.parents[2] / "engine"))
 compiler = importlib.import_module("compile")
 SLOTS = re.compile(r"OpDecorate (%\d+) Binding (\d+)")
 LOCATION = re.compile(r"OpDecorate (%\d+) Location (\d+)")

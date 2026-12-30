@@ -13,17 +13,17 @@ Open [Flight over the fjord](../index.html#squall/1440/moving) locally at the cl
 
 ## Light and framing
 
-In heavy rain the climbing birds used to vanish into dark cloud for most of the ascent. [Scattered skylight](../../../../source/river/stratus.frag) now reaches the shaded cloud as the camera enters it. The density of the cloud and the shading of the crows stay the same.
+In heavy rain the climbing birds used to vanish into dark cloud for most of the ascent. [Scattered skylight](../../../../../../worlds/fjord/source/river/stratus.frag) now reaches the shaded cloud as the camera enters it. The density of the cloud and the shading of the crows stay the same.
 
-The [reference check](../../../../source/river/divide_check.py) draws the same 960 × 540 frame with and without the birds. It counts pixels where drawing the birds lowers the green channel by more than 12 levels out of 255. At 12, 15, 17, 20 and 22 seconds, the earlier cloud gave zero such pixels in all five frames. The new cloud gave 813, 1,212, 670, 1,078 and 718 respectively. These are uncompressed measurements of local contrast. The numbers depend on the rendering backend.
+The [reference check](../../../../../../worlds/fjord/source/river/divide_check.py) draws the same 960 × 540 frame with and without the birds. It counts pixels where drawing the birds lowers the green channel by more than 12 levels out of 255. At 12, 15, 17, 20 and 22 seconds, the earlier cloud gave zero such pixels in all five frames. The new cloud gave 813, 1,212, 670, 1,078 and 718 respectively. These are uncompressed measurements of local contrast. The numbers depend on the rendering backend.
 
-Later, the moving camera [opens the lens](../../../../source/river/divide.mjs) as a small group circles in rising air. The upper flock has room to pass above the Moon. The [framing check](../../../../source/river/divide.test.mjs) keeps more than 9% of the frame height clear above the disc from 01:41 to 02:18, sampled every second in portrait, landscape and two wider views.
+Later, the moving camera [opens the lens](../../../../../../worlds/fjord/source/river/divide.mjs) as a small group circles in rising air. The upper flock has room to pass above the Moon. The [framing check](../../../../../../worlds/fjord/source/river/divide.test.mjs) keeps more than 9% of the frame height clear above the disc from 01:41 to 02:18, sampled every second in portrait, landscape and two wider views.
 
 The [panel comparison](joins.csv) pairs each full image with a second render split into panels. It covers both cameras at 00:20, 00:48 and 02:12 on dual and triple 4K, stacked screens, a pair with a gap and landscape beside portrait. Of 1,792,512 pixels along the joins, 0 differed by more than five levels in any channel. The largest edge difference was 1 out of 255. Across all 519,782,400 covered pixels, 1 differed by more than five levels. An independent comparison of the saved pictures reproduced the table byte for byte. These are simulated layouts. Physical display timing and colour remain untested.
 
 ## Repeat the flight
 
-Build [the native player and pack](../../../README.md). Set `PLAYER` and `PACK` to their absolute paths. The wind and rain change during the flight. Omit any weather override. Add `--locked` to stay on shore or `--span` to use several displays.
+Build [the native player and pack](../../../../../../engine/README.md). Set `PLAYER` and `PACK` to their absolute paths. The wind and rain change during the flight. Omit any weather override. Add `--locked` to stay on shore or `--span` to use several displays.
 
 ```sh
 "$PLAYER" watch --pack "$PACK" --moment 91280 --seed 11322 --natural --flock 2048
@@ -56,7 +56,7 @@ To [repeat the panel comparison](../../../../trial/README.md#follow-a-turn-acros
 
 ## Credits
 
-*The Fjord · Through the rain* by the Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../README.md#credits), [production notes](../../../../../../art/PROVENANCE.md), [landscape inputs](../../../../inputs/files.json) and [lunar sources](../../../../inputs/lunar.json). Third-party works retain their own terms.
+*The Fjord · Through the rain* by the Murmuration contributors, [CrowbarOS / Murmuration](https://github.com/crowbaros/murmuration). Original art and animation under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) where rights exist. See the [Fjord credits](../../../../../../engine/README.md#credits), [production notes](../../../../../../art/PROVENANCE.md), [landscape inputs](../../../../../../worlds/fjord/inputs/files.json) and [lunar sources](../../../../../../worlds/fjord/inputs/lunar.json). Third-party works retain their own terms.
 
 The contributors adapted the existing Fjord and One Beat sources for light inside rain clouds, the high crossing and the view of the Moon. OpenAI GPT-6.3-astra in Codex through T3 Code assisted with implementation and review. All frames came from the native renderer.
 
