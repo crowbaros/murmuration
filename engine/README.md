@@ -1,6 +1,6 @@
 # The Fjord on Vulkan
 
-The Linux [Phase II study](../ROADMAP.md#ii--prove) now includes the renderer side of a [Phase III desktop session](#desktop-idle-session-v1). Watch the inlet indefinitely, direct a passage or record it at a known instant. The executable draws the sky, water, terrain, crows and reflections locally. It opens ordinary Wayland windows. CrowbarOS retains control of idle, sleep and authentication.
+This is Murmuration’s production player for Linux, including the renderer side of the [desktop session](#desktop-idle-session-v1). It grew out of the [Phase II study](../ROADMAP.md#ii--prove). [The Fjord’s sources](../worlds/fjord/README.md) are compiled into it. Watch the inlet indefinitely, direct a passage or record it at a known instant. The executable draws the sky, water, terrain, crows and reflections locally. It opens ordinary Wayland windows. CrowbarOS retains control of idle, sleep and authentication.
 
 ## Build
 
@@ -276,7 +276,7 @@ Use `--sample-at 0,5.12,5.137,20.14` in `track` or raw `record` to inspect a few
 
 To revisit a steady flight from its timing log, set `--at` to the first submitted `world_s` minus the launch moment. Subtract that first `world_s` from every selected picture to get the sample offsets. Keep the original moment, camera, weather, seed, flock and panel geometry. Gentle already runs more slowly in the log. A seek, a change of controls or steering steps dropped during live playback can invalidate the reconstruction.
 
-To check close passes, run `cargo run --locked --release --example spacing -- "$PACK"` from the native crate. Append `--dense` for [two twenty-minute flights with 8,192 birds](../studies/fjord/native/evidence/flight/2026-12-20/README.md#close-passes-at-8192-birds). The [survey](examples/spacing.rs) compares the paths of the steering birds between ticks, independently of their neighbour search. The closest pass occurs at `(tick + fraction) / 60` seconds after launch. The gap measures the distance between centres. Wings can extend into that space.
+To check close passes, run `cargo run --locked --release --example spacing -- "$PACK"` from this directory. Append `--dense` for [two twenty-minute flights with 8,192 birds](../studies/fjord/native/evidence/flight/2026-12-20/README.md#close-passes-at-8192-birds). The [survey](examples/spacing.rs) compares the paths of the steering birds between ticks, independently of their neighbour search. The closest pass occurs at `(tick + fraction) / 60` seconds after launch. The gap measures the distance between centres. Wings can extend into that space.
 
 Add `--poses` to either survey to [compare a whole flight](../studies/fjord/native/evidence/steering/2026-12-20/README.md#did-the-birds-move) after a steering change. The last column gives one SHA-256 per flight, covering launch and every completed tick in bird ID order. Each pose contains seven little-endian 32-bit floats in order of position (x, y, z), velocity (x, y, z) and wing phase. Use the same pack, target and compiler for comparisons. The digest covers the simulation before the player adds roll and draws the birds.
 

@@ -210,7 +210,7 @@ The opt-in [calendar sky](engine/README.md#the-calendar-sky) samples the Sun and
 
 The [observer](engine/src/sky.rs) belongs to the running world. Studio can pass a private latitude and longitude once through standard input. The desktop protocol, command line, bookmarks, checkpoints and capture metadata carry no coordinates. A shared scene can select the fictional inlet and an explicit date. The date is visible in the scene as world seconds. Directed cues use the artist’s light.
 
-For an optional [season](engine/README.md#seasons-on-the-inlet), the [flight](engine/src/flight.rs) supplies one set of four weights for the land and its reflection. A held season is independent of the sky. **Follow date** uses the calendar clock and hemisphere. Apply winter storage and spring melt to the scene’s runoff before drawing and sampling sound. Keep the saved weather and the wind for steering unchanged. Select materials once when loading a flight. Only scenes with a season include the extra shader modules and landscape code in their identity.
+For an optional [season](engine/README.md#seasons-on-the-inlet), the [flight](engine/src/flight/scene.rs) supplies one set of four weights for the land and its reflection. A held season is independent of the sky. **Follow date** uses the calendar clock and hemisphere. Apply winter storage and spring melt to the scene’s runoff before drawing and sampling sound. Keep the saved weather and the wind for steering unchanged. Select materials once when loading a flight. Only scenes with a season include the extra shader modules and landscape code in their identity.
 
 Drive environmental layers and musical cues from time, distance and selected flock events. Use one listener for a panorama. Avoid multiplying sound when displays are added. Stop audio on dismissal, lock and sleep.
 
@@ -259,6 +259,20 @@ The [review dialog](studio/clip_review.py) and the save operation read the finis
 To keep a still from the paused recording, [Studio](studio/clip_review.py) waits for the decoder to settle. Count frames at the recorded rate from the original clip start on the same 1/6,000 second clock as the recorder. Use that world time for a new PNG at the size and camera settings of the clip. The MP4 stays open and paused. Only show a time for the frame or offer a scene if the corresponding label would recover the exact instant. The existing 20-minute approach limit and privacy checks still apply.
 
 The [offline film viewer](studies/fjord/trial/README.md#watch-ten-flights) maps each cut to a scene and a first frame since launch. The recorder and viewer use the same edit list. Only a launcher explicitly supplied by the viewer’s operator can receive an edit request. Pass it the scene path, the requested action (save a still, record a clip or open paused) and the 30 fps timecode. For [60 fps film](studies/fjord/trial/2026-12-29-inlet/README.md#watch-either-side), use the `.50` half-frame suffix when the bundled Studio declares 100 subdivisions per frame in `timebase.json`. Earlier launchers receive the preceding whole frame. Studio validates the scene and applies local comfort settings as usual. The films and scenes supply no executable code.
+
+## The script boundary
+
+The Fjord’s choreography stays in JavaScript. The same [modules](worlds/fjord/README.md) drive the browser study, its Node tests and the player, where they run in an embedded QuickJS context. [One Rust type](engine/src/script.rs) owns that context. No other engine source names QuickJS.
+
+- **Five calls.** The player can compose a frame, sample the wind, read the cue schedule, plan an opening flock and list the spectacles in a stretch of flight. Requests and replies are JSON or plain numbers. Add a typed method for a new call.
+- **No outside input.** The script gets no host functions, files or network and at most 64 MiB. It must never read a clock or a random source. Pass time, seed, weather and place as arguments. Every view and opening can then share one context and ask in any order. [The tests](engine/src/script/tests.rs) repeat calls out of order and make both sources throw.
+- **Identity.** The compiled choreography is part of the flight digest in every saved scene. So are the sources listed in [the scene format](engine/src/opening.rs), including the flock, weather and season code. Moving any of those lines to another file changes the digest. Split them only with a decision to retire the scenes people have saved. The scripts for [an opening flock](engine/script/arrival.js) and [the guide](engine/script/moments.js) are outside the digest.
+
+We considered porting the director to Rust. On 30 December 2026 a Ryzen 9 5950X took about 2.7 ms at the median and 5 to 11 ms at the 99th percentile to compose a frame through the boundary, over three runs of twelve varied shots. The machine was running other work. A wind sample took 0.03 ms. This happens once per frame for all panels, on the CPU. It fits a 60 fps frame on that processor and leaves less room on a slower one. A port would have to reproduce every floating-point result to keep saved scenes and recordings, and would leave the browser study with a second copy. Keep the script until a measured frame on target hardware is limited by it. Then port one call at a time behind the same type and compare its replies bit for bit. Repeat the measurement from `engine`:
+
+```sh
+cargo run --release --locked --example choreography -- ../worlds/fjord/drafts/river/tracks.bin
+```
 
 ## Artist contributions
 

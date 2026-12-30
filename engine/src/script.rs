@@ -1,7 +1,8 @@
 //! The only door into the JavaScript choreography.
 //!
-//! Requests and replies are JSON or plain numbers. The script is given no
-//! host functions, clock, randomness, files or network, so every result
+//! Requests and replies are JSON or plain numbers. The script has no host
+//! functions, files or network. QuickJS still offers a clock and a random
+//! source, and the tests reject a script that reads either, so every result
 //! depends only on its arguments. The bytes of flight.js are part of the
 //! identity of saved scenes. Any change to them changes that identity.
 use crate::{

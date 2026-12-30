@@ -1,6 +1,7 @@
 """Exercise Studio on a private Wayland desktop with a fixture and optional player."""
 
 import argparse
+import importlib
 import os
 import runpy
 import shutil
@@ -62,7 +63,19 @@ from wayland_checks.watching import (
 
 def load_studio():
     # The scenarios look up Studio's classes and GTK modules in this dictionary.
-    return runpy.run_path(str(HERE / "murmuration-studio"), run_name="studio")
+    # Run the real entry point first, then add the modules behind it.
+    studio = runpy.run_path(str(HERE / "murmuration-studio"), run_name="studio")
+    for name in (
+        "scene",
+        "captures",
+        "clip_review",
+        "rows",
+        "snapshot",
+        "watch_from",
+        "window",
+    ):
+        studio.update(vars(importlib.import_module(name)))
+    return studio
 
 
 def contrast_controls(studio):
