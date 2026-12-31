@@ -36,8 +36,19 @@ Third-party work retains its own terms. Verify permission to use, adapt and redi
 
 Keep full production sources and heavyweight exports in versioned asset storage. Small review copies belong with their credits. Every downloadable pack should carry its own manifest, rights notices and verification data so that it can be checked offline.
 
-## Storage decision for the engine trial
+## Where files live
 
-Measure the editable Blender sources, runtime packs and optional higher-resolution textures separately. Evaluate Cloudflare R2 as a possible host once the sizes and download patterns are known. Compare the cost of storage and delivery, version recovery, availability of old releases and the work needed to move to another host.
+| Files | Home |
+| --- | --- |
+| Code, manifests, checksums, recipes and small review copies | This repository |
+| Blender masters, finished films, review kits and large evidence | The maintainer’s private archive, in dated folders with a `SHA256SUMS` file |
+| Published packs, players and downloads | [GitHub Releases](https://github.com/crowbaros/murmuration/releases) |
+| Raw frames | Nowhere. Keep the recipe and draw them again |
+
+Raw frames are by far the largest files a study makes. One minute of 1080p video at 60 fps takes 30 GB before encoding. [Record a take](studies/fjord/trial/README.md#record-without-keeping-raw-frames) with its settings and a checksum for each frame. The same player and pack can draw it again for an exact comparison. A check that needs raw pictures on disk should put them in a temporary folder and delete them when it ends. Keep a single frame as a PNG if someone needs to look at it.
+
+Add a new edition to the archive in its own dated folder. Verify the copy against its checksums before removing the original.
+
+A separate public host such as Cloudflare R2 is worth its cost only if downloads outgrow GitHub Releases. Compare the price of storage and delivery, version recovery, availability of old releases and the work needed to move again.
 
 Keep source archives separate from published packs. Use stable content identifiers and hashes in scene files so a mirror or an offline copy can satisfy the same request. A release should pin a trusted manifest. The installed Fjord must keep playing if the host disappears.

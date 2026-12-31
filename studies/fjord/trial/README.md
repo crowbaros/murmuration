@@ -137,6 +137,21 @@ The [27 December playback record](2026-12-27-shore/README.md) compares two such 
 
 With [the camera fixed at 1080p](2026-12-28-fixed/README.md), compare the same passages at 30 and 60 fps. Use the archived readings to separate the time waiting for a picture from the step the birds take between pictures.
 
+### Record without keeping raw frames
+
+A minute of raw 1080p video at 60 fps takes 30 GB. [take.py](take.py) sends each picture straight to FFmpeg and keeps its SHA-256. Give it a new folder, then the player’s `record` options after `--`.
+
+```sh
+python3 -BS take.py record "$PLAYER" "$PACK" "$RUN/ridge" -- \
+  --replay ridge.json --from-launch --at 94 --size 1920x1080 --fps 60 --frames 480
+python3 -BS take.py check "$PLAYER" "$PACK" "$RUN/ridge"
+python3 -BS take.py replay "$PLAYER" "$PACK" "$RUN/ridge" | your-comparison
+```
+
+The folder holds `film.mp4`, `frames.csv`, the options and digests in `take.json`, a copy of any replayed scene and `player.log`, which names the graphics card. `check` draws the take again and compares every frame. `replay` also writes the raw pictures to standard output, each one after its checksum matches. From Python, `take.replay` yields the same pictures one at a time.
+
+Keep the player and pack with the take, or make sure their digests lead to an archived copy. A different graphics card or driver may round some pixels differently. The replay then stops at the first frame that differs. Options that depend on saved weather, a private location or today’s date are refused.
+
 ### Compare the same pictures across builds
 
 The [loading comparison](2026-12-27-replay/README.md) repeats the two idle openings and both full flights with both cameras. Use [replay_pixels.py](replay_pixels.py) with Python 3.11+ to compare the raw RGBA output. The table records a pair of hashes and counts the changed pixels in each group of pictures, including differences on a repeat of the same player.
