@@ -8,6 +8,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import take
 
@@ -17,7 +18,11 @@ import sys
 from pathlib import Path
 args = sys.argv[1:]
 get = lambda name: args[args.index(name) + 1]
-width, height = map(int, get("--size").split("x"))
+size = get("--panel-size" if "--panel-size" in args else "--size")
+width, height = map(int, size.split("x"))
+swap = Path(__file__).with_name("swap")
+if swap.exists():
+    swap.replace(__file__)
 first = int(Path(get("--replay")).read_text()) if "--replay" in args else 0
 extra = Path(__file__).with_name("extra")
 if "--stats" in args:
@@ -111,7 +116,10 @@ class TakeTests(unittest.TestCase):
     def test_a_short_or_long_recording_leaves_nothing_behind(self):
         for extra, message in (("-1", "ended at frame 3"), ("1", "longer")):
             (self.root / "extra").write_text(extra)
-            with self.assertRaisesRegex(ValueError, message):
+            with (
+                redirect_stderr(io.StringIO()),
+                self.assertRaisesRegex(ValueError, message),
+            ):
                 self.record()
             self.assertFalse(self.folder.exists())
 
@@ -127,11 +135,35 @@ class TakeTests(unittest.TestCase):
         self.assertIn("unknown flight", errors.getvalue())
         self.assertFalse(self.folder.exists())
 
+    def test_a_closed_error_stream_does_not_keep_a_partial_take(self):
+        (self.root / "extra").write_text("-1")
+        with (
+            patch.object(sys, "stderr") as errors,
+            self.assertRaises(BrokenPipeError),
+        ):
+            errors.write.side_effect = BrokenPipeError
+            self.record()
+        self.assertFalse(self.folder.exists())
+
+    def test_a_rebuilt_player_does_not_take_credit_for_the_pictures(self):
+        original = take.sha(self.player)
+        swap = self.root / "swap"
+        swap.write_text(PLAYER + "\n")
+        swap.chmod(0o700)
+        self.assertEqual(self.record()["player"], original)
+        self.assertNotEqual(take.sha(self.player), original)
+
+    def test_a_single_panel_sets_the_shape_of_the_film(self):
+        recipe = self.record("--panels", "8x16+0+0", "--panel-size", "8x32")
+        self.assertEqual((recipe["width"], recipe["height"]), (8, 32))
+        self.assertEqual(len(self.replay()), 4)
+
     def test_options_that_cannot_be_repeated_are_refused(self):
         for options in (
             ["--state", "visits"],
             ["--mp4=film.mp4"],
             ["--pack", "other"],
+            ["--output", "still.png"],
             ["--sky", "local", "--moment", "0"],
             ["--sky", "fjord"],
             ["--frames", "8"],

@@ -139,7 +139,7 @@ With [the camera fixed at 1080p](2026-12-28-fixed/README.md), compare the same p
 
 ### Record without keeping raw frames
 
-A minute of raw 1080p video at 60 fps takes 30 GB. [take.py](take.py) sends each picture straight to FFmpeg and keeps its SHA-256. Give it a new folder, then the player’s `record` options after `--`.
+A minute of raw 1080p video at 60 fps takes 30 GB. [take.py](take.py) sends each picture straight to FFmpeg and keeps its SHA-256. Give it a new folder, then the player’s `record` options after `--`. Here `ridge.json` is a [scene saved in Studio](../../../studio/README.md#share-an-opening).
 
 ```sh
 python3 -BS take.py record "$PLAYER" "$PACK" "$RUN/ridge" -- \
@@ -150,7 +150,7 @@ python3 -BS take.py replay "$PLAYER" "$PACK" "$RUN/ridge" | your-comparison
 
 The folder holds `film.mp4`, `frames.csv`, the options and digests in `take.json`, a copy of any replayed scene and `player.log`, which names the graphics card. `check` draws the take again and compares every frame. `replay` also writes the raw pictures to standard output, each one after its checksum matches. From Python, `take.replay` yields the same pictures one at a time.
 
-Keep the player and pack with the take, or make sure their digests lead to an archived copy. A different graphics card or driver may round some pixels differently. The replay then stops at the first frame that differs. Options that depend on saved weather, a private location or today’s date are refused.
+Keep the player and pack with the take, or make sure their digests lead to an archived copy. The replay stops at the first frame that differs. A different graphics card or driver may round some pixels differently. The same machine occasionally does too, [by one colour level in the cases measured](2026-12-29-replay/README.md), so repeat a failed check before treating it as a change. Options that write other files or depend on saved weather, a private location or today’s date are refused.
 
 ### Compare the same pictures across builds
 
@@ -377,7 +377,7 @@ python3 -BS render_approach.py "$PLAYER" "$PACK" "$RUN/shore" Shore --continuous
 
 For each camera, `guide.csv` gives the raw RGBA digest at every stop, including those outside the clip. The `stops` directory keeps the corresponding 1920 × 1080 RGBA bytes in row order. Compare these with the rows for that camera in `figures.csv`. In `frames.csv`, frame 0 is flight frame 24,310 and frame 180 is the instant of The Last Bird. The shore view has no stop at that instant. Omit `--continuous` to draw just the selected pictures and the opening.
 
-The recorder makes a 1080p film and a 960 × 540 viewing copy from the marked recording. It checks their timestamps and reports any differences between the **raw** pictures before compression. Even one changed channel gives a nonzero exit. For each differing frame, `pixels.csv` lists every changed channel in the first 64 affected pixels, reading left to right from the top. Coordinates start at zero. The totals and peak differences in `frames.csv` cover the entire picture. Keep the first differing pair of `.rgba` files for inspection. The films are silent SDR. Keep the full-size films outside Git. Keep `SHA256SUMS` beside each `original.mp4` and its marked scene. The review kit uses the pair to catch a misplaced film.
+The recorder makes a 1080p film and a 960 × 540 viewing copy from the marked recording. It checks their timestamps and reports any differences between the **raw** pictures before compression. Even one changed channel gives a nonzero exit. For each differing frame, `pixels.csv` lists every changed channel in the first 64 affected pixels, reading left to right from the top. Coordinates start at zero. The totals and peak differences in `frames.csv` cover the entire picture. Inspect the first differing pair of `.rgba` files, then delete them. The films are silent SDR. Keep the full-size films outside Git. Keep `SHA256SUMS` beside each `original.mp4` and its marked scene. The review kit uses the pair to catch a misplaced film.
 
 ### Listen to The Passage
 

@@ -43,9 +43,9 @@ Keep full production sources and heavyweight exports in versioned asset storage.
 | Code, manifests, checksums, recipes and small review copies | This repository |
 | Blender masters, finished films, review kits and large evidence | The maintainer’s private archive, in dated folders with a `SHA256SUMS` file |
 | Published packs, players and downloads | [GitHub Releases](https://github.com/crowbaros/murmuration/releases) |
-| Raw frames | Nowhere. Keep the recipe and draw them again |
+| Raw frames | Nowhere once a check is done. Keep the recipe and draw them again |
 
-Raw frames are by far the largest files a study makes. One minute of 1080p video at 60 fps takes 30 GB before encoding. [Record a take](studies/fjord/trial/README.md#record-without-keeping-raw-frames) with its settings and a checksum for each frame. The same player and pack can draw it again for an exact comparison. A check that needs raw pictures on disk should put them in a temporary folder and delete them when it ends. Keep a single frame as a PNG if someone needs to look at it.
+Raw frames are by far the largest files a study makes. One minute of 1080p video at 60 fps takes 30 GB before encoding. [Record a take](studies/fjord/trial/README.md#record-without-keeping-raw-frames) with its settings and a checksum for each frame. The same player and pack can draw it again and check every frame against its checksum. A check that needs raw pictures on disk should put them in a temporary folder and delete them when it ends. Some older trial tools write `.rgba` files to their run folder. Delete those after the comparison. Keep a single frame as a PNG if someone needs to look at it.
 
 Add a new edition to the archive in its own dated folder. Verify the copy against its checksums before removing the original.
 

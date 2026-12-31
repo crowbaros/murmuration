@@ -18,7 +18,7 @@ from replay_pixels import recording
 
 SCENE = "scene.json"
 # These replace the raw output or bring in something the recipe cannot repeat.
-OUTSIDE = ("--pack", "--mp4", "--state")
+OUTSIDE = ("--pack", "--mp4", "--output", "--state")
 
 
 def setting(options, name):
@@ -42,7 +42,11 @@ def prepare(options, folder):
             raise ValueError("A recipe cannot use a private location")
         if "--moment" not in options:
             raise ValueError("Give --moment with --sky, or the sky follows today")
-    width, height = map(int, setting(options, "--size").split("x"))
+    size = setting(options, "--size")
+    if "--panel-size" in options:
+        # The player then writes one crop at this size.
+        size = setting(options, "--panel-size")
+    width, height = map(int, size.split("x"))
     fps, frames = (int(setting(options, name)) for name in ("--fps", "--frames"))
     if "--replay" in options:
         shutil.copyfile(setting(options, "--replay"), folder / SCENE)
@@ -99,6 +103,8 @@ def record(player, pack, folder, options):
     folder.mkdir(mode=0o700)
     try:
         recipe = prepare(options, folder)
+        # A build can replace either file while the take runs.
+        recipe |= {"player": sha(player), "pack": sha(pack)}
         whole = hashlib.sha256()
         film = encoder(recipe, folder / "film.mp4")
         with (
@@ -115,19 +121,15 @@ def record(player, pack, folder, options):
                 sink.stdin.write(picture)
         if sink.returncode:
             raise ValueError("FFmpeg could not finish the film")
-        recipe |= {
-            "player": sha(player),
-            "pack": sha(pack),
-            "sha256": whole.hexdigest(),
-        }
+        recipe["sha256"] = whole.hexdigest()
         # Written last, so a folder with a recipe holds a complete take.
         (folder / "take.json").write_text(json.dumps(recipe, indent=2) + "\n")
     except BaseException:
         log = folder / "player.log"
-        if log.is_file():
-            # The player's own explanation is about to go with the folder.
-            sys.stderr.write(log.read_text(errors="replace")[-2000:])
+        reason = log.read_text(errors="replace")[-2000:] if log.is_file() else ""
+        # Clear up first. Writing fails if the terminal has already gone.
         shutil.rmtree(folder)
+        sys.stderr.write(reason)
         raise
     return recipe
 

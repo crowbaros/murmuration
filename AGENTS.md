@@ -18,7 +18,7 @@ Use the smallest check that can catch the error. A bug fix needs a failing regre
 
 ## Art and distribution
 
-Follow [the rights policy](ASSETS.md). Keep editable production assets and large masters outside ordinary Git history. Never leave raw frames of a take on disk, including from a one-off script. [Record the take](studies/fjord/trial/README.md#record-without-keeping-raw-frames) with its recipe and checksums instead. Check every dependency before redistribution. Record the creator, source, licence and modifications, including generation tools and input references where applicable. Review images should contain only the artwork.
+Follow [the rights policy](ASSETS.md). Keep editable production assets and large masters outside ordinary Git history. Do not leave raw frames on disk once the check that needs them is done, including from a one-off script. [Record the take](studies/fjord/trial/README.md#record-without-keeping-raw-frames) with its recipe and checksums instead. Check every dependency before redistribution. Record the creator, source, licence and modifications, including generation tools and input references where applicable. Review images should contain only the artwork.
 
 ## Pull requests
 
