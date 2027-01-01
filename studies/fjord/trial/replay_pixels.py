@@ -68,8 +68,8 @@ def launch(players, name, locked, folder):
 
 
 @contextmanager
-def recording(command):
-    with subprocess.Popen(command, stdout=subprocess.PIPE) as child:
+def recording(command, log=None):
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log) as child:
         try:
             yield child.stdout
             if child.wait(timeout=30) != 0:

@@ -56,7 +56,7 @@ jobs:
           ../../../worlds/fjord/.venv/bin/python -B -m unittest
           test_inlet test_uncapped test_live_power test_separation test_return_crossing
           test_join_motion test_long_visit test_replay_pixels test_guide test_screen_visit
-          test_screen_compare test_screen_kit test_selections test_phase_iii
+          test_screen_compare test_screen_kit test_selections test_phase_iii test_take
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - name: Check the Studio bundle and catch undocumented CLI or manifest changes
